@@ -5,8 +5,10 @@
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
+import { byDesign } from '../../lib/design';
+import { FluidStat, FluidTrend } from './Stat.fluid';
 
-export function Stat({ value, label, unit, trend, children, className }: {
+function NeuralStat({ value, label, unit, trend, children, className }: {
   value: ReactNode; label: string; unit?: string;
   /** Change vs. the previous period, e.g. +12 or -3 (%). */
   trend?: number;
@@ -28,7 +30,7 @@ export function Stat({ value, label, unit, trend, children, className }: {
 }
 
 /** Up is mint, down is ember — unless `inverse` (fewer hours of screen time is good). */
-export function Trend({ value, inverse, className }: { value: number; inverse?: boolean; className?: string }) {
+function NeuralTrend({ value, inverse, className }: { value: number; inverse?: boolean; className?: string }) {
   const up = value >= 0;
   const good = inverse ? !up : up;
   const I = up ? ArrowUpRight : ArrowDownRight;
@@ -38,3 +40,6 @@ export function Trend({ value, inverse, className }: { value: number; inverse?: 
     </span>
   );
 }
+
+export const Stat = byDesign(NeuralStat, FluidStat);
+export const Trend = byDesign(NeuralTrend, FluidTrend);

@@ -11,10 +11,12 @@ import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { EASE, SPRING } from '../../lib/motion';
 import { Button } from '../core/Button';
+import { byDesign } from '../../lib/design';
+import { FluidConfirmCard } from './ConfirmCard.fluid';
 
 export type Decision = 'approved' | 'denied' | null;
 
-export function ConfirmCard({ title, detail, children, decision, onDecide, approveLabel = 'Allow', denyLabel = 'Deny', danger, className }: {
+export interface ConfirmCardProps {
   title: string;
   detail?: ReactNode;
   /** Preview of what happens (recipient, amount, diff …). */
@@ -26,7 +28,9 @@ export function ConfirmCard({ title, detail, children, decision, onDecide, appro
   /** Destructive: the approve button turns red. */
   danger?: boolean;
   className?: string;
-}) {
+}
+
+function NeuralConfirmCard({ title, detail, children, decision, onDecide, approveLabel = 'Allow', denyLabel = 'Deny', danger, className }: ConfirmCardProps) {
   return (
     <AnimatePresence mode="wait" initial={false}>
       {decision ? (
@@ -57,3 +61,5 @@ export function ConfirmCard({ title, detail, children, decision, onDecide, appro
     </AnimatePresence>
   );
 }
+
+export const ConfirmCard = byDesign(NeuralConfirmCard, FluidConfirmCard);

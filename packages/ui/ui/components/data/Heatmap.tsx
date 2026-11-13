@@ -7,12 +7,14 @@
 import { useState } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
+import { byDesign } from '../../lib/design';
+import { FluidHeatLegend, FluidCalendarHeatmap, FluidGridHeatmap } from './Heatmap.fluid';
 
 const ALPHA = [0, 0.22, 0.42, 0.66, 0.95];
 const tint = (color: string, a: number) => (a ? `color-mix(in oklab, ${color} ${Math.round(a * 100)}%, transparent)` : 'var(--color-fill-2)');
 const step = (v: number, max: number) => (v <= 0 ? 0 : Math.min(4, Math.ceil((v / max) * 4)));
 
-export function HeatLegend({ color, className }: { color: string; className?: string }) {
+function NeuralHeatLegend({ color, className }: { color: string; className?: string }) {
   return (
     <div className={cn('flex items-center justify-end gap-1.5 font-mono text-micro text-dim', className)}>
       less{ALPHA.map((a, k) => <i key={k} className="h-2 w-2 rounded-[2px]" style={{ background: tint(color, a) }} />)}more
@@ -24,7 +26,7 @@ export interface HeatDay { date: string; value: number; detail?: string }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WD = ['Mon', '', 'Wed', '', 'Fri', '', ''];
 
-export function CalendarHeatmap({ days, color = 'var(--color-tab)', empty = 'Nothing logged', className }: { days: HeatDay[]; color?: string; empty?: string; className?: string }) {
+function NeuralCalendarHeatmap({ days, color = 'var(--color-tab)', empty = 'Nothing logged', className }: { days: HeatDay[]; color?: string; empty?: string; className?: string }) {
   const [sel, setSel] = useState<number | null>(null);
   const max = Math.max(1, ...days.map((d) => d.value));
   // Pad to Monday so rows are weekdays; carry the index per cell (indexOf per cell would be quadratic).
@@ -73,7 +75,7 @@ export function CalendarHeatmap({ days, color = 'var(--color-tab)', empty = 'Not
 }
 
 /** Matrix heatmap: values[row][col]. Labels: rows on the left, a few column labels below. */
-export function GridHeatmap({ values, rowLabels, colLabels, color = 'var(--color-tab)', describe, className }: {
+function NeuralGridHeatmap({ values, rowLabels, colLabels, color = 'var(--color-tab)', describe, className }: {
   values: number[][];
   rowLabels: string[];
   /** Sparse labels are fine: '' where none. */
@@ -106,3 +108,7 @@ export function GridHeatmap({ values, rowLabels, colLabels, color = 'var(--color
     </div>
   );
 }
+
+export const HeatLegend = byDesign(NeuralHeatLegend, FluidHeatLegend);
+export const CalendarHeatmap = byDesign(NeuralCalendarHeatmap, FluidCalendarHeatmap);
+export const GridHeatmap = byDesign(NeuralGridHeatmap, FluidGridHeatmap);

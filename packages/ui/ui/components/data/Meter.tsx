@@ -11,8 +11,10 @@ import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { EASE } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidMeter } from './Meter.fluid';
 
-export function Meter({ value, max = 1, warn = 0.8, variant = 'tab', size = 'md', label, detail, className }: {
+function NeuralMeter({ value, max = 1, warn = 0.8, variant = 'tab', size = 'md', label, detail, className }: {
   value: number;
   max?: number;
   /** Share (0–1) from which the meter turns ember. */
@@ -48,3 +50,5 @@ export function Meter({ value, max = 1, warn = 0.8, variant = 'tab', size = 'md'
     </div>
   );
 }
+
+export const Meter = byDesign(NeuralMeter, FluidMeter);

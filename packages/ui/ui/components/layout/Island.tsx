@@ -26,6 +26,8 @@ import { haptic } from '../../lib/haptics';
 import { useLayer } from '../../lib/layers';
 import { SPRING } from '../../lib/motion';
 import { usePortalTarget } from '../../lib/surface';
+import { byDesign } from '../../lib/design';
+import { FluidIsland, FluidIslandPanel } from './Island.fluid';
 
 export type IslandTone = 'app' | 'cv';
 
@@ -37,7 +39,7 @@ const SURFACE: Record<IslandTone, string> = {
 /** px the finger travels sideways before it is a swipe. */
 const SWIPE = 56;
 
-export function Island({ title, subtitle, mark, trailing, onBack, backLabel = 'Back', backDot, onOpen, open, onSwipe, minimised, hidden, tone = 'app', className }: {
+function NeuralIsland({ title, subtitle, mark, trailing, onBack, backLabel = 'Back', backDot, onOpen, open, onSwipe, minimised, hidden, tone = 'app', className }: {
   title: ReactNode;
   subtitle?: ReactNode;
   mark?: ReactNode;
@@ -140,7 +142,7 @@ export function Island({ title, subtitle, mark, trailing, onBack, backLabel = 'B
  * over a scrim. Back / Escape / the scrim / a swipe up close it (useLayer, C4).
  * One surface of `.glass-thick` material: no second blur on screen.
  */
-export function IslandPanel({ open, onClose, label, children, tone = 'app' }: {
+function NeuralIslandPanel({ open, onClose, label, children, tone = 'app' }: {
   open: boolean;
   onClose: () => void;
   /** Accessible name of the dialog. */
@@ -207,3 +209,6 @@ export function IslandPanel({ open, onClose, label, children, tone = 'app' }: {
     portal,
   );
 }
+
+export const Island = byDesign(NeuralIsland, FluidIsland);
+export const IslandPanel = byDesign(NeuralIslandPanel, FluidIslandPanel);

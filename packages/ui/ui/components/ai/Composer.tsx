@@ -30,6 +30,8 @@ import { useFinePointer, useKeyboardOpen } from '../../lib/hooks';
 import { EASE, SPRING } from '../../lib/motion';
 import { AssistantOrb } from './AssistantOrb';
 import { Waveform } from './Waveform';
+import { byDesign } from '../../lib/design';
+import { FluidComposer, FluidComposerDock, FluidSendButton } from './Composer.fluid';
 
 export type Attachment =
   | { id: number; kind: 'file'; file: File; url?: string }
@@ -83,7 +85,7 @@ export interface ComposerProps {
   className?: string;
 }
 
-export function Composer({ onSend, placeholder = 'Ask anything', busy, progress, onStop, onVoice, compact, attachments: allowFiles = !compact, dictation = true, maxRows = 5, disabled, defaultValue = '', onTextChange, autoFocus, ref, className }: ComposerProps) {
+function NeuralComposer({ onSend, placeholder = 'Ask anything', busy, progress, onStop, onVoice, compact, attachments: allowFiles = !compact, dictation = true, maxRows = 5, disabled, defaultValue = '', onTextChange, autoFocus, ref, className }: ComposerProps) {
   const [text, setText] = useState(defaultValue);
   const [files, setFiles] = useState<Attachment[]>([]);
   const [menu, setMenu] = useState(false);
@@ -260,7 +262,7 @@ export function Composer({ onSend, placeholder = 'Ask anything', busy, progress,
  * (real `progress` 0–1 if you have it, else an indeterminate arc). When the
  * reply ends the arrow comes back from below.
  */
-export function SendButton({ mode, busy, progress, onClick, className }: {
+function NeuralSendButton({ mode, busy, progress, onClick, className }: {
   mode: 'send' | 'stop'; busy?: boolean; progress?: number; onClick: () => void; className?: string;
 }) {
   const ring = busy || mode === 'stop';
@@ -331,7 +333,7 @@ function RecTimer() {
  * the keyboard when it is open) and fades the conversation out beneath it.
  * Place it absolutely at the bottom of the chat column.
  */
-export function ComposerDock({ children, className }: { children: ReactNode; className?: string }) {
+function NeuralComposerDock({ children, className }: { children: ReactNode; className?: string }) {
   const keyboard = useKeyboardOpen();
   return (
     <div className={cn('pointer-events-none absolute inset-x-0 bottom-0 z-20', className)}
@@ -341,3 +343,7 @@ export function ComposerDock({ children, className }: { children: ReactNode; cla
     </div>
   );
 }
+
+export const Composer = byDesign(NeuralComposer, FluidComposer);
+export const SendButton = byDesign(NeuralSendButton, FluidSendButton);
+export const ComposerDock = byDesign(NeuralComposerDock, FluidComposerDock);

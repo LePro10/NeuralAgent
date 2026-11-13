@@ -1,0 +1,166 @@
+/*
+ * The token bridge of the fluid design (D94, docs/notes/fluid-design.md).
+ *
+ * Under <html data-design="fluid"> our tokens point at Fluid Goo's (`--fg-*`, from
+ * fluid-goo/styles.css, loaded only in that design). App layout written with our Tailwind tokens
+ * (bg-card, text-dim, rounded-list, shadow-menu, .surface, .glass …) then takes Fluid Goo's
+ * colours, type, radii, shadows and glass without an edit. Light and dark come from Fluid Goo's
+ * `light-dark()` tokens, driven by `data-fg-theme` (kept equal to our `data-appearance`).
+ *
+ * The selector outranks every scheme/accent/appearance rule in themes.css on <html>. Nothing in
+ * here applies in the neural design.
+ */
+html[data-design="fluid"]:root:root {
+  /* Ground and surfaces */
+  --color-bg: var(--fg-bg);
+  --color-chrome: var(--fg-bg-subtle);
+  --color-raised: var(--fg-bg-subtle);
+  --color-card: var(--fg-surface);
+  --color-sheet: var(--fg-surface);
+  --color-popover: var(--fg-surface-raised);
+  --color-card-2: var(--fg-surface-raised);
+  --color-card-3: var(--fg-background-grouped-tertiary);
+  --color-surface: var(--fg-surface);
+  --color-surface-hi: var(--fg-surface);
+  --color-material: var(--fg-surface-raised);
+  --color-navbar: color-mix(in srgb, var(--fg-bg) 72%, transparent);
+  --color-scrim: light-dark(rgb(0 0 0 / .28), rgb(0 0 0 / .5));
+  --color-ground-top: var(--fg-bg);
+  --ground-wash: linear-gradient(transparent, transparent);
+  --ground-lights: linear-gradient(transparent, transparent);
+
+  /* Fills and lines */
+  --color-fill-1: var(--fg-fill-quaternary);
+  --color-fill-2: var(--fg-fill-tertiary);
+  --color-fill-3: var(--fg-fill-secondary);
+  --color-fill-4: var(--fg-fill-primary);
+  --color-press: var(--fg-fill-tertiary);
+  --color-lens: var(--fg-fill-secondary);
+  --color-thumb: var(--fg-fill-primary);
+  --color-grabber: var(--fg-label-quaternary);
+  --color-line: var(--fg-separator);
+  --color-line-2: var(--fg-separator-strong);
+
+  /* Ink */
+  --color-bright: var(--fg-label);
+  --color-ink: var(--fg-label);
+  --color-dim: var(--fg-label-secondary);
+  --color-faint: var(--fg-label-tertiary);
+  --color-on-bright: var(--fg-bg);
+  --color-on-color: var(--fg-on-accent);
+
+  /* Accent and status */
+  --color-accent: var(--fg-accent);
+  --color-accent-deep: var(--fg-accent);
+  --color-ice: var(--fg-accent);
+  --color-azure: var(--fg-accent);
+  --color-live: var(--fg-system-blue);
+  --color-mint: var(--fg-system-mint);
+  --color-ember: var(--fg-system-orange);
+  --color-danger: var(--fg-danger);
+  --color-warning: var(--fg-warning);
+  --color-success: var(--fg-success);
+  --color-info: var(--fg-info);
+  --color-sys-blue: var(--fg-system-blue);
+  --color-sys-green: var(--fg-system-green);
+  --color-sys-orange: var(--fg-system-orange);
+  --color-sys-red: var(--fg-system-red);
+  --color-sys-yellow: var(--fg-system-yellow);
+  --color-sys-pink: var(--fg-system-pink);
+  --color-sys-teal: var(--fg-system-teal);
+  --color-sys-gray: var(--fg-system-gray);
+  --color-series-1: var(--fg-chart-1);
+  --color-series-2: var(--fg-chart-2);
+  --color-series-3: var(--fg-chart-3);
+  --color-series-4: var(--fg-chart-4);
+  --ring-a: var(--fg-accent);
+  --ring-b: var(--fg-system-teal);
+
+  /* Type: Fluid Goo's faces and weights; our size steps stay (they carry the app's density). */
+  --font-sans: var(--fg-font-sans);
+  --font-mono: var(--fg-font-mono);
+  --font-weight-medium: var(--fg-weight-medium);
+  --font-weight-semibold: var(--fg-weight-semibold);
+
+  /* Radii: Fluid Goo's steps (6 · 10 · 14 · 20 · 28) */
+  --radius-xs: var(--fg-radius-xs);
+  --radius-chip: var(--fg-radius-xs);
+  --radius-tile: var(--fg-radius-sm);
+  --radius-item: var(--fg-radius-sm);
+  --radius-field: var(--fg-radius-sm);
+  --radius-menu: var(--fg-radius-md);
+  --radius-stat: var(--fg-radius-md);
+  --radius-list: var(--fg-radius-lg);
+  --radius-card: var(--fg-radius-lg);
+  --radius-dialog: var(--fg-radius-xl);
+  --radius-sheet: var(--fg-radius-xl);
+
+  /* Depth: Fluid Goo separates with fills and soft shadows, not lit edges. */
+  --shadow-edge: 0 0 0 0 transparent;
+  --shadow-lip: 0 0 0 0 transparent;
+  --shadow-rim: 0 0 0 0 transparent;
+  --shadow-raise: var(--fg-shadow-sm);
+  --shadow-lit: var(--fg-shadow-sm);
+  --shadow-key: var(--fg-shadow-sm);
+  --shadow-well: 0 0 0 0 transparent;
+  --shadow-well-focus: 0 0 0 2px var(--fg-accent);
+  --shadow-fab: var(--fg-shadow-md);
+  --shadow-float: var(--fg-shadow-md);
+  --shadow-menu: var(--fg-shadow-lg);
+  --shadow-sheet: var(--fg-shadow-xl);
+  --shadow-dialog: var(--fg-shadow-xl);
+
+  /* Glass: Fluid Goo's material (follows the translucency setting). */
+  --glass-bg: color-mix(in srgb, var(--fg-glass-tint) calc((1 - var(--fg-translucency)) * 92% + 4%), transparent);
+  --glass-blur: calc(var(--fg-blur) * (1.6 - 1.2 * var(--fg-translucency)));
+  --glass-sat: var(--fg-saturate);
+  --glass-rim: var(--fg-glass-edge);
+  --glass-hi: var(--fg-glass-specular-dim);
+
+  --ease-out-soft: var(--fg-ease-out);
+
+  /* Shared effects (orbs, light borders) take their light from the accent. */
+  --color-sand: var(--fg-system-yellow);
+  --color-lilac: var(--fg-system-pink);
+  --orb-1: color-mix(in oklab, var(--fg-accent) 82%, white);
+  --orb-2: var(--fg-accent);
+  --orb-3: color-mix(in oklab, var(--fg-accent) 34%, black);
+  --orb-swirl-a: var(--fg-system-teal);
+  --orb-swirl-b: color-mix(in oklab, var(--fg-accent) 45%, white);
+  --orb-blob: color-mix(in srgb, white 70%, transparent);
+  --aurora-1: var(--fg-accent);
+  --aurora-3: var(--fg-system-teal);
+}
+
+/* Phones: Fluid Goo's controls (30 / 38 / 48) grow to touch sizes, like our own control tokens. */
+html[data-design="fluid"] [data-mode="phone"] {
+  --fg-control-sm: 36px;
+  --fg-control-md: 44px;
+  --fg-control-lg: 50px;
+}
+
+/* Our surface classes, drawn the Fluid Goo way. */
+html[data-design="fluid"] {
+  & body { background: transparent; color: var(--fg-label); }
+  & :focus-visible { outline: var(--fg-focus-ring-width, 3px) solid var(--fg-focus-ring-color, var(--fg-accent)); outline-offset: var(--fg-focus-ring-offset, 2px); }
+
+  & .surface, & .card { background: var(--fg-surface); box-shadow: none; }
+  & .raised { background: var(--fg-surface-raised); box-shadow: var(--fg-shadow-sm); }
+  & .well { background: var(--fg-fill-tertiary); box-shadow: none; }
+  & .well:is(:focus, :focus-within) { background: light-dark(#ffffff, rgb(118 118 128 / .3)); box-shadow: 0 0 0 2px var(--fg-accent); }
+  & .ground { background: transparent; }
+
+  /* Everything glassy is Fluid Goo's material: fill, blur, edge, inner glow and the lit rim. */
+  & :is(.glass, .material, .glass-lens) {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--fg-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--fg-saturate));
+    border-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--fg-glass-edge), inset 0 0 14px 0 var(--fg-glass-glow), inset 0 -1px 1px 0 var(--fg-glass-lowlight), var(--fg-shadow-md);
+  }
+  & .glass-thick { background: color-mix(in srgb, var(--fg-glass-tint) 94%, transparent); }
+  & .rim::before {
+    background: linear-gradient(to bottom right, var(--fg-glass-specular) 0%, var(--fg-glass-specular-dim) 34% 66%, var(--fg-glass-specular-low) 100%);
+    opacity: calc(.75 + .35 * var(--fg-translucency));
+  }
+}

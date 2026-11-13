@@ -9,8 +9,10 @@ import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { SPRING } from '../../lib/motion';
 import { useLayoutMode } from '../../lib/surface';
+import { byDesign } from '../../lib/design';
+import { FluidSwitch, FluidCheck } from './Switch.fluid';
 
-export function Switch({ checked, onChange, label, size = 'md', disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; size?: 'sm' | 'md'; disabled?: boolean }) {
+function NeuralSwitch({ checked, onChange, label, size = 'md', disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; size?: 'sm' | 'md'; disabled?: boolean }) {
   const sm = size === 'sm';
   const phone = useLayoutMode() === 'phone';
   const w = sm ? 34 : phone ? 51 : 42, h = sm ? 20 : phone ? 31 : 25, t = h - 4;
@@ -40,7 +42,7 @@ export function Switch({ checked, onChange, label, size = 'md', disabled }: { ch
   );
 }
 
-export function Check({ checked, onChange, label, color, square, indeterminate, display }: {
+function NeuralCheck({ checked, onChange, label, color, square, indeterminate, display }: {
   checked: boolean; onChange?: (v: boolean) => void; label: string;
   /** Fill colour when checked (default bright). */
   color?: string;
@@ -85,3 +87,6 @@ export function Check({ checked, onChange, label, color, square, indeterminate, 
     </Tag>
   );
 }
+
+export const Switch = byDesign(NeuralSwitch, FluidSwitch);
+export const Check = byDesign(NeuralCheck, FluidCheck);

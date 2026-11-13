@@ -12,6 +12,8 @@
  * cut out of (a ring-* class, e.g. ring-chrome in the sidebar).
  */
 import { cn } from '../../lib/cn';
+import { byDesign } from '../../lib/design';
+import { FluidActivityMark } from './Activity.fluid';
 
 export type Activity = 'working' | 'waiting' | 'done' | 'error';
 
@@ -34,7 +36,7 @@ const DOT: Record<Exclude<Activity, 'working'>, string> = {
   error: 'bg-danger',
 };
 
-export function ActivityMark({ activity, shape = 'round', edge = 'ring-bg', size = 8, corner = '-top-0.5 -right-1', className }: {
+function NeuralActivityMark({ activity, shape = 'round', edge = 'ring-bg', size = 8, corner = '-top-0.5 -right-1', className }: {
   activity?: Activity | null;
   /** Ring outline: round (glyphs) or tile (rounded squares). */
   shape?: 'round' | 'tile';
@@ -56,3 +58,5 @@ export function ActivityMark({ activity, shape = 'round', edge = 'ring-bg', size
       style={{ width: size, height: size }} />
   );
 }
+
+export const ActivityMark = byDesign(NeuralActivityMark, FluidActivityMark);

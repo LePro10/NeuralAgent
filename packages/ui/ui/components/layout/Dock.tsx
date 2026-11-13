@@ -23,6 +23,8 @@ import { haptic } from '../../lib/haptics';
 import { prefersReducedMotion, SPRING } from '../../lib/motion';
 import { ACTIVITY_LABEL, ActivityMark, type Activity } from '../core/Activity';
 import { PLACES, type Place, type Signal } from '../../lib/tokens';
+import { byDesign } from '../../lib/design';
+import { FluidDock } from './Dock.fluid';
 
 export interface TabItem<T extends string = string> {
   id: T;
@@ -49,7 +51,7 @@ export const signalOf = (t: { signal?: Signal; place?: Place }): Signal | undefi
 /** Inner padding of the capsule (px): the pill sits this far inside it. */
 const PAD = 5;
 
-export function Dock<T extends string>({ items, value, onChange, minimised = false, hidden = false, floating = true, className }: {
+function NeuralDock<T extends string>({ items, value, onChange, minimised = false, hidden = false, floating = true, className }: {
   items: TabItem<T>[];
   value: T;
   /** Also called for the active tab (scroll to top on re-tap). */
@@ -177,3 +179,5 @@ function DockTab({ item, active, minimised, onPick }: { item: TabItem; active: b
     </button>
   );
 }
+
+export const Dock = byDesign(NeuralDock, FluidDock);

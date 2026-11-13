@@ -17,6 +17,8 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { SPRING } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidConfirmButton } from './ConfirmButton.fluid';
 
 type State = 'idle' | 'armed' | 'busy' | 'done';
 
@@ -26,7 +28,7 @@ const TONE = {
   neutral: { idle: 'bg-fill-3 text-bright', armed: 'bg-bright text-bg' },
 } as const;
 
-export function ConfirmButton({ label, confirmLabel = 'Tap again to confirm', doneLabel, onConfirm, onUndo, Icon, tone = 'danger', size = 'md', timeout = 3000, className }: {
+function NeuralConfirmButton({ label, confirmLabel = 'Tap again to confirm', doneLabel, onConfirm, onUndo, Icon, tone = 'danger', size = 'md', timeout = 3000, className }: {
   label: string;
   /** What the armed button says. */
   confirmLabel?: string;
@@ -114,3 +116,5 @@ export function ConfirmButton({ label, confirmLabel = 'Tap again to confirm', do
     </LayoutGroup>
   );
 }
+
+export const ConfirmButton = byDesign(NeuralConfirmButton, FluidConfirmButton);

@@ -31,6 +31,8 @@ import { EASE } from '../../lib/motion';
 import { useNavBack } from '../../lib/navigation';
 import { PLACES, type AmbientName, type Place, type Signal } from '../../lib/tokens';
 import { Ambient, type AmbientMotion } from '../effects/Ambient';
+import { byDesign } from '../../lib/design';
+import { FluidBackButton, FluidPage, FluidSection } from './Page.fluid';
 
 export interface PageProps {
   title: string;
@@ -66,7 +68,7 @@ const HANDOFF: [number, number] = [26, 46];
 
 /** iOS back button: accent chevron + the previous level's title. */
 /** iOS back: accent chevron + previous title. `compact` shows the chevron only (crowded bars). */
-export function BackButton({ label, onBack, compact }: { label: string; onBack: () => void; compact?: boolean }) {
+function NeuralBackButton({ label, onBack, compact }: { label: string; onBack: () => void; compact?: boolean }) {
   return (
     <button type="button" onClick={onBack} aria-label={`Back to ${label}`}
       className={cn('pressable flex h-tap min-w-tap items-center gap-0.5 rounded-full text-body text-accent', compact ? 'justify-center' : '-ml-2 pr-2')}>
@@ -76,7 +78,7 @@ export function BackButton({ label, onBack, compact }: { label: string; onBack: 
   );
 }
 
-export function Page({ title, eyebrow, actions, backLabel, onBack, header, children, wide, heading, place, signal, ambient, ambientMotion, reveal = true, scrollRef, scrollTopKey, className }: PageProps) {
+function NeuralPage({ title, eyebrow, actions, backLabel, onBack, header, children, wide, heading, place, signal, ambient, ambientMotion, reveal = true, scrollRef, scrollTopKey, className }: PageProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollY } = useScroll({ container: ref });
   const ctx = useNavBack();
@@ -152,7 +154,7 @@ export function Page({ title, eyebrow, actions, backLabel, onBack, header, child
 }
 
 /** A section inside a page, labelled in the quiet index voice. */
-export function Section({ label, action, children, className }: { label: string; action?: ReactNode; children: ReactNode; className?: string }) {
+function NeuralSection({ label, action, children, className }: { label: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn('mt-7 @min-[700px]:mt-9', className)}>
       <div className="mb-2 flex items-end justify-between px-4 @min-[900px]:px-1">
@@ -163,3 +165,7 @@ export function Section({ label, action, children, className }: { label: string;
     </section>
   );
 }
+
+export const Page = byDesign(NeuralPage, FluidPage);
+export const Section = byDesign(NeuralSection, FluidSection);
+export const BackButton = byDesign(NeuralBackButton, FluidBackButton);

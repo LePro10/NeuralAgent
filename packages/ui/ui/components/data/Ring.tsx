@@ -9,8 +9,10 @@ import { motion, useInView } from 'motion/react';
 import { useId, useRef, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { EASE } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidRing } from './Ring.fluid';
 
-export function Ring({ value, size = 64, stroke = 4, colors = 'var(--color-tab)', track = 'var(--color-fill-3)', children, caption, immediate, duration = 1.1, className, label }: {
+function NeuralRing({ value, size = 64, stroke = 4, colors = 'var(--color-tab)', track = 'var(--color-fill-3)', children, caption, immediate, duration = 1.1, className, label }: {
   /** 0–1. Values above 1 are drawn full. */
   value: number;
   size?: number;
@@ -62,3 +64,5 @@ export function Ring({ value, size = 64, stroke = 4, colors = 'var(--color-tab)'
     </span>
   );
 }
+
+export const Ring = byDesign(NeuralRing, FluidRing);

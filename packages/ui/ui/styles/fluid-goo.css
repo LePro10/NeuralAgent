@@ -1,0 +1,7 @@
+/*
+ * Fluid Goo's stylesheet, loaded only in the fluid design (lib/design.ts imports this file
+ * dynamically). It goes into its own cascade layer, ordered before Tailwind's utilities (the
+ * layer order is declared at the top of the app's stylesheet), so layout utilities a caller
+ * passes in `className` (w-full, shrink-0, flex-1 …) still apply to Fluid Goo's components.
+ */
+@import "fluid-goo/styles.css" layer(fluid-goo);

@@ -11,8 +11,10 @@ import { useInView } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { prefersReducedMotion } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidTickRing } from './TickRing.fluid';
 
-export function TickRing({ value, size = 168, ticks = 60, step = 12, readout, caption, label, className }: {
+function NeuralTickRing({ value, size = 168, ticks = 60, step = 12, readout, caption, label, className }: {
   /** 0–1. */
   value: number;
   size?: number;
@@ -69,3 +71,5 @@ export function TickRing({ value, size = 168, ticks = 60, step = 12, readout, ca
     </div>
   );
 }
+
+export const TickRing = byDesign(NeuralTickRing, FluidTickRing);

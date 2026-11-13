@@ -15,10 +15,12 @@ import { cn } from '../../lib/cn';
 import { EASE, SPRING } from '../../lib/motion';
 import { Shimmer } from '../effects/Shimmer';
 import { useElapsed } from './stream';
+import { byDesign } from '../../lib/design';
+import { FluidToolCallCard } from './ToolCallCard.fluid';
 
 export type ToolState = 'announce' | 'running' | 'done' | 'error';
 
-export function ToolCallCard({ name, Icon = Wrench, state, input, status, result, error, ms, onRetry, defaultOpen = true, className }: {
+export interface ToolCallCardProps {
   /** Human name of the action: "Search calendar". */
   name: string;
   Icon?: LucideIcon;
@@ -35,7 +37,9 @@ export function ToolCallCard({ name, Icon = Wrench, state, input, status, result
   onRetry?: () => void;
   defaultOpen?: boolean;
   className?: string;
-}) {
+}
+
+function NeuralToolCallCard({ name, Icon = Wrench, state, input, status, result, error, ms, onRetry, defaultOpen = true, className }: ToolCallCardProps) {
   const [open, setOpen] = useState(defaultOpen);
   const elapsed = useElapsed(state === 'running');
   const running = state === 'running';
@@ -89,3 +93,5 @@ export function ToolCallCard({ name, Icon = Wrench, state, input, status, result
     </motion.div>
   );
 }
+
+export const ToolCallCard = byDesign(NeuralToolCallCard, FluidToolCallCard);

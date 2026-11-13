@@ -9,8 +9,10 @@
  * No blur filter, no canvas, no JS per frame — it costs one paint, then layers.
  */
 import { cn } from '../../lib/cn';
+import { byDesign } from '../../lib/design';
+import { FluidAuroraField } from './AuroraField.fluid';
 
-export function AuroraField({ className }: { className?: string }) {
+function NeuralAuroraField({ className }: { className?: string }) {
   return (
     <div aria-hidden="true" className={cn('aurora', className)}>
       <span className="aurora-blob a deko" />
@@ -19,3 +21,5 @@ export function AuroraField({ className }: { className?: string }) {
     </div>
   );
 }
+
+export const AuroraField = byDesign(NeuralAuroraField, FluidAuroraField);

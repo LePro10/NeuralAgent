@@ -11,10 +11,12 @@ import { useId } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { SPRING } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidSegmented } from './Segmented.fluid';
 
 export interface SegmentedOption<T extends string> { value: T; label: string; Icon?: LucideIcon; }
 
-export function Segmented<T extends string>({ value, options, onChange, size = 'md', scroll, className, label, iconOnly }: {
+function NeuralSegmented<T extends string>({ value, options, onChange, size = 'md', scroll, className, label, iconOnly }: {
   value: T; options: SegmentedOption<T>[]; onChange: (v: T) => void; size?: 'sm' | 'md'; scroll?: boolean; className?: string; label?: string; iconOnly?: boolean;
 }) {
   const id = useId();
@@ -55,3 +57,5 @@ export function Segmented<T extends string>({ value, options, onChange, size = '
   if (!scroll) return track;
   return <div data-no-swipe className={cn('scroll-x -mx-4 px-4', className)}>{track}</div>;
 }
+
+export const Segmented = byDesign(NeuralSegmented, FluidSegmented);

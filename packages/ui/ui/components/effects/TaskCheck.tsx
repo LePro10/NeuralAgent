@@ -9,8 +9,10 @@ import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { EASE } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidTaskCheck } from './TaskCheck.fluid';
 
-export function TaskCheck({ done, onChange, children, detail, color = 'var(--color-tab)', className }: {
+export interface TaskCheckProps {
   done: boolean;
   onChange: (done: boolean) => void;
   children: ReactNode;
@@ -19,7 +21,9 @@ export function TaskCheck({ done, onChange, children, detail, color = 'var(--col
   /** Fill of the done circle (default: the place's signal colour). */
   color?: string;
   className?: string;
-}) {
+}
+
+function NeuralTaskCheck({ done, onChange, children, detail, color = 'var(--color-tab)', className }: TaskCheckProps) {
   const reduce = useReducedMotion();
   const t = (duration: number, delay: number) => (reduce || !done ? { duration: reduce ? 0 : 0.12 } : { duration, delay, ease: EASE.outSoft });
   return (
@@ -43,3 +47,5 @@ export function TaskCheck({ done, onChange, children, detail, color = 'var(--col
     </button>
   );
 }
+
+export const TaskCheck = byDesign(NeuralTaskCheck, FluidTaskCheck);

@@ -13,8 +13,10 @@ import { Button } from '../core/Button';
 import { haptic } from '../../lib/haptics';
 import { useLayoutMode } from '../../lib/surface';
 import { Sheet } from './Sheet';
+import { byDesign } from '../../lib/design';
+import { FluidConfirmSheet } from './ConfirmSheet.fluid';
 
-export function ConfirmSheet({ open, onClose, onConfirm, title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel', destructive, Icon }: {
+function NeuralConfirmSheet({ open, onClose, onConfirm, title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel', destructive, Icon }: {
   open: boolean;
   onClose: () => void;
   /** May return a promise: the button shows busy until it settles, then the sheet closes. */
@@ -44,3 +46,5 @@ export function ConfirmSheet({ open, onClose, onConfirm, title, message, confirm
     </Sheet>
   );
 }
+
+export const ConfirmSheet = byDesign(NeuralConfirmSheet, FluidConfirmSheet);

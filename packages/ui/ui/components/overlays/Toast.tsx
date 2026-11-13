@@ -21,6 +21,8 @@ import { phoneToasts } from '../../lib/chrome';
 import { cn } from '../../lib/cn';
 import { SPRING } from '../../lib/motion';
 import { useLayoutMode } from '../../lib/surface';
+import { byDesign } from '../../lib/design';
+import { FluidToaster, fluidToast } from './Toast.fluid';
 
 export type ToastTone = 'neutral' | 'success' | 'danger' | 'loading';
 
@@ -80,7 +82,7 @@ export interface ToastHandle {
   update: (text: string, opts?: ToastOptions) => void;
 }
 
-export function toast(text: string, opts: ToastOptions = {}): ToastHandle {
+function neuralToast(text: string, opts: ToastOptions = {}): ToastHandle {
   const channel = opts.channel ?? 'main';
   const ms = opts.duration ?? (opts.tone === 'loading' ? Infinity : opts.undo ? TOAST_MS + 1200 : TOAST_MS);
   // Already showing: it simply stays longer — no flicker out and in.
@@ -102,9 +104,11 @@ export function toast(text: string, opts: ToastOptions = {}): ToastHandle {
     },
   };
 }
-toast.success = (text: string, opts: ToastOptions = {}) => toast(text, { ...opts, tone: 'success' });
-toast.error = (text: string, opts: ToastOptions = {}) => toast(text, { ...opts, tone: 'danger', duration: opts.duration ?? 6000 });
-toast.loading = (text: string, opts: ToastOptions = {}) => toast(text, { ...opts, tone: 'loading' });
+neuralToast.success = (text: string, opts: ToastOptions = {}) => neuralToast(text, { ...opts, tone: 'success' });
+neuralToast.error = (text: string, opts: ToastOptions = {}) => neuralToast(text, { ...opts, tone: 'danger', duration: opts.duration ?? 6000 });
+neuralToast.loading = (text: string, opts: ToastOptions = {}) => neuralToast(text, { ...opts, tone: 'loading' });
+
+export const toast = byDesign(neuralToast, fluidToast);
 
 const TONE_ICON: Partial<Record<ToastTone, LucideIcon>> = { success: CheckCircle2, danger: AlertTriangle };
 
@@ -112,7 +116,7 @@ const TONE_ICON: Partial<Record<ToastTone, LucideIcon>> = { success: CheckCircle
  * Mount once per surface (inside AppShell or a preview). `role="status"`:
  * screen readers announce the text without stealing focus.
  */
-export function Toaster({ channel = 'main', position = 'bottom' }: { channel?: string; position?: 'bottom' | 'top' }) {
+function NeuralToaster({ channel = 'main', position = 'bottom' }: { channel?: string; position?: 'bottom' | 'top' }) {
   const all = useSyncExternalStore((s) => { subs.add(s); return () => subs.delete(s); }, () => items, () => items);
   const phone = useLayoutMode() === 'phone';
   const mine = all.filter((t) => (t.channel ?? 'main') === channel);
@@ -153,3 +157,5 @@ export function Toaster({ channel = 'main', position = 'bottom' }: { channel?: s
     </div>
   );
 }
+
+export const Toaster = byDesign(NeuralToaster, FluidToaster);

@@ -17,6 +17,8 @@
  */
 import { useEffect, useId, useRef } from 'react';
 import { prefersReducedMotion } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidLogoMark, FluidMarkDefs } from './Logo.fluid';
 
 /** The n, as one path in a 48 × 48 box. */
 export const N_PATH = 'M14.5 37V22.5a9.5 9.5 0 0 1 19 0v6';
@@ -45,7 +47,7 @@ const RING: Keyframe[] = [
 ];
 
 /** The stroke gradient and halo, shared by every place that draws the mark. */
-export function MarkDefs({ id }: { id: string }) {
+function NeuralMarkDefs({ id }: { id: string }) {
   return (
     <defs>
       <linearGradient id={`ink${id}`} gradientUnits="userSpaceOnUse" x1="36" y1="12" x2="13" y2="40">
@@ -61,7 +63,7 @@ export function MarkDefs({ id }: { id: string }) {
   );
 }
 
-export function LogoMark({ size = 24, className = '' }: { size?: number; className?: string }) {
+function NeuralLogoMark({ size = 24, className = '' }: { size?: number; className?: string }) {
   const id = useId().replace(/:/g, '');
   const ref = useRef<HTMLSpanElement>(null);
   const dotRef = useRef<HTMLSpanElement>(null);
@@ -116,3 +118,7 @@ export function Wordmark({ className = '', style }: { className?: string; style?
     </span>
   );
 }
+
+/** The stroke gradient and halo, shared by every place that draws the mark. */
+export const MarkDefs = byDesign(NeuralMarkDefs, FluidMarkDefs);
+export const LogoMark = byDesign(NeuralLogoMark, FluidLogoMark);

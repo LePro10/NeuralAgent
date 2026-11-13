@@ -8,8 +8,10 @@ import { useId, useMemo } from 'react';
 import { cn } from '../../lib/cn';
 import { EASE } from '../../lib/motion';
 import { num, useScrub } from './scrub';
+import { byDesign } from '../../lib/design';
+import { FluidLineChart, FluidSparkline } from './LineChart.fluid';
 
-export function LineChart({ points, labels, title, format = (v) => (v === null ? '–' : num(v)), color = 'var(--color-tab)', band, secondary, area = true, height = 160, className }: {
+function NeuralLineChart({ points, labels, title, format = (v) => (v === null ? '–' : num(v)), color = 'var(--color-tab)', band, secondary, area = true, height = 160, className }: {
   points: (number | null)[];
   /** Axis labels, spread evenly (need not be one per point). */
   labels: string[];
@@ -75,7 +77,7 @@ export function LineChart({ points, labels, title, format = (v) => (v === null ?
 }
 
 /** Small trend line without axes; the last point is marked. */
-export function Sparkline({ values, width = 88, height = 28, color = 'var(--color-tab)', area, className }: { values: number[]; width?: number; height?: number; color?: string; area?: boolean; className?: string }) {
+function NeuralSparkline({ values, width = 88, height = 28, color = 'var(--color-tab)', area, className }: { values: number[]; width?: number; height?: number; color?: string; area?: boolean; className?: string }) {
   const gid = useId().replace(/:/g, '');
   if (values.length < 2) return <span className={cn('block', className)} style={{ width, height }} />;
   const min = Math.min(...values), max = Math.max(...values), sp = max - min || 1;
@@ -95,3 +97,6 @@ export function Sparkline({ values, width = 88, height = 28, color = 'var(--colo
     </svg>
   );
 }
+
+export const LineChart = byDesign(NeuralLineChart, FluidLineChart);
+export const Sparkline = byDesign(NeuralSparkline, FluidSparkline);

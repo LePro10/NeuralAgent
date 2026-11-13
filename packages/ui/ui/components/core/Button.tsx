@@ -19,6 +19,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
+import { byDesign } from '../../lib/design';
+import { FluidButton, FluidIconButton } from './Button.fluid';
 
 export type ButtonVariant = 'primary' | 'accent' | 'tint' | 'glass' | 'ghost' | 'quiet' | 'danger';
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
@@ -65,7 +67,7 @@ export interface ButtonProps {
   'aria-label'?: string;
 }
 
-export function Button({ children, onClick, variant = 'primary', size = 'md', Icon, IconEnd, sheen, block, busy, disabled, type = 'button', href, className, ...rest }: ButtonProps) {
+function NeuralButton({ children, onClick, variant = 'primary', size = 'md', Icon, IconEnd, sheen, block, busy, disabled, type = 'button', href, className, ...rest }: ButtonProps) {
   const cls = cn(
     'pressable relative inline-flex select-none items-center justify-center whitespace-nowrap rounded-full font-medium tracking-[-.005em]',
     'disabled:pointer-events-none aria-disabled:pointer-events-none',
@@ -91,6 +93,8 @@ export function Button({ children, onClick, variant = 'primary', size = 'md', Ic
   return <button type={type} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} className={cn('group', cls)} {...rest}>{inner}</button>;
 }
 
+export const Button = byDesign(NeuralButton, FluidButton);
+
 export type IconButtonVariant = 'fill' | 'glass' | 'ghost' | 'solid' | 'tint' | 'danger';
 
 /**
@@ -98,7 +102,7 @@ export type IconButtonVariant = 'fill' | 'glass' | 'ghost' | 'solid' | 'tint' | 
  * lg = 52. The glyph is sized here, not by the caller: icon-sm / icon (22 on phones)
  * / icon-lg, so no icon button is ever tiny. Every size keeps a ≥ 44px touch target.
  */
-export function IconButton({ label, children, onClick, variant = 'fill', size = 'md', active, className, type = 'button' }: {
+function NeuralIconButton({ label, children, onClick, variant = 'fill', size = 'md', active, className, type = 'button' }: {
   label: string; children: ReactNode; onClick?: () => void; variant?: IconButtonVariant; size?: 'sm' | 'md' | 'lg'; active?: boolean; className?: string; type?: 'button' | 'submit';
 }) {
   return (
@@ -128,3 +132,5 @@ export function IconButton({ label, children, onClick, variant = 'fill', size = 
     </button>
   );
 }
+
+export const IconButton = byDesign(NeuralIconButton, FluidIconButton);

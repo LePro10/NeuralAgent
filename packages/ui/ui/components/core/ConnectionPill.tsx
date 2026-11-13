@@ -6,8 +6,10 @@
  */
 import { AnimatePresence, motion } from 'motion/react';
 import { SPRING } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidConnectionPill } from './ConnectionPill.fluid';
 
-export function ConnectionPill({ show, label = 'Reconnecting…' }: { show: boolean; label?: string }) {
+function NeuralConnectionPill({ show, label = 'Reconnecting…' }: { show: boolean; label?: string }) {
   return (
     <AnimatePresence>
       {show && (
@@ -31,3 +33,5 @@ export function ConnectionPill({ show, label = 'Reconnecting…' }: { show: bool
     </AnimatePresence>
   );
 }
+
+export const ConnectionPill = byDesign(NeuralConnectionPill, FluidConnectionPill);

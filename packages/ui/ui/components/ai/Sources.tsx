@@ -9,6 +9,8 @@ import { ArrowUpRight, FileText, Globe, Mail, type LucideIcon } from 'lucide-rea
 import { useState } from 'react';
 import { cn } from '../../lib/cn';
 import { SPRING } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidCitation, FluidSourceCards, FluidSourceIcon, FluidSourceStack } from './Sources.fluid';
 
 export interface Source {
   title: string;
@@ -25,7 +27,7 @@ const KIND_ICON: Record<NonNullable<Source['kind']>, LucideIcon> = { web: Globe,
 const HUES = ['#b9d3ff', '#a898ff', '#9fe7c8', '#eadcbc', '#ff8a5c', '#5b9bff'];
 const hueOf = (s: string) => HUES[[...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length];
 
-export function SourceIcon({ source, size = 18 }: { source: Source; size?: number }) {
+function NeuralSourceIcon({ source, size = 18 }: { source: Source; size?: number }) {
   const c = source.color ?? hueOf(source.where);
   const Icon = source.kind && source.kind !== 'web' ? KIND_ICON[source.kind] : null;
   return (
@@ -36,7 +38,7 @@ export function SourceIcon({ source, size = 18 }: { source: Source; size?: numbe
 }
 
 /** Inline citation: a small numbered chip. Hover or focus shows the source. */
-export function Citation({ n, source }: { n: number; source?: Source }) {
+function NeuralCitation({ n, source }: { n: number; source?: Source }) {
   const [open, setOpen] = useState(false);
   const Tag = source?.href ? 'a' : 'span';
   return (
@@ -72,7 +74,7 @@ export function Citation({ n, source }: { n: number; source?: Source }) {
 }
 
 /** A row of source cards under an answer; scrolls sideways, numbered like the inline citations. */
-export function SourceCards({ sources, className }: { sources: Source[]; className?: string }) {
+function NeuralSourceCards({ sources, className }: { sources: Source[]; className?: string }) {
   return (
     <div data-no-swipe className={cn('rail -mx-4 gap-1.5 px-4', className)}>
       {sources.map((s, i) => {
@@ -97,7 +99,7 @@ export function SourceCards({ sources, className }: { sources: Source[]; classNa
 }
 
 /** Compact "3 sources" pill with stacked icons — for collapsed answers and history. */
-export function SourceStack({ sources, onClick }: { sources: Source[]; onClick?: () => void }) {
+function NeuralSourceStack({ sources, onClick }: { sources: Source[]; onClick?: () => void }) {
   return (
     <button type="button" onClick={onClick} className="pressable relative inline-flex h-7 items-center gap-1.5 rounded-full bg-fill-1 pr-2.5 pl-1 text-meta text-ink shadow-edge after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] hover:bg-fill-2">
       <span className="flex">{sources.slice(0, 3).map((s, i) => <span key={i} className={cn('rounded-chip ring-[1.5px] ring-bg', i && '-ml-1')}><SourceIcon source={s} size={16} /></span>)}</span>
@@ -105,3 +107,8 @@ export function SourceStack({ sources, onClick }: { sources: Source[]; onClick?:
     </button>
   );
 }
+
+export const SourceIcon = byDesign(NeuralSourceIcon, FluidSourceIcon);
+export const Citation = byDesign(NeuralCitation, FluidCitation);
+export const SourceCards = byDesign(NeuralSourceCards, FluidSourceCards);
+export const SourceStack = byDesign(NeuralSourceStack, FluidSourceStack);

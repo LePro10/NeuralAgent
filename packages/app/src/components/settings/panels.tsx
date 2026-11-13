@@ -2,7 +2,7 @@
 // shell in SettingsPage.tsx shows them as pushed pages on phones and as the right column on
 // desktop. Choices are iOS check lists, not small segmented controls.
 import type { CallPreviewAudio, CallSettings, KeepAwake, LlmCheck, LlmProvider, LlmSettings, Settings } from "@neuralagent/protocol";
-import { Button, Field, Input, List, Pill, Row, Segmented, Switch, cn, haptic, toast } from "@neuralagent/ui";
+import { Button, FLUID, Field, Input, List, Pill, Row, Segmented, Switch, cn, haptic, toast } from "@neuralagent/ui";
 import { Check, ExternalLink, Globe, Play, ScrollText, Shield } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { ALERT_TEXT, chime, setAlertMode, useAlerts, wantsNotify, wantsSound, type AlertMode } from "../../lib/alerts";
@@ -14,6 +14,7 @@ import { ACCENTS, accentOf, APPEARANCES, resolvedAppearance, SCHEMES, useTheme }
 import { openUpdateDialog, useUpdates } from "../../lib/updates";
 import { useZoom, zoomLabel, ZOOM_STEPS } from "../../lib/zoom";
 import { BrandMark } from "../BrandMark";
+import { DesignChoice, FluidLook } from "./DesignPanel";
 import { CHANGELOG_URL } from "../ReleaseNotes";
 
 const fail = (e: unknown) => toast((e as Error).message ?? String(e), { tone: "danger" });
@@ -73,6 +74,8 @@ export function AppearancePanel() {
   const zoomable = !!usePlatform().zoom;
   return (
     <div className="flex flex-col gap-7">
+      <DesignChoice />
+
       <section>
         <div className="mb-2 px-4 text-footnote text-dim uppercase">Mode</div>
         <div className="surface grid grid-cols-3 gap-3 rounded-list p-4" role="radiogroup" aria-label="Appearance">
@@ -115,7 +118,9 @@ export function AppearancePanel() {
         </div>
       </section>
 
-      <section>
+      {FLUID && <FluidLook />}
+
+      {!FLUID && <section>
         <div className="mb-2 px-4 text-footnote text-dim uppercase">Theme</div>
         <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Theme">
           {SCHEMES.map((s) => (
@@ -146,9 +151,9 @@ export function AppearancePanel() {
             </button>
           ))}
         </div>
-      </section>
+      </section>}
 
-      <section>
+      {!FLUID && <section>
         <div className="mb-2 px-4 text-footnote text-dim uppercase">Accent</div>
         <div className="surface grid grid-cols-5 gap-y-4 rounded-list px-2 py-4" role="radiogroup" aria-label="Accent">
           {[null, ...ACCENTS.map((a) => a.id)].map((id) => {
@@ -178,7 +183,7 @@ export function AppearancePanel() {
           })}
         </div>
         <p className="mt-2 px-4 text-footnote text-dim">Saved on this device only.</p>
-      </section>
+      </section>}
 
       {zoomable && <InterfaceSize />}
     </div>
@@ -219,7 +224,7 @@ function InterfaceSize() {
 export function appearanceSummary(): string {
   const t = useTheme.getState();
   const mode = APPEARANCES.find((a) => a.id === (t.appearance ?? "system"))?.name ?? "System";
-  return `${mode} · ${SCHEMES.find((s) => s.id === t.scheme)?.name ?? ""}`;
+  return `${mode} · ${FLUID ? "Fluid Goo" : (SCHEMES.find((s) => s.id === t.scheme)?.name ?? "")}`;
 }
 
 /* ── Calls ──────────────────────────────────────────────────────────────── */

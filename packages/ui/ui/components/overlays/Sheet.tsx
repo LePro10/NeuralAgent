@@ -39,6 +39,8 @@ import { useLayer } from '../../lib/layers';
 import { SPRING, TICK, pointAt, prefersReducedMotion, springPoints } from '../../lib/motion';
 import { useKeyboardInset, useLayoutMode, usePortalTarget, useSurfaceHeight } from '../../lib/surface';
 import { SNAPS } from '../../lib/tokens';
+import { byDesign } from '../../lib/design';
+import { FluidSheet } from './Sheet.fluid';
 
 export interface SheetProps {
   open: boolean;
@@ -71,7 +73,7 @@ type Inner = SheetProps & { boxRef: RefObject<HTMLDivElement | null>; target: HT
 const OPEN = SPRING.sheet;
 const SHUT = { ...SPRING.sheet, stiffness: 520 };
 
-export function Sheet(props: SheetProps) {
+function NeuralSheet(props: SheetProps) {
   const mode = useLayoutMode();
   const target = usePortalTarget();
   const { open, onClose } = props;
@@ -391,3 +393,5 @@ function Dialog({ onClose, title, eyebrow, children, footer, action, size = 'md'
     </div>
   );
 }
+
+export const Sheet = byDesign(NeuralSheet, FluidSheet);

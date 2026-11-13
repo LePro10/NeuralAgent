@@ -1,0 +1,130 @@
+/**
+ * Voice mode in the fluid design (D94). Fluid Goo has no voice screen, so it is built from its
+ * parts; the orb stays ours (it is the assistant's face).
+ *
+ *  ours                       Fluid Goo
+ *  dark page + coloured light →  Fluid Goo's backdrop (`Aurora` with the chosen variant; `plain`
+ *                               is the flat page colour)
+ *  eyebrow / status words    →  footnote / title type in the label colours
+ *  lit phrase                →  a soft accent wash (`--fg-accent` 14%)
+ *  round controls (52/64)    →  glass circles (`fg-material`, glass edge and glow); active = solid
+ *                               label colour; hang-up = solid system red
+ */
+import { Aurora } from 'fluid-goo';
+import { motion, useMotionValue } from 'motion/react';
+import { Mic, MicOff, PhoneOff, RotateCw, X } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { cn } from '../../lib/cn';
+import { useFluidPrefs } from '../../lib/design';
+import { haptic } from '../../lib/haptics';
+import { SPRING } from '../../lib/motion';
+import { Shimmer } from '../effects/Shimmer';
+import { AssistantOrb } from './AssistantOrb';
+import type { VoiceControlProps, VoiceOverlayProps, VoiceState } from './VoiceOverlay';
+
+const STATUS: Record<VoiceState, string> = { connecting: 'Connecting', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking', error: 'Connection lost' };
+const GLASS_EDGE = 'inset 0 0 0 1px var(--fg-glass-edge), inset 0 0 10px 0 var(--fg-glass-glow), var(--fg-shadow-md)';
+const EYEBROW: CSSProperties = { fontSize: 'var(--fg-text-footnote)', fontWeight: 600, letterSpacing: 'var(--fg-tracking-footnote)', color: 'var(--fg-label-secondary)' };
+
+function phrases(text: string) {
+  const parts = text.match(/[^.!?,;:—]+[.!?,;:—]*\s*/g) ?? [text];
+  let w = 0;
+  return parts.map((p) => { const n = p.trim().split(/\s+/).filter(Boolean).length; const start = w; w += n; return { text: p, start, end: w }; });
+}
+
+export function FluidVoiceOverlay({ state, transcript = '', spokenWords = 0, heard, muted, onMute, onEnd, onInterrupt, onRetry, level, label = 'Voice', subtitle, controls, call, className }: VoiceOverlayProps) {
+  const { background } = useFluidPrefs();
+  const fallback = useMotionValue(0);
+  const list = useMemo(() => phrases(transcript), [transcript]);
+  const current = list.findIndex((p) => spokenWords < p.end);
+  const box = useRef<HTMLDivElement>(null);
+  const lit = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const b = box.current, l = lit.current;
+    if (b && l) b.scrollTo({ top: l.offsetTop - b.clientHeight / 2 + l.offsetHeight / 2, behavior: 'smooth' });
+  }, [current]);
+  const speaking = state === 'speaking' && !!transcript;
+  const big = { fontSize: 'var(--fg-text-title2)', lineHeight: 1.4, color: 'var(--fg-label)' } as const;
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.18 } }} transition={{ duration: 0.3 }}
+      className={cn('absolute inset-0 z-30 flex flex-col items-center overflow-hidden', className)}
+      style={{ background: 'var(--fg-bg)', paddingTop: 'calc(var(--safe-top) + 14px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}>
+      {background !== 'plain' && <Aurora variant={background} />}
+      {call ? (
+        <div className="relative flex w-full max-w-[760px] flex-col items-center gap-0.5 px-5 pt-6 text-center">
+          <span style={{ fontSize: 'var(--fg-text-title2)', fontWeight: 700, color: 'var(--fg-label)' }}>{label}</span>
+          <span className="tabular-nums" style={{ fontSize: 'var(--fg-text-subhead)', color: 'var(--fg-label-secondary)' }}>{subtitle}</span>
+        </div>
+      ) : (
+        <div className="relative flex w-full max-w-[760px] items-center justify-between px-5">
+          <span style={EYEBROW}>{label}</span>
+          {state !== 'connecting' && state !== 'error' && <span style={{ fontSize: 'var(--fg-text-caption1)', color: 'var(--fg-label-tertiary)' }}>{speaking ? 'Talk or tap to interrupt' : 'Just talk'}</span>}
+        </div>
+      )}
+
+      <div className="relative flex min-h-0 w-full max-w-[640px] flex-1 flex-col items-center justify-center px-6">
+        <motion.button type="button" aria-label={speaking || state === 'thinking' ? 'Interrupt' : 'Assistant'}
+          onClick={() => { if (speaking || state === 'thinking') { haptic('select'); onInterrupt?.(); } }}
+          className="rounded-full outline-offset-8" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: state === 'error' ? 0.5 : 1 }} transition={SPRING.soft} whileTap={{ scale: 0.95 }}>
+          <AssistantOrb size={184} state={state === 'thinking' || state === 'connecting' ? 'busy' : 'idle'} level={level ?? fallback} className="!h-[min(48vw,184px)] !w-[min(48vw,184px)]" />
+        </motion.button>
+
+        <div className="mt-9 flex h-[140px] w-full flex-col items-center text-center">
+          {state === 'thinking' || state === 'connecting'
+            ? <Shimmer className="text-[length:var(--fg-text-footnote)] font-semibold">{STATUS[state]}</Shimmer>
+            : <span style={{ ...EYEBROW, ...(state === 'error' ? { color: 'var(--fg-system-red)' } : {}) }}>{muted && state === 'listening' ? 'Muted' : STATUS[state]}</span>}
+          {speaking ? (
+            <div ref={box} className="fade-y scroller relative mt-2.5 w-full flex-1 font-light" style={big}>
+              <p className="py-[1.2em]">
+                {list.map((p, i) => (
+                  <span key={i} ref={i === current ? lit : undefined} className="px-0.5 transition-colors duration-300 [box-decoration-break:clone] [-webkit-box-decoration-break:clone]"
+                    style={i < current ? { color: 'var(--fg-label-secondary)' } : i === current ? { color: 'var(--fg-label)', borderRadius: 'var(--fg-radius-xs)', background: 'color-mix(in oklab, var(--fg-accent) 14%, transparent)' } : { color: 'var(--fg-label-tertiary)' }}>
+                    {p.text}
+                  </span>
+                ))}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-2.5 line-clamp-3 font-light" style={big}>
+              {state === 'error' ? <span style={{ fontSize: 'var(--fg-text-body)', color: 'var(--fg-label-secondary)' }}>Can’t reach the voice service. Check your connection and try again.</span>
+                : muted ? <span style={{ color: 'var(--fg-label-tertiary)' }}>Microphone is off.</span>
+                : heard ? <span style={{ color: 'var(--fg-label-secondary)' }}>{heard}</span>
+                : state === 'listening' ? <span style={{ color: 'var(--fg-label-tertiary)' }}>Go ahead, I’m listening.</span> : null}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className={cn('relative flex items-start', call ? 'gap-6' : 'gap-3.5')}>
+        {state === 'error'
+          ? <FluidVoiceControl label="Try again" caption={call ? 'Retry' : undefined} onClick={() => onRetry?.()}><RotateCw size={21} strokeWidth={1.75} /></FluidVoiceControl>
+          : onMute && <FluidVoiceControl label={muted ? 'Unmute' : 'Mute'} caption={call ? 'Mute' : undefined} active={muted} disabled={state === 'connecting'} onClick={onMute}>{muted ? <MicOff size={21} strokeWidth={1.75} /> : <Mic size={21} strokeWidth={1.75} />}</FluidVoiceControl>}
+        {controls}
+        <span className="flex flex-col items-center gap-1.5">
+          <button type="button" aria-label={call ? 'End call' : 'End voice mode'} onClick={() => { haptic('heavy'); onEnd(); }}
+            className={cn('grid place-items-center rounded-full transition-[scale,filter] duration-200 hover:brightness-110 active:scale-90', call ? 'h-[64px] w-[64px]' : 'h-[52px] w-[52px]')}
+            style={{ background: 'var(--fg-system-red)', color: 'var(--fg-on-solid)', boxShadow: '0 6px 20px -6px var(--fg-system-red)' }}>
+            {call ? <PhoneOff size={24} strokeWidth={1.8} /> : <X size={21} strokeWidth={1.75} />}
+          </button>
+          {call && <span style={{ fontSize: 'var(--fg-text-caption1)', color: 'var(--fg-label-secondary)' }}>End</span>}
+        </span>
+      </div>
+      {call && state !== 'connecting' && state !== 'error' && <span className="relative mt-4" style={{ fontSize: 'var(--fg-text-caption1)', color: 'var(--fg-label-tertiary)' }}>{speaking ? 'Talk or tap the orb to interrupt' : 'Just talk'}</span>}
+    </motion.div>
+  );
+}
+
+/** A round call control as a Fluid Goo glass circle (52px, 64px with a caption). */
+export function FluidVoiceControl({ label, caption, active, disabled, onClick, children }: VoiceControlProps) {
+  return (
+    <span className="flex flex-col items-center gap-1.5">
+      <button type="button" aria-label={label} aria-pressed={active} disabled={disabled} onClick={() => { haptic('select'); onClick(); }}
+        className={cn('grid place-items-center rounded-full transition-[scale,background-color,color] duration-200 active:scale-90 disabled:opacity-40', !active && 'fg-material', caption ? 'h-[64px] w-[64px]' : 'h-[52px] w-[52px]')}
+        style={active ? { background: 'var(--fg-label)', color: 'var(--fg-bg)' } : { color: 'var(--fg-label)', boxShadow: GLASS_EDGE, ['--fg-translucency' as string]: 0.3 }}>
+        {children}
+      </button>
+      {caption && <span style={{ fontSize: 'var(--fg-text-caption1)', color: 'var(--fg-label-secondary)' }}>{caption}</span>}
+    </span>
+  );
+}

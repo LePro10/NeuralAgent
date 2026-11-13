@@ -16,8 +16,10 @@ import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { prefersReducedMotion } from '../../lib/motion';
 import type { GlassLevel } from '../../lib/tokens';
+import { byDesign } from '../../lib/design';
+import { FluidGlassPanel, FluidLiquidGlass } from './Glass.fluid';
 
-export function GlassPanel({ level, rim = true, children, className, style }: { level?: GlassLevel; rim?: boolean; children: ReactNode; className?: string; style?: CSSProperties }) {
+function NeuralGlassPanel({ level, rim = true, children, className, style }: { level?: GlassLevel; rim?: boolean; children: ReactNode; className?: string; style?: CSSProperties }) {
   return (
     <div data-glass={level && level !== 'default' ? level : undefined} className={cn('glass rounded-card', rim && 'rim', className)} style={style}>
       {children}
@@ -25,7 +27,7 @@ export function GlassPanel({ level, rim = true, children, className, style }: { 
   );
 }
 
-export function LiquidGlass({ children, level, tilt = 5, shine = 0.4, radius = 20, className }: {
+function NeuralLiquidGlass({ children, level, tilt = 5, shine = 0.4, radius = 20, className }: {
   children: ReactNode;
   level?: GlassLevel;
   /** Max tilt in degrees (0 = flat). */
@@ -67,3 +69,6 @@ export function LiquidGlass({ children, level, tilt = 5, shine = 0.4, radius = 2
     </div>
   );
 }
+
+export const GlassPanel = byDesign(NeuralGlassPanel, FluidGlassPanel);
+export const LiquidGlass = byDesign(NeuralLiquidGlass, FluidLiquidGlass);

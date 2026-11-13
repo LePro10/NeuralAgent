@@ -12,6 +12,8 @@ import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { useFinePointer } from '../../lib/hooks';
 import { EASE, SPRING } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidQuestionCard } from './QuestionCard.fluid';
 
 export interface Question {
   /** Short heading ("Time", "Scope"). */
@@ -24,9 +26,11 @@ export interface Question {
 }
 export interface Answer { picked: string[]; text?: string }
 
-export function QuestionCard({ questions, onSubmit, onSkip, title = 'Needs your answer', className }: {
+export interface QuestionCardProps {
   questions: Question[]; onSubmit: (answers: Answer[]) => void; onSkip?: () => void; title?: string; className?: string;
-}) {
+}
+
+function NeuralQuestionCard({ questions, onSubmit, onSkip, title = 'Needs your answer', className }: QuestionCardProps) {
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
   const [picked, setPicked] = useState<string[][]>(() => questions.map(() => []));
@@ -104,3 +108,5 @@ export function QuestionCard({ questions, onSubmit, onSkip, title = 'Needs your 
     </motion.div>
   );
 }
+
+export const QuestionCard = byDesign(NeuralQuestionCard, FluidQuestionCard);

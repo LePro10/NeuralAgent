@@ -7,10 +7,12 @@ import { motion } from 'motion/react';
 import { cn } from '../../lib/cn';
 import { EASE } from '../../lib/motion';
 import { Legend } from './Legend';
+import { byDesign } from '../../lib/design';
+import { FluidDonut } from './Donut.fluid';
 
 export interface DonutPart { value: number; color: string; label?: string }
 
-export function Donut({ parts, center, sub, size = 104, thickness = 7, gap = 3, legend = true, className }: {
+function NeuralDonut({ parts, center, sub, size = 104, thickness = 7, gap = 3, legend = true, className }: {
   parts: DonutPart[];
   center?: string;
   sub?: string;
@@ -50,3 +52,5 @@ export function Donut({ parts, center, sub, size = 104, thickness = 7, gap = 3, 
     </div>
   );
 }
+
+export const Donut = byDesign(NeuralDonut, FluidDonut);

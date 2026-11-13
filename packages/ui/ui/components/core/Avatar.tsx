@@ -5,8 +5,10 @@
  */
 import { useState } from 'react';
 import { cn } from '../../lib/cn';
+import { byDesign } from '../../lib/design';
+import { FluidAvatar, FluidAvatarStack } from './Avatar.fluid';
 
-export function Avatar({ name, src, size = 32, color, ring, className }: { name: string; src?: string; size?: number; color?: string; ring?: boolean; className?: string }) {
+function NeuralAvatar({ name, src, size = 32, color, ring, className }: { name: string; src?: string; size?: number; color?: string; ring?: boolean; className?: string }) {
   // A photo that does not load (offline, blocked) falls back to the initials.
   const [broken, setBroken] = useState<string | undefined>();
   const photo = src && broken !== src ? src : undefined;
@@ -31,7 +33,7 @@ export function Avatar({ name, src, size = 32, color, ring, className }: { name:
 }
 
 /** Overlapping avatars with a "+n" tail. */
-export function AvatarStack({ people, max = 4, size = 28 }: { people: { name: string; src?: string; color?: string }[]; max?: number; size?: number }) {
+function NeuralAvatarStack({ people, max = 4, size = 28 }: { people: { name: string; src?: string; color?: string }[]; max?: number; size?: number }) {
   const shown = people.slice(0, max);
   const rest = people.length - shown.length;
   return (
@@ -41,3 +43,6 @@ export function AvatarStack({ people, max = 4, size = 28 }: { people: { name: st
     </span>
   );
 }
+
+export const Avatar = byDesign(NeuralAvatar, FluidAvatar);
+export const AvatarStack = byDesign(NeuralAvatarStack, FluidAvatarStack);

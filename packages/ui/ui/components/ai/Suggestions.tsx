@@ -9,12 +9,16 @@ import { ArrowUpRight, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { EASE } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidSuggestionGrid } from './Suggestions.fluid';
 
 export interface Suggestion { title: string; detail?: string; Icon?: LucideIcon; prompt?: string }
 
-export function SuggestionGrid({ items, onPick, layout = 'grid', delay = 0.15, className }: {
+export interface SuggestionGridProps {
   items: Suggestion[]; onPick: (s: Suggestion) => void; layout?: 'grid' | 'rail'; delay?: number; className?: string;
-}) {
+}
+
+function NeuralSuggestionGrid({ items, onPick, layout = 'grid', delay = 0.15, className }: SuggestionGridProps) {
   const enter = (i: number, axis: 'x' | 'y') => ({
     initial: { opacity: 0, [axis]: 8 }, animate: { opacity: 1, [axis]: 0 },
     transition: { duration: 0.5, ease: EASE.outSoft, delay: delay + i * 0.03 },
@@ -48,3 +52,5 @@ export function SuggestionGrid({ items, onPick, layout = 'grid', delay = 0.15, c
     </div>
   );
 }
+
+export const SuggestionGrid = byDesign(NeuralSuggestionGrid, FluidSuggestionGrid);

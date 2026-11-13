@@ -9,10 +9,12 @@ import { cn } from '../../lib/cn';
 import { LogoLoader } from '../effects/LogoLoader';
 import { Shimmer } from '../effects/Shimmer';
 import { AssistantOrb } from './AssistantOrb';
+import { byDesign } from '../../lib/design';
+import { FluidThinkingIndicator } from './Thinking.fluid';
 
 export type ThinkingVariant = 'mark' | 'shimmer' | 'dots' | 'orb' | 'pulse';
 
-export function ThinkingIndicator({ variant = 'mark', label = 'Thinking', className }: { variant?: ThinkingVariant; label?: string; className?: string }) {
+function NeuralThinkingIndicator({ variant = 'mark', label = 'Thinking', className }: { variant?: ThinkingVariant; label?: string; className?: string }) {
   const text = `${label.replace(/[.…]+$/, '')}…`;
   if (variant === 'mark') {
     return (
@@ -54,3 +56,5 @@ export function ThinkingIndicator({ variant = 'mark', label = 'Thinking', classN
   }
   return <span role="status" className={cn('text-chip', className)}><Shimmer>{text}</Shimmer></span>;
 }
+
+export const ThinkingIndicator = byDesign(NeuralThinkingIndicator, FluidThinkingIndicator);

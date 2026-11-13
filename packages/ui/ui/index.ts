@@ -18,3 +18,6 @@ export * from './lib/focus-trap';
 export * from './lib/surface';
 export * from './lib/navigation';
 export * from './lib/tokens';
+export * from './lib/design';
+export * from './fluid/DesignRoot';
+export * from './fluid/BackdropPreview';

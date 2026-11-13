@@ -1,9 +1,11 @@
 import { cn } from '../../lib/cn';
+import { byDesign } from '../../lib/design';
+import { FluidLegend } from './Legend.fluid';
 
 export interface Series { name: string; color: string }
 
 /** With more than one series a legend is always shown — colour alone never carries meaning. */
-export function Legend({ series, className }: { series: Series[]; className?: string }) {
+function NeuralLegend({ series, className }: { series: Series[]; className?: string }) {
   if (series.length < 2) return null;
   return (
     <div className={cn('flex flex-wrap gap-x-3.5 gap-y-1 text-meta text-dim', className)}>
@@ -11,3 +13,5 @@ export function Legend({ series, className }: { series: Series[]; className?: st
     </div>
   );
 }
+
+export const Legend = byDesign(NeuralLegend, FluidLegend);

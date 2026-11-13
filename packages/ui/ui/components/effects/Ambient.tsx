@@ -16,6 +16,8 @@ import { motion, useMotionValue, useTransform, type MotionValue } from 'motion/r
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { AMBIENT, AMBIENT_POSE, type AmbientName } from '../../lib/tokens';
 import { cn } from '../../lib/cn';
+import { byDesign } from '../../lib/design';
+import { FluidAmbient } from './Ambient.fluid';
 
 /** Gaussian falloff sampled for the gradient stops: exp(-K·(o·R)²). */
 const R = 0.9, K = 4.2;
@@ -25,7 +27,7 @@ const ORDER = [4, 0, 1, 2, 3];
 
 export type AmbientMotion = 'still' | 'breathe' | 'drift';
 
-export function Ambient({ name = 'home', colors, scrollY, height = 'min(60dvh, 520px)', intensity = 1, motion: move = 'still', className }: {
+export interface AmbientProps {
   name?: AmbientName;
   /** Five stops, dark → mid → dark. Overrides `name`. */
   colors?: readonly string[];
@@ -37,7 +39,9 @@ export function Ambient({ name = 'home', colors, scrollY, height = 'min(60dvh, 5
   /** A slow, cheap motion of the whole light. */
   motion?: AmbientMotion;
   className?: string;
-}) {
+}
+
+function NeuralAmbient({ name = 'home', colors, scrollY, height = 'min(60dvh, 520px)', intensity = 1, motion: move = 'still', className }: AmbientProps) {
   const id = useId().replace(/:/g, '');
   const box = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState(390 / 506);
@@ -77,3 +81,5 @@ export function Ambient({ name = 'home', colors, scrollY, height = 'min(60dvh, 5
     </motion.div>
   );
 }
+
+export const Ambient = byDesign(NeuralAmbient, FluidAmbient);

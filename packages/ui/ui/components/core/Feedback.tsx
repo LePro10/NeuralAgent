@@ -6,12 +6,14 @@ import { AlertTriangle, CheckCircle2, Info, XCircle, type LucideIcon } from 'luc
 import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { TONE, type Tone } from './Chips';
+import { byDesign } from '../../lib/design';
+import { FluidEmpty, FluidCallout, FluidStatusDot, FluidSpinner, FluidSkeleton, FluidSkeletonText, FluidSkeletonRow, FluidSkeletonList, FluidKbd } from './Feedback.fluid';
 
 /**
  * Empty state (iOS ContentUnavailable): a large soft icon, a title, one line of
  * detail, one action. `bare` drops the card (inside a List or a full page).
  */
-export function Empty({ Icon, title, detail, action, bare, className }: { Icon?: LucideIcon; title: string; detail?: ReactNode; action?: ReactNode; bare?: boolean; className?: string }) {
+function NeuralEmpty({ Icon, title, detail, action, bare, className }: { Icon?: LucideIcon; title: string; detail?: ReactNode; action?: ReactNode; bare?: boolean; className?: string }) {
   return (
     <div className={cn('grid place-items-center px-6 py-12 text-center', !bare && 'card', className)}>
       {Icon && (
@@ -29,7 +31,7 @@ export function Empty({ Icon, title, detail, action, bare, className }: { Icon?:
 const CALLOUT_ICON: Partial<Record<Tone, LucideIcon>> = { danger: XCircle, warning: AlertTriangle, success: CheckCircle2, accent: Info, neutral: Info, live: Info, ember: AlertTriangle, tab: Info };
 
 /** Inline message in a status tone (errors, hints, warnings). `action` sits at the end ("Try again"). */
-export function Callout({ tone = 'neutral', title, children, action, Icon, className }: { tone?: Tone; title?: string; children?: ReactNode; action?: ReactNode; Icon?: LucideIcon; className?: string }) {
+function NeuralCallout({ tone = 'neutral', title, children, action, Icon, className }: { tone?: Tone; title?: string; children?: ReactNode; action?: ReactNode; Icon?: LucideIcon; className?: string }) {
   const t = TONE[tone];
   const I = Icon ?? CALLOUT_ICON[tone] ?? Info;
   return (
@@ -45,24 +47,24 @@ export function Callout({ tone = 'neutral', title, children, action, Icon, class
 }
 
 /** Status dot: quiet by default, `glow` for "this matters", `pulse` for "happening now". */
-export function StatusDot({ tone = 'success', glow, pulse, size = 6, label }: { tone?: Tone; glow?: boolean; pulse?: boolean; size?: number; label?: string }) {
+function NeuralStatusDot({ tone = 'success', glow, pulse, size = 6, label }: { tone?: Tone; glow?: boolean; pulse?: boolean; size?: number; label?: string }) {
   const c = `var(--color-${({ neutral: 'dim', accent: 'accent', tab: 'tab', success: 'mint', warning: 'warning', danger: 'danger', live: 'live', ember: 'ember' } as const)[tone]})`;
   const style = { width: size, height: size, background: c, boxShadow: glow ? `0 0 ${size * 1.4}px ${c}` : undefined, ['--ping' as string]: c } as CSSProperties;
   return <i role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} className={cn('inline-block shrink-0 rounded-full', pulse && 'ping deko')} style={style} />;
 }
 
 /** Spinner: hairline ring with an accent arc. */
-export function Spinner({ size = 16, className, label = 'Loading' }: { size?: number; className?: string; label?: string }) {
+function NeuralSpinner({ size = 16, className, label = 'Loading' }: { size?: number; className?: string; label?: string }) {
   return <i role="status" aria-label={label} className={cn('spinner', className)} style={{ ['--size' as string]: `${size}px` } as CSSProperties} />;
 }
 
 /** Skeleton block. Compose shapes from it, or use a preset. */
-export function Skeleton({ className, style }: { className?: string; style?: CSSProperties }) {
+function NeuralSkeleton({ className, style }: { className?: string; style?: CSSProperties }) {
   return <div aria-hidden="true" className={cn('skeleton deko', className)} style={style} />;
 }
 
 /** Text lines that taper like a paragraph (90 / 72 / 54 %). */
-export function SkeletonText({ lines = 3, className }: { lines?: number; className?: string }) {
+function NeuralSkeletonText({ lines = 3, className }: { lines?: number; className?: string }) {
   return (
     <div className={cn('space-y-2.5', className)} aria-busy="true">
       {Array.from({ length: lines }, (_, i) => <Skeleton key={i} className="h-3" style={{ width: `${[90, 72, 54, 80, 64][i % 5]}%` }} />)}
@@ -71,7 +73,7 @@ export function SkeletonText({ lines = 3, className }: { lines?: number; classNa
 }
 
 /** A list row in waiting: tile + two lines (same height as a Row with detail). */
-export function SkeletonRow({ lead = true }: { lead?: boolean } = {}) {
+function NeuralSkeletonRow({ lead = true }: { lead?: boolean } = {}) {
   return (
     <div className="flex min-h-row-2 items-center gap-3 px-4 py-2" aria-hidden="true">
       {lead && <Skeleton className="size-icon-tile !rounded-tile" />}
@@ -81,7 +83,7 @@ export function SkeletonRow({ lead = true }: { lead?: boolean } = {}) {
 }
 
 /** A grouped list in waiting: use instead of a spinner wherever a List will appear. */
-export function SkeletonList({ rows = 5, lead = true, label, className }: { rows?: number; lead?: boolean; label?: boolean; className?: string }) {
+function NeuralSkeletonList({ rows = 5, lead = true, label, className }: { rows?: number; lead?: boolean; label?: boolean; className?: string }) {
   return (
     <div className={className} aria-busy="true" aria-label="Loading">
       {label && <Skeleton className="mb-2.5 ml-4 h-3 w-24" />}
@@ -92,6 +94,16 @@ export function SkeletonList({ rows = 5, lead = true, label, className }: { rows
   );
 }
 
-export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
+function NeuralKbd({ children, className }: { children: ReactNode; className?: string }) {
   return <kbd className={cn('inline-grid h-[18px] min-w-[18px] place-items-center rounded-xs bg-fill-2 px-1 font-mono text-tiny text-dim shadow-key', className)}>{children}</kbd>;
 }
+
+export const Empty = byDesign(NeuralEmpty, FluidEmpty);
+export const Callout = byDesign(NeuralCallout, FluidCallout);
+export const StatusDot = byDesign(NeuralStatusDot, FluidStatusDot);
+export const Spinner = byDesign(NeuralSpinner, FluidSpinner);
+export const Skeleton = byDesign(NeuralSkeleton, FluidSkeleton);
+export const SkeletonText = byDesign(NeuralSkeletonText, FluidSkeletonText);
+export const SkeletonRow = byDesign(NeuralSkeletonRow, FluidSkeletonRow);
+export const SkeletonList = byDesign(NeuralSkeletonList, FluidSkeletonList);
+export const Kbd = byDesign(NeuralKbd, FluidKbd);

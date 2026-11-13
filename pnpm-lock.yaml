@@ -384,6 +384,9 @@ importers:
 
   packages/ui:
     dependencies:
+      fluid-goo:
+        specifier: 0.11.0
+        version: 0.11.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^1.61.0
         version: 1.63.0(@types/react@19.3.0)(react@19.3.1)
@@ -1059,6 +1062,12 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fluid-goo@0.11.0:
+    resolution: {integrity: sha512-cis6XAOaxD039u3b69W/3WgNqLTIeZHQeZFvDtCX8T8MjVa+Tv61L/tMhBHj3n1/cWGtY7nmGYjjeVoVZxnSdA==}
+    peerDependencies:
+      react: '>=18'
+      react-dom: '>=18'
 
   framer-motion@14.7.1:
     resolution: {integrity: sha512-mFDYZxyfeZnpvL/zEQEqLZNYVA/ya47c9TBfZb/PEoNBBVSVvCLkMrCv9U38cuw72W161XENZwZB0+4nIBLEJg==}
@@ -2098,6 +2107,11 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  fluid-goo@0.11.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   framer-motion@14.7.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:

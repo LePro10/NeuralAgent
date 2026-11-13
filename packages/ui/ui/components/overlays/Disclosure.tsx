@@ -16,11 +16,13 @@ import { useId, useState, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { SPRING } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidDisclosure, FluidInlinePicker } from './Disclosure.fluid';
 
 /** Height settles without overshoot; content follows a beat later. */
 const OPEN = { ...SPRING.sheet, damping: 40 };
 
-export function Disclosure({ title, value, Icon, detail, open: controlled, onOpenChange, defaultOpen = false, children, className }: {
+function NeuralDisclosure({ title, value, Icon, detail, open: controlled, onOpenChange, defaultOpen = false, children, className }: {
   title: ReactNode;
   /** Current value at the right ("17:30", "Weekly"). Turns to the signal colour while open. */
   value?: ReactNode;
@@ -89,7 +91,7 @@ export interface PickerOption<T extends string> { value: T; label: string; detai
  * `list` for longer labels. Picking closes it after a short beat, so you
  * see the choice land.
  */
-export function InlinePicker<T extends string>({ title, value, options, onChange, Icon, kind = 'chips', format, open, onOpenChange, className }: {
+function NeuralInlinePicker<T extends string>({ title, value, options, onChange, Icon, kind = 'chips', format, open, onOpenChange, className }: {
   title: ReactNode;
   value: T;
   options: PickerOption<T>[];
@@ -162,3 +164,6 @@ export function InlinePicker<T extends string>({ title, value, options, onChange
     </Disclosure>
   );
 }
+
+export const Disclosure = byDesign(NeuralDisclosure, FluidDisclosure);
+export const InlinePicker = byDesign(NeuralInlinePicker, FluidInlinePicker);

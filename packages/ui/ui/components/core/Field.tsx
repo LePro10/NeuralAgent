@@ -7,13 +7,15 @@ import { Search as SearchIcon, X as XIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useLayoutEffect, useRef, type ReactNode, type Ref, type TextareaHTMLAttributes, type InputHTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
+import { byDesign } from '../../lib/design';
+import { FluidField, FluidInput, FluidTextArea, FluidSearchField, fluidInputClass } from './Field.fluid';
 
-/** The input recipe — use on any <input> that is not one of the components below. */
-export const inputClass =
+/** The input recipe of the neural design (the exported `inputClass` picks per design, at the end). */
+const neuralInputClass =
   'well h-control w-full rounded-field px-3 text-input text-bright outline-none placeholder:text-faint';
 
 /** Labelled field: a quiet label, the control, an optional hint or error. */
-export function Field({ label, hint, error, children, className }: { label: string; hint?: ReactNode; error?: string; children: ReactNode; className?: string }) {
+function NeuralField({ label, hint, error, children, className }: { label: string; hint?: ReactNode; error?: string; children: ReactNode; className?: string }) {
   return (
     <label className={cn('block', className)}>
       <span className="mb-1.5 block px-1 text-footnote text-dim">{label}</span>
@@ -29,12 +31,12 @@ export function Field({ label, hint, error, children, className }: { label: stri
   );
 }
 
-export function Input({ className, invalid, ref, ...props }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; ref?: Ref<HTMLInputElement> }) {
-  return <input ref={ref} aria-invalid={invalid || undefined} className={cn(inputClass, className)} {...props} />;
+function NeuralInput({ className, invalid, ref, ...props }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; ref?: Ref<HTMLInputElement> }) {
+  return <input ref={ref} aria-invalid={invalid || undefined} className={cn(neuralInputClass, className)} {...props} />;
 }
 
 /** Grows with its content up to `maxRows`, then scrolls. */
-export function TextArea({ className, maxRows = 8, value, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { maxRows?: number }) {
+function NeuralTextArea({ className, maxRows = 8, value, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { maxRows?: number }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -43,11 +45,11 @@ export function TextArea({ className, maxRows = 8, value, ...props }: TextareaHT
     const line = parseFloat(getComputedStyle(el).lineHeight) || 22;
     el.style.height = `${Math.min(el.scrollHeight, line * maxRows + 20)}px`;
   }, [value, maxRows]);
-  return <textarea ref={ref} value={value} rows={3} className={cn(inputClass, 'h-auto min-h-[88px] resize-none py-2.5 leading-relaxed', className)} {...props} />;
+  return <textarea ref={ref} value={value} rows={3} className={cn(neuralInputClass, 'h-auto min-h-[88px] resize-none py-2.5 leading-relaxed', className)} {...props} />;
 }
 
 /** iOS-style search: filled, no border, h-control-sm (36 on phones). */
-export function SearchField({ value, onChange, placeholder = 'Search', autoFocus, inputRef, hint, className }: {
+function NeuralSearchField({ value, onChange, placeholder = 'Search', autoFocus, inputRef, hint, className }: {
   value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; inputRef?: Ref<HTMLInputElement>;
   /** Small hint at the right while empty (e.g. the shortcut), desktop only. */
   hint?: string;
@@ -78,3 +80,11 @@ export function SearchField({ value, onChange, placeholder = 'Search', autoFocus
     </label>
   );
 }
+
+export const Field = byDesign(NeuralField, FluidField);
+export const Input = byDesign(NeuralInput, FluidInput);
+export const TextArea = byDesign(NeuralTextArea, FluidTextArea);
+export const SearchField = byDesign(NeuralSearchField, FluidSearchField);
+
+/** The input recipe — use on any <input> that is not one of the components above. */
+export const inputClass = byDesign<string>(neuralInputClass, fluidInputClass);

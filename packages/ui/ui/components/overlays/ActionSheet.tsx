@@ -21,8 +21,10 @@ import { useLayer } from '../../lib/layers';
 import { SPRING } from '../../lib/motion';
 import { usePortalTarget } from '../../lib/surface';
 import { menuKeys, type MenuEntry } from './Menu';
+import { byDesign } from '../../lib/design';
+import { FluidActionRows, FluidActionSheet } from './ActionSheet.fluid';
 
-export function ActionSheet({ open, onClose, title, message, items, onChoose, cancelLabel = 'Cancel' }: {
+function NeuralActionSheet({ open, onClose, title, message, items, onChoose, cancelLabel = 'Cancel' }: {
   open: boolean;
   onClose: () => void;
   /** Small centred heading (what the choice is about). */
@@ -78,7 +80,7 @@ export function ActionSheet({ open, onClose, title, message, items, onChoose, ca
 }
 
 /** The rows of an action sheet (also usable inside any sheet). */
-export function ActionRows({ items, onChoose }: { items: MenuEntry[]; onChoose: (e: MenuEntry) => void }) {
+function NeuralActionRows({ items, onChoose }: { items: MenuEntry[]; onChoose: (e: MenuEntry) => void }) {
   const choices = items.some((e) => e.checked !== undefined);
   return (
     <div className="list-rows">
@@ -108,3 +110,6 @@ export function ActionRows({ items, onChoose }: { items: MenuEntry[]; onChoose: 
     </div>
   );
 }
+
+export const ActionSheet = byDesign(NeuralActionSheet, FluidActionSheet);
+export const ActionRows = byDesign(NeuralActionRows, FluidActionRows);

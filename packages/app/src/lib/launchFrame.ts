@@ -28,7 +28,10 @@ export const SCHEME_ACCENT: Record<string, string> = { graphite: "graphite", mid
 export const THEME_SCRIPT =
   `try{var t=(JSON.parse(localStorage.getItem("neuralagent.theme")||"{}").state)||{},a=t.appearance||"system",h=document.documentElement,s=t.scheme||"night";` +
   `h.dataset.appearance=a==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):a;h.dataset.scheme=s;` +
-  `h.dataset.accent=t.accent||${JSON.stringify(SCHEME_ACCENT)}[s]||"ice"}catch(e){}`;
+  `h.dataset.accent=t.accent||${JSON.stringify(SCHEME_ACCENT)}[s]||"ice";` +
+  // The design (D94, packages/ui/ui/lib/design.ts) and what Fluid Goo reads from <html>.
+  `var d=JSON.parse(localStorage.getItem("neuralagent.design")||"{}").design==="fluid"?"fluid":"neural";h.dataset.design=d;` +
+  `if(d==="fluid"){h.dataset.fgTheme=h.dataset.appearance;h.classList.add("fg-root")}}catch(e){}`;
 
 /**
  * The launch element: flat ground colour, the ground's lights, an accent bloom and the mark. The

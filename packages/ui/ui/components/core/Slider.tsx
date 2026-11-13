@@ -9,8 +9,10 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { SPRING } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidSlider } from './Slider.fluid';
 
-export function Slider({ value, onChange, min = 0, max = 100, step = 1, label, format = (v) => String(v), bubble = true, ticks, className }: {
+function NeuralSlider({ value, onChange, min = 0, max = 100, step = 1, label, format = (v) => String(v), bubble = true, ticks, className }: {
   value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; label: string;
   format?: (v: number) => string;
   /** Value bubble above the thumb while dragging. */
@@ -95,3 +97,5 @@ export function Slider({ value, onChange, min = 0, max = 100, step = 1, label, f
     </div>
   );
 }
+
+export const Slider = byDesign(NeuralSlider, FluidSlider);

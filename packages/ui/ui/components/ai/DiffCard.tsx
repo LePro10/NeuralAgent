@@ -9,6 +9,8 @@ import { useMemo, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { SPRING } from '../../lib/motion';
 import { Segmented } from '../core/Segmented';
+import { byDesign } from '../../lib/design';
+import { FluidDiffCard } from './DiffCard.fluid';
 
 export type DiffLine =
   | { kind: 'same'; text: string; a: number; b: number }
@@ -70,9 +72,11 @@ function pairs(lines: DiffLine[]): [DiffLine | undefined, DiffLine | undefined][
   return rows;
 }
 
-export function DiffCard({ title, before, after, mode: initialMode = 'inline', context = 2, onUndo, className }: {
+export interface DiffCardProps {
   title: string; before: string; after: string; mode?: 'inline' | 'split'; context?: number; onUndo?: () => void; className?: string;
-}) {
+}
+
+function NeuralDiffCard({ title, before, after, mode: initialMode = 'inline', context = 2, onUndo, className }: DiffCardProps) {
   const [mode, setMode] = useState(initialMode);
   const lines = useMemo(() => diffLines(before, after, context), [before, after, context]);
   const added = lines.filter((l) => l.kind === 'add').length;
@@ -97,3 +101,5 @@ export function DiffCard({ title, before, after, mode: initialMode = 'inline', c
     </motion.div>
   );
 }
+
+export const DiffCard = byDesign(NeuralDiffCard, FluidDiffCard);

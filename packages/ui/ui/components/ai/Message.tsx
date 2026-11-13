@@ -10,11 +10,15 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { SPRING } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidAssistantMessage, FluidChatDivider, FluidMessageActions, FluidUserBubble } from './Message.fluid';
 
 /** The user's message. `clip` = max height before it folds (px). */
-export function UserBubble({ children, attachments, time, clip = 176, animate = true, className }: {
+export interface UserBubbleProps {
   children: ReactNode; attachments?: ReactNode; time?: string; clip?: number; animate?: boolean; className?: string;
-}) {
+}
+
+function NeuralUserBubble({ children, attachments, time, clip = 176, animate = true, className }: UserBubbleProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
   const [open, setOpen] = useState(false);
@@ -47,7 +51,9 @@ export function UserBubble({ children, attachments, time, clip = 176, animate = 
 }
 
 /** The assistant's answer: no bubble. Optional header (trace), body, footer (sources, actions). */
-export function AssistantMessage({ header, children, footer, className }: { header?: ReactNode; children: ReactNode; footer?: ReactNode; className?: string }) {
+export interface AssistantMessageProps { header?: ReactNode; children: ReactNode; footer?: ReactNode; className?: string }
+
+function NeuralAssistantMessage({ header, children, footer, className }: AssistantMessageProps) {
   return (
     <div className={cn('max-w-[660px]', className)}>
       {header}
@@ -64,11 +70,13 @@ export type Feedback = 'up' | 'down' | null;
  * The icons draw at 30px but keep a 44px touch target. `meta` is a faint
  * line at the end (model, tokens, time) — trust signals, not decoration.
  */
-export function MessageActions({ text, onRetry, onSpeak, feedback, onFeedback, meta, extra, className }: {
+export interface MessageActionsProps {
   text?: string; onRetry?: () => void; onSpeak?: () => void; feedback?: Feedback; onFeedback?: (f: Feedback) => void; meta?: ReactNode;
   extra?: { label: string; Icon: LucideIcon; onClick: () => void }[];
   className?: string;
-}) {
+}
+
+function NeuralMessageActions({ text, onRetry, onSpeak, feedback, onFeedback, meta, extra, className }: MessageActionsProps) {
   const [copied, setCopied] = useState(false);
   return (
     <div className={cn('-ml-2 flex items-center', className)}>
@@ -106,10 +114,15 @@ function Act({ label, onClick, active, children }: { label: string; onClick: () 
 }
 
 /** Day / section divider in a long conversation. */
-export function ChatDivider({ children }: { children: ReactNode }) {
+function NeuralChatDivider({ children }: { children: ReactNode }) {
   return (
     <div className="my-5 flex items-center gap-3" role="separator">
       <span className="h-[var(--hair)] flex-1 bg-line" /><span className="text-tiny text-faint tabular">{children}</span><span className="h-[var(--hair)] flex-1 bg-line" />
     </div>
   );
 }
+
+export const UserBubble = byDesign(NeuralUserBubble, FluidUserBubble);
+export const AssistantMessage = byDesign(NeuralAssistantMessage, FluidAssistantMessage);
+export const MessageActions = byDesign(NeuralMessageActions, FluidMessageActions);
+export const ChatDivider = byDesign(NeuralChatDivider, FluidChatDivider);

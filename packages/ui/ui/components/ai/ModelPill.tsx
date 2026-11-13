@@ -12,16 +12,20 @@ import { MENU_SURFACE } from '../overlays/MenuList';
 import { haptic } from '../../lib/haptics';
 import { useLayer } from '../../lib/layers';
 import { SPRING } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidModelPill } from './ModelPill.fluid';
 
 export interface ModelOption { id: string; label: string; detail?: string; badge?: string; disabled?: boolean }
 
-export function ModelPill({ models, value, onChange, fallback, align = 'left', className }: {
+export interface ModelPillProps {
   models: ModelOption[]; value: string; onChange: (id: string) => void;
   /** Label of the model actually answering, when it differs (shows the warning dot). */
   fallback?: string;
   align?: 'left' | 'center' | 'right';
   className?: string;
-}) {
+}
+
+function NeuralModelPill({ models, value, onChange, fallback, align = 'left', className }: ModelPillProps) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -75,3 +79,5 @@ export function ModelPill({ models, value, onChange, fallback, align = 'left', c
     </div>
   );
 }
+
+export const ModelPill = byDesign(NeuralModelPill, FluidModelPill);

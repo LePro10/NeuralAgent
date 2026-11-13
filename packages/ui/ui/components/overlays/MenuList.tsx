@@ -13,9 +13,12 @@ import { useId, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { SPRING } from '../../lib/motion';
 import type { MenuEntry } from './Menu';
+import { byDesign } from '../../lib/design';
+import { FLUID_MENU_SURFACE, FluidMenuItems } from './MenuList.fluid';
 
 /** Surface of small menus: opaque material, so labels read over busy content. */
-export const MENU_SURFACE = 'material rounded-menu p-1';
+const NEURAL_MENU_SURFACE = 'material rounded-menu p-1';
+export const MENU_SURFACE = byDesign<string>(NEURAL_MENU_SURFACE, FLUID_MENU_SURFACE);
 
 const list: Variants = { show: { transition: { staggerChildren: 0.018, delayChildren: 0.03 } } };
 const row: Variants = {
@@ -30,7 +33,7 @@ export function menuHeight(items: MenuEntry[], touch: boolean) {
   return items.length * rowH + items.filter((e) => e.divider && !e.section).length * 9 + items.filter((e) => e.section).length * 24 + 8;
 }
 
-export function MenuItems({ items, touch, onChoose, animate = true }: {
+function NeuralMenuItems({ items, touch, onChoose, animate = true }: {
   items: MenuEntry[];
   /** Finger-sized rows. */
   touch: boolean;
@@ -91,3 +94,5 @@ export function MenuItems({ items, touch, onChoose, animate = true }: {
     </motion.div>
   );
 }
+
+export const MenuItems = byDesign(NeuralMenuItems, FluidMenuItems);

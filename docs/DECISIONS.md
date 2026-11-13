@@ -1187,3 +1187,21 @@ app-mode host returns on `host.stop` instead of idling; launchd/systemd hosts st
 only fix the host (Dock Quit would still leave agents and the old version running), or plists with
 `KeepAlive.SuccessfulExit=false` so login hosts can end too (changes installed autostart entries;
 left for later).
+
+## D94 — A second design: Fluid Goo, picked per device (2026-11-13)
+The owner wants the whole app in the look of Fluid Goo (npm `fluid-goo`, MIT, React-only, all
+classes `fg-*`) without losing the design it has. So there are two designs: `neural` (unchanged,
+default) and `fluid`. Settings → Appearance → Design switches; the choice is saved on the device
+(`neuralagent.design` in localStorage) and the window reloads into it. The design is therefore a
+constant for the page (`DESIGN` in `packages/ui/ui/lib/design.ts`): every component of
+`@neuralagent/ui` keeps its name and props and exports `byDesign(NeuralX, FluidX)`, the fluid twin
+living in `X.fluid.tsx` and rendering the package's component (or its classes and tokens where
+there is no counterpart). A token bridge (`styles/fluid.css`) points our tokens at `--fg-*` so
+layout written with our Tailwind tokens follows. Fluid Goo's stylesheet is loaded only in the
+fluid design, in a cascade layer below Tailwind's utilities so `className` layout still applies.
+Fluid Goo's own look applies there (its accent, backdrops, translucency), not our schemes.
+Details: `docs/notes/fluid-design.md`. Alternatives: a live switch without reload (a wrapper and a
+context read in every component, and the root provider would remount the tree anyway); only a
+re-skin of our tokens (cheaper, but not Fluid Goo's components or motion); replacing the neural
+design (the owner wants both). The package is young (0.11.0 the day it was added) and pinned
+exactly; `pnpm-workspace.yaml` carries a `minimumReleaseAgeExclude` entry for it.

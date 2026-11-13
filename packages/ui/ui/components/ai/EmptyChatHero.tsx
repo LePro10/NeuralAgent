@@ -11,8 +11,10 @@ import { EASE } from '../../lib/motion';
 import { LogoLoader } from '../effects/LogoLoader';
 import { RevealText } from '../effects/RevealText';
 import { AssistantOrb } from './AssistantOrb';
+import { byDesign } from '../../lib/design';
+import { FluidEmptyChatHero } from './EmptyChatHero.fluid';
 
-export function EmptyChatHero({ name, greeting = 'How can I help', visual = 'mark', working, orb, children, align = 'center', className }: {
+export interface EmptyChatHeroProps {
   name?: string; greeting?: string;
   /** The mark at rest (default) or a small voice orb. */
   visual?: 'mark' | 'orb';
@@ -24,7 +26,9 @@ export function EmptyChatHero({ name, greeting = 'How can I help', visual = 'mar
   children?: ReactNode;
   align?: 'center' | 'start';
   className?: string;
-}) {
+}
+
+function NeuralEmptyChatHero({ name, greeting = 'How can I help', visual = 'mark', working, orb, children, align = 'center', className }: EmptyChatHeroProps) {
   const center = align === 'center';
   return (
     <div className={cn('flex flex-col', center ? 'items-center text-center' : 'items-start', className)}>
@@ -44,3 +48,5 @@ export function EmptyChatHero({ name, greeting = 'How can I help', visual = 'mar
     </div>
   );
 }
+
+export const EmptyChatHero = byDesign(NeuralEmptyChatHero, FluidEmptyChatHero);

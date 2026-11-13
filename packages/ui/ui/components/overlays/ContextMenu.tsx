@@ -17,6 +17,8 @@ import { usePortalTarget } from '../../lib/surface';
 import { frameOf, pointToLocal, toLocal, type Box } from './geometry';
 import { menuKeys, type MenuEntry } from './Menu';
 import { MENU_SURFACE, MenuItems, menuHeight } from './MenuList';
+import { byDesign } from '../../lib/design';
+import { FluidContextMenu } from './ContextMenu.fluid';
 
 interface Props {
   items: MenuEntry[];
@@ -38,7 +40,7 @@ interface Props {
 
 const HOLD_MS = 420;
 
-export function ContextMenu({ items, children, onTap, className, preview, selectable, disabled, radius = 16, onOpenChange }: Props) {
+function NeuralContextMenu({ items, children, onTap, className, preview, selectable, disabled, radius = 16, onOpenChange }: Props) {
   const target = usePortalTarget();
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<null | { rect: Box; at?: { x: number; y: number } }>(null);
@@ -166,3 +168,5 @@ function Overlay({ state, items, onClose, children, target, radius }: { state: {
     </div>
   );
 }
+
+export const ContextMenu = byDesign(NeuralContextMenu, FluidContextMenu);

@@ -9,8 +9,10 @@ import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { SPRING } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidOdometer } from './Odometer.fluid';
 
-export function Odometer({ value, format = (v) => v.toLocaleString('en-US'), unit, stagger = 0.03, className }: {
+export interface OdometerProps {
   value: number | string;
   format?: (v: number) => string;
   /** Quiet suffix after the number ("h", "%", "kg"). */
@@ -18,7 +20,9 @@ export function Odometer({ value, format = (v) => v.toLocaleString('en-US'), uni
   /** Seconds between reels, right to left. */
   stagger?: number;
   className?: string;
-}) {
+}
+
+function NeuralOdometer({ value, format = (v) => v.toLocaleString('en-US'), unit, stagger = 0.03, className }: OdometerProps) {
   const reduce = useReducedMotion();
   const text = typeof value === 'number' ? format(value) : value;
   const chars = [...text];
@@ -43,6 +47,8 @@ export function Odometer({ value, format = (v) => v.toLocaleString('en-US'), uni
     </span>
   );
 }
+
+export const Odometer = byDesign(NeuralOdometer, FluidOdometer);
 
 /** @deprecated Use Odometer — same reels, plus units and string values. */
 export const NumberTicker = Odometer;

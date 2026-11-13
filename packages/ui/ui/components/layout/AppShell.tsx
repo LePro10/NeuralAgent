@@ -25,6 +25,7 @@ import { cn } from '../../lib/cn';
 import { useHideOnScroll, useKeyboardOpen } from '../../lib/hooks';
 import { ShellProvider, Surface, useWidthMode, type LayoutMode } from '../../lib/surface';
 import { AuroraField } from '../effects/AuroraField';
+import { FLUID } from '../../lib/design';
 import { Sidebar, type SidebarItem } from './Sidebar';
 import { Dock } from './Dock';
 
@@ -100,7 +101,8 @@ export function AppShell<T extends string>({ nav, sidebar, tabbar, children, mod
       }}
     >
       {/* Phones keep a calm, still ground: no drifting field behind the reading. */}
-      {aurora && !phone && <AuroraField />}
+      {/* Fluid design: glass needs something behind it, on phones too. */}
+      {aurora && (FLUID || !phone) && <AuroraField />}
       {/* Reduced motion reaches every motion component inside, not only CSS. */}
       <MotionConfig reducedMotion="user">
         <Surface portal={ref} mode={mode}>

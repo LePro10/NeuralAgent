@@ -1,4 +1,4 @@
-import { App, DaemonProvider, storedZoom, type ChangelogEntry, type Dictation, type DuckApp, type Platform, type ServiceSwitch, type SystemAutostart, type SystemStatus, type UpdateInfo, type VoiceStatus } from "@neuralagent/app";
+import { App, DaemonProvider, DesignRoot, storedZoom, type ChangelogEntry, type Dictation, type DuckApp, type Platform, type ServiceSwitch, type SystemAutostart, type SystemStatus, type UpdateInfo, type VoiceStatus } from "@neuralagent/app";
 import "@neuralagent/app/styles.css";
 import { DaemonClient, webSocketTransport } from "@neuralagent/protocol";
 import { getVersion } from "@tauri-apps/api/app";
@@ -225,9 +225,11 @@ const zoomed = zoom === 1 ? Promise.resolve() : Promise.race([Promise.resolve(pl
 void zoomed.then(() =>
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <DaemonProvider client={client} platform={platform}>
-        <App />
-      </DaemonProvider>
+      <DesignRoot>
+        <DaemonProvider client={client} platform={platform}>
+          <App />
+        </DaemonProvider>
+      </DesignRoot>
     </StrictMode>,
   ),
 );

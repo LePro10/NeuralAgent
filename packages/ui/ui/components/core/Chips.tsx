@@ -9,6 +9,8 @@ import { useId, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { SPRING } from '../../lib/motion';
+import { byDesign } from '../../lib/design';
+import { FluidChips, FluidToggleChip, FluidPill } from './Chips.fluid';
 
 const chipCls = (on: boolean, own = true) => cn(
   'pressable relative isolate flex h-control-sm shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-chip',
@@ -19,7 +21,7 @@ const chipCls = (on: boolean, own = true) => cn(
 export interface ChipOption<T extends string> { value: T; label: string; count?: number; dot?: string; Icon?: LucideIcon; }
 
 /** Single-choice filter row. On phones it bleeds to the screen edge and scrolls; on wide containers it wraps. */
-export function Chips<T extends string>({ value, options, onChange, lead, nowrap, className }: {
+function NeuralChips<T extends string>({ value, options, onChange, lead, nowrap, className }: {
   value: T; options: ChipOption<T>[]; onChange: (v: T) => void;
   /** Extra chips in front (toggles), set off by a hairline. */
   lead?: ReactNode;
@@ -48,7 +50,7 @@ export function Chips<T extends string>({ value, options, onChange, lead, nowrap
 }
 
 /** One on/off chip, styled like `Chips`. */
-export function ToggleChip({ on, onChange, label, count, Icon }: { on: boolean; onChange: (v: boolean) => void; label: string; count?: number; Icon?: LucideIcon }) {
+function NeuralToggleChip({ on, onChange, label, count, Icon }: { on: boolean; onChange: (v: boolean) => void; label: string; count?: number; Icon?: LucideIcon }) {
   return (
     <button type="button" aria-pressed={on} onClick={() => { haptic('select'); onChange(!on); }} className={chipCls(on)}>
       {Icon && <Icon size={13} strokeWidth={1.75} />}
@@ -72,7 +74,7 @@ export const TONE: Record<Tone, { text: string; bg: string; border: string; dot:
 };
 
 /** Static status label: "Draft", "Sent", "3 left", "Live". */
-export function Pill({ children, tone = 'neutral', Icon, dot, size = 'md', className }: { children: ReactNode; tone?: Tone; Icon?: LucideIcon; dot?: boolean; size?: 'sm' | 'md'; className?: string }) {
+function NeuralPill({ children, tone = 'neutral', Icon, dot, size = 'md', className }: { children: ReactNode; tone?: Tone; Icon?: LucideIcon; dot?: boolean; size?: 'sm' | 'md'; className?: string }) {
   const t = TONE[tone];
   return (
     <span className={cn('inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full', size === 'sm' ? 'h-5 px-1.5 text-tiny' : 'h-6 px-2.5 text-meta', t.bg, t.text, className)}>
@@ -82,3 +84,7 @@ export function Pill({ children, tone = 'neutral', Icon, dot, size = 'md', class
     </span>
   );
 }
+
+export const Chips = byDesign(NeuralChips, FluidChips);
+export const ToggleChip = byDesign(NeuralToggleChip, FluidToggleChip);
+export const Pill = byDesign(NeuralPill, FluidPill);

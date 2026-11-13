@@ -20,6 +20,8 @@ import { MOD_KEY } from '../../lib/hooks';
 import { useLayer } from '../../lib/layers';
 import { SPRING } from '../../lib/motion';
 import { useLayoutMode, usePortalTarget } from '../../lib/surface';
+import { byDesign } from '../../lib/design';
+import { FluidCommandPalette } from './CommandPalette.fluid';
 
 export interface Command {
   id: string;
@@ -73,7 +75,7 @@ export function useCommandShortcut(toggle: () => void) {
   }, []);
 }
 
-export function CommandPalette({ open, onClose, groups, recent, placeholder = 'Search or jump to…', empty }: {
+function NeuralCommandPalette({ open, onClose, groups, recent, placeholder = 'Search or jump to…', empty }: {
   open: boolean;
   onClose: () => void;
   groups: CommandGroup[];
@@ -221,3 +223,5 @@ function Panel({ box, phone, onClose, groups, recent, placeholder, empty }: {
     </div>
   );
 }
+
+export const CommandPalette = byDesign(NeuralCommandPalette, FluidCommandPalette);

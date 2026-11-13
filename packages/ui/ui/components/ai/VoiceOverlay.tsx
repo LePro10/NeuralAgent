@@ -15,6 +15,8 @@ import { haptic } from '../../lib/haptics';
 import { SPRING } from '../../lib/motion';
 import { Shimmer } from '../effects/Shimmer';
 import { AssistantOrb } from './AssistantOrb';
+import { byDesign } from '../../lib/design';
+import { FluidVoiceControl, FluidVoiceOverlay } from './VoiceOverlay.fluid';
 
 export type VoiceState = 'connecting' | 'listening' | 'thinking' | 'speaking' | 'error';
 
@@ -27,7 +29,7 @@ function phrases(text: string) {
   return parts.map((p) => { const n = p.trim().split(/\s+/).filter(Boolean).length; const start = w; w += n; return { text: p, start, end: w }; });
 }
 
-export function VoiceOverlay({ state, transcript = '', spokenWords = 0, heard, muted, onMute, onEnd, onInterrupt, onRetry, level, label = 'Voice', subtitle, controls, call, className }: {
+export interface VoiceOverlayProps {
   state: VoiceState;
   /** What the assistant says (full text of the current answer). */
   transcript?: string;
@@ -50,7 +52,9 @@ export function VoiceOverlay({ state, transcript = '', spokenWords = 0, heard, m
   /** A phone call: hang-up glyph and captions under the controls. */
   call?: boolean;
   className?: string;
-}) {
+}
+
+function NeuralVoiceOverlay({ state, transcript = '', spokenWords = 0, heard, muted, onMute, onEnd, onInterrupt, onRetry, level, label = 'Voice', subtitle, controls, call, className }: VoiceOverlayProps) {
   const fallback = useMotionValue(0);
   const list = useMemo(() => phrases(transcript), [transcript]);
   const current = list.findIndex((p) => spokenWords < p.end);
@@ -132,7 +136,9 @@ export function VoiceOverlay({ state, transcript = '', spokenWords = 0, heard, m
 }
 
 /** A round call control (52px, 64px in calls) with an optional caption under it. */
-export function VoiceControl({ label, caption, active, disabled, onClick, children }: { label: string; caption?: string; active?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+export interface VoiceControlProps { label: string; caption?: string; active?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }
+
+function NeuralVoiceControl({ label, caption, active, disabled, onClick, children }: VoiceControlProps) {
   return (
     <span className="flex flex-col items-center gap-1.5">
       <button type="button" aria-label={label} aria-pressed={active} disabled={disabled} onClick={() => { haptic('select'); onClick(); }}
@@ -143,3 +149,6 @@ export function VoiceControl({ label, caption, active, disabled, onClick, childr
     </span>
   );
 }
+
+export const VoiceOverlay = byDesign(NeuralVoiceOverlay, FluidVoiceOverlay);
+export const VoiceControl = byDesign(NeuralVoiceControl, FluidVoiceControl);

@@ -17,8 +17,10 @@ import { cn } from '../../lib/cn';
 import { SPRING } from '../../lib/motion';
 import { Legend, type Series } from './Legend';
 import { num, useScrub } from './scrub';
+import { byDesign } from '../../lib/design';
+import { FluidBarChart } from './BarChart.fluid';
 
-export function BarChart({ values, labels, title, series, unit = '', format = num, highlight, future = Infinity, average = true, height = 140, action, className }: {
+function NeuralBarChart({ values, labels, title, series, unit = '', format = num, highlight, future = Infinity, average = true, height = 140, action, className }: {
   values: number[] | number[][];
   labels: string[];
   /** Line under the headline for bar i ("Tue, 14 Oct"). */
@@ -92,3 +94,5 @@ export function BarChart({ values, labels, title, series, unit = '', format = nu
     </div>
   );
 }
+
+export const BarChart = byDesign(NeuralBarChart, FluidBarChart);

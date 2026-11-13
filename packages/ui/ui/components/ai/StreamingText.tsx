@@ -13,8 +13,10 @@ import { Fragment, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { Citation, type Source } from './Sources';
 import { useSmoothText } from './stream';
+import { byDesign } from '../../lib/design';
+import { FluidStreamingText } from './StreamingText.fluid';
 
-export function StreamingText({ text, live = false, smooth = true, caret = true, sources, className }: {
+export interface StreamingTextProps {
   text: string;
   /** Still streaming: smooth, animate new words, show the caret. */
   live?: boolean;
@@ -22,7 +24,9 @@ export function StreamingText({ text, live = false, smooth = true, caret = true,
   caret?: boolean;
   sources?: Source[];
   className?: string;
-}) {
+}
+
+function NeuralStreamingText({ text, live = false, smooth = true, caret = true, sources, className }: StreamingTextProps) {
   const smoothed = useSmoothText(text, live);
   let shown = smooth ? smoothed : text;
   // An unclosed ** or ` mid-stream would flash raw symbols: hold it back until it closes.
@@ -74,3 +78,5 @@ function words(s: string, live: boolean, counter: { i: number }): ReactNode {
   if (!live) return s;
   return s.split(/(?<=\s)/).map((w) => <span key={counter.i++} className="word-in">{w}</span>);
 }
+
+export const StreamingText = byDesign(NeuralStreamingText, FluidStreamingText);

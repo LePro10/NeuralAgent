@@ -26,6 +26,8 @@ import { useLayoutMode, usePortalTarget } from '../../lib/surface';
 import { frameOf, toLocal, type Box } from './geometry';
 import { MENU_SURFACE, MenuItems, menuHeight } from './MenuList';
 import { ActionSheet } from './ActionSheet';
+import { byDesign } from '../../lib/design';
+import { FluidMenu } from './Menu.fluid';
 
 export interface MenuEntry {
   label: string;
@@ -77,7 +79,7 @@ export function menuKeys(e: React.KeyboardEvent<HTMLElement>, close: () => void)
 const GROW = { ...SPRING.snap, damping: 36 };
 const EDGE = 12;
 
-export function Menu({ trigger, items, title, align = 'end', width = 220, block }: {
+function NeuralMenu({ trigger, items, title, align = 'end', width = 220, block }: {
   /** Render the trigger; call `open()` from its onClick. */
   trigger: (open: () => void, isOpen: boolean) => ReactNode;
   items: MenuEntry[];
@@ -180,3 +182,5 @@ function PullDown({ at, align, width, items, title, onClose, onChoose, target }:
     target,
   );
 }
+
+export const Menu = byDesign(NeuralMenu, FluidMenu);

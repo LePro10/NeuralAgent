@@ -1,4 +1,6 @@
 export { App } from "./App";
+// The root every entry wraps the app in: Fluid Goo's provider in the fluid design (D94).
+export { DesignRoot } from "@neuralagent/ui";
 export { DaemonProvider, useClient, useDaemon, usePlatform, useUi } from "./lib/store";
 export type { ChangelogEntry, HudCallState, Platform, PushState, ServiceSwitch, ServiceSwitchApi, SystemApi, SystemAutostart, SystemPermission, SystemStatus, UpdateApi, UpdateInfo, WebUpdateApi } from "./lib/platform";
 export type { Dictation, DuckApp, VoiceApi, VoiceConfig, VoiceStatus } from "./lib/voice";

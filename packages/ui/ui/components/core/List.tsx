@@ -10,12 +10,14 @@ import { ChevronRight, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { ActivityMark, type Activity } from './Activity';
+import { byDesign } from '../../lib/design';
+import { FluidIconTile, FluidList, FluidRow } from './List.fluid';
 
 /** iOS system colours, for coloured icon tiles and semantic accents. */
 export type SysColor = 'blue' | 'green' | 'orange' | 'red' | 'yellow' | 'purple' | 'pink' | 'teal' | 'indigo' | 'gray';
 
 /** A coloured rounded square with a white glyph (iOS Settings). Size follows --spacing-icon-tile. */
-export function IconTile({ Icon, color = 'blue', activity, className, children }: { Icon?: LucideIcon; color?: SysColor; activity?: Activity; className?: string; children?: ReactNode }) {
+function NeuralIconTile({ Icon, color = 'blue', activity, className, children }: { Icon?: LucideIcon; color?: SysColor; activity?: Activity; className?: string; children?: ReactNode }) {
   const tile = (
     <span aria-hidden="true" className={cn('icon-tile', className)} style={{ ['--tile' as string]: `var(--color-sys-${color})` }}>
       {Icon ? <Icon strokeWidth={2} /> : children}
@@ -25,7 +27,7 @@ export function IconTile({ Icon, color = 'blue', activity, className, children }
 }
 
 /** A card of rows; optional quiet `label` above and `footer` note below. */
-export function List({ children, label, action, footer, className }: { children: ReactNode; label?: string; action?: ReactNode; footer?: ReactNode; className?: string }) {
+function NeuralList({ children, label, action, footer, className }: { children: ReactNode; label?: string; action?: ReactNode; footer?: ReactNode; className?: string }) {
   return (
     <div className={className}>
       {(label || action) && (
@@ -69,7 +71,7 @@ export interface RowProps {
 /** A text value longer than this goes under the title (second line) instead of squeezing it. */
 const LONG_VALUE = 16;
 
-export function Row({ Icon, leading, title, detail: detailProp, value: valueProp, trailing, onClick, href, danger, selected, tint, tile, wrap, chevron, activity }: RowProps) {
+function NeuralRow({ Icon, leading, title, detail: detailProp, value: valueProp, trailing, onClick, href, danger, selected, tint, tile, wrap, chevron, activity }: RowProps) {
   // "Notifications   Sound and notific…" → "Notifications" with "Sound and notification" below.
   const moved = !detailProp && typeof valueProp === 'string' && valueProp.length > LONG_VALUE;
   const detail = moved ? valueProp : detailProp;
@@ -112,3 +114,7 @@ export function Row({ Icon, leading, title, detail: detailProp, value: valueProp
     </Tag>
   );
 }
+
+export const IconTile = byDesign(NeuralIconTile, FluidIconTile);
+export const List = byDesign(NeuralList, FluidList);
+export const Row = byDesign(NeuralRow, FluidRow);

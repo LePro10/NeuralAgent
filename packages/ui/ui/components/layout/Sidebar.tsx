@@ -30,6 +30,8 @@ import { ACTIVITY_LABEL, ActivityMark, type Activity } from '../core/Activity';
 import { ContextMenu } from '../overlays/ContextMenu';
 import type { MenuEntry } from '../overlays/Menu';
 import { PLACES, type Place, type Signal } from '../../lib/tokens';
+import { byDesign } from '../../lib/design';
+import { FluidSidebar } from './Sidebar.fluid';
 
 export interface SidebarItem<T extends string = string> {
   id: T;
@@ -66,7 +68,7 @@ const RAIL = 60, OPEN = 176, INSET = 8;
 const INTENT_OUT = 240;
 const REST_SLOP = 8;
 
-export function Sidebar<T extends string>({ items: given, value, onChange, brand, above, footer, onSettings, settingsActive, search, shortcuts = true, openDelay = 200, pinned: pinnedProp, onPinnedChange, onReorder, renaming, onRename, className }: {
+function NeuralSidebar<T extends string>({ items: given, value, onChange, brand, above, footer, onSettings, settingsActive, search, shortcuts = true, openDelay = 200, pinned: pinnedProp, onPinnedChange, onReorder, renaming, onRename, className }: {
   items: SidebarItem<T>[];
   value: T;
   onChange: (id: T) => void;
@@ -337,3 +339,5 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
     />
   );
 }
+
+export const Sidebar = byDesign(NeuralSidebar, FluidSidebar);

@@ -4,7 +4,7 @@
 //   &update=0.3.0[&app=0.2.1][&service=0.2.0][&serviceError=1]   desktop: app update available
 //   &web=1[&update=0.3.0]                                          web remote: newer build deployed
 //   &system=missing|granted[&os=macos|windows|linux]               fake Settings → System (permissions, autostart)
-import { App, DaemonProvider, type ChangelogEntry, type Platform, type ServiceSwitch, type SystemStatus } from "@neuralagent/app";
+import { App, DaemonProvider, DesignRoot, type ChangelogEntry, type Platform, type ServiceSwitch, type SystemStatus } from "@neuralagent/app";
 import "@neuralagent/app/styles.css";
 import { DaemonClient, webSocketTransport } from "@neuralagent/protocol";
 import { createRoot } from "react-dom/client";
@@ -108,7 +108,9 @@ const client = new DaemonClient(platform.connect, {
   name: platform.clientName,
 });
 createRoot(document.getElementById("root")!).render(
-  <DaemonProvider client={client} platform={platform}>
-    <App />
-  </DaemonProvider>,
+  <DesignRoot>
+    <DaemonProvider client={client} platform={platform}>
+      <App />
+    </DaemonProvider>
+  </DesignRoot>,
 );
