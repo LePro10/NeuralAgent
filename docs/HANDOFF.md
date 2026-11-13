@@ -27,6 +27,8 @@ reloads. How it works, rules, what is done and the open list:
 **Next:** the open list in the note (remaining screens, live-data states, a real phone).
 `pnpm-workspace.yaml` has a `minimumReleaseAgeExclude` entry for `fluid-goo@0.11.0` (it was
 published the day it was added).
+Relay + website deployed: build `0.6.0+mwfhjxqm`, rollback image `neuralagent-relay:prev` =
+`0.5.6+mw24azcs`; health, `/changelog`, `/app/` checked. CI release run 43510238116.
 
 ## Released + deployed 0.5.6 (2026-11-04)
 Tag `v0.5.6` = `main` `d98c758`: only `fix/macos-quit-stops-daemon` (`177746f`, D93: normal Quit
