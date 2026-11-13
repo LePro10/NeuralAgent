@@ -18,15 +18,23 @@ click, guided learn, loose path on a real voice, the dictation history with real
 Owner idea, not started: Luna (projectWebsite) should keep "Pasted text" cards in its draft
 (a long paste was lost on reload, which motivated D85).
 
-## Fluid design (D94), unreleased, local commits on `main` (2026-11-13)
-A second design built on the npm package `fluid-goo` (pinned 0.11.0): Settings → Appearance →
-Design switches between NeuralAgent (default, unchanged) and Fluid Goo; the window reloads.
-How it works, rules, what is done and the open list: [notes/fluid-design.md](notes/fluid-design.md).
-Not pushed, not released, not installed on the owner's Mac. Try it: `pnpm dev` with a test
-`NEURALAGENT_HOME`, or screenshots with `--hash "&design=fluid"`. **Next:** the open list in the
-note (remaining screens, live-data states, a real phone), then a release when the owner says so.
-`pnpm-workspace.yaml` got a `minimumReleaseAgeExclude` entry for `fluid-goo@0.11.0` (it was
+## Released 0.6.0: Fluid design (D94) (2026-11-13)
+Tag `v0.6.0`: a second design built on the npm package `fluid-goo` (pinned 0.11.0). Settings →
+Appearance → Design switches between NeuralAgent (default, unchanged) and Fluid Goo; the window
+reloads. How it works, rules, what is done and the open list:
+[notes/fluid-design.md](notes/fluid-design.md). Try it without the installed app:
+`node scripts/dev/env.mjs up --seed`, then the dev URL with `&design=fluid` in the hash.
+**Next:** the open list in the note (remaining screens, live-data states, a real phone).
+`pnpm-workspace.yaml` has a `minimumReleaseAgeExclude` entry for `fluid-goo@0.11.0` (it was
 published the day it was added).
+
+## Released + deployed 0.5.6 (2026-11-04)
+Tag `v0.5.6` = `main` `d98c758`: only `fix/macos-quit-stops-daemon` (`177746f`, D93: normal Quit
+on macOS stops app, service and watchdog; "Quit (agents keep running)" and boot service unchanged).
+CI release run 41832943817. Relay build `0.5.6+mw24azcs`, rollback `neuralagent-relay:prev` =
+`0.5.5+mw1zlmvd`. Not in this release: the restart-after-update button (not approved) and the
+uncommitted `.github/workflows/ci.yml` change in the main checkout (left untouched).
+Not yet tried in the real app: Quit from Dock / Cmd+Q actually ending the service.
 
 ## Released + deployed 0.5.5 (2026-11-04)
 D92: connector tool schemas normalized (`connectors/schema.rs`, `Connector.warnings`), pilot tools
