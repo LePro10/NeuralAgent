@@ -2,7 +2,7 @@
 // pane) and Settings → Profiles (your own launch profiles). They were one sheet before (D71); now
 // they are Settings pages like the others, and the profile editor is a detail page.
 import type { CatalogEntry, Profile, Session } from "@neuralagent/protocol";
-import { Button, Callout, Empty, IconButton, InlinePicker, List, Row, toast, useLayoutMode } from "@neuralagent/ui";
+import { Button, Callout, Empty, FLUID, IconButton, InlinePicker, List, Row, toast, useLayoutMode } from "@neuralagent/ui";
 import { ExternalLink, Plus, RotateCw, UserCog } from "lucide-react";
 import { useState } from "react";
 import { phoneRouter } from "../../lib/phoneRoute";
@@ -71,8 +71,8 @@ export function AgentsPanel() {
   return (
     <div className="flex flex-col gap-7">
       {!target && <Callout tone="warning">Add a workspace first: installs run in one of its panes.</Callout>}
-      {agents.length > 0 && (
-        <div>
+      {agents.length > 0 && (() => {
+        const picker = (
           <InlinePicker
             title="Default agent"
             kind="list"
@@ -80,11 +80,17 @@ export function AgentsPanel() {
             options={agents.map((a) => ({ value: a.id, label: a.name }))}
             onChange={setDefault}
           />
-          <p className="mt-1.5 px-1 text-detail text-dim">
-            Used whenever NeuralAgent starts an agent on its own: the autopilot, building a connector and Neural. You can still pick another one each time.
-          </p>
-        </div>
-      )}
+        );
+        const help = "Used whenever NeuralAgent starts an agent on its own: the autopilot, building a connector and Neural. You can still pick another one each time.";
+        // Fluid: the picker sits in a settings group, the help as its footnote.
+        if (FLUID) return <List footer={help}>{picker}</List>;
+        return (
+          <div>
+            {picker}
+            <p className="mt-1.5 px-1 text-detail text-dim">{help}</p>
+          </div>
+        );
+      })()}
       {installed.length > 0 && (
         <List label="Installed">
           {installed.map((a) => (

@@ -1,9 +1,10 @@
 /** A small Markdown renderer for assistant text in Claude's reading style (no HTML is ever injected). */
-import { cn } from "@neuralagent/ui";
+import { byDesign, cn } from "@neuralagent/ui";
 import { Check, Copy, Image as ImageIcon, WrapText } from "lucide-react";
 import { Fragment, memo, useState, type ReactNode } from "react";
 import { writeClipboard } from "../../lib/clipboard";
 import { usePlatform } from "../../lib/store";
+import { FluidCodeBlock, FluidCopyButton, FluidMarkdown } from "./Markdown.fluid";
 
 type Block =
   | { t: "p"; text: string }
@@ -144,7 +145,7 @@ function Inline({ text }: { text: string }) {
 /** Writes text to the clipboard (lib/clipboard: native shell, Clipboard API, textarea fallback). */
 export const copyText = (text: string): Promise<boolean> => writeClipboard(text);
 
-export function CopyButton({ text, label = "Copy", withLabel, className }: { text: string; label?: string; withLabel?: boolean; className?: string }) {
+function NeuralCopyButton({ text, label = "Copy", withLabel, className }: { text: string; label?: string; withLabel?: boolean; className?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -177,7 +178,7 @@ const CODE_LINES = 24;
  * sideways; "Wrap" toggles), long blocks clamp to 24 lines. On phones it spans the full screen
  * width (the column gutter is 16 px) to gain room for code.
  */
-export function CodeBlock({ code, lang, bare }: { code: string; lang?: string; bare?: boolean }) {
+function NeuralCodeBlock({ code, lang, bare }: { code: string; lang?: string; bare?: boolean }) {
   const [wrap, setWrap] = useState(false);
   const [all, setAll] = useState(false);
   const lines = code.split("\n");
@@ -190,7 +191,7 @@ export function CodeBlock({ code, lang, bare }: { code: string; lang?: string; b
         <button type="button" onClick={() => setWrap(!wrap)} aria-pressed={wrap} aria-label={wrap ? "Don't wrap lines" : "Wrap lines"} title="Wrap" className={cn("relative grid size-7 place-items-center rounded-cv-sm transition-colors after:absolute after:-inset-1.5 hover:bg-cv-hover", wrap ? "text-cv-text" : "text-cv-muted")}>
           <WrapText size={14} strokeWidth={1.8} />
         </button>
-        <CopyButton text={code} label="Copy code" />
+        <NeuralCopyButton text={code} label="Copy code" />
       </div>
       <pre className={cn("px-3.5 pb-3 font-cv-mono text-cv-code text-cv-text", wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "cv-thin overflow-x-auto")}>{shown}</pre>
       {long && (
@@ -228,7 +229,7 @@ function Task({ done }: { done: boolean }) {
   );
 }
 
-export const Markdown = memo(function Markdown({ text, compact }: { text: string; compact?: boolean }) {
+const NeuralMarkdown = memo(function Markdown({ text, compact }: { text: string; compact?: boolean; streaming?: boolean }) {
   const blocks = parseBlocks(text);
   return (
     <div className={cn("cv-prose min-w-0 font-cv-serif font-cv-body text-cv-text [overflow-wrap:anywhere]", compact ? "text-cv-ui" : "text-cv-prose")}>
@@ -239,7 +240,7 @@ export const Markdown = memo(function Markdown({ text, compact }: { text: string
           case "h":
             return <div key={i} role="heading" aria-level={b.level} className={cn("mt-5 mb-1.5 font-cv-strong text-cv-text first:mt-0", HEADING[b.level - 1])}><Inline text={b.text} /></div>;
           case "code":
-            return <CodeBlock key={i} code={b.text} lang={b.lang} />;
+            return <NeuralCodeBlock key={i} code={b.text} lang={b.lang} />;
           case "quote":
             return <blockquote key={i} className="my-3 border-l-2 border-cv-line-strong pl-4 text-cv-text-2"><Inline text={b.text} /></blockquote>;
           case "hr":
@@ -257,7 +258,7 @@ export const Markdown = memo(function Markdown({ text, compact }: { text: string
                         {task && <Task done={task[1] !== " "} />}
                         <Inline text={task ? it.text.slice(task[0].length) : it.text} />
                         {it.code?.map((c, k) => (
-                          <div key={k} className="mt-2"><CodeBlock code={c.text} lang={c.lang} bare /></div>
+                          <div key={k} className="mt-2"><NeuralCodeBlock code={c.text} lang={c.lang} bare /></div>
                         ))}
                       </span>
                     </li>
@@ -310,3 +311,8 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
     </div>
   );
 }
+
+// The fluid design (D94) renders these with Fluid Goo (Markdown.fluid.tsx).
+export const Markdown = byDesign(NeuralMarkdown, FluidMarkdown);
+export const CodeBlock = byDesign(NeuralCodeBlock, FluidCodeBlock);
+export const CopyButton = byDesign(NeuralCopyButton, FluidCopyButton);

@@ -1,7 +1,8 @@
 // Autopilot → Chat: the conversation with the pilot. Right after creation it is the setup
 // interview. Tool steps are folded under each answer; a proposed playbook shows as a card.
 import type { Pilot, PilotMessage } from "@neuralagent/protocol";
-import { AssistantMessage, Button, Composer, Disclosure, StreamingText, ThinkingIndicator, UserBubble, ComposerDock } from "@neuralagent/ui";
+import { AssistantMessage, Button, Composer, Disclosure, FLUID, StreamingText, ThinkingIndicator, UserBubble, ComposerDock } from "@neuralagent/ui";
+import { Button as GooButton, Card } from "fluid-goo";
 import { ArrowDown, BellRing, ChevronRight, Wrench } from "lucide-react";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useStickToBottom } from "../claude/useStickToBottom";
@@ -43,7 +44,15 @@ export function Chat({ pilot, scroller, onOpenConnector }: { pilot: Pilot; scrol
 
   return (
     <div ref={content} className="flex flex-col gap-4 pb-28">
-      {setup && (
+      {setup && FLUID && (
+        // Fluid design: Fluid Goo's solid Card.
+        <Card variant="solid" padding={4} title="Let’s set up your autopilot" description="It asks a few short questions about your project and how you want it to help. Prefer to write it yourself? You can fill in the instructions directly.">
+          <GooButton size="sm" variant="soft" trailingIcon={<ChevronRight size={14} strokeWidth={2.2} />} onClick={() => setTab("instructions")}>
+            Skip, I’ll fill it in
+          </GooButton>
+        </Card>
+      )}
+      {setup && !FLUID && (
         <div className="surface flex flex-col gap-2 rounded-list p-4">
           <div className="text-headline text-bright">Let’s set up your autopilot</div>
           <p className="text-subhead text-dim">It asks a few short questions about your project and how you want it to help. Prefer to write it yourself? You can fill in the instructions directly.</p>
@@ -73,6 +82,11 @@ export function Chat({ pilot, scroller, onOpenConnector }: { pilot: Pilot; scrol
       {!stick.pinned && (
         <div className="sticky z-10 h-0" style={{ bottom: "calc(var(--tabbar-space, 0px) + 7.5rem)" }}>
           <div className="absolute inset-x-0 bottom-0 flex justify-center">
+            {FLUID ? (
+              <GooButton size="sm" variant="glass" leadingIcon={<ArrowDown size={14} strokeWidth={2} />} onClick={() => toBottom({ smooth: true })}>
+                {stick.unseen > 0 ? `${stick.unseen} new` : "Latest"}
+              </GooButton>
+            ) : (
             <button
               type="button"
               onClick={() => toBottom({ smooth: true })}
@@ -81,6 +95,7 @@ export function Chat({ pilot, scroller, onOpenConnector }: { pilot: Pilot; scrol
               <ArrowDown className="size-icon-sm" strokeWidth={2} />
               {stick.unseen > 0 ? `${stick.unseen} new` : "Latest"}
             </button>
+            )}
           </div>
         </div>
       )}
@@ -96,11 +111,18 @@ function StartIdeas({ pilot }: { pilot: Pilot }) {
     <div className="flex flex-col gap-3 px-1 pt-2">
       <p className="text-subhead text-dim">Tell the autopilot what to do. It can also build a connector for you: just say what you want to connect.</p>
       <div className="flex flex-wrap gap-2">
-        {ideas.map((t) => (
+        {ideas.map((t, i) =>
+          FLUID ? (
+            // Fluid design: Fluid Goo's suggestion capsules (glass, popping in one after another).
+            <button key={t} type="button" className="fg-chat-suggestion fg-material" style={{ ["--fg-i" as string]: i }} onClick={() => void run({ op: "pilot_send", id: pilot.id, text: t })}>
+              {t}
+            </button>
+          ) : (
           <Button key={t} size="sm" variant="ghost" onClick={() => void run({ op: "pilot_send", id: pilot.id, text: t })} className="rounded-full">
             {t}
           </Button>
-        ))}
+          ),
+        )}
       </div>
     </div>
   );

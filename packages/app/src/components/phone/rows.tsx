@@ -3,7 +3,8 @@
 // an answer right in the row: Allow / Deny for a permission, a reply field when it waits for the
 // next prompt.
 import type { AgentStatus, CvPrompt, Session } from "@neuralagent/protocol";
-import { SwipeRow, cn, haptic, toast, type SwipeAction } from "@neuralagent/ui";
+import { FLUID, SwipeRow, cn, haptic, toast, type SwipeAction } from "@neuralagent/ui";
+import { Button as GooButton, ChatComposer as GooComposer } from "fluid-goo";
 import { ArrowUp, ChevronDown, ChevronRight, RotateCw, Square, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { humanError } from "../../lib/agentReason";
@@ -12,6 +13,7 @@ import { activityOf } from "../../lib/status";
 import { useClient, useDaemon } from "../../lib/store";
 import { asPermission, parseTitle } from "../claude/PromptCard";
 import { EngineTile } from "../EngineTile";
+import { FluidAgentStatus } from "../fluidStatus";
 
 /** One status word per row; colour only where it says something (waiting, finished, failed). */
 const WORD: Record<AgentStatus, { label: string; tone: string }> = {
@@ -61,7 +63,7 @@ export function AgentInboxRow({ s, engine, project, now, live, onOpen, onClose }
             <span className="block truncate text-body text-bright">{s.title}</span>
             <Line>{[project, shortAgo(s.status_since, now)].filter(Boolean).join(" · ")}</Line>
           </span>
-          <span className={cn("shrink-0 text-footnote", w.tone)}>{w.label}</span>
+          {FLUID ? <FluidAgentStatus status={s.status} alive={s.alive || s.status === "error"} label={w.label} className="shrink-0" /> : <span className={cn("shrink-0 text-footnote", w.tone)}>{w.label}</span>}
           <ChevronRight strokeWidth={2.2} className="mr-3 size-icon-sm shrink-0 text-faint" />
         </button>
         {waiting && <Answer s={s} engine={engine} said={said} live={!!live} onOpen={onOpen} />}
@@ -146,6 +148,9 @@ function Answer({ s, engine, said, live, onOpen }: { s: Session; engine: string;
         <div className="flex flex-wrap gap-2">
           <Chip primary onClick={onOpen}>Answer</Chip>
         </div>
+      ) : replying && FLUID ? (
+        // Fluid design: Fluid Goo's Messages composer (glass capsule, send swells in with text).
+        <GooComposer autoFocus value={text} onValueChange={setText} onSubmit={() => void send()} placeholder={`Reply to ${s.title}`} aria-label={`Reply to ${s.title}`} maxRows={4} inputProps={{ enterKeyHint: "send" }} />
       ) : replying ? (
         <form
           className="flex items-end gap-2"
@@ -177,6 +182,13 @@ function Answer({ s, engine, said, live, onOpen }: { s: Session; engine: string;
 }
 
 function Chip({ children, onClick, primary, quiet }: { children: ReactNode; onClick: () => void; primary?: boolean; quiet?: boolean }) {
+  // Fluid design: Fluid Goo's capsule buttons (primary / soft / plain).
+  if (FLUID)
+    return (
+      <GooButton size="md" variant={primary ? "primary" : quiet ? "plain" : "soft"} onClick={onClick}>
+        {children}
+      </GooButton>
+    );
   return (
     <button
       type="button"

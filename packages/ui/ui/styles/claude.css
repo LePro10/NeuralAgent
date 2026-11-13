@@ -101,6 +101,65 @@
   --cv-weight-strong: 600;
 }
 
+/*
+ * Fluid design (D94): the Claude view drops Claude's warm palette and reading serif and wears
+ * Fluid Goo's tokens, so every `*-cv-*` utility (and the parts no fluid component replaces)
+ * looks native to Fluid Goo. Light and dark come from Fluid Goo's light-dark() tokens.
+ */
+html[data-design="fluid"]:root,
+html[data-design="fluid"] [data-appearance="light"] {
+  --cv-bg: var(--fg-bg);
+  --cv-surface: var(--fg-surface);
+  --cv-sunken: var(--fg-code-bg);
+  --cv-bubble: var(--fg-fill-quaternary);
+  --cv-text: var(--fg-label);
+  --cv-text-2: var(--fg-label-secondary);
+  --cv-muted: var(--fg-label-tertiary);
+  --cv-placeholder: var(--fg-label-tertiary);
+  --cv-line: var(--fg-separator);
+  --cv-line-soft: var(--fg-separator);
+  --cv-line-strong: var(--fg-separator-strong);
+  --cv-hover: var(--fg-fill-quaternary);
+  --cv-press: var(--fg-fill-tertiary);
+  --cv-chip: var(--fg-fill-quaternary);
+  --cv-clay: var(--fg-accent);
+  --cv-clay-strong: var(--fg-accent);
+  --cv-clay-soft: color-mix(in oklab, var(--fg-accent) 22%, transparent);
+  --cv-blue: var(--fg-system-blue);
+  --cv-primary: var(--fg-accent);
+  --cv-on-primary: var(--fg-on-accent);
+  --cv-on-clay: var(--fg-on-accent);
+  --cv-success: var(--fg-system-green);
+  --cv-danger: var(--fg-system-red-text);
+  --cv-danger-soft: color-mix(in oklab, var(--fg-system-red) 12%, transparent);
+  --cv-warning: var(--fg-system-orange);
+  --cv-code-ink: var(--fg-label);
+  --cv-code-bg: var(--fg-code-bg);
+  --cv-diff-add-bg: color-mix(in oklab, var(--fg-system-green) 16%, transparent);
+  --cv-diff-del-bg: color-mix(in oklab, var(--fg-system-red) 14%, transparent);
+  --cv-diff-add: var(--fg-system-green-text);
+  --cv-diff-del: var(--fg-system-red-text);
+  --cv-diff-add-pill: color-mix(in oklab, var(--fg-system-green) 22%, transparent);
+  --cv-diff-del-pill: color-mix(in oklab, var(--fg-system-red) 20%, transparent);
+  --cv-glass: var(--glass-bg);
+  --cv-scrim: light-dark(rgb(0 0 0 / .28), rgb(0 0 0 / .5));
+  --cv-shadow-composer: var(--fg-shadow-md);
+  --cv-shadow-card: var(--fg-shadow-sm);
+  --cv-shadow-pop: var(--fg-shadow-lg);
+  --cv-shadow-pill: var(--fg-shadow-md);
+  --cv-weight-body: var(--fg-weight-regular);
+  --cv-weight-strong: var(--fg-weight-semibold);
+  /* The reading serif becomes Fluid Goo's text face; radii take its steps. */
+  --font-cv-serif: var(--fg-font-sans);
+  --font-cv-mono: var(--fg-font-mono);
+  --radius-cv-xs: var(--fg-radius-xs);
+  --radius-cv-sm: var(--fg-radius-sm);
+  --radius-cv-md: var(--fg-radius-md);
+  --radius-cv-card: var(--fg-radius-lg);
+  --radius-cv-bubble: var(--fg-radius-lg);
+  --radius-cv-composer: var(--fg-radius-xl);
+}
+
 /* ── Claude view: utilities ──────────────────────────────────────────── */
 @theme inline {
   --color-cv-bg: var(--cv-bg);
@@ -142,19 +201,10 @@
   --color-cv-on-viewer: var(--cv-on-viewer);
   --color-cv-viewer-btn: var(--cv-viewer-btn);
 
-  --font-cv-serif: "Source Serif 4 Variable", "Source Serif 4", "Iowan Old Style", "Charter", ui-serif, Georgia, "Times New Roman", serif;
   --font-cv-sans: var(--font-sans);
-  --font-cv-mono: "SF Mono", ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
 
   --font-weight-cv-body: var(--cv-weight-body);
   --font-weight-cv-strong: var(--cv-weight-strong);
-
-  --radius-cv-xs: 5px;
-  --radius-cv-sm: 8px;
-  --radius-cv-md: 12px;
-  --radius-cv-card: 20px;
-  --radius-cv-bubble: var(--claude-radius-bubble, 18px);
-  --radius-cv-composer: var(--claude-radius-composer, 24px);
 
   --shadow-cv-composer: var(--cv-shadow-composer);
   --shadow-cv-card: var(--cv-shadow-card);
@@ -168,6 +218,16 @@
 
 /* Sizes stay variables (not inlined) so phones can raise them below. */
 @theme {
+  /* Faces and radii stay variables too, so the fluid design can re-point them (values as before). */
+  --font-cv-serif: "Source Serif 4 Variable", "Source Serif 4", "Iowan Old Style", "Charter", ui-serif, Georgia, "Times New Roman", serif;
+  --font-cv-mono: "SF Mono", ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  --radius-cv-xs: 5px;
+  --radius-cv-sm: 8px;
+  --radius-cv-md: 12px;
+  --radius-cv-card: 20px;
+  --radius-cv-bubble: var(--claude-radius-bubble, 18px);
+  --radius-cv-composer: var(--claude-radius-composer, 24px);
+
   /* Reading sizes: assistant prose 16/1.65 on desktop, 17 on phones (claude-ui.md §1.4, §2). */
   --text-cv-prose: 16px;
   --text-cv-prose--line-height: 1.65;

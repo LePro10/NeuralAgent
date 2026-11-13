@@ -13,6 +13,8 @@ import type { AgentStatus, Session } from "@neuralagent/protocol";
 import {
   ConfirmSheet,
   cn,
+  Empty,
+  FLUID,
   Input,
   Island,
   IslandPanel,
@@ -24,6 +26,7 @@ import {
   useKeyboard,
   type MenuEntry,
 } from "@neuralagent/ui";
+import { Button as GooButton } from "fluid-goo";
 import { Copy, Download, GitBranch, GitCompare, Globe, Pencil, Plus, RotateCw, Square, TextSelect, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { copyWithToast } from "../../lib/clipboard";
@@ -151,12 +154,19 @@ function TerminalBody({ session }: { session: Session }) {
 function Stopped({ session, onRestart }: { session: Session; onRestart: () => void }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-4">
+      {FLUID ? (
+        // Fluid design: a Fluid Goo glass capsule (the stop reason, then Restart in the accent).
+        <GooButton variant="glass" size="lg" className="pointer-events-auto" trailingIcon={<RotateCw size={15} strokeWidth={2} style={{ color: "var(--fg-accent)" }} />} onClick={onRestart}>
+          {session.exit_code ? `Exited with code ${session.exit_code}` : "The agent has stopped"} · <span style={{ color: "var(--fg-accent)" }}>Restart</span>
+        </GooButton>
+      ) : (
       <button type="button" onClick={onRestart} className="material pressable pointer-events-auto flex h-11 items-center gap-2 rounded-full pr-4 pl-4 text-subhead text-ink shadow-float">
         <span>{session.exit_code ? `Exited with code ${session.exit_code}` : "The agent has stopped"}</span>
         <span className="flex items-center gap-1 text-accent">
           <RotateCw size={15} strokeWidth={2} /> Restart
         </span>
       </button>
+      )}
     </div>
   );
 }
@@ -171,6 +181,13 @@ function Connecting() {
 }
 
 function Gone({ onBack }: { onBack: () => void }) {
+  // Fluid design: Fluid Goo's EmptyState (via Empty's twin) with a soft Back button.
+  if (FLUID)
+    return (
+      <div className="grid h-full place-items-center p-8">
+        <Empty title="This agent is gone" detail="It was closed on the computer." action={<GooButton variant="soft" size="lg" onClick={onBack}>Back</GooButton>} bare />
+      </div>
+    );
   return (
     <div className="grid h-full place-items-center p-8 text-center">
       <div className="flex flex-col items-center gap-3">
@@ -444,9 +461,15 @@ function RenameRow({ value, done }: { value: string; done: (title?: string) => v
         enterKeyHint="done"
         className="min-w-0 flex-1"
       />
+      {FLUID ? (
+        <GooButton type="submit" variant="primary">
+          Save
+        </GooButton>
+      ) : (
       <button type="submit" className="pressable h-10 rounded-full bg-accent px-4 text-subhead text-bg">
         Save
       </button>
+      )}
     </form>
   );
 }

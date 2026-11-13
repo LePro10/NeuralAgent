@@ -4,13 +4,14 @@
  * mirrors the CLI's dialog: every tap answers on the screen, the daemon sends the next state.
  * The CLI's last step ("Review your answers" / Submit) shows as a confirm card.
  */
-import { cn, toast } from "@neuralagent/ui";
+import { cn, FLUID, toast } from "@neuralagent/ui";
 import { Check, ChevronRight, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useClient } from "../../lib/store";
 import { runKeys } from "./actions";
 import { AnswerField, Btn, DockCard } from "./DockCard";
 import type { CardProps } from "./PromptCard";
+import { FluidQuestion } from "./QuestionSheet.fluid";
 import { currentQuestion, NEXT_TAB, questionsOf, screenOptions, tabKeys } from "./promptState";
 
 export function QuestionCard({ sid, prompt, pending, phone, onTerminal, answer, dismiss }: CardProps) {
@@ -24,6 +25,44 @@ export function QuestionCard({ sid, prompt, pending, phone, onTerminal, answer, 
   const multi = q?.multiSelect ?? opts.some((o) => o.checked !== undefined);
   const last = tab >= qs.length - 1;
   const title = q?.question || prompt.title.split("\n").find((l) => /\?\s*$/.test(l.trim()))?.trim() || "Claude has a question";
+  const eyebrow = qs.length > 1 ? `Question ${tab + 1} of ${qs.length}` : "Claude asks";
+  const tabRow =
+    qs.length > 1 ? (
+      <div className="cv-noscrollbar flex gap-1.5 overflow-x-auto px-4 pb-2" role="tablist" aria-label="Questions">
+        {qs.map((x, i) => (
+          <button
+            key={i}
+            type="button"
+            role="tab"
+            aria-selected={i === tab}
+            onClick={() => i !== tab && void runKeys(client, sid, tabKeys(tab, i)).catch((e: Error) => toast(e.message, { tone: "danger" }))}
+            className={cn("h-11 shrink-0 rounded-full px-3.5 text-cv-meta transition-colors", i === tab ? "bg-cv-primary text-cv-on-primary" : "bg-cv-chip text-cv-text-2 hover:bg-cv-press")}
+          >
+            {x.header || `Question ${i + 1}`}
+          </button>
+        ))}
+      </div>
+    ) : null;
+
+  if (FLUID) {
+    // Fluid Goo's QuestionCard (QuestionSheet.fluid.tsx); ids are the options' places on screen.
+    return (
+      <FluidQuestion
+        title={title}
+        eyebrow={multi ? `${eyebrow} · Choose all that apply` : eyebrow}
+        tabs={tabRow && <div className="pt-3">{tabRow}</div>}
+        options={opts.map((o, i) => ({ id: String(i), label: o.label, description: o.description ?? desc(o.label), selected: o.selected, checked: o.checked, free: o.free }))}
+        multi={multi}
+        last={last}
+        phone={phone}
+        onPick={(id) => void answer(prompt.options[Number(id)]!)}
+        onOther={(id, t) => void answer(prompt.options[Number(id)]!, t)}
+        onNext={() => client.write(sid, NEXT_TAB)}
+        onTerminal={onTerminal}
+        onDismiss={dismiss}
+      />
+    );
+  }
 
   return (
     <DockCard
@@ -49,22 +88,7 @@ export function QuestionCard({ sid, prompt, pending, phone, onTerminal, answer, 
         ) : undefined
       }
     >
-      {qs.length > 1 && (
-        <div className="cv-noscrollbar flex gap-1.5 overflow-x-auto px-4 pb-2" role="tablist" aria-label="Questions">
-          {qs.map((x, i) => (
-            <button
-              key={i}
-              type="button"
-              role="tab"
-              aria-selected={i === tab}
-              onClick={() => i !== tab && void runKeys(client, sid, tabKeys(tab, i)).catch((e: Error) => toast(e.message, { tone: "danger" }))}
-              className={cn("h-11 shrink-0 rounded-full px-3.5 text-cv-meta transition-colors", i === tab ? "bg-cv-primary text-cv-on-primary" : "bg-cv-chip text-cv-text-2 hover:bg-cv-press")}
-            >
-              {x.header || `Question ${i + 1}`}
-            </button>
-          ))}
-        </div>
-      )}
+      {tabRow}
       <div className="px-2 pb-2" role={multi ? "group" : "radiogroup"} aria-label={title}>
         {opts.map((o, i) => {
           const d = o.description ?? desc(o.label);

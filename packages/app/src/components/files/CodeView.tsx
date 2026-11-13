@@ -1,6 +1,6 @@
 // Files explorer (D68): text and code with line numbers and light highlighting (highlight.ts).
 // Lines render in blocks that skip layout while off screen, so long files stay smooth.
-import { cn } from "@neuralagent/ui";
+import { FLUID, cn } from "@neuralagent/ui";
 import { memo, useMemo, type CSSProperties } from "react";
 import { highlight, type Line } from "./highlight";
 
@@ -20,7 +20,7 @@ export const CodeView = memo(function CodeView({ text, lang, wrap, className }: 
   }, [lines]);
   const gutter = `${Math.max(2, String(lines.length).length)}ch`;
   return (
-    <div className={cn("fv-code", className)} data-wrap={wrap} style={{ "--fv-gutter": gutter } as CSSProperties}>
+    <div className={cn("fv-code", FLUID && "fg-code-colors", className)} data-wrap={wrap} style={{ "--fv-gutter": gutter } as CSSProperties}>
       {blocks.map((b, bi) => (
         <div key={bi} className="fv-block" style={{ "--fv-rows": b.length } as CSSProperties}>
           {b.map((line, li) => (

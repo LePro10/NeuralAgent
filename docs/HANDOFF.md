@@ -18,6 +18,16 @@ click, guided learn, loose path on a real voice, the dictation history with real
 Owner idea, not started: Luna (projectWebsite) should keep "Pasted text" cards in its draft
 (a long paste was lost on reload, which motivated D85).
 
+## Fluid design (D94), unreleased, local commits on `main` (2026-11-13)
+A second design built on the npm package `fluid-goo` (pinned 0.11.0): Settings → Appearance →
+Design switches between NeuralAgent (default, unchanged) and Fluid Goo; the window reloads.
+How it works, rules, what is done and the open list: [notes/fluid-design.md](notes/fluid-design.md).
+Not pushed, not released, not installed on the owner's Mac. Try it: `pnpm dev` with a test
+`NEURALAGENT_HOME`, or screenshots with `--hash "&design=fluid"`. **Next:** the open list in the
+note (remaining screens, live-data states, a real phone), then a release when the owner says so.
+`pnpm-workspace.yaml` got a `minimumReleaseAgeExclude` entry for `fluid-goo@0.11.0` (it was
+published the day it was added).
+
 ## Released + deployed 0.5.5 (2026-11-04)
 D92: connector tool schemas normalized (`connectors/schema.rs`, `Connector.warnings`), pilot tools
 `build_connector`/`connector_status`, `PilotMessage.connector_id` -> live card in chat

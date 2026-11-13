@@ -7,7 +7,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal, type ITheme } from "@xterm/xterm";
-import { ContextMenu, haptic, toast, type MenuEntry } from "@neuralagent/ui";
+import { ContextMenu, FLUID, cn, designReady, haptic, toast, useFluidPrefs, type MenuEntry } from "@neuralagent/ui";
 import { ClipboardPaste, Copy, ScrollText, TextSelect } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { copyFromProgram, copyWithToast, readClipboardText } from "../lib/clipboard";
@@ -20,7 +20,32 @@ import { onShowTerminalText, TerminalTextSheet } from "./TerminalText";
 
 const FONT = '"IBM Plex Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace';
 
+/** Fluid Goo's terminal palette (`--fg-terminal-*`, ANSI 0–15). The tokens are `light-dark()` /
+ * `var()` expressions, so each is resolved to a plain colour through a probe element. */
+const FLUID_ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white", "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite"] as const;
+function fluidTheme(): ITheme {
+  // The tokens are scoped to Fluid Goo's terminal surface.
+  const scope = document.createElement("div");
+  scope.className = "fg-terminal";
+  scope.style.display = "none";
+  const probe = scope.appendChild(document.createElement("span"));
+  document.body.appendChild(scope);
+  const v = (name: string) => {
+    probe.style.color = `var(--fg-terminal-${name})`;
+    return getComputedStyle(probe).color;
+  };
+  const out: ITheme = { background: v("bg"), foreground: v("fg"), cursor: v("cursor"), cursorAccent: v("bg"), selectionBackground: v("selection"), selectionInactiveBackground: v("selection-inactive") };
+  FLUID_ANSI.forEach((key, i) => (out[key] = v(String(i))));
+  scope.remove();
+  return out;
+}
+
+/** Fluid: the terminal's page is Fluid Goo's terminal surface (`fg-terminal`, which also scopes the
+ * `--fg-terminal-*` tokens) with its inset. */
+const FLUID_FRAME = { paddingTop: "calc(var(--fg-terminal-inset) / 2)", paddingLeft: "var(--fg-terminal-inset)" } as const;
+
 function theme(): ITheme {
+  if (FLUID) return fluidTheme();
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(`--color-term-${name}`).trim();
   return {
@@ -104,6 +129,11 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, onFocus }:
   };
   const openTextRef = useRef(openText);
   openTextRef.current = openText;
+  // Fluid: the cursor is the accent colour; follow a change of it.
+  const fluidAccent = useFluidPrefs().accent;
+  useEffect(() => {
+    if (FLUID && term.current) term.current.options.theme = theme();
+  }, [fluidAccent]);
 
   useEffect(() => {
     const el = host.current!;
@@ -123,8 +153,11 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, onFocus }:
       minimumContrastRatio: 1,
     });
     term.current = t;
-    const retheme = () => (t.options.theme = theme());
+    // Fluid: `data-fg-theme` follows the appearance one microtask later, and the stylesheet loads
+    // after start, so read the palette on the next frame and again once the styles are in.
+    const retheme = () => (FLUID ? requestAnimationFrame(() => !disposed && (t.options.theme = theme())) : (t.options.theme = theme()));
     window.addEventListener(THEME_EVENT, retheme);
+    if (FLUID) void designReady.then(retheme);
     const fit = new FitAddon();
     t.loadAddon(fit);
     const uni = new Unicode11Addon();
@@ -450,7 +483,8 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, onFocus }:
   // Padding on a wrapper: FitAddon measures the host's box.
   return (
     <div
-      className="h-full w-full overflow-hidden pt-1 pl-2"
+      className={cn("h-full w-full overflow-hidden pt-1 pl-2", FLUID && "fg-terminal block rounded-none shadow-none")}
+      style={FLUID ? FLUID_FRAME : undefined}
       onMouseDown={() => onFocusRef.current()}
       onContextMenuCapture={() => setMouseMode((term.current?.modes.mouseTrackingMode ?? "none") !== "none")}
     >

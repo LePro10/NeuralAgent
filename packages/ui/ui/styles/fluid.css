@@ -164,3 +164,8 @@ html[data-design="fluid"] {
     opacity: calc(.75 + .35 * var(--fg-translucency));
   }
 }
+
+/* Fluid Goo's Markdown relies on the browser's list markers; Tailwind's preflight (base layer)
+   removes them, so they come back here. */
+html[data-design="fluid"] .fg-md ul { list-style: disc; }
+html[data-design="fluid"] .fg-md ol { list-style: decimal; }

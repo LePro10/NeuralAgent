@@ -3,7 +3,8 @@
 // finger-sized rows (long-press for actions); the desktop pane gets compact rows with arrow keys
 // and a right-click menu.
 import type { FileEntry, FileListing } from "@neuralagent/protocol";
-import { ContextMenu, Empty, IconButton, List, Menu, type MenuEntry, Row, SearchField, SkeletonList, Spinner, type SysColor, cn, toast } from "@neuralagent/ui";
+import { ContextMenu, Empty, FLUID, IconButton, List, Menu, type MenuEntry, Row, SearchField, SkeletonList, Spinner, type SysColor, cn, toast } from "@neuralagent/ui";
+import { Breadcrumbs } from "fluid-goo";
 import { ArrowDownUp, ChevronRight, Eye, EyeOff, FolderX, Link2, RotateCw, SearchX, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useClient } from "../../lib/store";
@@ -37,7 +38,15 @@ const SORTS: { key: SortKey; label: string }[] = [
 ];
 
 /** "project › src › components": each part goes back up to that folder. */
-export function Crumbs({ crumbs, onGo, className }: { crumbs: Crumb[]; onGo: (path: string) => void; className?: string }) {
+export const Crumbs = (props: { crumbs: Crumb[]; onGo: (path: string) => void; className?: string }) => (FLUID ? <FluidCrumbs {...props} /> : <NeuralCrumbs {...props} />);
+
+/** Fluid: Fluid Goo's `Breadcrumbs` (the middle folds into "…" on deep paths). */
+function FluidCrumbs({ crumbs, onGo, className }: { crumbs: Crumb[]; onGo: (path: string) => void; className?: string }) {
+  const items = crumbs.map((c, i) => ({ label: c.name, onClick: i === crumbs.length - 1 ? undefined : () => onGo(c.path) }));
+  return <Breadcrumbs aria-label="Folder path" items={items} maxItems={4} className={cn("min-w-0", className)} />;
+}
+
+function NeuralCrumbs({ crumbs, onGo, className }: { crumbs: Crumb[]; onGo: (path: string) => void; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;

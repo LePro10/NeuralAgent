@@ -12,7 +12,8 @@
  * do, and every entry is `memo`, so a live update re-renders only the turn it touches.
  */
 import type { CvBlock, CvMessage } from "@neuralagent/protocol";
-import { cn, Sheet } from "@neuralagent/ui";
+import { byDesign, cn, FLUID, Sheet } from "@neuralagent/ui";
+import { ToolStep } from "fluid-goo";
 import { ChevronRight, ClipboardList, Copy, Ellipsis, FileText, History, Layers, OctagonAlert, TextSelect, Users } from "lucide-react";
 import { canRewind } from "./actions";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -22,6 +23,7 @@ import { GalleryContext, NoImage, Pictures, Viewer, type Pic } from "./Images";
 import { copyText, CopyButton, Markdown, plainText } from "./Markdown";
 import { StepLabel, StepRun } from "./Steps";
 import { Answered, EditCards, Output, picName, picsOf, PlanCard, TodoCard } from "./tools";
+import { FluidFold, FluidRule, FluidText, FluidTurns } from "./Transcript.fluid";
 import { duration, inputOf, toolArg, type Res, type Use } from "./toolText";
 
 export const time = (ts: number) => (ts ? new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
@@ -129,7 +131,7 @@ function Actions({ text, ts, show, phone }: { text: string; ts: number; show: bo
 
 // ───────────── notes: errors, hooks, notifications, compaction ─────────────
 
-const Rule = ({ children }: { children: ReactNode }) => (
+const NeuralRule = ({ children }: { children: ReactNode }) => (
   <div className="my-5 flex items-center gap-3 font-cv-sans text-cv-meta text-cv-muted">
     <span className="h-px flex-1 bg-cv-line-soft" />
     <span className="flex max-w-4/5 min-w-0 items-center gap-1.5 truncate">{children}</span>
@@ -137,7 +139,7 @@ const Rule = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-function Fold({ icon, title, tone, children }: { icon: ReactNode; title: ReactNode; tone?: "danger"; children?: ReactNode }) {
+function NeuralFold({ icon, title, tone, children }: { icon: ReactNode; title: ReactNode; tone?: "danger"; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={cn("my-2 rounded-cv-md border font-cv-sans", tone === "danger" ? "border-cv-danger-soft bg-cv-danger-soft" : "border-cv-line-soft")}>
@@ -150,6 +152,10 @@ function Fold({ icon, title, tone, children }: { icon: ReactNode; title: ReactNo
     </div>
   );
 }
+
+// The fluid design (D94): ToolStep and Divider (Transcript.fluid.tsx).
+const Rule = byDesign(NeuralRule, FluidRule);
+const Fold = byDesign(NeuralFold, FluidFold);
 
 const ERROR_TITLE: Record<string, string> = {
   rate_limit: "Usage limit reached",
@@ -236,6 +242,7 @@ function PieceView({ p, e, running, live, waiting }: { p: Piece; e: Turn; runnin
   const latest = useContext(LatestTodoContext);
   switch (p.t) {
     case "text":
+      if (FLUID) return <FluidText text={p.text} live={live} />;
       return (
         <div className="my-3">
           <Markdown text={p.text} />
@@ -264,6 +271,14 @@ function PieceView({ p, e, running, live, waiting }: { p: Piece; e: Turn; runnin
 
 const Media = memo(function Media({ use, res }: { use: Use; res?: Res }) {
   const pics = useMemo(() => picsOf(use, res), [use, res]);
+  if (FLUID) {
+    return (
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <ToolStep tool={use.name} title={<StepLabel step={{ t: "tool", key: use.id, use }} res={res} />} />
+        <Pictures pics={pics} size="full" />
+      </div>
+    );
+  }
   return (
     <div className="my-2 font-cv-sans">
       <div className="flex min-h-cv-row min-w-0 items-center gap-2 text-cv-step">
@@ -288,7 +303,7 @@ const TurnView = memo(function TurnView({ e, running, live, waiting, last, phone
   const tap = useTapActions(phone && !!e.text);
   const end = e.pieces.length - 1;
   return (
-    <div className="group/turn my-3" onClick={tap.onClick}>
+    <div className={FLUID ? "group/turn flex min-w-0 flex-col gap-2" : "group/turn my-3"} onClick={tap.onClick}>
       {e.pieces.map((p, i) => (
         <PieceView key={p.key} p={p} e={e} running={running} live={live && i === end} waiting={waiting} />
       ))}
@@ -392,6 +407,60 @@ function UserActions({ text, m }: { text: string; m: CvMessage }) {
   );
 }
 
+/**
+ * Fluid design: the owner's message as the prompt of a Fluid Goo `AgentTurn` (the turn draws
+ * the soft fill). Same parts as `UserBubble`; Copy, Rewind and the time sit at the prompt's end
+ * on hover (desktop) or after a tap (phones).
+ */
+const FluidPrompt = memo(function FluidPrompt({ m, phone }: { m: CvMessage; phone: boolean }) {
+  const text = textOf(m);
+  const imageBlocks = m.blocks.filter((b): b is Extract<CvBlock, { k: "image" }> => b.k === "image");
+  const pics = useMemo((): Pic[] => imageBlocks.flatMap((b, i) => (b.image ? [{ img: b.image, caption: `Image ${i + 1}` }] : [])), [m]); // eslint-disable-line react-hooks/exhaustive-deps
+  const missing = imageBlocks.length - pics.length;
+  const pasted = m.blocks.filter((b): b is Extract<CvBlock, { k: "pasted" }> => b.k === "pasted");
+  const shell = m.blocks.find((b): b is Extract<CvBlock, { k: "shell" }> => b.k === "shell");
+  const long = text.split("\n").length > CLAMP_LINES || text.length > 1200;
+  const [all, setAll] = useState(false);
+  const tap = useTapActions(phone && !!text);
+  const rewind = useContext(RewindContext);
+  return (
+    <div className="group/user flex min-w-0 flex-col gap-2" onClick={tap.onClick}>
+      {pics.length > 0 && <Pictures pics={pics} size="tile" />}
+      {missing > 0 && (
+        <div className="flex gap-1.5">
+          {Array.from({ length: Math.min(missing, 4) }, (_, i) => <NoImage key={i} />)}
+        </div>
+      )}
+      {pasted.map((b, i) => <Pasted key={i} block={b} />)}
+      {shell && <Output text={shell.stdout ?? ""} stderr={shell.stderr} cmd={shell.command} label="Shell" />}
+      {text && !shell && (
+        <div className="flex min-w-0 items-start gap-2">
+          <div className={cn("selectable min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]", m.kind === "command" && "font-mono")}>
+            <div className={cn(long && !all && "line-clamp-12")}>{text}</div>
+            {long && (
+              <button type="button" onClick={() => setAll(!all)} className="mt-1 text-cv-meta text-cv-muted underline-offset-2 hover:underline">
+                {all ? "Show less" : "Show more"}
+              </button>
+            )}
+          </div>
+          {!phone && (
+            <div className="-my-1 -mr-2 flex shrink-0 items-center opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100">
+              {m.ts > 0 && <span className="mr-1 text-cv-meta text-cv-muted">{time(m.ts)}</span>}
+              <CopyButton text={text} label="Copy" />
+              {rewind && canRewind(m) && (
+                <button type="button" onClick={() => rewind(m)} aria-label="Rewind to here" title="Rewind to here" className="fg-chat-action">
+                  <History size={15} strokeWidth={1.75} />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {phone && text && tap.shown && <UserActions text={text} m={m} />}
+    </div>
+  );
+});
+
 // ───────────── the list ─────────────
 
 /**
@@ -449,7 +518,28 @@ export function Transcript({ entries, running, working, waiting, phone, onCopied
       <LatestTodoContext.Provider value={latest}>
         <MenuContext.Provider value={setHeld}>
         <RewindContext.Provider value={onRewind ?? null}>
-          {entries.map((e) => {
+          {FLUID ? (
+            <FluidTurns
+              entries={entries}
+              tail={tail}
+              working={working}
+              waiting={waiting}
+              sepOf={(e) => (e.sep !== null ? sepLabel(e.sep) : null)}
+              renderPrompt={(e) => (
+                <div data-entry={e.key} className={born.has(e.key) ? "animate-cv-rise" : undefined}>
+                  <FluidPrompt m={e.m} phone={phone} />
+                </div>
+              )}
+              renderEntry={(e) => {
+                const own = e === tail;
+                return (
+                  <div key={e.key} data-entry={e.key} className={cn("min-w-0", born.has(e.key) && "animate-cv-rise")}>
+                    {e.t === "user" ? null : e.t === "system" ? <Notice m={e.m} /> : <TurnView e={e} running={own ? running : NONE} live={own && working} waiting={own && waiting} last={own && !working} phone={phone} />}
+                  </div>
+                );
+              }}
+            />
+          ) : entries.map((e) => {
             const own = e === tail;
             return (
               <div key={e.key} data-entry={e.key} className={born.has(e.key) ? "animate-cv-rise" : undefined}>

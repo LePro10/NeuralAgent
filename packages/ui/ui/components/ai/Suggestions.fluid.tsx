@@ -21,7 +21,9 @@ export function FluidSuggestionGrid({ items, onPick, layout = 'grid', delay = 0.
   const stagger = (i: number) => ({ ['--fg-i' as string]: i, animationDelay: `calc(${delay}s + ${i} * 45ms)` }) as CSSProperties;
   if (layout === 'rail') {
     return (
-      <div data-no-swipe className={cn('rail -mx-4 gap-2 px-4 py-1', className)}>
+      // No snapping: the capsules pop in from a smaller scale, and snapping to that box would
+      // leave the rail scrolled past its first capsule.
+      <div data-no-swipe className={cn('rail -mx-4 snap-none gap-2 px-4 py-1', className)}>
         {items.map((s, i) => (
           <button key={s.title} type="button" style={stagger(i)} onClick={() => { haptic('select'); onPick(s); }}
             className="fg-chat-suggestion fg-material relative shrink-0 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']">

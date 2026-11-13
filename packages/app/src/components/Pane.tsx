@@ -1,5 +1,5 @@
 import type { PaneContent } from "@neuralagent/protocol";
-import { Button, Menu, Pill, cn, useLayoutMode } from "@neuralagent/ui";
+import { Button, FLUID, Menu, Pill, cn, useLayoutMode } from "@neuralagent/ui";
 import { Columns2, Ellipsis, FolderOpen, GitBranch, Globe, Maximize2, Minimize2, RotateCw, Rows2, X } from "lucide-react";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { isNoiseLine } from "../lib/agentReason";
@@ -12,6 +12,7 @@ import { FilesPane } from "./files/FilesPane";
 import { ClaudeView } from "./claude/ClaudeView";
 import { KeyBar } from "./KeyBar";
 import { TerminalView } from "./TerminalView";
+import { FluidBarButton, FluidBarGroup } from "./WorkspaceView.fluid";
 import { paneTitle, usePaneMenu, usePaneSession } from "./workspace/paneMenu";
 
 export interface PaneActions {
@@ -28,6 +29,19 @@ export interface PaneActions {
 const DRAG_TYPE = "application/x-neuralagent-pane";
 
 function HeaderButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  if (FLUID)
+    return (
+      <FluidBarButton
+        compact
+        icon={children}
+        label={label}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+      />
+    );
   return (
     <button
       type="button"
@@ -43,6 +57,11 @@ function HeaderButton({ label, onClick, children }: { label: string; onClick: ()
       {children}
     </button>
   );
+}
+
+/** The header's buttons: a row, or Fluid Goo's toolbar capsule in the fluid design. */
+function Actions({ className, children }: { className: string; children: ReactNode }) {
+  return FLUID ? <FluidBarGroup label="Pane" compact className={className}>{children}</FluidBarGroup> : <div className={className}>{children}</div>;
 }
 
 /**
@@ -122,7 +141,17 @@ export function Pane({ workspaceId, paneId, content, focused, zoomed, webgl, act
           {st && session && (session.status === "waiting" || session.status === "error") && (
             <Pill size="sm" tone={st.tone === "warning" ? "warning" : "danger"} dot className="shrink-0">{st.label}</Pill>
           )}
-          {session?.worktree && (
+          {session?.worktree && FLUID ? (
+            <FluidBarButton
+              compact
+              icon={<GitBranch size={13} strokeWidth={1.75} />}
+              label={`Own worktree on ${session.worktree.branch}: review, merge or discard`}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={() => showChanges(workspaceId, session.id)}
+            >
+              Worktree
+            </FluidBarButton>
+          ) : session?.worktree && (
             <button
               type="button"
               title={`Own worktree on ${session.worktree.branch}: review, merge or discard`}
@@ -135,7 +164,7 @@ export function Pane({ workspaceId, paneId, content, focused, zoomed, webgl, act
             </button>
           )}
           <span className="min-w-0 flex-1 truncate text-meta text-faint">{session?.last_line && session.status !== "waiting" && !isNoiseLine(session.last_line) ? session.last_line : ""}</span>
-          <div className={cn("flex shrink-0 items-center transition-opacity", focused ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100")}>
+          <Actions className={cn("flex shrink-0 items-center transition-opacity", focused ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100")}>
             {session?.preview_url && (
               <HeaderButton label={`Preview ${session.preview_url}`} onClick={() => actions.preview(session.preview_url!)}>
                 <Globe size={15} strokeWidth={1.7} />
@@ -168,7 +197,7 @@ export function Pane({ workspaceId, paneId, content, focused, zoomed, webgl, act
             <HeaderButton label="Close (⌘W)" onClick={menu.requestClose}>
               <X size={16} strokeWidth={1.7} />
             </HeaderButton>
-          </div>
+          </Actions>
         </div>
       )}
       <div className="relative min-h-0 flex-1">

@@ -7,13 +7,14 @@
  * plays them, else the client types the keys).
  */
 import type { CvMeta, CvOption, CvPrompt } from "@neuralagent/protocol";
-import { cn, toast } from "@neuralagent/ui";
+import { cn, FLUID, toast } from "@neuralagent/ui";
 import { Check, MessageSquareText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useClient } from "../../lib/store";
 import { act, runKeys, serverActions, takeRewind } from "./actions";
 import { AnswerField, Btn, DockCard } from "./DockCard";
 import { PlanCard } from "./PlanCard";
+import { FluidPermission } from "./PromptCard.fluid";
 import { denyKeys, freeTextKeys, pickKeys, promptKind, promptTool, screenOptions } from "./promptState";
 import { QuestionCard } from "./QuestionSheet";
 import { changeRows, Diff, toolTitle, type Use } from "./tools";
@@ -180,6 +181,33 @@ function PermissionCard({ sid, prompt, pending, cwd, phone, onTerminal, answer, 
     question || lines[0] || "Allow this action?"
   );
   const pairDenyAlways = phone && !!perm.always && !!perm.deny && !perm.rest.length;
+
+  if (FLUID) {
+    // Fluid Goo's PermissionPrompt (PromptCard.fluid.tsx), fed by the same reading of the menu.
+    const target = v?.target && !v.target.startsWith("this ") ? (/^(edit|write|read)$/.test(v.verb) ? (v.target.split(/[\\/]/).pop() ?? v.target) : rel(v.target)) : v?.target;
+    return (
+      <FluidPermission
+        tool={tool?.name ?? (isCommand ? "Bash" : rows || /file/i.test(header) ? "Edit" : "Tool")}
+        summary={v ? <>{v.verb} {target && (target.startsWith("this ") ? target : <code>{target}</code>)}</> : question || lines[0] || "Allow this action?"}
+        eyebrow={agent ? `${agent} (subagent) wants to` : v ? undefined : "Claude Code asks"}
+        command={command}
+        description={str(input.description)}
+        rows={rows}
+        path={rel(str(input.file_path ?? input.notebook_path))}
+        boxed={!command && !rows ? boxed : ""}
+        extra={extra}
+        cwd={cwd}
+        phone={phone}
+        always={[...(perm.always ? [perm.always] : []), ...perm.rest.map((o) => ({ ...o, note: "" }))]}
+        canDeny={!!perm.deny}
+        onAllow={(n) => void answer(opt(n ?? perm.allow))}
+        onDeny={() => (perm.deny ? void answer(opt(perm.deny)) : dismiss())}
+        onTell={tell}
+        onTerminal={onTerminal}
+        onDismiss={dismiss}
+      />
+    );
+  }
 
   return (
     <DockCard

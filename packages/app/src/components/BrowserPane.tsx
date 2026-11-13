@@ -1,4 +1,5 @@
-import { Callout, cn, useLayoutMode } from "@neuralagent/ui";
+import { Callout, FLUID, cn, useLayoutMode } from "@neuralagent/ui";
+import { BrowserFrame } from "fluid-goo";
 import { ExternalLink, RotateCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePlatform } from "../lib/store";
@@ -20,7 +21,46 @@ export function toUrl(s: string): string | null {
  * A page next to the terminals, usually the dev server of the app an agent is building. It is
  * sandboxed: it can run scripts and use its own origin, but cannot navigate the NeuralAgent window.
  */
-export function BrowserPane({ url, onNavigate, onFocus }: { url: string; onNavigate: (url: string) => void; onFocus: () => void }) {
+export function BrowserPane(props: { url: string; onNavigate: (url: string) => void; onFocus: () => void }) {
+  return FLUID ? <FluidBrowserPane {...props} /> : <NeuralBrowserPane {...props} />;
+}
+
+const SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads";
+const isLocal = (url: string) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/)/.test(url);
+
+/** Fluid: Fluid Goo's `BrowserFrame` (Safari chrome, history, device sizes, load line) around the
+ *  same sandboxed page. Its "open" button goes through the platform (the system browser). */
+function FluidBrowserPane({ url, onNavigate, onFocus }: { url: string; onNavigate: (url: string) => void; onFocus: () => void }) {
+  const platform = usePlatform();
+  const offline = platform.kind !== "desktop" && isLocal(url);
+  return (
+    <div
+      className="flex h-full min-h-0 flex-col"
+      onMouseDown={onFocus}
+      onClickCapture={(e) => {
+        const open = (e.target as Element).closest?.(".fg-browser__open");
+        if (!open) return;
+        e.preventDefault();
+        e.stopPropagation();
+        platform.openExternal(url);
+      }}
+    >
+      <BrowserFrame
+        src={url}
+        title="Preview"
+        sandbox={SANDBOX}
+        onNavigate={(u) => u !== url && onNavigate(u)}
+        openLabel="Open in browser"
+        state={offline ? "offline" : undefined}
+        offlineTitle="Preview runs on the computer"
+        offlineMessage="Open it there; showing it on this device comes with remote previews."
+        className="min-h-0 flex-1 rounded-none"
+      />
+    </div>
+  );
+}
+
+function NeuralBrowserPane({ url, onNavigate, onFocus }: { url: string; onNavigate: (url: string) => void; onFocus: () => void }) {
   const platform = usePlatform();
   const [draft, setDraft] = useState(url);
   const [reloads, setReloads] = useState(0);

@@ -2,7 +2,8 @@
 // pilot: project switcher, status line, on/off, Run now, and the tabs Inbox / Chat / Instructions.
 // Desktop keeps connectors in a local view; phones push them as pages of the phone router.
 import type { Pilot, Workspace } from "@neuralagent/protocol";
-import { Button, Empty, IconButton, Menu, Page, Segmented, Shimmer, Switch, useLayoutMode, ConfirmSheet, Sheet, Input, Field } from "@neuralagent/ui";
+import { Button, Empty, FLUID, IconButton, Menu, Page, Segmented, Shimmer, Switch, useLayoutMode, ConfirmSheet, Sheet, Input, Field } from "@neuralagent/ui";
+import { Button as GooButton } from "fluid-goo";
 import { ChevronDown, Ellipsis, Folder, Pencil, Play, Plane, Plug, Plus, Square, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { pilotAttention, statusLine, workspacesWithoutPilot } from "../../lib/autopilot";
@@ -172,7 +173,20 @@ function PilotView({ pilot, actions, onConnectors, onOpenConnector }: { pilot: P
           onSelect: () => void run<Pilot | undefined>({ op: "pilot_create", workspace_id: w.id }).then((p) => p !== undefined && usePilotUi.getState().setPilot(p && typeof p === "object" && "id" in p ? p.id : null, "chat")),
         })),
       ]}
-      trigger={(show) => (
+      trigger={(show) => FLUID ? (
+        // Fluid design: a Fluid Goo soft capsule button (folder, project, chevron).
+        <GooButton
+          size="sm"
+          variant="soft"
+          onClick={show}
+          aria-label="Switch project"
+          className="min-w-0"
+          leadingIcon={<Folder size={15} strokeWidth={1.75} />}
+          trailingIcon={state.pilots.length > 1 || free.length > 0 ? <ChevronDown size={15} strokeWidth={1.75} /> : undefined}
+        >
+          <span className="truncate">{project?.name ?? pilot.name}</span>
+        </GooButton>
+      ) : (
         <button type="button" onClick={show} className="pressable flex min-w-0 items-center gap-1.5 rounded-full bg-fill-2 py-1 pr-2 pl-3 text-subhead text-bright shadow-edge" aria-label="Switch project">
           <Folder className="size-icon-sm shrink-0 text-dim" />
           <span className="truncate">{project?.name ?? pilot.name}</span>

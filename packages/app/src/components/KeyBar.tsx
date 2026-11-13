@@ -1,4 +1,4 @@
-import { cn, haptic, IconButton, useKeyboardOpen } from "@neuralagent/ui";
+import { FLUID, cn, haptic, IconButton, useKeyboardOpen } from "@neuralagent/ui";
 import { ArrowUp, ClipboardPaste, CornerDownLeft, Ellipsis, ImagePlus, Keyboard, TextSelect } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CTRL_LETTERS, ctrlSeq, SEQ } from "../lib/termKeys";
@@ -141,11 +141,16 @@ function Key({ label, aria, onPress, pressed, repeat, wide }: {
         if (repeat && fired.current) { fired.current = false; return; }
         onPress();
       }}
-      className={cn(
-        "pressable grid h-9 shrink-0 place-items-center rounded-item font-mono text-footnote shadow-edge transition-colors",
-        wide ? "min-w-11 px-2" : "min-w-0 flex-1",
-        pressed ? "bg-accent text-bg" : "bg-fill-2 text-ink active:bg-fill-4",
-      )}
+      className={
+        FLUID
+          ? // Fluid: Fluid Goo's key cap (`Kbd`'s `fg-kbd__key`) at touch size.
+            cn("fg-kbd__key pressable h-9 shrink-0 rounded-item font-mono text-footnote transition-colors", wide ? "min-w-11 px-2" : "min-w-0 flex-1", pressed && "bg-accent text-on-color")
+          : cn(
+              "pressable grid h-9 shrink-0 place-items-center rounded-item font-mono text-footnote shadow-edge transition-colors",
+              wide ? "min-w-11 px-2" : "min-w-0 flex-1",
+              pressed ? "bg-accent text-bg" : "bg-fill-2 text-ink active:bg-fill-4",
+            )
+      }
     >
       {label}
     </button>

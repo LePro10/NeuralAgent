@@ -102,3 +102,22 @@
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
+
+/* Fluid design (D94): Fluid Goo's code colours (`--fg-code-*`, scoped by `fg-code-colors`, which
+ * CodeView adds in that design) and its weights, as in its CodeBlock / CodeEditor. */
+html[data-design="fluid"] .fv-code {
+  font-family: var(--fg-font-mono, var(--font-mono));
+  color: var(--fg-label);
+}
+html[data-design="fluid"] .fv-line::before { color: var(--fg-label-tertiary); }
+html[data-design="fluid"] .fv-line:hover::before { color: var(--fg-label-secondary); }
+html[data-design="fluid"] .fv-com { color: var(--fg-code-cm); font-style: normal; }
+html[data-design="fluid"] .fv-str { color: var(--fg-code-str); }
+html[data-design="fluid"] .fv-num { color: var(--fg-code-num); }
+html[data-design="fluid"] .fv-lit { color: var(--fg-code-lit); font-weight: var(--fg-weight-semibold); }
+html[data-design="fluid"] .fv-kw { color: var(--fg-code-kw); font-weight: var(--fg-weight-semibold); }
+html[data-design="fluid"] .fv-type { color: var(--fg-code-type); }
+html[data-design="fluid"] .fv-fn { color: var(--fg-code-fn); }
+html[data-design="fluid"] .fv-tag { color: var(--fg-code-tag); }
+html[data-design="fluid"] .fv-attr { color: var(--fg-code-at); }
+html[data-design="fluid"] .fv-prop { color: var(--fg-code-prop); }

@@ -1,6 +1,6 @@
 import { compact, money, totalTokens } from "../lib/format";
 import type { AgentStatus, Session } from "@neuralagent/protocol";
-import { Button, ConfirmSheet, Empty, IconButton, List, Menu, Page, SwipeRow, cn, toast, useLayoutMode, type MenuEntry, type SwipeAction } from "@neuralagent/ui";
+import { Button, ConfirmSheet, Empty, FLUID, IconButton, List, Menu, Page, SwipeRow, cn, toast, useLayoutMode, type MenuEntry, type SwipeAction } from "@neuralagent/ui";
 import { Bot, ChevronRight, Download, Ellipsis, ExternalLink, RotateCw, Square, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useOpenAgent } from "../lib/openAgent";
@@ -8,7 +8,9 @@ import { humanError } from "../lib/agentReason";
 import { agentSays, shortAgo, useNow } from "../lib/agentui";
 import { STATUS, activityOf } from "../lib/status";
 import { useCatalogSheet, useClient, useDaemon } from "../lib/store";
+import { Stat as GooStat } from "fluid-goo";
 import { EngineTile } from "./EngineTile";
+import { FluidAgentStatus } from "./fluidStatus";
 import { Glow } from "./Glow";
 
 const FIRST: Record<string, number> = { waiting: 0, error: 1, done: 2, working: 3, starting: 4, idle: 5, exited: 6 };
@@ -129,6 +131,7 @@ function Summary({ counts }: { counts: { waiting: number; working: number; done:
     { n: counts.working, label: "Working", tone: "text-bright", dot: "bg-success" },
     { n: counts.done, label: "Done", tone: "text-ember", dot: "bg-ember" },
   ];
+  if (FLUID) return <FluidSummary counts={counts} />;
   return (
     <div className="grid grid-cols-3 gap-2.5">
       {cells.map((c) => (
@@ -139,6 +142,30 @@ function Summary({ counts }: { counts: { waiting: number; working: number; done:
             <span className="truncate">{c.label}</span>
           </div>
         </div>
+      ))}
+    </div>
+  );
+}
+
+/** Fluid design: Fluid Goo's compact stat tiles (the number rolls on a spring), a status dot as the symbol. */
+function FluidSummary({ counts }: { counts: { waiting: number; working: number; done: number; error: number } }) {
+  const phone = useLayoutMode() === "phone";
+  const red = counts.error > 0 && counts.waiting === 0;
+  const cells = [
+    { n: counts.waiting + counts.error, label: "Need you", color: red ? "var(--fg-system-red)" : "var(--fg-system-orange)" },
+    { n: counts.working, label: "Working", color: "var(--fg-accent)" },
+    { n: counts.done, label: "Done", color: "var(--fg-system-green)" },
+  ];
+  return (
+    <div className="grid grid-cols-3 gap-2.5">
+      {cells.map((c) => (
+        <GooStat
+          key={c.label}
+          compact={phone}
+          label={c.label}
+          value={c.n}
+          icon={<span aria-hidden="true" className="inline-block size-2 rounded-full" style={{ background: c.n ? c.color : "var(--fg-fill-primary)" }} />}
+        />
       ))}
     </div>
   );
@@ -159,7 +186,7 @@ function AgentRow({ s, engine, now, onOpen, menu }: { s: Session; engine: string
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-headline text-bright">{s.title}</span>
           <span className="mt-0.5 flex items-center gap-1.5 text-footnote">
-            <span className={cn("shrink-0", WORD[s.status])}>{s.alive ? st.label : "Stopped"}</span>
+            {FLUID ? <FluidAgentStatus status={s.status} alive={s.alive} className="shrink-0" /> : <span className={cn("shrink-0", WORD[s.status])}>{s.alive ? st.label : "Stopped"}</span>}
             <span className="truncate text-dim">· {shortAgo(s.status_since, now)}</span>
           </span>
           {said && <span className="mt-1 line-clamp-2 block text-subhead text-ink">{said}</span>}

@@ -144,7 +144,9 @@ export default async ({ p, shot, sleep, tap, phone, home, args }) => {
   const row = (name) => p.locator("[data-row]", { hasText: name }).first();
   // The pane keeps its place in the layout: start from the project folder.
   const top = async () => {
-    await p.getByRole("navigation", { name: "Folder path" }).getByRole("button").first().click();
+    // Fluid design: the current folder is plain text in the breadcrumbs, so there may be no button.
+    const crumb = p.getByRole("navigation", { name: "Folder path" }).getByRole("button").first();
+    if (await crumb.count()) await crumb.click();
     await sleep(900);
   };
   await top();

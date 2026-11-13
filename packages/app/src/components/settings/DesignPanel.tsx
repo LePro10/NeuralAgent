@@ -1,13 +1,17 @@
 // Settings → Appearance: which design the app is drawn in (D94, docs/notes/fluid-design.md), and
 // the look of the Fluid Goo design (accent, background, translucency, glass). The design is saved
 // on this device; switching reloads the window into the other one (agents keep running).
-import { DESIGN, FLUID_ACCENTS, FLUID_BACKGROUNDS, FluidBackdropPreview, List, Row, Slider, Switch, cn, fluidAccentColor, haptic, setDesign, setFluidPrefs, useFluidPrefs, type Design } from "@neuralagent/ui";
+import { DESIGN, FLUID, FLUID_ACCENTS, FLUID_BACKGROUNDS, FluidBackdropPreview, List, Row, Slider, Switch, cn, fluidAccentColor, haptic, setDesign, setFluidPrefs, useFluidPrefs, type Design } from "@neuralagent/ui";
+import { ColorPicker, SettingsGroup } from "fluid-goo";
 import { Check } from "lucide-react";
+import type { ReactNode } from "react";
 
 const DESIGNS: { id: Design; name: string; detail: string }[] = [
   { id: "neural", name: "NeuralAgent", detail: "The design you know" },
   { id: "fluid", name: "Fluid Goo", detail: "Liquid glass that moves like liquid" },
 ];
+
+const SWATCHES = FLUID_ACCENTS.map((id) => ({ value: fluidAccentColor(id), label: id.charAt(0).toUpperCase() + id.slice(1) }));
 
 const title = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
@@ -24,11 +28,27 @@ function DesignMini({ id }: { id: Design }) {
   );
 }
 
-export function DesignChoice() {
+/** A titled block: our heading + `surface` card, or Fluid Goo's `SettingsGroup` in the fluid design. */
+export function Group({ title, footer, bare, className, children }: { title: string; footer?: string; bare?: boolean; className?: string; children: ReactNode }) {
+  if (FLUID)
+    return (
+      <SettingsGroup title={title} footer={footer}>
+        <div className={className}>{children}</div>
+      </SettingsGroup>
+    );
   return (
     <section>
-      <div className="mb-2 px-4 text-footnote text-dim uppercase">Design</div>
-      <div className="surface grid grid-cols-2 gap-3 rounded-list p-4" role="radiogroup" aria-label="Design">
+      <div className="mb-2 px-4 text-footnote text-dim uppercase">{title}</div>
+      <div className={cn(!bare && "surface rounded-list", className)}>{children}</div>
+      {footer && <p className="mt-2 px-4 text-footnote text-dim">{footer}</p>}
+    </section>
+  );
+}
+
+export function DesignChoice() {
+  return (
+    <Group title="Design" footer="Switching reloads this window. Agents keep running. Saved on this device only." className="grid grid-cols-2 gap-3 p-4">
+      <div className="contents" role="radiogroup" aria-label="Design">
         {DESIGNS.map((d) => {
           const on = DESIGN === d.id;
           return (
@@ -53,8 +73,7 @@ export function DesignChoice() {
           );
         })}
       </div>
-      <p className="mt-2 px-4 text-footnote text-dim">Switching reloads this window. Agents keep running. Saved on this device only.</p>
-    </section>
+    </Group>
   );
 }
 
@@ -63,6 +82,24 @@ export function FluidLook() {
   const { accent, background, translucency, glass } = useFluidPrefs();
   return (
     <>
+      {FLUID ? (
+        <SettingsGroup title="Accent">
+          <div className="px-4 py-3.5">
+            {/* Fluid Goo's swatch row; its default accent is blue, so "blue" stands for the default. */}
+            <ColorPicker
+              aria-label="Accent"
+              allowCustom={false}
+              swatches={SWATCHES}
+              value={fluidAccentColor(accent ?? "blue")}
+              onValueChange={(v) => {
+                haptic("select");
+                const id = FLUID_ACCENTS.find((a) => fluidAccentColor(a) === v) ?? null;
+                setFluidPrefs({ accent: id === "blue" ? null : id });
+              }}
+            />
+          </div>
+        </SettingsGroup>
+      ) : (
       <section>
         <div className="mb-2 px-4 text-footnote text-dim uppercase">Accent</div>
         <div className="surface grid grid-cols-6 gap-y-4 rounded-list px-2 py-4" role="radiogroup" aria-label="Accent">
@@ -95,10 +132,10 @@ export function FluidLook() {
           })}
         </div>
       </section>
+      )}
 
-      <section>
-        <div className="mb-2 px-4 text-footnote text-dim uppercase">Background</div>
-        <div className="grid grid-cols-3 gap-2.5 md:grid-cols-4" role="radiogroup" aria-label="Background">
+      <Group title="Background" bare className="p-0">
+        <div className={cn("grid grid-cols-3 gap-2.5 md:grid-cols-4", FLUID && "p-3.5")} role="radiogroup" aria-label="Background">
           {FLUID_BACKGROUNDS.map((id) => {
             const on = background === id;
             return (
@@ -122,11 +159,10 @@ export function FluidLook() {
             );
           })}
         </div>
-      </section>
+      </Group>
 
-      <section>
-        <div className="mb-2 px-4 text-footnote text-dim uppercase">Glass</div>
-        <div className="surface rounded-list px-4 pt-3 pb-4">
+      <section className={cn(FLUID && "flex flex-col gap-3")}>
+        <Group title="Glass" className={cn("px-4 pt-3 pb-4", FLUID && "w-full")}>
           <div className="mb-2 flex items-center justify-between text-subhead">
             <span className="text-ink">Translucency</span>
             <span className="tabular text-dim">{Math.round(translucency * 100)}%</span>
@@ -136,8 +172,8 @@ export function FluidLook() {
             <span>Frosted</span>
             <span>Clear</span>
           </div>
-        </div>
-        <List className="mt-3">
+        </Group>
+        <List className={cn(!FLUID && "mt-3")} footer={FLUID ? "Saved on this device only." : undefined}>
           <Row
             title="Glass everywhere"
             detail="Cards, fields and switches become glass too (experimental)"
@@ -145,7 +181,7 @@ export function FluidLook() {
             trailing={<Switch label="Glass everywhere" checked={glass} onChange={(v) => setFluidPrefs({ glass: v })} />}
           />
         </List>
-        <p className="mt-2 px-4 text-footnote text-dim">Saved on this device only.</p>
+        {!FLUID && <p className="mt-2 px-4 text-footnote text-dim">Saved on this device only.</p>}
       </section>
     </>
   );

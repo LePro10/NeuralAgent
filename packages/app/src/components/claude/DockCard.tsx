@@ -3,11 +3,12 @@
  * a header with the terminal fallback and Esc, a body that scrolls, and a footer whose
  * buttons always stay in reach. Phones: at most 45% of the visible height until "Show full".
  */
-import { cn } from "@neuralagent/ui";
+import { byDesign, cn } from "@neuralagent/ui";
+import { FluidBtn, FluidDockCard } from "./DockCard.fluid";
 import { ArrowUp, ChevronDown, ChevronUp, SquareTerminal, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-export function DockCard({ label, head, phone, onTerminal, onDismiss, children, footer, eyebrow }: {
+function NeuralDockCard({ label, head, phone, onTerminal, onDismiss, children, footer, eyebrow }: {
   label: string;
   head: ReactNode;
   eyebrow?: ReactNode;
@@ -96,7 +97,7 @@ function useVisibleHeight(on: boolean): number {
   return h;
 }
 
-export function Btn({ children, kind, onClick, phone, className }: { children: ReactNode; kind: "primary" | "secondary" | "ghost" | "danger"; onClick: () => void; phone: boolean; className?: string }) {
+function NeuralBtn({ children, kind, onClick, phone, className }: { children: ReactNode; kind: "primary" | "secondary" | "ghost" | "danger"; onClick: () => void; phone: boolean; className?: string }) {
   return (
     <button
       type="button"
@@ -148,3 +149,7 @@ export function AnswerField({ placeholder, label, onSend, autoFocus, mono }: { p
     </form>
   );
 }
+
+// The fluid design (D94): Fluid Goo's surface, ChatActions and Button (DockCard.fluid.tsx).
+export const DockCard = byDesign(NeuralDockCard, FluidDockCard);
+export const Btn = byDesign(NeuralBtn, FluidBtn);

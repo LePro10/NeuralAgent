@@ -80,3 +80,31 @@ the app's screen picks a fluid composition the same way (`Screen.fluid.tsx` next
 `pnpm typecheck && pnpm test && pnpm lint:tokens`, then screenshots in both designs:
 `node scripts/dev/shot.mjs pages --montage` and the same with `--hash "&design=fluid" --tag fluid`.
 The neural screenshots must not change.
+
+## State after the first session (2026-11-13)
+Stage 1 (all `@neuralagent/ui` components) and a first pass of stage 2 are in. Screens done in
+stage 2: Claude view (transcript, steps, permission/question cards, markdown, composer shell),
+Neural page, Agents dashboard and phone inbox, Autopilot start, phone agent screen, workspace bar
+and pane chrome, terminal colours, Usage, files breadcrumbs and code colours, Changes sheet,
+browser pane, Settings → Appearance.
+
+Open for the fluid design:
+- Not rebuilt yet (they only follow the token bridge and the library twins): Autopilot inbox,
+  SuggestionCard, ConnectorDetail, LiveConnector, BrowserPair, FieldInput; CallScreen, VoiceHud,
+  AddWorkspace, AccountRow, History's play button; MCP page, FolderBrowser, update screens,
+  ReleaseNotes, ProfileEditor, RemotePage, HostSettings; the web remote's sign-in and pairing;
+  Claude view sheets, pickers, subagent cards, work strip, image viewer; `LogoIntro` (unused).
+- Neural chat still scrolls with our own logic, not `ChatThread`. The Claude composer keeps our
+  logic inside Fluid Goo's glass (their `AgentComposer` would replace commands, mentions, queue).
+- Never seen with live data: a streaming turn, a running step, Neural/Autopilot chats with
+  messages, "agent stopped/gone", the inbox reply field, phone terminal with the key bar.
+- Not tried on a real phone: sheets with the keyboard and detents, toast position under the
+  Island, action-sheet safe area. Permission-prompt buttons are 36 px on phones (target 44).
+- Known differences from neural behaviour: toasts stack as in Fluid Goo (no "at most three", no
+  `channel`); CommandPalette and ConfirmSheet portal to `body`; Slider has no value bubble or step
+  dots; single-choice QuestionCard needs "Next"; code blocks have no wrap toggle; settings rows
+  have grey icon tiles; purple/indigo tiles become pink/blue.
+- Bundle: `fluid-goo` is imported statically by the twins, so the neural design ships that code
+  too (only the stylesheet is lazy). Split it if the web remote's size matters.
+Agents' detailed notes: `research-local/fluid/*.md` (git-ignored).
+

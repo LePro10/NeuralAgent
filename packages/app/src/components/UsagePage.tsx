@@ -1,5 +1,6 @@
 import type { TokenCounts, UsageLimit, UsageReport, UsageRow } from "@neuralagent/protocol";
-import { BarChart, Callout, Empty, IconButton, List, Meter, Page, Segmented, Skeleton, SkeletonList, cn } from "@neuralagent/ui";
+import { BarChart, Callout, Empty, FLUID, IconButton, List, Meter, Page, Segmented, Skeleton, SkeletonList, cn } from "@neuralagent/ui";
+import { Card, SpendChart, Stat } from "fluid-goo";
 import { Gauge, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { compact, duration, money, totalTokens } from "../lib/format";
@@ -138,12 +139,15 @@ export function UsagePage() {
 
   const byDay = useMemo(() => {
     const n = Number(days);
-    const out: { day: string; cost: number }[] = [];
+    const out: { day: string; cost: number; by: Record<string, number> }[] = [];
     for (let i = n - 1; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
       const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      out.push({ day, cost: rows.filter((r) => r.day === day).reduce((a, r) => a + (r.cost_usd ?? 0), 0) });
+      const of = rows.filter((r) => r.day === day);
+      const by: Record<string, number> = {};
+      for (const r of of) by[r.engine] = (by[r.engine] ?? 0) + (r.cost_usd ?? 0);
+      out.push({ day, cost: of.reduce((a, r) => a + (r.cost_usd ?? 0), 0), by });
     }
     return out;
   }, [rows, days]);
@@ -155,6 +159,8 @@ export function UsagePage() {
   );
 
   const engines = [...new Set(limits.map((l) => l.engine))];
+  // Fluid: the day chart stacks the cost per agent CLI (Fluid Goo's SpendChart).
+  const spendSeries = useMemo(() => [...new Set(rows.map((r) => r.engine))].map((e) => ({ key: e, label: ENGINES[e] ?? e })), [rows]);
 
   const refresh = (
     <IconButton label="Refresh" variant="ghost" onClick={() => void (loading || load(days))}>
@@ -209,13 +215,31 @@ export function UsagePage() {
             <Empty Icon={Gauge} title="No usage in this range" detail="Agent runs from Claude Code and Codex on this computer show up here." />
           ) : (
             <>
+              {FLUID ? (
+                <div className="grid grid-cols-2 gap-2.5 @2xl:grid-cols-4">
+                  <Stat compact label="API price equivalent" value={cost} format={(v) => (anyUnknown && cost === 0 ? "—" : money(v))} />
+                  <Stat compact label="Agent time" value={busy} format={duration} />
+                  <Stat compact label="Model calls" value={calls} format={compact} />
+                  <Stat compact label="Tokens" value={totalTokens(tokens)} format={compact} />
+                </div>
+              ) : (
               <div className="grid grid-cols-2 gap-2.5 @2xl:grid-cols-4">
                 <Figure value={anyUnknown && cost === 0 ? "—" : money(cost)} label="API price equivalent" tone="text-success" />
                 <Figure value={duration(busy)} label="Agent time" />
                 <Figure value={compact(calls)} label="Model calls" />
                 <Figure value={compact(totalTokens(tokens))} label="Tokens" />
               </div>
-              {days !== "1" && (
+              )}
+              {days !== "1" && FLUID ? (
+                <Card variant="solid" eyebrow="Cost per day">
+                  <SpendChart
+                    aria-label="Cost per day"
+                    height={160}
+                    series={spendSeries}
+                    data={byDay.map((d) => ({ label: new Date(`${d.day}T12:00:00`).toLocaleDateString("en-US", { day: "numeric", month: "short" }), values: d.by }))}
+                  />
+                </Card>
+              ) : days !== "1" && (
                 <div>
                   <h3 className="mb-1.5 px-4 text-footnote text-dim uppercase tracking-wide">Cost per day</h3>
                   <div className="surface rounded-list px-4 pt-3.5 pb-3">

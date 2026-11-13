@@ -7,8 +7,10 @@ import {
   ConfirmSheet,
   Sheet,
   EmptyChatHero,
+  FLUID,
   IconButton,
   IconTile,
+  List,
   Menu,
   Shimmer,
   StreamingText,
@@ -38,6 +40,7 @@ import type { State } from "@neuralagent/protocol";
 import { AwayCard, PendingCards, ProactiveHeader } from "./neural/NeuralBits";
 import { NeuralPanel } from "./neural/NeuralPanel";
 import { EngineTile, QuietTile, tileGlyph } from "./EngineTile";
+import { Card } from "fluid-goo";
 import { Glow } from "./Glow";
 
 /** Content fades under the header and above the composer instead of being cut. */
@@ -303,6 +306,16 @@ function statusLine(ready: boolean, busy: boolean, live: number, tasks: number):
 
 function ModelCallout({ onSettings }: { onSettings?: () => void }) {
   const phone = useLayoutMode() === "phone";
+  if (FLUID && !phone)
+    return (
+      <Card variant="solid" padding={4} icon={<KeyRound size={16} strokeWidth={2} />} iconColor="orange" title="Neural needs a model" description="Add your NeuralHub, Anthropic or OpenAI key, or use a local Ollama model.">
+        {onSettings && (
+          <Button size="sm" variant="accent" onClick={onSettings} className="mt-1 self-start rounded-full">
+            Set up Neural
+          </Button>
+        )}
+      </Card>
+    );
   return (
     <div className={cn("flex items-start gap-3", phone ? "border-b-hair border-line pb-4" : "surface rounded-list p-4")}>
       {!phone && <IconTile Icon={KeyRound} color="orange" />}
@@ -341,7 +354,13 @@ function Feed({ messages, busy }: { messages: OrchMessage[]; busy: boolean }) {
           <section key={d.label} className="flex flex-col gap-4">
             <h2 className="pt-2 text-center text-footnote text-dim">{d.label}</h2>
             {items.map((it) =>
-              it.kind === "notice" ? (
+              it.kind === "notice" && FLUID ? (
+                <List key={it.list[0]!.id}>
+                  {it.list.map((m) => (
+                    <NoticeRow key={m.id} m={m} now={now} />
+                  ))}
+                </List>
+              ) : it.kind === "notice" ? (
                 <div key={it.list[0]!.id} className="surface list-rows overflow-hidden rounded-list">
                   {it.list.map((m) => (
                     <NoticeRow key={m.id} m={m} now={now} />
@@ -427,13 +446,20 @@ function Line({ m, live }: { m: OrchMessage; live: boolean }) {
           type="button"
           disabled={!m.session_id}
           onClick={() => m.session_id && open(m.session_id)}
-          className={cn(
+          className={FLUID ? cn(
+            "fg-chat-suggestion fg-material h-auto min-h-9 self-start py-1.5 text-left text-footnote whitespace-normal",
+            !m.session_id && "pointer-events-none",
+          ) : cn(
             "flex min-h-9 items-center gap-2 self-start rounded-full px-3 py-1.5 text-left text-footnote",
             failed ? "bg-danger/10 text-danger" : "bg-fill-2 text-ink",
             m.session_id && "pressable hover:bg-fill-3",
           )}
         >
-          <Icon className={cn("size-icon-sm shrink-0", !failed && m.role === "action" && "text-success")} strokeWidth={2} />
+          <Icon
+            className={cn("size-icon-sm shrink-0", !FLUID && !failed && m.role === "action" && "text-success")}
+            style={FLUID ? { color: failed ? "var(--fg-danger-text)" : m.role === "action" ? "var(--fg-system-green)" : "var(--fg-label-secondary)" } : undefined}
+            strokeWidth={2}
+          />
           <span className="min-w-0">{plainText(m.text)}</span>
         </button>
       );
@@ -471,12 +497,13 @@ function LiveAgents() {
     <div ref={ref} data-no-swipe className="scroll-x relative mx-auto w-full max-w-2xl shrink-0 overflow-x-auto pt-1" style={fade} aria-label="Live agents">
       {/* Same column as the feed and the composer; on desktop the chips line up with their edges. */}
       <div className="flex w-max min-w-full gap-2 px-4 [[data-mode=desktop]_&]:px-0">
-        {chips.map((c) => (
+        {chips.map((c, i) => (
           <button
             key={c.key}
             type="button"
             onClick={c.onOpen}
-            className="pressable surface flex h-12 max-w-56 shrink-0 items-center gap-2.5 rounded-full py-1 pr-4 pl-2 text-left"
+            className={FLUID ? "fg-chat-suggestion fg-material my-1 flex h-12 max-w-56 shrink-0 items-center gap-2.5 py-1 pr-4 pl-2 text-left" : "pressable surface flex h-12 max-w-56 shrink-0 items-center gap-2.5 rounded-full py-1 pr-4 pl-2 text-left"}
+            style={FLUID ? ({ ["--fg-i" as string]: i } as CSSProperties) : undefined}
             aria-label={`${c.title}, ${c.sub}`}
           >
             {c.engine ? <EngineTile engine={c.engine} activity={c.activity} round /> : <QuietTile round activity={c.activity}><Users size={tileGlyph("md")} strokeWidth={1.6} /></QuietTile>}

@@ -4,9 +4,11 @@
  * numbers when the daemon sends the CLI's structuredPatch), the task list, the plan and the
  * answered question. Words and diff maths live in `toolText.ts`.
  */
-import { cn } from "@neuralagent/ui";
+import { byDesign, cn } from "@neuralagent/ui";
 import { Check, ChevronDown, Circle, LoaderCircle, MessageCircleQuestion, WrapText } from "lucide-react";
-import { createContext, memo, useContext, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
+import { useRel } from "./cwd";
+import { FluidAnswered, FluidDiff, FluidEditCard, FluidEditCards, FluidOutput, FluidPlanCard, FluidStepBody, FluidTodoCard } from "./tools.fluid";
 import { sourceOf, withoutSources } from "../../lib/cvImages";
 import type { Pic } from "./Images";
 import { CopyButton, Markdown } from "./Markdown";
@@ -14,13 +16,7 @@ import { changeHunks, deniedReason, diffStat, inputOf, metaOf, previewRows, prob
 
 export { changeRows, diffLines, toolArg, toolTitle, type Res, type Row, type Use } from "./toolText";
 
-/** The session's folder, so paths read relative to it. */
-export const CwdContext = createContext("");
-
-export function useRel() {
-  const cwd = useContext(CwdContext).replace(/\/+$/, "");
-  return (p: string) => (cwd && p.startsWith(`${cwd}/`) ? p.slice(cwd.length + 1) : p);
-}
+export { CwdContext, useRel } from "./cwd";
 
 /** The pictures a call returned, named by the file it read or the source the tool gave. */
 export function picsOf(use: Use, res?: Res): Pic[] {
@@ -65,7 +61,7 @@ const FoldButton = ({ onClick, children }: { onClick: () => void; children: Reac
 );
 
 /** A diff in a box (also used by the permission card). */
-export function Diff({ rows, path, max = 40, wrap: wrapInit = true }: { rows: Row[]; path?: string; max?: number; wrap?: boolean }) {
+function NeuralDiff({ rows, path, max = 40, wrap: wrapInit = true }: { rows: Row[]; path?: string; max?: number; wrap?: boolean }) {
   const [all, setAll] = useState(false);
   const [wrap, setWrap] = useState(wrapInit);
   const shown = all ? rows : rows.slice(0, max);
@@ -99,7 +95,7 @@ const PREVIEW = 8;
 const WRITE_PREVIEW = 6;
 
 /** A file change as its own card: header, a short preview, "Show full diff" in place. */
-export const EditCard = memo(
+const NeuralEditCard = memo(
   function EditCard({ use, res, running }: { use: Use; res?: Res; running: boolean }) {
     const rel = useRel();
     const input = inputOf(use);
@@ -133,14 +129,14 @@ export const EditCard = memo(
 const EDITS_SHOWN = 3;
 
 /** Several changes in a row: stacked cards, the 4th and later behind one line. */
-export function EditCards({ uses, results, running }: { uses: Use[]; results: Map<string, Res>; running: ReadonlySet<string> }) {
+function NeuralEditCards({ uses, results, running }: { uses: Use[]; results: Map<string, Res>; running: ReadonlySet<string> }) {
   const [all, setAll] = useState(false);
   const shown = all ? uses : uses.slice(0, EDITS_SHOWN);
   const files = new Set(uses.slice(EDITS_SHOWN).map((u) => str(inputOf(u).file_path ?? inputOf(u).notebook_path))).size;
   return (
     <div className="my-2">
       {shown.map((u) => (
-        <EditCard key={u.id} use={u} res={results.get(u.id)} running={running.has(u.id)} />
+        <NeuralEditCard key={u.id} use={u} res={results.get(u.id)} running={running.has(u.id)} />
       ))}
       {!all && uses.length > EDITS_SHOWN && (
         <button type="button" onClick={() => setAll(true)} className="flex h-cv-row w-full items-center gap-1.5 font-cv-sans text-cv-step text-cv-text-2 transition-colors hover:text-cv-text">
@@ -155,7 +151,7 @@ export function EditCards({ uses, results, running }: { uses: Use[]; results: Ma
 const OUT_MAX = 12;
 
 /** Command or tool output in a sunken box; the copy button sits in its own header strip. */
-export function Output({ text, error, cmd, stderr, label, max = OUT_MAX }: { text: string; error?: boolean; cmd?: string; stderr?: string; label?: string; max?: number }) {
+function NeuralOutput({ text, error, cmd, stderr, label, max = OUT_MAX }: { text: string; error?: boolean; cmd?: string; stderr?: string; label?: string; max?: number }) {
   const [all, setAll] = useState(false);
   const body = text.replace(/\n+$/, "");
   const lines = body ? body.split("\n") : [];
@@ -204,14 +200,14 @@ function InputLines({ input }: { input: Record<string, unknown> }) {
 }
 
 /** What a step shows when opened. */
-export function StepBody({ use, res }: { use: Use; res?: Res }) {
+function NeuralStepBody({ use, res }: { use: Use; res?: Res }) {
   const input = inputOf(use);
   const meta = metaOf(res);
   const text = res ? resultText(res) : "";
-  const result = res && text ? <Output text={text} error={res.is_error} /> : null;
+  const result = res && text ? <NeuralOutput text={text} error={res.is_error} /> : null;
   switch (use.name) {
     case "Bash":
-      return <Output cmd={str(input.command)} text={meta?.stdout ?? res?.text ?? ""} stderr={meta?.stderr} error={res?.is_error} label={input.description ? str(input.description) : "Command"} />;
+      return <NeuralOutput cmd={str(input.command)} text={meta?.stdout ?? res?.text ?? ""} stderr={meta?.stderr} error={res?.is_error} label={input.description ? str(input.description) : "Command"} />;
     case "Read":
     case "Glob":
     case "Grep":
@@ -259,7 +255,7 @@ function TodoList({ todos }: { todos: Todo[] }) {
 const TODO_MAX = 8;
 
 /** The newest task list as a card; older ones as one quiet line. */
-export const TodoCard = memo(function TodoCard({ use, latest }: { use: Use; latest: boolean }) {
+const NeuralTodoCard = memo(function TodoCard({ use, latest }: { use: Use; latest: boolean }) {
   const [all, setAll] = useState(false);
   const todos = todosOf(use);
   const done = todos.filter((t) => t.status === "completed").length;
@@ -296,7 +292,7 @@ export const TodoCard = memo(function TodoCard({ use, latest }: { use: Use; late
 
 const PLAN_LINES = 14;
 
-export const PlanCard = memo(function PlanCard({ use, res }: { use: Use; res?: Res }) {
+const NeuralPlanCard = memo(function PlanCard({ use, res }: { use: Use; res?: Res }) {
   const plan = str(inputOf(use).plan);
   const denied = deniedReason(res);
   const status = !res ? null : denied !== null ? (denied ? `Not approved · ${denied}` : "Not approved") : res.is_error ? null : "Approved";
@@ -317,7 +313,7 @@ export const PlanCard = memo(function PlanCard({ use, res }: { use: Use; res?: R
 });
 
 /** A question Claude asked (AskUserQuestion), once answered: one line, open for the details. */
-export const Answered = memo(function Answered({ use, res }: { use: Use; res?: Res }) {
+const NeuralAnswered = memo(function Answered({ use, res }: { use: Use; res?: Res }) {
   const qs = (inputOf(use).questions as { question: string; header?: string }[] | undefined) ?? [];
   const given = metaOf(res)?.answers;
   const answer = given && Object.keys(given).length ? Object.values(given).join(", ") : res?.text.replace(/^User has answered[^:]*:\s*/i, "").replace(/\. You can now continue.*$/s, "").trim();
@@ -341,3 +337,13 @@ export const Answered = memo(function Answered({ use, res }: { use: Use; res?: R
     </div>
   );
 });
+
+// The fluid design (D94) shows these with Fluid Goo's agent kit (tools.fluid.tsx).
+export const Diff = byDesign(NeuralDiff, FluidDiff);
+export const EditCard = byDesign(NeuralEditCard, FluidEditCard);
+export const EditCards = byDesign(NeuralEditCards, FluidEditCards);
+export const Output = byDesign(NeuralOutput, FluidOutput);
+export const StepBody = byDesign(NeuralStepBody, FluidStepBody);
+export const TodoCard = byDesign(NeuralTodoCard, FluidTodoCard);
+export const PlanCard = byDesign(NeuralPlanCard, FluidPlanCard);
+export const Answered = byDesign(NeuralAnswered, FluidAnswered);

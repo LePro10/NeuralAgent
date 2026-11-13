@@ -1,11 +1,17 @@
 import type { Profile } from "@neuralagent/protocol";
-import { Button, Callout, cn, useLayoutMode } from "@neuralagent/ui";
+import { Button, Callout, FLUID, cn, useLayoutMode } from "@neuralagent/ui";
+import { Button as GooButton } from "fluid-goo";
 import { useState } from "react";
 import { launchable } from "../lib/profiles";
 import { useCatalogSheet, useClient, useDaemon } from "../lib/store";
 import { Download, Globe } from "lucide-react";
 import { useWorktreeStart } from "../lib/worktree";
 import { EngineTile, QuietTile, tileGlyph } from "./EngineTile";
+
+/** Desktop launcher chips; the fluid design draws them as Fluid Goo's glass suggestion capsules. */
+const CHIP = FLUID
+  ? "fg-chat-suggestion fg-material h-9 gap-2 pr-3.5 pl-1.5 disabled:opacity-50"
+  : "hoverable flex h-9 items-center gap-2 rounded-full bg-fill-1 pr-3.5 pl-1.5 text-chip text-ink shadow-rim transition-colors hover:text-bright disabled:opacity-50";
 
 /** An empty pane is a launcher: pick what runs here. */
 export function EmptyPane({ workspaceId, paneId, onFocus, onBrowser }: { workspaceId: string; paneId: string; onFocus: () => void; onBrowser: (url: string) => void }) {
@@ -88,7 +94,7 @@ export function EmptyPane({ workspaceId, paneId, onFocus, onBrowser }: { workspa
               type="button"
               disabled={busy !== null}
               onClick={() => start(p)}
-              className="hoverable flex h-9 items-center gap-2 rounded-full bg-fill-1 pr-3.5 pl-1.5 text-chip text-ink shadow-rim transition-colors hover:text-bright disabled:opacity-50"
+              className={CHIP}
             >
               <EngineTile engine={p.engine} size="sm" round />
               <span className="truncate">{busy === p.id ? "Starting…" : p.name}</span>
@@ -97,11 +103,16 @@ export function EmptyPane({ workspaceId, paneId, onFocus, onBrowser }: { workspa
           <button
             type="button"
             onClick={openBrowser}
-            className="hoverable flex h-9 items-center gap-2 rounded-full bg-fill-1 pr-3.5 pl-1.5 text-chip text-ink shadow-rim transition-colors hover:text-bright"
+            className={CHIP}
           >
             <QuietTile size="sm" round><Globe size={tileGlyph("sm")} strokeWidth={1.6} /></QuietTile>
             Preview
           </button>
+          {FLUID ? (
+            <GooButton size="sm" variant="plain" leadingIcon={<Download size={14} strokeWidth={1.7} aria-hidden />} onClick={() => openCatalog(true)}>
+              Install agents…
+            </GooButton>
+          ) : (
           <button
             type="button"
             onClick={() => openCatalog(true)}
@@ -110,6 +121,7 @@ export function EmptyPane({ workspaceId, paneId, onFocus, onBrowser }: { workspa
             <Download size={14} strokeWidth={1.7} aria-hidden />
             Install agents…
           </button>
+          )}
         </div>
         {error && <Callout tone="danger">{error}</Callout>}
       </div>

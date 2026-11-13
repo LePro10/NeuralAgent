@@ -8,7 +8,7 @@
  * `!cmd` runs a shell command (the CLI's bash mode), `# note` asks Claude to save a memory.
  */
 import type { CvCommand, CvMessage, CvMeta } from "@neuralagent/protocol";
-import { cn, prefersReducedMotion } from "@neuralagent/ui";
+import { cn, FLUID, prefersReducedMotion } from "@neuralagent/ui";
 import { ArrowUp, AtSign, BookmarkPlus, Camera, ChevronDown, ChevronRight, ClipboardPaste, FileText, Images, Loader, Mic, Paperclip, Plus, RotateCw, Slash, SquareTerminal, Terminal, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useClient, usePlatform } from "../../lib/store";
@@ -590,10 +590,11 @@ export function Composer({ sid, meta, busy, phone, empty, disabled, hidden, mess
       <div
         ref={capsule}
         className={cn(
-          "relative border bg-cv-surface shadow-cv-composer transition-colors duration-200 focus-within:border-cv-line",
+          // Fluid design: Fluid Goo's glass material, like its composer's capsule.
+          FLUID ? "fg-material relative border transition-colors duration-200" : "relative border bg-cv-surface shadow-cv-composer transition-colors duration-200 focus-within:border-cv-line",
           expanded ? "rounded-cv-card" : "rounded-cv-composer",
           popup && phone && "z-30",
-          dragging ? "border-cv-clay" : kind === "shell" ? "border-cv-line-strong" : "border-cv-line-soft",
+          dragging ? "border-cv-clay" : kind === "shell" ? "border-cv-line-strong" : FLUID ? "border-transparent" : "border-cv-line-soft",
         )}
       >
         {chips.length > 0 && (

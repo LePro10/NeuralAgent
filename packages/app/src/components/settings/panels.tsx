@@ -14,7 +14,7 @@ import { ACCENTS, accentOf, APPEARANCES, resolvedAppearance, SCHEMES, useTheme }
 import { openUpdateDialog, useUpdates } from "../../lib/updates";
 import { useZoom, zoomLabel, ZOOM_STEPS } from "../../lib/zoom";
 import { BrandMark } from "../BrandMark";
-import { DesignChoice, FluidLook } from "./DesignPanel";
+import { DesignChoice, FluidLook, Group } from "./DesignPanel";
 import { CHANGELOG_URL } from "../ReleaseNotes";
 
 const fail = (e: unknown) => toast((e as Error).message ?? String(e), { tone: "danger" });
@@ -76,9 +76,8 @@ export function AppearancePanel() {
     <div className="flex flex-col gap-7">
       <DesignChoice />
 
-      <section>
-        <div className="mb-2 px-4 text-footnote text-dim uppercase">Mode</div>
-        <div className="surface grid grid-cols-3 gap-3 rounded-list p-4" role="radiogroup" aria-label="Appearance">
+      <Group title="Mode" className="grid grid-cols-3 gap-3 p-4">
+        <div className="contents" role="radiogroup" aria-label="Appearance">
           {APPEARANCES.map((a) => (
             <button
               key={a.id}
@@ -116,7 +115,7 @@ export function AppearancePanel() {
             </button>
           ))}
         </div>
-      </section>
+      </Group>
 
       {FLUID && <FluidLook />}
 
@@ -194,6 +193,27 @@ export function AppearancePanel() {
 function InterfaceSize() {
   const { scale, setScale } = useZoom();
   const mod = navigator.userAgent.includes("Mac") ? "⌘" : "Ctrl ";
+  const control = (
+    <Segmented
+      className="w-full"
+      label="Interface size"
+      value={String(scale)}
+      onChange={(v) => setScale(Number(v))}
+      options={ZOOM_STEPS.map((z) => ({ value: String(z), label: zoomLabel(z) }))}
+    />
+  );
+  const reset = scale !== 1 && (
+    <Button size="xs" variant="quiet" onClick={() => setScale(1)}>
+      Reset to 100%
+    </Button>
+  );
+  const help = `Makes text and controls bigger or smaller in this window, on this computer only. Shortcuts: ${mod}+ and ${mod}−, ${mod}0 for 100%, ${mod.trim()} with the scroll wheel, or a pinch.`;
+  if (FLUID)
+    return (
+      <List label="Interface size" action={reset || undefined} footer={help}>
+        <div className="p-3">{control}</div>
+      </List>
+    );
   return (
     <section>
       <div className="mb-2 flex min-h-6 items-center justify-between px-4">

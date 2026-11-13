@@ -1,5 +1,6 @@
 import type { LayoutNode, PaneContent, Tab, WorkspaceLayout } from "@neuralagent/protocol";
-import { Button, ConfirmSheet, Menu, StatusDot, cn, toast, useLayoutMode, type MenuEntry } from "@neuralagent/ui";
+import { Button, ConfirmSheet, FLUID, Menu, StatusDot, cn, toast, useLayoutMode, type MenuEntry } from "@neuralagent/ui";
+import { Badge } from "fluid-goo";
 import { Download, FolderOpen, GitBranch, LayoutGrid, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { activeTab, gridOf, newTab, order, panes, removePane, setContent, setSizes, splitPane, swapPanes, updateTab } from "../lib/layout";
@@ -13,6 +14,7 @@ import { useFilesSupported } from "./files/support";
 import { PaneTree, type TreeCtx } from "./PaneTree";
 import { isAppShortcut } from "./TerminalView";
 import { ClaudeViewSwitch } from "./workspace/ClaudeViewSwitch";
+import { FluidBarButton, FluidBarGroup, FluidTabStrip, type StripTab } from "./WorkspaceView.fluid";
 
 /** WebGL contexts are limited per page; above this many visible panes we fall back to the DOM renderer. */
 const WEBGL_MAX = 12;
@@ -241,6 +243,44 @@ function DesktopBar({ workspaceId, layout, tab, save, addTab, closeTab, editTab 
     ...(git ? [{ label: "Own worktree per agent", Icon: GitBranch, kind: "check" as const, checked: worktrees, divider: true, onSelect: () => setWorktrees(!worktrees) }] : []),
     { label: "Install agents…", Icon: Download, divider: !git, onSelect: () => openCatalog(true) },
   ];
+
+  const urgentOf = (t: Tab) => mostUrgent(sessionsOf(t.root).flatMap((s) => (sessions?.[s] ? [sessions[s].status] : [])));
+  if (FLUID) {
+    const tabs: StripTab[] = layout.tabs.map((t) => {
+      const urgent = urgentOf(t);
+      return { id: t.id, title: t.title, lead: urgent && urgent !== "idle" && urgent !== "exited" ? <StatusDot tone={STATUS[urgent].tone} pulse={STATUS[urgent].pulse} size={7} label={STATUS[urgent].label} /> : undefined };
+    });
+    const gitTitle = git && `${git.branch}: ${git.changed === 1 ? "1 changed file" : `${git.changed} changed files`}. Show changes`;
+    return (
+      <div data-tauri-drag-region className="flex h-12 shrink-0 items-center gap-2 pr-2.5 pl-2">
+        <FluidTabStrip
+          tabs={tabs}
+          active={tab.id}
+          onSelect={(id) => save({ ...layout, active_tab: id })}
+          onClose={(id) => {
+            const t = layout.tabs.find((x) => x.id === id);
+            if (t) closeTab(t);
+          }}
+          onAdd={addTab}
+        />
+        <div className="h-full min-w-4 flex-1" data-tauri-drag-region />
+        {claudeShown && <ClaudeViewSwitch />}
+        <FluidBarGroup label="Workspace">
+          {git && (
+            <FluidBarButton icon={<GitBranch size={15} strokeWidth={1.75} />} label={gitTitle || git.branch} onClick={() => showChanges(workspaceId)} className="max-w-56">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate">{git.branch}</span>
+                {git.changed > 0 && <Badge tone="warning" className="tabular-nums">{git.changed}</Badge>}
+              </span>
+            </FluidBarButton>
+          )}
+          {filesOk && <FluidBarButton icon={<FolderOpen size={16} strokeWidth={1.75} />} label="Files of this project" aria-label="Files" onClick={openFiles} />}
+          <Menu title="Layout" items={presetItems} width={180} trigger={(open) => <FluidBarButton icon={<LayoutGrid size={16} strokeWidth={1.75} />} label="Layout" onClick={open} />} />
+        </FluidBarGroup>
+        <Menu title="New agent" items={agentItems} trigger={(open) => <Button size="sm" variant="primary" Icon={Plus} onClick={open}>New agent</Button>} />
+      </div>
+    );
+  }
 
   return (
     <div data-tauri-drag-region className="flex h-12 shrink-0 items-center gap-1 pr-2.5 pl-2">

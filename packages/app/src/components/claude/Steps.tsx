@@ -7,10 +7,11 @@
  * Light Thread: an open or live run hangs on a hairline with a small node per step, and while
  * Claude works one clay light runs down it (transform only; static with reduced motion).
  */
-import { cn } from "@neuralagent/ui";
+import { byDesign, cn } from "@neuralagent/ui";
 import { ChevronRight, LoaderCircle } from "lucide-react";
 import { memo, useState } from "react";
 import type { Step } from "./entries";
+import { FluidStepLabel, FluidStepRun } from "./Steps.fluid";
 import { StepBody, useRel } from "./tools";
 import { duration, inputOf, isAsyncLaunch, isCodeArg, isPathTool, problem, rowText, stepSummary, toolArg, toolTitle, verbOf, type Res } from "./toolText";
 
@@ -36,7 +37,7 @@ function Node({ state }: { state: "idle" | "run" | "error" }) {
   );
 }
 
-export function StepLabel({ step, res }: { step: Step; res?: Res }) {
+function NeuralStepLabel({ step, res }: { step: Step; res?: Res }) {
   const rel = useRel();
   if (step.t === "think") return <span className="min-w-0 truncate text-cv-text-2">{step.ms && step.ms >= 1000 ? `Thought for ${duration(step.ms)}` : "Thought"}</span>;
   const { use } = step;
@@ -63,7 +64,7 @@ const StepRow = memo(function StepRow({ step, res, running, waiting }: { step: S
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="group flex min-h-cv-row w-full min-w-0 items-center gap-2.5 text-left text-cv-step">
         <Node state={state} />
         <span className="flex min-w-0 flex-1 items-center gap-2 group-hover:[&>*:first-child]:text-cv-text">
-          <StepLabel step={step} res={res} />
+          <NeuralStepLabel step={step} res={res} />
         </span>
         {waiting && running && <span className="shrink-0 text-cv-meta text-cv-clay">Waiting for you</span>}
         {issue && !issue.error && <span className="shrink-0 text-cv-meta text-cv-muted">{issue.text}</span>}
@@ -82,7 +83,7 @@ const StepRow = memo(function StepRow({ step, res, running, waiting }: { step: S
 const resOf = (s: Step, res: Map<string, Res>) => (s.t === "tool" ? res.get(s.use.id) : undefined);
 
 /** One run of steps. `live` = this is the end of the turn Claude is working on. */
-export const StepRun = memo(
+const NeuralStepRun = memo(
   function StepRun({ steps, res, running, live, waiting }: { steps: Step[]; res: Map<string, Res>; running: ReadonlySet<string>; live: boolean; waiting: boolean }) {
     const [open, setOpen] = useState(false);
     const tools = steps.flatMap((s) => (s.t === "tool" ? [s.use] : []));
@@ -107,7 +108,7 @@ export const StepRun = memo(
                   <li key={s.key} className={cn("flex min-w-0 items-center gap-2.5", isCur ? "min-h-cv-row text-cv-step" : "min-h-6 text-cv-meta opacity-70")}>
                     <Node state={isCur && (isRunning(s) || !anyRunning) ? "run" : "idle"} />
                     <span className="flex min-w-0 flex-1 items-center gap-2">
-                      <StepLabel step={s} res={resOf(s, res)} />
+                      <NeuralStepLabel step={s} res={resOf(s, res)} />
                     </span>
                     {isCur && waiting && isRunning(s) && <span className="shrink-0 text-cv-meta text-cv-clay">Waiting for you</span>}
                     {isCur && steps.length > tail.length && <span className="shrink-0 text-cv-meta text-cv-muted tabular-nums">+{steps.length - tail.length}</span>}
@@ -142,3 +143,7 @@ export const StepRun = memo(
   },
   (a, b) => a.steps === b.steps && a.res === b.res && a.running === b.running && a.live === b.live && a.waiting === b.waiting,
 );
+
+// The fluid design (D94): Fluid Goo's ToolStep / ToolStepGroup (Steps.fluid.tsx).
+export const StepLabel = byDesign(NeuralStepLabel, FluidStepLabel);
+export const StepRun = byDesign(NeuralStepRun, FluidStepRun);
