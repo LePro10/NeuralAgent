@@ -11,6 +11,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-13
+
 ### New
 - A second design: in Settings → Appearance → Design you can switch the whole app to Fluid Goo (liquid glass, springy controls) with its own accent colours, backgrounds and a translucency slider. The design you know stays the default.
 
