@@ -1,0 +1,258 @@
+// The workspace's data and everything you can do to it, apart from how it looks (WorkspaceView,
+// WorkspaceBar, Pane). Edits are pure functions of lib/layout.ts, saved with `layout_set`; the
+// daemon echoes the layout to every device. Pane actions are stable per pane (memoised panes do
+// not re-render when a neighbour changes) and always act on the newest layout.
+import type { PaneContent, Profile, Session, SplitDir, Tab, WorkspaceLayout } from "@neuralagent/protocol";
+import { toast } from "fluid-goo";
+import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  activeTab,
+  arrange as arrangeTab,
+  evenOut as evenOutTab,
+  movePane,
+  newTab,
+  panes,
+  placeAgent,
+  removePane,
+  setContent,
+  setSizes,
+  splitDirFor,
+  splitPane,
+  updateTab,
+  withoutTab,
+  type DropEdge,
+} from "../../lib/layout";
+import { useClient, useDaemon } from "../../lib/store";
+import { useWorktreeStart } from "../../lib/worktree";
+import { useWsUi } from "./wsUi";
+
+export interface PaneActions {
+  focus: () => void;
+  split: (dir: SplitDir) => void;
+  /** Closes the pane; asks first when its agent still runs. */
+  close: () => void;
+  zoom: () => void;
+  setContent: (content: PaneContent) => void;
+  /** Shows `url` in the tab's browser pane, or opens one beside this pane. */
+  preview: (url: string) => void;
+  /** This pane was dropped on `target`: swap on its middle, move beside it on an edge. */
+  moveTo: (target: string, edge: DropEdge) => void;
+  /** Starts an agent in this (empty) pane. */
+  start: (profile: Profile, prompt?: string) => Promise<void>;
+}
+
+/** What waits for an answer in a dialog: closing a pane or a tab with running agents, renaming a tab. */
+export type Ask =
+  | { kind: "close-pane"; tabId: string; paneId: string; title: string }
+  | { kind: "close-tab"; tab: Tab; live: number }
+  | { kind: "rename-tab"; tab: Tab };
+
+export const sessionsOf = (t: Tab): string[] => panes(t.root).flatMap((p) => (p.content.kind === "terminal" ? [p.content.session] : []));
+
+export function useWorkspace(workspaceId: string, box: { current: HTMLElement | null }) {
+  const client = useClient();
+  const layout = useDaemon((c) => c.state?.layouts[workspaceId]);
+  const sessions = useDaemon((c) => c.state?.sessions);
+  const wsPath = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.path);
+  const worktree = useWorktreeStart(workspaceId);
+  const tab = layout ? activeTab(layout) : undefined;
+  const [ask, setAsk] = useState<Ask | null>(null);
+
+  // The newest values for callbacks that outlive a render (pane actions, keys, menus).
+  const now = useRef({ layout, sessions, wsPath, worktree });
+  now.current = { layout, sessions, wsPath, worktree };
+
+  const save = useCallback(
+    (l: WorkspaceLayout) => client.req({ m: "layout_set", p: { workspace_id: workspaceId, layout: l } }).then(() => {}, (e: Error) => toast.danger(e.message)),
+    [client, workspaceId],
+  );
+  /** Edits one tab (default: the one in front) of the newest layout. */
+  const edit = useCallback(
+    (f: (t: Tab) => Tab, tabId?: string) => {
+      const l = now.current.layout;
+      const t = l && (tabId ? l.tabs.find((x) => x.id === tabId) : activeTab(l));
+      if (l && t) return save(updateTab(l, t.id, f));
+      return Promise.resolve();
+    },
+    [save],
+  );
+  const aspect = () => {
+    const el = box.current;
+    return el && el.clientHeight > 0 ? el.clientWidth / el.clientHeight : 16 / 10;
+  };
+
+  const liveIn = (paneId: string, l = now.current.layout): Session | undefined => {
+    for (const t of l?.tabs ?? []) {
+      const p = panes(t.root).find((x) => x.id === paneId);
+      if (p?.content.kind === "terminal") return now.current.sessions?.[p.content.session];
+    }
+    return undefined;
+  };
+  const tabOfPane = (paneId: string) => now.current.layout?.tabs.find((t) => panes(t.root).some((p) => p.id === paneId));
+
+  const closeNow = useCallback(
+    async (paneId: string) => {
+      const l = now.current.layout;
+      const t = tabOfPane(paneId);
+      if (!l || !t) return;
+      const pane = panes(t.root).find((p) => p.id === paneId);
+      // The last empty pane of a tab closes the tab (when there is another one), as a browser does.
+      if (panes(t.root).length === 1 && pane?.content.kind === "empty" && l.tabs.length > 1) {
+        await save(withoutTab(l, t.id));
+        return;
+      }
+      await save(updateTab(l, t.id, (x) => removePane(x, paneId)));
+      if (pane?.content.kind === "terminal") await client.req({ m: "session_close", p: { id: pane.content.session } }).catch(() => {});
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [client, save],
+  );
+
+  const startIn = useCallback(
+    async (paneId: string | undefined, p: Profile, prompt?: string) => {
+      const ui = useWsUi.getState();
+      if (paneId) ui.setPending(paneId, p.name);
+      try {
+        const text = prompt?.trim();
+        await client.req({
+          m: "session_start",
+          p: { workspace_id: workspaceId, profile_id: p.id, ...(paneId && { pane_id: paneId }), ...(text && { prompt: text }), ...now.current.worktree(p.engine) },
+        });
+      } catch (e) {
+        toast.danger((e as Error).message);
+      } finally {
+        if (paneId) ui.setPending(paneId, null);
+      }
+    },
+    [client, workspaceId],
+  );
+
+  // Stable per pane: the same object for as long as the workspace is open.
+  const cache = useRef(new Map<string, PaneActions>());
+  const actionsFor = useCallback(
+    (paneId: string): PaneActions => {
+      let a = cache.current.get(paneId);
+      if (a) return a;
+      const inMine = (f: (t: Tab) => Tab) => {
+        const t = tabOfPane(paneId);
+        return t ? edit(f, t.id) : Promise.resolve();
+      };
+      a = {
+        focus: () => {
+          const l = now.current.layout;
+          const t = tabOfPane(paneId);
+          if (!l || !t || (l.active_tab === t.id && t.focused === paneId)) return;
+          void save({ ...updateTab(l, t.id, (x) => ({ ...x, focused: paneId })), active_tab: t.id });
+        },
+        split: (dir) => void inMine((x) => splitPane(x, paneId, dir)),
+        zoom: () => void inMine((x) => ({ ...x, zoomed: x.zoomed === paneId ? undefined : paneId, focused: paneId })),
+        close: () => {
+          const s = liveIn(paneId);
+          if (s?.alive) setAsk({ kind: "close-pane", tabId: tabOfPane(paneId)!.id, paneId, title: s.title });
+          else void closeNow(paneId);
+        },
+        setContent: (content) => void inMine((x) => setContent(x, paneId, content)),
+        preview: (url) =>
+          void inMine((x) => {
+            const browser = panes(x.root).find((p) => p.content.kind === "browser");
+            if (browser) return { ...setContent(x, browser.id, { kind: "browser", url }), zoomed: undefined };
+            return splitPane(x, paneId, "row", { kind: "browser", url });
+          }),
+        moveTo: (target, edge) => void inMine((x) => movePane(x, paneId, target, edge)),
+        start: (p, prompt) => startIn(paneId, p, prompt),
+      };
+      cache.current.set(paneId, a);
+      return a;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [edit, save, closeNow, startIn],
+  );
+
+  const focusedActions = () => {
+    const t = now.current.layout && activeTab(now.current.layout);
+    return t ? actionsFor(t.focused) : null;
+  };
+
+  const ops = useMemo(
+    () => ({
+      selectTab: (id: string) => {
+        const l = now.current.layout;
+        if (l && l.active_tab !== id) void save({ ...l, active_tab: id });
+      },
+      stepTab: (by: number) => {
+        const l = now.current.layout;
+        if (!l || l.tabs.length < 2) return;
+        const i = l.tabs.findIndex((t) => t.id === l.active_tab);
+        void save({ ...l, active_tab: l.tabs[(i + by + l.tabs.length) % l.tabs.length]!.id });
+      },
+      addTab: () => {
+        const l = now.current.layout;
+        if (!l) return;
+        const t = newTab(`Tab ${l.tabs.length + 1}`);
+        void save({ tabs: [...l.tabs, t], active_tab: t.id });
+      },
+      closeTab: (t: Tab) => {
+        const live = sessionsOf(t).filter((s) => now.current.sessions?.[s]?.alive).length;
+        if (live > 0) setAsk({ kind: "close-tab", tab: t, live });
+        else void closeTabNow(t);
+      },
+      renameTab: (t: Tab) => setAsk({ kind: "rename-tab", tab: t }),
+      setTabTitle: (tabId: string, title: string) => edit((t) => ({ ...t, title }), tabId),
+      split: (dir: SplitDir) => focusedActions()?.split(dir),
+      evenOut: () => void edit(evenOutTab),
+      arrange: (n: number) => void edit((t) => arrangeTab(t, n)),
+      openFiles: () => {
+        const path = now.current.wsPath;
+        if (!path) return;
+        void edit((t) => {
+          const all = panes(t.root);
+          const have = all.find((p) => p.content.kind === "files");
+          if (have) return { ...t, focused: have.id, zoomed: undefined };
+          const at = all.find((p) => p.id === t.focused) ?? all[0]!;
+          const content: PaneContent = { kind: "files", path };
+          if (at.content.kind === "empty") return { ...setContent(t, at.id, content), focused: at.id, zoomed: undefined };
+          const next = splitPane(t, at.id, splitDirFor(t, at.id, aspect()), content);
+          return { ...next, zoomed: undefined };
+        });
+      },
+      /** "New agent" from the toolbar: where it makes sense (lib/layout.ts `placeAgent`), then start it there. */
+      startAgent: async (p: Profile) => {
+        const l = now.current.layout;
+        if (!l) return startIn(undefined, p);
+        const { layout: next, paneId } = placeAgent(l, aspect());
+        useWsUi.getState().setPending(paneId, p.name);
+        await save(next);
+        await startIn(paneId, p);
+      },
+      /** ⌘N: an empty pane with the launcher where the agent would go, focused (Enter starts the default). */
+      newAgentPane: () => {
+        const l = now.current.layout;
+        if (!l) return;
+        const { layout: next } = placeAgent(l, aspect());
+        void save(next);
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [save, edit, startIn, actionsFor],
+  );
+
+  async function closeTabNow(t: Tab) {
+    const l = now.current.layout;
+    if (!l) return;
+    await save(withoutTab(l, t.id));
+    for (const s of sessionsOf(t)) await client.req({ m: "session_close", p: { id: s } }).catch(() => {});
+  }
+
+  /** The answer to the open dialog. */
+  const answer = async () => {
+    if (!ask) return;
+    if (ask.kind === "close-pane") await closeNow(ask.paneId);
+    if (ask.kind === "close-tab") await closeTabNow(ask.tab);
+  };
+
+  const onSizes = useCallback((splitId: string, sizes: number[]) => void edit((t) => setSizes(t, splitId, sizes)), [edit]);
+
+  return { client, layout, tab, sessions, wsPath, actionsFor, onSizes, ops, ask, setAsk, answer, closeNow };
+}
+
+export type WorkspaceApi = ReturnType<typeof useWorkspace>;

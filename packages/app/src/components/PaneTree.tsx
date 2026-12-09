@@ -1,101 +1,176 @@
+// The tiling tree of one tab: splits with dividers, panes at the leaves (lib/layout.ts holds the
+// tree; the daemon stores it). Panes keep their React identity across re-layouts (keyed by id).
+//
+// A divider is the gap between two panes. Drag it (the sizes are written to the DOM while you drag,
+// the panes' content keeps its size until release, and the sizes are saved once on release), double-click it to even the split out, or focus it (Tab) and use the
+// arrow keys (Shift: bigger steps; Enter evens out). A zoomed pane covers the tab; the others stay
+// mounted and hidden, so their terminals keep their state.
 import type { LayoutNode } from "@neuralagent/protocol";
-import { cn } from "@neuralagent/ui";
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
-import { Pane, type PaneActions } from "./Pane";
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
+import { moveDivider } from "../lib/layout";
+import { Pane } from "./Pane";
+import type { PaneActions } from "./workspace/useWorkspace";
 
 export interface TreeCtx {
   workspaceId: string;
   focused: string;
   zoomed?: string;
   webgl: boolean;
+  /** Pane ids in reading order (⌘1 … ⌘9). */
+  order: string[];
   actions: (paneId: string) => PaneActions;
   onSizes: (splitId: string, sizes: number[]) => void;
 }
 
-const MIN = 0.08;
+/** While a divider moves, the panes beside it keep their content at its old size (clipped, or with
+ *  room to spare) and the frames alone follow the pointer: a terminal refits and a chat reflows
+ *  once, on release, not on every frame (16 refits a frame took a WebKit frame to 200 ms). */
+function freeze(cells: (HTMLElement | null | undefined)[]): () => void {
+  const bodies = cells.flatMap((c) => (c ? [...c.querySelectorAll<HTMLElement>(".na-pane__body")] : []));
+  const sizes = bodies.map((b) => b.getBoundingClientRect());
+  bodies.forEach((b, k) => {
+    b.style.flex = "none";
+    b.style.width = `${sizes[k].width}px`;
+    b.style.height = `${sizes[k].height}px`;
+  });
+  return () =>
+    bodies.forEach((b) => {
+      b.style.flex = "";
+      b.style.width = "";
+      b.style.height = "";
+    });
+}
 
-/** Renders a split tree. Panes keep their React identity across re-layouts (keyed by id). */
+const STEP = 0.02;
+const BIG_STEP = 0.1;
+
 export function PaneTree({ node, ctx }: { node: LayoutNode; ctx: TreeCtx }) {
   if (node.type === "pane") {
     const zoomed = ctx.zoomed === node.id;
     return (
-      <div className={cn("min-h-0 min-w-0", zoomed ? "absolute inset-0 z-10" : "h-full w-full", ctx.zoomed && !zoomed && "invisible")}>
-        <Pane workspaceId={ctx.workspaceId} paneId={node.id} content={node.content} focused={ctx.focused === node.id} zoomed={zoomed} webgl={ctx.webgl} actions={ctx.actions(node.id)} />
+      <div className="na-tile" data-zoomed={zoomed || undefined} data-behind={(ctx.zoomed && !zoomed) || undefined}>
+        <Pane
+          workspaceId={ctx.workspaceId}
+          paneId={node.id}
+          content={node.content}
+          focused={ctx.focused === node.id}
+          zoomed={zoomed}
+          webgl={ctx.webgl}
+          index={ctx.order.indexOf(node.id)}
+          actions={ctx.actions(node.id)}
+        />
       </div>
     );
   }
   return <Split node={node} ctx={ctx} />;
 }
 
-function Split({ node, ctx }: { node: Extract<LayoutNode, { type: "split" }>; ctx: TreeCtx }) {
+const Split = memo(function Split({ node, ctx }: { node: Extract<LayoutNode, { type: "split" }>; ctx: TreeCtx }) {
   const box = useRef<HTMLDivElement>(null);
-  const [live, setLive] = useState<number[] | null>(null);
+  const cells = useRef<(HTMLDivElement | null)[]>([]);
+  // Sizes we sent until the daemon's echo arrives (no snap back in between).
+  const [held, setHeld] = useState<number[] | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
-  const sizes = live ?? node.sizes;
-  // Keep the dragged sizes until the daemon echoes the new layout back (no snap-back flicker).
-  useEffect(() => setLive(null), [node.sizes]);
+  const sizes = held ?? node.sizes;
+  const sizesKey = node.sizes.join(",");
+  useEffect(() => setHeld(null), [sizesKey]);
   const row = node.dir === "row";
 
-  const startDrag = (i: number) => (e: RPointerEvent) => {
+  const commit = (next: number[]) => {
+    setHeld(next);
+    ctx.onSizes(node.id, next);
+  };
+
+  const startDrag = (i: number) => (e: RPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
     e.preventDefault();
     const el = box.current;
     if (!el) return;
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
     const rect = el.getBoundingClientRect();
     const total = row ? rect.width : rect.height;
     const start = row ? e.clientX : e.clientY;
     const base = [...sizes];
-    setDragging(i);
     let cur = base;
+    let frame = 0;
+    setDragging(i);
+    const thaw = freeze([cells.current[i], cells.current[i + 1]]);
+    const write = () => {
+      frame = 0;
+      cur.forEach((s, j) => {
+        const c = cells.current[j];
+        if (c) c.style.flexGrow = String(s);
+      });
+    };
     const move = (ev: PointerEvent) => {
-      const d = ((row ? ev.clientX : ev.clientY) - start) / total;
-      const a = base[i]! + d;
-      const b = base[i + 1]! - d;
-      if (a < MIN || b < MIN) return;
-      cur = base.map((s, j) => (j === i ? a : j === i + 1 ? b : s));
-      setLive(cur);
+      cur = moveDivider(base, i, ((row ? ev.clientX : ev.clientY) - start) / total);
+      if (!frame) frame = requestAnimationFrame(write);
     };
     const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      document.body.style.cursor = "";
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      if (frame) cancelAnimationFrame(frame);
+      write();
+      thaw();
       setDragging(null);
-      if (cur !== base) ctx.onSizes(node.id, cur);
+      if (cur !== base) commit(cur);
     };
-    document.body.style.cursor = row ? "col-resize" : "row-resize";
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
   };
 
-  const even = () => ctx.onSizes(node.id, node.children.map(() => 1 / node.children.length));
+  const even = () => commit(node.children.map(() => 1 / node.children.length));
+  const onKey = (i: number) => (e: KeyboardEvent<HTMLDivElement>) => {
+    const back = row ? "ArrowLeft" : "ArrowUp";
+    const fwd = row ? "ArrowRight" : "ArrowDown";
+    if (e.key === "Enter") {
+      e.preventDefault();
+      even();
+      return;
+    }
+    if (e.key !== back && e.key !== fwd) return;
+    e.preventDefault();
+    const step = (e.shiftKey ? BIG_STEP : STEP) * (e.key === fwd ? 1 : -1);
+    commit(moveDivider(sizes, i, step));
+  };
 
   return (
-    <div ref={box} className={cn("flex h-full min-h-0 w-full min-w-0", row ? "flex-row" : "flex-col")}>
+    <div ref={box} className="na-split" data-dir={node.dir}>
       {node.children.map((child, i) => (
         <div key={child.id} className="contents">
           {i > 0 && (
             <div
               role="separator"
+              tabIndex={0}
               aria-orientation={row ? "vertical" : "horizontal"}
+              aria-label={row ? "Resize the panes beside each other" : "Resize the panes above each other"}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round((sizes.slice(0, i).reduce((a, b) => a + b, 0)) * 100)}
+              title="Drag to resize · double-click to even out"
+              className="na-divider"
+              data-dragging={dragging === i - 1 || undefined}
               onPointerDown={startDrag(i - 1)}
               onDoubleClick={even}
-              title="Drag to resize · double-click to even out"
-              className={cn("group/div relative z-10 grid shrink-0 touch-none place-items-center", row ? "w-2 cursor-col-resize" : "h-2 cursor-row-resize")}
+              onKeyDown={onKey(i - 1)}
             >
-              {/* A grabber that appears on hover and turns accent while dragging. */}
-              <span
-                className={cn(
-                  "rounded-full transition-all duration-150",
-                  row ? "h-8 w-1" : "h-1 w-8",
-                  dragging === i - 1 ? "bg-accent opacity-100" : "bg-fill-4 opacity-0 group-hover/div:opacity-100",
-                )}
-              />
+              <span className="na-divider__grip" aria-hidden />
             </div>
           )}
-          <div className="flex min-h-0 min-w-0" style={{ flex: `${sizes[i] ?? 1} 1 0` }}>
+          <div
+            ref={(el) => {
+              cells.current[i] = el;
+            }}
+            className="na-split__cell"
+            style={{ flexGrow: sizes[i] ?? 1 }}
+          >
             <PaneTree node={child} ctx={ctx} />
           </div>
         </div>
       ))}
     </div>
   );
-}
+});

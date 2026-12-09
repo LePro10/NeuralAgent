@@ -129,13 +129,173 @@ export function gridOf(contents: PaneContent[]): LayoutNode {
   return rowNodes.length === 1 ? rowNodes[0]! : { type: "split", id: newId(), dir: "column", sizes: rowNodes.map(() => 1 / rowNodes.length), children: rowNodes };
 }
 
-/** The layout with the tab and pane that show `sid` in front and focused, or null when they already are (or it is not shown). */
+/**
+ * The layout with the tab and pane that show `sid` in front and focused, or null when they already
+ * are (or it is not shown). A zoomed neighbour would hide the pane: the zoom is let go then.
+ */
 export function frontTabFor(l: WorkspaceLayout | undefined, sid: string): WorkspaceLayout | null {
   for (const t of l?.tabs ?? []) {
     const pane = panes(t.root).find((p) => p.content.kind === "terminal" && p.content.session === sid);
     if (!pane) continue;
-    if (l!.active_tab === t.id && t.focused === pane.id) return null;
-    return { ...l!, active_tab: t.id, tabs: l!.tabs.map((x) => (x.id === t.id ? { ...x, focused: pane.id } : x)) };
+    const hidden = !!t.zoomed && t.zoomed !== pane.id;
+    if (l!.active_tab === t.id && t.focused === pane.id && !hidden) return null;
+    return { ...l!, active_tab: t.id, tabs: l!.tabs.map((x) => (x.id === t.id ? { ...x, focused: pane.id, zoomed: hidden ? undefined : x.zoomed } : x)) };
   }
   return null;
+}
+
+/** Every split shares its room equally (a double click on a divider does it for one split). */
+export function evenOut(tab: Tab): Tab {
+  const go = (n: LayoutNode): LayoutNode => (n.type === "pane" ? n : { ...n, sizes: n.children.map(() => 1 / n.children.length), children: n.children.map(go) });
+  return { ...tab, root: go(tab.root) };
+}
+
+/** The smallest share a pane keeps when a divider moves. */
+export const MIN_SHARE = 0.08;
+
+/**
+ * Sizes after the divider between `i` and `i + 1` moved by `delta` (a share of the split). Held so
+ * that neither side drops below `min`; the others keep their size.
+ */
+export function moveDivider(sizes: readonly number[], i: number, delta: number, min = MIN_SHARE): number[] {
+  const a = sizes[i];
+  const b = sizes[i + 1];
+  if (a === undefined || b === undefined) return [...sizes];
+  const d = Math.max(min - a, Math.min(b - min, delta));
+  return sizes.map((s, j) => (j === i ? a + d : j === i + 1 ? b - d : s));
+}
+
+/** Where a pane sits in its tab, as shares of the tab's box (0 … 1). */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export function rectOf(tab: Tab, paneId: string): Rect | null {
+  let found: Rect | null = null;
+  const walk = (n: LayoutNode, r: Rect) => {
+    if (found) return;
+    if (n.type === "pane") {
+      if (n.id === paneId) found = r;
+      return;
+    }
+    let at = 0;
+    n.children.forEach((c, i) => {
+      const f = n.sizes[i] ?? 1 / n.children.length;
+      walk(c, n.dir === "row" ? { x: r.x + at * r.w, y: r.y, w: f * r.w, h: r.h } : { x: r.x, y: r.y + at * r.h, w: r.w, h: f * r.h });
+      at += f;
+    });
+  };
+  walk(tab.root, { x: 0, y: 0, w: 1, h: 1 });
+  return found;
+}
+
+/**
+ * Splits the pane along its longer side on screen. `aspect`: width / height of the tab's box in
+ * pixels (a share of a wide box is wider than it looks in shares).
+ */
+export function splitDirFor(tab: Tab, paneId: string, aspect: number): SplitDir {
+  const r = rectOf(tab, paneId);
+  if (!r) return "row";
+  return r.w * aspect >= r.h * 1.15 ? "row" : "column";
+}
+
+/** Where a pane dropped on another one lands: on its middle the two swap, on an edge it moves beside it. */
+export type DropEdge = "center" | "left" | "right" | "top" | "bottom";
+
+/** The drop zone under a point, from its position in the target pane (0 … 1 each way). The outer quarter is an edge. */
+export function dropEdgeAt(fx: number, fy: number): DropEdge {
+  const edge = 0.25;
+  const d = [
+    ["left", fx],
+    ["right", 1 - fx],
+    ["top", fy],
+    ["bottom", 1 - fy],
+  ] as const;
+  const [side, dist] = d.reduce((a, b) => (b[1] < a[1] ? b : a));
+  return dist < edge ? side : "center";
+}
+
+/**
+ * Drops pane `from` on pane `to`: `center` swaps their contents, an edge moves `from` beside `to`
+ * (it keeps its id, so its agent keeps its place in ⌘1…9 and its state). `from` gets the focus.
+ */
+export function movePane(tab: Tab, from: string, to: string, edge: DropEdge): Tab {
+  if (from === to) return tab;
+  const all = panes(tab.root);
+  const moving = all.find((p) => p.id === from);
+  if (!moving || !all.some((p) => p.id === to)) return tab;
+  if (edge === "center") return { ...swapPanes(tab, from, to), focused: to, zoomed: undefined };
+  const dir: SplitDir = edge === "left" || edge === "right" ? "row" : "column";
+  const before = edge === "left" || edge === "top";
+  const rest = mapTree(tab.root, (n) => (n.type === "pane" && n.id === from ? null : n));
+  if (!rest) return tab;
+  const go = (n: LayoutNode): LayoutNode => {
+    if (n.type === "pane") {
+      if (n.id !== to) return n;
+      const children = before ? [moving, n] : [n, moving];
+      return { type: "split", id: newId(), dir, sizes: [0.5, 0.5], children };
+    }
+    // Beside a pane in a split of the same direction: a new sibling that takes half of that pane's room.
+    const i = n.children.findIndex((c) => c.type === "pane" && c.id === to);
+    if (i >= 0 && n.dir === dir) {
+      const half = (n.sizes[i] ?? 1 / n.children.length) / 2;
+      const sizes = [...n.sizes];
+      sizes.splice(i, 1, half, half);
+      const children = [...n.children];
+      children.splice(before ? i : i + 1, 0, moving);
+      return { ...n, sizes, children };
+    }
+    return { ...n, children: n.children.map(go) };
+  };
+  return { ...tab, root: go(rest), focused: from, zoomed: undefined };
+}
+
+/** An even grid of `n` panes with the tab's contents in reading order (empty panes fill up). */
+export function arrange(tab: Tab, n: number): Tab {
+  const byId = new Map(panes(tab.root).map((p) => [p.id, p.content]));
+  const contents: PaneContent[] = order(tab).map((id) => byId.get(id)!);
+  while (contents.length < n) contents.push({ kind: "empty" });
+  const root = gridOf(contents);
+  const focusedAt = order(tab).indexOf(tab.focused);
+  const ids = panes(root).map((p) => p.id);
+  // Reading order of a fresh grid is the order of its panes.
+  return { ...tab, root, focused: ids[Math.max(0, focusedAt)] ?? ids[0]!, zoomed: undefined };
+}
+
+/** The tabs without `tabId` (at least one empty tab stays), and which one is in front then. */
+export function withoutTab(l: WorkspaceLayout, tabId: string): WorkspaceLayout {
+  const at = l.tabs.findIndex((t) => t.id === tabId);
+  if (at < 0) return l;
+  const rest = l.tabs.filter((t) => t.id !== tabId);
+  const tabs = rest.length ? rest : [newTab("Tab 1")];
+  const active = l.active_tab === tabId || !rest.length ? tabs[Math.max(0, at - 1)]!.id : l.active_tab;
+  return { tabs, active_tab: active };
+}
+
+/**
+ * Where a new agent goes (D96): the focused pane when it is empty, else a split of the focused pane
+ * (along its longer side), else, with 16 panes open, a new tab. Returns the layout to save first
+ * and the pane the agent starts in.
+ */
+export function placeAgent(l: WorkspaceLayout, aspect = 16 / 10): { layout: WorkspaceLayout; paneId: string } {
+  const tab = activeTab(l);
+  if (!tab) {
+    const t = newTab("Tab 1");
+    return { layout: { tabs: [t], active_tab: t.id }, paneId: t.focused };
+  }
+  const all = panes(tab.root);
+  const focused = all.find((p) => p.id === tab.focused) ?? all[0]!;
+  if (focused.content.kind === "empty") {
+    const next = { ...tab, focused: focused.id, zoomed: tab.zoomed === focused.id ? tab.zoomed : undefined };
+    return { layout: { ...updateTab(l, tab.id, () => next), active_tab: tab.id }, paneId: focused.id };
+  }
+  if (all.length < MAX_PANES) {
+    const next = splitPane(tab, focused.id, splitDirFor(tab, focused.id, aspect));
+    return { layout: { ...updateTab(l, tab.id, () => next), active_tab: tab.id }, paneId: next.focused };
+  }
+  const t = newTab(`Tab ${l.tabs.length + 1}`);
+  return { layout: { tabs: [...l.tabs, t], active_tab: t.id }, paneId: t.focused };
 }

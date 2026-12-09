@@ -1,130 +1,124 @@
+// An empty pane is a launcher: pick an agent (the installed ones, the last used first and already
+// chosen), optionally say what it should do, Enter starts it here. Or open the project's files or
+// a preview in this pane. It fits a tile of a 16-pane wall: below ~380 px wide the prompt and the
+// extras step back (workspace.css), the choice and Start stay.
 import type { Profile } from "@neuralagent/protocol";
-import { Button, Callout, FLUID, cn, useLayoutMode } from "@neuralagent/ui";
-import { Button as GooButton } from "fluid-goo";
-import { useState } from "react";
+import { Button, ChipGroup, DownloadIcon, FolderIcon, GlobeIcon, Kbd, TextArea } from "fluid-goo";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { launchable } from "../lib/profiles";
-import { useCatalogSheet, useClient, useDaemon } from "../lib/store";
-import { Download, Globe } from "lucide-react";
-import { useWorktreeStart } from "../lib/worktree";
-import { EngineTile, QuietTile, tileGlyph } from "./EngineTile";
+import { useCatalogSheet, useDaemon } from "../lib/store";
+import { AgentGlyph } from "./AgentGlyph";
+import { useFilesSupported } from "./files/support";
+import { lastUsedProfile, orderAgents } from "./workspace/agents";
+import type { PaneActions } from "./workspace/useWorkspace";
 
-/** Desktop launcher chips; the fluid design draws them as Fluid Goo's glass suggestion capsules. */
-const CHIP = FLUID
-  ? "fg-chat-suggestion fg-material h-9 gap-2 pr-3.5 pl-1.5 disabled:opacity-50"
-  : "hoverable flex h-9 items-center gap-2 rounded-full bg-fill-1 pr-3.5 pl-1.5 text-chip text-ink shadow-rim transition-colors hover:text-bright disabled:opacity-50";
-
-/** An empty pane is a launcher: pick what runs here. */
-export function EmptyPane({ workspaceId, paneId, onFocus, onBrowser }: { workspaceId: string; paneId: string; onFocus: () => void; onBrowser: (url: string) => void }) {
-  const client = useClient();
+/** The agents a new pane offers, the last used one first (the obvious default). Shared with the toolbar's "New agent". */
+export function useAgentChoices(workspaceId: string): Profile[] {
   const profiles = useDaemon((c) => c.state?.profiles);
   const catalog = useDaemon((c) => c.state?.catalog);
-  const openCatalog = useCatalogSheet((c) => c.setOpen);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const worktree = useWorktreeStart(workspaceId);
-  const phone = useLayoutMode() === "phone";
-  // A dev server one of this workspace's agents started, else the usual default.
-  const previewUrl = useDaemon((c) => Object.values(c.state?.sessions ?? {}).find((s) => s.workspace_id === workspaceId && s.alive && s.preview_url)?.preview_url);
+  const last = useDaemon((c) => lastUsedProfile(c.state?.sessions, workspaceId));
+  return useMemo(() => orderAgents(launchable(profiles, catalog), last), [profiles, catalog, last]);
+}
 
-  const start = async (p: Profile) => {
-    setBusy(p.id);
-    setError(null);
-    try {
-      await client.req({ m: "session_start", p: { workspace_id: workspaceId, profile_id: p.id, pane_id: paneId, ...worktree(p.engine) } });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
+export function EmptyPane({ workspaceId, focused, actions }: { workspaceId: string; paneId: string; focused: boolean; actions: PaneActions }) {
+  const agents = useAgentChoices(workspaceId);
+  const openCatalog = useCatalogSheet((c) => c.setOpen);
+  const filesOk = useFilesSupported();
+  const wsPath = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.path);
+  // A dev server one of this workspace's agents started, else the usual default.
+  const previewUrl = useDaemon((c) => Object.values(c.state?.sessions ?? {}).find((s) => s?.workspace_id === workspaceId && s.alive && s.preview_url)?.preview_url);
+  const [pick, setPick] = useState<string | null>(null);
+  const [prompt, setPrompt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const chosen = agents.find((p) => p.id === pick) ?? agents[0];
+
+  // The focused launcher has the keyboard: type, Enter.
+  useEffect(() => {
+    if (focused) field.current?.focus({ preventScroll: true });
+  }, [focused]);
+
+  const start = async () => {
+    if (!chosen || busy) return;
+    setBusy(true);
+    await actions.start(chosen, prompt);
+    setBusy(false);
   };
 
-  const list = launchable(profiles, catalog);
-  const openBrowser = () => onBrowser(previewUrl ?? "http://localhost:3000/");
-
-  // Phones: big agent tiles, two per row, like the "+" sheet.
-  if (phone) {
+  if (!agents.length) {
     return (
-      <div className="h-full w-full overflow-auto px-2 pt-4 pb-6" onMouseDown={onFocus}>
-        <h2 className="px-2 text-title-3 text-bright">Start an agent</h2>
-        <p className="mt-1 px-2 text-subhead text-dim">Pick what runs in this workspace.</p>
-        <div className="mt-4 grid grid-cols-2 gap-2.5">
-          {list.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              disabled={busy !== null}
-              onClick={() => start(p)}
-              className={cn(
-                "pressable surface flex min-h-28 flex-col items-start justify-between gap-3 rounded-list p-3.5 text-left transition-opacity",
-                busy !== null && busy !== p.id && "opacity-50",
-              )}
-            >
-              <EngineTile engine={p.engine} size="lg" />
-              <span className="flex w-full min-w-0 flex-col">
-                <span className="truncate text-headline text-bright">{busy === p.id ? "Starting…" : p.name}</span>
-                <span className="truncate text-footnote text-dim">{p.engine === "shell" ? "Shell" : p.command}</span>
-              </span>
-            </button>
-          ))}
-          <button type="button" onClick={openBrowser} className="pressable surface flex min-h-28 flex-col items-start justify-between gap-3 rounded-list p-3.5 text-left">
-            <QuietTile size="lg"><Globe size={tileGlyph("lg")} strokeWidth={1.6} /></QuietTile>
-            <span className="flex w-full min-w-0 flex-col">
-              <span className="truncate text-headline text-bright">Preview</span>
-              <span className="truncate text-footnote text-dim">{(previewUrl ?? "localhost:3000").replace(/^https?:\/\//, "")}</span>
-            </span>
-          </button>
+      <div className="na-launch">
+        <div className="na-launch__inner">
+          <p className="na-launch__title">No agent is installed yet</p>
+          <Button variant="primary" size="sm" leadingIcon={<DownloadIcon />} onClick={() => openCatalog(true)}>
+            Install agents…
+          </Button>
         </div>
-        <Button variant="quiet" size="md" Icon={Download} onClick={() => openCatalog(true)} className="mt-4 w-full">
-          Install more agents
-        </Button>
-        {error && <Callout tone="danger" className="mt-3">{error}</Callout>}
       </div>
     );
   }
 
-  // Desktop: chips that wrap, so the launcher still fits a pane in a 4×4 grid; `m-auto` (not justify-center) keeps it scrollable.
   return (
-    <div className="flex h-full w-full overflow-auto p-3" onMouseDown={onFocus}>
-      <div className="m-auto flex max-w-md flex-col items-center gap-3">
-        <span className="text-footnote text-faint">Start here</span>
-        <div className="flex flex-wrap justify-center gap-1.5">
-          {list.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              disabled={busy !== null}
-              onClick={() => start(p)}
-              className={CHIP}
-            >
-              <EngineTile engine={p.engine} size="sm" round />
-              <span className="truncate">{busy === p.id ? "Starting…" : p.name}</span>
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={openBrowser}
-            className={CHIP}
-          >
-            <QuietTile size="sm" round><Globe size={tileGlyph("sm")} strokeWidth={1.6} /></QuietTile>
-            Preview
-          </button>
-          {FLUID ? (
-            <GooButton size="sm" variant="plain" leadingIcon={<Download size={14} strokeWidth={1.7} aria-hidden />} onClick={() => openCatalog(true)}>
+    <div className="na-launch">
+      <form
+        className="na-launch__inner"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void start();
+        }}
+      >
+        <p className="na-launch__title">Start an agent</p>
+        <ChipGroup
+          type="single"
+          wrap
+          size="sm"
+          aria-label="Agent"
+          value={chosen?.id}
+          onValueChange={(v) => {
+            setPick(v);
+            field.current?.focus({ preventScroll: true });
+          }}
+          options={agents.map((p) => ({ value: p.id, label: p.name, icon: <AgentGlyph engine={p.engine} size={14} /> }))}
+        />
+        <TextArea
+          ref={field}
+          className="na-launch__prompt"
+          wrapperClassName="na-launch__field"
+          aria-label="What should it do? (optional)"
+          placeholder="What should it do? (optional)"
+          size="sm"
+          minRows={2}
+          maxRows={6}
+          value={prompt}
+          onChange={(e) => setPrompt(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void start();
+            }
+          }}
+        />
+        <div className="na-launch__row">
+          <Button type="submit" variant="primary" size="sm" loading={busy}>
+            Start {chosen?.name}
+          </Button>
+          <Kbd keys="enter" size="sm" variant="plain" className="na-launch__hint" />
+          <span className="na-launch__space" />
+          <span className="na-launch__extras">
+            {filesOk && wsPath && (
+              <Button variant="plain" size="sm" leadingIcon={<FolderIcon />} onClick={() => actions.setContent({ kind: "files", path: wsPath })}>
+                Files
+              </Button>
+            )}
+            <Button variant="plain" size="sm" leadingIcon={<GlobeIcon />} onClick={() => actions.setContent({ kind: "browser", url: previewUrl ?? "http://localhost:3000/" })}>
+              Preview
+            </Button>
+            <Button variant="plain" size="sm" leadingIcon={<DownloadIcon />} onClick={() => openCatalog(true)}>
               Install agents…
-            </GooButton>
-          ) : (
-          <button
-            type="button"
-            onClick={() => openCatalog(true)}
-            className="hoverable flex h-9 items-center gap-2 rounded-full px-3 text-chip text-dim transition-colors hover:text-ink"
-          >
-            <Download size={14} strokeWidth={1.7} aria-hidden />
-            Install agents…
-          </button>
-          )}
+            </Button>
+          </span>
         </div>
-        {error && <Callout tone="danger">{error}</Callout>}
-      </div>
+      </form>
     </div>
   );
 }

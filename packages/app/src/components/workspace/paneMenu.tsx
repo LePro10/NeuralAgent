@@ -1,26 +1,40 @@
-// What you can do with one pane, in one place: the desktop pane header's "…" menu and the phone
-// workspace header's action sheet use the same entries. Closing a running agent asks first.
-import type { PaneContent, Session } from "@neuralagent/protocol";
-import { ConfirmSheet, MOD_KEY, toast, type MenuEntry } from "@neuralagent/ui";
-import { Columns2, GitBranch, Globe, Maximize2, Minimize2, RotateCw, Rows2, TextSelect, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { useChanges, useClient, useDaemon } from "../../lib/store";
-import type { PaneActions } from "../Pane";
+// What you can do with one pane, in one place: the pane header's "…" menu. Closing a running
+// agent asks first (the workspace's dialog, useWorkspace.ts), wherever the close comes from.
+import type { PaneContent, Profile, Session } from "@neuralagent/protocol";
+import {
+  ArrowClockwiseIcon,
+  ArrowTriangleBranchIcon,
+  ArrowsCompressIcon,
+  ArrowsExpandIcon,
+  BubbleLeftIcon,
+  ColumnsIcon,
+  DocTextIcon,
+  GlobeIcon,
+  PencilIcon,
+  StopFillIcon,
+  TerminalIcon,
+  XmarkIcon,
+  toast,
+  type MenuEntry,
+} from "fluid-goo";
+import type { DaemonClient } from "@neuralagent/protocol";
+import { useDaemon } from "../../lib/store";
 import { showTerminalText } from "../TerminalText";
-import { useAgentChat } from "./ClaudeViewSwitch";
+import { setAgentChat, useAgentChat } from "./ClaudeViewSwitch";
+import { shortcut } from "./keys";
+import type { PaneActions } from "./useWorkspace";
 
-/** The session shown in a pane, its profile, and whether it is shown as the Claude view. */
-export function usePaneSession(content: PaneContent | undefined, phone: boolean) {
+/** The session shown in a pane, its profile, and whether it is shown as the Claude chat. */
+export function usePaneSession(content: PaneContent | undefined) {
   const sid = content?.kind === "terminal" ? content.session : null;
   const session: Session | undefined = useDaemon((c) => (sid ? c.state?.sessions[sid] : undefined));
-  const profile = useDaemon((c) => (session ? c.state?.profiles.find((p) => p.id === session.profile_id) : undefined));
-  const chat = useAgentChat(sid, phone);
+  const profile: Profile | undefined = useDaemon((c) => (session ? c.state?.profiles.find((p) => p.id === session.profile_id) : undefined));
+  const chat = useAgentChat(sid);
   const isClaude = profile?.engine === "claude";
-  const claudeView = !!isClaude && chat;
-  return { sid, session, profile, isClaude, claudeView };
+  return { sid, session, profile, isClaude, claudeView: isClaude && chat };
 }
 
-/** A short label for a pane: the agent's title, the preview's host, or "New agent". */
+/** A short label for a pane: the agent's title, the preview's host, "Files" or "New agent". */
 export function paneTitle(content: PaneContent | undefined, session: Session | undefined): string {
   if (session) return session.title;
   if (content?.kind === "browser") {
@@ -34,54 +48,47 @@ export function paneTitle(content: PaneContent | undefined, session: Session | u
   return "New agent";
 }
 
-export function usePaneMenu({ workspaceId, content, actions, zoomed, phone }: {
-  workspaceId: string;
-  content: PaneContent | undefined;
-  actions: PaneActions | null;
-  zoomed?: boolean;
-  phone: boolean;
-}): { items: MenuEntry[]; requestClose: () => void; confirm: ReactNode } {
-  const client = useClient();
-  const showChanges = useChanges((c) => c.show);
-  const { sid, session, claudeView } = usePaneSession(content, phone);
-  const [asking, setAsking] = useState(false);
+/** Split down has no symbol of its own in the library: the columns symbol, turned. */
+// fluid-goo gap: no "rows" / split-down symbol next to ColumnsIcon.
+export const RowsIcon = () => <ColumnsIcon style={{ rotate: "90deg" }} />;
 
-  const close = () => actions?.close();
-  const requestClose = () => (session?.alive ? setAsking(true) : close());
-  const restart = () => session && client.req({ m: "session_restart", p: { id: session.id } }).catch((e) => toast((e as Error).message, { tone: "danger" }));
-
+export function paneMenu({ client, session, sid, isClaude, claudeView, zoomed, actions, compact, onRename, onChanges }: {
+  client: DaemonClient;
+  session: Session | undefined;
+  sid: string | null;
+  isClaude: boolean;
+  claudeView: boolean;
+  zoomed: boolean;
+  actions: PaneActions;
+  /** The header has no room for its own buttons: they are in here. */
+  compact: boolean;
+  onRename: () => void;
+  onChanges: () => void;
+}): MenuEntry[] {
+  const fail = (e: Error) => toast.danger(e.message);
   const items: MenuEntry[] = [];
-  if (!actions) return { items, requestClose, confirm: null };
-  if (sid && !claudeView) items.push({ label: "Select and copy text", Icon: TextSelect, onSelect: () => showTerminalText(sid) });
-  if (session?.preview_url) items.push({ label: "Open the preview", detail: session.preview_url.replace(/^https?:\/\//, ""), Icon: Globe, onSelect: () => actions.preview(session.preview_url!) });
-  if (session?.worktree) items.push({ label: "Review worktree changes", detail: session.worktree.branch, Icon: GitBranch, onSelect: () => showChanges(workspaceId, session.id) });
-  if (session && !session.alive) items.push({ label: "Restart", Icon: RotateCw, onSelect: () => void restart() });
-  if (!phone) {
-    items.push(
-      { label: "Split right", Icon: Columns2, shortcut: `${MOD_KEY}D`, divider: true, onSelect: () => actions.split("row") },
-      { label: "Split down", Icon: Rows2, shortcut: `${MOD_KEY}\\`, onSelect: () => actions.split("column") },
-      { label: zoomed ? "Restore size" : "Zoom", Icon: zoomed ? Minimize2 : Maximize2, shortcut: `${MOD_KEY}↩`, onSelect: actions.zoom },
-    );
-  }
-  items.push({
-    label: session ? (session.alive ? "Stop and close" : "Close") : "Close pane",
-    Icon: X,
-    destructive: true,
-    divider: true,
-    shortcut: phone ? undefined : `${MOD_KEY}W`,
-    onSelect: requestClose,
-  });
-
-  const confirm = (
-    <ConfirmSheet
-      open={asking}
-      onClose={() => setAsking(false)}
-      onConfirm={() => close()}
-      title={`Stop ${session?.title ?? "this agent"}?`}
-      message="The agent stops and its pane closes."
-      confirmLabel="Stop and close"
-      destructive
-    />
+  const group = (...entries: (MenuEntry | false | null | undefined | "")[]) => {
+    const list = entries.filter((e): e is MenuEntry => !!e);
+    if (!list.length) return;
+    if (items.length) items.push({ separator: true });
+    items.push(...list);
+  };
+  group(
+    session && { label: "Rename", icon: <PencilIcon />, onSelect: onRename },
+    compact && isClaude && sid && { label: claudeView ? "Show as terminal" : "Show as chat", icon: claudeView ? <TerminalIcon /> : <BubbleLeftIcon />, onSelect: () => setAgentChat(sid, !claudeView) },
+    sid && !claudeView && { label: "Select and copy text", icon: <DocTextIcon />, onSelect: () => showTerminalText(sid) },
+    session?.preview_url && { label: `Open ${session.preview_url.replace(/^https?:\/\//, "")}`, icon: <GlobeIcon />, onSelect: () => actions.preview(session.preview_url!) },
+    session?.worktree && { label: `Review changes on ${session.worktree.branch}`, icon: <ArrowTriangleBranchIcon />, onSelect: onChanges },
   );
-  return { items, requestClose, confirm };
+  group(
+    session && { label: "Restart", icon: <ArrowClockwiseIcon />, onSelect: () => void client.req({ m: "session_restart", p: { id: session.id } }).catch(fail) },
+    session?.alive && { label: "Stop", icon: <StopFillIcon />, onSelect: () => void client.req({ m: "session_stop", p: { id: session.id } }).catch(fail) },
+  );
+  group(
+    { label: "Split right", icon: <ColumnsIcon />, shortcut: shortcut("splitRight"), onSelect: () => actions.split("row") },
+    { label: "Split down", icon: <RowsIcon />, shortcut: shortcut("splitDown"), onSelect: () => actions.split("column") },
+    { label: zoomed ? "Restore size" : "Zoom", icon: zoomed ? <ArrowsCompressIcon /> : <ArrowsExpandIcon />, shortcut: shortcut("zoom"), onSelect: actions.zoom },
+  );
+  group({ label: session?.alive ? "Stop and close" : "Close", icon: <XmarkIcon />, danger: true, shortcut: shortcut("close"), onSelect: actions.close });
+  return items;
 }

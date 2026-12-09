@@ -1,19 +1,15 @@
-// Chat or terminal for Claude agents. Desktop: one app-wide choice, one switch in the workspace bar
-// next to the branch. Phones: each agent remembers its own choice (the switch per agent in the
-// Island panel); an agent without one follows the app-wide choice (default: chat).
-// It shows only where a Claude agent is in view; other agents have no chat view.
-import { Segmented, cn, useLayoutMode } from "@neuralagent/ui";
-import { MessageSquareText, SquareTerminal } from "lucide-react";
+// Chat or terminal for Claude agents (D96: chat first, the terminal one click away). The app-wide
+// choice is the default (Settings → Agents, `useUi.claudeView`, chat when never set); each agent
+// can differ from it: the Chat | Terminal switch in its pane header (desktop) or the agent
+// screen's menu (phone) remembers the choice for that agent only (localStorage `na.agentView`,
+// the newest 200). Other engines have no chat view.
+import { BubbleLeftIcon, SegmentedControl, TerminalIcon } from "fluid-goo";
 import { useSyncExternalStore } from "react";
 import { useUi } from "../../lib/store";
-import { AgentGlyph } from "../AgentGlyph";
 
-/** Whether Claude agents show the chat view: the saved choice, else the layout's default (phone: chat, desktop: terminal). */
-export function useClaudeChat(phone: boolean): boolean {
-  const pref = useUi((u) => u.claudeView);
-  // Chat is the default everywhere (D96); the terminal stays one click away.
-  void phone;
-  return pref ?? true;
+/** The app-wide default: whether Claude agents without their own choice show as a chat. */
+export function useClaudeChat(_phone?: boolean): boolean {
+  return useUi((u) => u.claudeView) ?? true;
 }
 
 type View = "chat" | "terminal";
@@ -30,7 +26,7 @@ let views: Record<string, View> = (() => {
 const subs = new Set<() => void>();
 const subscribe = (f: () => void) => (subs.add(f), () => void subs.delete(f));
 
-/** Phones: show this agent as chat or terminal from now on. */
+/** Show this agent as chat or terminal from now on (on every surface of this device). */
 export function setAgentChat(sid: string, chat: boolean) {
   const { [sid]: _, ...rest } = views;
   const next = { ...rest, [sid]: chat ? "chat" : "terminal" } as Record<string, View>;
@@ -44,42 +40,36 @@ export function setAgentChat(sid: string, chat: boolean) {
   for (const f of subs) f();
 }
 
-/** Whether this agent shows the chat view: on phones its own choice, else the app-wide one. */
-export function useAgentChat(sid: string | null | undefined, phone: boolean): boolean {
-  const app = useClaudeChat(phone);
-  const own = useSyncExternalStore(subscribe, () => (sid ? views[sid] : undefined));
-  return phone && own ? own === "chat" : app;
+/** Outside React (sending a file to an agent): its own choice, else the app-wide default. */
+export function agentShowsChat(sid: string, appChat: boolean): boolean {
+  const own = views[sid];
+  return own ? own === "chat" : appChat;
 }
 
-const OPTIONS = [
-  { value: "chat" as const, label: "Chat", Icon: MessageSquareText },
-  { value: "terminal" as const, label: "Terminal", Icon: SquareTerminal },
+/** Whether this agent shows the chat view: its own choice, else the app-wide default. */
+export function useAgentChat(sid: string | null | undefined, _phone?: boolean): boolean {
+  const app = useClaudeChat();
+  const own = useSyncExternalStore(subscribe, () => (sid ? views[sid] : undefined));
+  return own ? own === "chat" : app;
+}
+
+const OPTIONS = (labels: boolean) => [
+  { value: "chat" as const, icon: <BubbleLeftIcon />, label: labels ? "Chat" : undefined, "aria-label": "Chat" },
+  { value: "terminal" as const, icon: <TerminalIcon />, label: labels ? "Terminal" : undefined, "aria-label": "Terminal" },
 ];
 
-/** `sid` (phones): switch this one agent; without it, the app-wide choice. */
-export function ClaudeViewSwitch({ className, sid }: { className?: string; sid?: string }) {
-  const phone = useLayoutMode() === "phone";
-  const chat = useAgentChat(sid, phone);
-  const setApp = useUi((u) => u.setClaudeView);
-  const set = (v: boolean) => (phone && sid ? setAgentChat(sid, v) : setApp(v));
-  const segmented = (
-    <Segmented
-      size={phone ? "md" : "sm"}
-      iconOnly={phone}
-      label={phone && sid ? "Show this agent as" : "Show Claude agents as"}
-      value={chat ? "chat" : "terminal"}
-      options={OPTIONS}
-      onChange={(v) => set(v === "chat")}
-    />
-  );
-  if (phone) return <div className={cn("shrink-0", className)}>{segmented}</div>;
+/** The Chat | Terminal switch of one Claude agent (its pane header). `labels`: words beside the symbols. */
+export function ClaudeViewSwitch({ sid, labels = true, className }: { sid: string; labels?: boolean; className?: string }) {
+  const chat = useAgentChat(sid);
   return (
-    <div className={cn("flex shrink-0 items-center gap-2", className)} title="How every Claude agent is shown: as a chat or as its terminal">
-      <span className="flex items-center gap-1.5 text-chip text-dim">
-        <AgentGlyph engine="claude" size={14} />
-        Claude
-      </span>
-      {segmented}
-    </div>
+    <SegmentedControl
+      size="sm"
+      className={className}
+      aria-label="Show this agent as"
+      data-tour="view-switch"
+      options={OPTIONS(labels)}
+      value={chat ? "chat" : "terminal"}
+      onValueChange={(v) => setAgentChat(sid, v === "chat")}
+    />
   );
 }

@@ -80,13 +80,6 @@
   display: none;
 }
 
-/* In a tight toolbar the tabs give way first: their list scrolls by itself. (The library's
- * toolbar group is `flex: none`; the workspace's tab strip should carry this itself.) */
-.na-bar__slot .fg-toolbar-group:has(> [role='tablist']) {
-  flex-shrink: 1;
-  min-width: 72px;
-}
-
 .na-bar__actions {
   display: flex;
   flex: none;

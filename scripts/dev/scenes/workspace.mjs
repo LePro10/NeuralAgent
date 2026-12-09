@@ -1,5 +1,6 @@
-// The workspace view: split panes (Gemini + Claude), the focused pane, the Chat/Terminal switch,
-// the "New agent" menu (desktop) and the "+" sheet and agent chips (phones).
+// The workspace view: split panes (Gemini + Claude), the focused pane, a pane's Chat/Terminal
+// switch, the launcher of an empty pane, the "New agent" menu (desktop) and the "+" sheet and
+// agent chips (phones).
 // Seed first (env.mjs up --seed). Usage: node scripts/dev/shot.mjs workspace
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,34 +26,39 @@ export default async ({ p, shot, sleep, tap, phone, home }) => {
     await shot("03-new-agent");
     return;
   }
-  const headers = p.locator('[draggable="true"]');
-  if ((await headers.count()) > 1) {
-    await headers.nth(0).click({ position: { x: 120, y: 20 } });
+  // Desktop (the scripted interactions live in workspace-flow.mjs; the 16-pane wall in
+  // workspace-wall.mjs).
+  const symbols = p.locator(".na-pane .na-pane__symbol");
+  if ((await symbols.count()) > 1) {
+    await symbols.nth(0).click();
     await sleep(700);
     await shot("01-first-focused");
-    await headers.nth(1).click({ position: { x: 120, y: 20 } });
+    await symbols.nth(1).click();
     await sleep(700);
     await shot("02-second-focused");
     await shot("02b-bar", { clip: { x: 0, y: 0, width: 1440, height: 100 } });
-    const chat = p.getByRole("tab", { name: "Chat" }).first();
-    if (await chat.count()) {
-      await chat.click();
+    const pane = p.locator(".na-pane", { has: p.locator("[data-tour=view-switch]") }).first();
+    const sw = pane.locator("[data-tour=view-switch]");
+    if (await pane.count()) {
+      await pane.locator(".na-pane__symbol").click();
+      await sw.getByRole("radio", { name: "Chat" }).click();
       await sleep(1200);
       await shot("04-chat");
       await shot("04b-bar", { clip: { x: 0, y: 0, width: 1440, height: 100 } });
-      await p.getByRole("tab", { name: "Terminal" }).first().click();
+      await sw.getByRole("radio", { name: "Terminal" }).click();
       await sleep(500);
     }
-    // An empty pane is a launcher; close it again afterwards.
-    await p.locator('[aria-label^="Split down"]').last().click();
+    // An empty pane is a launcher (split down, ⌘\); ⌘W closes it again.
+    await symbols.nth(1).click();
+    await p.keyboard.press("Meta+\\");
     await sleep(900);
     await shot("05-launcher");
-    await p.locator('[aria-label^="Close (⌘W)"]').last().click();
+    await p.keyboard.press("Meta+w");
     await sleep(500);
   } else {
     await shot("01-workspace");
   }
-  await p.getByRole("button", { name: "New agent" }).first().click();
+  await p.locator("[data-tour=new-agent]").click();
   await sleep(700);
   await shot("03-new-agent");
 };

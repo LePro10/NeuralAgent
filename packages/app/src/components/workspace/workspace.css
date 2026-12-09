@@ -1,0 +1,528 @@
+/*
+ * The workspace (D96): its bar in the window toolbar, the wall of panes, the pane frame, the
+ * launcher of an empty pane and the "Add workspace" dialog. Colours, radii, type and motion come
+ * from Fluid Goo's tokens (--fg-*). Rules for the wall (docs/notes/redesign.md, "pane wall"):
+ * a pane is a plain surface with a hairline, never glass; only the focused pane carries the glass
+ * composer; nothing lights a pane but an agent that needs you or failed.
+ */
+
+/* ------------------------------------------------------------------ the workspace */
+.na-ws {
+  /* One measure for the wall: the gap between panes (the divider you drag) equals the margin
+     around the wall, and both equal the floating sidebar's inset from the window, so the window
+     reads as one rhythm of 8 pt. */
+  --na-gap: 8px;
+  --na-wall-x: 8px;
+  --na-wall-bottom: 8px;
+  --na-pane-radius: var(--fg-radius-sm);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.na-ws__wall {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--na-wall-x) var(--na-wall-bottom);
+  outline: none;
+}
+
+.na-ws__none {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 24px;
+}
+
+/* ------------------------------------------------------------------ the tree */
+.na-split {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.na-split[data-dir='column'] {
+  flex-direction: column;
+}
+
+.na-split__cell {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.na-tile {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* A zoomed pane covers the wall; the others stay mounted (their terminals keep their state). */
+.na-tile[data-zoomed] {
+  position: absolute;
+  inset: 0 var(--na-wall-x) var(--na-wall-bottom);
+  z-index: 3;
+}
+
+.na-tile[data-behind] {
+  visibility: hidden;
+}
+
+/* The divider is the gap itself, with a wider grip zone; its grip shows on hover and focus. */
+.na-divider {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: var(--na-gap);
+  outline: none;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.na-divider[aria-orientation='horizontal'] {
+  width: auto;
+  height: var(--na-gap);
+  cursor: row-resize;
+}
+
+.na-divider::before {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
+}
+
+.na-divider[aria-orientation='horizontal']::before {
+  inset: -4px 0;
+}
+
+.na-divider__grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 32px;
+  border-radius: var(--fg-radius-full);
+  background: var(--fg-fill-strong);
+  opacity: 0;
+  translate: -50% -50%;
+  transition: opacity var(--fg-duration-fast) var(--fg-ease-out);
+  pointer-events: none;
+}
+
+.na-divider[aria-orientation='horizontal'] .na-divider__grip {
+  width: 32px;
+  height: 4px;
+}
+
+@media (hover: hover) {
+  .na-divider:hover .na-divider__grip {
+    opacity: 1;
+  }
+}
+
+.na-divider:focus-visible .na-divider__grip,
+.na-divider[data-dragging] .na-divider__grip {
+  background: var(--fg-accent);
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------ a pane */
+.na-pane {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--na-pane-radius);
+}
+
+.na-pane__surface {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--fg-surface);
+}
+
+/* The hairline, on top of whatever the body draws (a terminal paints its own background). The
+   focused pane's is the accent; an agent that needs you or failed colours it (under its light). */
+.na-pane::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--fg-separator);
+  pointer-events: none;
+}
+
+/* fluid-goo gap: the AI light's error tone is one pulse by contract; the failure stays said by a
+   red hairline (and the header's "Failed") until the agent runs again. */
+.na-pane[data-attention='failed']::after {
+  box-shadow: inset 0 0 0 1px var(--fg-system-red);
+}
+
+.na-pane[data-attention='needs']::after {
+  box-shadow: inset 0 0 0 1px var(--fg-system-orange);
+}
+
+/* Focus wins over the attention edge: the person is already looking at that pane (its header
+   still says "Needs you" or "Failed", and a needs-you light keeps glowing). */
+.na-pane[data-focused]::after {
+  box-shadow: inset 0 0 0 1px var(--fg-accent);
+}
+
+/* ------------------------------------------------------------------ the header */
+.na-pane__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 4px 0 10px;
+  cursor: default;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.na-pane__symbol {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  color: var(--fg-label-secondary);
+  font-size: 14px;
+}
+
+/* The InlineEdit's read button reaches 6px past its text on each side (padding plus a negative
+   margin, for its hover fill); the title keeps that room inside so nothing clips the text. */
+.na-pane__title {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-inline-start: -4px;
+  padding-inline: 6px;
+  overflow: hidden;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  font-weight: var(--fg-weight-semibold);
+  letter-spacing: var(--fg-tracking-footnote);
+  white-space: nowrap;
+}
+
+.na-pane[data-focused] .na-pane__title {
+  color: var(--fg-label);
+}
+
+.na-pane__title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.na-pane__status {
+  flex: none;
+}
+
+.na-pane__fill {
+  flex: 1;
+  min-width: 4px;
+  align-self: stretch;
+}
+
+/* The controls: there while the pane is focused or under the pointer. They take the room after
+   the status (the empty fill gives way first), so a short title never moves. */
+.na-pane__actions {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.na-pane[data-focused] .na-pane__actions {
+  display: flex;
+}
+
+@media (hover: hover) {
+  .na-pane:hover .na-pane__actions {
+    display: flex;
+  }
+}
+
+.na-pane__actions .fg-segmented {
+  margin-inline-end: 4px;
+}
+
+/* ------------------------------------------------------------------ the body */
+.na-pane__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.na-pane__state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+}
+
+.na-pane__ended {
+  position: absolute;
+  inset-inline: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.na-pane__ended > * {
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+/* ------------------------------------------------------------------ dragging a pane */
+.na-pane__lifted {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  background: var(--fg-fill-quaternary);
+  pointer-events: none;
+}
+
+/* Where the dragged pane lands: the whole pane (swap) or the half it moves into. */
+.na-pane__drop {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  background: var(--fg-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--fg-accent);
+  pointer-events: none;
+}
+
+.na-pane__drop[data-edge='left'] {
+  inset: 0 50% 0 0;
+}
+
+.na-pane__drop[data-edge='right'] {
+  inset: 0 0 0 50%;
+}
+
+.na-pane__drop[data-edge='top'] {
+  inset: 0 0 50% 0;
+}
+
+.na-pane__drop[data-edge='bottom'] {
+  inset: 50% 0 0 0;
+}
+
+.na-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  display: none;
+  pointer-events: none;
+}
+
+.na-drag-ghost[data-on] {
+  display: block;
+}
+
+.na-drag-ghost__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 6px 12px 6px 10px;
+  color: var(--fg-label);
+  font-size: var(--fg-text-footnote);
+  font-weight: var(--fg-weight-semibold);
+  white-space: nowrap;
+}
+
+.na-drag-ghost__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-pane-drag],
+body[data-pane-drag] * {
+  cursor: grabbing !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+/* ------------------------------------------------------------------ the bar (window toolbar) */
+.na-wsbar {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The tabs give way first: they shrink (and scroll, fading at the edge) before anything else. */
+.na-wsbar__tabs {
+  display: flex;
+  flex: 0 100000 auto;
+  min-width: 120px;
+  overflow: hidden;
+}
+
+.na-wsbar__tabs[data-single] {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+/* fluid-goo gap: Tabs has no toolbar look; its baseline hairline belongs under a page's tabs. */
+.na-wsbar__tabs .fg-tabs {
+  box-shadow: none;
+}
+
+.na-wsbar__add,
+.na-wsbar__group,
+.na-wsbar > .fg-menu-anchor {
+  flex: none;
+}
+
+.na-wsbar__space {
+  flex: 1 1 0;
+  min-width: 8px;
+  align-self: stretch;
+}
+
+.na-wsbar__branch {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-wsbar__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.na-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ------------------------------------------------------------------ the launcher (empty pane) */
+.na-launch {
+  container-type: size;
+  display: flex;
+  height: 100%;
+  overflow: auto;
+  padding: 16px;
+}
+
+.na-launch__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+}
+
+.na-launch__title {
+  margin: 0;
+  color: var(--fg-label);
+  font-size: var(--fg-text-headline);
+  font-weight: var(--fg-weight-semibold);
+  letter-spacing: var(--fg-tracking-headline);
+}
+
+.na-launch__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.na-launch__space {
+  flex: 1;
+}
+
+.na-launch__extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+/* A tile of a full wall: the choice and Start stay, the rest steps back. */
+@container (max-width: 380px) {
+  .na-launch__extras,
+  .na-launch__hint {
+    display: none;
+  }
+}
+
+@container (max-height: 300px) {
+  .na-launch__field,
+  .na-launch__title {
+    display: none;
+  }
+}
+
+@container (max-width: 380px) or (max-height: 300px) {
+  .na-launch {
+    padding: 10px;
+  }
+
+  .na-launch__inner {
+    gap: 8px;
+  }
+}
+
+/* ------------------------------------------------------------------ add a workspace */
+.na-add {
+  display: grid;
+  gap: 16px;
+}
+
+.na-add__host {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.na-add__tree {
+  min-height: 260px;
+}
+
+.na-add__wait {
+  display: grid;
+  place-items: center;
+  height: 260px;
+}
+
+.na-add__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.na-add__space {
+  flex: 1;
+}

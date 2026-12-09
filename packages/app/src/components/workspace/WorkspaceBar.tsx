@@ -1,0 +1,218 @@
+// The workspace's part of the window toolbar (DesktopApp's slot, via <InToolbar>):
+//
+//   [tabs] [+]  · · · drag space · · ·  [⎇ branch · changes | files | layout ▾]  [+ New agent ▾]
+//
+// A tab says at most one thing about its agents: a mark when one of them needs you (orange) or
+// failed (red), and only while the tab is not in front (in front, the pane itself says it).
+// Right-click or double-click a tab to rename or close it; the layout menu has the same.
+// The bar gives way in a fixed order as the window narrows: the tabs scroll first (they keep at
+// least ~2 tabs' room), then the labels fold into their symbols.
+import type { Tab } from "@neuralagent/protocol";
+import {
+  AgentStatusSymbol,
+  ArrowTriangleBranchIcon,
+  Button,
+  CheckmarkIcon,
+  ColumnsIcon,
+  DownloadIcon,
+  FolderIcon,
+  Kbd,
+  Menu,
+  PencilIcon,
+  PlusIcon,
+  SquareGrid2x2Icon,
+  Tabs,
+  ToolbarButton,
+  ToolbarGroup,
+  Tooltip,
+  XmarkIcon,
+  useContextMenu,
+  useElementWidth,
+  type MenuEntry,
+} from "fluid-goo";
+import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { panes } from "../../lib/layout";
+import { useCatalogSheet, useChanges, useDaemon, useUi } from "../../lib/store";
+import { AgentGlyph } from "../AgentGlyph";
+import { useAgentChoices } from "../EmptyPane";
+import { useFilesSupported } from "../files/support";
+import { combo, KEYS, shortcut } from "./keys";
+import { RowsIcon } from "./paneMenu";
+import { sessionsOf, type WorkspaceApi } from "./useWorkspace";
+
+const PRESETS = [1, 2, 4, 6, 9, 16];
+/** The id prefix of the tabs (`<prefix>-tab-<id>`), so a right-click finds its tab. */
+export const TAB_PREFIX = "na-wstab";
+const tabIdOf = (el: Element | null) => el?.closest("[role=tab]")?.id.slice(`${TAB_PREFIX}-tab-`.length) ?? null;
+
+
+export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: WorkspaceApi }) {
+  const { layout, tab, ops } = api;
+  const bar = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(bar);
+  const git = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.git);
+  const sessions = useDaemon((c) => c.state?.sessions);
+  const showChanges = useChanges((c) => c.show);
+  const openCatalog = useCatalogSheet((c) => c.setOpen);
+  const { worktrees, setWorktrees } = useUi();
+  const filesOk = useFilesSupported();
+  const agents = useAgentChoices(workspaceId);
+  const lastClicked = useRef<string | null>(null);
+
+  // When the bar runs out of room the tabs give way first (they shrink to their minimum and
+  // scroll); only a bar that still overflows then folds its labels: 1 = the branch shows just its
+  // count, 2 = "New agent" shows just its symbol. A label comes back once the bar is wider than
+  // where it folded (no flicker at the edge); new tabs or a new branch start over.
+  const [fold, setFold] = useState(0);
+  const foldedAt = useRef<number[]>([]);
+  const tabCount = layout?.tabs.length ?? 0;
+  const branchKey = git ? `${git.branch}:${git.changed}` : "";
+  useLayoutEffect(() => {
+    foldedAt.current = [];
+    setFold(0);
+  }, [tabCount, branchKey]);
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el || width === 0) return;
+    if (el.scrollWidth > el.clientWidth + 1 && fold < 2) {
+      foldedAt.current[fold] = width;
+      setFold(fold + 1);
+    } else if (fold > 0 && width > (foldedAt.current[fold - 1] ?? Infinity) + 8) setFold(fold - 1);
+  });
+
+  const tabMenu = (t: Tab | undefined): MenuEntry[] =>
+    t
+      ? [
+          { label: "Rename tab…", icon: <PencilIcon />, onSelect: () => ops.renameTab(t) },
+          { label: "New tab", icon: <PlusIcon />, shortcut: shortcut("newTab"), onSelect: ops.addTab },
+          { separator: true },
+          { label: "Close tab", icon: <XmarkIcon />, danger: true, onSelect: () => ops.closeTab(t) },
+        ]
+      : [];
+  const context = useContextMenu<null>({
+    items: () => tabMenu(layout?.tabs.find((t) => t.id === lastClicked.current)),
+    "aria-label": "Tab",
+  });
+  if (!layout || !tab) return null;
+
+  const urgent = (t: Tab): "needs" | "failed" | null => {
+    const list = sessionsOf(t).flatMap((s) => (sessions?.[s] ? [sessions[s]] : []));
+    if (list.some((s) => s.status === "waiting" && s.alive)) return "needs";
+    if (list.some((s) => s.status === "error")) return "failed";
+    return null;
+  };
+  const items = layout.tabs.map((t) => {
+    const mark = t.id === tab.id ? null : urgent(t);
+    return {
+      value: t.id,
+      label: t.title,
+      icon: mark ? <AgentStatusSymbol status={mark} size="small" label={mark === "needs" ? "An agent here needs you" : "An agent here failed"} /> : undefined,
+    };
+  });
+
+  const count = panes(tab.root).length;
+  const changed = git?.changed ?? 0;
+  const branchLabel = git ? `${git.branch}${changed ? ` · ${changed}` : ""}` : "";
+  const gitTitle = git && `${git.branch}: ${changed === 1 ? "1 changed file" : `${changed || "no"} changed files`}. Show changes`;
+  const wide = fold < 1;
+  const newLabel = fold < 2;
+
+  const layoutItems: MenuEntry[] = [
+    { heading: "Layout" },
+    { label: "Split right", icon: <ColumnsIcon />, shortcut: shortcut("splitRight"), onSelect: () => ops.split("row") },
+    { label: "Split down", icon: <RowsIcon />, shortcut: shortcut("splitDown"), onSelect: () => ops.split("column") },
+    { label: "Even out", icon: <SquareGrid2x2Icon />, disabled: count < 2, onSelect: ops.evenOut },
+    { separator: true },
+    { heading: "Grid" },
+    ...PRESETS.map((n) => ({
+      label: n === 1 ? "1 pane" : `${n} panes`,
+      icon: n === count ? <CheckmarkIcon /> : <span aria-hidden />,
+      disabled: n < count,
+      onSelect: () => ops.arrange(n),
+    })),
+    { separator: true },
+    { heading: "Tab" },
+    ...tabMenu(tab),
+  ];
+  const agentItems: MenuEntry[] = [
+    ...agents.map((p) => ({ label: p.name, icon: <AgentGlyph engine={p.engine} size={15} />, onSelect: () => void ops.startAgent(p) })),
+    { separator: true },
+    ...(git ? [{ label: "Own worktree per agent", icon: worktrees ? <CheckmarkIcon /> : <ArrowTriangleBranchIcon />, onSelect: () => setWorktrees(!worktrees) }] : []),
+    { label: "Install agents…", icon: <DownloadIcon />, onSelect: () => openCatalog(true) },
+  ];
+
+  return (
+    <div ref={bar} className="na-wsbar">
+      <div
+        className="na-wsbar__tabs"
+        data-single={layout.tabs.length === 1 || undefined}
+        onContextMenuCapture={(e) => (lastClicked.current = tabIdOf(e.target as Element))}
+        onDoubleClick={(e) => {
+          const t = layout.tabs.find((x) => x.id === tabIdOf(e.target as Element));
+          if (t) ops.renameTab(t);
+        }}
+      >
+        <Tabs
+          size="sm"
+          idPrefix={TAB_PREFIX}
+          aria-label="Tabs"
+          data-tour="tabs"
+          items={items}
+          value={tab.id}
+          onValueChange={ops.selectTab}
+          onContextMenu={context.getTriggerProps(null).onContextMenu}
+        />
+      </div>
+      {context.menu}
+      <Hint label="New tab" keys={combo(KEYS.newTab)}>
+        <ToolbarButton className="na-wsbar__add" icon={<PlusIcon />} aria-label="New tab" onClick={ops.addTab} />
+      </Hint>
+      <span className="na-wsbar__space" />
+      <ToolbarGroup aria-label="Workspace" className="na-wsbar__group">
+        {git && (
+          <Hint label={gitTitle ?? ""}>
+            <ToolbarButton icon={<ArrowTriangleBranchIcon />} aria-label={gitTitle ?? undefined} onClick={() => showChanges(workspaceId)}>
+              {wide ? <span className="na-wsbar__branch">{branchLabel}</span> : changed ? <span className="na-wsbar__count">{changed}</span> : undefined}
+            </ToolbarButton>
+          </Hint>
+        )}
+        {filesOk && (
+          <Hint label="Files of this project">
+            <ToolbarButton icon={<FolderIcon />} aria-label="Files" onClick={ops.openFiles} />
+          </Hint>
+        )}
+        <Menu
+          aria-label="Layout and tab"
+          placement="bottom-end"
+          items={layoutItems}
+          trigger={<ToolbarButton icon={<SquareGrid2x2Icon />} aria-label="Layout" title="Layout and tab" />}
+        />
+      </ToolbarGroup>
+      <Menu
+        aria-label="New agent"
+        placement="bottom-end"
+        items={agentItems}
+        trigger={
+          <Button variant="primary" size="sm" leadingIcon={<PlusIcon />} aria-label={newLabel ? undefined : "New agent"} title={`New agent (${shortcut("newAgent")} opens a new pane with the choice)`} data-tour="new-agent">
+            {newLabel ? "New agent" : undefined}
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
+/** A tooltip with the control's name and, when it has one, its shortcut. */
+function Hint({ label, keys, children }: { label: string; keys?: string; children: ReactElement }) {
+  return <Tooltip content={<TipText label={label} keys={keys} />} side="bottom">{children}</Tooltip>;
+}
+
+export function TipText({ label, keys }: { label: ReactNode; keys?: string }) {
+  return (
+    <span className="na-tip">
+      {label}
+      {keys && <Kbd keys={keys} size="sm" variant="plain" />}
+    </span>
+  );
+}
+
