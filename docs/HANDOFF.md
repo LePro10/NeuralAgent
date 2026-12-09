@@ -107,7 +107,11 @@ stylesheet static). **1 in progress.**
     schemes + `THEME_SCRIPT` (own commit, re-run `launch.mjs`), `/admin` migration.
   What is left, in this order:
   1. The owner's look at the real window (above), then `trafficLightPosition` if needed.
-  2. Frame times in a wall of 16 panes with lights on.
+  2. Frame times in a wall of 16 panes: measured on the production build in WebKit (the Mac
+     app's engine), `shot.mjs workspace-wall n=16 measure`: median 14 ms in every case with the
+     default light; with the light on "always", 24 ms median while the outer divider is dragged
+     (the heaviest case, by choice of the user). Headless Chromium renders in software (17 to
+     33 ms even with the light off), so Android and the web remote still need a look on a device.
   3. **Release blockers that need a real Claude CLI** (haiku profile, never `/model`): one real
      turn against `status_watch` (the 8 s rule on a real screen), the `cv_action` paths (mode,
      answer, question, queue, stop, rewind), Allow from an inbox row, chat as default.
