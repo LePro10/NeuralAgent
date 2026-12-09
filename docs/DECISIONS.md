@@ -1212,3 +1212,17 @@ numbers of `GET /api/admin/stats` without the owner's sign-in. A third key scope
 that one route; it returns counters and install summaries with no account in them. Users, devices,
 requests and the audit log stay closed to keys. Alternatives: a public stats page (shows a small
 project's numbers to everyone), an outside analytics service (a second place that sees visitors).
+
+## D96 — One design: NeuralAgent is built from Fluid Goo (2026-12-09)
+Supersedes D94. The owner found the Fluid design badly built (everything felt rusty) and wants the
+NeuralAgent design gone. Cause: D94 made 1:1 twins (same props, a Fluid Goo body), so the library's
+frames (window and phone shell, pane stack, settings, the Claude Code kit, the AI light) were never
+used and much markup was re-drawn by hand against 0.11 class names. Decision: Fluid Goo (0.19+) is
+the only design; screens are rethought and composed from the library's frames with thin adapters
+from our data, layout changes included; a Claude agent opens as a chat, the terminal one click
+away; a pane lights up only when it needs the person or failed; a tour on first run and after
+feature updates. Library gaps and bugs are fixed upstream in the owner's `fluid-goo` repo (release
+only with the owner's go), not worked around here. The neural components, the twins, `byDesign`
+and the scheme/accent themes are deleted at the end of the round. Plan, principles and build rules:
+`docs/notes/redesign.md`. Alternatives: upgrading the twins in place (keeps the cause); keeping
+both designs (double work for every screen, and the owner does not want the old one).

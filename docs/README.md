@@ -38,4 +38,5 @@ Start with [`../AGENTS.md`](../AGENTS.md) (entry point, per-change routine, rule
 | [`notes/performance.md`](notes/performance.md) | Memory: speech models on demand, one Parakeet per daemon, `MallocSpaceEfficient`, `ProcessType`, the lean HUD bundle, measurements and open points (D74, D75). |
 | [`notes/insights.md`](notes/insights.md) | Admin dashboard, anonymous usage ping, problem reports, cookieless site counts, downloads per platform/country, admin push, retention (D81). |
 | [`notes/autopilot.md`](notes/autopilot.md) | Autopilot: a project agent per workspace with playbook, inbox and chat; connectors (manifest + MCP, generated UI, built-ins, agent-built ones), the Chrome extension, report answers; Teams removed (D87-D89, D91). |
+| [`notes/redesign.md`](notes/redesign.md) | The redesign on Fluid Goo (D96): principles, target structure per surface, build rules, how to check, stages. The brief for every agent that builds UI. |
 | [`notes/fluid-design.md`](notes/fluid-design.md) | The second design (Fluid Goo): the switch, `byDesign` and `X.fluid.tsx`, the token bridge, the rules for fluid twins and screens (D94). |

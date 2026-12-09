@@ -73,9 +73,10 @@ recipe: `docs/HANDOFF.md` → "How to run".
 ## Conventions
 - **Language**: code, comments, commits and docs in English (except `docs/ADMIN-HANDBUCH.md`).
   User-facing text is plain, short English. **Answers to the owner: short, simple German.**
-- UI: `@neuralagent/ui` components and tokens only; read
-  [`docs/notes/design-system.md`](docs/notes/design-system.md) before building a screen.
-  `pnpm lint:tokens` rejects raw hex colours and arbitrary Tailwind values.
+- UI: built from the `fluid-goo` library (D96). Read
+  [`docs/notes/redesign.md`](docs/notes/redesign.md) before building or changing a screen: it has
+  the principles, the build rules and how to check. `pnpm lint:tokens` rejects raw hex colours and
+  arbitrary Tailwind values.
 - Protocol changes: edit `crates/na-protocol`, then `cargo test` regenerates the TS types.
 - `cargo fmt` for Rust (`rustfmt.toml`).
 - Commit your own finished, verified work in small local commits (stage by path, never another
