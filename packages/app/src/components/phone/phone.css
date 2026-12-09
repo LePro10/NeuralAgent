@@ -1,0 +1,408 @@
+/*
+ * The phone (D96): Fluid Goo's MobileShell, TabBar, PaneStack and NavigationBar carry the look.
+ * This file only holds what the shell needs from us: the safe areas of the Android app, room for
+ * pages that still lay themselves out, the agent screen's run island and dock, and the few rows
+ * the library has no part for (an answer inside a list row, the terminal's key row).
+ */
+@layer components {
+  /* The Android app (Capacitor) reports its system bars as --safe-area-inset-*; env() is 0 there.
+     `--safe-*` (ui tokens) knows both, so the library's safe areas follow them. */
+  :root {
+    --fg-safe-top: var(--safe-top);
+    --fg-safe-right: var(--safe-right);
+    --fg-safe-bottom: var(--safe-bottom);
+    --fg-safe-left: var(--safe-left);
+  }
+
+  .na-phone {
+    /* Pages that are not rebuilt yet pad by these (the old shell's names). */
+    --tabbar-space: var(--fg-tabbar-space, 0px);
+    --dock-h: var(--fg-tabbar-space, 0px);
+    --sidebar-space: 0px;
+  }
+
+  /* ───────────────────────────── pages ───────────────────────────── */
+
+  /* One quiet line under a large title (a count, a branch). */
+  .na-phone__sub {
+    margin: 0;
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-subhead);
+    line-height: var(--fg-leading-subhead);
+    letter-spacing: var(--fg-tracking-subhead);
+  }
+
+  .na-phone__accessory {
+    display: grid;
+    gap: var(--fg-space-3);
+    min-width: 0;
+  }
+
+  .na-phone__page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fg-space-6);
+    min-width: 0;
+    padding-top: var(--fg-space-2);
+  }
+
+  /* A pushed page starts right under the bar: the same first gap as under a large title. */
+  .na-phone__page--inline {
+    padding-top: var(--fg-space-3);
+  }
+
+  /* A page that lays itself out (its own title, scroller and composer): it gets the whole pane and
+     the pane does not scroll. While the keyboard is up it ends on the keyboard, on the keyboard's
+     own curve (MobileShell's Android ride: 230 ms, linear-out-slow-in). */
+  .na-phone .fg-pane__scroller:has(> .na-phone__fill) {
+    padding: 0;
+    overflow: clip;
+  }
+
+  .na-phone .fg-pane__scroller:has(> .na-phone__fill)::after {
+    display: none;
+  }
+
+  .na-phone .fg-pane__scroller > .na-phone__fill.na-phone__fill {
+    box-sizing: border-box;
+    height: 100%;
+    margin-top: 0;
+    transition: padding-bottom 230ms cubic-bezier(0, 0, 0.2, 1);
+  }
+
+  .na-phone.is-keyboard .fg-pane__scroller > .na-phone__fill {
+    padding-bottom: max(0px, calc(var(--fg-kb, 0px) - var(--fg-tabbar-space, 0px)));
+  }
+
+  /* Centred in the room that is left (a short list above it, the tab bar below). */
+  .na-phone__center {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    min-height: min(52vh, 420px);
+  }
+
+  .na-phone__wait {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--fg-space-2);
+    min-height: min(40vh, 320px);
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-subhead);
+    line-height: var(--fg-leading-subhead);
+  }
+
+  .na-phone__foot {
+    margin: 0;
+    padding-inline: var(--fg-space-4);
+    overflow: hidden;
+    color: var(--fg-label-secondary);
+    font-family: var(--fg-font-mono);
+    font-size: var(--fg-text-footnote);
+    line-height: var(--fg-leading-footnote);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ───────────────────────── agents in a list ───────────────────────── */
+
+  /* The list runs edge to edge like Mail's; its rows keep the page's gutter. */
+  .na-agents {
+    /* Section titles stand on the page, not on a band (the library's own variable). */
+    --fg-sl-heading-bg: transparent;
+
+    margin-inline: calc(-1 * var(--fg-mobile-gutter, 16px)) calc(-1 * var(--fg-mobile-gutter-end, 16px));
+  }
+
+  /* fluid-goo gap: a SessionList row has no place for an action under its text; its preview is
+     clamped to two lines of text. An answer in the row needs the box unclamped. */
+  .na-agents .fg-session-list__preview:has(> .na-ask) {
+    display: block;
+    overflow: visible;
+  }
+
+  .na-ask {
+    display: grid;
+    gap: var(--fg-space-3);
+    min-width: 0;
+    padding-block: var(--fg-space-1) var(--fg-space-2);
+  }
+
+  .na-ask__text {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--fg-label);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .na-ask__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fg-space-2);
+  }
+
+  .na-ask__sent {
+    margin: 0;
+    color: var(--fg-label-secondary);
+  }
+
+  /* ───────────────────────── the agent screen ───────────────────────── */
+
+  /* The dock is in the layout: the conversation needs no room under it, and its end room sits
+     inside the content (a sticky run island cannot leave its scroller's content box). */
+  .na-phone[data-space='agent'] > .fg-mobile-shell__scroller {
+    padding-bottom: 0;
+  }
+
+
+
+
+  /* A body that fills the screen between bar and dock and scrolls for itself (the terminal; the
+     chat until it hands its scrolling to the shell). The keyboard's room (the shell's spacer at
+     the end of the scroller) shortens it, so its last line stays above the keys. */
+  .na-phone[data-body='fill'] > .fg-mobile-shell__scroller {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .na-agent__fill {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  /* The chat once the shell scrolls it ("flow"). The shell follows a conversation by watching the
+     boxes of its scroller's children, so the chat's wrapper must be a real box (never
+     `display: contents`). It takes the room that the bar's spacer and the run island leave: the
+     chat's own "at least as tall as the screen" then means that room, not the screen plus them. */
+  .na-phone[data-body='flow'] > .fg-mobile-shell__scroller {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .na-agent__flow {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .na-agent__flow > * {
+    flex: 1 0 auto;
+  }
+
+  .na-agent__term {
+    padding-inline: var(--fg-space-1);
+  }
+
+  .na-agent__state {
+    display: grid;
+    flex: 1 0 auto;
+    place-items: center;
+    min-height: min(60vh, 480px);
+  }
+
+  /* The run status floats as an island under the navigation bar while the conversation scrolls
+     (Fluid Goo's /cc example, `.docs-ccr-run`). Always mounted: the row grows open. */
+  .na-agent__run {
+    position: sticky;
+    top: calc(var(--fg-safe-top) + 56px);
+    z-index: 2;
+    display: grid;
+    grid-template-rows: 0fr;
+    margin-inline: calc(-1 * var(--fg-mobile-gutter, 16px)) calc(-1 * var(--fg-mobile-gutter-end, 16px));
+    padding: 0 var(--fg-mobile-gutter-end, 16px) 0 var(--fg-mobile-gutter, 16px);
+    overflow-x: clip;
+    transition:
+      grid-template-rows var(--fg-settle-grow) var(--fg-ease-grow),
+      padding var(--fg-settle-grow) var(--fg-ease-grow);
+  }
+
+  .na-agent__run {
+    flex: none;
+  }
+
+  .na-phone[data-body='fill'] .na-agent__run {
+    margin-inline: 0;
+  }
+
+  .na-agent__run[data-on] {
+    grid-template-rows: 1fr;
+    padding-block: var(--fg-space-2);
+  }
+
+  .na-agent__run-inner {
+    min-height: 0;
+  }
+
+  .na-agent__run:not([data-on]) > .na-agent__run-inner {
+    overflow: clip;
+  }
+
+  /* No band behind the island: once lines are under the bar, its frost runs on past the bar and
+     fades out below the island. A pseudo element, never an ancestor's backdrop-filter. */
+  .na-agent__run::before {
+    --na-run-fade: var(--fg-space-6);
+    --na-run-solid: calc(100% - var(--na-run-fade) - var(--fg-space-2));
+
+    content: '';
+    position: absolute;
+    inset: calc(-1 * (var(--fg-safe-top) + 56px)) 0 calc(-1 * var(--na-run-fade));
+    z-index: -1;
+    background: color-mix(in srgb, var(--fg-window) 84%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-mask-image: linear-gradient(black var(--na-run-solid), transparent);
+    mask-image: linear-gradient(black var(--na-run-solid), transparent);
+    opacity: 0;
+    transition: opacity var(--fg-duration-fast) var(--fg-ease-out);
+    pointer-events: none;
+  }
+
+  .na-phone:has(.na-agent__nav.is-scrolled) .na-agent__run[data-on]::before {
+    opacity: 1;
+  }
+
+  .na-phone:has(.na-agent__run[data-on]) .na-agent__nav.fg-navbar--hard::before {
+    box-shadow: none;
+  }
+
+  /* The dock: what stands on the composer (a notice) first, then whatever the body docks. */
+  .na-dock {
+    position: relative;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--fg-space-2);
+    min-width: 0;
+    padding: var(--fg-space-2) var(--fg-mobile-gutter-end, 16px)
+      calc(max(var(--fg-safe-bottom), var(--fg-space-2)) + var(--fg-space-1)) var(--fg-mobile-gutter, 16px);
+  }
+
+  .na-dock:empty {
+    display: none;
+  }
+
+  .na-dock > [data-na-dock='notice'] {
+    order: -1;
+  }
+
+  .fg-mobile-shell__dock[data-covering] > .na-dock {
+    box-shadow: 0 -0.5px 0 var(--fg-separator);
+  }
+
+  /* ───────────────────────── the terminal's keys ───────────────────────── */
+
+  .na-keys {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fg-space-2);
+    min-width: 0;
+    /* Outside the dock (the terminal inside a chat) it brings its own room. */
+    padding: var(--fg-space-2) var(--fg-mobile-gutter-end, 16px) max(var(--fg-safe-bottom), var(--fg-space-2)) var(--fg-mobile-gutter, 16px);
+  }
+
+  .na-dock .na-keys {
+    padding: 0;
+  }
+
+  /* One capsule: seven keys of 44 pt fit a 360 px screen with the gutters. */
+  .na-keys__row {
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  /* The second row holds more keys than fit: it scrolls sideways, capsule by capsule. */
+  .na-keys__more {
+    display: flex;
+    gap: var(--fg-space-2);
+    margin-inline: calc(-1 * var(--fg-mobile-gutter, 16px)) calc(-1 * var(--fg-mobile-gutter-end, 16px));
+    padding-inline: var(--fg-mobile-gutter, 16px) var(--fg-mobile-gutter-end, 16px);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .na-keys__more::-webkit-scrollbar {
+    display: none;
+  }
+
+  .na-keys__more > .fg-glass-group {
+    flex: none;
+  }
+
+  .na-keys__key {
+    padding-inline: var(--fg-space-2);
+    font-family: var(--fg-font-mono);
+    font-size: var(--fg-text-footnote);
+  }
+
+  .na-keys__note {
+    margin: 0;
+    padding-inline: var(--fg-space-2);
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-footnote);
+    line-height: var(--fg-leading-footnote);
+  }
+
+  /* ───────────────────────── sheets and the old overlays ───────────────────────── */
+
+  .na-phone__sheet {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fg-space-5);
+    min-width: 0;
+  }
+
+  .na-phone__field {
+    display: grid;
+    gap: var(--fg-space-2);
+    min-width: 0;
+  }
+
+  .na-phone__label {
+    padding-inline: var(--fg-space-1);
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-footnote);
+    line-height: var(--fg-leading-footnote);
+  }
+
+  /* Overlays of pages that are not rebuilt yet (ui Sheet, Menu, ConfirmSheet) open in this
+     layer. Those parts expect a keyboard that resizes the page; the shell lets it lie over the
+     page instead, so the layer ends where the keyboard begins. */
+  .na-phone-layer {
+    position: fixed;
+    inset: 0 0 var(--na-kb, 0px);
+    z-index: 70;
+    transform: translateZ(0);
+    pointer-events: none;
+  }
+
+  .na-phone-layer > * {
+    pointer-events: auto;
+  }
+}
+
+/* The old stylesheet rings every focused element on a phone (packages/ui fluid.css); the
+   composer's field shows focus itself. Unlayered, like that rule. */
+html[data-design="fluid"] .na-keys textarea:focus-visible {
+  outline: none;
+}
+
+/* A page that is not rebuilt yet may wrap its <Page> in a box of its own (`relative h-full`: Usage,
+   Autopilot). The pane's scroller takes that box as its content: no top margin (the bar's spacer is
+   inside it) and as tall as what it holds, so the room for the tab bar comes after the content.
+   Unlayered: the box's height is a utility class. */
+.na-phone .fg-pane__scroller > :first-child:has(> .fg-navbar-spacer) {
+  height: auto;
+  min-height: 100%;
+  margin-top: 0;
+}

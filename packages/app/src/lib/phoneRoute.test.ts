@@ -327,3 +327,51 @@ test("moving with two open layers lands on the target", () => {
   assert.deepEqual(nav().tab, "projects");
   assert.deepEqual(hashes(w), ["#/agents", "#/projects"]);
 });
+
+test("pop leaves the page at once and the history follows", () => {
+  const w = new FakeWindow();
+  const r = new PhoneRouter(w);
+  r.start();
+  r.push({ k: "project", id: "p1" });
+  r.push({ k: "history", project: "p1" });
+  assert.equal(r.pop(), true);
+  // The screen is already one page back, before the browser's popstate.
+  assert.deepEqual(nav(), { tab: "agents", stack: [{ k: "project", id: "p1" }] });
+  assert.deepEqual(hashes(w), ["#/agents", "#/project/p1", "#/history/p1"]);
+  w.flush();
+  assert.deepEqual(hashes(w), ["#/agents", "#/project/p1"]);
+  assert.equal(r.idx, 1);
+  r.pop();
+  w.flush();
+  assert.deepEqual(nav(), { tab: "agents", stack: [] });
+  assert.equal(r.idx, 0);
+  // On the home root there is nothing to pop.
+  assert.equal(r.pop(), false);
+});
+
+test("a page pushed right after a pop waits for the pop to land", () => {
+  const w = new FakeWindow();
+  const r = new PhoneRouter(w);
+  r.start();
+  r.push({ k: "project", id: "p1" });
+  r.pop();
+  r.push({ k: "usage" });
+  w.flush();
+  assert.deepEqual(nav(), { tab: "agents", stack: [{ k: "usage" }] });
+  assert.deepEqual(hashes(w), ["#/agents", "#/usage"]);
+  assert.equal(r.idx, 1);
+});
+
+test("pop with an open sheet closes the sheet's entry along with the page", () => {
+  const w = new FakeWindow();
+  let layers = 0;
+  const r = new PhoneRouter(w, () => layers);
+  r.start();
+  r.push({ k: "project", id: "p1" });
+  w.history.pushState({ ...(w.history.state as object), layer: "sheet" }, "");
+  layers = 1;
+  r.pop();
+  w.flush();
+  assert.deepEqual(nav(), { tab: "agents", stack: [] });
+  assert.equal(w.at, 0);
+});

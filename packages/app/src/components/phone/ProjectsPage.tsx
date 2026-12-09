@@ -1,18 +1,38 @@
-// Phones: the Projects tab (every project folder on the computer, status at a glance) and one
-// project's page: its agents, a new agent, its git changes, its past conversations.
+// Phones: the Projects tab (every project folder on the computer, its state at a glance) and one
+// project's page: its agents, a new agent, its files, its git changes, its past conversations.
 import type { Workspace } from "@neuralagent/protocol";
-import { Button, ConfirmSheet, Empty, IconButton, List, Menu, Page, Row, toast, type MenuEntry } from "@neuralagent/ui";
-import { Copy, Ellipsis, FileDiff, Folder, FolderGit2, FolderOpen, FolderPlus, History, Pin, PinOff, Plus, Server, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { toast } from "@neuralagent/ui";
+import {
+  ActionSheet,
+  ArrowTriangleBranchIcon,
+  Button,
+  ClockArrowCirclepathIcon,
+  Dialog,
+  EllipsisIcon,
+  EmptyState,
+  FolderBadgePlusIcon,
+  FolderIcon,
+  HouseIcon,
+  NavigationBarButton,
+  NavigationBarGroup,
+  PlusIcon,
+  SettingRow,
+  SettingsGroup,
+  type ActionSheetAction,
+} from "fluid-goo";
+import { useMemo, useRef, useState } from "react";
 import { writeClipboard } from "../../lib/clipboard";
 import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
-import { STATUS, activityOf, mostUrgent } from "../../lib/status";
+import { mostUrgent } from "../../lib/status";
 import { useChanges, useClient, useDaemon, usePlatform } from "../../lib/store";
-import { HomeFolderRow } from "../files/HomeAccess";
-import { useFilesSupported } from "../files/support";
 import { addWorkspaceFlow, changeFolderFlow } from "../AddWorkspace";
-import { InboxSections, inboxEyebrow, useInbox } from "./AgentsInbox";
+import { useFilesSupported } from "../files/support";
+import { AgentStatus } from "../status/AgentStatus";
+import { AgentList } from "./AgentList";
+import { inboxLine, useInbox } from "./AgentsInbox";
 import { NewSheet } from "./NewSheet";
+import { useBackCloses } from "./overlay";
+import { PhonePageFrame } from "./PhonePageFrame";
 import { useHasState, Waiting } from "./Waiting";
 
 function useWorkspaces(): Workspace[] {
@@ -38,58 +58,58 @@ export function ProjectsPage() {
   const retap = usePhoneNav((s) => (s.tab === "projects" ? s.retap : 0));
   const add = useAddProject();
   const loaded = useHasState();
+  const platform = usePlatform();
+  // The home folder, once it is allowed on the computer (Settings → Files).
+  const home = useDaemon((c) => c.has("files") && c.state?.settings.remote_files_home === true) && platform.kind !== "desktop";
   return (
-    <Page
+    <PhonePageFrame
       title="Projects"
-      eyebrow={workspaces.length ? `${workspaces.length} ${workspaces.length === 1 ? "folder" : "folders"}` : undefined}
+      eyebrow={workspaces.length ? `${workspaces.length} ${workspaces.length === 1 ? "folder" : "folders"} on your computer` : undefined}
       scrollTopKey={retap}
-      actions={
-        <IconButton label="Add project folder" variant="glass" onClick={() => void add()}>
-          <Plus />
-        </IconButton>
-      }
+      actions={<NavigationBarButton icon={<PlusIcon />} aria-label="Add project folder" onClick={() => void add()} />}
     >
       {!loaded ? (
         <Waiting />
       ) : workspaces.length === 0 ? (
-        <Empty
-          Icon={FolderPlus}
-          title="Add a project"
-          detail="A project is a folder on your computer. Agents you start there keep running when you put the phone away."
-          action={
-            <Button variant="accent" Icon={FolderPlus} onClick={() => void add()}>
-              Add project folder
-            </Button>
-          }
-        />
+        <div className="na-phone__center">
+          <EmptyState
+            illustration="files"
+            title="Add a project"
+            description="A project is a folder on your computer. Agents you start there keep working when you put the phone away."
+            actions={
+              <Button variant="primary" leadingIcon={<FolderBadgePlusIcon />} onClick={() => void add()}>
+                Add project folder
+              </Button>
+            }
+          />
+        </div>
       ) : (
-        <div className="flex flex-col gap-7">
-          <List>
+        <>
+          <SettingsGroup>
             {workspaces.map((w) => {
               const own = Object.values(sessions ?? {}).filter((s) => s.workspace_id === w.id);
               const alive = own.filter((s) => s.alive).length;
               const urgent = mostUrgent(own.filter((s) => s.alive || s.status === "error").map((s) => s.status));
               return (
-                <Row
+                <SettingRow
                   key={w.id}
-                  Icon={w.ssh ? Server : w.git ? FolderGit2 : Folder}
-                  activity={activityOf(own.map((s) => s.status))}
-                  title={w.name}
-                  detail={[gitLine(w), alive ? `${alive} ${alive === 1 ? "agent" : "agents"}` : "No agents"].filter(Boolean).join(" · ")}
-                  value={urgent === "waiting" || urgent === "error" ? STATUS[urgent].label : undefined}
-                  chevron
+                  icon={<FolderIcon />}
+                  iconColor="gray"
+                  label={w.name}
+                  description={[gitLine(w), alive ? `${alive} ${alive === 1 ? "agent" : "agents"}` : "No agents"].filter(Boolean).join(" · ")}
+                  detail={urgent === "waiting" || urgent === "error" ? <AgentStatus status={urgent} /> : undefined}
                   onClick={() => phoneRouter().push({ k: "project", id: w.id })}
                 />
               );
             })}
-          </List>
-          <List>
-            <Row Icon={FolderPlus} title="Add project folder" onClick={() => void add()} />
-            <HomeFolderRow />
-          </List>
-        </div>
+          </SettingsGroup>
+          <SettingsGroup>
+            <SettingRow icon={<FolderBadgePlusIcon />} iconColor="gray" label="Add project folder" onClick={() => void add()} />
+            {home && <SettingRow icon={<HouseIcon />} iconColor="gray" label="Home folder" onClick={() => phoneRouter().push({ k: "files", ws: "home", path: "~" })} />}
+          </SettingsGroup>
+        </>
       )}
-    </Page>
+    </PhonePageFrame>
   );
 }
 
@@ -100,79 +120,72 @@ export function ProjectPage({ id }: { id: string }) {
   const inbox = useInbox(id);
   const showChanges = useChanges((c) => c.show);
   const [adding, setAdding] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
   const loaded = useHasState();
   const files = useFilesSupported();
+  useBackCloses(menu, () => setMenu(false));
+  useBackCloses(removing, () => setRemoving(false));
   if (!w) {
     return (
-      <Page title="Project">
-        {!loaded ? <Waiting /> : <Empty Icon={Folder} title="This project is gone" detail="It was removed on the computer." />}
-      </Page>
+      <PhonePageFrame title="Project">
+        {!loaded ? (
+          <Waiting />
+        ) : (
+          <div className="na-phone__center">
+            <EmptyState illustration="files" title="This project is gone" description="It was removed on the computer." />
+          </div>
+        )}
+      </PhonePageFrame>
     );
   }
-  const update = (p: { pinned?: boolean }) => client.req({ m: "workspace_update", p: { id: w.id, ...p } }).catch((e) => toast((e as Error).message, { tone: "danger" }));
-  const menu: MenuEntry[] = [
-    { label: w.pinned ? "Unpin" : "Pin to top", Icon: w.pinned ? PinOff : Pin, onSelect: () => void update({ pinned: !w.pinned }) },
-    { label: "Change folder…", Icon: FolderOpen, onSelect: () => void changeFolderFlow(client, platform, w) },
-    { label: "Copy folder path", Icon: Copy, onSelect: () => void writeClipboard(w.path, platform).then((ok) => toast(ok ? "Path copied" : "Could not copy the path", ok ? undefined : { tone: "danger" })) },
-    { label: "Remove…", Icon: Trash2, destructive: true, divider: true, onSelect: () => setRemoving(true) },
+  const fail = (e: unknown) => void toast((e as Error).message, { tone: "danger" });
+  const actions: ActionSheetAction[] = [
+    { id: "pin", label: w.pinned ? "Unpin" : "Pin to top" },
+    { id: "folder", label: "Change folder" },
+    { id: "copy", label: "Copy folder path" },
+    { id: "remove", label: "Remove project", destructive: true },
   ];
+  const onAction = (a: string) => {
+    if (a === "pin") void client.req({ m: "workspace_update", p: { id: w.id, pinned: !w.pinned } }).catch(fail);
+    if (a === "folder") void changeFolderFlow(client, platform, w);
+    if (a === "copy") void writeClipboard(w.path, platform).then((ok) => toast(ok ? "Path copied" : "Could not copy the path", ok ? undefined : { tone: "danger" }));
+    if (a === "remove") setRemoving(true);
+  };
   return (
     <>
-      <Page
+      <PhonePageFrame
         title={w.name}
-        eyebrow={gitLine(w) ?? inboxEyebrow(inbox)}
+        eyebrow={[gitLine(w), inboxLine(inbox)].filter(Boolean).join(" · ") || undefined}
         actions={
-          <>
-            <IconButton label="New agent" variant="glass" onClick={() => setAdding(true)}>
-              <Plus />
-            </IconButton>
-            <Menu
-              title={w.name}
-              items={menu}
-              trigger={(show) => (
-                <IconButton label={`More for ${w.name}`} variant="glass" onClick={show}>
-                  <Ellipsis />
-                </IconButton>
-              )}
-            />
-          </>
+          <NavigationBarGroup>
+            <NavigationBarButton icon={<PlusIcon />} aria-label="New agent" onClick={() => setAdding(true)} />
+            <NavigationBarButton ref={more} icon={<EllipsisIcon />} aria-label={`More for ${w.name}`} onClick={() => setMenu(true)} />
+          </NavigationBarGroup>
         }
       >
-        <div className="flex flex-col gap-7">
-          <InboxSections
-            inbox={inbox}
-            showProject={false}
-            empty={
-              <List footer="Agents work inside this folder and keep running on the computer.">
-                <Row Icon={Plus} title="New agent" onClick={() => setAdding(true)} />
-              </List>
-            }
-          />
-          <List>
-            {inbox.counts.all > 0 && <Row Icon={Plus} title="New agent" onClick={() => setAdding(true)} />}
-            {files && !w.ssh && (w.approved || platform.kind === "desktop") && <Row Icon={FolderOpen} title="Files" onClick={() => phoneRouter().push({ k: "files", ws: w.id })} />}
-            {w.git && <Row Icon={FileDiff} title="Changes" value={w.git.changed ? String(w.git.changed) : "None"} onClick={() => showChanges(w.id)} />}
-            <Row Icon={History} title="Past conversations" onClick={() => phoneRouter().push({ k: "history", project: w.id })} />
-          </List>
-          <p className="truncate px-4 text-footnote text-faint">{w.path}</p>
-        </div>
-      </Page>
+        {inbox.counts.all > 0 && <AgentList inbox={inbox} showProject={false} label={`Agents in ${w.name}`} />}
+        <SettingsGroup footer={inbox.counts.all === 0 ? "Agents work inside this folder and keep running on the computer." : undefined}>
+          <SettingRow icon={<PlusIcon />} iconColor="gray" label="New agent" onClick={() => setAdding(true)} />
+          {files && !w.ssh && (w.approved || platform.kind === "desktop") && <SettingRow icon={<FolderIcon />} iconColor="gray" label="Files" onClick={() => phoneRouter().push({ k: "files", ws: w.id })} />}
+          {w.git && <SettingRow icon={<ArrowTriangleBranchIcon />} iconColor="gray" label="Changes" detail={w.git.changed ? String(w.git.changed) : "None"} onClick={() => showChanges(w.id)} />}
+          <SettingRow icon={<ClockArrowCirclepathIcon />} iconColor="gray" label="Past conversations" onClick={() => phoneRouter().push({ k: "history", project: w.id })} />
+        </SettingsGroup>
+        <p className="na-phone__foot">{w.path}</p>
+      </PhonePageFrame>
       <NewSheet open={adding} onClose={() => setAdding(false)} workspaceId={w.id} />
-      <ConfirmSheet
+      <ActionSheet open={menu} onOpenChange={setMenu} anchorRef={more} title={w.name} actions={actions} onAction={onAction} />
+      <Dialog
         open={removing}
-        onClose={() => setRemoving(false)}
-        onConfirm={async () => {
-          await client.req({ m: "workspace_remove", p: { id: w.id } }).then(
-            () => phoneRouter().back(),
-            (e) => void toast((e as Error).message, { tone: "danger" }),
-          );
-        }}
+        onOpenChange={setRemoving}
+        size="sm"
         title={`Remove ${w.name}?`}
-        message="It leaves NeuralAgent and its agents stop; the folder and its files stay on the computer."
-        confirmLabel="Remove"
-        destructive
-        Icon={Trash2}
+        description="It leaves NeuralAgent and its agents stop. The folder and its files stay on the computer."
+        actions={[
+          { label: "Cancel" },
+          { label: "Remove", variant: "destructive", onClick: () => client.req({ m: "workspace_remove", p: { id: w.id } }).then(() => void phoneRouter().pop(), fail) },
+        ]}
       />
     </>
   );

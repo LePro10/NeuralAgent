@@ -1,18 +1,16 @@
 // Phones: the Agents tab, the app's home. Every agent across all projects, sorted by what it needs
-// from you: "Needs you" (answer it right in the row), "Working", "Done".
-import type { Session } from "@neuralagent/protocol";
-import { Button, ConfirmSheet, Empty, IconButton, List, Page, Row, toast } from "@neuralagent/ui";
-import { Bot, Download, History, Plane, Plus, Trash2 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { buildInbox, type Inbox, type InboxItem } from "../../lib/inbox";
-import { useOpenAgent } from "../../lib/openAgent";
-import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
-import { useNow } from "../../lib/agentui";
+// from you (AgentList), "+" for a new one, and Autopilot where the computer has it.
+import { Button, EmptyState, NavigationBarButton, PlusIcon, SettingRow, SettingsGroup } from "fluid-goo";
+import { useMemo, useState } from "react";
 import { attentionCount } from "../../lib/autopilot";
+import { buildInbox, type Inbox } from "../../lib/inbox";
+import { PAGES } from "../../lib/nav";
+import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
+import { useCatalogSheet, useDaemon } from "../../lib/store";
 import { useAutopilotSupported } from "../autopilot/hooks";
-import { useCatalogSheet, useClient, useDaemon } from "../../lib/store";
-import { AgentInboxRow, LIVE_ANSWERS } from "./rows";
+import { AgentList } from "./AgentList";
 import { NewSheet } from "./NewSheet";
+import { PhonePageFrame } from "./PhonePageFrame";
 import { useHasState, Waiting } from "./Waiting";
 
 /** The inbox for the badge and the screens (all projects, or one). */
@@ -25,10 +23,12 @@ export function useInbox(project?: string): Inbox {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** "7 agents · 2 need you". */
-export function inboxEyebrow(i: Inbox): string {
-  if (!i.counts.all) return "No agents";
+export function inboxLine(i: Inbox): string | undefined {
+  if (!i.counts.all) return undefined;
   return [plural(i.counts.all, "agent"), i.counts.needs ? `${i.counts.needs} need${i.counts.needs === 1 ? "s" : ""} you` : i.counts.working ? `${i.counts.working} working` : ""].filter(Boolean).join(" · ");
 }
+
+const AUTOPILOT = PAGES.find((p) => p.optional === "autopilot")!;
 
 export function AgentsInbox() {
   const inbox = useInbox();
@@ -38,96 +38,51 @@ export function AgentsInbox() {
   const [adding, setAdding] = useState(false);
   const autopilot = useAutopilotSupported();
   const attention = useDaemon((c) => attentionCount(c.state?.autopilot));
-  const add = (
-    <IconButton label="New agent" variant="glass" onClick={() => setAdding(true)}>
-      <Plus />
-    </IconButton>
-  );
   return (
     <>
-      <Page title="Agents" eyebrow={loaded ? inboxEyebrow(inbox) : undefined} actions={add} scrollTopKey={retap}>
+      <PhonePageFrame
+        title="Agents"
+        eyebrow={loaded ? inboxLine(inbox) : undefined}
+        scrollTopKey={retap}
+        actions={<NavigationBarButton data-tour="new-agent" icon={<PlusIcon />} aria-label="New agent" onClick={() => setAdding(true)} />}
+      >
         {!loaded ? (
           <Waiting />
         ) : inbox.counts.all === 0 ? (
-          <Empty
-            Icon={Bot}
-            title="No agents yet"
-            detail="Start one in a project; it keeps running on your computer when you put the phone away."
-            action={
-              <div className="flex flex-col items-center gap-2">
-                <Button variant="accent" Icon={Plus} onClick={() => setAdding(true)}>
-                  New agent
-                </Button>
-                <Button variant="ghost" Icon={Download} onClick={() => openCatalog(true)}>
-                  Install agents
-                </Button>
-              </div>
-            }
-          />
+          <div className="na-phone__center">
+            <EmptyState
+              illustration="agents"
+              title="No agents yet"
+              description="Start one in a project. It keeps working on your computer when you put the phone away."
+              actions={
+                <>
+                  <Button variant="primary" leadingIcon={<PlusIcon />} onClick={() => setAdding(true)}>
+                    New agent
+                  </Button>
+                  <Button variant="plain" onClick={() => openCatalog(true)}>
+                    Install agents
+                  </Button>
+                </>
+              }
+            />
+          </div>
         ) : (
-          <InboxSections inbox={inbox} />
+          <AgentList inbox={inbox} label="Agents" />
         )}
-        <div className="mt-7">
-          <List>
-            {autopilot && <Row Icon={Plane} title="Autopilot" detail="A project agent with its inbox" value={attention > 0 ? String(attention) : undefined} onClick={() => phoneRouter().push({ k: "autopilot" })} />}
-            <Row Icon={History} title="History" detail="Past conversations on this computer" onClick={() => phoneRouter().push({ k: "history" })} />
-          </List>
-        </div>
-      </Page>
+        {loaded && autopilot && (
+          <SettingsGroup>
+            <SettingRow
+              icon={<AUTOPILOT.Icon />}
+              iconColor="gray"
+              label="Autopilot"
+              description="A project agent with its own inbox"
+              detail={attention > 0 ? String(attention) : undefined}
+              onClick={() => phoneRouter().push({ k: "autopilot" })}
+            />
+          </SettingsGroup>
+        )}
+      </PhonePageFrame>
       <NewSheet open={adding} onClose={() => setAdding(false)} />
-    </>
-  );
-}
-
-/** The three sections; shared by the inbox and a project's page. */
-export function InboxSections({ inbox, showProject = true, empty }: { inbox: Inbox; showProject?: boolean; empty?: ReactNode }) {
-  const client = useClient();
-  const profiles = useDaemon((c) => c.state?.profiles);
-  const workspaces = useDaemon((c) => c.state?.workspaces);
-  const openAgent = useOpenAgent();
-  const now = useNow(15000);
-  const [closing, setClosing] = useState<Session | null>(null);
-  const engineOf = (s: Session) => profiles?.find((p) => p.id === s.profile_id)?.engine ?? "shell";
-  const projectOf = (id: string) => (showProject ? workspaces?.find((w) => w.id === id)?.name : undefined);
-  let live = 0;
-  const row = (i: InboxItem) => (
-    <AgentInboxRow
-      key={i.id}
-      s={i.s}
-      engine={engineOf(i.s)}
-      project={projectOf(i.s.workspace_id)}
-      now={now}
-      live={i.s.status === "waiting" && live++ < LIVE_ANSWERS}
-      onOpen={() => openAgent(i.s.id)}
-      onClose={() => setClosing(i.s)}
-    />
-  );
-  const sections: [string, InboxItem[]][] = [
-    ["Needs you", inbox.needs],
-    ["Working", inbox.working],
-    ["Done", inbox.done],
-  ];
-  const shown = sections.filter(([, items]) => items.length);
-  return (
-    <>
-      {shown.length === 0 && empty}
-      <div className="flex flex-col gap-7">
-        {shown.map(([label, items]) => (
-          <List key={label} label={label}>
-            {items.map(row)}
-          </List>
-        ))}
-      </div>
-      <ConfirmSheet
-        open={closing !== null}
-        onClose={() => setClosing(null)}
-        title={`Close “${closing?.title ?? ""}”?`}
-        message="The agent stops and its pane closes. Its conversation stays in History."
-        confirmLabel="Close agent"
-        destructive
-        Icon={Trash2}
-        onConfirm={() => (closing ? client.req({ m: "session_close", p: { id: closing.id } }).then(() => {}, (e) => void toast((e as Error).message, { tone: "danger" })) : undefined)}
-      />
     </>
   );
 }

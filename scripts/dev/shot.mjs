@@ -95,7 +95,8 @@ for (const dev of devices) {
       p.locator(`nav [aria-label="${name}"], nav :text-is("${name}")`).or(p.getByRole("button", { name: new RegExp(`(^|, )${name}$`, "i") })).first();
     // Main navigation: phone tab bar or desktop sidebar; `more` opens a page that has no tab.
     const go = async (name) => {
-      if (phone) await tap(p.locator(`[role=tab][aria-label="${name}"]`).first());
+      // Phones: Fluid Goo's TabBar, each tab a link (`#/agents`).
+      if (phone) await tap(p.locator(`nav a[href="#/${name.toLowerCase()}"]`).first());
       else await desk(name).click();
       await sleep(1100);
     };

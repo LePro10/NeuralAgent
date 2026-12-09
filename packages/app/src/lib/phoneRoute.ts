@@ -357,7 +357,9 @@ export class PhoneRouter {
       return;
     }
     const back = steps + (overlayEntry ? Math.max(1, this.layers()) : 0);
-    if (rest.length) this.pending = { at: p - 1, rest };
+    // Pending also with nothing to push after it: a move made before this traversal has landed
+    // (a row tapped right after a swipe back) waits for it instead of crossing it.
+    this.pending = { at: p - 1, rest };
     this.win.history.go(-back);
   }
 
@@ -458,6 +460,18 @@ export class PhoneRouter {
     if (n.stack.length) this.go({ tab: n.tab, stack: n.stack.slice(0, -1) });
     else if (n.tab !== HOME) this.go({ tab: HOME, stack: usePhoneNav.getState().stacks[HOME] });
     else return false;
+    return true;
+  }
+
+  /**
+   * Back one page, the screen first: the page leaves now and the history follows. For the pane
+   * stack's own Back and its swipe, which must not wait for the browser's popstate (a pane that
+   * is still in the stack a frame after the finger let go springs back into place).
+   */
+  pop(): boolean {
+    const n = this.nav;
+    if (!n.stack.length) return this.back();
+    this.go({ tab: n.tab, stack: n.stack.slice(0, -1) });
     return true;
   }
 
