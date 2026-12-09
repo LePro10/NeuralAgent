@@ -118,7 +118,7 @@ window colours.
     History), the call UI, the site, the demo and `/admin`; the css of the removed components in
     `packages/ui/ui/styles/` (nobody checked which rules are dead); `lib/theme.ts` schemes and
     `THEME_SCRIPT`'s scheme part, because the website demo's look picker
-    (`apps/web/src/demo/{api,stage,frame,isolate}`) drives them: remove them in the landing-page
+    (`apps/web/src/demo/api.ts`, `stage.tsx`, `frame.tsx`, `isolate.ts`) drives them: remove them in the landing-page
     round. Live screens take from the old library only helpers (`toast`, `useLayoutMode`,
     `haptic`, layers, the design bridge, `Page` as the frame bridge) and `ContextMenu` in
     `TerminalView` (it has the screen preview).
