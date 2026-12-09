@@ -65,6 +65,9 @@ function dispatch(sim: Sim, conn: Conn, req: Request): unknown {
       need(sim, req.p.id);
       sim.patch(req.p.id, { title: req.p.title.trim() || "Untitled" });
       return null;
+    case "session_seen":
+      if (need(sim, req.p.id).status === "done") sim.patch(req.p.id, { status: "idle" });
+      return null;
     case "session_prompt": {
       const s = need(sim, req.p.id);
       const run = sim.runs.get(s.id);

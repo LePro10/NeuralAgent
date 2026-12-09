@@ -1239,3 +1239,7 @@ subagents (`SubagentStart`/`SubagentStop`, while hooks keep coming) keep a sessi
 spinner. Hooks stay the first source: they are faster and carry the text. Codex: `codex-notify` no
 longer switches the session to hooks (it only reports the end of a turn, so every later turn looked
 idle); Enter typed in the terminal counts as a prompt for agents without hooks.
+"Done" means "finished and not looked at yet": request `session_seen` turns a done session to idle
+(daemon-side, so the desktop, the phone and Discord agree). A client sends it when the agent has
+been in view (its pane visible in the focused window, or its screen open on the phone). Before,
+"done" marks stayed for weeks on every workspace and said nothing.

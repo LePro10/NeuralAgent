@@ -1219,6 +1219,11 @@ pub enum Request {
         id: Id,
         title: String,
     },
+    /// The user looked at this agent: a finished one ("done") becomes "idle", so "done" means
+    /// "finished and not looked at yet" on every device. Nothing else changes.
+    SessionSeen {
+        id: Id,
+    },
     /// Type a prompt into an agent and press Enter.
     SessionPrompt {
         id: Id,

@@ -423,6 +423,12 @@ impl Core {
                 self.update_session(&id, |s| s.title = title);
                 Ok(Value::Null)
             }
+            Request::SessionSeen { id } => {
+                if self.session(&id)?.status == AgentStatus::Done {
+                    self.transition(&id, AgentStatus::Idle, None, |_| {});
+                }
+                Ok(Value::Null)
+            }
             Request::SessionPrompt { id, text } => {
                 // In a Claude session the prompt ends with Enter, which would accept whatever an
                 // open dialog has highlighted (often "Yes").

@@ -34,7 +34,11 @@ stack, settings, the Claude Code kit, the AI light), and much markup was re-draw
    command is a second way to the same control. One calm line first, detail one tap away.
 6. **Say a status once, the same way everywhere.** One status component
    (`components/status/`): symbol + word, the library's vocabulary (Working, Needs you, Done,
-   Failed, Ended). No second dot next to a status word.
+   Failed, Ended). No second dot next to a status word. "Done" means finished and not looked at
+   yet: a surface that shows an agent to the user (its pane visible in the focused window for a
+   moment, its screen open on the phone) sends `session_seen`, and the daemon turns it to idle
+   ("Ready") for every device (D97). The status itself is the daemon's job (hooks, checked
+   against the CLI's screen); the UI never guesses it.
 7. **The phone is a first-class surface.** 360 px wide, touch, real keyboard (the owner judges on
    a Galaxy S25 in Chrome). Every screen is built and checked there too.
 8. **Light and dark are equal.** WebKit (the macOS app) and Chromium (Android, Windows) both
