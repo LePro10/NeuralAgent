@@ -20,16 +20,25 @@ still render old components through the flipped `byDesign` (check before any dep
 
 Stage (see the note): **0 done** (`4c84d78`: fluid-goo 0.19.0, `FluidApp` root, one design,
 stylesheet static). **1 in progress.**
-- Done in 1: scene `claude-states` being written by a worker (`scripts/dev/scenes/claude-states.mjs`).
-- Next, by the orchestrator before any build agent: split `App.tsx` into a desktop and a phone
-  root; one status component; one navigation table; decide how pages that are not rebuilt yet sit
-  in the new shells; spike the Claude Code kit in a wall of 6/9/16 panes (glass budget, frame
-  time) to decide whether every pane carries a glass composer.
-- Then build agents (2-3 at a time, disjoint paths): desktop shell, phone shell; workspace and
-  panes, Claude chat on the kit; settings, tour, Agents/Neural; the rest; deletion of the neural
-  halves.
+- Done in 1 (orchestrator): admin, demo and HUD on the Fluid root (`146b3fd`); the seams
+  (`e823a1b`: `components/desktop/DesktopApp.tsx` split from `App.tsx`, `lib/nav.tsx`,
+  `components/status/AgentStatus.tsx`, `PageFrameContext` in `ui/components/layout/Page.tsx`);
+  shell slots `lib/shellSlots.tsx` and the pane-wall findings (`0d1eb82`); chat is the default view
+  for Claude agents (`5cfe1e7`); scene `claude-states`.
+- Running since 2026-12-09 (three Fable build agents, disjoint folders, they do not commit):
+  **A desktop shell** (`components/desktop/**`, env `/tmp/na-rd-a` :1481, report
+  `research-local/redesign/report-desktop-shell.md`), **B phone shell** (`components/phone/**`,
+  `workspace/PhoneWorkspace.tsx`, `lib/phoneRoute.ts`, `KeyBar.tsx`; env `/tmp/na-rd-b` :1482;
+  `report-phone-shell.md`), **D Claude chat on the kit** (`components/claude/**`,
+  `ui/styles/claude.css`; env `/tmp/na-rd-d` :1483; `report-claude-chat.md`). If a session ends
+  while they run: read the three reports, `git status`, run `pnpm typecheck && pnpm test`, look at
+  their screenshots next to `ref/library/`, then commit per part.
+- Next: stage 2 workspace and pane frame (per-pane Chat | Terminal, attention light only on
+  needs-you/failed, composer only in the focused pane), stage 3 settings + tour + what's new +
+  Agents/Neural pages, stage 4 the remaining pages and overlays, stage 5 deletion of the neural
+  halves and the final pass (real Tauri window with a `/tmp` home, 360 px, one live Claude CLI).
 Test processes of this round (stop only these): app env `/tmp/na-redesign-ui` on :1461
-(`CLAUDE_CONFIG_DIR=/tmp/na-redesign-claude`), worker env `/tmp/na-rd-fix` on :1471, the Fluid Goo
+(`CLAUDE_CONFIG_DIR=/tmp/na-redesign-claude`), the agents' envs above, the Fluid Goo
 docs dev server on :5187 (mockups; `research-local/redesign/shoot-docs.mjs` screenshots them).
 Open: `fluid-goo@0.19.0` sits in `minimumReleaseAgeExclude`; the launch frame still paints the old
 ground colours; `FluidApp` and `syncThemeColor()` both write the theme-color meta (pick one);

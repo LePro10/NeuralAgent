@@ -11,6 +11,10 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ## [Unreleased]
 
+### New
+- **One design.** NeuralAgent is now built on Fluid Goo throughout: the window, the phone app, the Claude chat and the settings are rebuilt from its parts instead of repainted. The old look and the design switch are gone.
+- Claude agents open as a chat by default, on the computer too. The terminal stays one click away.
+
 ### Improved
 - Admin API keys can now read the usage statistics (new permission "Read statistics"), so a scheduled agent can report on visits, downloads and installs.
 
