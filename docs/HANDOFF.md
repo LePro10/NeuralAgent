@@ -25,14 +25,33 @@ stylesheet static). **1 in progress.**
   `components/status/AgentStatus.tsx`, `PageFrameContext` in `ui/components/layout/Page.tsx`);
   shell slots `lib/shellSlots.tsx` and the pane-wall findings (`0d1eb82`); chat is the default view
   for Claude agents (`5cfe1e7`); scene `claude-states`.
-- Running since 2026-12-09 (three Fable build agents, disjoint folders, they do not commit):
-  **A desktop shell** (`components/desktop/**`, env `/tmp/na-rd-a` :1481, report
-  `research-local/redesign/report-desktop-shell.md`), **B phone shell** (`components/phone/**`,
-  `workspace/PhoneWorkspace.tsx`, `lib/phoneRoute.ts`, `KeyBar.tsx`; env `/tmp/na-rd-b` :1482;
-  `report-phone-shell.md`), **D Claude chat on the kit** (`components/claude/**`,
-  `ui/styles/claude.css`; env `/tmp/na-rd-d` :1483; `report-claude-chat.md`). If a session ends
-  while they run: read the three reports, `git status`, run `pnpm typecheck && pnpm test`, look at
-  their screenshots next to `ref/library/`, then commit per part.
+- **A desktop shell: done** (`2b43e95`, `components/desktop/**`): `AppShell`, sidebar on
+  `NavList`, toolbar owned by the page, needs-you capsule (`attention.ts`, tested), palette, page
+  frame. Its css import in `styles/app.css` is still uncommitted (shared with B and D). Left over
+  from its report: `tauri.conf.json` `trafficLightPosition` about x 20 / y 22 (check in the real
+  window); `FluidTabStrip` needs to shrink (stopgap in `desktop.css`); `AddWorkspaceSheet` renders
+  broken top left; `NeuralPage` has its own head and two glass warnings; `SettingsPage` sticky
+  column still counts with `--safe-top + 72px`; `lib/layout.ts` `frontTabFor` does not clear
+  `zoomed`; `useUi().sidebarPinned` is unused; panes have 8 px margin, the toolbar 24 px.
+- Running (Fable build agents, disjoint folders, they do not commit): **B phone shell**
+  (`components/phone/**`, `lib/phoneRoute.ts`, `KeyBar.tsx`; env `/tmp/na-rd-b` :1482),
+  **D Claude chat on the kit** (`components/claude/**`, `ui/styles/claude.css`; env `/tmp/na-rd-d`
+  :1483), **S Settings** (`SettingsPage.tsx`, `components/settings/**`, `lib/settingsRoute.ts`,
+  `ui/lib/design.ts`, `DesignRoot.tsx`; env `/tmp/na-rd-s` :1484). If a session ends while they
+  run: `git status`, `pnpm typecheck && pnpm test`, look at their screenshots (`/tmp/na-rd-*-shots`)
+  next to `ref/library/`, then commit per part (`styles/app.css` last).
+- Status fix (D97, `a9aaa1a`, `d2e5023`): the daemon checks a Claude session's status against its
+  screen (`status_watch.rs`), `session_seen` turns done to idle. **Not wired in the UI yet**: the
+  pane (desktop) and the agent screen (phone) must send `session_seen` (stage 2). The dev daemon
+  binary `target/debug/neuralagentd` is still the old one on purpose (running agents use it):
+  after they finish run `cargo build -p na-daemon`, then scene `claude-states` must print
+  `SPINNER` (`scripts/dev/seed.mjs`) in its "working" states or they end after 8 s.
+- Fluid Goo gaps found so far (fix upstream on a branch, release only with the owner's go):
+  `NavList` rows take no handlers/attributes (context menu, title, rename, drag) and there is no
+  action row; `AppShell` has no content column without padding/scroll, drawer breakpoint only
+  860/600, `sidebarShortcut` cannot spare terminals; `Page` fade-in by opacity triggers the
+  library's own glass warning; `Banner` `width: 100%` plus margin overflows; symbols missing:
+  pin outline, `pin.slash`, aeroplane.
 - Next: stage 2 workspace and pane frame (per-pane Chat | Terminal, attention light only on
   needs-you/failed, composer only in the focused pane), stage 3 settings + tour + what's new +
   Agents/Neural pages, stage 4 the remaining pages and overlays, stage 5 deletion of the neural
@@ -40,7 +59,8 @@ stylesheet static). **1 in progress.**
 Test processes of this round (stop only these): app env `/tmp/na-redesign-ui` on :1461
 (`CLAUDE_CONFIG_DIR=/tmp/na-redesign-claude`), the agents' envs above, the Fluid Goo
 docs dev server on :5187 (mockups; `research-local/redesign/shoot-docs.mjs` screenshots them).
-Open: `fluid-goo@0.19.0` sits in `minimumReleaseAgeExclude`; the launch frame still paints the old
+Open: the disk of this Mac is nearly full (0.8 GB free at one point; never build into a second
+target folder); `fluid-goo@0.19.0` sits in `minimumReleaseAgeExclude`; the launch frame still paints the old
 ground colours; `FluidApp` and `syncThemeColor()` both write the theme-color meta (pick one);
 chat as the default view needs one live pass with a real Claude CLI (haiku profile).
 
