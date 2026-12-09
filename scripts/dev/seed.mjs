@@ -9,6 +9,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEV, ROOT, connect, daemonBin, sleep, testHome } from "./lib.mjs";
 
+/**
+ * A shell line that draws what Claude Code draws while it works: a spinner line that changes every
+ * second, in the background so the shell stays usable. Without it the daemon ends a faked
+ * "working" after eight seconds (status_watch.rs). Stop it with `kill %1`.
+ */
+export const SPINNER = String.raw`( while :; do printf '\r\033[2K✻ Pondering… (%ss · ↓ 1.2k tokens)' $SECONDS; sleep 1; done ) &`;
+
 const WORKSPACES = ["landing-site", "api-server", "product-docs", "customer-portal-redesign-2026"];
 
 export async function seed(home, step = "base", { llmPort = 11499, question } = {}) {
@@ -50,6 +57,8 @@ export async function seed(home, step = "base", { llmPort = 11499, question } = 
       await sleep(400);
       await hook(S.api, "PermissionRequest", { tool_name: "Bash" });
       await hook(S.portal, "UserPromptSubmit", { prompt: "Migrate the checkout form" });
+      // The daemon checks "working" against the screen (D97): a spinner line that keeps changing.
+      await req("term_write", { sid: S.portal, data: `${SPINNER}\r` });
       await hook(S.portal2, "UserPromptSubmit", { prompt: "Audit accessibility" });
       await sleep(400);
       await hook(S.portal2, "StopFailure", { error: "Rate limit reached. Try again in 4 minutes." });

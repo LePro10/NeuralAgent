@@ -15,6 +15,10 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **One design.** NeuralAgent is now built on Fluid Goo throughout: the window, the phone app, the Claude chat and the settings are rebuilt from its parts instead of repainted. The old look and the design switch are gone.
 - Claude agents open as a chat by default, on the computer too. The terminal stays one click away.
 
+### Fixed
+- **"Working" is now true.** An agent you stopped with Esc no longer stays "working" for days (which also kept the computer awake and inflated the count in Discord), and an agent that picks up work by itself, for example when a background task reports back, shows as working again. A permission question you closed with Esc no longer stays "needs you".
+- Codex agents show as working in every turn, not only the first, also when you type the prompt in the terminal.
+
 ### Improved
 - Admin API keys can now read the usage statistics (new permission "Read statistics"), so a scheduled agent can report on visits, downloads and installs.
 

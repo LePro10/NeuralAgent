@@ -43,6 +43,7 @@ mod server;
 mod service;
 mod speech;
 mod ssh;
+mod status_watch;
 mod telemetry;
 mod usage;
 

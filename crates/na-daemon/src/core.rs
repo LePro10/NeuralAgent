@@ -61,8 +61,15 @@ struct Live {
     last_output: Option<Instant>,
     working_since: Option<Instant>,
     prompted: bool,
+    /// Enter was typed in the terminal (an agent without hooks: a prompt, probably).
+    entered: Option<Instant>,
     /// Stopped on request: its exit code is not an error.
     stopped: bool,
+    /// What the CLI's screen says about a Claude session's status (`status_watch`).
+    watch: crate::status_watch::Watch,
+    /// Subagents started and not yet stopped, and when the last hook came.
+    subagents: u32,
+    last_hook: Option<Instant>,
 }
 
 struct Inner {
@@ -427,6 +434,11 @@ impl Core {
             }
             Request::TermWrite { sid, data } => {
                 self.pty(&sid)?.write(data.as_bytes()).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+                if data.contains('\r')
+                    && let Some(l) = self.live.lock().get_mut(&sid)
+                {
+                    l.entered = Some(Instant::now());
+                }
                 Ok(Value::Null)
             }
             Request::TermResize { sid, cols, rows } => {
@@ -1014,7 +1026,11 @@ impl Core {
                 last_output: None,
                 working_since: None,
                 prompted: launch.prompt_in_args && prompt.is_some(),
+                entered: None,
                 stopped: false,
+                watch: crate::status_watch::Watch::new(Instant::now()),
+                subagents: 0,
+                last_hook: None,
             },
         );
         self.emit(Event::SessionUpsert { session: session.clone() });
@@ -1164,6 +1180,7 @@ impl Core {
             }
             if next == AgentStatus::Done {
                 l.prompted = false;
+                l.entered = None;
             }
         }
         self.update_session(id, |x| {
@@ -1197,11 +1214,22 @@ impl Core {
     /// Output-based status for sessions without hooks, plus `last_line` refresh. Runs ~3×/s.
     /// (The Claude view's tick runs on its own thread: it reads files.)
     pub fn tick(&self) {
-        let ids: Vec<(Id, Option<Instant>, bool, Arc<Pty>)> =
-            self.live.lock().iter().map(|(id, l)| (id.clone(), l.last_output, l.prompted, l.pty.clone())).collect();
+        let ids: Vec<(Id, Option<Instant>, bool, Arc<Pty>)> = self
+            .live
+            .lock()
+            .iter()
+            .map(|(id, l)| (id.clone(), l.last_output, l.prompted || typed_prompt(l.entered, l.last_output), l.pty.clone()))
+            .collect();
         for (id, last_output, prompted, pty) in ids {
             let Some(s) = self.read(|st| st.sessions.get(&id).cloned()) else { continue };
             let line = pty.last_line();
+            if s.status_source == StatusSource::Hooks
+                && let Some(next) = self.screen_says(&id, &s, &pty)
+            {
+                tracing::debug!(sid = %id, from = ?s.status, to = ?next, "status corrected from the screen");
+                self.transition(&id, next, None, |x| x.last_line = line.clone());
+                continue;
+            }
             let active = last_output.is_some_and(|t| t.elapsed() < Duration::from_millis(1200));
             let quiet = last_output.is_some_and(|t| t.elapsed() > Duration::from_millis(2500));
             let shell = s.profile_id == "shell" || s.profile_id.starts_with(crate::profiles::INSTALL_PREFIX);
@@ -1237,6 +1265,29 @@ impl Core {
         }
     }
 
+    /// What the screen of a hooks-driven (Claude) session says its status should be, if not the
+    /// one it has. Looks about once a second. See `status_watch`.
+    fn screen_says(&self, id: &Id, s: &Session, pty: &Pty) -> Option<AgentStatus> {
+        use crate::status_watch::{SUBAGENT_QUIET, correct};
+        if !s.alive || matches!(s.status, AgentStatus::Starting | AgentStatus::Exited) {
+            return None;
+        }
+        let now = Instant::now();
+        if self.live.lock().get(id)?.watch.looked.is_some_and(|t| now.duration_since(t) < Duration::from_millis(900)) {
+            return None;
+        }
+        // Read the screen without holding the lock on the live sessions.
+        let screen = pty.screen_text();
+        let spinner = crate::cv_screen::spinner(&screen);
+        let menu = crate::cv_action::menu_now(&screen).is_some();
+        let mut live = self.live.lock();
+        let l = live.get_mut(id)?;
+        let look = l.watch.observe(now, spinner, menu, s.status);
+        let background = l.subagents > 0 && l.last_hook.is_some_and(|t| t.elapsed() < SUBAGENT_QUIET);
+        let in_status = Duration::from_millis(now_ms().saturating_sub(s.status_since).max(0) as u64);
+        correct(s.status, in_status, look, background)
+    }
+
     /// Status from agent hooks (see `profiles::CLAUDE_EVENTS` and the Codex `notify` call).
     pub fn on_hook(&self, sid: &Id, event: &str, payload: &Value) {
         tracing::debug!(%sid, event, "hook");
@@ -1246,8 +1297,13 @@ impl Core {
             self.cv_note_path(sid, p);
         }
         self.cv_hook(sid, event, payload);
+        // Codex only reports the end of a turn: its "working" keeps coming from the output, so the
+        // hooks do not take the status over (they did, and every turn after the first looked idle).
+        let hooks_own = event != "codex-notify";
         let mark = |x: &mut Session| {
-            x.status_source = StatusSource::Hooks;
+            if hooks_own {
+                x.status_source = StatusSource::Hooks;
+            }
             if let Some(e) = &engine_session {
                 x.engine_session = Some(e.clone());
             }
@@ -1260,6 +1316,17 @@ impl Core {
             }
             self.cv_status(sid, payload);
             return;
+        }
+        if event != "subagent-statusline"
+            && let Some(l) = self.live.lock().get_mut(sid)
+        {
+            l.last_hook = Some(Instant::now());
+            match event {
+                "SubagentStart" => l.subagents += 1,
+                "SubagentStop" => l.subagents = l.subagents.saturating_sub(1),
+                "SessionStart" => l.subagents = 0,
+                _ => {}
+            }
         }
         if event == "subagent-statusline" || event == "SubagentStart" || event == "SubagentStop" {
             // Subagents: the Claude view's task list only, not the session's status.
@@ -1339,6 +1406,15 @@ impl Core {
             l.pty.kill();
         }
     }
+}
+
+/// Enter typed in the terminal counts as a prompt when the output is still going two seconds
+/// later (an agent without hooks answering), not for the echo of an empty Enter. Only for a
+/// short while after the key: later output has nothing to do with it.
+fn typed_prompt(entered: Option<Instant>, last_output: Option<Instant>) -> bool {
+    let Some(at) = entered else { return false };
+    let ago = at.elapsed();
+    ago >= Duration::from_secs(2) && ago < Duration::from_secs(20) && last_output.is_some_and(|t| t > at + Duration::from_millis(1500))
 }
 
 /// The last assistant text in a Claude Code transcript (JSONL), read from the end of the file.

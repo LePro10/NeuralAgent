@@ -1226,3 +1226,16 @@ only with the owner's go), not worked around here. The neural components, the tw
 and the scheme/accent themes are deleted at the end of the round. Plan, principles and build rules:
 `docs/notes/redesign.md`. Alternatives: upgrading the twins in place (keeps the cause); keeping
 both designs (double work for every screen, and the owner does not want the old one).
+
+## D97 — A Claude session's status is checked against its screen (2026-12-09)
+Hooks alone are not enough for the status: Esc ends a turn without `Stop`, a turn Claude starts by
+itself has no `UserPromptSubmit`, a dismissed permission dialog sends nothing. The owner's computer
+had sessions "working" for 380+ hours (wrong counts in the sidebar and in Discord, keep-awake held).
+Now `Core::tick` looks at the screen of every hooks-driven session about once a second
+(`crates/na-daemon/src/status_watch.rs`, pure and tested): a spinner line that keeps changing means
+working; none for 8 s ends "working" as idle (not "done": nobody is notified); "waiting" ends when
+the menu was seen and is gone, or turns to working when the spinner runs. Running background
+subagents (`SubagentStart`/`SubagentStop`, while hooks keep coming) keep a session working without a
+spinner. Hooks stay the first source: they are faster and carry the text. Codex: `codex-notify` no
+longer switches the session to hooks (it only reports the end of a turn, so every later turn looked
+idle); Enter typed in the terminal counts as a prompt for agents without hooks.
