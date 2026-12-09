@@ -1,47 +1,90 @@
 /**
- * The Claude Code UI over the real CLI, dressed like Anthropic's own apps: the conversation is
- * read from Claude's transcript by the daemon, input and commands go into the CLI's terminal.
+ * The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation
+ * is read from Claude's transcript by the daemon, input and commands go into the CLI's terminal.
  * Menus that only exist in the terminal UI open the live terminal on top, so every CLI function
  * stays reachable.
+ *
+ * Hosts: a desktop pane (own scroller; the composer is mounted only while the pane has the
+ * keyboard or Claude asks something), the phone shell (the composer renders into the shell's
+ * dock and the shell's scroller is the conversation's) and the old phone frame (own scroller,
+ * composer in place). The view sizes itself from its own width, never the viewport.
  */
 import type { CvTask, Session } from "@neuralagent/protocol";
-import { cn, toast, useKeyboard, useLayoutMode } from "@neuralagent/ui";
-import { Check, SquareTerminal } from "lucide-react";
+import { useKeyboard, useLayoutMode } from "@neuralagent/ui";
+import { Button, ChatGreeting, Dialog, TerminalIcon, TerminalOutput, useMobileShell } from "fluid-goo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePhoneNav } from "../../lib/phoneRoute";
+import { Docked, useShellSlots } from "../../lib/shellSlots";
 import { useClient } from "../../lib/store";
 import { KeyBar } from "../KeyBar";
 import { TerminalView } from "../TerminalView";
-import { TasksContext } from "./AgentCard";
-import { requestRewind, serverActions } from "./actions";
+import { act, requestRewind, serverActions, STOP_AGENTS } from "./actions";
 import { ChatScroll, type ChatScrollHandle } from "./ChatScroll";
 import { Composer } from "./Composer";
-import { lastTurn, openTools, pendingUse } from "./entries";
+import { CwdContext, NarrowContext } from "./cwd";
+import { lastTurn, latestTodo, openTools, pendingUse } from "./entries";
+import { filesOf } from "./files";
+import { useGate } from "./Gate";
 import { ImageSidContext } from "./Images";
 import { modelName } from "./models";
-import { PromptCard } from "./PromptCard";
-import { Spark } from "./Spark";
-import { SubagentView, type AgentRef } from "./SubagentView";
-import { TasksSheet } from "./TasksSheet";
-import { CwdContext } from "./tools";
-import { useEntries } from "./Transcript";
+import { TasksContext, type AgentRef } from "./Subagents";
+import { SubagentView } from "./SubagentView";
+import { activityWord } from "./transcriptData";
+import { useEntries, type Activity } from "./Transcript";
+import { flash, useChatSession } from "./useChatSession";
 import { useConversation, useTaskList } from "./useConversation";
 import { usePublishTasks, useTasksOpener } from "./useTasks";
-import { agentIdOf, titleOf, trailOf } from "./work";
-import { WorkStrip } from "./WorkStrip";
+import { agentIdOf, canStop, titleOf, trailOf } from "./work";
 
 /** Sizes the CLI draws at while the view is shown (menus stay readable, nothing wraps oddly). */
 const VIEW_COLS = 110;
 const VIEW_ROWS = 36;
+/** Below this width a pane folds look-ups and shortens paths. */
+const NARROW = 460;
 
-export function ClaudeView({ session, webgl, onFocus }: { session: Session; webgl: boolean; onFocus: () => void }) {
+export interface ClaudeViewProps {
+  session: Session;
+  webgl: boolean;
+  onFocus: () => void;
+  /** This view has the keyboard (a desktop pane that is not the focused one passes false). */
+  focused?: boolean;
+}
+
+export function ClaudeView(props: ClaudeViewProps) {
+  return (
+    <CwdContext.Provider value={props.session.cwd}>
+      <ImageSidContext.Provider value={props.session.id}>
+        <Chat {...props} />
+      </ImageSidContext.Provider>
+    </CwdContext.Provider>
+  );
+}
+
+const NO_IDS: ReadonlySet<string> = new Set();
+
+function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
   const sid = session.id;
   const client = useClient();
   const phone = useLayoutMode() === "phone";
+  const keyboard = useKeyboard();
+  const slots = useShellSlots();
+  const shell = useMobileShell();
+  /** The phone shell scrolls the conversation and holds the composer in its dock. */
+  const docked = !!slots.dock;
   const { conv, loadOlder, loadingOlder } = useConversation(sid, session.started_at);
   const [terminal, setTerminal] = useState<string | null>(null);
   const scroll = useRef<ChatScrollHandle>(null);
-  const keyboard = useKeyboard();
+  const root = useRef<HTMLDivElement>(null);
+
+  // Narrow: from the view's own width (a 320 px pane on a wide screen is narrow).
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = root.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => e && setNarrow(e.contentRect.width < NARROW));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const entries = useEntries(conv.messages);
   const tail = useMemo(() => lastTurn(entries), [entries]);
@@ -49,21 +92,22 @@ export function ClaudeView({ session, webgl, onFocus }: { session: Session; webg
   // `busy` from a newer daemon (hooks + spinner); older ones: the session status or the spinner text.
   const busy = session.alive && (conv.meta.busy ?? (session.status === "working" || !!conv.meta.activity));
   const working = useHeld(busy, 400);
+  const prompt = session.alive ? conv.prompt : null;
 
-  // Calls without a result: running now, or waiting for the permission card.
+  // Calls without a result: running now, or waiting for an answer in the Gate.
   const open = useMemo(() => pendingUse(tail), [tail]);
   const openIds = useMemo(() => openTools(tail), [tail]);
-  const running = working || conv.prompt ? openIds : NO_IDS;
+  const running = working || prompt ? openIds : NO_IDS;
 
-  // Background work: cards in the transcript, the Tasks sheet, badges elsewhere (`useTasks`).
+  // Background work: cards in the transcript, the composer's tray, badges elsewhere (`useTasks`).
   const tasks = useTaskList(conv.tasks, conv.meta.tasks_running ?? undefined);
   usePublishTasks(sid, conv.tasks, conv.meta.tasks_running ?? undefined);
-  const [tasksOpen, setTasksOpen] = useState(false);
-  useTasksOpener(sid, useCallback(() => setTasksOpen(true), []));
+  const [activityOpen, setActivityOpen] = useState(false);
+  useTasksOpener(sid, useCallback(() => setActivityOpen(true), []));
   const [trail, setTrail] = useState<AgentRef[]>([]);
-  useEffect(() => setTrail([]), [sid]);
-  const tasksApi = useMemo(() => ({ tasks: conv.tasks, open: (a: AgentRef) => setTrail((t) => (t.some((x) => x.id === a.id) ? t : [...t, a])) }), [conv.tasks]);
-  // From the strip or the sheet: a nested subagent opens with its parents under it, so Back walks up.
+  const [output, setOutput] = useState<CvTask | null>(null);
+  useEffect(() => (setTrail([]), setOutput(null)), [sid]);
+  // From the tray: a nested subagent opens with its parents under it, so Back walks up.
   const openTask = useCallback(
     (task: CvTask) => {
       const ref = (t: CvTask): AgentRef => ({ id: agentIdOf(t) ?? t.id, title: titleOf(t), toolUseId: t.tool_use_id ?? undefined });
@@ -71,6 +115,17 @@ export function ClaudeView({ session, webgl, onFocus }: { session: Session; webg
       setTrail((chain.length ? chain : [task]).map(ref));
     },
     [conv.tasks],
+  );
+  const live = serverActions(conv.meta);
+  const stoppable = live && session.alive && client.has("cv_stop_task");
+  const tasksApi = useMemo(
+    () => ({
+      tasks: conv.tasks,
+      open: (a: AgentRef) => setTrail((t) => (t.some((x) => x.id === a.id) ? t : [...t, a])),
+      ...(stoppable ? { canStop, stop: (t: CvTask) => void client.cvAction(sid, { k: "stop_task", id: t.id }).catch((e: Error) => flash(e.message)) } : {}),
+      ...(session.alive ? { stopAll: () => void act(client, sid, live, { k: "stop_agents" }, STOP_AGENTS).catch((e: Error) => flash(e.message)) } : {}),
+    }),
+    [conv.tasks, stoppable, session.alive, client, sid, live],
   );
   // A phone link to one subagent (`#/agent/<sid>/sub/<agent>`) opens it once the transcript is in.
   const linkSub = usePhoneNav((s) => (s.sub?.sid === sid ? s.sub.agent : null));
@@ -97,101 +152,135 @@ export function ClaudeView({ session, webgl, onFocus }: { session: Session; webg
     };
   }, [client, sid, session.alive, session.started_at, terminal]);
 
-  const onCopied = useCallback((m: string) => void toast(m, { tone: "success", Icon: Check, duration: 1600 }), []);
+  // ── what outlives the composer, and what Claude asks ──
+  const chat = useChatSession({ sid, meta: conv.meta, busy: working, phone, entries, area: root });
+  const gate = useGate({ sid, prompt, pending: open, cwd: session.cwd, phone, focused, meta: conv.meta });
+  const asking = gate.node !== undefined;
+  const showComposer = session.alive && (focused || asking);
+
+  // ── what Claude does right now: the last line of the running turn ──
+  const turnStart = useMemo(() => [...entries].reverse().find((e) => e.t === "user")?.m.ts, [entries]);
+  const lastPiece = tail?.pieces[tail.pieces.length - 1];
+  const activity: Activity | null =
+    working && !prompt ? { state: openIds.size ? "working" : lastPiece?.t === "text" ? "writing" : "thinking", label: activityWord(conv.meta.activity) || undefined, startedAt: turnStart || undefined } : null;
+
+  // The newest todo list opens with the CLI's Ctrl+T.
+  const [todosOpen, setTodosOpen] = useState(false);
+  const hasTodos = useMemo(() => latestTodo(entries) !== null, [entries]);
+
+  const follow = useCallback(() => {
+    shell?.conversation?.follow();
+    requestAnimationFrame(() => scroll.current?.toBottom());
+  }, [shell]);
 
   const empty = conv.ready && conv.messages.length === 0;
-  // Desktop, new chat: greeting and composer sit together in the middle, like claude.ai.
-  const centred = empty && !phone && !conv.prompt;
-
-  const showActivity = working && !conv.prompt;
-  const bottom = (
-    <>
-      {showActivity && <Activity text={conv.meta.activity} />}
-      {!session.alive && <div className="py-4 text-center text-cv-meta text-cv-muted">This session has ended.</div>}
-    </>
+  const folder = session.cwd.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
+  const greeting = (
+    <div className="cc-empty">
+      <ChatGreeting title={greetingWord()} description={[conv.meta.model && modelName(conv.meta.model), folder].filter(Boolean).join(" · ") || undefined} suggestions={[]} />
+    </div>
   );
+
+  const composer = showComposer ? (
+    <Composer
+      session={session}
+      meta={conv.meta}
+      chat={chat}
+      entries={entries}
+      tasks={tasks.list}
+      busy={working}
+      phone={phone}
+      focused={focused}
+      empty={empty}
+      gate={gate}
+      onTerminal={(why) => setTerminal(why || "menu")}
+      onSubmitted={follow}
+      onAgent={openTask}
+      onOutput={setOutput}
+      activityOpen={activityOpen}
+      onActivityOpenChange={setActivityOpen}
+    />
+  ) : null;
 
   return (
-    <CwdContext.Provider value={session.cwd}>
-      <ImageSidContext.Provider value={sid}>
+    <NarrowContext.Provider value={narrow}>
       <TasksContext.Provider value={tasksApi}>
-      <div className="relative flex h-full min-h-0 flex-col bg-cv-bg font-cv-sans text-cv-text" onMouseDown={onFocus}>
-        <ChatScroll
-          ref={scroll}
-          entries={entries}
-          resetKey={`${sid}|${session.started_at}`}
-          more={conv.more}
-          loadingOlder={loadingOlder}
-          loadOlder={loadOlder}
-          running={running}
-          working={working}
-          waiting={!!conv.prompt}
-          phone={phone}
-          onCopied={onCopied}
-          onRewind={session.alive ? (m) => void requestRewind(sid, m.id, conv.messages) : undefined}
-          island={phone}
-          centred={centred}
-          top={empty ? <Greeting model={conv.meta.model} cwd={session.cwd} centred={centred} /> : null}
-          bottom={bottom}
-        />
+        <div
+          ref={root}
+          className={docked ? "cc-view cc-view--shell" : "cc-view"}
+          data-focused={focused || undefined}
+          onMouseDown={onFocus}
+          onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
+          onDrop={(e) => {
+            const f = filesOf(e.dataTransfer);
+            if (!f.length) return;
+            e.preventDefault();
+            onFocus();
+            chat.addFiles(f);
+          }}
+        >
+          <div className="cc-body">
+            <ChatScroll
+              ref={scroll}
+              entries={entries}
+              resetKey={`${sid}|${session.started_at}`}
+              more={conv.more}
+              loadingOlder={loadingOlder}
+              loadOlder={loadOlder}
+              running={running}
+              working={working}
+              waiting={asking}
+              activity={activity}
+              empty={conv.ready ? greeting : null}
+              todosOpen={hasTodos ? todosOpen : undefined}
+              onTodosOpen={setTodosOpen}
+              onRewind={session.alive ? (m) => (onFocus(), void requestRewind(sid, m.id, conv.messages)) : undefined}
+              hover={!phone}
+              shell={docked}
+              onFollow={follow}
+              bottom={!session.alive ? <p className="cc-ended">This session has ended.</p> : null}
+            />
 
-        {/* Composer region (I4): the composer sits in normal flow under the transcript. */}
-        <div className={cn("relative mx-auto w-full max-w-3xl shrink-0 px-3 [[data-mode=desktop]_&]:px-5", centred && "flex-1")} style={{ paddingBottom: phone ? (keyboard.open ? 8 : "max(10px, var(--safe-bottom))") : 16 }}>
-          {!(phone && conv.prompt && session.alive) && (
-            <WorkStrip sid={sid} tasks={tasks.list} actions={serverActions(conv.meta)} alive={session.alive} onAgent={openTask} onAll={() => setTasksOpen(true)} />
-          )}
-          {conv.prompt && session.alive && <PromptCard sid={sid} prompt={conv.prompt} pending={open} cwd={session.cwd} phone={phone} meta={conv.meta} onTerminal={() => setTerminal("menu")} />}
-          <Composer
-            sid={sid}
-            meta={conv.meta}
-            busy={working}
-            phone={phone}
-            empty={empty}
-            disabled={!session.alive}
-            hidden={phone && !!conv.prompt && session.alive}
-            messages={conv.messages}
-            onTasks={() => setTasksOpen(true)}
-            onTerminal={(why) => setTerminal(why)}
-            onSubmitted={() => requestAnimationFrame(() => scroll.current?.toBottom())}
-          />
-        </div>
-
-        {trail.length > 0 && (
-          <SubagentView
-            key={trail[trail.length - 1]!.id}
-            sid={sid}
-            startedAt={session.started_at}
-            trail={trail}
-            phone={phone}
-            onBack={() => setTrail((t) => t.slice(0, -1))}
-            onCopied={onCopied}
-          />
-        )}
-        <TasksSheet sid={sid} open={tasksOpen} tasks={tasks.list} actions={serverActions(conv.meta)} alive={session.alive} onClose={() => setTasksOpen(false)} onAgent={openTask} />
-
-        {terminal && (
-          <div className="absolute inset-0 z-40 flex flex-col bg-cv-bg animate-cv-rise" style={{ paddingTop: "var(--island-space, 0px)" }}>
-            <div className="flex h-12 shrink-0 items-center gap-2 border-b border-cv-line-soft pr-2 pl-4">
-              <SquareTerminal size={16} strokeWidth={1.7} className="text-cv-muted" />
-              <span className="flex-1 truncate text-cv-ui text-cv-text-2">{terminal.startsWith("/") ? `${terminal} runs in the terminal` : "Terminal"}</span>
-              <button type="button" onClick={() => setTerminal(null)} className="h-9 rounded-full bg-cv-primary px-4 text-cv-ui text-cv-on-primary transition-transform active:scale-97">
-                Done
+            {docked ? (
+              <Docked>{composer}</Docked>
+            ) : composer ? (
+              <div className="cc-dock" style={phone ? { paddingBottom: keyboard.open ? 8 : "max(10px, var(--safe-bottom))" } : undefined}>
+                <div className="cc-dock__inner">{composer}</div>
+              </div>
+            ) : session.alive ? (
+              // An unfocused pane ends in its transcript and one quiet line; a click or a key there takes the keyboard.
+              <button type="button" className="cc-quiet" onClick={onFocus} onFocus={onFocus}>
+                <span>{chat.text.trim() ? `Draft: ${chat.text.trim()}` : chat.queued.length ? `${chat.queued.length} queued` : "Reply to Claude"}</span>
               </button>
-            </div>
-            <div className="min-h-0 flex-1">
-              <TerminalView sid={sid} focused startedAt={session.started_at} webgl={webgl} touch={phone} onFocus={onFocus} />
-            </div>
-            {phone && <KeyBar sid={sid} />}
+            ) : null}
           </div>
-        )}
-      </div>
+
+          {trail.length > 0 && <SubagentView key={trail[trail.length - 1]!.id} sid={sid} startedAt={session.started_at} trail={trail} phone={phone} fixed={docked} onBack={() => setTrail((t) => t.slice(0, -1))} />}
+
+          {terminal && (
+            <div className={docked ? "cc-layer cc-layer--fixed cc-layer--top" : "cc-layer cc-layer--island cc-layer--top"}>
+              <div className="cc-layer__bar">
+                <div className="cc-layer__title">
+                  <TerminalIcon size={16} />
+                  <span>{terminal.startsWith("/") ? `${terminal} runs in the terminal` : "Terminal"}</span>
+                </div>
+                <Button variant="primary" size="sm" onClick={() => setTerminal(null)}>
+                  Done
+                </Button>
+              </div>
+              <div className="cc-layer__body">
+                <TerminalView sid={sid} focused startedAt={session.started_at} webgl={webgl} touch={phone} onFocus={onFocus} />
+              </div>
+              {phone && <KeyBar sid={sid} />}
+            </div>
+          )}
+
+          <TaskOutput sid={sid} task={output} onClose={() => setOutput(null)} />
+        </div>
       </TasksContext.Provider>
-      </ImageSidContext.Provider>
-    </CwdContext.Provider>
+    </NarrowContext.Provider>
   );
 }
-
-const NO_IDS: ReadonlySet<string> = new Set();
 
 /** `value`, but a `true` lasts at least `ms` (the activity line does not blink between steps). */
 function useHeld(value: boolean, ms: number): boolean {
@@ -204,7 +293,7 @@ function useHeld(value: boolean, ms: number): boolean {
   return value || held;
 }
 
-function greeting(): string {
+function greetingWord(): string {
   const h = new Date().getHours();
   if (h < 5) return "Up late?";
   if (h < 12) return "Good morning";
@@ -212,43 +301,32 @@ function greeting(): string {
   return "Good evening";
 }
 
-function Greeting({ model, cwd, centred }: { model?: string | null; cwd: string; centred: boolean }) {
-  const folder = cwd.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
+/** The end of a shell's or monitor's output, refreshed while it runs (`cv_task_output`). */
+function TaskOutput({ sid, task, onClose }: { sid: string; task: CvTask | null; onClose: () => void }) {
+  const client = useClient();
+  const [text, setText] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setText(null);
+    setFailed(false);
+    if (!task) return;
+    let on = true;
+    const load = () =>
+      client.cvTaskOutput(sid, task.id, 16_000).then(
+        (r) => on && setText(r.text),
+        () => on && setFailed(true),
+      );
+    void load();
+    if (task.status !== "running") return () => void (on = false);
+    const t = setInterval(load, 2000);
+    return () => {
+      on = false;
+      clearInterval(t);
+    };
+  }, [client, sid, task?.id, task?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={cn("flex flex-col items-center gap-3 text-center animate-cv-rise", centred ? "pt-10 pb-8" : "m-auto py-16")}>
-      <div className="flex items-center gap-3">
-        <Spark size={32} />
-        <h1 className="font-cv-serif text-cv-display font-cv-body text-cv-text">{greeting()}</h1>
-      </div>
-      <div className="max-w-sm text-cv-meta text-cv-muted">
-        {model && modelName(model)}
-        {model && folder && " · "}
-        {folder && <span className="font-cv-mono">{folder}</span>}
-      </div>
-    </div>
-  );
-}
-
-/** "✻ Pondering… (3s · ↓ 1.2k tokens · esc to interrupt)" → spark, clay verb, muted details. */
-export function splitActivity(text?: string | null): { verb: string; meta: string } {
-  const t = (text ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
-  const m = /^(.*?)\s*\((.*)\)\s*$/.exec(t);
-  const verb = (m ? m[1]! : t).trim();
-  const meta = (m ? m[2]! : "")
-    .split("·")
-    .map((s) => s.trim())
-    .filter((s) => s && !/esc to interrupt/i.test(s))
-    .join(" · ");
-  return { verb: verb || "Working…", meta };
-}
-
-function Activity({ text }: { text?: string | null }) {
-  const { verb, meta } = splitActivity(text);
-  return (
-    <div className="mt-3 mb-1 flex min-w-0 items-center gap-2.5" role="status" aria-live="polite">
-      <Spark size={20} spinning />
-      <span className="shrink-0 text-cv-ui text-cv-clay">{verb}</span>
-      {meta && <span className="min-w-0 truncate text-cv-meta text-cv-muted">{meta}</span>}
-    </div>
+    <Dialog open={task !== null} onOpenChange={(o) => !o && onClose()} size="lg" align="start" title={task ? titleOf(task) : undefined} closeButton>
+      {failed ? <p className="cc-note">The output is not available.</p> : text === null ? <p className="cc-note">Loading</p> : <TerminalOutput text={text.trim() || "No output yet."} maxLines={40} keep="tail" wrap />}
+    </Dialog>
   );
 }

@@ -243,3 +243,6 @@ export function trailOf(tasks: CvTask[], id: string): CvTask[] {
   }
   return out;
 }
+
+/** A background task the daemon can stop by itself (`stop_task`); the rest end with the turn. */
+export const canStop = (t: CvTask) => t.status === "running" && t.background && !t.parent && kindOf(t) !== "workflow";

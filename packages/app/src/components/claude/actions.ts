@@ -38,6 +38,9 @@ export async function runKeys(k: Keys, sid: string, steps: Step[]): Promise<void
   }
 }
 
+/** Stop every background agent: the CLI's Ctrl+X Ctrl+K, pressed twice (the second confirms). */
+export const STOP_AGENTS: Step[] = [{ write: "\x18" }, { wait: 60 }, { write: "\x0b" }, { wait: 200 }, { write: "\x18" }, { wait: 60 }, { write: "\x0b" }];
+
 export const interrupt = (k: Keys, sid: string) => k.write(sid, "\x1b");
 
 /** `!` shell mode: the `!` has to be typed (a pasted one stays text), then the command. */
@@ -122,7 +125,8 @@ export function rewindDistance(messages: CvMessage[], id: string): number | null
   return null;
 }
 
-export type RewindWhat = "both" | "conversation" | "code" | "summarize";
+/** `summarize-up-to` exists only in the client's key plan: the daemon's `rewind` action knows the other four. */
+export type RewindWhat = "both" | "conversation" | "code" | "summarize" | "summarize-up-to";
 
 export const REWIND_CHOICES: { what: RewindWhat; label: string; hint: string }[] = [
   { what: "both", label: "Code and conversation", hint: "Go back to before this message, files included" },
@@ -148,7 +152,9 @@ export function rewindOption(options: { n: string; label: string }[], what: Rewi
         ? options.find((o) => /conversation/.test(l(o)) && !/code/.test(l(o)))
         : what === "code"
           ? options.find((o) => /code/.test(l(o)) && !/conversation/.test(l(o)))
-          : options.find((o) => /summar/.test(l(o)));
+          : what === "summarize-up-to"
+            ? options.find((o) => /summar/.test(l(o)) && /up to/.test(l(o)))
+            : (options.find((o) => /summar/.test(l(o)) && !/up to/.test(l(o))) ?? options.find((o) => /summar/.test(l(o))));
   return pick?.n ?? null;
 }
 

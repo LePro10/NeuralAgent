@@ -1,0 +1,260 @@
+/*
+ * The Claude chat: page-local layout around the Fluid Goo Claude Code kit.
+ * Everything that has a look (rows, wells, glass, type) comes from the library; this file only
+ * places the conversation in its host (a desktop pane, the phone shell, the old phone frame)
+ * and sizes it from the view's own width (container queries, never the viewport).
+ */
+@layer components {
+  .cc-view {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    color: var(--fg-label);
+    font-family: var(--fg-font-sans);
+  }
+  /* The phone shell scrolls the page: the view is as tall as its conversation. */
+  .cc-view--shell { height: auto; min-height: 100%; }
+
+  /* The measure and the side inset, for the conversation and for a layer over it. */
+  /* They are the query containers, not the view: a container may hold its fixed children
+     (layout containment in some engines), and the phone's layers are fixed. */
+  .cc-body, .cc-layer {
+    container: cc-view / inline-size;
+    --cc-inset: var(--fg-space-5);
+    --cc-measure: 760px;
+  }
+  .cc-body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .cc-view--shell > .cc-body { flex: 1 0 auto; }
+  @container cc-view (max-width: 560px) {
+    .cc-body > *, .cc-layer > * { --cc-inset: var(--fg-space-4); }
+  }
+  @container cc-view (max-width: 340px) {
+    .cc-body > *, .cc-layer > * { --cc-inset: var(--fg-space-3); }
+  }
+
+  /* ── the conversation's scroller (panes, the old phone frame) ── */
+  .cc-scroll-box { position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+  .cc-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--fg-fill-secondary) transparent;
+    /* The old phone frame floats its Island over the top of the chat. */
+    padding-top: var(--island-space, 0px);
+    scroll-padding-top: var(--island-space, 0px);
+  }
+  .cc-column {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--cc-measure);
+    min-height: 100%;
+    margin-inline: auto;
+    padding: var(--fg-space-5) var(--cc-inset) var(--fg-space-6);
+  }
+  .cc-column--shell { min-height: 0; flex: 1 0 auto; }
+  .cc-sentinel { height: 1px; flex: none; }
+  .cc-older { margin-block-end: var(--fg-space-3); }
+  .cc-transcript { flex: 1 0 auto; }
+  .cc-lead { padding-block-end: var(--fg-space-5); }
+  .cc-activity { margin-block-start: var(--fg-space-3); }
+  .cc-ended { padding-block: var(--fg-space-4) 0; color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); text-align: center; }
+
+  .cc-jump { position: absolute; right: var(--cc-inset); bottom: var(--fg-space-3); z-index: 3; }
+
+  /* An empty chat: the greeting sits in the middle of what is left above the composer. */
+  .cc-empty { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 0; padding-block: var(--fg-space-6); }
+
+  /* ── the owner's message ── */
+  .cc-prompt { display: flex; flex-direction: column; gap: var(--fg-space-2); min-width: 0; }
+  .cc-prompt__missing { display: flex; flex-wrap: wrap; gap: var(--fg-space-2); }
+  .cc-prompt__row { display: flex; align-items: flex-start; gap: var(--fg-space-2); min-width: 0; }
+  .cc-prompt__text { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cc-prompt__text--mono { font-family: var(--fg-font-mono); font-size: var(--fg-text-subhead); letter-spacing: 0; }
+  .cc-prompt__text[data-clamped] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 12; line-clamp: 12; }
+  .cc-prompt__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--fg-space-1);
+    margin-block: -4px;
+    color: var(--fg-label-tertiary);
+    opacity: 0;
+    transition: opacity var(--fg-duration-fast) var(--fg-ease-out);
+  }
+  .cc-prompt:hover .cc-prompt__actions,
+  .cc-prompt:focus-within .cc-prompt__actions { opacity: 1; }
+  .cc-prompt__time { font-size: var(--fg-text-caption1); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cc-prompt__more { align-self: flex-start; margin-inline-start: calc(var(--fg-space-2) * -1); }
+  @container cc-view (max-width: 420px) {
+    .cc-prompt__time { display: none; }
+  }
+
+  /* ── text inside rows ── */
+  .cc-md { min-width: 0; }
+  .cc-md--compact { font-size: var(--fg-text-subhead); line-height: var(--fg-leading-subhead); }
+  .cc-value { font-family: var(--fg-font-mono); font-size: var(--fg-text-footnote); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* ── the dock: the composer under the conversation ── */
+  .cc-dock { position: relative; flex: none; padding: 0 var(--cc-inset) var(--cc-inset); }
+  .cc-dock__inner { display: flex; flex-direction: column; gap: var(--fg-space-3); max-width: var(--cc-measure); margin-inline: auto; min-width: 0; }
+  /* A long diff scrolls inside the Gate's well, so the field under it stays on screen. */
+  .cc-dock .fg-permission__detail { max-height: min(232px, 32cqh); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--fg-radius-md); }
+  /* An unfocused pane ends in one quiet line where its composer would be. */
+  .cc-quiet {
+    display: flex;
+    align-items: center;
+    gap: var(--fg-space-2);
+    max-width: var(--cc-measure);
+    min-height: var(--fg-control-md);
+    margin-inline: auto;
+    padding: 0 var(--cc-inset) var(--fg-space-3);
+    color: var(--fg-label-tertiary);
+    font-size: var(--fg-text-footnote);
+  }
+  .cc-quiet > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ── layers over the conversation: a subagent's transcript, the terminal ── */
+  .cc-layer { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 0; background: var(--fg-window); }
+  .cc-layer--fixed { position: fixed; z-index: 60; padding-top: var(--fg-safe-top, 0px); }
+  /* The phone's navigation bar carries the layer's title and Back: the layer lies under the bar
+     (its pin is level 30 in the shell) and over the dock; 56px is the bar under the status bar. */
+  .cc-layer--under-bar { z-index: 20; padding-top: calc(var(--fg-safe-top, 0px) + 56px); }
+  .cc-layer--island { padding-top: var(--island-space, 0px); }
+  .cc-layer__bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--fg-space-2);
+    min-height: 48px;
+    padding: 0 var(--fg-space-3) 0 var(--fg-space-2);
+    border-block-end: 1px solid var(--fg-separator);
+  }
+  .cc-layer__title { display: flex; flex: 1 1 auto; align-items: baseline; gap: var(--fg-space-2); min-width: 0; font-size: var(--fg-text-subhead); }
+  .cc-layer__title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cc-layer__kind { flex: none; color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); }
+  .cc-layer__body { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+  .cc-layer__foot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--cc-inset, var(--fg-space-4));
+    padding-block-end: var(--fg-safe-bottom, 0px);
+    border-block-start: 1px solid var(--fg-separator);
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-footnote);
+  }
+  .cc-note { margin: auto; padding: var(--fg-space-6) var(--fg-space-4); color: var(--fg-label-tertiary); font-size: var(--fg-text-subhead); text-align: center; }
+
+  .cc-layer--top { z-index: 40; }
+  .cc-layer--fixed.cc-layer--top { z-index: 70; }
+
+  /* ── inside the composer's glass ── */
+  .cc-composer { min-width: 0; }
+  /* fluid-goo gap: a narrow composer keeps the row under the field indented past the "+" unless the
+     pointer is coarse, so in a 320 px pane the mode and model pills lose their names. The row
+     starts at the edge there, as it does on a phone. */
+  @container cc-view (max-width: 400px) {
+    .cc-composer .fg-agent-composer .fg-composer__footer { padding-inline-start: var(--fg-space-1); }
+  }
+  .cc-queued { display: flex; align-items: center; gap: var(--fg-space-2); min-width: 0; }
+  .cc-queued > :not(.cc-queued__text) { flex: none; }
+  .cc-queued__text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cc-change { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fg-space-2); min-width: 0; }
+  .cc-change > div { align-self: stretch; min-width: 0; }
+
+  /* ── pictures ── */
+  .cc-img {
+    position: relative;
+    flex: none;
+    overflow: hidden;
+    border-radius: var(--fg-radius-md);
+    background: var(--fg-fill-quaternary);
+    box-shadow: inset 0 0 0 1px var(--fg-separator);
+  }
+  .cc-img--sm { border-radius: var(--fg-radius-sm); }
+  /* Column-wide: the height follows the aspect ratio, capped so a tall screenshot stays on screen. */
+  .cc-img--full { max-height: min(480px, 70svh); }
+  .cc-img--none { display: grid; width: 56px; height: 56px; place-items: center; color: var(--fg-label-tertiary); }
+  .cc-img__open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+  .cc-img__pic { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .cc-img__pic--contain { object-fit: contain; }
+  .cc-img__loading { width: 100%; height: 100%; background: var(--fg-fill-tertiary); }
+  .cc-img__failed {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--fg-space-1);
+    width: 100%;
+    height: 100%;
+    padding: var(--fg-space-2);
+    color: var(--fg-label-tertiary);
+    font-size: var(--fg-text-footnote);
+    text-align: center;
+  }
+  .cc-img-figure { display: flex; flex-direction: column; gap: var(--fg-space-1); min-width: 0; max-width: 100%; margin: var(--fg-space-2) 0; }
+  .cc-img-caption { display: flex; gap: var(--fg-space-2); min-width: 0; color: var(--fg-label-tertiary); font-size: var(--fg-text-caption1); }
+  .cc-img-caption__name { min-width: 0; overflow: hidden; font-family: var(--fg-font-mono); text-overflow: ellipsis; white-space: nowrap; }
+  .cc-img-caption__meta { flex: none; font-variant-numeric: tabular-nums; }
+  .cc-img-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--fg-space-2); }
+  @container cc-view (max-width: 460px) {
+    .cc-img-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  .cc-img-strip { display: flex; gap: var(--fg-space-3); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .cc-img-strip::-webkit-scrollbar { display: none; }
+  .cc-img-strip__item { display: flex; flex: none; flex-direction: column; align-items: center; gap: var(--fg-space-1); width: 100%; margin: 0; scroll-snap-align: center; }
+  .cc-img-row { display: flex; flex-wrap: wrap; gap: var(--fg-space-2); }
+  .cc-img-row--scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .cc-img-row--scroll::-webkit-scrollbar { display: none; }
+
+  /* ── the picture viewer: a full-screen layer in the window's own colours ── */
+  .cc-viewer { position: fixed; inset: 0; display: flex; flex-direction: column; color: var(--fg-label); font-family: var(--fg-font-sans); }
+  .cc-viewer__back { position: absolute; inset: 0; background: var(--fg-window); }
+  .cc-viewer__bar { position: relative; display: flex; align-items: center; gap: var(--fg-space-1); padding: 0 var(--fg-space-2) var(--fg-space-1); }
+  .cc-viewer__title { flex: 1 1 auto; min-width: 0; padding-inline: var(--fg-space-2); font-size: var(--fg-text-footnote); }
+  .cc-viewer__name { overflow: hidden; font-family: var(--fg-font-mono); text-overflow: ellipsis; white-space: nowrap; }
+  .cc-viewer__meta { overflow: hidden; color: var(--fg-label-secondary); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+  .cc-viewer__btn {
+    display: grid;
+    flex: none;
+    width: var(--fg-hit, 44px);
+    height: var(--fg-hit, 44px);
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--fg-radius-full);
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .cc-viewer__btn:hover { background: var(--fg-fill-tertiary); }
+  .cc-viewer__btn:disabled { opacity: 0.4; cursor: default; }
+  .cc-viewer__btn--prev,
+  .cc-viewer__btn--next { position: absolute; top: 50%; translate: 0 -50%; background: var(--fg-fill-tertiary); }
+  .cc-viewer__btn--prev { left: var(--fg-space-3); }
+  .cc-viewer__btn--next { right: var(--fg-space-3); }
+  .cc-viewer__stage { position: relative; display: flex; flex: 1 1 0; align-items: center; justify-content: center; min-height: 0; overflow: hidden; touch-action: none; user-select: none; }
+  .cc-viewer__failed { display: flex; flex-direction: column; align-items: center; gap: var(--fg-space-3); color: var(--fg-label-secondary); font-size: var(--fg-text-subhead); }
+  .cc-viewer__loading { max-width: 90%; border-radius: var(--fg-radius-md); }
+  .cc-viewer__nav { position: relative; display: flex; justify-content: center; gap: var(--fg-space-6); padding-top: var(--fg-space-1); }
+}
+
+/*
+ * The app draws one outline on everything focused (packages/ui fluid.css, unlayered). The
+ * library's field already shows focus on its own glass, so the second, square outline goes.
+ */
+html[data-design="fluid"] .cc-composer textarea:focus-visible { outline: none; }

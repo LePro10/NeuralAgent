@@ -202,7 +202,7 @@ export function Pane({ workspaceId, paneId, content, focused, zoomed, webgl, act
       )}
       <div className="relative min-h-0 flex-1">
         {sid && session && claudeView ? (
-          <ClaudeView session={session} webgl={webgl} onFocus={actions.focus} />
+          <ClaudeView session={session} webgl={webgl} focused={focused} onFocus={actions.focus} />
         ) : sid && session ? (
           <TerminalView sid={sid} focused={focused} startedAt={session.started_at} webgl={webgl} touch={phone} onFocus={actions.focus} />
         ) : content.kind === "browser" ? (

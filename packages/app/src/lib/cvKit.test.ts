@@ -1,0 +1,228 @@
+// The chat's pure mapping onto the Fluid Goo Claude Code kit: transcript rows, asks, composer data.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { CvBlock, CvMessage, CvMeta, CvPrompt, CvTask } from "@neuralagent/protocol";
+import { rewindOption } from "../components/claude/actions.ts";
+import { alwaysRow, asPermission, gatePlaceholder, menuView, parseTitle, permissionView, planOption, planView, sendWhileAsking } from "../components/claude/asks.ts";
+import { mergeCommands } from "../components/claude/commands.ts";
+import { activityRows, argumentHint, checkpointRows, commandOptions, contextData, findCommand, kitControl, modelRows, modelValue, MORE_GROUP, recentPrompts, rewindWhat, shownModes, usageData } from "../components/claude/composerData.ts";
+import { toEntries } from "../components/claude/entries.ts";
+import { activityWord, diffInput, lastError, noticeOf, planReceipt, promptTurns, questionReceipt, shortPath, stepLines, toolLine, turnFooter, turnState } from "../components/claude/transcriptData.ts";
+
+let n = 0;
+const T0 = Date.parse("2026-10-31T09:00:00Z");
+const msg = (role: CvMessage["role"], blocks: CvBlock[], ts = T0 + n * 1000): CvMessage => ({ i: ++n, id: `m${n}`, role, ts, blocks });
+const user = (text: string) => msg("user", [{ k: "text", text }]);
+const say = (text: string) => msg("assistant", [{ k: "text", text }]);
+const call = (name: string, input: unknown = {}, id = `t${n + 1}`) => msg("assistant", [{ k: "tool_use", id, name, input }]);
+const result = (id: string, text = "ok", extra: Partial<Extract<CvBlock, { k: "tool_result" }>> = {}) => msg("user", [{ k: "tool_result", tool_use_id: id, text, is_error: false, ...extra }]);
+const idOf = (m: CvMessage) => (m.blocks[0] as { id: string }).id;
+const use = (name: string, input: unknown = {}) => ({ k: "tool_use" as const, id: `u${++n}`, name, input });
+const opt = (nn: string, label: string, extra: Partial<CvPrompt["options"][number]> = {}) => ({ n: nn, label, selected: false, ...extra });
+const rel = (p: string) => p.replace(/^\/work\/app\//, "");
+
+// ── transcript ──
+
+test("every prompt owns what Claude did for it; history that starts mid-turn hangs on no prompt", () => {
+  const c = call("Read", { file_path: "/a" });
+  const es = toEntries([say("earlier"), user("one"), c, result(idOf(c)), say("done"), user("two"), say("ok")]);
+  const ts = promptTurns(es);
+  assert.deepEqual(ts.map((t) => (t.user ? "prompt" : "lead")), ["lead", "prompt", "prompt"]);
+  assert.ok(ts[0]!.key.startsWith("lead:"));
+  assert.equal(ts[1]!.body.length, 1);
+});
+
+test("only the newest turn is live; an error at its end makes a finished turn an error", () => {
+  const es = toEntries([user("one"), say("a"), user("two"), say("b")]);
+  const [a, b] = promptTurns(es);
+  assert.equal(turnState(a!, false, true, false), "done");
+  assert.equal(turnState(b!, true, true, false), "running");
+  assert.equal(turnState(b!, true, true, true), "waiting");
+  assert.equal(turnState(b!, true, false, false), "done");
+  const failed = promptTurns(toEntries([user("x"), say("a"), msg("assistant", [{ k: "error", code: "rate_limit", text: "Limit reached" } as CvBlock])]));
+  assert.equal(turnState(failed[0]!, true, false, false), "error");
+  assert.equal(lastError(toEntries([user("x"), say("a"), msg("assistant", [{ k: "error", code: "rate_limit", text: "Limit reached" } as CvBlock])]))?.code, "rate_limit");
+  assert.equal(lastError(toEntries([user("x"), say("fine")])), null);
+});
+
+test("a turn's duration lines add up to one footer", () => {
+  const es = toEntries([user("x"), say("a"), msg("system", [{ k: "duration", ms: 61_000 } as CvBlock])]);
+  assert.match(turnFooter(promptTurns(es)[0]!) ?? "", /^Worked for 1m/);
+  assert.equal(turnFooter(promptTurns(toEntries([user("y"), say("b")]))[0]!), null);
+});
+
+test("with little room a run of look-ups is one line; other steps keep theirs", () => {
+  const steps = ["Read", "Grep", "Glob", "Bash", "Read"].map((name, i) => ({ t: "tool" as const, key: `k${i}`, use: use(name) }));
+  const folded = stepLines(steps, true, () => true);
+  assert.deepEqual(folded.map((l) => l.t), ["looked", "tool", "tool"]);
+  assert.deepEqual(stepLines(steps, false, () => true).map((l) => l.t), ["tool", "tool", "tool", "tool", "tool"]);
+  // a look-up that failed is not quiet: it stays a row
+  assert.deepEqual(stepLines(steps, true, (s) => s.key !== "k1").map((l) => l.t), ["tool", "tool", "tool", "tool", "tool"]);
+});
+
+test("tool lines: paths are relative and lose folders from the left, MCP names its server", () => {
+  assert.equal(shortPath("src/components/claude/Transcript.tsx", 24), "…/claude/Transcript.tsx");
+  assert.equal(shortPath("form.ts", 4), "form.ts");
+  assert.equal(toolLine(use("Read", { file_path: "/work/app/src/form.ts" }), rel).target, "src/form.ts");
+  assert.equal(toolLine(use("Bash", { command: "pnpm test\n  --watch" }), rel).target, "pnpm test");
+  assert.deepEqual(toolLine(use("mcp__github__create_issue", { title: "x" }), rel).mcp?.server, "github");
+  assert.equal(toolLine(use("TodoWrite", { todos: [] }), rel).title, "Updated the tasks");
+});
+
+test("system blocks become one notice line; rows and footers do not", () => {
+  assert.deepEqual(noticeOf({ k: "error", code: "overloaded", text: "529 overloaded\nretry" } as CvBlock), { kind: "error", tone: "danger", text: "Claude is overloaded", detail: "529 overloaded" });
+  assert.equal(noticeOf({ k: "compact", trigger: "auto", pre_tokens: 152_000 } as CvBlock)?.detail, "152k tokens before");
+  assert.equal(noticeOf({ k: "duration", ms: 10 } as CvBlock), null);
+});
+
+test("answered asks read as receipts", () => {
+  const q = use("AskUserQuestion", { questions: [{ question: "Which library?", header: "Library" }] });
+  const res = (text: string, extra = {}) => ({ k: "tool_result" as const, tool_use_id: q.id, text, is_error: false, ...extra });
+  assert.equal(questionReceipt(q), null);
+  assert.deepEqual(questionReceipt(q, res('User has answered your questions: "Which library?"="date-fns". You can now continue with the user\'s answers in mind.')), { kind: "question", status: "answered", word: "Answered", choices: ['"Which library?"="date-fns"'], title: "Library" });
+  assert.equal(questionReceipt(q, res("cancelled", { is_error: true }))?.status, "skipped");
+  const p = use("ExitPlanMode", { plan: "# Move the store\n\n1. step" });
+  assert.deepEqual(planReceipt(p, { k: "tool_result", tool_use_id: p.id, text: "User has approved your plan.", is_error: false }), { kind: "plan", status: "approved", word: "Plan approved", choices: [], title: "Move the store" });
+});
+
+test("a diff keeps the CLI's line numbers as a patch, else goes in as before and after", () => {
+  const numbered = diffInput([[{ kind: " ", text: "a", n: 11 }, { kind: "-", text: "b", n: 12 }, { kind: "+", text: "c", n: 12 }]]);
+  assert.ok("patch" in numbered && numbered.patch.startsWith("@@ -11,2 +11,2 @@"));
+  assert.deepEqual(diffInput([[{ kind: "-", text: "old" }, { kind: "+", text: "new" }]]), { before: "old", after: "new" });
+});
+
+test("the activity line shows the CLI's own word", () => {
+  assert.equal(activityWord("✻ Pondering… (3s · ↓ 1.2k tokens · esc to interrupt)"), "Pondering");
+  assert.equal(activityWord("* Baking…"), "Baking");
+  assert.equal(activityWord(null), "");
+});
+
+// ── asks ──
+
+const BASH: CvPrompt = {
+  title: "Bash command\n```\npnpm test\n```\nRun the tests\nDo you want to proceed?",
+  options: [opt("1", "Yes"), opt("2", "Yes, and don't ask again for pnpm commands in /work/app"), opt("3", "No, and tell Claude what to do differently (esc)")],
+};
+
+test("a permission menu is Allow, one always row and Deny", () => {
+  const p = asPermission(BASH)!;
+  assert.deepEqual([p.allow, p.always?.n, p.deny], ["1", "2", "3"]);
+  assert.deepEqual(alwaysRow(p.always!), { value: "2", label: "Always allow pnpm commands in /work/app", short: "always for pnpm commands in /work/app" });
+  assert.equal(asPermission({ title: "Pick", options: [opt("1", "Dark"), opt("2", "Light")] }), null);
+  assert.equal(parseTitle(BASH.title).boxed, "pnpm test");
+});
+
+test("the Gate reads the hook's tool call first and the menu text second", () => {
+  const withTool = permissionView({ ...BASH, tool: { name: "Bash", input: { command: "pnpm test", description: "Run the tests" }, tool_use_id: "t1" } }, null, rel)!;
+  assert.deepEqual([withTool.tool, withTool.verb, withTool.input, withTool.reason], ["Bash", "Run", "pnpm test", "Run the tests"]);
+  const fromScreen = permissionView(BASH, null, rel)!;
+  // "No, and tell Claude…" drops the call; the reason goes out as the next message (no field in the menu).
+  assert.deepEqual([fromScreen.tool, fromScreen.input, fromScreen.deny, fromScreen.denyFree], ["Bash", "pnpm test", "3", false]);
+  const edit = permissionView({ title: "Edit file\nDo you want to make this edit to form.ts?", options: [opt("1", "Yes"), opt("2", "Yes, allow all edits during this session (shift+tab)"), opt("3", "No")], tool: { name: "Edit", input: { file_path: "/work/app/src/form.ts", old_string: "a", new_string: "b" }, agent: "Explore" } }, null, rel)!;
+  assert.deepEqual([edit.tool, edit.verb, edit.target, edit.input, edit.agent], ["Edit", "Edit", "src/form.ts", "src/form.ts", "Explore"]);
+  assert.ok(edit.edit);
+  assert.equal(edit.always[0]!.label, "Allow all edits during this session");
+  assert.equal(permissionView({ title: "Theme", options: [opt("1", "Dark")] }, null, rel), null);
+});
+
+test("the plan's CLI options sort into the library's choices, the nearest one stands in", () => {
+  const v = planView({ title: "Ready to code?", options: [opt("1", "Yes, and auto-accept edits"), opt("2", "Yes, and manually approve edits"), opt("3", "No, keep planning")] });
+  assert.deepEqual(v.options, { "accept-edits": "1", manual: "2", "keep-planning": "3" });
+  assert.deepEqual([v.auto, v.clear], [false, false]);
+  assert.deepEqual([planOption(v, "manual"), planOption(v, "accept-edits"), planOption(v, "auto"), planOption(v, "clear-and-auto"), planOption(v, "keep-planning")], ["2", "1", "1", "1", "3"]);
+  const newer = planView({ title: "Ready?", options: [opt("1", "Yes, clear context and use auto mode"), opt("2", "Yes, and use auto mode"), opt("3", "Yes, manually approve edits"), opt("4", "No, keep planning")] });
+  assert.deepEqual([newer.auto, newer.clear, planOption(newer, "clear-and-auto"), planOption(newer, "auto")], [true, true, "1", "2"]);
+});
+
+test("other menus keep the CLI's words; a message is only an answer where the menu takes one", () => {
+  const m = menuView({ title: "Review your answers\n```\nLibrary: date-fns\n```", options: [opt("1", "Submit answers", { selected: true }), opt("2", "Cancel")] });
+  assert.deepEqual([m.title, m.context, m.options.length, m.free, m.checks], ["Review your answers", "Library: date-fns", 2, null, false]);
+  assert.equal(sendWhileAsking("permission", BASH), "deny");
+  assert.equal(sendWhileAsking("permission", { title: "x", options: [opt("1", "Yes")] }), "hold");
+  assert.equal(sendWhileAsking("plan", BASH), "feedback");
+  assert.equal(sendWhileAsking("question", { title: "q", options: [opt("1", "A"), opt("2", "Type something.")] }), "answer");
+  assert.equal(sendWhileAsking("question", { title: "q", options: [opt("1", "A")] }), "hold");
+  assert.equal(sendWhileAsking("review", BASH), "hold");
+  assert.equal(gatePlaceholder("deny"), "Tell Claude what to do instead");
+  assert.equal(gatePlaceholder("hold"), undefined);
+});
+
+// ── composer data ──
+
+const meta = (m: Record<string, unknown>): CvMeta => m as unknown as CvMeta;
+
+test("commands go into the library's shape in section order; phones get the odd ones last", () => {
+  const all = mergeCommands([{ name: "deploy", description: "Ship it", source: "project" } as never]);
+  const desk = commandOptions(all, false);
+  assert.equal(desk.find((c) => c.name === "deploy")?.source, "project");
+  assert.equal(desk.find((c) => c.name === "model")?.source, undefined);
+  assert.equal(desk.find((c) => c.name === "model")?.argumentHint, "[model]");
+  assert.ok(desk.findIndex((c) => c.group === "Conversation") < desk.findIndex((c) => c.group === "Your commands"));
+  const phone = commandOptions(all, true);
+  const hidden = all.filter((c) => c.phone === false).map((c) => c.name);
+  if (hidden.length) {
+    assert.equal(phone.find((c) => c.name === hidden[0])?.group, MORE_GROUP);
+    assert.equal(phone[phone.length - 1]!.group, MORE_GROUP);
+  }
+  assert.equal(argumentHint({ name: "x", description: "", group: "", kind: "args", source: "builtin", values: ["on", "off"] }), "[on|off]");
+});
+
+test("native commands map to the composer's own controls, the rest go to the CLI", () => {
+  const all = mergeCommands([]);
+  const control = (name: string) => kitControl(findCommand(all, name)!);
+  assert.deepEqual(["model", "effort", "fast", "context", "usage", "cost", "tasks", "rewind", "undo"].map(control), ["model", "effort", "fast", "context", "usage", "usage", "tasks", "rewind", "rewind"]);
+  assert.equal(control("compact"), null);
+  assert.equal(control("clear"), null);
+  assert.equal(findCommand(all, "nope"), undefined);
+});
+
+test("only the modes this session has shown are offered", () => {
+  assert.deepEqual(shownModes(undefined, "default").map((m) => m.id), ["default", "acceptEdits", "plan", "auto"]);
+  assert.ok(shownModes(new Set(["bypassPermissions"]), "default").some((m) => m.id === "bypassPermissions"));
+  assert.ok(shownModes(undefined, "dontAsk").some((m) => m.id === "dontAsk"));
+});
+
+test("the model list is ours; the running model carries its real name", () => {
+  assert.equal(modelValue("claude-opus-5-5"), "opus");
+  assert.equal(modelValue(null), "default");
+  const rows = modelRows(meta({ model: "claude-opus-5-5", fast: false }));
+  assert.equal(rows.find((r) => r.value === "opus")?.label, "Opus 5.5");
+  assert.equal(rows.find((r) => r.value === "sonnet")?.label, "Sonnet");
+  assert.ok(rows.every((r) => r.supportsFast));
+  assert.ok(modelRows(meta({ model: "claude-opus-5-5" })).every((r) => !r.supportsFast));
+});
+
+test("context and usage come from the statusline feed, or not at all", () => {
+  assert.equal(contextData(meta({})), undefined);
+  const c = contextData(meta({ context_tokens: 50_000, context_window: 200_000 }))!;
+  assert.deepEqual([c.used, c.window, c.categories.map((x) => x.tokens)], [50_000, 200_000, [50_000, 150_000]]);
+  assert.equal(usageData(meta({})), undefined);
+  assert.deepEqual(usageData(meta({ cost_usd: 3.27, duration_ms: 1000, lines_added: 4 })), { session: { cost: 3.27, wallDuration: 1000, linesAdded: 4 } });
+});
+
+test("background tasks become tray rows", () => {
+  const task = (t: Partial<CvTask>): CvTask => ({ id: "x", kind: "agent", description: "Survey", status: "running", background: true, has_transcript: true, ...t }) as CvTask;
+  const rows = activityRows([task({ id: "a", label: "Read main.rs", started: 5 }), task({ id: "b", kind: "bash", description: "pnpm dev", status: "completed", summary: "exit 0" }), task({ id: "c", kind: "monitor", status: "failed" })]);
+  assert.deepEqual(rows.map((r) => [r.id, r.kind, r.status]), [["a", "agent", "running"], ["b", "shell", "done"], ["c", "monitor", "failed"]]);
+  assert.equal(rows[0]!.detail, "Read main.rs");
+  assert.equal(rows[0]!.startedAt, 5);
+});
+
+test("rewind points list every prompt with the files changed from there on", () => {
+  const e1 = call("Edit", { file_path: "/work/app/a.ts", old_string: "x", new_string: "y\nz" });
+  const e2 = call("Write", { file_path: "/work/app/b.ts", content: "one\ntwo" });
+  const ms = [user("first"), e1, result(idOf(e1)), say("ok"), user("second"), e2, result(idOf(e2)), say("ok"), user("third"), say("nothing changed")];
+  const rows = checkpointRows(toEntries(ms), rel);
+  assert.deepEqual(rows.map((r) => r.prompt), ["first", "second", "third"]);
+  assert.deepEqual(rows[0]!.files?.map((f) => f.path), ["a.ts", "b.ts"]);
+  assert.deepEqual(rows[1]!.files?.map((f) => f.path), ["b.ts"]);
+  assert.equal(rows[2]!.files, undefined);
+  assert.deepEqual(rows.map((r) => !!r.current), [false, false, true]);
+  assert.deepEqual(recentPrompts(toEntries(ms)).map((p) => p.text), ["third", "second", "first"]);
+});
+
+test("the library's rewind actions map onto the CLI's restore menu", () => {
+  assert.deepEqual(["restore-both", "restore-conversation", "restore-code", "summarize-from", "summarize-up-to"].map(rewindWhat), ["both", "conversation", "code", "summarize", "summarize-up-to"]);
+  const menu = [opt("1", "Restore code and conversation"), opt("2", "Restore conversation"), opt("3", "Restore code"), opt("4", "Summarize from here"), opt("5", "Summarize up to here"), opt("6", "Never mind")];
+  assert.deepEqual((["both", "conversation", "code", "summarize", "summarize-up-to"] as const).map((w) => rewindOption(menu, w)), ["1", "2", "3", "4", "5"]);
+});

@@ -1,29 +1,26 @@
 /**
- * A subagent's own transcript, pushed over the conversation (A3 §2.7, D65): a breadcrumb header
- * ("‹ Conversation · Explore: Find the build script"), the same transcript as the main chat
- * (read-only, from `cv_attach` with `agent`, live while it runs) and the shared status line
- * (status, last step, time, tokens). Back (gesture, Escape, Android back, the button) pops one
- * level; nested subagents push further.
+ * A subagent's own transcript, laid over the conversation: a bar ("‹ Conversation / Explore
+ * Find the build script"), the same transcript as the main chat (read-only, from `cv_attach`
+ * with `agent`, live while it runs) and one status line (state, last step, time, tokens).
+ * Back (Escape, Android back, the button) pops one level; nested subagents push further.
  *
  * Opened before the daemon linked the agent's id (a foreground agent that just started), it
  * waits for the id on the task list and attaches then.
  */
 import type { CvTask } from "@neuralagent/protocol";
-import { cn, useLayer } from "@neuralagent/ui";
-import { ChevronLeft } from "lucide-react";
+import { useLayer } from "@neuralagent/ui";
+import { Button, ChevronLeftIcon } from "fluid-goo";
 import { useContext, useEffect, useMemo, useState } from "react";
-import { TasksContext, type AgentRef } from "./AgentCard";
+import { AgentStatus } from "../status/AgentStatus";
+import { useIslandOverride } from "../workspace/islandOverride";
 import { ChatScroll } from "./ChatScroll";
 import { lastTurn, openTools } from "./entries";
 import { ImageAgentContext } from "./Images";
+import { TasksContext, type AgentRef } from "./Subagents";
 import { useEntries } from "./Transcript";
 import { useConversation } from "./useConversation";
 import { useNow } from "./useWork";
-import { agentIdOf, detailOf, isLive, isToolId, statusOf, typeOf } from "./work";
-import { WorkStatusLine } from "./WorkRow";
-import { useIslandOverride } from "../workspace/islandOverride";
-
-export type { AgentRef };
+import { agentIdOf, detailOf, isLive, isToolId, STATUS_WORD, statusOf, typeOf } from "./work";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -32,14 +29,15 @@ export function taskOfRef(tasks: CvTask[], a: AgentRef): CvTask | undefined {
   return tasks.find((t) => t.id === a.id) ?? (a.toolUseId ? tasks.find((t) => t.tool_use_id === a.toolUseId) : undefined);
 }
 
-export function SubagentView({ sid, startedAt, trail, phone, onBack, onCopied }: {
+export function SubagentView({ sid, startedAt, trail, phone, fixed, onBack }: {
   sid: string;
   startedAt: number;
   /** Opened subagents, outermost first; the last one is shown. */
   trail: AgentRef[];
   phone: boolean;
+  /** The shell scrolls the page: the layer covers the screen instead of the view. */
+  fixed?: boolean;
   onBack: () => void;
-  onCopied: (what: string) => void;
 }) {
   const top = trail[trail.length - 1]!;
   useLayer(true, onBack);
@@ -63,52 +61,42 @@ export function SubagentView({ sid, startedAt, trail, phone, onBack, onCopied }:
   const back = trail.length > 1 ? trail[trail.length - 2]!.title : "Conversation";
   const type = task ? typeOf(task) : "Agent";
   const detail = task ? detailOf(task, now) || (!live ? task.summary : "") || "" : "";
-  // Phones: the Island shows "‹  Title / Conversation › Explore" and its back pops this layer,
-  // so there is one back on screen (Android back pops it too: useLayer above).
+  // The old phone frame: its Island shows "‹ Title / Conversation › Explore" and its back pops
+  // this layer, so there is one back on screen.
   const inIsland = useIslandOverride(phone ? { title: top.title, subtitle: [back, type].filter(Boolean).join(" › "), backLabel: back, onBack } : null);
+  const note = !agentId && live ? "Starting" : !conv.ready && !late ? "Loading" : live ? "Starting" : "The steps of this subagent are not available.";
 
   return (
-    // On phones the Island floats over the top of the chat: the header starts below it.
-    <div className="absolute inset-0 z-30 flex flex-col bg-cv-bg font-cv-sans text-cv-text animate-cv-rise" style={inIsland ? undefined : { paddingTop: "var(--island-space, 0px)" }} role="dialog" aria-label={`Subagent: ${top.title}`}>
+    <div className={fixed ? (inIsland ? "cc-layer cc-layer--fixed cc-layer--under-bar" : "cc-layer cc-layer--fixed") : inIsland ? "cc-layer" : "cc-layer cc-layer--island"} role="dialog" aria-label={`Subagent: ${top.title}`}>
       {!inIsland && (
-        <div className="flex h-12 shrink-0 items-center gap-1 border-b border-cv-line-soft pr-4 pl-1.5">
-          <button type="button" onClick={onBack} className="flex h-10 max-w-2/5 shrink-0 items-center gap-0.5 rounded-cv-sm pr-2 text-cv-ui text-cv-text-2 active:bg-cv-press hover:text-cv-text">
-            <ChevronLeft size={20} strokeWidth={1.8} className="shrink-0" />
-            <span className="truncate">{back}</span>
-          </button>
-          <span className="text-cv-muted" aria-hidden>
-            /
-          </span>
-          <div className="ml-1.5 flex min-w-0 flex-1 items-baseline gap-1.5">
-            <span className="shrink-0 text-cv-meta text-cv-muted">{type}</span>
-            <span className="min-w-0 truncate text-cv-ui text-cv-text">{top.title}</span>
+        <div className="cc-layer__bar">
+          <Button variant="plain" size="sm" leadingIcon={<ChevronLeftIcon size={16} weight="semibold" />} onClick={onBack}>
+            {back}
+          </Button>
+          <div className="cc-layer__title">
+            <span className="cc-layer__kind">{type}</span>
+            <span>{top.title}</span>
           </div>
         </div>
       )}
-      <ImageAgentContext.Provider value={agentId ?? top.id}>
-        <ChatScroll
-          entries={entries}
-          resetKey={`${sid}|${agentId ?? top.id}`}
-          more={conv.more}
-          loadingOlder={loadingOlder}
-          loadOlder={loadOlder}
-          running={running}
-          working={live}
-          waiting={false}
-          phone={phone}
-          island={inIsland}
-          onCopied={onCopied}
-          top={
-            !conv.messages.length ? (
-              <p className="m-auto py-16 text-center text-cv-ui text-cv-muted">
-                {!agentId && live ? "Starting…" : !conv.ready && !late ? "Loading…" : live ? "Starting…" : "The steps of this subagent are not available."}
-              </p>
-            ) : null
-          }
-        />
-      </ImageAgentContext.Provider>
-      <div className={cn("flex min-h-11 shrink-0 items-center gap-2 border-t border-cv-line-soft px-4", phone && "pb-(--safe-bottom)")} role="status" aria-live="polite">
-        <WorkStatusLine status={status} detail={detail} className="min-w-0 flex-1" />
+      <div className="cc-layer__body">
+        <ImageAgentContext.Provider value={agentId ?? top.id}>
+          <ChatScroll
+            entries={entries}
+            resetKey={`${sid}|${agentId ?? top.id}`}
+            more={conv.more}
+            loadingOlder={loadingOlder}
+            loadOlder={loadOlder}
+            running={running}
+            working={live}
+            waiting={false}
+            hover={!phone}
+            empty={<p className="cc-note">{note}</p>}
+          />
+        </ImageAgentContext.Provider>
+      </div>
+      <div className="cc-layer__foot" role="status" aria-live="polite">
+        <AgentStatus status={live ? "working" : status === "failed" ? "error" : "idle"} label={[STATUS_WORD[status], detail].filter(Boolean).join(" · ")} size="sm" />
       </div>
     </div>
   );

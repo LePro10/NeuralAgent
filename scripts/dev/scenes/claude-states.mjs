@@ -18,6 +18,14 @@
 //   node scripts/dev/env.mjs down --home /tmp/na-rd-fix
 // Shots: research-local/shots/claude-states-<device>-<scheme>-<state>.png (--out to change).
 //
+// `play` also plays the interactions and takes a frame of each (files `…-play-*.png`): type and
+// send, the mode / model / context pickers, the `/` menu with a search, an `@` mention, the plus
+// tray (done); scroll up while the text streams and come back (stream, desktop); Allow, then a
+// typed reason that denies (permission); pick an option and submit (question); keep planning
+// with typed feedback (plan). The stand-in shell cannot react to keys, so a frame shows what the
+// app does, not what the CLI answers.
+//   ... claude-states done stream permission question plan play --devices small,desk --schemes dark
+//
 // Keep one state on screen for a manual look: `hold=60` waits 60 s in the LAST state named while
 // the data keeps moving (stream keeps appending text, subagents keep stepping, the spinner counts).
 // The scene prints the dev URL (token left out: take it from <home>/dev-env.json / daemon info),
@@ -48,21 +56,25 @@ async function openChatView({ p, tap, sleep, phone, workspaceId }) {
       const cur = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":0}');
       cur.state = { ...cur.state, workspace: id, claudeView: true };
       localStorage.setItem(key, JSON.stringify(cur));
+      // The one-time usage-statistics toast would sit over the composer in every shot.
+      localStorage.setItem("na-usage-notice", "1");
     },
     [workspaceId],
   );
   await p.reload();
   await sleep(3000);
   if (phone) {
-    await tap(p.locator("main button").filter({ hasText: "Rewrite the README intro" }).first()).catch(() => {});
+    // The agent's row in the phone's inbox (Fluid Goo's SessionList, components/phone/AgentList.tsx).
+    const row = p.locator(".fg-session-list__row").filter({ hasText: "Rewrite the README intro" }).first();
+    await tap((await row.count()) ? row : p.getByText("Rewrite the README intro").first()).catch(() => {});
     await sleep(2000);
   }
   const chat = p.getByRole("tab", { name: "Chat" }).first();
   if (await chat.count()) await chat.click().catch(() => {});
   await sleep(2500);
 }
-// Scroll the transcript to its end (UI-dependent selector, `.cv-scroll` today).
-const scrollEnd = (p) => p.locator(".cv-scroll").first().evaluate((el) => el.scrollTo(0, el.scrollHeight)).catch(() => {});
+// Scroll the transcript to its end (UI-dependent selector, `.cc-scroll` today).
+const scrollEnd = (p) => p.locator(".cc-scroll").first().evaluate((el) => el.scrollTo(0, el.scrollHeight)).catch(() => {});
 // ───────────── end of UI-dependent part ─────────────
 
 const SCRATCH = join(tmpdir(), "na-states");
@@ -222,6 +234,78 @@ export default async function scene(ctx) {
   const log = (...a) => console.log("claude-states:", ...a);
   let seq = 0;
 
+  // ---- UI-DEPENDENT: the interactions of `play` (selectors follow the chat's markup) ----
+  const play = args.includes("play");
+  const { tap } = ctx;
+  const field = () => p.locator('textarea[aria-label="Message Claude"]').first();
+  const button = (name) => p.getByRole("button", { name }).first();
+  const frame = async (name, wait = 700) => {
+    await sleep(wait);
+    await shot(`play-${name}`);
+  };
+  const typeIn = async (text) => {
+    await field().click();
+    await p.keyboard.type(text, { delay: 20 });
+  };
+  const clearField = async () => {
+    await field().fill("").catch(() => {});
+    await sleep(200);
+  };
+  // What a played answer typed into the stand-in shell must not glue onto the next command.
+  const cleanShell = async () => {
+    await req("term_write", { sid, data: "\x03" });
+    await sleep(400);
+  };
+  // Desktop: a second pane next to the chat. The new pane takes the focus, so the chat is the
+  // unfocused one (no composer, one quiet line, or the ask when one is open); then the window
+  // shrinks until the chat's pane is about 320 px wide, and a click gives it the keyboard back.
+  // Extra panes close again (empty launchers close without a question; never confirm one).
+  const closeExtra = async () => {
+    for (let i = 0; i < 4 && (await p.getByRole("button", { name: /^Split right/ }).count()) > 1; i++) {
+      await p.getByRole("button", { name: /^Close \(/ }).last().click({ force: true }).catch((e) => log("close pane:", e.message.split("\n")[0]));
+      await sleep(700);
+      if (await button("Stop and close").count()) await tap(button("Cancel"));
+    }
+  };
+  const twoPanes = async (name) => {
+    if (phone) return;
+    const full = p.viewportSize();
+    const width = () => p.locator(".cc-view").first().evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    const inChat = () => p.evaluate(() => !!document.activeElement?.closest(".cc-view, .fg-agent-composer"));
+    const focusChat = async () => {
+      const bb = await p.locator(".cc-view").first().boundingBox();
+      await p.mouse.click(bb.x + 40, bb.y + 60);
+      await sleep(600);
+    };
+    await closeExtra();
+    await tap(button(/^Split right/));
+    await sleep(900);
+    log(`${name}: unfocused pane ${await width()} px, composer ${await field().count()}, quiet line ${await p.locator(".cc-quiet").count()}, keyboard in the chat ${await inChat()}`);
+    await frame(`${name}-unfocused`);
+    // Split the chat's own pane once more: about 290 px; then widen the window to 320.
+    await focusChat();
+    await tap(button(/^Split right/));
+    await sleep(900);
+    await p.setViewportSize({ width: full.width + 4 * (320 - (await width())), height: full.height });
+    await sleep(800);
+    log(`${name}: narrow pane ${await width()} px, composer ${await field().count()}, quiet line ${await p.locator(".cc-quiet").count()}`);
+    await frame(`${name}-unfocused-narrow`);
+    await focusChat();
+    log(`${name}: focused, composer ${await field().count()}, quiet line ${await p.locator(".cc-quiet").count()}`);
+    await frame(`${name}-focused-narrow`);
+    await tap(button(/^Permission mode/)).catch(() => {});
+    await frame(`${name}-narrow-mode`);
+    await p.keyboard.press("Escape");
+    await p.setViewportSize(full);
+    await sleep(500);
+    await closeExtra();
+    await sleep(400);
+  };
+  const closeLayer = async () => {
+    await p.keyboard.press("Escape");
+    await sleep(500);
+  };
+
   // ---- feeding the daemon through the stand-in session's shell ----
   const type = (cmd) => req("term_write", { sid, data: cmd + "\r" });
   const hook = async (event, payload = {}) => {
@@ -270,6 +354,32 @@ export default async function scene(ctx) {
       await screen(SCREENS.idle());
       await view();
       await shot("done");
+      if (!play) return;
+      if (!phone) await closeExtra();
+      await typeIn("Hello there");
+      await frame("typed");
+      await p.keyboard.press("Enter");
+      await frame("sent", 900);
+      await cleanShell();
+      await tap(button(/^Permission mode/));
+      await frame("mode");
+      await closeLayer();
+      await tap(button(/^Model:/));
+      await frame("model");
+      await closeLayer();
+      await tap(button(/^Context:/));
+      await frame("context");
+      await closeLayer();
+      await typeIn("/mo");
+      await frame("slash-search");
+      await clearField();
+      await typeIn("look at @re");
+      await frame("mention", 1200);
+      await clearField();
+      await tap(button("Attach files"));
+      await frame("tray");
+      await closeLayer();
+      await twoPanes("panes");
     },
     async stream() {
       const b = builder();
@@ -299,6 +409,27 @@ export default async function scene(ctx) {
         await sleep(400);
         await shot(`stream-${n}`);
       }
+      if (play && !phone) {
+        // Enough text that the chat scrolls at all on a tall window.
+        for (let i = 0; i < 14; i++) append(file, { type: "assistant", uuid: `sf${i}`, timestamp: new Date().toISOString(), message: { id: mid, role: "assistant", model: "claude-opus-5-5", content: [{ type: "text", text: `Worker ${i + 1} of the shard starts with the clock that the file before it left behind, so its first timer never fires and the test waits until the runner gives up.` }] } });
+        await sleep(1200);
+        await scrollEnd(p);
+        await sleep(500);
+        const box = await p.locator(".cc-scroll").first().boundingBox();
+        if (box) {
+          await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          await p.mouse.wheel(0, -260);
+          await sleep(500);
+          const before = await p.locator(".cc-scroll").first().evaluate((el) => el.scrollTop);
+          grow(); grow();
+          await sleep(1200);
+          const after = await p.locator(".cc-scroll").first().evaluate((el) => el.scrollTop);
+          log(`scrolled up while streaming: scrollTop ${before} -> ${after} (the reader's place must not move)`);
+          await frame("scrolled-up", 200);
+          await tap(button(/scroll to the latest/i)).catch((e) => log("no jump button:", e.message.split("\n")[0]));
+          await frame("back-at-end", 900);
+        }
+      }
       // A Bash tool_use without a result: a running step.
       append(file, { type: "assistant", uuid: "sa-bash", timestamp: new Date().toISOString(), message: { id: mid, role: "assistant", model: "claude-opus-5-5", content: [{ type: "tool_use", id: "sb1", name: "Bash", input: { command: "pnpm exec vitest run --pool=forks payment.test.ts", description: "Run the payment tests in their own pool" } }] } });
       await screen(SCREENS.working(++secs, "acceptEdits", ["● Bash(pnpm exec vitest run --pool=forks payment.test.ts)", "  ⎿  Running…"]));
@@ -318,6 +449,11 @@ export default async function scene(ctx) {
       await screen(SCREENS.bash);
       await view();
       await shot("permission-bash");
+      if (play) {
+        await tap(button("Allow"));
+        await frame("allowed");
+        await cleanShell();
+      }
       // The user allows it: the tool ran, then the Edit asks.
       await hook("PostToolUse", { tool_name: "Bash", tool_use_id: "tp1" });
       append(file, b.res("tp1", "✓ pays with a card (21 ms)\n✗ pays twice (130 ms)\n\n1 failed, 1 passed"));
@@ -327,6 +463,14 @@ export default async function scene(ctx) {
       await screen(SCREENS.edit);
       await view();
       await shot("permission-edit");
+      if (play) await twoPanes("ask-panes");
+      if (play) {
+        await typeIn("Use the shared store from the fixture instead");
+        await frame("deny-reason-typed");
+        await p.keyboard.press("Enter");
+        await frame("denied-with-reason", 1200);
+        await cleanShell();
+      }
     },
     async question() {
       const b = builder();
@@ -340,6 +484,13 @@ export default async function scene(ctx) {
       await screen(SCREENS.question);
       await view();
       await shot("question");
+      if (play) {
+        await tap(p.getByText("Luxon", { exact: true }).first());
+        await frame("question-picked");
+        await tap(button("Submit"));
+        await frame("question-sent", 900);
+        await cleanShell();
+      }
     },
     async plan() {
       const b = builder();
@@ -349,6 +500,12 @@ export default async function scene(ctx) {
       await screen(SCREENS.plan);
       await view();
       await shot("plan");
+      if (play) {
+        await typeIn("Keep the old hook for two releases");
+        await p.keyboard.press("Enter");
+        await frame("plan-feedback-sent", 1200);
+        await cleanShell();
+      }
     },
     async error() {
       const b = builder();

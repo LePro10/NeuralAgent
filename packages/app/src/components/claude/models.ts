@@ -1,5 +1,4 @@
 /** Claude Code's model aliases (what `/model <alias>` takes), effort levels and permission modes, with Claude's own wording. */
-import { Ban, Code2, Hand, ScrollText, TriangleAlert, Zap, type LucideIcon } from "lucide-react";
 
 export const MODELS: { alias: string; name: string; hint: string }[] = [
   { alias: "default", name: "Default", hint: "Recommended model for your plan" },
@@ -50,18 +49,17 @@ export interface Mode {
   /** Short form for the composer. */
   short: string;
   hint: string;
-  Icon: LucideIcon;
   warning?: boolean;
 }
 
 /** Permission modes in Claude's order and words. */
 export const MODES: Mode[] = [
-  { id: "default", label: "Manual", short: "Manual", hint: "Always ask before making changes", Icon: Hand },
-  { id: "acceptEdits", label: "Accept edits", short: "Accept", hint: "Automatically accept all file edits", Icon: Code2 },
-  { id: "plan", label: "Plan", short: "Plan", hint: "Create a plan before making changes", Icon: ScrollText },
-  { id: "auto", label: "Auto", short: "Auto", hint: "Claude handles permission decisions", Icon: Zap },
-  { id: "bypassPermissions", label: "Bypass permissions", short: "Bypass", hint: "Accepts all permissions", Icon: TriangleAlert, warning: true },
-  { id: "dontAsk", label: "Don't ask", short: "Don't ask", hint: "Deny actions that aren't pre-approved, without prompting", Icon: Ban },
+  { id: "default", label: "Manual", short: "Manual", hint: "Always ask before making changes" },
+  { id: "acceptEdits", label: "Accept edits", short: "Accept", hint: "Automatically accept all file edits" },
+  { id: "plan", label: "Plan", short: "Plan", hint: "Create a plan before making changes" },
+  { id: "auto", label: "Auto", short: "Auto", hint: "Claude handles permission decisions" },
+  { id: "bypassPermissions", label: "Bypass permissions", short: "Bypass", hint: "Accepts all permissions", warning: true },
+  { id: "dontAsk", label: "Don't ask", short: "Don't ask", hint: "Deny actions that aren't pre-approved, without prompting" },
 ];
 
 export const modeOf = (id?: string | null): Mode => MODES.find((m) => m.id === (id || "default")) ?? MODES[0]!;

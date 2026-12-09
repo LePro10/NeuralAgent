@@ -7,14 +7,18 @@
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/700.css";
-/* Claude view: reading serif (Source Serif 4, SIL OFL 1.1, self-hosted) and its tokens. */
-@import "@fontsource-variable/source-serif-4/opsz.css";
-@import "@fontsource-variable/source-serif-4/opsz-italic.css";
+/* What is left of the old Claude look: a few colours for the bare pane and the old phone Island. */
 @import "@neuralagent/ui/styles/claude.css";
 /* Launch screen (lib/launch.ts). */
 @import "./launch.css";
 /* Files explorer: code viewer, markdown colours (components/files). */
 @import "../components/files/code.css";
+/* The desktop window: toolbar row, sidebar head and foot, page frame (components/desktop). */
+@import "../components/desktop/desktop.css";
+/* The phone: safe areas, page room, the agent screen's island and dock (components/phone). */
+@import "../components/phone/phone.css";
+/* The Claude chat: layout around the Fluid Goo Claude Code kit (components/claude). */
+@import "../components/claude/claude.css";
 
 @source "../";
 @source "../../../ui/ui";

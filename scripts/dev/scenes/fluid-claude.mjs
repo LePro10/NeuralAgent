@@ -96,13 +96,13 @@ export default async ({ p, shot, sleep, tap, phone, home, req, args }) => {
     await p.reload();
     await sleep(3000);
     if (phone) {
-      await tap(p.locator("main button").filter({ hasText: "Rewrite the README intro" }).first()).catch(() => {});
+      await tap(p.locator(".fg-session-list__row").filter({ hasText: "Rewrite the README intro" }).first()).catch(() => {});
       await sleep(2000);
     }
     const chat = p.getByRole("tab", { name: "Chat" }).first();
     if (await chat.count()) await chat.click().catch(() => {});
     await sleep(2500);
-    const scroller = p.locator(".cv-scroll").first();
+    const scroller = p.locator(".cc-scroll").first();
     await scroller.evaluate((el) => el.scrollTo(0, 0)).catch(() => {});
     await sleep(1000);
     await shot("01-top");

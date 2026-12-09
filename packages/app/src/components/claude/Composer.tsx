@@ -1,346 +1,160 @@
 /**
- * The input at the bottom, shaped like Claude's. Resting: one 48px pill (attach "+", the text,
- * mic ↔ send, stop while Claude works). Focused or holding text, a second row grows in:
- * permission mode, model · effort, "/" (command palette), "@" (files) and the
- * context ring (background work sits in the strip above it, `WorkStrip`). It grows to about 40%
- * of the visible height, then scrolls inside.
- * Choices pour out of it on phones (`Picker`) and open as popovers above it on desktop.
- * `!cmd` runs a shell command (the CLI's bash mode), `# note` asks Claude to save a memory.
+ * The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the
+ * field, the mode and model pills, the context gauge, the `/` commands and `@` files, the
+ * attachments, the queue, the activity tray, rewind and usage; the Gate (what Claude asks right
+ * now) grows out of the same glass.
+ *
+ * Everything that must outlive it (draft, uploads, queue) lives in `useChatSession`; this
+ * component may unmount when its pane loses focus.
  */
-import type { CvCommand, CvMessage, CvMeta } from "@neuralagent/protocol";
-import { cn, FLUID, prefersReducedMotion } from "@neuralagent/ui";
-import { ArrowUp, AtSign, BookmarkPlus, Camera, ChevronDown, ChevronRight, ClipboardPaste, FileText, Images, Loader, Mic, Paperclip, Plus, RotateCw, Slash, SquareTerminal, Terminal, X, Zap } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
+import { ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
+import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, SessionBanner, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useClient, usePlatform } from "../../lib/store";
-import { takeInsert } from "../files/send";
-import { act, cycleMode, memoryPrompt, resolveInput, runKeys, sendPrompt, serverActions, shellSteps, type Armed, typedMode } from "./actions";
-import { CommandPalette } from "./CommandPalette";
-import { type Command, mergeCommands, opensDialog, saveRecent, searchCommands } from "./commands";
-import { ContextRing, ContextSheet } from "./ContextSheet";
-import { filesOf, isImage, pastedImages, pathToken, readClipboardFiles, uploadFile } from "./files";
-import { contextOf, fastOf, queuedOf } from "./metaInfo";
-import { DEFAULT_EFFORT, EFFORT_NOTE, EFFORTS, effortName, MODELS, MODES, modeOf, modelAlias, modelName } from "./models";
-import { PickNote, PickRow, PickSection, Picker } from "./Picker";
-import { addQueued, expire, type Queued, reconcile, SEND_NOW, shownQueue, TAKE_BACK } from "./queue";
-import { QueueChips } from "./QueueChips";
-import { RewindSheet } from "./RewindSheet";
+import { act, armRewind, cycleMode, interrupt, memoryPrompt, rewindDistance, rewindSteps, runKeys, sendPrompt, serverActions, shellSteps } from "./actions";
+import { commandLine, mergeCommands, opensDialog, saveRecent, type Command } from "./commands";
+import { activityRows, checkpointRows, commandOptions, contextData, effortRows, findCommand, kitControl, modelRows, modelValue, rewindWhat, shownModes, usageData } from "./composerData";
+import { useNarrow, useRel } from "./cwd";
+import type { Entry } from "./entries";
+import { filesOf, pastedImages, readClipboardFiles } from "./files";
+import type { Gate } from "./Gate";
+import { fastOf } from "./metaInfo";
+import { DEFAULT_EFFORT, MODES, modeOf } from "./models";
+import type { Step } from "./promptState";
+import { SEND_NOW, TAKE_BACK } from "./queue";
+import { errorTitle, lastError } from "./transcriptData";
+import { flash, type ChatSession } from "./useChatSession";
 import { useDictation } from "./useDictation";
+import { useEndedAt, useStripItems } from "./useWork";
+import { canStop, kindOf } from "./work";
 
-interface Chip {
-  id: number;
-  name: string;
-  url: string;
-  /** Kept for a retry. */
-  file: File;
-  state: "queued" | "uploading" | "done" | "error";
-  path?: string;
-  error?: string;
+/** A value the CLI confirms a moment later (model, effort, fast): show the choice until then. */
+function usePending<T>(actual: T, ms = 6000): [T, (next: T) => void] {
+  const [pending, setPending] = useState<{ v: T } | null>(null);
+  useEffect(() => setPending(null), [actual]);
+  useEffect(() => {
+    if (!pending) return;
+    const t = setTimeout(() => setPending(null), ms);
+    return () => clearTimeout(t);
+  }, [pending, ms]);
+  return [pending ? pending.v : actual, (v) => setPending({ v })];
 }
 
-type Popup = "model" | "effort" | "mode" | "plus" | null;
-
-const drafts = new Map<string, string>();
-const draftModes = new Map<string, Armed>();
-/** Messages sent while Claude worked, per session (the client's guess until the daemon reports the queue). */
-const queues = new Map<string, Queued[]>();
-/** Modes this session has shown (bypass / don't ask only exist when Claude was started with them). */
-const seenModes = new Map<string, Set<string>>();
-let chipId = 1;
+const KIT_MODES = new Map(claudeCodeModes.map((m) => [m.value, m]));
 
 export interface ComposerProps {
-  sid: string;
+  session: Session;
   meta: CvMeta;
+  chat: ChatSession;
+  entries: Entry[];
+  tasks: CvTask[];
   busy: boolean;
   phone: boolean;
+  /** This view has the keyboard: the composer's light runs and the field takes focus. */
+  focused: boolean;
   /** Nothing said yet: the greeting placeholder. */
-  empty?: boolean;
-  disabled?: boolean;
-  /** Hidden while a prompt card takes its place (it stays mounted so drafts and uploads survive). */
-  hidden?: boolean;
-  /** The conversation: queued chips clear once their message arrives. */
-  messages?: CvMessage[];
-  /** A command that needs the terminal UI was sent. */
+  empty: boolean;
+  /** What Claude asks right now. */
+  gate: Gate;
+  /** A command that needs the terminal UI was sent, or the owner asked for the terminal. */
   onTerminal: (why: string) => void;
   onSubmitted: () => void;
-  /** Opens the Tasks sheet (subagents, background shells); without it `/tasks` opens the terminal. */
-  onTasks?: () => void;
+  /** Opens a subagent's transcript. */
+  onAgent: (task: CvTask) => void;
+  /** Opens a shell's or a monitor's output. */
+  onOutput: (task: CvTask) => void;
+  /** The tray's panel, opened from elsewhere (a badge in the app). */
+  activityOpen: boolean;
+  onActivityOpenChange: (open: boolean) => void;
 }
 
-export function Composer({ sid, meta, busy, phone, empty, disabled, hidden, messages, onTerminal, onSubmitted, onTasks }: ComposerProps) {
+export function Composer({ session, meta, chat, entries, tasks, busy, phone, focused, empty, gate, onTerminal, onSubmitted, onAgent, onOutput, activityOpen, onActivityOpenChange }: ComposerProps) {
+  const sid = session.id;
   const client = useClient();
   const platform = usePlatform();
-  const [text, setText] = useState(() => drafts.get(sid) ?? "");
-  const [armed, setArmed] = useState<Armed>(() => draftModes.get(sid) ?? null);
-  const [caret, setCaret] = useState(0);
-  const [chips, setChips] = useState<Chip[]>([]);
-  const [daemonCommands, setDaemonCommands] = useState<CvCommand[]>([]);
-  const [files, setFiles] = useState<string[]>([]);
-  const [menu, setMenu] = useState(0);
-  const [menuOff, setMenuOff] = useState(false);
-  const [popup, setPopup] = useState<Popup>(null);
-  const [palette, setPalette] = useState(false);
-  const [contextOpen, setContextOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [switching, setSwitching] = useState<string | null>(null);
-  const [focused, setFocused] = useState(false);
-  const [queue, setQueue] = useState<Queued[]>(() => queues.get(sid) ?? []);
-  const [cap, setCap] = useState(168);
-  const area = useRef<HTMLTextAreaElement>(null);
-  const capsule = useRef<HTMLDivElement>(null);
-  const sendIcon = useRef<HTMLSpanElement>(null);
+  const rel = useRel();
+  const narrow = useNarrow();
+  const live = serverActions(meta);
+  const asking = gate.node !== undefined;
+  const field = useRef<HTMLTextAreaElement>(null);
   const photos = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const anyFile = useRef<HTMLInputElement>(null);
-  const lastFetch = useRef(0);
-  const pressing = useRef(false);
-  const idleSince = useRef(0);
-  /** Uploads go one after another: seven photos at once only made all seven slow (and time out together). */
-  const uploads = useRef<Promise<void>>(Promise.resolve());
-  const shown = useRef(chips);
-  shown.current = chips;
   const modeNow = useRef(meta.mode);
   modeNow.current = meta.mode;
 
-  useEffect(() => {
-    drafts.set(sid, text);
-    draftModes.set(sid, armed);
-  }, [sid, text, armed]);
-
-  useEffect(() => {
-    queues.set(sid, queue);
-  }, [sid, queue]);
-
-  useEffect(() => {
-    if (!meta.mode) return;
-    const s = seenModes.get(sid) ?? new Set<string>();
-    s.add(meta.mode);
-    seenModes.set(sid, s);
-  }, [sid, meta.mode]);
-
-  // ── queue: drop chips that arrived in the transcript, or once the turn has been over a while ──
-  const sent = useMemo(() => recentPrompts(messages), [messages]);
-  useEffect(() => {
-    if (sent.length) setQueue((q) => reconcile(q, sent));
-  }, [sent]);
-  useEffect(() => {
-    if (busy) {
-      idleSince.current = 0;
-      return;
-    }
-    idleSince.current = Date.now();
-    const t = setTimeout(() => setQueue((q) => expire(q, false, idleSince.current, Date.now())), 6500);
-    return () => clearTimeout(t);
-  }, [busy]);
-  const queued = shownQueue(queue, queuedOf(meta));
-
-  // ── height: up to ~40% of what is visible (phone), then the text scrolls ──
-  useEffect(() => {
-    if (!phone) return setCap(280);
-    const vv = window.visualViewport;
-    const fit = () => setCap(Math.max(72, Math.round((vv?.height ?? window.innerHeight) * 0.4) - 64));
-    fit();
-    vv?.addEventListener("resize", fit);
-    return () => vv?.removeEventListener("resize", fit);
-  }, [phone]);
-  useLayoutEffect(() => {
-    const el = area.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, cap)}px`;
-  }, [text, cap, hidden]);
-
-  const flash = useCallback((m: string) => {
-    setNotice(m);
-    setTimeout(() => setNotice((cur) => (cur === m ? null : cur)), 4000);
-  }, []);
-  const close = useCallback(() => setPopup(null), []);
-  const toggle = (p: Exclude<Popup, null>) => setPopup((cur) => (cur === p ? null : p));
-  const prompt = (t: string) => sendPrompt(client, sid, t).catch((e: Error) => flash(e.message));
-  const live = serverActions(meta);
+  const prompt = useCallback((t: string) => sendPrompt(client, sid, t).catch((e: Error) => flash(e.message)), [client, sid]);
   const stop = () => void act(client, sid, live, { k: "interrupt" }, [{ write: "\x1b" }]).catch((e: Error) => flash(e.message));
+  // The field is cleared after a send: a line that could not go out comes back.
+  const keep = (text: string) => queueMicrotask(() => chat.setText(text));
 
-  // ── commands (the palette and the `/` list) ──
-  const loadCommands = useCallback(
-    (force = false) => {
-      // Commands change (new files in ~/.claude/commands, skills): look again when a list opens.
-      if (!force && Date.now() - lastFetch.current < 15_000) return;
-      lastFetch.current = Date.now();
-      client.req<CvCommand[]>({ m: "cv_commands", p: { sid } }).then(setDaemonCommands).catch(() => {});
-    },
-    [client, sid],
-  );
+  // ── commands: the daemon's list (built-ins, custom commands, skills) over our catalogue ──
+  const [daemonCommands, setDaemonCommands] = useState<CvCommand[]>([]);
+  const lastFetch = useRef(0);
+  const slash = chat.text.startsWith("/");
+  useEffect(() => {
+    // Commands change (new files in ~/.claude/commands, skills): look again when the list opens.
+    if (lastFetch.current && (!slash || Date.now() - lastFetch.current < 15_000)) return;
+    lastFetch.current = Date.now();
+    client.req<CvCommand[]>({ m: "cv_commands", p: { sid } }).then(setDaemonCommands).catch(() => {});
+  }, [client, sid, slash]);
   const commands = useMemo(() => mergeCommands(daemonCommands), [daemonCommands]);
+  const commandList = useMemo(() => commandOptions(commands, phone), [commands, phone]);
+  const [confirm, setConfirm] = useState<{ c: Command; line: string } | null>(null);
 
-  // ── `/` and `@` lists ──
-  const slash = /^\/([^\s]*)$/.exec(text.slice(0, caret));
-  const at = !slash ? /(^|\s)@([^\s]*)$/.exec(text.slice(0, caret)) : null;
-  const slashQ = slash ? slash[1]! : null;
-  const atQ = at ? at[2]! : null;
-
-  useEffect(() => {
-    if (slashQ !== null) loadCommands();
-  }, [slashQ === null, loadCommands]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (atQ === null) return;
-    const t = setTimeout(() => client.req<string[]>({ m: "cv_files", p: { sid, query: atQ } }).then(setFiles).catch(() => setFiles([])), 100);
-    return () => clearTimeout(t);
-  }, [atQ, client, sid]);
-
-  const cmdItems = useMemo(() => (slashQ === null ? [] : searchCommands(commands, slashQ, phone, phone ? 24 : 40)), [commands, slashQ, phone]);
-
-  const items: { key: string; label: string; detail: string; badge?: string; args?: string; cmd?: Command }[] =
-    slashQ !== null
-      ? cmdItems.map((c) => ({ key: c.name, label: `/${c.name}`, detail: c.description, badge: c.source === "builtin" ? undefined : c.source, args: c.args, cmd: c }))
-      : atQ !== null
-        ? files.map((f) => ({ key: f, label: f.split("/").filter(Boolean).pop() ?? f, detail: f }))
-        : [];
-  const menuOpen = items.length > 0 && !menuOff && !hidden;
-  useEffect(() => setMenu(0), [slashQ, atQ]);
-  useEffect(() => setMenuOff(false), [slashQ, atQ]);
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    list.current?.querySelector(`[data-i="${menu}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [menu]);
-
-  const focusEnd = (pos?: number) =>
-    requestAnimationFrame(() => {
-      const el = area.current;
-      if (!el) return;
-      el.focus();
-      const p = pos ?? el.value.length;
-      el.setSelectionRange(p, p);
-      setCaret(p);
-    });
-
-  const insertAt = (replace: RegExp, value: string) => {
-    const before = text.slice(0, caret);
-    const after = text.slice(caret);
-    const head = before.replace(replace, value);
-    setText(head + after);
-    focusEnd(head.length);
+  /** A command line goes to the CLI; one that opens a terminal menu brings the terminal up. */
+  const runLine = (line: string, c?: Command) => {
+    const name = /^\/([\w:.-]+)/.exec(line)?.[1];
+    if (name) saveRecent(name);
+    void prompt(line);
+    if (opensDialog(line, commands) || (c?.kind === "native" && !line.includes(" "))) onTerminal(`/${name ?? ""}`);
+    onSubmitted();
   };
 
-  const accept = (i: number) => {
-    const it = items[i];
-    if (!it) return;
-    if (slashQ !== null) {
-      // Model, effort, context…: the app's own screen instead of a command line.
-      if (it.cmd?.kind === "native" && !text.slice(caret).trim() && native(it.cmd.native ?? it.cmd.name)) return setText("");
-      insertAt(/^\/[^\s]*$/, `${it.label} `);
-    } else insertAt(/@[^\s]*$/, `@${it.detail} `);
+  const onCommand = (command: AgentCommand, args: string, info: ClaudeCodeCommandInfo): boolean | void => {
+    const c = findCommand(commands, command.name);
+    if (!c) return;
+    // Model, effort, fast, context, usage, tasks, rewind: the composer's own control, when it has one.
+    if (kitControl(c) && info.builtIn) return void saveRecent(c.name);
+    const line = commandLine(c, args);
+    if (c.confirm) return setConfirm({ c, line }), true;
+    runLine(line, c);
+    return true;
   };
 
-  const typeIn = (s: string) => {
-    setText((t) => `${t}${t && !/\s$/.test(t) && s !== "/" ? " " : ""}${s}`);
-    focusEnd();
-  };
-
-  // ── attachments ──
-  const upload = useCallback(
-    (chip: Chip) => {
-      const run = async () => {
-        if (!shown.current.some((x) => x.id === chip.id)) return;
-        setChips((c) => c.map((x) => (x.id === chip.id ? { ...x, state: "uploading", error: undefined } : x)));
-        try {
-          const path = await uploadFile(client, sid, chip.file, phone);
-          // Removed (or sent) while uploading: no stray path in the text.
-          if (!shown.current.some((x) => x.id === chip.id)) return;
-          setChips((c) => c.map((x) => (x.id === chip.id ? { ...x, path, state: "done", error: undefined } : x)));
-          setText((t) => `${t}${t && !/\s$/.test(t) ? " " : ""}${pathToken(path)} `);
-        } catch (e) {
-          const msg = (e as Error).message || "Upload failed";
-          setChips((c) => c.map((x) => (x.id === chip.id ? { ...x, state: "error", error: msg } : x)));
-          flash(`${chip.name}: ${msg}`);
-        }
-      };
-      const next = uploads.current.then(run);
-      uploads.current = next;
-      return next;
-    },
-    [client, sid, phone, flash],
-  );
-
-  const addFiles = useCallback(
-    async (list: File[]) => {
-      if (!list.length) return;
-      const added: Chip[] = list.map((f) => ({ id: chipId++, name: f.name || "image", file: f, state: "queued", url: isImage(f) ? URL.createObjectURL(f) : "" }));
-      setChips((c) => [...c, ...added]);
-      shown.current = [...shown.current, ...added];
-      await Promise.all(added.map(upload));
-      requestAnimationFrame(() => area.current?.focus());
-    },
-    [upload],
-  );
-
-  const retryChip = (c: Chip) => {
-    setChips((all) => all.map((x) => (x.id === c.id ? { ...x, state: "queued", error: undefined } : x)));
-    void upload(c);
-  };
-
-  const removeChip = (c: Chip) => {
-    setChips((all) => all.filter((x) => x.id !== c.id));
-    if (c.url) URL.revokeObjectURL(c.url);
-    if (c.path) setText((t) => t.replace(pathToken(c.path!), "").replace(/ {2,}/g, " "));
-  };
-
-  const onPaste = (e: ClipboardEvent) => {
-    const got = pastedImages(e, platform.readClipboardImage);
-    if (got) void got.then((f) => { if (f.length) void addFiles(f); });
-  };
-  // Desktop shell: OS file drops arrive as local paths (this machine is the host), typed in directly.
-  const card = useRef<HTMLDivElement>(null);
-  useEffect(
-    () =>
-      platform.onFileDrop?.((d) => {
-        const r = card.current?.getBoundingClientRect();
-        if (!r || d.x < r.left || d.x > r.right || d.y < r.top || d.y > r.bottom) return;
-        setText((t) => `${t}${t && !/\s$/.test(t) ? " " : ""}${d.paths.map(pathToken).join(" ")} `);
-        area.current?.focus();
-      }),
-    [platform],
-  );
-  useEffect(() => {
-    const on = (e: Event) => void addFiles([(e as CustomEvent<File>).detail]);
-    window.addEventListener("na-paste-image", on);
-    return () => window.removeEventListener("na-paste-image", on);
-  });
-  // Files' "Send to agent" (files/send.ts): paths queued for this agent's next message.
-  useEffect(() => {
-    const take = () => {
-      const t = takeInsert(sid);
-      if (t) setText((x) => `${x}${x && !/\s$/.test(x) ? " " : ""}${t} `);
-    };
-    take();
-    window.addEventListener("na-insert-text", take);
-    return () => window.removeEventListener("na-insert-text", take);
-  }, [sid]);
-  const onDrop = (e: DragEvent) => {
-    setDragging(false);
-    const f = filesOf(e.dataTransfer);
-    if (f.length) {
-      e.preventDefault();
-      void addFiles(f);
+  // ── send ──
+  const onSubmit = (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    if (chat.uploading) return flash("Wait for the attachments to finish uploading."), keep(text);
+    if (asking) {
+      // While Claude asks, a message is the answer: the reason to deny, the feedback on a plan.
+      if (!gate.send(t)) return keep(text);
+    } else if (chat.note) {
+      const body = t.replace(/^#\s*/, "");
+      if (!body) return keep(text);
+      void prompt(memoryPrompt(body));
+      if (busy) chat.noteQueued(body);
+    } else if (t.startsWith("/")) {
+      runLine(t);
+    } else {
+      void prompt(t);
+      if (busy) chat.noteQueued(t);
     }
+    chat.sent();
+    onSubmitted();
   };
-
-  const pasteButton = async () => {
-    // A native shell can read the system clipboard when the WebView cannot.
-    const native = await platform.readClipboardImage?.().catch(() => null);
-    if (native) return void addFiles([native]);
-    const r = await readClipboardFiles();
-    if (r.files.length) void addFiles(r.files);
-    else if (r.text) typeIn(r.text);
-    else if (r.error) flash(r.error);
+  const onBash = (command: string) => {
+    if (!command.trim()) return;
+    void act(client, sid, live, { k: "shell", command: command.trim() }, shellSteps(command)).catch((e: Error) => flash(e.message));
+    chat.sent();
+    onSubmitted();
   };
-
-  // ── dictation ──
-  const dict = useDictation(client, (t) => typeIn(t), flash);
 
   // ── permission mode: the CLI only cycles (Shift+Tab), so step until the wanted mode shows ──
+  const [switching, setSwitching] = useState<string | null>(null);
   const setMode = async (target: string) => {
-    close();
     const cur = () => modeNow.current || "default";
     if (cur() === target || switching) return;
     setSwitching(target);
@@ -353,563 +167,233 @@ export function Composer({ sid, meta, busy, phone, empty, disabled, hidden, mess
       setSwitching(null);
     }
   };
-
-  /** The app's own screen for a command; false when there is none. */
-  const native = (name: string): boolean => {
-    switch (name) {
-      case "mode":
-        setPopup("mode");
-        return true;
-      case "model":
-        setPopup("model");
-        return true;
-      case "effort":
-        setPopup("effort");
-        return true;
-      case "context":
-      case "usage":
-      case "cost":
-      case "stats":
-        setContextOpen(true);
-        return true;
-      case "tasks":
-      case "bashes":
-        if (!onTasks) return false;
-        onTasks();
-        return true;
-      case "rewind":
-      case "checkpoint":
-      case "undo":
-        flash("Long-press one of your messages and choose Rewind to here.");
-        return true;
-      case "fast":
-        setFast(!fastOf(meta));
-        return true;
-      default:
-        return false;
-    }
-  };
-
-  const setFast = (on: boolean) => void act(client, sid, live, { k: "fast", on }, [{ prompt: on ? "/fast on" : "/fast off" }]).catch((e: Error) => flash(e.message));
-  const setModel = (m: string) => void act(client, sid, live, { k: "model", model: m }, [{ prompt: `/model ${m}` }]).catch((e: Error) => flash(e.message));
-  const setEffort = (l: string) => void act(client, sid, live, { k: "effort", level: l }, [{ prompt: `/effort ${l}` }]).catch((e: Error) => flash(e.message));
-
-  // ── send ──
-  const squash = () => {
-    if (prefersReducedMotion()) return;
-    capsule.current?.animate(
-      [{ transform: "scale(1, 1)" }, { transform: "scale(1.012, 1.022)", offset: 0.3 }, { transform: "scale(0.985, 0.965)", offset: 0.62 }, { transform: "scale(1, 1)" }],
-      { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-    );
-    sendIcon.current?.animate(
-      [{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(-14px)", opacity: 0, offset: 0.5 }, { transform: "translateY(10px)", opacity: 0, offset: 0.51 }, { transform: "translateY(0)", opacity: 1 }],
-      { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-    );
-  };
-
-  /** `!` and `#` mode lines (the chip is on): the text is the command or the note, without the prefix. */
-  const submitArmed = (t: string, mode: "shell" | "memory"): boolean => {
-    const { body } = resolveInput(mode, t);
-    if (!body) return false;
-    if (mode === "shell") void act(client, sid, live, { k: "shell", command: body }, shellSteps(body)).catch((e: Error) => flash(e.message));
-    else {
-      void prompt(memoryPrompt(body));
-      if (busy) setQueue((q) => addQueued(q, body, Date.now()));
-    }
-    return true;
-  };
-
-  /** Sends a line the way the CLI expects it; returns false when nothing went out. */
-  const submit = (t: string, mode: Armed = null): boolean => {
-    if (mode) return submitArmed(t, mode);
-    const bare = /^\/([\w:.-]+)\s*$/.exec(t)?.[1];
-    // `/model`, `/effort`, `/context`… alone open the app's own screen.
-    if (bare && native(bare)) return true;
-    if (t.startsWith("/")) {
-      const name = /^\/([\w:.-]+)/.exec(t)?.[1];
-      if (name) saveRecent(name);
-    }
-    void prompt(t);
-    if (busy && !t.startsWith("/")) setQueue((q) => addQueued(q, t, Date.now()));
-    if (opensDialog(t, commands)) onTerminal(`/${/^\/([\w:.-]+)/.exec(t)?.[1] ?? ""}`);
-    return true;
-  };
-
-  const send = () => {
-    const t = text.trim();
-    if (!t || disabled) return;
-    if (chips.some((c) => c.state === "queued" || c.state === "uploading")) return flash("Wait for the attachments to finish uploading.");
-    if (!submit(t, armed)) return;
-    squash();
-    setText("");
-    setArmed(null);
-    for (const c of chips) if (c.url) URL.revokeObjectURL(c.url);
-    setChips([]);
-    drafts.delete(sid);
-    onSubmitted();
-  };
-
-  const onKey = (e: KeyboardEvent) => {
-    if (menuOpen) {
-      if (e.key === "ArrowDown") return e.preventDefault(), setMenu((m) => (m + 1) % items.length);
-      if (e.key === "ArrowUp") return e.preventDefault(), setMenu((m) => (m - 1 + items.length) % items.length);
-      if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && (atQ !== null || !phone))) {
-        // a fully typed command goes straight out on Enter
-        if (e.key === "Enter" && slashQ !== null && items[menu]?.label === `/${slashQ}`) return send(), e.preventDefault();
-        return e.preventDefault(), accept(menu);
-      }
-      if (e.key === "Escape") return e.preventDefault(), setMenuOff(true);
-    }
-    if (e.key === "Backspace" && armed && !text) return e.preventDefault(), setArmed(null);
-    if (e.key === "Tab" && e.shiftKey) {
+  const modes = useMemo(
+    () => shownModes(chat.modes, meta.mode).map((m): PermissionModeOption => ({ ...KIT_MODES.get(m.id), value: m.id, label: m.label, description: m.hint })),
+    [chat.modes, meta.mode],
+  );
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    // Shift+Tab is the CLI's own key: one press, one step of its cycle.
+    if (e.key === "Tab" && e.shiftKey && e.currentTarget.getAttribute("aria-expanded") !== "true") {
       e.preventDefault();
       client.write(sid, "\x1b[Z");
-      return;
-    }
-    if (e.key === "Escape" && busy) return stop();
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !phone) {
-      e.preventDefault();
-      send();
     }
   };
 
-  // ── focus: the second row stays while a finger is down inside (a tap on it blurs the field first) ──
+  // ── model, effort, fast ──
+  const [model, showModel] = usePending(modelValue(meta.model));
+  const [effort, showEffort] = usePending(meta.effort || DEFAULT_EFFORT);
+  const fastNow = fastOf(meta);
+  const [fast, showFast] = usePending(fastNow ?? false);
+  const models = useMemo(() => modelRows(meta), [meta]);
+  const efforts = useMemo(effortRows, []);
+  const setModel = (m: string) => (showModel(m), void act(client, sid, live, { k: "model", model: m }, [{ prompt: `/model ${m}` }]).catch((e: Error) => flash(e.message)));
+  const setEffort = (l: string) => (showEffort(l), void act(client, sid, live, { k: "effort", level: l }, [{ prompt: `/effort ${l}` }]).catch((e: Error) => flash(e.message)));
+  const setFast = (on: boolean) => (showFast(on), void act(client, sid, live, { k: "fast", on }, [{ prompt: on ? "/fast on" : "/fast off" }]).catch((e: Error) => flash(e.message)));
+
+  // ── context, usage ──
+  const context = useMemo(() => contextData(meta), [meta]);
+  const usage = useMemo(() => usageData(meta), [meta]);
+
+  // ── the activity tray: subagents, shells and monitors besides the main turn ──
+  const strip = useStripItems(sid, tasks);
+  const endedAt = useEndedAt(sid, tasks);
+  const activity = useMemo(() => activityRows(strip, endedAt), [strip, endedAt]);
+  const stoppable = live && session.alive && client.has("cv_stop_task");
+  const taskOf = (id: string) => tasks.find((t) => t.id === id);
+  const onActivityStop = (id: string) => {
+    const t = taskOf(id);
+    if (!t) return;
+    if (!canStop(t)) return flash(kindOf(t) === "agent" ? "This agent runs inside the turn: stop the turn to stop it." : "This one cannot be stopped from here.");
+    void client.cvAction(sid, { k: "stop_task", id }).catch((e: Error) => flash(e.message));
+  };
+  const onActivityOpen = (id: string) => {
+    const t = taskOf(id);
+    if (!t) return;
+    // The list closes in the same step: what opens is a layer over the chat.
+    onActivityOpenChange(false);
+    (kindOf(t) === "agent" ? onAgent : onOutput)(t);
+  };
+
+  // ── rewind: the library's sheet over our checkpoints, played like `/rewind` ──
+  const checkpoints = useMemo(() => checkpointRows(entries, rel), [entries, rel]);
+  const onRewind = (id: string, action: RewindAction) => {
+    const messages = entries.flatMap((e) => (e.t === "user" ? [e.m] : []));
+    const distance = rewindDistance(messages, id);
+    if (distance === null) return flash("That message is no longer in the conversation.");
+    const what = rewindWhat(action);
+    const steps: Step[] = [...(busy ? [{ wait: 350 } as Step] : []), ...rewindSteps(distance)];
+    // The daemon's action knows four choices; "summarize up to here" is played by the client's keys.
+    const byDaemon = live && what !== "summarize-up-to";
+    if (busy && !byDaemon) interrupt(client, sid);
+    if (!byDaemon) armRewind(sid, what);
+    void (byDaemon ? act(client, sid, true, { k: "rewind", message_id: id, what }, steps) : runKeys(client, sid, steps)).catch((e: Error) => flash(e.message));
+  };
+
+  // ── dictation ──
+  const dict = useDictation(client, (t) => chat.insert(t), flash);
+
+  // ── attachments ──
+  const pick = (files: FileList | null) => chat.addFiles(Array.from(files ?? []));
+  const pasteButton = async () => {
+    // A native shell can read the system clipboard when the WebView cannot.
+    const native = await platform.readClipboardImage?.().catch(() => null);
+    if (native) return chat.addFiles([native]);
+    const r = await readClipboardFiles();
+    if (r.files.length) chat.addFiles(r.files);
+    else if (r.text) chat.insert(r.text);
+    else if (r.error) flash(r.error);
+  };
+  const tray: ComposerTrayItem[] = [
+    { id: "photos", label: "Photos", icon: <PhotoIcon />, onSelect: () => photos.current?.click() },
+    ...(phone ? [{ id: "camera", label: "Camera", icon: <FilmIcon />, onSelect: () => camera.current?.click() }] : []),
+    { id: "files", label: "Files", icon: <DocTextIcon />, onSelect: () => anyFile.current?.click() },
+    { id: "paste", label: "Paste from the clipboard", icon: <SquareAndArrowDownIcon />, onSelect: () => void pasteButton() },
+    // Little room: the microphone moves out of the footer, so the mode keeps its name.
+    ...(narrow ? [{ id: "dictate", label: "Dictate", icon: <MicIcon />, onSelect: dict.toggle }] : []),
+    { id: "shell", label: "Shell command", icon: <ChevronLeftForwardslashChevronRightIcon />, onSelect: () => (chat.setText("!"), field.current?.focus()) },
+    { id: "terminal", label: "Open the terminal", icon: <MacwindowIcon />, onSelect: () => onTerminal("") },
+  ];
+  const attachments = chat.chips.map((c) => ({ id: c.id, name: c.name, size: c.size, url: c.url || undefined, status: c.state === "done" ? ("done" as const) : c.state === "error" ? ("error" as const) : ("uploading" as const) }));
+
+  // ── the banner: dictation, a limit that blocks the next message, or what the draft is ──
+  // (Any other error is the turn's own line in the transcript: said once.)
+  const error = useMemo(() => (busy ? null : lastError(entries)), [entries, busy]);
+  const limit = error && (error.code === "rate_limit" || error.code === "overloaded") ? error : null;
+  const [dismissed, setDismissed] = useState<unknown>(null);
+  let banner: ReactNode;
+  if (dict.recording || dict.busy)
+    banner = (
+      <SessionBanner tone="info" actions={dict.recording ? [{ label: "Stop", onClick: dict.toggle }] : undefined}>
+        {dict.recording ? "Listening" : "Writing down what you said"}
+      </SessionBanner>
+    );
+  else if (limit && dismissed !== limit)
+    banner = (
+      <SessionBanner tone="warning" detail={/resets?\b[^·\n]*/i.exec(limit.text)?.[0]?.trim()} onDismiss={() => setDismissed(limit)}>
+        {errorTitle(limit.code)}
+      </SessionBanner>
+    );
+  else if (chat.note) banner = <SessionBanner tone="info">Memory note: Claude adds this to the project's CLAUDE.md</SessionBanner>;
+
+  // Focus comes back to the field when an ask is answered, and when this pane takes the keyboard.
+  const wasAsking = useRef(asking);
   useEffect(() => {
-    const up = () => setTimeout(() => (pressing.current = false), 400);
-    window.addEventListener("pointerup", up, true);
-    window.addEventListener("pointercancel", up, true);
-    return () => {
-      window.removeEventListener("pointerup", up, true);
-      window.removeEventListener("pointercancel", up, true);
-    };
-  }, []);
-  const onBlur = () => {
-    const check = () => {
-      if (pressing.current) return void setTimeout(check, 120);
-      setFocused(document.activeElement === area.current);
-    };
-    setTimeout(check, 0);
-  };
+    if (wasAsking.current && !asking && focused && !phone) field.current?.focus();
+    wasAsking.current = asking;
+  }, [asking, focused, phone]);
 
-  const mode = modeOf(switching ?? meta.mode);
-  const canSend = text.trim().length > 0 && !disabled;
-  const alias = modelAlias(meta.model);
-  const effort = meta.effort || DEFAULT_EFFORT;
-  const ctx = contextOf(meta);
-  const fast = fastOf(meta);
-  const kind = armed ?? "prompt";
-  const expanded = !phone || focused || text.length > 0 || chips.length > 0 || popup !== null;
-  const placeholder = disabled
-    ? "This session has ended"
-    : dict.recording
-      ? "Listening…"
-      : kind === "shell"
-        ? "Shell command"
-        : empty
-          ? "How can I help you today?"
-          : busy
-            ? "Queue another message…"
-            : "Reply to Claude…";
-  const modes = MODES.filter((m) => !["bypassPermissions", "dontAsk"].includes(m.id) || seenModes.get(sid)?.has(m.id) || meta.mode === m.id);
+  const queue = chat.queued.map((q, i) => (
+    <span key={q.id} className="cc-queued">
+      <span className="cc-queued__text">{q.text}</span>
+      {i === 0 && busy && (
+        <ComposerPill size="sm" ghost chevron={false} onClick={() => void act(client, sid, live, { k: "send_queued_now" }, [{ write: SEND_NOW }]).catch((e: Error) => flash(e.message))}>
+          Send now
+        </ComposerPill>
+      )}
+    </span>
+  ));
+
+  const placeholder = (gate.placeholder ?? (empty ? "How can I help you today?" : busy ? "Queue another message" : "Reply to Claude"));
 
   return (
     <div
-      ref={card}
-      className={cn("relative", hidden && "hidden")}
-      onPointerDownCapture={() => (pressing.current = true)}
-      onDragOver={(e) => (e.dataTransfer.types.includes("Files") ? (e.preventDefault(), setDragging(true)) : null)}
-      onDragLeave={() => setDragging(false)}
-      onDrop={onDrop}
+      className="cc-composer"
+      onPasteCapture={(e) => {
+        // Files in the clipboard are the composer's own paste; this is the shell's clipboard image.
+        if (filesOf(e.clipboardData).length) return;
+        const got = pastedImages(e, platform.readClipboardImage);
+        if (got) void got.then((f) => f.length && chat.addFiles(f));
+      }}
     >
-      {notice && (
-        <div role="status" className="mb-2 flex items-start gap-2 rounded-cv-md bg-cv-surface px-3.5 py-2.5 text-cv-meta text-cv-text-2 shadow-cv-card animate-cv-rise">
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss" className="relative grid size-5 shrink-0 place-items-center rounded-full text-cv-muted after:absolute after:-inset-3 hover:text-cv-text">
-            <X size={13} />
-          </button>
-        </div>
-      )}
-
-      {queued.length > 0 && !disabled && (
-        <QueueChips
-          items={queued}
-          busy={busy}
-          onSendNow={() => void act(client, sid, live, { k: "send_queued_now" }, [{ write: SEND_NOW }]).catch((e: Error) => flash(e.message))}
-          onTakeBack={() => {
-            void runKeys(client, sid, [{ write: TAKE_BACK[0] }, { wait: 200 }, { write: TAKE_BACK[1] }]);
-            setText((t) => [t.trim(), ...queued.map((q) => q.text)].filter(Boolean).join("\n"));
-            setQueue([]);
-            focusEnd();
-          }}
-        />
-      )}
-
-      {menuOpen && (
-        <div ref={list} role="listbox" aria-label={slashQ !== null ? "Commands" : "Files"} className="cv-scroll absolute inset-x-0 bottom-full z-20 mb-2 max-h-80 overflow-y-auto rounded-cv-card bg-cv-surface p-1.5 shadow-cv-pop animate-cv-pop">
-          <div className="flex items-center px-2.5 pt-1 pb-1.5 text-cv-meta text-cv-muted">
-            <span className="flex-1">{slashQ !== null ? "Commands" : "Files"}</span>
-            {slashQ !== null && (
-              <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => (setText(""), setPalette(true))} className="relative rounded-full px-2 text-cv-meta text-cv-text-2 after:absolute after:-inset-2 hover:text-cv-text">
-                All commands
-              </button>
-            )}
-          </div>
-          {items.map((it, i) => (
-            <button
-              key={it.key}
-              data-i={i}
-              type="button"
-              role="option"
-              aria-selected={i === menu}
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={() => accept(i)}
-              onMouseEnter={() => setMenu(i)}
-              className={cn("flex min-h-11 w-full items-center gap-3 rounded-cv-sm px-2.5 py-1.5 text-left transition-colors [[data-mode=phone]_&]:min-h-12", i === menu && "bg-cv-hover")}
-            >
-              {slashQ !== null ? (
-                <>
-                  <span className="shrink-0 font-cv-mono text-cv-code text-cv-text">
-                    {it.label}
-                    {it.args && <span className="text-cv-muted"> {it.args}</span>}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-cv-meta text-cv-muted">{it.detail}</span>
-                  {it.badge && <span className="shrink-0 rounded-full bg-cv-chip px-1.5 py-px text-cv-meta text-cv-muted">{it.badge}</span>}
-                </>
-              ) : (
-                <>
-                  <FileText size={16} strokeWidth={1.7} className="shrink-0 text-cv-muted" />
-                  <span className="shrink-0 text-cv-ui text-cv-text">{it.label}</span>
-                  <span className="min-w-0 flex-1 truncate text-right font-cv-mono text-cv-meta text-cv-muted [direction:rtl]">{it.detail}</span>
-                </>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div
-        ref={capsule}
-        className={cn(
-          // Fluid design: Fluid Goo's glass material, like its composer's capsule.
-          FLUID ? "fg-material relative border transition-colors duration-200" : "relative border bg-cv-surface shadow-cv-composer transition-colors duration-200 focus-within:border-cv-line",
-          expanded ? "rounded-cv-card" : "rounded-cv-composer",
-          popup && phone && "z-30",
-          dragging ? "border-cv-clay" : kind === "shell" ? "border-cv-line-strong" : FLUID ? "border-transparent" : "border-cv-line-soft",
-        )}
-      >
-        {chips.length > 0 && (
-          <div className="cv-noscrollbar flex gap-2 overflow-x-auto px-3 pt-3">
-            {chips.map((c) => (
-              <Thumb key={c.id} c={c} onRetry={() => retryChip(c)} onRemove={() => removeChip(c)} />
-            ))}
-          </div>
-        )}
-        <div className="flex items-end gap-0.5 p-1">
-          <Round label="Add files and more" active={popup === "plus"} onClick={() => toggle("plus")} trigger>
-            <Plus size={21} strokeWidth={1.8} />
-          </Round>
-          {kind !== "prompt" && (
-            <span className="mb-3 inline-flex shrink-0 items-center gap-1 rounded-full bg-cv-chip py-px pl-2 pr-1 font-cv-mono text-cv-meta text-cv-text-2" title={kind === "shell" ? "Runs in the shell, like ! in Claude Code" : "Claude adds this to CLAUDE.md"}>
-              {kind === "shell" ? "Shell" : "Memory"}
-              <button type="button" aria-label="Leave this mode" onPointerDown={(e) => e.preventDefault()} onClick={() => (setArmed(null), area.current?.focus())} className="rounded-full px-1 hover:text-cv-text">
-                ×
-              </button>
-            </span>
-          )}
-          <textarea
-            ref={area}
-            value={text}
-            rows={1}
-            disabled={disabled}
-            onChange={(e) => {
-              const v = e.target.value;
-              const m = armed ? null : typedMode(text, v, (e.nativeEvent as InputEvent).inputType);
-              if (m) setArmed(m), setText("");
-              else setText(v);
-              setCaret(m ? 0 : e.target.selectionStart);
-            }}
-            onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-            onKeyDown={onKey}
-            onPaste={onPaste}
-            onFocus={() => setFocused(true)}
-            onBlur={onBlur}
-            placeholder={placeholder}
-            enterKeyHint={phone ? "enter" : "send"}
-            autoCapitalize="sentences"
-            aria-label="Message Claude"
-            className={cn(
-              "cv-scroll block min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2.5 text-cv-input text-cv-text outline-none placeholder:text-cv-placeholder disabled:opacity-60",
-              kind === "shell" ? "font-cv-mono" : "font-cv-sans",
-            )}
-          />
-          {canSend ? (
-            <>
-              {phone && !busy && (
-                <Round label={dict.recording ? "Stop dictation" : dict.busy ? "Transcribing…" : "Dictate"} active={dict.recording} onClick={dict.toggle}>
-                  {dict.busy ? <Loader size={19} className="animate-spin" /> : <Mic size={20} strokeWidth={1.8} className={cn(dict.recording && "text-cv-clay")} />}
-                </Round>
-              )}
-              <Drop label={busy ? "Queue message" : "Send"} onClick={send} kind="send">
-                <span ref={sendIcon} className="grid place-items-center">
-                  <ArrowUp size={20} strokeWidth={2.2} />
-                </span>
-              </Drop>
-            </>
-          ) : busy ? (
-            <Drop label="Stop (Esc)" onClick={stop} kind="stop">
-              <span className="size-3 rounded-cv-xs bg-current" />
-            </Drop>
-          ) : phone ? (
-            <Round label={dict.recording ? "Stop dictation" : dict.busy ? "Transcribing…" : "Dictate"} active={dict.recording} onClick={dict.toggle}>
-              {dict.busy ? <Loader size={19} className="animate-spin" /> : <Mic size={20} strokeWidth={1.8} className={cn(dict.recording && "text-cv-clay")} />}
-            </Round>
-          ) : (
-            // Desktop: the mic lives in the second row; the send drop waits, dimmed.
-            <Drop label="Send" onClick={send} kind="send" disabled>
-              <ArrowUp size={20} strokeWidth={2.2} />
-            </Drop>
-          )}
-        </div>
-
-        <div className="cv-fold -mt-1" data-open={expanded} inert={!expanded}>
-          <div>
-            <div className="flex items-center gap-0.5 px-1 pb-1">
-              <button
-                type="button"
-                data-cv-trigger
-                onClick={() => toggle("mode")}
-                aria-label={`Permission mode: ${mode.label}`}
-                title={`${mode.label}: ${mode.hint} (Shift+Tab)`}
-                className={cn(
-                  "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 text-cv-meta transition-colors hover:bg-cv-hover",
-                  popup === "mode" && "bg-cv-hover",
-                  mode.warning ? "text-cv-danger" : mode.id === "default" ? "text-cv-muted" : "text-cv-text-2",
-                )}
-              >
-                {switching ? <Loader size={16} className="animate-spin" /> : <mode.Icon size={16} strokeWidth={1.8} />}
-                <span className={cn(phone && mode.id === "default" && "hidden")}>{phone ? mode.short : mode.label}</span>
-              </button>
-              <button
-                type="button"
-                data-cv-trigger
-                onClick={() => toggle("model")}
-                className={cn("flex h-11 min-w-0 items-center gap-1 rounded-full px-2.5 text-cv-meta text-cv-text-2 transition-colors hover:bg-cv-hover", popup === "model" && "bg-cv-hover")}
-                aria-label={`Model and effort: ${modelName(meta.model)}, ${effortName(effort)}`}
-              >
-                {fast && <Zap size={13} strokeWidth={2} className="shrink-0 text-cv-clay" aria-label="Fast mode" />}
-                <span className="shrink-0">{modelName(meta.model)}</span>
-                <span className="min-w-0 truncate text-cv-muted">· {effortName(effort)}</span>
-                <ChevronDown size={14} className="shrink-0 text-cv-muted" />
-              </button>
-              <Round label="Commands" onClick={() => (loadCommands(true), setPalette(true))}>
-                <Slash size={17} strokeWidth={1.9} />
-              </Round>
-              <Round label="Mention a file" onClick={() => typeIn("@")}>
-                <AtSign size={18} strokeWidth={1.8} />
-              </Round>
-              <span className="min-w-0 flex-1" />
-              {busy && canSend && (
-                <Round label="Stop (Esc)" onClick={stop}>
-                  <span className="size-2.5 rounded-cv-xs bg-current" />
-                </Round>
-              )}
-              {ctx && (
-                <button type="button" onClick={() => setContextOpen(true)} aria-label={`${ctx.pct}% of the context used`} title={`${ctx.pct}% of the context used`} className="grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-cv-hover">
-                  <ContextRing pct={ctx.pct} />
-                </button>
-              )}
-              {!phone && (
-                <Round label={dict.recording ? "Stop dictation" : dict.busy ? "Transcribing…" : "Dictate"} active={dict.recording} onClick={dict.toggle}>
-                  {dict.busy ? <Loader size={18} className="animate-spin" /> : <Mic size={18} strokeWidth={1.8} className={cn(dict.recording && "text-cv-clay")} />}
-                </Round>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── pickers ── */}
-      <Picker open={popup === "plus"} onClose={close} phone={phone} title="Add to chat">
-        <PickRow icon={<Images size={19} strokeWidth={1.7} />} label="Photos" onClick={() => (close(), photos.current?.click())} />
-        {phone && <PickRow icon={<Camera size={19} strokeWidth={1.7} />} label="Camera" onClick={() => (close(), camera.current?.click())} />}
-        <PickRow icon={<Paperclip size={19} strokeWidth={1.7} />} label="Files" onClick={() => (close(), anyFile.current?.click())} />
-        <PickRow icon={<ClipboardPaste size={19} strokeWidth={1.7} />} label="Paste from clipboard" onClick={() => (close(), void pasteButton())} />
-        <PickSection>In the project</PickSection>
-        <PickRow icon={<AtSign size={19} strokeWidth={1.7} />} label="Mention a file" hint="Type @ and a name" onClick={() => (close(), typeIn("@"))} />
-        <PickRow icon={<Slash size={19} strokeWidth={1.7} />} label="Commands and skills" hint="Every Claude Code command, grouped" onClick={() => (close(), loadCommands(true), setPalette(true))} />
-        <PickRow icon={<Terminal size={19} strokeWidth={1.7} />} label="Run a shell command" hint="Starts with !, like in Claude Code" onClick={() => (close(), setText(""), setArmed("shell"), focusEnd(0))} />
-        <PickRow icon={<BookmarkPlus size={19} strokeWidth={1.7} />} label="Remember something" hint="Starts with #, Claude adds it to CLAUDE.md" onClick={() => (close(), setText(""), setArmed("memory"), focusEnd(0))} />
-        <PickRow icon={<SquareTerminal size={19} strokeWidth={1.7} />} label="Open the terminal" hint="Every Claude Code menu" onClick={() => (close(), onTerminal("terminal"))} />
-      </Picker>
-
-      <Picker open={popup === "mode"} onClose={close} phone={phone} title="Permission mode" wide>
-        {!phone && <PickSection first>Permission mode</PickSection>}
-        {modes.map((m) => (
-          <PickRow
-            key={m.id}
-            icon={<m.Icon size={18} strokeWidth={1.7} />}
-            label={m.label}
-            hint={m.hint}
-            danger={m.warning}
-            checked={(meta.mode || "default") === m.id}
-            onClick={() => void setMode(m.id)}
-          />
-        ))}
-        <PickNote>Shift+Tab switches to the next mode.{modes.length < MODES.length ? " Bypass needs Claude started with it." : ""}</PickNote>
-      </Picker>
-
-      <Picker open={popup === "model"} onClose={close} phone={phone} title="Model" align="end">
-        {!phone && <PickSection first>Model</PickSection>}
-        {MODELS.map((m) => (
-          <PickRow key={m.alias} label={m.name} hint={m.hint} checked={alias === m.alias} onClick={() => (close(), setModel(m.alias))} />
-        ))}
-        <PickRow label={<span className="text-cv-text-2">All options in the terminal…</span>} onClick={() => (close(), void prompt("/model"), onTerminal("/model"))} />
-        <PickSection>Thinking</PickSection>
-        <PickRow label="Effort" hint={EFFORTS.find((e) => e.level === effort)?.hint} trailing={<>{effortName(effort)}<ChevronRight size={17} /></>} onClick={() => setPopup("effort")} />
-        <PickRow
-          icon={<Zap size={18} strokeWidth={1.7} />}
-          label="Fast mode"
-          hint="Quicker output on the same model, uses more of your limits"
-          trailing={<Toggle on={!!fast} />}
-          onClick={() => (close(), setFast(!fast))}
-        />
-        {ctx && <PickRow label="Context" hint={`${ctx.pct}% of ${ctx.window.toLocaleString()} tokens used`} trailing={<ChevronRight size={17} />} onClick={() => (close(), setContextOpen(true))} />}
-      </Picker>
-
-      <Picker open={popup === "effort"} onClose={close} phone={phone} title="Effort" align="end">
-        {!phone && <PickSection first>Effort</PickSection>}
-        {EFFORTS.map((e) => (
-          <PickRow
-            key={e.level}
-            label={e.name}
-            hint={e.hint}
-            badge={e.level === DEFAULT_EFFORT ? "Default" : undefined}
-            checked={effort === e.level}
-            onClick={() => (close(), setEffort(e.level))}
-          />
-        ))}
-        <PickNote>{EFFORT_NOTE}</PickNote>
-        {meta.effort && meta.effort !== DEFAULT_EFFORT && <PickRow label={<span className="text-cv-text-2">Reset to default</span>} onClick={() => (close(), setEffort("auto"))} />}
-      </Picker>
-
-      <CommandPalette
-        open={palette}
-        onClose={() => setPalette(false)}
-        commands={commands}
-        phone={phone}
-        onNative={(name) => (setPalette(false), native(name) || (void prompt(`/${name}`), onTerminal(`/${name}`)))}
-        onRun={(line) => {
-          setPalette(false);
-          submit(line);
-          onSubmitted();
+      <ClaudeCodeComposer
+        ref={field}
+        aria-label="Message Claude"
+        value={chat.text}
+        onValueChange={chat.setText}
+        onSubmit={onSubmit}
+        state={asking ? "waiting-for-approval" : busy ? "busy" : "idle"}
+        onInterrupt={stop}
+        gate={gate.node}
+        keepKeyboard={phone}
+        autoFocus={focused && !phone && !asking}
+        light={focused}
+        placeholder={placeholder}
+        compactPlaceholder={gate.placeholder ?? "Reply"}
+        banner={banner}
+        // commands and files
+        commands={commandList}
+        onCommand={onCommand}
+        mentions={(query) =>
+          client
+            .req<string[]>({ m: "cv_files", p: { sid, query } })
+            .then((files) => files.map((f) => ({ value: f, label: f.split("/").filter(Boolean).pop() ?? f, description: f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : undefined })))
+            .catch(() => [])
+        }
+        onBashCommand={onBash}
+        // mode, model, effort, fast
+        modes={modes}
+        permissionMode={switching ?? meta.mode ?? "default"}
+        onPermissionModeChange={(m) => void setMode(m)}
+        modeShortcut={null}
+        onKeyDown={onKeyDown}
+        models={models}
+        model={model}
+        onModelChange={setModel}
+        efforts={efforts}
+        effort={effort}
+        onEffortChange={setEffort}
+        {...(fastNow !== null ? { fast, onFastChange: setFast } : {})}
+        // context, usage
+        context={context}
+        onCompact={(instructions) => runLine(instructions.trim() ? `/compact ${instructions.trim()}` : "/compact")}
+        usage={usage}
+        // attachments
+        tray={tray}
+        attachments={attachments}
+        onAttachmentRemove={chat.removeChip}
+        onAttachmentRetry={chat.retryChip}
+        onPasteFiles={chat.addFiles}
+        // the queue: the CLI takes all queued messages back at once
+        queue={queue}
+        onQueueRemove={() => {
+          void runKeys(client, sid, [{ write: TAKE_BACK[0] }, { wait: 200 }, { write: TAKE_BACK[1] }]);
+          chat.takeBack();
+          field.current?.focus();
         }}
-        onInsert={(line) => {
-          setPalette(false);
-          setText(`${line} `);
-          focusEnd(line.length + 1);
-        }}
+        removeQueuedLabel="Take back into the field"
+        // background work
+        activity={activity}
+        activityOpen={activityOpen}
+        onActivityOpenChange={onActivityOpenChange}
+        onActivityStop={stoppable ? onActivityStop : undefined}
+        onActivityOpen={onActivityOpen}
+        // rewind
+        checkpoints={checkpoints}
+        rewindOpen={chat.rewindOpen}
+        onRewindOpenChange={chat.setRewindOpen}
+        onRewind={onRewind}
+        footerEnd={
+          // fluid-goo gap: AgentComposer and ClaudeCodeComposer do not pass ChatComposer's `onDictate` on, so the microphone sits here as a pill.
+          narrow ? undefined : <ComposerPill size="sm" ghost chevron={false} tone={dict.recording ? "danger" : "neutral"} aria-label={dict.recording ? "Stop dictating" : "Dictate"} aria-pressed={dict.recording} disabled={dict.busy} icon={<MicIcon size={15} />} onClick={dict.toggle} />
+        }
       />
 
-      <ContextSheet
-        open={contextOpen}
-        onClose={() => setContextOpen(false)}
-        meta={meta}
-        onCommand={(line, terminal) => {
-          setContextOpen(false);
-          void prompt(line);
-          if (terminal) onTerminal(line);
-        }}
+      <Dialog
+        open={confirm !== null}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        role="alertdialog"
+        size="sm"
+        title={confirm ? `/${confirm.c.name}` : undefined}
+        description={confirm?.c.confirm}
+        actions={[
+          { label: "Cancel" },
+          { label: "Run it", variant: "destructive", onClick: () => confirm && (chat.setText(""), runLine(confirm.line, confirm.c)) },
+        ]}
       />
 
-      <RewindSheet sid={sid} keys={client} live={live} busy={busy} onError={flash} />
-
-      <input ref={photos} type="file" accept="image/*" multiple hidden onChange={(e) => (void addFiles(Array.from(e.target.files ?? [])), (e.target.value = ""))} />
-      <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => (void addFiles(Array.from(e.target.files ?? [])), (e.target.value = ""))} />
-      <input ref={anyFile} type="file" multiple hidden onChange={(e) => (void addFiles(Array.from(e.target.files ?? [])), (e.target.value = ""))} />
-    </div>
-  );
-}
-
-/** The last few things the user said (text + time). */
-function recentPrompts(messages?: CvMessage[]): { text: string; ts: number }[] {
-  const out: { text: string; ts: number }[] = [];
-  for (let i = (messages?.length ?? 0) - 1; i >= 0 && out.length < 6; i--) {
-    const m = messages![i]!;
-    if (m.role !== "user" || (m.kind && m.kind !== "prompt")) continue;
-    const text = m.blocks.map((b) => (b.k === "text" ? b.text : "")).join("\n").trim();
-    if (text) out.push({ text, ts: m.ts });
-  }
-  return out;
-}
-
-/** A switch's look inside a row (the row is the button: no nested buttons). */
-function Toggle({ on }: { on: boolean }) {
-  return (
-    <span aria-hidden className={cn("relative block h-5 w-8.5 shrink-0 rounded-full transition-colors", on ? "bg-cv-clay" : "bg-cv-press")}>
-      <span className={cn("absolute top-0.5 left-0.5 size-4 rounded-full bg-cv-surface shadow-cv-pill transition-transform", on && "translate-x-3.5")} />
-    </span>
-  );
-}
-
-function Round({ children, label, active, trigger, onClick }: { children: ReactNode; label: string; active?: boolean; trigger?: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      data-cv-trigger={trigger || undefined}
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className={cn("grid size-11 shrink-0 place-items-center rounded-full text-cv-text-2 transition-colors hover:bg-cv-hover hover:text-cv-text active:bg-cv-press", active && "bg-cv-hover text-cv-text")}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** The primary drop at the right: send (clay) or stop (ink). 44px target, 36px visible. */
-function Drop({ children, label, kind, disabled, onClick }: { children: ReactNode; label: string; kind: "send" | "stop"; disabled?: boolean; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} className="group grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-35">
-      <span
-        className={cn(
-          "grid size-9 place-items-center rounded-full transition duration-150 group-active:scale-92",
-          kind === "send" ? "bg-cv-clay text-cv-on-clay group-hover:bg-cv-clay-strong" : "bg-cv-primary text-cv-on-primary animate-cv-pop",
-        )}
-      >
-        {children}
-      </span>
-    </button>
-  );
-}
-
-function Thumb({ c, onRetry, onRemove }: { c: Chip; onRetry: () => void; onRemove: () => void }) {
-  const ext = /\.([a-z0-9]+)$/i.exec(c.name)?.[1]?.toUpperCase();
-  return (
-    <div className="relative shrink-0 pt-1.5 pr-1.5">
-      <div className={cn("relative size-16 overflow-hidden rounded-cv-md border bg-cv-sunken", c.state === "error" ? "border-cv-danger" : "border-cv-line-soft")} title={c.error ?? c.path ?? c.name}>
-        {c.url ? (
-          <img src={c.url} alt={c.name} className="size-full object-cover" />
-        ) : (
-          <div className="flex size-full flex-col items-center justify-center gap-1 px-1 text-cv-muted">
-            <FileText size={18} strokeWidth={1.6} />
-            <span className="max-w-full truncate text-cv-meta">{ext ?? "File"}</span>
-          </div>
-        )}
-        {(c.state === "queued" || c.state === "uploading") && (
-          <div className="absolute inset-0 grid place-items-center bg-cv-scrim" role="status" aria-label={c.state === "queued" ? "Waiting to upload" : "Uploading"}>
-            <Loader size={18} className={cn("text-cv-on-primary", c.state === "uploading" ? "animate-spin" : "opacity-60")} />
-          </div>
-        )}
-        {c.state === "error" && (
-          <button type="button" onClick={onRetry} aria-label={`Retry ${c.name}: ${c.error}`} className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-cv-danger-soft px-1 text-center text-cv-meta text-cv-danger">
-            <RotateCw size={15} />
-            Retry
-          </button>
-        )}
-      </div>
-      <button type="button" aria-label={`Remove ${c.name}`} onClick={onRemove} className="absolute top-0 right-0 grid size-5 place-items-center rounded-full border-2 border-cv-surface bg-cv-primary text-cv-on-primary after:absolute after:-inset-2">
-        <X size={11} strokeWidth={2.6} />
-      </button>
+      <input ref={photos} type="file" accept="image/*" multiple hidden onChange={(e) => (pick(e.target.files), (e.target.value = ""))} />
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => (pick(e.target.files), (e.target.value = ""))} />
+      <input ref={anyFile} type="file" multiple hidden onChange={(e) => (pick(e.target.files), (e.target.value = ""))} />
     </div>
   );
 }
