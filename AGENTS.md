@@ -78,7 +78,8 @@ recipe: `docs/HANDOFF.md` → "How to run".
   `pnpm lint:tokens` rejects raw hex colours and arbitrary Tailwind values.
 - Protocol changes: edit `crates/na-protocol`, then `cargo test` regenerates the TS types.
 - `cargo fmt` for Rust (`rustfmt.toml`).
-- Do not commit unless asked. The owner decides when to commit.
+- Commit your own finished, verified work in small local commits (stage by path, never another
+  session's files). Do not push, release or deploy unless asked.
 
 ## Several agents at once
 - **Ownership**: the brief says which paths you own. Edit only those; anything else, report it.
