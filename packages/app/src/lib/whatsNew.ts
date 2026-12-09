@@ -49,7 +49,11 @@ export function startMoment(args: { seen: Seen | null; current: string; changelo
     if (!usedBefore) return { kind: "welcome" };
     const own = changelog.filter((e) => !e.unreleased && compareVersions(e.version, current) === 0);
     if (!own.some(hasFeatures)) return { kind: "none" };
-    return { kind: "news", notes: own, tour: tourFor(tours, null, current, seen?.tours ?? []) };
+    // Someone who knows the old app and sees this one for the first time: the tour of this release,
+    // else the welcome tour (everything is new to them).
+    const done = seen?.tours ?? [];
+    const welcome = tours.find((t) => !t.since && !done.includes(t.id))?.id ?? null;
+    return { kind: "news", notes: own, tour: tourFor(tours, null, current, done) ?? welcome };
   }
   if (compareVersions(current, seen.version) <= 0) return { kind: "none" };
   const notes = notesBetween(changelog, seen.version, current);

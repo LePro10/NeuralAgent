@@ -36,6 +36,11 @@ describe("startMoment", () => {
     assert.equal(m.tour, "redesign");
   });
 
+  it("offers the welcome tour to someone who used the app before when the release has no tour of its own", () => {
+    const m = ask(null, "0.6.0", { usedBefore: true });
+    assert.equal(m.kind === "news" && m.tour, "welcome");
+  });
+
   it("stays quiet for someone who used the app before when the running version only has fixes", () => {
     assert.deepEqual(ask(null, "0.7.1", { usedBefore: true }), { kind: "none" });
   });
