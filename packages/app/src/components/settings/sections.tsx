@@ -41,6 +41,7 @@ import { RemotePanel } from "./RemotePanel";
 import { ServiceDetail, SystemPanel } from "./SystemPanel";
 import { VoicePanel } from "./VoicePanel";
 import { WorkspaceDetail, WorkspacesPanel } from "./WorkspacesPanel";
+import { isArchived } from "../../lib/archive";
 import { GROUPS, SECTIONS, type GroupId } from "./searchIndex";
 
 export interface Detail {
@@ -158,10 +159,14 @@ export function useSections(): SectionGroup[] {
     },
   };
 
+  // Neural is shelved (D98): its own settings and those of calls to it are not shown. Voice
+  // (dictation) stays, so its group is just "Voice".
+  const shelved = isArchived("neural");
+  const hidden = (id: SectionId) => shelved && (id === "neural" || id === "calls");
   return GROUPS.map((g) => ({
     id: g.id,
     // On a phone "this computer" is somewhere else: call it by its name.
-    title: g.id === "computer" && remote ? (hostName ?? "Your computer") : g.title,
-    items: SECTIONS.filter((s) => s.group === g.id).map((s) => ({ ...s, ...LOOK[s.id], ...content[s.id], title: content[s.id].title ?? s.title })),
+    title: g.id === "computer" && remote ? (hostName ?? "Your computer") : g.id === "neural" && shelved ? "Voice" : g.title,
+    items: SECTIONS.filter((s) => s.group === g.id && !hidden(s.id)).map((s) => ({ ...s, ...LOOK[s.id], ...content[s.id], title: content[s.id].title ?? s.title })),
   }));
 }

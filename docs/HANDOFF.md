@@ -146,7 +146,7 @@ window colours.
   `lib/archive.ts` and the daemon's `ARCHIVED`; do not redesign them and spend no more time on
   them. Their old pages (`NeuralPage.tsx`, `components/autopilot/**`, `HistoryPage.tsx`) keep
   old `@neuralagent/ui` parts alive: the stage-5 deletion must leave what they import or move it
-  with them. Settings still has the sections Neural, Voice, Calls (untouched).
+  with them. Settings hides the sections Neural and Calls; Voice (dictation, wake word) stays.
 - Status fix (D97, `a9aaa1a`, `d2e5023`): the daemon checks a Claude session's status against its
   screen (`status_watch.rs`), `session_seen` turns done to idle; the pane (desktop) and the
   agent screen (phone) send it (`workspace/useSeen.ts`). Scene `claude-states` prints `SPINNER`

@@ -1263,8 +1263,9 @@ table (`lib/nav.tsx`), so the sidebar, the palette, the phone's tabs and the row
 no longer show them; a remembered or linked route falls back to Agents, which is the home page now.
 The daemon has the same switch (`ARCHIVED` in `crates/na-protocol`): it does not start Neural's
 watcher or the autopilot (no routines, no connectors) and does not advertise the features, so
-nothing runs unseen. Saved data (`autopilot.json`, `neural.json`) stays on disk. Not touched: the
-Settings sections Neural, Voice and Calls, dictation and the "Hey Neural" call. A call still
+nothing runs unseen. Saved data (`autopilot.json`, `neural.json`) stays on disk. Settings no
+longer lists the sections Neural and Calls (`useSections` in `components/settings/sections.tsx`;
+their panels stay in the code). Not touched: Voice with dictation, and the "Hey Neural" call. A call still
 reaches Neural through the orchestrator, but Neural no longer follows what the agents do (the
 watcher is off); this was not tried after the change. To bring a feature back, flip its entry in both places.
 
