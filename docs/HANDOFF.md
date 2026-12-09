@@ -43,9 +43,16 @@ stylesheet static). **1 in progress.**
 - **D Claude chat on the kit**: checkpoint `f63ed90` (typechecks, tests pass, not reviewed). The
   agent stopped at the weekly Fable limit on 2026-12-09 and was resumed to finish scenes and the
   verification pass (env `/tmp/na-rd-d` :1483).
-- **S Settings** (`SettingsPage.tsx`, `components/settings/**`, `lib/settingsRoute.ts`,
-  `ui/lib/design.ts`, `DesignRoot.tsx`; env `/tmp/na-rd-s` :1484): stopped at the same limit
-  mid-work (uncommitted, typecheck fails in `settings/**`), resumed.
+- **S Settings: done** (`82db3ef`, `components/settings/**`, `SettingsPage.tsx`): library
+  `Dialog` with section list on the desktop (Cmd+,), root list + routes on the phone, search, old
+  ids mapped (`SECTION_MOVED`), AI light pref (`useAiLight` in `ui/lib/design.ts`, default
+  alerts), default view for Claude agents, About with `requestTour()`. Not checked: signed-in
+  Remote, local voice, reports, the Tauri webview. Left over: `claude/Composer.tsx` should pass
+  `light={focused && ai.composer}`; `lib/theme.ts` still carries `scheme`/`accent`/`SCHEMES`
+  (delete with the THEME_SCRIPT parts); `shot.mjs` `more("Remote access")` is stale on phones.
+- **T tour and What's new** (Opus; `lib/tours.ts`, `components/tour/**`, `UpdateDialog.tsx`,
+  `ReleaseNotes.tsx`, `lib/whatsNew.ts`, one mount in `App.tsx`; env `/tmp/na-rd-t` :1486):
+  running. When it is done, Settings' `stepAside`/`resumeSettings` can go.
 - **W workspace and panes** (stage 2, Opus; `WorkspaceView*.tsx`, `PaneTree.tsx`, `Pane.tsx`,
   `components/workspace/**`, `AddWorkspace.tsx`, `lib/layout.ts`; env `/tmp/na-rd-w` :1485):
   running. Sends `session_seen`, per-pane Chat | Terminal, attention light only for needs-you /
@@ -63,15 +70,17 @@ stylesheet static). **1 in progress.**
   action row; `AppShell` has no content column without padding/scroll, drawer breakpoint only
   860/600, `sidebarShortcut` cannot spare terminals; `Page` fade-in by opacity triggers the
   library's own glass warning; `Banner` `width: 100%` plus margin overflows; symbols missing:
-  pin outline, `pin.slash`, aeroplane, select-text. Phone: the dock is bound to the root pane and
+  pin outline, `pin.slash`, aeroplane, select-text. Settings: `Dialog` has no size above 640 px and
+  no sidebar frame, its body carries padding and a mask; WebKit draws no backdrop blur under a
+  bar inside a `Dialog`; a nav row's `detail` overlaps a long label and cannot carry a control;
+  reduced motion cannot be forced; `FluidApp` takes no `light`, there is no light preview part. Phone: the dock is bound to the root pane and
   the tab bar cannot hide while a pane is pushed; `SessionList` swallows the tap after a touch
   swipe, clamps the preview without an action slot, no status label override; `TabBar` has no
   re-tap event; under 44 px: `Chip` 36, `Drawer` close 30, `SessionList` more button 30x28;
   `Banner` inline puts the icon at the top next to a tall action; the island's glass goes flat
   under the shell's keyboard clip-path; the follow engine stops when the scroller's child is
   `display: contents`.
-- Next: stage 3 tour + what's new (`lib/whatsNew.ts` is there, `lib/tours.ts` is not) +
-  Agents/Neural pages, stage 4 the remaining pages and overlays, stage 5 deletion of the neural
+- Next: Agents and Neural pages (stage 3), stage 4 the remaining pages and overlays, stage 5 deletion of the neural
   halves and the final pass (real Tauri window with a `/tmp` home, 360 px, one live Claude CLI).
 Test processes of this round (stop only these): app env `/tmp/na-redesign-ui` on :1461
 (`CLAUDE_CONFIG_DIR=/tmp/na-redesign-claude`), the agents' envs above, the Fluid Goo
