@@ -11,7 +11,9 @@ import { AgentGlyph } from "../AgentGlyph";
 /** Whether Claude agents show the chat view: the saved choice, else the layout's default (phone: chat, desktop: terminal). */
 export function useClaudeChat(phone: boolean): boolean {
   const pref = useUi((u) => u.claudeView);
-  return pref ?? phone;
+  // Chat is the default everywhere (D96); the terminal stays one click away.
+  void phone;
+  return pref ?? true;
 }
 
 type View = "chat" | "terminal";
