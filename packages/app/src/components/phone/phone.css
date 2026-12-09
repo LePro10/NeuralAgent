@@ -406,3 +406,9 @@ html[data-design="fluid"] .na-keys textarea:focus-visible {
   min-height: 100%;
   margin-top: 0;
 }
+
+/* The nav bar's spacer keeps its height. In a column that is taller than the screen (a long
+   conversation) it is a flex child and shrank to nothing, so the first rows lay under the bar. */
+.na-phone .fg-navbar-spacer {
+  flex: none;
+}

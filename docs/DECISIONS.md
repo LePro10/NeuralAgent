@@ -1252,6 +1252,7 @@ no longer show them; a remembered or linked route falls back to Agents, which is
 The daemon has the same switch (`ARCHIVED` in `crates/na-protocol`): it does not start Neural's
 watcher or the autopilot (no routines, no connectors) and does not advertise the features, so
 nothing runs unseen. Saved data (`autopilot.json`, `neural.json`) stays on disk. Not touched: the
-Settings sections Neural, Voice and Calls, dictation, the "Hey Neural" call (they still work as
-before). To bring a feature back, flip its entry in both places.
+Settings sections Neural, Voice and Calls, dictation and the "Hey Neural" call. A call still
+reaches Neural through the orchestrator, but Neural no longer follows what the agents do (the
+watcher is off); this was not tried after the change. To bring a feature back, flip its entry in both places.
 

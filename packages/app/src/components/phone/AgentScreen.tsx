@@ -36,13 +36,14 @@ import {
   type ActionSheetAction,
   type RunState,
 } from "fluid-goo";
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode, useMemo } from "react";
 import { humanError } from "../../lib/agentReason";
 import { agentSays } from "../../lib/agentui";
 import { cachedAgent } from "../../lib/openAgent";
 import { phoneRouter } from "../../lib/phoneRoute";
 import { Docked, useShellSlots } from "../../lib/shellSlots";
 import { useChanges, useClient, useDaemon } from "../../lib/store";
+import { useSeen } from "../workspace/useSeen";
 import { ClaudeView } from "../claude/ClaudeView";
 import { KeyBar } from "../KeyBar";
 import { AgentStatus } from "../status/AgentStatus";
@@ -88,6 +89,10 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
 }) {
   const client = useClient();
   const session = useDaemon((c) => c.state?.sessions[sid]);
+  // "Done" means not looked at yet (D97): this screen showing a finished agent tells the computer so.
+  const shownSessions = useMemo(() => (session ? { [sid]: session } : undefined), [sid, session]);
+  const shownIds = useMemo(() => new Set([sid]), [sid]);
+  useSeen(client, shownSessions, shownIds);
   const ready = useDaemon((c) => !!c.state && c.status === "open");
   const engine = useDaemon((c) => c.state?.profiles.find((p) => p.id === session?.profile_id)?.engine ?? "shell");
   const ws = useDaemon((c) => c.state?.workspaces.find((w) => w.id === session?.workspace_id));

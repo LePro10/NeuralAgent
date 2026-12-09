@@ -70,12 +70,32 @@ stylesheet static). **1 in progress.**
     export a show-sidebar function (the tour clicks the toggle); the What's-new glass dialog lets
     a busy page show through in light mode. The tour's release is tied to the next version
     number: check `lib/tours.ts` `since` values at release time.
-- Running since the evening of 2026-12-09 (Opus, they do not commit): **P Agents and Usage pages**
-  (`AgentsDashboard.tsx`, `UsagePage.tsx`; env `/tmp/na-rd-p` :1487) and **R remaining screens**
-  (files, folder picker, browser pane, changes sheet, one toaster, voice HUD, web remote sign-in
-  `apps/web/src/remote/Remote.tsx`, launch screen colours; env `/tmp/na-rd-r` :1488). After them:
-  stage 5 (delete the neural halves and twins, `lib/theme.ts` schemes, shrink `packages/ui`;
-  the shelved pages keep what they import), then the final pass.
+- **P Agents and Usage: done** (`4597ea1`, `components/agents/**`, `components/usage/**`; the
+  phone's list shares `agents/rows.tsx`). Left over: New agent takes `builderAgents` from the
+  shelved `lib/autopilot` (move it); `.na-ask*` css still lives in `phone.css`; Usage error and
+  empty states and Codex limits were not on screen.
+- **R remaining screens: done** (`f0456f2`): files, changes drawer, folder picker, browser pane,
+  one toaster (mounted by `DesignRoot`), web remote sign-in, launch colours, voice HUD capsule.
+  Left over: `VoiceOverlay` still on lucide/`Shimmer`/Tailwind values; `hud.html` still has
+  `data-accent`; the remote's `DevicePage` uses the old `Page`; `docs/notes/launch.md` still
+  describes lights and bloom; native splash colours should follow `#f5f5f7` / `#0e0e10`
+  (`tauri.conf.json`, `src-tauri/src/lib.rs`, Android `launch.xml`/`colors.xml`/`launch_mark_*`);
+  `scripts/dev/web-remote.mjs` phone step times out looking for the old tab.
+- **Every screen in scope is rebuilt.** What is left, in this order:
+  1. A smoke of the real Tauri build with a `/tmp` home (CSP on a built page, traffic lights:
+     `trafficLightPosition` about x 20 / y 22 is not applied yet, drag region, HUD window, native
+     window colour against the launch frame). Read `scripts/dev/README.md` / `launch.mjs` first
+     and make sure it cannot reach the installed app.
+  2. Stage 5 deletion (mechanical, `worker`): only exports with zero importers across
+     `packages/app`, `apps/desktop`, all of `apps/web` (site, demo, admin, remote); the shelved
+     pages and the call UI count as importers; before/after shots of landing page, demo and
+     `/admin`; `lib/theme.ts` schemes + `THEME_SCRIPT` + its test as a separate commit with the
+     `launch` scene re-run. `/admin` is not migrated in this round.
+  3. Frame times in a wall of 16 panes with lights on.
+  4. **Release blockers that need a real Claude CLI** (haiku profile, never `/model`): one real
+     turn against `status_watch` (the 8 s rule on a real screen), the `cv_action` paths (mode,
+     answer, question, queue, stop, rewind), Allow from an inbox row, chat as default.
+  5. A pass on a real phone (S25) and the installed PWA.
 - The dev daemon `target/debug/neuralagentd` was rebuilt on 2026-12-09 with D97/D98:
   `session_seen` and the screen check work live (checked against `/tmp/na-redesign-ui`).
 - **Shelved (D98, the owner on 2026-12-09): Neural, Autopilot, History.** Hidden by
