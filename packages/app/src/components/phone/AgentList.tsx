@@ -100,7 +100,7 @@ export function AgentList({ inbox, showProject = true, label }: { inbox: Inbox; 
         onOpenChange={(o) => !o && setClosing(null)}
         size="sm"
         title={`Close “${closing?.title ?? ""}”?`}
-        description={closing?.alive ? "The agent stops. Its conversation stays in History." : "Its conversation stays in History."}
+        description={closing?.alive ? "The agent stops and leaves the list." : "It leaves the list."}
         actions={[
           { label: "Cancel" },
           { label: "Close agent", variant: "destructive", onClick: () => (closing ? client.req({ m: "session_close", p: { id: closing.id } }).catch(fail) : undefined) },

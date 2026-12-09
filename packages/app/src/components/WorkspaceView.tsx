@@ -92,8 +92,8 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
         title={asked?.kind === "close-tab" ? `Close ${asked.tab.title}?` : asked?.kind === "close-pane" ? `Stop ${asked.title}?` : ""}
         description={
           asked?.kind === "close-tab"
-            ? `${asked.live === 1 ? "1 running agent stops" : `${asked.live} running agents stop`}. Their conversations stay in History.`
-            : "The agent stops and its pane closes. Its conversation stays in History."
+            ? `${asked.live === 1 ? "1 running agent stops" : `${asked.live} running agents stop`}.`
+            : "The agent stops and its pane closes."
         }
         actions={[{ label: "Cancel" }, { label: "Stop and close", variant: "destructive", onClick: api.answer }]}
       />

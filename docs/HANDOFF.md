@@ -56,15 +56,13 @@ stylesheet static). **1 in progress.**
 - **STOPPED AT THE ACCOUNT'S WEEKLY USAGE LIMIT (2026-12-09, resets Sat 2026-12-12 20:00
   Zurich).** Two build agents died mid-work; their trees typecheck and the tests pass (263), but
   nobody has looked at the result. Pick up here:
-  - **W workspace and panes**: checkpoint `8846e2e` (`WorkspaceView.tsx`, `PaneTree.tsx`,
-    `Pane.tsx`, `EmptyPane.tsx`, `AddWorkspace.tsx`, `components/workspace/**` with
-    `WorkspaceBar.tsx`, `PaneDrag.tsx`, `seen.ts`/`useSeen.ts` for `session_seen`, `agents.ts`,
-    `keys.ts`; scenes `workspace`, `workspace-flow`, `workspace-wall`). It was removing the tab
-    strip stopgap from `desktop.css` when it stopped. To do: run the three scenes, look at the
-    shots (1/2/4/6/9/16 panes, light and dark, 900 to 1920 px), check the brief's list
-    (per-pane Chat | Terminal, attention light only for needs-you/failed, focus mark, drag to
-    swap, dividers, zoom, new-agent picker, add-workspace dialog, shortcuts, `data-tour`
-    attributes `tabs`, `new-agent`, `pane`, `view-switch`), frame times in a wall of 16.
+  - **W workspace and panes: checked by the orchestrator** (`8846e2e`): scene `workspace-flow`
+    (28 checks: split, swap by drag, edge drop, rename, Chat | Terminal per pane, close confirm,
+    new agent, stopped/crashed, add-workspace dialog, narrow bar) passes in WebKit dark and
+    Chromium light with a clean console; `workspace-wall` with 16 panes looks right (only
+    needs-you panes lit orange, failed red hairline, one composer). Not done: frame times in a
+    wall of 16, `session_seen` against a new daemon, the empty chat's greeting is cut in small
+    tiles, the pane light does not read the Settings light choice yet (check `Pane.tsx`).
   - **T tour and What's new: done** (`ffefa94`; `lib/tours.ts`, `components/tour/**`,
     `StartMoments` mounted in `App.tsx`, `UpdateDialog`/`ReleaseNotes` on the library, scene
     `tour` with one case per run). Left over: Settings' `stepAside`/`resumeSettings` can go;

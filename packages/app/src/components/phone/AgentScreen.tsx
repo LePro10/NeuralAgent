@@ -275,7 +275,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
             onOpenChange={setClosing}
             size="sm"
             title={`Stop ${session.title}?`}
-            description="The agent stops and closes. Its conversation stays in History."
+            description="The agent stops and its screen closes."
             actions={[{ label: "Cancel" }, { label: "Stop and close", variant: "destructive", onClick: close }]}
           />
           <NewSheet open={adding} onClose={() => setAdding(false)} workspaceId={session.workspace_id} />
