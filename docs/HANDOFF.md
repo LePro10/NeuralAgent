@@ -33,13 +33,25 @@ stylesheet static). **1 in progress.**
   broken top left; `NeuralPage` has its own head and two glass warnings; `SettingsPage` sticky
   column still counts with `--safe-top + 72px`; `lib/layout.ts` `frontTabFor` does not clear
   `zoomed`; `useUi().sidebarPinned` is unused; panes have 8 px margin, the toolbar 24 px.
-- Running (Fable build agents, disjoint folders, they do not commit): **B phone shell**
-  (`components/phone/**`, `lib/phoneRoute.ts`, `KeyBar.tsx`; env `/tmp/na-rd-b` :1482),
-  **D Claude chat on the kit** (`components/claude/**`, `ui/styles/claude.css`; env `/tmp/na-rd-d`
-  :1483), **S Settings** (`SettingsPage.tsx`, `components/settings/**`, `lib/settingsRoute.ts`,
-  `ui/lib/design.ts`, `DesignRoot.tsx`; env `/tmp/na-rd-s` :1484). If a session ends while they
-  run: `git status`, `pnpm typecheck && pnpm test`, look at their screenshots (`/tmp/na-rd-*-shots`)
-  next to `ref/library/`, then commit per part (`styles/app.css` last).
+- **B phone shell: done** (`6fe6e27`, `components/phone/**`): one `MobileShell` with two spaces
+  (tabs with a `PaneStack` per tab; an agent space without the tab bar, because the library binds
+  the dock to the root pane), inbox with answers in place, `AgentScreen.tsx`, `lib/phoneRoute.ts`.
+  Not checked on a real phone. Left over from its report: `desktop.css` has an unlayered generic
+  `.na-page`; the chat shows its own "This session has ended." next to the shell's banner;
+  `NeuralPage` glass warnings; stale comments in `ClaudeViewSwitch.tsx` and `claude/PromptCard.ts`;
+  unused `HomeFolderRow` in `files/HomeAccess.tsx`.
+- **D Claude chat on the kit**: checkpoint `f63ed90` (typechecks, tests pass, not reviewed). The
+  agent stopped at the weekly Fable limit on 2026-12-09 and was resumed to finish scenes and the
+  verification pass (env `/tmp/na-rd-d` :1483).
+- **S Settings** (`SettingsPage.tsx`, `components/settings/**`, `lib/settingsRoute.ts`,
+  `ui/lib/design.ts`, `DesignRoot.tsx`; env `/tmp/na-rd-s` :1484): stopped at the same limit
+  mid-work (uncommitted, typecheck fails in `settings/**`), resumed.
+- **W workspace and panes** (stage 2, Opus; `WorkspaceView*.tsx`, `PaneTree.tsx`, `Pane.tsx`,
+  `components/workspace/**`, `AddWorkspace.tsx`, `lib/layout.ts`; env `/tmp/na-rd-w` :1485):
+  running. Sends `session_seen`, per-pane Chat | Terminal, attention light only for needs-you /
+  failed.
+  If a session ends while agents run: `git status`, `pnpm typecheck && pnpm test`, look at their
+  screenshots (`/tmp/na-rd-*-shots`) next to `ref/library/`, then commit per part.
 - Status fix (D97, `a9aaa1a`, `d2e5023`): the daemon checks a Claude session's status against its
   screen (`status_watch.rs`), `session_seen` turns done to idle. **Not wired in the UI yet**: the
   pane (desktop) and the agent screen (phone) must send `session_seen` (stage 2). The dev daemon
@@ -51,9 +63,14 @@ stylesheet static). **1 in progress.**
   action row; `AppShell` has no content column without padding/scroll, drawer breakpoint only
   860/600, `sidebarShortcut` cannot spare terminals; `Page` fade-in by opacity triggers the
   library's own glass warning; `Banner` `width: 100%` plus margin overflows; symbols missing:
-  pin outline, `pin.slash`, aeroplane.
-- Next: stage 2 workspace and pane frame (per-pane Chat | Terminal, attention light only on
-  needs-you/failed, composer only in the focused pane), stage 3 settings + tour + what's new +
+  pin outline, `pin.slash`, aeroplane, select-text. Phone: the dock is bound to the root pane and
+  the tab bar cannot hide while a pane is pushed; `SessionList` swallows the tap after a touch
+  swipe, clamps the preview without an action slot, no status label override; `TabBar` has no
+  re-tap event; under 44 px: `Chip` 36, `Drawer` close 30, `SessionList` more button 30x28;
+  `Banner` inline puts the icon at the top next to a tall action; the island's glass goes flat
+  under the shell's keyboard clip-path; the follow engine stops when the scroller's child is
+  `display: contents`.
+- Next: stage 3 tour + what's new (`lib/whatsNew.ts` is there, `lib/tours.ts` is not) +
   Agents/Neural pages, stage 4 the remaining pages and overlays, stage 5 deletion of the neural
   halves and the final pass (real Tauri window with a `/tmp` home, 360 px, one live Claude CLI).
 Test processes of this round (stop only these): app env `/tmp/na-redesign-ui` on :1461
