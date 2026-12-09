@@ -1,0 +1,39 @@
+/*
+ * Tour and release notes (components/tour, ReleaseNotes.tsx, UpdateDialog.tsx): the little that sits
+ * between Fluid Goo's Dialog / Drawer / Changelog and our content. Colours, type and spacing come
+ * from the library's tokens (--fg-*).
+ */
+
+/* The body of the notes sheet: the release notes and what is said around them, one column. */
+.na-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.na-notes__loading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 4px;
+}
+
+.na-notes__empty {
+  margin: 0;
+  font-size: var(--fg-text-subhead);
+  line-height: var(--fg-leading-subhead);
+  color: var(--fg-label-secondary);
+}
+
+/* Phone sheet: the actions share the width, each a full-size touch target. */
+.na-notes__footer {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+}
+
+.na-notes__footer > * {
+  flex: 1 1 0;
+  min-width: 0;
+}

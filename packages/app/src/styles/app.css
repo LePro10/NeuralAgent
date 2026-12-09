@@ -19,8 +19,12 @@
 @import "../components/phone/phone.css";
 /* The Claude chat: layout around the Fluid Goo Claude Code kit (components/claude). */
 @import "../components/claude/claude.css";
+/* The workspace: its toolbar bar, the wall of panes, the pane frame (components/workspace). */
+@import "../components/workspace/workspace.css";
 /* Settings: the dialog with its section list, and what a section puts inside a group (components/settings). */
 @import "../components/settings/settings.css";
+/* Tour and release notes: the notes sheet around Fluid Goo's Changelog (components/tour). */
+@import "../components/tour/tour.css";
 
 @source "../";
 @source "../../../ui/ui";

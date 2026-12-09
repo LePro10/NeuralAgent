@@ -7,10 +7,15 @@ import type { ChangelogEntry } from "./platform.ts";
 
 const KEY = "neuralagent.seen";
 
-/** What this device has seen: the app version last started and the tours run to their end or skipped. */
+/**
+ * What this device has seen: the app version last started, the tours run to their end or skipped,
+ * and the tours it is still owed (a first run records its version at once, but its welcome tour
+ * waits for the first workspace; if the app closes before, the tour is still due next start).
+ */
 export interface Seen {
   version: string | null;
   tours: string[];
+  owed?: string[];
 }
 
 /** A tour that belongs to a release: offered once, after the update to `since` or later. */
@@ -45,8 +50,12 @@ export function hasFeatures(entry: ChangelogEntry): boolean {
 export function startMoment(args: { seen: Seen | null; current: string; changelog: ChangelogEntry[]; tours: TourRef[]; usedBefore: boolean }): StartMoment {
   const { seen, current, changelog, tours, usedBefore } = args;
   if (!current) return { kind: "none" };
+  // A first run whose welcome tour never got its moment: it comes first, before any news (to
+  // someone who has not seen the app yet, everything in it is new).
+  if (seen && owesWelcome(seen, tours)) return { kind: "welcome" };
   if (!seen || seen.version === null) {
-    if (!usedBefore) return { kind: "welcome" };
+    const welcomeDone = !!seen && seen.tours.some((id) => tours.some((t) => t.id === id && !t.since));
+    if (!usedBefore && !welcomeDone) return { kind: "welcome" };
     const own = changelog.filter((e) => !e.unreleased && compareVersions(e.version, current) === 0);
     if (!own.some(hasFeatures)) return { kind: "none" };
     // Someone who knows the old app and sees this one for the first time: the tour of this release,
@@ -59,6 +68,23 @@ export function startMoment(args: { seen: Seen | null; current: string; changelo
   const notes = notesBetween(changelog, seen.version, current);
   if (!notes.some(hasFeatures)) return { kind: "none" };
   return { kind: "news", notes, tour: tourFor(tours, seen.version, current, seen.tours) };
+}
+
+/**
+ * Does this start's decision depend on the release notes? Not on a first run, for an owed tour or
+ * on the version seen last (the usual start): then the notes need not be fetched at all.
+ */
+export function needsNotes(args: { seen: Seen | null; current: string; tours: TourRef[]; usedBefore: boolean }): boolean {
+  const { seen, current, usedBefore } = args;
+  if (!current || startMoment({ ...args, changelog: [] }).kind === "welcome") return false;
+  if (!seen || seen.version === null) return usedBefore;
+  return compareVersions(current, seen.version) > 0;
+}
+
+/** Is the welcome tour (the one without `since`) still owed to this device and not run yet? */
+function owesWelcome(seen: Seen, tours: TourRef[]): boolean {
+  const welcome = tours.find((t) => !t.since)?.id;
+  return !!welcome && (seen.owed ?? []).includes(welcome) && !seen.tours.includes(welcome);
 }
 
 /** The newest tour for a release after `from` up to `to` that was not run yet. */
@@ -81,12 +107,35 @@ export function settles(seen: Seen | null, current: string, changelog: Changelog
   return changelog.length > 0;
 }
 
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === "string") : []);
+
+/** The record as stored (`raw`), tolerant of older and broken values. */
+export function parseSeen(raw: string | null): Seen | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<Record<keyof Seen, unknown>> | null;
+    if (!v || typeof v !== "object") return null;
+    return { version: typeof v.version === "string" ? v.version : null, tours: strings(v.tours), owed: strings(v.owed) };
+  } catch {
+    return null;
+  }
+}
+
+/** The record after a first run: this version is seen, the welcome tour `tour` is owed until it runs. */
+export function firstRun(seen: Seen | null, version: string, tour: string): Seen {
+  const owed = seen?.owed ?? [];
+  return { version, tours: seen?.tours ?? [], owed: owed.includes(tour) ? owed : [...owed, tour] };
+}
+
+/** The record after a tour ran to its end or was skipped: done, and no longer owed. */
+export function tourDone(seen: Seen | null, id: string): Seen {
+  const tours = seen?.tours ?? [];
+  return { version: seen?.version ?? null, tours: tours.includes(id) ? tours : [...tours, id], owed: (seen?.owed ?? []).filter((t) => t !== id) };
+}
+
 export function readSeen(): Seen | null {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    const v = JSON.parse(raw) as Partial<Seen>;
-    return { version: typeof v.version === "string" ? v.version : null, tours: Array.isArray(v.tours) ? v.tours.filter((t): t is string => typeof t === "string") : [] };
+    return parseSeen(localStorage.getItem(KEY));
   } catch {
     return null;
   }
@@ -102,13 +151,17 @@ function write(seen: Seen) {
 
 /** Records the running version as seen (keeps the tours). */
 export function markVersionSeen(version: string) {
-  write({ version, tours: readSeen()?.tours ?? [] });
+  write({ tours: [], owed: [], ...readSeen(), version });
+}
+
+/** Records a first run: the version is seen, the welcome tour `tour` is owed until it runs. */
+export function markFirstRun(version: string, tour: string) {
+  write(firstRun(readSeen(), version, tour));
 }
 
 /** Records a tour as done (finished or skipped: it is not offered again by itself). */
 export function markTourSeen(id: string) {
-  const seen = readSeen() ?? { version: null, tours: [] };
-  if (!seen.tours.includes(id)) write({ ...seen, tours: [...seen.tours, id] });
+  write(tourDone(readSeen(), id));
 }
 
 /**

@@ -1,12 +1,16 @@
-// "NeuralAgent X is available": what changed since this version and Install now / Later (desktop),
-// Reload (web remote, Android shell). Also "What's new" for the running version. State: lib/updates.ts.
-import { Button, Callout, Meter, Sheet } from "@neuralagent/ui";
-import { ArrowDownToLine, ExternalLink, RefreshCw } from "lucide-react";
+// "Version X is ready": what changed since this version, Install now / Later (desktop) or Reload
+// (web remote, Android shell), the download while it installs, and what went wrong. Also "What's
+// new in <version>" for the running version (Settings → About, the version in the sidebar). State:
+// lib/updates.ts. Frame and notes are shared with "What's new" after an update (components/tour/).
+// It waits while a start moment (What's new, a tour) is on screen, then comes up by itself.
+import { Banner, Button, Progress } from "fluid-goo";
 import { useEffect, useState } from "react";
 import type { ChangelogEntry } from "../lib/platform";
 import { usePlatform } from "../lib/store";
-import { applyUpdate, checkNow, closeUpdateDialog, loadChangelog, notesFor, useUpdates } from "../lib/updates";
+import { applyUpdate, closeUpdateDialog, loadChangelog, notesFor, useUpdates } from "../lib/updates";
 import { CHANGELOG_URL, ReleaseNotes } from "./ReleaseNotes";
+import { NotesSheet, type NotesAction } from "./tour/NotesSheet";
+import { useStartMoment } from "./tour/moments";
 
 /** Notes for the dialog: the versions between this one and the offer, or this version's own. */
 function useDialogNotes(): ChangelogEntry[] | null {
@@ -32,88 +36,76 @@ export function UpdateDialog() {
   const platform = usePlatform();
   const u = useUpdates();
   const notes = useDialogNotes();
+  const held = useStartMoment((s) => s.showing !== null);
+  // The mode it opened in stays while it leaves (the dialog keeps its content on the way out).
+  const [mode, setMode] = useState(u.dialog);
+  useEffect(() => void (u.dialog && setMode(u.dialog)), [u.dialog]);
+
   const web = u.kind === "web";
-  const offer = u.dialog === "offer" ? u.offer : null;
+  const offer = mode === "offer" ? u.offer : null;
   const sameVersion = !!offer && offer.version === u.current;
   const svc = u.service;
   const serviceBehind = !!svc?.version && !!u.current && svc.version !== u.current;
+  const progress = u.progress ?? 0;
 
-  const title = offer
-    ? sameVersion
-      ? "A new version is ready"
-      : `NeuralAgent ${offer.version} is available`
-    : `What's new in ${u.current || "NeuralAgent"}`;
+  const title = offer ? (sameVersion ? "A new version is ready" : `Version ${offer.version} is ready`) : `What’s new in ${u.current || "NeuralAgent"}`;
+  const description = offer
+    ? web
+      ? "Reload to use it. Your agents keep running on your computer."
+      : `You have ${u.current || "an older version"}. Installing restarts only this window; your agents keep running.`
+    : u.offer
+      ? `Version ${u.offer.version} is ready to install.`
+      : undefined;
 
-  const actions = offer ? (
-    <div className="flex items-center gap-2">
-      <Button variant="ghost" onClick={closeUpdateDialog} className="flex-1">
-        Later
-      </Button>
-      {u.installing ? (
-        <Meter value={u.progress ?? 0} size="sm" className="flex-1" label={(u.progress ?? 0) >= 1 ? "Restarting…" : `Downloading ${Math.round((u.progress ?? 0) * 100)} %`} />
-      ) : (
-        <Button Icon={web ? RefreshCw : ArrowDownToLine} onClick={() => void applyUpdate()} className="flex-1">
-          {web ? "Reload now" : "Install now"}
-        </Button>
-      )}
-    </div>
-  ) : (
-    <div className="flex items-center gap-2">
-      <Button variant="ghost" Icon={ExternalLink} onClick={() => platform.openExternal(CHANGELOG_URL)} className="flex-1">
-        Full changelog
-      </Button>
-      <Button variant="ghost" Icon={RefreshCw} busy={u.checking} onClick={() => void checkNow()} className="flex-1">
-        Check for updates
-      </Button>
-    </div>
-  );
+  const actions: NotesAction[] = offer
+    ? [
+        { label: "Later", disabled: u.installing },
+        {
+          label: web ? "Reload" : u.error ? "Try again" : "Install now",
+          preferred: true,
+          keepOpen: true,
+          disabled: u.installing,
+          onClick: () => applyUpdate(),
+        },
+      ]
+    : [{ label: "Full changelog", keepOpen: true, onClick: () => platform.openExternal(CHANGELOG_URL) }, { label: "Done", preferred: true }];
 
   return (
-    <Sheet open={!!u.dialog} onClose={closeUpdateDialog} desktop="dialog" size="md" eyebrow={offer ? "Update" : "NeuralAgent"} title={title} footer={actions}>
-      <div className="flex flex-col gap-5 pb-1">
-        <p className="text-small text-dim">
-          {offer
-            ? sameVersion
-              ? `Improvements to the web app since this page was loaded (version ${u.current}).`
-              : `You have ${u.current || "an older version"}. ${notes && notes.length > 1 ? `Changes in the ${notes.length} versions since then:` : "What changes:"}`
-            : u.offer
-              ? `Version ${u.offer.version} is available.`
-              : u.checkedAt && !u.error
-                ? "You have the newest version."
-                : "Release notes for the version you are running."}
-        </p>
-
-        {/* What changes comes right under its heading line; the reassurance follows. */}
-        {!(sameVersion && notes?.length === 0) && <ReleaseNotes entries={notes} heading={!!offer || (notes?.length ?? 0) > 1} />}
-        {offer && !web && (
-          <Callout title="Your agents keep running">
-            Installing restarts only the app window (a few seconds). The background service keeps every agent and terminal running and
-            moves to the new version by itself once none is running.
-          </Callout>
-        )}
-        {offer && web && (
-          <Callout title="Nothing is interrupted">
-            Reloading loads the new version of this page. Your agents run on your computer and keep running.
-          </Callout>
-        )}
-
-        {!offer && serviceBehind && svc && (
-          <Callout
-            tone={svc.error ? "danger" : "neutral"}
-            title={svc.error ? "The background service did not switch" : `The background service still runs ${svc.version}`}
-            action={
-              svc.error ? (
-                <Button size="sm" variant="ghost" busy={svc.switching} onClick={() => platform.updates?.service?.retry()}>
-                  Retry
-                </Button>
-              ) : undefined
-            }
-          >
-            {svc.error ?? "It switches to this version by itself as soon as no agent or terminal is running."}
-          </Callout>
-        )}
-        {u.error && u.installing === false && offer && <p className="text-small text-danger">Last attempt failed: {u.error}</p>}
-      </div>
-    </Sheet>
+    <NotesSheet open={!!u.dialog && !held} onOpenChange={(open) => !open && !u.installing && closeUpdateDialog()} title={title} description={description} actions={actions}>
+      {offer && u.installing && (
+        <Progress
+          className="na-notes__progress"
+          size="sm"
+          value={Math.round(progress * 100)}
+          label={progress >= 1 ? "Restarting…" : "Downloading the update"}
+          showValue={progress < 1}
+        />
+      )}
+      {offer && !u.installing && u.error && (
+        <Banner tone="danger" size="sm" title="The update did not install">
+          {u.error}
+        </Banner>
+      )}
+      {!(sameVersion && notes?.length === 0) && (
+        <ReleaseNotes entries={notes} seenVersion={offer ? u.current || undefined : undefined} empty={offer ? "No release notes for this update." : "No release notes for this version yet."} />
+      )}
+      {sameVersion && notes?.length === 0 && <p className="na-notes__empty">Improvements to the web app since this page was loaded.</p>}
+      {!offer && serviceBehind && svc && (
+        <Banner
+          tone={svc.error ? "danger" : "neutral"}
+          size="sm"
+          title={svc.error ? "The background service did not switch" : `The background service still runs ${svc.version}`}
+          actions={
+            svc.error ? (
+              <Button size="sm" variant="soft" onClick={() => platform.updates?.service?.retry()}>
+                Retry
+              </Button>
+            ) : undefined
+          }
+        >
+          {svc.error ?? "It switches to this version by itself as soon as no agent or terminal is running."}
+        </Banner>
+      )}
+    </NotesSheet>
   );
 }

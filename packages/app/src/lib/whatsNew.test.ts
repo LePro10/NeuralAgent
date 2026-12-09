@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ChangelogEntry } from "./platform.ts";
-import { hasFeatures, settles, startMoment, type TourRef } from "./whatsNew.ts";
+import { firstRun, hasFeatures, needsNotes, parseSeen, settles, startMoment, tourDone, type Seen, type TourRef } from "./whatsNew.ts";
 
 const entry = (version: string, ...titles: string[]): ChangelogEntry => ({
   version,
@@ -12,7 +12,7 @@ const entry = (version: string, ...titles: string[]): ChangelogEntry => ({
 
 const LOG = [entry("0.7.1", "Fixed"), entry("0.7.0", "New", "Fixed"), entry("0.6.1", "Improved"), entry("0.6.0", "New")];
 const TOURS: TourRef[] = [{ id: "welcome" }, { id: "redesign", since: "0.7.0" }];
-const ask = (seen: { version: string | null; tours: string[] } | null, current: string, more: Partial<Parameters<typeof startMoment>[0]> = {}) =>
+const ask = (seen: Seen | null, current: string, more: Partial<Parameters<typeof startMoment>[0]> = {}) =>
   startMoment({ seen, current, changelog: LOG, tours: TOURS, usedBefore: false, ...more });
 
 describe("hasFeatures", () => {
@@ -73,6 +73,55 @@ describe("startMoment", () => {
   it("shows nothing without a version or without notes", () => {
     assert.deepEqual(ask({ version: "0.6.0", tours: [] }, ""), { kind: "none" });
     assert.deepEqual(ask({ version: "0.6.0", tours: [] }, "0.7.0", { changelog: [] }), { kind: "none" });
+  });
+});
+
+describe("the record across starts", () => {
+  it("still owes the welcome tour after a first run that closed before the tour, never news", () => {
+    // First start: the version is recorded, the tour waits for the first workspace; the app closes.
+    const after = firstRun(null, "0.7.0", "welcome");
+    // Second start: other keys exist by now (theme, usage notice), so the device looks used before.
+    assert.deepEqual(ask(after, "0.7.0", { usedBefore: true }), { kind: "welcome" });
+  });
+
+  it("gives an owed welcome tour, and nothing else, when an update with features came in between", () => {
+    assert.deepEqual(ask(firstRun(null, "0.6.0", "welcome"), "0.7.0", { usedBefore: true }), { kind: "welcome" });
+  });
+
+  it("never brings a finished or skipped tour back by itself", () => {
+    const done = tourDone(firstRun(null, "0.7.0", "welcome"), "welcome");
+    assert.deepEqual(done, { version: "0.7.0", tours: ["welcome"], owed: [] });
+    assert.deepEqual(ask(done, "0.7.0", { usedBefore: true }), { kind: "none" });
+    // Even a record that lost its version (an older build wrote only the tour).
+    assert.deepEqual(ask({ version: null, tours: ["welcome"] }, "0.7.1"), { kind: "none" });
+  });
+
+  it("keeps what it knows when a tour is done before any version was recorded", () => {
+    assert.deepEqual(tourDone(null, "redesign"), { version: null, tours: ["redesign"], owed: [] });
+    assert.deepEqual(firstRun({ version: "0.6.0", tours: ["x"], owed: ["welcome"] }, "0.7.0", "welcome"), { version: "0.7.0", tours: ["x"], owed: ["welcome"] });
+  });
+
+  it("reads old, partial and broken records", () => {
+    assert.equal(parseSeen(null), null);
+    assert.equal(parseSeen("{oops"), null);
+    assert.equal(parseSeen("null"), null);
+    assert.deepEqual(parseSeen('{"version":"0.6.0","tours":["welcome",3]}'), { version: "0.6.0", tours: ["welcome"], owed: [] });
+    assert.deepEqual(parseSeen('{"version":7,"owed":["welcome"]}'), { version: null, tours: [], owed: ["welcome"] });
+  });
+});
+
+describe("needsNotes", () => {
+  const needs = (seen: Seen | null, current: string, usedBefore = false) => needsNotes({ seen, current, tours: TOURS, usedBefore });
+  it("does not fetch the notes for a first run, an owed tour or the same version", () => {
+    assert.equal(needs(null, "0.7.0"), false);
+    assert.equal(needs(firstRun(null, "0.6.0", "welcome"), "0.7.0", true), false);
+    assert.equal(needs({ version: "0.7.0", tours: [] }, "0.7.0", true), false);
+    assert.equal(needs({ version: "0.7.1", tours: [] }, "0.7.0", true), false);
+  });
+
+  it("fetches them after an update and for someone who used the app before the record existed", () => {
+    assert.equal(needs({ version: "0.6.0", tours: [] }, "0.7.0"), true);
+    assert.equal(needs(null, "0.7.0", true), true);
   });
 });
 
