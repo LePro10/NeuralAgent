@@ -110,9 +110,11 @@ browser pane, call and voice screens, update dialog. Each is rebuilt from librar
 
 ## Checking your work
 Typecheck and static screenshots cannot see whether something feels right, so:
-- Own test environment: `node scripts/dev/env.mjs up --home /tmp/na-rd-<you> --port <yours> --seed`
-  (never the installed app; stop only what you started). Screenshots:
-  `node scripts/dev/shot.mjs <scene> --home … --port … --devices small,desk --schemes dark,light`.
+- Own test environment, always with its own Claude config folder (otherwise scenes write
+  fixtures into the owner's real `~/.claude`):
+  `CLAUDE_CONFIG_DIR=/tmp/na-rd-<you>-claude node scripts/dev/env.mjs up --home /tmp/na-rd-<you> --port <yours> --seed`
+  (never the installed app; stop only what you started). Screenshots, same variable:
+  `CLAUDE_CONFIG_DIR=… node scripts/dev/shot.mjs <scene> --home … --port … --devices small,desk --schemes dark,light`.
   `small` is 360×780 touch (Chromium), `desk` is 1440×900 (WebKit, like the macOS app).
 - Live Claude chat states (streaming, running step, permission, question, plan, error):
   scene `claude-states` (`scripts/dev/scenes/claude-states.mjs`, header explains it).

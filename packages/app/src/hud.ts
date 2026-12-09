@@ -3,3 +3,4 @@
 export type { VoiceStatus } from "./lib/voice";
 export { VoiceHud, type VoiceLevelSource } from "./components/VoiceHud";
 export type { HudCallState } from "./lib/platform";
+export { DesignRoot } from "@neuralagent/ui";

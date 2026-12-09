@@ -1,4 +1,4 @@
-import { type HudCallState, type VoiceLevelSource, type VoiceStatus, VoiceHud } from "@neuralagent/app/hud";
+import { DesignRoot, type HudCallState, type VoiceLevelSource, type VoiceStatus, VoiceHud } from "@neuralagent/app/hud";
 import "@neuralagent/app/styles.css";
 import { invoke } from "@tauri-apps/api/core";
 import { emitTo, listen } from "@tauri-apps/api/event";
@@ -46,6 +46,8 @@ function Hud() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Hud />
+    <DesignRoot bare>
+      <Hud />
+    </DesignRoot>
   </StrictMode>,
 );

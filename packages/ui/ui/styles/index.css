@@ -9,7 +9,6 @@
 @import "./base.css";
 @import "./effects.css";
 @import "./phone.css";
-/* Fluid Goo's stylesheet, in its own layer below Tailwind's utilities (the order is declared at
-   the top of the app's stylesheet), then our tokens re-pointed at Fluid Goo's. */
-@import "./fluid-goo.css";
+/* Our tokens re-pointed at Fluid Goo's (D96). Fluid Goo's own stylesheet (`./fluid-goo.css`) is
+   imported by each app entry that renders components, not here: the website's pages do not need it. */
 @import "./fluid.css";

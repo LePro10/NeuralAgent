@@ -1,6 +1,7 @@
-/* Layer order: Fluid Goo's stylesheet (fluid design, D94) sits below Tailwind's utilities. */
+/* Layer order: Fluid Goo's stylesheet sits below Tailwind's utilities. */
 @layer theme, base, fluid-goo, components, utilities;
 @import "tailwindcss";
+@import "@neuralagent/ui/styles/fluid-goo.css";
 @import "@neuralagent/ui/styles.css";
 @import "@xterm/xterm/css/xterm.css";
 @import "@fontsource-variable/dm-sans";

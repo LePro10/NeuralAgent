@@ -1,0 +1,3 @@
+/* The admin pages render `@neuralagent/ui` components, which are drawn with Fluid Goo (D96).
+   The layer order is declared in ../styles.css. */
+@import "@neuralagent/ui/styles/fluid-goo.css";

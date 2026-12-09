@@ -1,7 +1,7 @@
 // A demo frame: the real NeuralAgent app (desktop layout at >= 900 px, phone layout below) running
 // against the fake daemon of a world. Loaded as /demo/?embed=1&view=desk|phone in an iframe (or on
 // its own). Exposes `window.__naDemoFrame` (see api.ts).
-import { App, DaemonProvider, useUi, type Platform } from "@neuralagent/app";
+import { App, DaemonProvider, DesignRoot, useUi, type Platform } from "@neuralagent/app";
 import { DaemonClient } from "@neuralagent/protocol";
 import { detectPlatform } from "@neuralagent/ui";
 import { createRoot } from "react-dom/client";
@@ -201,7 +201,9 @@ export async function bootFrame(q: URLSearchParams): Promise<void> {
 
   createRoot(document.getElementById("root")!).render(
     <DaemonProvider client={c} platform={platform}>
-      <App />
+      <DesignRoot>
+        <App />
+      </DesignRoot>
       {traffic && (
         <div className="demo-lights" aria-hidden="true">
           <i />

@@ -5,6 +5,36 @@ Current state for a fresh session. Start with [../AGENTS.md](../AGENTS.md) (rule
 plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoffs:
 [archive/HANDOFF-2026-10-30.md](archive/HANDOFF-2026-10-30.md) and git history of this file.
 
+## Redesign on Fluid Goo (D96), in progress (started 2026-12-09)
+The owner's order: autonomous, no time limit, across usage limits; keep this section current and
+carry on (no `/clear` stop). Plan, principles, build rules: [notes/redesign.md](notes/redesign.md).
+Maps for this round (git-ignored): `research-local/redesign/library-map.md` (Fluid Goo 0.19 for a
+consumer), `research-local/redesign/app-map.md` (every screen, navigation, data, test tooling).
+Reference pictures: `research-local/redesign/ref/library/` (the library's mockups: the acceptance
+bar, compare side by side) and `ref/before/` (the app before).
+Owner's answers (2026-12-09): library bugs are fixed in `~/Documents/fluid-goo` on a branch, npm
+release only with their go; scope = the apps (desktop, phone remote, Android), landing page later;
+agents may commit locally (no push, no release); never touch the running installed app.
+**Main is not releasable until this round is done:** `/admin`, the website demo and the voice HUD
+still render old components through the flipped `byDesign` (check before any deploy).
+
+Stage (see the note): **0 done** (`4c84d78`: fluid-goo 0.19.0, `FluidApp` root, one design,
+stylesheet static). **1 in progress.**
+- Done in 1: scene `claude-states` being written by a worker (`scripts/dev/scenes/claude-states.mjs`).
+- Next, by the orchestrator before any build agent: split `App.tsx` into a desktop and a phone
+  root; one status component; one navigation table; decide how pages that are not rebuilt yet sit
+  in the new shells; spike the Claude Code kit in a wall of 6/9/16 panes (glass budget, frame
+  time) to decide whether every pane carries a glass composer.
+- Then build agents (2-3 at a time, disjoint paths): desktop shell, phone shell; workspace and
+  panes, Claude chat on the kit; settings, tour, Agents/Neural; the rest; deletion of the neural
+  halves.
+Test processes of this round (stop only these): app env `/tmp/na-redesign-ui` on :1461
+(`CLAUDE_CONFIG_DIR=/tmp/na-redesign-claude`), worker env `/tmp/na-rd-fix` on :1471, the Fluid Goo
+docs dev server on :5187 (mockups; `research-local/redesign/shoot-docs.mjs` screenshots them).
+Open: `fluid-goo@0.19.0` sits in `minimumReleaseAgeExclude`; the launch frame still paints the old
+ground colours; `FluidApp` and `syncThemeColor()` both write the theme-color meta (pick one);
+chat as the default view needs one live pass with a real Claude CLI (haiku profile).
+
 ## Marketing analysis (2026-11-16)
 Report (German, git-ignored): `research-local/marketing-analyse.md`; plan in five phases:
 `research-local/marketing-plan.md` (owner's order: free reach first, then learn from the new users; no user mails, no paid
