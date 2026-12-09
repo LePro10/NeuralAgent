@@ -43,6 +43,7 @@ import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { daemonBin } from "../lib.mjs";
+import { SPINNER } from "../seed.mjs";
 import { live as subLive, writeFixture } from "../subagent-fixture.mjs";
 
 // ───────────── UI-DEPENDENT: how the chat view is opened ─────────────
@@ -78,6 +79,8 @@ const scrollEnd = (p) => p.locator(".cc-scroll").first().evaluate((el) => el.scr
 // ───────────── end of UI-dependent part ─────────────
 
 const SCRATCH = join(tmpdir(), "na-states");
+/** The states that stay working (a turn runs to the end of the state). */
+const WORKING = new Set(["stream", "queue"]);
 const STATES = ["done", "stream", "permission", "question", "plan", "error", "queue", "subagents"];
 
 // ---- transcript builders (Claude Code JSONL) ----
@@ -259,32 +262,52 @@ export default async function scene(ctx) {
   // Desktop: a second pane next to the chat. The new pane takes the focus, so the chat is the
   // unfocused one (no composer, one quiet line, or the ask when one is open); then the window
   // shrinks until the chat's pane is about 320 px wide, and a click gives it the keyboard back.
-  // Extra panes close again (empty launchers close without a question; never confirm one).
+  // Extra panes close again: only empty ones, from the last (their button is "Close"; the chat's
+  // own says "Stop and close" and is never pressed here). A pane shows its controls once focused.
   const closeExtra = async () => {
-    for (let i = 0; i < 4 && (await p.getByRole("button", { name: /^Split right/ }).count()) > 1; i++) {
-      await p.getByRole("button", { name: /^Close \(/ }).last().click({ force: true }).catch((e) => log("close pane:", e.message.split("\n")[0]));
-      await sleep(700);
-      if (await button("Stop and close").count()) await tap(button("Cancel"));
+    for (let i = 0; i < 8; i++) {
+      const panes = p.locator(".na-pane");
+      const n = await panes.count();
+      if (n <= 1) break;
+      const last = panes.nth(n - 1);
+      if (await last.locator(".cc-view").count()) break;
+      const bb = await last.boundingBox();
+      await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height - 30);
+      await sleep(300);
+      const x = last.locator(".na-pane__actions").getByRole("button", { name: "Close", exact: true });
+      if (!(await x.count())) break;
+      await x.click({ force: true }).catch((e) => log("close pane:", e.message.split("\n")[0]));
+      await sleep(600);
     }
+  };
+  const chatPane = () => p.locator(".na-pane").filter({ has: p.locator(".cc-view") }).first();
+  const focusChat = async () => {
+    const bb = await p.locator(".cc-view").first().boundingBox();
+    await p.mouse.click(bb.x + Math.min(40, bb.width / 2), bb.y + 60);
+    await sleep(600);
+  };
+  // Splits the chat's pane: its head button, or "More" when the pane is too narrow for it.
+  const splitRight = async () => {
+    await focusChat();
+    const head = chatPane().locator(".na-pane__actions");
+    const direct = head.getByRole("button", { name: "Split right", exact: true });
+    if (await direct.count()) return tap(direct);
+    await tap(head.getByRole("button", { name: "More", exact: true }));
+    await sleep(500);
+    await tap(p.getByRole("menuitem", { name: /^Split right/ }).first());
   };
   const twoPanes = async (name) => {
     if (phone) return;
     const full = p.viewportSize();
     const width = () => p.locator(".cc-view").first().evaluate((el) => Math.round(el.getBoundingClientRect().width));
     const inChat = () => p.evaluate(() => !!document.activeElement?.closest(".cc-view, .fg-agent-composer"));
-    const focusChat = async () => {
-      const bb = await p.locator(".cc-view").first().boundingBox();
-      await p.mouse.click(bb.x + 40, bb.y + 60);
-      await sleep(600);
-    };
     await closeExtra();
-    await tap(button(/^Split right/));
+    await splitRight();
     await sleep(900);
     log(`${name}: unfocused pane ${await width()} px, composer ${await field().count()}, quiet line ${await p.locator(".cc-quiet").count()}, keyboard in the chat ${await inChat()}`);
     await frame(`${name}-unfocused`);
     // Split the chat's own pane once more: about 290 px; then widen the window to 320.
-    await focusChat();
-    await tap(button(/^Split right/));
+    await splitRight();
     await sleep(900);
     await p.setViewportSize({ width: full.width + 4 * (320 - (await width())), height: full.height });
     await sleep(800);
@@ -304,6 +327,12 @@ export default async function scene(ctx) {
   const closeLayer = async () => {
     await p.keyboard.press("Escape");
     await sleep(500);
+    // A phone's sheet may not take Escape: its own Close does.
+    const x = p.locator('[role=dialog] button[aria-label^="Close"]').last();
+    if (phone && (await x.count())) {
+      await tap(x).catch(() => {});
+      await sleep(500);
+    }
   };
 
   // ---- feeding the daemon through the stand-in session's shell ----
@@ -322,13 +351,31 @@ export default async function scene(ctx) {
     await sleep(500);
   };
   const point = (file) => hook("Notification", { transcript_path: file });
-  const begin = async (name, lines, prompt = "…") => {
+  // The daemon checks "working" against the screen (D97): a state that stays working keeps a
+  // spinner line moving (a background job of the stand-in shell) and stops it where it ends.
+  let spinning = false;
+  const spin = async () => {
+    if (spinning) return;
+    spinning = true;
+    await type(SPINNER);
+    await sleep(300);
+  };
+  const unspin = async () => {
+    if (!spinning) return;
+    spinning = false;
+    await type("kill %1");
+    await sleep(300);
+  };
+  // `said`: the agent's last words before this turn (they stay its line when the turn fails).
+  const begin = async (name, lines, prompt = "…", said) => {
     const file = join(dir, `${name}.jsonl`);
     write(file, lines);
-    await hook("Stop", { last_assistant_message: "reset" }); // clears a leftover permission/prompt
+    await unspin();
+    await hook("Stop", said ? { last_assistant_message: said } : {}); // clears a leftover permission/prompt
     await screen(SCREENS.idle());
     await point(file);
     await hook("UserPromptSubmit", { prompt, transcript_path: file });
+    if (WORKING.has(name)) await spin();
     await openedAt();
     return file;
   };
@@ -378,7 +425,13 @@ export default async function scene(ctx) {
       await clearField();
       await tap(button("Attach files"));
       await frame("tray");
-      await closeLayer();
+      // The terminal stays one step away: it opens over the chat, "Done" goes back.
+      await tap(button("Open the terminal"));
+      await frame("terminal", 1500);
+      log("terminal overlay:", await p.locator(".cc-layer--top").count());
+      await tap(p.getByRole("button", { name: "Done", exact: true }).first());
+      await sleep(1500);
+      log("terminal overlay after Done:", await p.locator(".cc-layer--top").count());
       await twoPanes("panes");
     },
     async stream() {
@@ -409,26 +462,51 @@ export default async function scene(ctx) {
         await sleep(400);
         await shot(`stream-${n}`);
       }
-      if (play && !phone) {
+      if (play) {
         // Enough text that the chat scrolls at all on a tall window.
         for (let i = 0; i < 14; i++) append(file, { type: "assistant", uuid: `sf${i}`, timestamp: new Date().toISOString(), message: { id: mid, role: "assistant", model: "claude-opus-5-5", content: [{ type: "text", text: `Worker ${i + 1} of the shard starts with the clock that the file before it left behind, so its first timer never fires and the test waits until the runner gives up.` }] } });
         await sleep(1200);
         await scrollEnd(p);
         await sleep(500);
-        const box = await p.locator(".cc-scroll").first().boundingBox();
-        if (box) {
+        // The chat's own scroller in a pane; the shell's on the phone (it holds the conversation).
+        const top = (by = 0) =>
+          p.evaluate((by) => {
+            let el = document.querySelector(".cc-scroll");
+            if (!el) for (el = document.querySelector(".cc-column"); el && !(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)); el = el.parentElement);
+            if (el && by) el.scrollBy(0, by);
+            return el ? Math.round(el.scrollTop) : null;
+          }, by);
+        if (phone) {
+          // A finger drags the page down (the reader goes up): a real touch scroll, which is what
+          // tells the shell that the reader left the end.
+          const vp = p.viewportSize();
+          const cdp = await p.context().newCDPSession(p);
+          await cdp.send("Input.synthesizeScrollGesture", { x: vp.width / 2, y: vp.height * 0.4, yDistance: 260, gestureSourceType: "touch", speed: 600 });
+        } else {
+          const box = await p.locator(".cc-scroll").first().boundingBox();
           await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
           await p.mouse.wheel(0, -260);
-          await sleep(500);
-          const before = await p.locator(".cc-scroll").first().evaluate((el) => el.scrollTop);
-          grow(); grow();
-          await sleep(1200);
-          const after = await p.locator(".cc-scroll").first().evaluate((el) => el.scrollTop);
-          log(`scrolled up while streaming: scrollTop ${before} -> ${after} (the reader's place must not move)`);
-          await frame("scrolled-up", 200);
-          await tap(button(/scroll to the latest/i)).catch((e) => log("no jump button:", e.message.split("\n")[0]));
-          await frame("back-at-end", 900);
         }
+        await sleep(600);
+        const before = await top();
+        grow(); grow();
+        await sleep(1200);
+        const after = await top();
+        log(`scrolled up while streaming: scrollTop ${before} -> ${after} (the reader's place must not move)`);
+        await frame("scrolled-up", 200);
+        // A step opened while reading must not move the page either.
+        const step = p.getByRole("button", { name: /^Read / }).first();
+        if (await step.count()) {
+          await tap(step).catch(() => {});
+          await sleep(900);
+          log(`opened a step: scrollTop ${after} -> ${await top()}`);
+          await frame("scrolled-up-step-open", 200);
+        }
+        const jump = phone ? p.locator(".fg-mobile-shell__jump button, button.fg-mobile-shell__jump").first() : button(/scroll to the latest/i);
+        await tap(jump).catch((e) => log("no jump button:", e.message.split("\n")[0]));
+        await sleep(900);
+        log(`back at the end: scrollTop ${await top()}`);
+        await frame("back-at-end", 200);
       }
       // A Bash tool_use without a result: a running step.
       append(file, { type: "assistant", uuid: "sa-bash", timestamp: new Date().toISOString(), message: { id: mid, role: "assistant", model: "claude-opus-5-5", content: [{ type: "tool_use", id: "sb1", name: "Bash", input: { command: "pnpm exec vitest run --pool=forks payment.test.ts", description: "Run the payment tests in their own pool" } }] } });
@@ -469,6 +547,16 @@ export default async function scene(ctx) {
         await frame("deny-reason-typed");
         await p.keyboard.press("Enter");
         await frame("denied-with-reason", 1200);
+        await cleanShell();
+        // The same menu is on the screen again, as if the answer had not taken: the answered ask
+        // must come back by itself and still answer.
+        await screen(SCREENS.edit);
+        await sleep(4500);
+        log("ask back after an answer that did not take:", await button("Allow").count());
+        await frame("ask-back", 200);
+        await tap(button("Allow")).catch((e) => log("Allow:", e.message.split("\n")[0]));
+        await sleep(700);
+        log("ask after Allow:", await button("Allow").count());
         await cleanShell();
       }
     },
@@ -512,7 +600,7 @@ export default async function scene(ctx) {
       const lines = [b.user("Run the whole suite and fix whatever fails."), b.asst([{ type: "text", text: "Starting with the full suite." }, { type: "tool_use", id: "te1", name: "Bash", input: { command: "pnpm test", description: "Run the whole suite" } }]), b.res("te1", "Test Files  3 failed | 41 passed\n     Tests  5 failed | 212 passed")];
       const err = { ...b.asst([{ type: "text", text: "You've hit your limit · resets 4:20pm (Europe/Berlin)" }]), isApiErrorMessage: true, error: "rate_limit", apiErrorStatus: 429 };
       lines.push(err);
-      const file = await begin("error", lines, "Run the whole suite");
+      const file = await begin("error", lines, "Run the whole suite", "You've hit your limit · resets 4:20pm (Europe/Berlin)");
       await hook("StopFailure", { error: "rate_limit", message: "Rate limit reached. Try again in 4 minutes.", transcript_path: file });
       await screen(SCREENS.idle());
       await view();
@@ -541,16 +629,19 @@ export default async function scene(ctx) {
       const { main } = writeFixture(join(dir, "sub"));
       const stop = subLive(main, { every: 1500 });
       try {
-        await hook("Stop", { last_assistant_message: "reset" });
+        await unspin();
+        await hook("Stop", {});
         await screen(SCREENS.idle());
         await point(main);
         await hook("UserPromptSubmit", { prompt: "The checkout tests are flaky", transcript_path: main });
+        await spin();
         await screen(SCREENS.working(95, "acceptEdits", ["● Agent(Check the CI config)", "  ⎿  Running 6 agents… · 1 shell"]));
         await view({ wait: 2500 });
         await shot("subagents");
         await holdHere("subagents", async (i) => screen(SCREENS.working(95 + i, "acceptEdits", ["● Agent(Check the CI config)", "  ⎿  Running 6 agents… · 1 shell"])));
       } finally {
         stop();
+        await unspin();
       }
     },
   };
@@ -563,12 +654,16 @@ export default async function scene(ctx) {
   };
 
   try {
+    // The stand-in shell outlives a run: a spinner left by a run that broke off would be job 1.
+    await type("[ -n \"$ZSH_VERSION\" ] && eval 'kill ${${(v)jobstates##*:*:}%=*}' 2>/dev/null; clear");
+    await sleep(400);
     for (const name of states) {
       log("state", name);
       await run[name]();
     }
   } finally {
-    await hook("Stop", { last_assistant_message: "done" }).catch(() => {});
+    await unspin().catch(() => {});
+    await hook("Stop", {}).catch(() => {});
     await type("clear").catch(() => {});
     rmSync(dir, { recursive: true, force: true });
   }

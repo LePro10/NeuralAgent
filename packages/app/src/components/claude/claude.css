@@ -252,9 +252,3 @@
   .cc-viewer__loading { max-width: 90%; border-radius: var(--fg-radius-md); }
   .cc-viewer__nav { position: relative; display: flex; justify-content: center; gap: var(--fg-space-6); padding-top: var(--fg-space-1); }
 }
-
-/*
- * The app draws one outline on everything focused (packages/ui fluid.css, unlayered). The
- * library's field already shows focus on its own glass, so the second, square outline goes.
- */
-html[data-design="fluid"] .cc-composer textarea:focus-visible { outline: none; }

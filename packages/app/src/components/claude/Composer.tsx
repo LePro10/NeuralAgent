@@ -8,7 +8,7 @@
  * component may unmount when its pane loses focus.
  */
 import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
-import { ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
+import { ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, SessionBanner, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useClient, usePlatform } from "../../lib/store";
@@ -247,10 +247,11 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
     { id: "photos", label: "Photos", icon: <PhotoIcon />, onSelect: () => photos.current?.click() },
     ...(phone ? [{ id: "camera", label: "Camera", icon: <FilmIcon />, onSelect: () => camera.current?.click() }] : []),
     { id: "files", label: "Files", icon: <DocTextIcon />, onSelect: () => anyFile.current?.click() },
-    { id: "paste", label: "Paste from the clipboard", icon: <SquareAndArrowDownIcon />, onSelect: () => void pasteButton() },
+    // A phone's row holds five drops: pasting is the keyboard's own there, and `!` is typed.
+    ...(phone ? [] : [{ id: "paste", label: "Paste from the clipboard", icon: <SquareAndArrowDownIcon />, onSelect: () => void pasteButton() }]),
     // Little room: the microphone moves out of the footer, so the mode keeps its name.
     ...(narrow ? [{ id: "dictate", label: "Dictate", icon: <MicIcon />, onSelect: dict.toggle }] : []),
-    { id: "shell", label: "Shell command", icon: <ChevronLeftForwardslashChevronRightIcon />, onSelect: () => (chat.setText("!"), field.current?.focus()) },
+    ...(phone ? [] : [{ id: "shell", label: "Shell command", icon: <ChevronLeftForwardslashChevronRightIcon />, onSelect: () => (chat.setText("!"), field.current?.focus()) }]),
     { id: "terminal", label: "Open the terminal", icon: <MacwindowIcon />, onSelect: () => onTerminal("") },
   ];
   const attachments = chat.chips.map((c) => ({ id: c.id, name: c.name, size: c.size, url: c.url || undefined, status: c.state === "done" ? ("done" as const) : c.state === "error" ? ("error" as const) : ("uploading" as const) }));
@@ -286,8 +287,9 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
     <span key={q.id} className="cc-queued">
       <span className="cc-queued__text">{q.text}</span>
       {i === 0 && busy && (
-        <ComposerPill size="sm" ghost chevron={false} onClick={() => void act(client, sid, live, { k: "send_queued_now" }, [{ write: SEND_NOW }]).catch((e: Error) => flash(e.message))}>
-          Send now
+        // A narrow row keeps its room for the message: the arrow alone says "send".
+        <ComposerPill size="sm" ghost chevron={false} aria-label="Send now" icon={narrow ? <ArrowUpIcon size={14} /> : undefined} onClick={() => void act(client, sid, live, { k: "send_queued_now" }, [{ write: SEND_NOW }]).catch((e: Error) => flash(e.message))}>
+          {narrow ? null : "Send now"}
         </ComposerPill>
       )}
     </span>

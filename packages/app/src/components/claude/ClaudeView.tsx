@@ -238,7 +238,8 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
               hover={!phone}
               shell={docked}
               onFollow={follow}
-              bottom={!session.alive ? <p className="cc-ended">This session has ended.</p> : null}
+              // On the phone the shell says it (its stopped banner sits in the dock).
+              bottom={!session.alive && !docked ? <p className="cc-ended">This session has ended.</p> : null}
             />
 
             {docked ? (

@@ -74,6 +74,18 @@ export function useGate({ sid, prompt, pending, cwd, phone, focused, meta }: Gat
   const sent = useRef<string | null>(null);
   const key = prompt ? (prompt.id ?? `${prompt.title}|${prompt.options.map((o) => o.label).join("|")}`) : null;
 
+  // An answered ask leaves at once (its receipt is in the transcript) instead of standing there,
+  // still tappable, until the CLI has moved on. Should the answer not take, it is back after a moment.
+  const [gone, setGone] = useState<string | null>(null);
+  useEffect(() => {
+    if (gone === null) return;
+    const t = setTimeout(() => {
+      if (sent.current === gone) sent.current = null;
+      setGone(null);
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [gone]);
+
   // The restore menu of a rewind the owner already chose in the app: answer it, show nothing.
   const [skip, setSkip] = useState<CvPrompt | null>(null);
   useEffect(() => {
@@ -86,7 +98,7 @@ export function useGate({ sid, prompt, pending, cwd, phone, focused, meta }: Gat
 
   const kind = prompt ? promptKind(prompt, pending) : null;
   const perm = useMemo(() => (prompt && kind === "permission" ? permissionView(prompt, prompt.tool ? null : pending, rel) : null), [prompt, kind, pending, rel]);
-  if (!prompt || !kind || skip === prompt) return NO_GATE;
+  if (!prompt || !kind || skip === prompt || gone === key) return NO_GATE;
 
   // `prompt_id`: the fingerprint of the prompt on screen, so the daemon refuses the answer when the
   // terminal has moved on to another question (the refusal shows as a toast).
@@ -95,6 +107,7 @@ export function useGate({ sid, prompt, pending, cwd, phone, focused, meta }: Gat
   const once = (run: () => unknown) => {
     if (sent.current === key) return;
     sent.current = key;
+    setGone(key);
     void run();
   };
   const opt = (n: string) => prompt.options.find((o) => o.n === n) ?? { n };

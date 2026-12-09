@@ -90,6 +90,7 @@ export default async ({ p, shot, sleep, tap, phone, home, req, args }) => {
         const cur = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":0}');
         cur.state = { ...cur.state, workspace: id, claudeView: true };
         localStorage.setItem(key, JSON.stringify(cur));
+        localStorage.setItem("na-usage-notice", "1");
       },
       [W["product-docs"]],
     );
@@ -102,11 +103,17 @@ export default async ({ p, shot, sleep, tap, phone, home, req, args }) => {
     const chat = p.getByRole("tab", { name: "Chat" }).first();
     if (await chat.count()) await chat.click().catch(() => {});
     await sleep(2500);
-    const scroller = p.locator(".cc-scroll").first();
-    await scroller.evaluate((el) => el.scrollTo(0, 0)).catch(() => {});
+    // The chat's own scroller in a pane; on the phone the shell's scroller holds the conversation.
+    const scrollTo = (end) =>
+      p.evaluate((end) => {
+        let el = document.querySelector(".cc-scroll");
+        if (!el) for (el = document.querySelector(".cc-column"); el && !(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)); el = el.parentElement);
+        el?.scrollTo(0, end ? el.scrollHeight : 0);
+      }, end);
+    await scrollTo(false);
     await sleep(1000);
     await shot("01-top");
-    await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight)).catch(() => {});
+    await scrollTo(true);
     await sleep(1000);
     await shot("02-end");
     const steps = p.getByRole("button", { name: /^(Read|Ran|Searched)/ }).first();
