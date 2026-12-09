@@ -1243,6 +1243,18 @@ idle); Enter typed in the terminal counts as a prompt for agents without hooks.
 (daemon-side, so the desktop, the phone and Discord agree). A client sends it when the agent has
 been in view (its pane visible in the focused window, or its screen open on the phone). Before,
 "done" marks stayed for weeks on every workspace and said nothing.
+Checked against a real Claude Code 2.1.340 on the same day, which the first version failed: this
+CLI draws its spinner row only while it thinks and takes it away while the answer streams, and the
+words "esc to interrupt" stand in the footer under the input box, never changing. The first
+version took that footer for a spinner that stands still, and every working agent became idle
+after 8 s. So there are three signs of work now: the moving spinner row, the footer hint (only
+under the input box, `cv_screen::busy_hint`), and new text in the conversation above the input box
+(`conversation_print`; it only keeps "working" alive and never starts it, and typing or a clock in
+a statusline do not count). A status younger than 4 s is not turned into "working" (`SETTLE`):
+right after `Stop` the screen still shows the turn, and "done" flipped back to "working" and ended
+as "idle". Under a dialog the code cannot read, the footer hint alone does not end "needs you".
+Rule for later changes: a seeded stand-in CLI (`scripts/dev/seed.mjs` `SPINNER`) is not proof; run
+one real turn (haiku profile, `/tmp` `CLAUDE_CONFIG_DIR`) before this code ships.
 
 ## D98 — Neural, Autopilot and History are shelved (2026-12-09)
 The owner's call during the redesign: these three are not needed any more and are not redesigned.

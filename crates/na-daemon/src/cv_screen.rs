@@ -13,15 +13,17 @@ fn row(l: &str) -> &str {
 }
 
 /// "✶ Roosting… (12s · ↓ 300 tokens)" → that text while Claude works. A finished turn's line
-/// ("✻ Baked for 14s · done") has no "…" and does not count.
+/// ("✻ Baked for 14s · done") has no "…" and does not count. A real spinner row wins over a
+/// row that only carries "esc to interrupt" (newer CLIs put that hint into the footer).
 pub fn spinner(screen: &str) -> Option<String> {
-    screen.lines().rev().take(24).map(row).find(|t| is_spinner(t)).map(str::to_string)
+    let rows: Vec<&str> = screen.lines().rev().take(24).map(row).collect();
+    rows.iter().find(|t| is_spinner_row(t)).or_else(|| rows.iter().find(|t| t.contains(HINT))).map(|t| t.to_string())
 }
 
-pub fn is_spinner(t: &str) -> bool {
-    if t.contains("esc to interrupt") {
-        return true;
-    }
+const HINT: &str = "esc to interrupt";
+
+/// A spinner glyph, a capitalised verb and "…".
+fn is_spinner_row(t: &str) -> bool {
     let mut it = t.chars();
     let Some(g) = it.next() else { return false };
     if !SPINNER.contains(&g) || it.next() != Some(' ') {
@@ -35,6 +37,41 @@ pub fn is_spinner(t: &str) -> bool {
         && verb.chars().count() <= 40
         && verb.chars().next().is_some_and(|c| c.is_uppercase())
         && verb.chars().all(|c| c.is_alphabetic() || c == ' ' || c == '-' || c == '\'')
+}
+
+/// A rule of the input box ("────…").
+fn is_rule(l: &str) -> bool {
+    let t = l.trim();
+    t.chars().count() >= 20 && t.chars().all(|c| matches!(c, '─' | '━' | '╌' | '═'))
+}
+
+/// The screen cut at the input box: the conversation above it and the footer below it. Without
+/// a box everything is conversation.
+fn cut(screen: &str) -> (Vec<&str>, Vec<&str>) {
+    let lines: Vec<&str> = screen.lines().collect();
+    let rules: Vec<usize> = lines.iter().enumerate().filter(|(_, l)| is_rule(l)).map(|(i, _)| i).collect();
+    match rules.as_slice() {
+        [.., top, bottom] => (lines[..*top].to_vec(), lines[bottom + 1..].to_vec()),
+        _ => (lines, Vec::new()),
+    }
+}
+
+/// The footer under the input box says a turn can be interrupted: Claude works. Claude Code
+/// 2.1 shows this for the whole turn, also while the answer streams and no spinner row is drawn.
+/// Only the footer counts: the same words in the conversation or in the input mean nothing.
+pub fn busy_hint(screen: &str) -> bool {
+    cut(screen).1.iter().any(|l| l.contains(HINT))
+}
+
+/// A fingerprint of the conversation above the input box: it changes while an answer streams.
+/// The input and the footer are left out (typing, a clock in a statusline).
+pub fn conversation_print(screen: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for l in cut(screen).0 {
+        l.trim_end().hash(&mut h);
+    }
+    h.finish()
 }
 
 /// "[ ] Option", "[✓] Option", "☒ Option" → (checked, label without the box).
@@ -200,6 +237,28 @@ pub fn classify(p: &CvPrompt) -> &'static str {
 mod tests {
     use super::*;
 
+    /// Claude Code 2.1.340 while an answer streams: no spinner row, only the footer hint.
+    const STREAMING: &str = "  again and turn the great lens in its slow, patient rotation.\n\n────────────────────────\n❯ \n────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt\n       a notice";
+    const FINISHED: &str = "  behind her like water.\n\n✻ Worked for 32s · done 5:25 PM\n\n────────────────────────\n❯ \n────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)";
+
+    #[test]
+    fn the_footer_hint_means_busy_and_only_the_footer() {
+        assert!(busy_hint(STREAMING));
+        assert!(!busy_hint(FINISHED));
+        // The words in the conversation or typed into the input are not the hint.
+        let quoted = "  press esc to interrupt the run\n\n────────────────────────\n❯ esc to interrupt\n────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)";
+        assert!(!busy_hint(quoted));
+        assert!(!busy_hint("✻ Thinking… (12s · esc to interrupt)\n❯ "));
+    }
+
+    #[test]
+    fn the_conversation_print_ignores_the_input_and_the_footer() {
+        let typed = STREAMING.replace("❯ ", "❯ hello").replace("a notice", "12:41:07");
+        assert_eq!(conversation_print(STREAMING), conversation_print(&typed));
+        let more = STREAMING.replace("patient rotation.", "patient rotation. The light");
+        assert_ne!(conversation_print(STREAMING), conversation_print(&more));
+    }
+
     #[test]
     fn spinner_with_and_without_the_hint() {
         let busy = "● Counting\n\n✶ Roosting… \n\n────\n❯ \n────\n  Haiku · ctx 26k (3%)\n  ⏵⏵ bypass permissions on (shift+tab to cycle)";
@@ -208,9 +267,12 @@ mod tests {
         assert_eq!(spinner(old).as_deref(), Some("✻ Thinking… (12s · esc to interrupt)"));
         let done = "✻ Baked for 14s · done 12:40 PM\n\n────\n❯ \n────\n  ⏵⏵ bypass permissions on (shift+tab to cycle)";
         assert_eq!(spinner(done), None);
-        assert!(is_spinner("· Shimmying… (3s · ↓ 12 tokens)"));
-        assert!(!is_spinner("* a list item… that trails"));
-        assert!(!is_spinner("● Done…"));
+        // Claude Code 2.1: the hint sits in the footer, the spinner row above the box wins.
+        let new = "❯ Write a story\n\n· Enchanting… (2s · ↓ 159 tokens · thinking)\n\n────────────────────────\n❯ \n────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt";
+        assert_eq!(spinner(new).as_deref(), Some("· Enchanting… (2s · ↓ 159 tokens · thinking)"));
+        assert!(is_spinner_row("· Shimmying… (3s · ↓ 12 tokens)"));
+        assert!(!is_spinner_row("* a list item… that trails"));
+        assert!(!is_spinner_row("● Done…"));
     }
 
     #[test]

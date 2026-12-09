@@ -1284,11 +1284,15 @@ impl Core {
         }
         // Read the screen without holding the lock on the live sessions.
         let screen = pty.screen_text();
-        let spinner = crate::cv_screen::spinner(&screen);
-        let menu = crate::cv_action::menu_now(&screen).is_some();
+        let shown = crate::status_watch::Shown {
+            spinner: crate::cv_screen::spinner(&screen),
+            busy: crate::cv_screen::busy_hint(&screen),
+            print: crate::cv_screen::conversation_print(&screen),
+            menu: crate::cv_action::menu_now(&screen).is_some(),
+        };
         let mut live = self.live.lock();
         let l = live.get_mut(id)?;
-        let look = l.watch.observe(now, spinner, menu, s.status);
+        let look = l.watch.observe(now, shown, s.status);
         let background = l.subagents > 0 && l.last_hook.is_some_and(|t| t.elapsed() < SUBAGENT_QUIET);
         let in_status = Duration::from_millis(now_ms().saturating_sub(s.status_since).max(0) as u64);
         correct(s.status, in_status, look, background)

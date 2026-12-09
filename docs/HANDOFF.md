@@ -112,9 +112,16 @@ stylesheet static). **1 in progress.**
      default light; with the light on "always", 24 ms median while the outer divider is dragged
      (the heaviest case, by choice of the user). Headless Chromium renders in software (17 to
      33 ms even with the light off), so Android and the web remote still need a look on a device.
-  3. **Release blockers that need a real Claude CLI** (haiku profile, never `/model`): one real
-     turn against `status_watch` (the 8 s rule on a real screen), the `cv_action` paths (mode,
-     answer, question, queue, stop, rewind), Allow from an inbox row, chat as default.
+  3. **A real Claude CLI.** Done on 2026-12-09 against Claude Code 2.1.340 (haiku profile in a
+     test daemon, `CLAUDE_CONFIG_DIR` under `/tmp`): the status check. The first version failed
+     it (every working agent became idle after 8 s, see D97); fixed and run again: a 30 s
+     streaming answer stays "working" and ends "done", a short answer stays "done", Esc in the
+     middle gives "idle" after about 9 s, `session_seen` turns "done" to "idle". **Still open
+     with a real CLI:** a permission question (waiting, answer, Allow from an inbox row), the
+     other `cv_action` paths (mode, question, queue, stop, rewind), a CLI whose statusline hides
+     the footer hint, a turn Claude starts by itself, chat as the default view by eye. Note: the
+     CLI under a `/tmp` config folder says "API Usage Billing" (it bills the API key of the
+     environment, not the subscription); keep such runs few and on haiku.
   4. A pass on a real phone (S25) and the installed PWA.
 - The dev daemon `target/debug/neuralagentd` was rebuilt on 2026-12-09 with D97/D98:
   `session_seen` and the screen check work live (checked against `/tmp/na-redesign-ui`).

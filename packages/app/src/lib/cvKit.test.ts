@@ -94,6 +94,8 @@ test("a diff keeps the CLI's line numbers as a patch, else goes in as before and
 test("the activity line shows the CLI's own word", () => {
   assert.equal(activityWord("✻ Pondering… (3s · ↓ 1.2k tokens · esc to interrupt)"), "Pondering");
   assert.equal(activityWord("* Baking…"), "Baking");
+  assert.equal(activityWord("⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt"), "");
+  assert.equal(activityWord("· Enchanting… (2s · ↓ 159 tokens · thinking)"), "Enchanting");
   assert.equal(activityWord(null), "");
 });
 

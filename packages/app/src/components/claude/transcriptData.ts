@@ -158,6 +158,9 @@ export function toolMeta(use: Use, res?: Res): string | undefined {
 /** "✻ Pondering… (3s · ↓ 1.2k tokens · esc to interrupt)" → the CLI's own word ("Pondering"); "" when it shows none. */
 export function activityWord(text?: string | null): string {
   const t = (text ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
+  // Claude Code 2.1 while the answer streams: no spinner row, only the footer with its hint
+  // ("auto mode on (shift+tab to cycle) · esc to interrupt"). That is no word for the activity.
+  if (!t.includes("…") && t.includes("esc to interrupt")) return "";
   const m = /^(.*?)\s*\((.*)\)\s*$/.exec(t);
   return (m ? m[1]! : t).replace(/[….]+$/u, "").trim();
 }
