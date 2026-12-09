@@ -233,7 +233,7 @@ export function useAddWorkspace(): () => Promise<string | null> {
 
 export function SidebarFoot({ settingsOpen, onSettings }: { settingsOpen: boolean; onSettings: () => void }) {
   return (
-    <div className="na-side__foot">
+    <div className="na-side__foot" data-tour="phone">
       <AccountRow active={settingsOpen} onSettings={onSettings} />
       <UpdateBadge />
     </div>

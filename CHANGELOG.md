@@ -15,7 +15,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **One design.** NeuralAgent is now built on Fluid Goo throughout: the window, the phone app, the Claude chat and the settings are rebuilt from its parts instead of repainted. The old look and the design switch are gone.
 - Claude agents open as a chat by default, on the computer too. The terminal stays one click away.
 - **A new window.** The sidebar shows pages and projects with one status mark each, the toolbar belongs to the page you are on, and a "needs you" capsule appears when an agent outside your view waits for you or failed: one click takes you there.
-- **The phone app is rebuilt**: tabs for Agents, Neural, Projects and Settings, swipe back, the agent's status as an island under the title, and you can answer a permission question right in the list. The screen's edge lights up orange only when the agent needs you.
+- **The phone app is rebuilt**: tabs for Agents, Projects and Settings, swipe back, the agent's status as an island under the title, and you can answer a permission question right in the list. The screen's edge lights up orange only when the agent needs you.
+- **A short tour** shows the basics at the first start, and after an update that brings new things you see what is new (not after bug-fix releases). You can take the tour again in Settings → About.
 - **Settings are regrouped** by what you look for (General, Agents, Neural and voice, This computer, About), open over your work with Cmd+, and can be searched. New: choose when the AI light shows (only when an agent needs you, always, never) and whether Claude agents open as chat or terminal.
 
 ### Removed

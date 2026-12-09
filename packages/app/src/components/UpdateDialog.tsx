@@ -4,7 +4,7 @@
 // lib/updates.ts. Frame and notes are shared with "What's new" after an update (components/tour/).
 // It waits while a start moment (What's new, a tour) is on screen, then comes up by itself.
 import { Banner, Button, Progress } from "fluid-goo";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangelogEntry } from "../lib/platform";
 import { usePlatform } from "../lib/store";
 import { applyUpdate, closeUpdateDialog, loadChangelog, notesFor, useUpdates } from "../lib/updates";
@@ -38,8 +38,9 @@ export function UpdateDialog() {
   const notes = useDialogNotes();
   const held = useStartMoment((s) => s.showing !== null);
   // The mode it opened in stays while it leaves (the dialog keeps its content on the way out).
-  const [mode, setMode] = useState(u.dialog);
-  useEffect(() => void (u.dialog && setMode(u.dialog)), [u.dialog]);
+  const last = useRef(u.dialog);
+  if (u.dialog) last.current = u.dialog;
+  const mode = u.dialog ?? last.current;
 
   const web = u.kind === "web";
   const offer = mode === "offer" ? u.offer : null;
@@ -68,28 +69,10 @@ export function UpdateDialog() {
           onClick: () => applyUpdate(),
         },
       ]
-    : [{ label: "Full changelog", keepOpen: true, onClick: () => platform.openExternal(CHANGELOG_URL) }, { label: "Done", preferred: true }];
+    : [{ label: "Changelog", keepOpen: true, onClick: () => platform.openExternal(CHANGELOG_URL) }, { label: "Done", preferred: true }];
 
   return (
     <NotesSheet open={!!u.dialog && !held} onOpenChange={(open) => !open && !u.installing && closeUpdateDialog()} title={title} description={description} actions={actions}>
-      {offer && u.installing && (
-        <Progress
-          className="na-notes__progress"
-          size="sm"
-          value={Math.round(progress * 100)}
-          label={progress >= 1 ? "Restarting…" : "Downloading the update"}
-          showValue={progress < 1}
-        />
-      )}
-      {offer && !u.installing && u.error && (
-        <Banner tone="danger" size="sm" title="The update did not install">
-          {u.error}
-        </Banner>
-      )}
-      {!(sameVersion && notes?.length === 0) && (
-        <ReleaseNotes entries={notes} seenVersion={offer ? u.current || undefined : undefined} empty={offer ? "No release notes for this update." : "No release notes for this version yet."} />
-      )}
-      {sameVersion && notes?.length === 0 && <p className="na-notes__empty">Improvements to the web app since this page was loaded.</p>}
       {!offer && serviceBehind && svc && (
         <Banner
           tone={svc.error ? "danger" : "neutral"}
@@ -106,6 +89,23 @@ export function UpdateDialog() {
           {svc.error ?? "It switches to this version by itself as soon as no agent or terminal is running."}
         </Banner>
       )}
+      {offer && u.installing && (
+        <Progress
+          size="sm"
+          value={Math.round(progress * 100)}
+          label={progress >= 1 ? "Restarting…" : "Downloading the update"}
+          showValue={progress < 1}
+        />
+      )}
+      {offer && !u.installing && u.error && (
+        <Banner tone="danger" size="sm" title="The update did not install">
+          {u.error}
+        </Banner>
+      )}
+      {!(sameVersion && notes?.length === 0) && (
+        <ReleaseNotes entries={notes} seenVersion={offer ? u.current || undefined : undefined} empty={offer ? "No release notes for this update." : "No release notes for this version yet."} />
+      )}
+      {sameVersion && notes?.length === 0 && <p className="na-notes__empty">Improvements to the web app since this page was loaded.</p>}
     </NotesSheet>
   );
 }

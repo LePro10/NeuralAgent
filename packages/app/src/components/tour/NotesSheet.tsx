@@ -3,11 +3,11 @@
 // the phone. One list of actions for both: the Dialog's alert-style capsules, the Drawer's footer.
 import { useLayoutMode } from "@neuralagent/ui";
 import { Button, Dialog, Drawer } from "fluid-goo";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 export interface NotesAction {
   label: string;
-  /** May return a promise: the button then shows activity (desktop) and the sheet waits. */
+  /** May return a promise: the button then shows activity and the sheet waits for it. */
   onClick?: () => unknown;
   /** The one accent-filled action (Return runs it on the desktop). */
   preferred?: boolean;
@@ -32,6 +32,8 @@ export function NotesSheet({
   children: ReactNode;
 }) {
   const phone = useLayoutMode() === "phone";
+  // Phone: the action whose promise runs (the Dialog shows that by itself).
+  const [busy, setBusy] = useState<string | null>(null);
   if (phone) {
     return (
       <Drawer
@@ -48,10 +50,17 @@ export function NotesSheet({
                 key={a.label}
                 size="lg"
                 variant={a.preferred ? "primary" : "soft"}
-                disabled={a.disabled}
+                disabled={a.disabled || (busy !== null && busy !== a.label)}
+                loading={busy === a.label}
                 onClick={() => {
                   const r = a.onClick?.();
-                  if (!a.keepOpen) void Promise.resolve(r).then(() => onOpenChange(false));
+                  if (r instanceof Promise) setBusy(a.label);
+                  void Promise.resolve(r)
+                    .catch(() => {})
+                    .then(() => {
+                      setBusy(null);
+                      if (!a.keepOpen) onOpenChange(false);
+                    });
                 }}
               >
                 {a.label}

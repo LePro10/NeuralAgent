@@ -132,4 +132,10 @@ describe("settles", () => {
     assert.equal(settles(null, "0.7.0", []), true);
     assert.equal(settles({ version: "0.7.0", tours: [] }, "0.7.0", []), true);
   });
+
+  it("does not record the update of someone who used the app before the record existed while the notes are out of reach", () => {
+    // 0.6.0 had no record, only older keys: the first 0.7.0 start offline must leave the news for later.
+    assert.equal(settles(null, "0.7.0", [], true), false);
+    assert.equal(settles(null, "0.7.0", LOG, true), true);
+  });
 });

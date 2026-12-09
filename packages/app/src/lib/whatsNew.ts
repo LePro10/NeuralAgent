@@ -99,10 +99,12 @@ function tourFor(tours: TourRef[], from: string | null, to: string, done: string
 /**
  * Should the start record `current` as seen although nothing was shown? Yes when the changelog
  * was there to decide (or it is a first run or the same version); no when an update could not be
- * judged because the notes did not load.
+ * judged because the notes did not load (also for a device that used the app before the record
+ * existed: `usedBefore`).
  */
-export function settles(seen: Seen | null, current: string, changelog: ChangelogEntry[]): boolean {
-  if (!seen || seen.version === null) return true;
+export function settles(seen: Seen | null, current: string, changelog: ChangelogEntry[], usedBefore = false): boolean {
+  // No record on a device that used the app before: an update into this feature, judged by notes.
+  if (!seen || seen.version === null) return !usedBefore || changelog.length > 0;
   if (compareVersions(current, seen.version) <= 0) return true;
   return changelog.length > 0;
 }

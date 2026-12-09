@@ -13,6 +13,8 @@ export type TourEnd = "done" | "skipped" | "empty";
 
 /** The Tour's exit (its presence time) before the tour counts as gone. */
 const EXIT_MS = 260;
+/** A page, tab or the sidebar the tour brought up gets this long to settle before targets are measured. */
+const SETTLE_MS = 420;
 
 /** The element a shown step points at: the first of its targets on screen, else the one it opened with. */
 const targetOf = (s: TourStepShown) => () => s.targets.map(visibleEl).find(Boolean) ?? document.querySelector<HTMLElement>(s.target);
@@ -46,15 +48,17 @@ export function AppTour({ tour, onEnd }: { tour: TourDef; onEnd: (how: TourEnd) 
     if (!started.current) {
       started.current = true;
       void (async () => {
+        let changed = false;
         for (const a of actionsFor(tour)) {
-          const u = prepare(a, { workspaces: client.state?.workspaces });
-          if (u) undo.current.push(u);
+          const done = prepare(a, client.state);
+          if (done?.undo) undo.current.push(done.undo);
+          changed ||= !!done;
         }
-        await settle();
+        await settle(changed ? SETTLE_MS : 0);
         if (!mounted.current) return;
-        const steps = stepsOnScreen(tour, onScreen, { search: formatHotkey("mod+k") });
-        if (!steps) return end("empty");
-        setShown(steps);
+        const list = stepsOnScreen(tour, onScreen, { search: formatHotkey("mod+k") });
+        if (!list) return end("empty");
+        setShown(list);
         setOpen(true);
       })();
     }
@@ -119,8 +123,8 @@ function useFollow(step: TourStepShown | null, undo: RefObject<(() => void)[]>, 
       clearTimeout(back);
       back = setTimeout(() => {
         if (!step.before || step.targets.some(onScreen)) return;
-        const u = prepare(step.before, { workspaces: client.state?.workspaces });
-        if (u) undo.current.push(u);
+        const done = prepare(step.before, client.state);
+        if (done?.undo) undo.current.push(done.undo);
         follow(1200);
       }, 350);
     };

@@ -82,7 +82,7 @@ export function AboutPanel({ hostName }: { hostName: string | null }) {
           icon={<MapIcon />}
           iconColor="green"
           label="Take the tour again"
-          description="A short walk through agents, Neural and the phone"
+          description="A short walk through workspaces, agents, the orange light and the phone"
           keywords={["onboarding", "intro", "help", "guide"]}
           onClick={requestTour}
         />

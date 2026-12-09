@@ -1,6 +1,6 @@
 // The tour's eyes and hands on the real screen: is a target visible, is something modal up, and
 // the small preparations a tour makes so its targets are on screen (lib/tours.ts `TourAction`).
-import type { Workspace } from "@neuralagent/protocol";
+import type { DaemonClient } from "@neuralagent/protocol";
 import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
 import { useUi } from "../../lib/store";
 import type { TourAction } from "../../lib/tours";
@@ -41,33 +41,41 @@ export function modalUp(): boolean {
   });
 }
 
-/**
- * Makes a step's target appear. Resolves with an undo for what should go back once the tour ends
- * (a sidebar brought out is tucked away again), or nothing.
- */
-export function prepare(action: TourAction, data: { workspaces: Workspace[] | undefined }): (() => void) | void {
+/** What a preparation did: null for nothing; `undo` puts back what should not stay (the sidebar). */
+export type Prepared = { undo?: () => void } | null;
+
+/** Makes a step's target appear. */
+export function prepare(action: TourAction, state: DaemonClient["state"]): Prepared {
   switch (action) {
     case "sidebar": {
       // The sidebar's state lives in DesktopApp; its toolbar toggle (the button that controls the
       // sidebar's <aside>) is the one way in from here.
       const id = document.querySelector('[data-tour="sidebar"]')?.closest("aside")?.id;
       const toggle = id ? document.querySelector<HTMLButtonElement>(`button[aria-controls="${CSS.escape(id)}"]`) : null;
-      if (!toggle || toggle.getAttribute("aria-expanded") !== "false") return;
+      if (!toggle || toggle.getAttribute("aria-expanded") !== "false") return null;
       toggle.click();
-      return () => {
-        if (toggle.isConnected && toggle.getAttribute("aria-expanded") === "true") toggle.click();
+      return {
+        undo: () => {
+          if (toggle.isConnected && toggle.getAttribute("aria-expanded") === "true") toggle.click();
+        },
       };
     }
     case "workspace": {
-      if (onScreen('[data-tour="new-agent"]')) return;
-      const first = sortWorkspaces(data.workspaces)[0];
-      if (first) useUi.getState().setWorkspace(first.id);
-      return;
+      if (onScreen('[data-tour="new-agent"]')) return null;
+      // One with a Claude agent, so the tour can show its Chat | Terminal switch; else the first.
+      const list = sortWorkspaces(state?.workspaces);
+      const claude = (id: string) =>
+        Object.values(state?.sessions ?? {}).some((s) => s.alive && s.workspace_id === id && state?.profiles.find((p) => p.id === s.profile_id)?.engine === "claude");
+      const pick = list.find((w) => claude(w.id)) ?? list[0];
+      if (!pick) return null;
+      useUi.getState().setWorkspace(pick.id);
+      return {};
     }
     case "agents-tab": {
       const nav = usePhoneNav.getState();
-      if (nav.tab !== "agents" || nav.stack.length) phoneRouter().go({ tab: "agents", stack: [] });
-      return;
+      if (nav.tab === "agents" && !nav.stack.length) return null;
+      phoneRouter().go({ tab: "agents", stack: [] });
+      return {};
     }
   }
 }
@@ -75,12 +83,17 @@ export function prepare(action: TourAction, data: { workspaces: Workspace[] | un
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 /**
- * After a preparation: two frames for React and layout, then until the finite animations and
- * transitions it started have ended (the sidebar sliding out, a page fading in), at most `ms`.
+ * After a preparation: two frames for React and layout, at least `minMs` (a page or tab that was
+ * switched to settles in; some of that motion runs on springs outside the Web Animations list),
+ * then until the finite animations and transitions have ended (the sidebar sliding out), at most
+ * `ms` more.
  */
-export async function settle(ms = 900): Promise<void> {
+export async function settle(minMs = 0, ms = 900): Promise<void> {
+  const t0 = performance.now();
   await frame();
   await frame();
+  const left = minMs - (performance.now() - t0);
+  if (left > 0) await new Promise((r) => setTimeout(r, left));
   const finite = document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity);
   if (!finite.length) return;
   await Promise.race([Promise.allSettled(finite.map((a) => a.finished)), new Promise((r) => setTimeout(r, ms))]);

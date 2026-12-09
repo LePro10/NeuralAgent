@@ -74,7 +74,7 @@ export function StartMoments() {
         setRequest({ id: WELCOME, auto: true });
       } else if (m.kind === "news") {
         setPendingNews({ notes: m.notes, tour: m.tour, since: seen?.version ?? undefined });
-      } else if (settles(seen, current, changelog)) {
+      } else if (settles(seen, current, changelog, args.usedBefore)) {
         // A bug-fix update (or the same version): nothing to show, recorded quietly. Notes that
         // could not be loaded settle nothing: the news come at the next start that has them.
         markVersionSeen(current);
@@ -157,9 +157,9 @@ export function StartMoments() {
     setRunning(null);
     // Nothing of it could show (yet): an owed tour stays owed.
     if (!r || how === "empty") return;
+    // The version was recorded when the moment was decided (first run) or the notes closed; a
+    // replay records nothing else, so news that could not load yet still come.
     markTourSeen(r.id);
-    // The welcome tour shows the app as it is now: its notes are not news any more.
-    if (r.id === WELCOME && current) markVersionSeen(current);
   };
 
   return (

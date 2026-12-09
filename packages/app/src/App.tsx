@@ -2,6 +2,7 @@ import { Toaster, toast, useLayoutMode } from "@neuralagent/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LaunchScreen } from "./components/LaunchScreen";
 import { UpdateDialog } from "./components/UpdateDialog";
+import { StartMoments } from "./components/tour/StartMoments";
 import { AgentCatalog } from "./components/AgentCatalog";
 import { CallScreen } from "./components/CallScreen";
 import { DesktopApp, useShownWorkspace } from "./components/desktop/DesktopApp";
@@ -217,6 +218,8 @@ export function App() {
       {state && <FolderBrowserSheet />}
       {state && <AddWorkspaceSheet />}
       <UpdateDialog />
+      {/* What's new after an update, the welcome tour, one at a time (components/tour). */}
+      {state && <StartMoments />}
       {/* A call stays on screen wherever you go meanwhile. */}
       <CallScreen />
       <Toaster />

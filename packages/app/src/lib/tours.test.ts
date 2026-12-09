@@ -90,10 +90,10 @@ describe("the shipped tours", () => {
     }
   });
 
-  it("point only at data-tour targets (and the sidebar's Agents row)", () => {
+  it("point only at data-tour targets (or at what holds one)", () => {
     for (const t of TOURS)
       for (const s of t.steps)
-        for (const sel of typeof s.target === "string" ? [s.target] : s.target) assert.match(sel, /^\[data-tour="[\w-]+"\]/);
+        for (const sel of typeof s.target === "string" ? [s.target] : s.target) assert.match(sel, /\[data-tour="[\w-]+"\]/);
   });
 
   it("make the welcome tour the one a first run gets", () => {

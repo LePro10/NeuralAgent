@@ -93,10 +93,11 @@ export const TOURS: readonly TourDef[] = [
     waitFor: '[data-tour="tabs"]',
     steps: [
       {
-        target: ['[data-tour="needs-you"]', '[data-tour="tabs"] a[href="#/agents"]'],
+        // The whole "Needs you" section of the list (its label carries the mark), else the Agents tab.
+        target: ['[role="group"]:has([data-tour="needs-you"])', '[data-tour="needs-you"]', '[data-tour="tabs"] a[href="#/agents"]'],
         before: "agents-tab",
         title: "Your turn comes first",
-        text: "Agents that need you are on top, in orange. Tap one to answer.",
+        text: "When an agent needs you, it shows up first here, in orange.",
       },
       {
         target: '[data-tour="new-agent"]',
@@ -106,7 +107,7 @@ export const TOURS: readonly TourDef[] = [
       {
         target: '[data-tour="tabs"]',
         title: "Everything else",
-        text: "Neural, your projects and Settings are one tap away.",
+        text: "Your projects and Settings are one tap away.",
         placement: "top",
       },
     ],
