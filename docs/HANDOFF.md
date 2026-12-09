@@ -81,21 +81,37 @@ stylesheet static). **1 in progress.**
   describes lights and bloom; native splash colours should follow `#f5f5f7` / `#0e0e10`
   (`tauri.conf.json`, `src-tauri/src/lib.rs`, Android `launch.xml`/`colors.xml`/`launch_mark_*`);
   `scripts/dev/web-remote.mjs` phone step times out looking for the old tab.
-- **Every screen in scope is rebuilt.** What is left, in this order:
-  1. A smoke of the real Tauri build with a `/tmp` home (CSP on a built page, traffic lights:
-     `trafficLightPosition` about x 20 / y 22 is not applied yet, drag region, HUD window, native
-     window colour against the launch frame). Read `scripts/dev/README.md` / `launch.mjs` first
-     and make sure it cannot reach the installed app.
-  2. Stage 5 deletion (mechanical, `worker`): only exports with zero importers across
-     `packages/app`, `apps/desktop`, all of `apps/web` (site, demo, admin, remote); the shelved
-     pages and the call UI count as importers; before/after shots of landing page, demo and
-     `/admin`; `lib/theme.ts` schemes + `THEME_SCRIPT` + its test as a separate commit with the
-     `launch` scene re-run. `/admin` is not migrated in this round.
-  3. Frame times in a wall of 16 panes with lights on.
-  4. **Release blockers that need a real Claude CLI** (haiku profile, never `/model`): one real
+- **Every screen in scope is rebuilt.** Checked on 2026-12-09 after that:
+  - **The built page under the app's CSP is clean**: `scripts/dev/prod.mjs` serves the desktop
+    production build with the CSP of `tauri.conf.json`; scenes workspace, pages, settings, tour,
+    files, changes, browser, toasts, fluid-claude, claude-states, termtext (desk) and phone ran
+    with no blocked resource and no page error.
+  - **The real Tauri window was not started, on purpose.** A second start with the app id
+    `dev.neuralhub.neuralagent` goes through the single-instance socket
+    (`/tmp/dev_neuralhub_neuralagent_si.sock`) to the owner's running app, a fresh home registers
+    the default dictation hotkey next to the installed app's, and this session's environment
+    carries the real daemon's `NEURALAGENT_*` variables. Nobody can look at a native window from
+    here anyway. **For the owner (2 minutes, by eye):** traffic lights against the sidebar head
+    (`trafficLightPosition` is not set; the desktop agent guessed x 20 / y 22), the drag region,
+    the voice HUD window, the window colour before the page paints. A separate start needs
+    another identifier (`tauri build --debug --no-bundle --config '{"identifier":"…smoke"}'`), a
+    `/tmp` `NEURALAGENT_HOME` with dictation off, and the inherited `NEURALAGENT_*` unset.
+  - **Stage 5 turned out small.** A module graph over every entry (desktop, HUD, site, demo,
+    admin, remote) plus a name scan found no dead app files: what is old in `@neuralagent/ui`
+    is still used by the shelved pages, the call UI, the site and `/admin`. Removed: seven
+    components nothing used (`AgentTrace`, `Meter`, `TickRing`, `LightBorder`, `LogoIntro`,
+    `ParticleOrb`, `TextScramble`), `phoneToasts`, `useUi().sidebarPinned`; the launch note's
+    buttons are library buttons. Live screens take from the old library only helpers (`toast`,
+    `useLayoutMode`, `haptic`, layers, the design bridge, `Page` as the frame bridge) and
+    `ContextMenu` in `TerminalView` (it has the screen preview). Not done: `lib/theme.ts`
+    schemes + `THEME_SCRIPT` (own commit, re-run `launch.mjs`), `/admin` migration.
+  What is left, in this order:
+  1. The owner's look at the real window (above), then `trafficLightPosition` if needed.
+  2. Frame times in a wall of 16 panes with lights on.
+  3. **Release blockers that need a real Claude CLI** (haiku profile, never `/model`): one real
      turn against `status_watch` (the 8 s rule on a real screen), the `cv_action` paths (mode,
      answer, question, queue, stop, rewind), Allow from an inbox row, chat as default.
-  5. A pass on a real phone (S25) and the installed PWA.
+  4. A pass on a real phone (S25) and the installed PWA.
 - The dev daemon `target/debug/neuralagentd` was rebuilt on 2026-12-09 with D97/D98:
   `session_seen` and the screen check work live (checked against `/tmp/na-redesign-ui`).
 - **Shelved (D98, the owner on 2026-12-09): Neural, Autopilot, History.** Hidden by
@@ -104,11 +120,9 @@ stylesheet static). **1 in progress.**
   old `@neuralagent/ui` parts alive: the stage-5 deletion must leave what they import or move it
   with them. Settings still has the sections Neural, Voice, Calls (untouched).
 - Status fix (D97, `a9aaa1a`, `d2e5023`): the daemon checks a Claude session's status against its
-  screen (`status_watch.rs`), `session_seen` turns done to idle. **Not wired in the UI yet**: the
-  pane (desktop) and the agent screen (phone) must send `session_seen` (stage 2). The dev daemon
-  binary `target/debug/neuralagentd` is still the old one on purpose (running agents use it):
-  after they finish run `cargo build -p na-daemon`, then scene `claude-states` must print
-  `SPINNER` (`scripts/dev/seed.mjs`) in its "working" states or they end after 8 s.
+  screen (`status_watch.rs`), `session_seen` turns done to idle; the pane (desktop) and the
+  agent screen (phone) send it (`workspace/useSeen.ts`). Scene `claude-states` prints `SPINNER`
+  (`scripts/dev/seed.mjs`) in its "working" states, or they end after 8 s.
 - Fluid Goo gaps found so far (fix upstream on a branch, release only with the owner's go):
   `NavList` rows take no handlers/attributes (context menu, title, rename, drag) and there is no
   action row; `AppShell` has no content column without padding/scroll, drawer breakpoint only

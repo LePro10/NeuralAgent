@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-09 by `node scripts/codemap.mjs` (908 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-09 by `node scripts/codemap.mjs` (900 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -422,7 +422,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **HistoryPage.tsx** (140) — The workspace whose folder holds `cwd` (the deepest one). · `HistoryPage()`
 - **HostWatcher.tsx** (68) — `HostUpdateWatcher()`
 - **KeyBar.tsx** (264) — `KeyBar()`
-- **LaunchScreen.tsx** (70) — The app's side of the launch screen (lib/launch.ts): it lifts the moment the daemon state is · `LaunchScreen(), LaunchNote()`
+- **LaunchScreen.tsx** (69) — The app's side of the launch screen (lib/launch.ts): it lifts the moment the daemon state is · `LaunchScreen(), LaunchNote()`
 - **NeuralPage.tsx** (540) — `NeuralPage(), useOpenSession`
 - **Pane.tsx** (309) — One pane of the workspace wall: an agent's chat or terminal, a preview, the files, or the · `interface PaneProps, Pane`
 - **PaneTree.tsx** (177) — The tiling tree of one tab: splits with dividers, panes at the leaves (lib/layout.ts holds the · `interface TreeCtx, PaneTree()`
@@ -529,7 +529,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 
 ## packages/app/src/components/phone/
 - **AgentList.tsx** (80) — Phones: agents as a list (the Agents tab and a project's page), sorted by what they need from · `saidLine, AgentList()`
-- **AgentScreen.tsx** (329) — Phones: one agent, full screen (D96). Written as "a bar, then content" inside the shell: · `type AgentBody, AgentScreen()`
+- **AgentScreen.tsx** (334) — Phones: one agent, full screen (D96). Written as "a bar, then content" inside the shell: · `type AgentBody, AgentScreen()`
 - **AgentsInbox.tsx** (89) — Phones: the Agents tab, the app's home. Every agent across all projects, sorted by what it needs · `useInbox(), inboxLine(), AgentsInbox()`
 - **ConnectionBanner.tsx** (53) — Phones: when the computer has been out of reach for a few seconds, one calm notice says why · `useConnectionWords(), ConnectionNotice()`
 - **NewSheet.tsx** (156) — Phones: "+" on Agents or in a project. Pick the project and the agent, say what it should do · `NewSheet()`
@@ -649,7 +649,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **shellSlots.tsx** (36) — Places a shell offers to the page inside it (D96). A page does not know which shell it sits · `interface ShellSlots, ShellSlotsProvider(), useShellSlots, InToolbar(), Docked()`
 - **status.ts** (42) — `STATUS, type ShownState, sessionStateOf, mostUrgent(), since(), activityOf()`
 - **stickModel.test.ts** (118)
-- **store.tsx** (84) — `DaemonProvider(), useClient(), usePlatform(), useDaemon(), useUi, useCatalogSheet, useChanges`
+- **store.tsx** (80) — `DaemonProvider(), useClient(), usePlatform(), useDaemon(), useUi, useCatalogSheet, useChanges`
 - **termKeys.test.ts** (27)
 - **termKeys.ts** (27) — The phone terminal key bar's keys (KeyBar.tsx): escape sequences a phone keyboard lacks, and · `SEQ, ctrlSeq(), CTRL_LETTERS`
 - **termtext.test.ts** (48) — Rows as xterm stores them: fixed width, `+` prefix = soft-wrapped continuation of the row above.
@@ -692,7 +692,6 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **index.ts** (23) — Everything, for projects that install the whole library. Copy-in projects
 
 ## packages/ui/ui/components/ai/
-- **AgentTrace.tsx** (197) — What the assistant is doing, above its answer — tools and thinking in one · `type StepState, interface TraceStep, traceLabel(), AgentTrace(), StatusLine()`
 - **AssistantOrb.tsx** (24) — Luna's presence in chat: the voice orb, driven by assistant state. · `AssistantOrb()`
 - **ChangePill.tsx** (39) — What an answer changed, as small pills under it ("Moved Gym to 18:00", · `interface Change, ChangePills()`
 - **Composer.fluid.tsx** (273) — Composer, SendButton and ComposerDock in the fluid design (D94). · `FluidComposer(), FluidSendButton(), FluidComposerDock()`
@@ -721,7 +720,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **ToolCallCard.tsx** (98) — A tool call as a first-class event, not a log line. Four states, one card: · `type ToolState, interface ToolCallCardProps, ToolCallCard`
 - **VoiceOverlay.tsx** (155) — Voice mode (the call screen): the assistant's orb in the middle, a status word under it, and · `type VoiceState, interface VoiceOverlayProps, VoiceOverlay(), interface VoiceControlProps, VoiceControl()`
 - **Waveform.tsx** (94) — Voice level as bars. With `stream` (a MediaStream from getUserMedia) the · `Waveform(), requestMic()`
-- **index.ts** (19)
+- **index.ts** (18)
 - **stream.ts** (98) — Streaming helpers. Networks deliver tokens in bursts (a worker batches · `releaseStep(), toWordEnd(), useSmoothText(), useStable(), useLinger(), useElapsed()`
 
 ## packages/ui/ui/components/core/
@@ -763,13 +762,9 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **Legend.tsx** (18) — `interface Series, Legend`
 - **LineChart.fluid.tsx** (88) — Line chart and Sparkline in the fluid design (D94). · `FluidLineChart(), FluidSparkline()`
 - **LineChart.tsx** (103) — Line with a crosshair, and the Sparkline. Gaps (null) are skipped. A · `LineChart, Sparkline`
-- **Meter.fluid.tsx** (26) — Usage meter in the fluid design (D94): Fluid Goo's `Progress` (a thin capsule whose fill eases · `FluidMeter()`
-- **Meter.tsx** (55) — Usage meter: a thin bar that says how much of something is used. One · `Meter`
 - **Ring.fluid.tsx** (32) — Progress ring in the fluid design (D94): Fluid Goo's `ProgressRing` (round caps on a track · `FluidRing()`
 - **Ring.tsx** (69) — Progress ring. One component for what used to be four (Home, charts, · `Ring`
-- **TickRing.fluid.tsx** (61) — Tick ring in the fluid design (D94). Fluid Goo has no dial, so it is built from its tokens: · `FluidTickRing()`
-- **TickRing.tsx** (76) — Tick ring: a dial of 60 hairline ticks that light up one after another, · `TickRing`
-- **index.ts** (10) — `useScrub`
+- **index.ts** (8) — `useScrub`
 - **scrub.ts** (43) — Scrubbing a chart with mouse or finger. · `useScrub(), num`
 
 ## packages/ui/ui/components/effects/
@@ -779,23 +774,19 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **AuroraField.tsx** (26) — AuroraField: the calm colour field behind the whole app. Three large soft · `AuroraField`
 - **Glass.fluid.tsx** (33) — Glass surfaces in the fluid design (D94): Fluid Goo's `Glass` (Liquid Glass material). · `FluidGlassPanel(), FluidLiquidGlass()`
 - **Glass.tsx** (75) — Glass surfaces. · `GlassPanel, LiquidGlass`
-- **LightBorder.tsx** (49) — Light border — the "Now" frame: a thin light runs around the edge and a · `interface LightBorderProps, LightBorder()`
 - **Logo.fluid.tsx** (82) — The NeuralAgent mark in the fluid design (D94). It stays our brand mark (same geometry, same · `FluidMarkDefs(), FluidLogoMark()`
 - **Logo.tsx** (125) — NeuralHub mark "n.": one monoline stroke and a dot. The right leg stops · `N_PATH, N_DOT, Wordmark(), MarkDefs, LogoMark`
-- **LogoIntro.tsx** (183) — Start intro "point of light" (≈ 2.3 s). A template for any brand intro: · `LogoIntro()`
 - **LogoLoader.tsx** (32) — The mark at work: a short light runs along the "n" while the dot breathes. · `LogoLoader()`
 - **Magnetic.tsx** (43) — Magnetic: the child leans towards the pointer while it is near, and springs · `Magnetic()`
 - **Odometer.fluid.tsx** (23) — Odometer in the fluid design (D94): Fluid Goo's `AnimatedNumber` (the value rolls on the · `FluidOdometer()`
 - **Odometer.tsx** (55) — Odometer: every digit is a reel 0–9 that rolls to its place on a spring · `interface OdometerProps, Odometer, NumberTicker`
-- **ParticleOrb.tsx** (304) — A particle sphere — presence for an assistant. It breathes when idle, bands · `type OrbMood, interface ParticleOrbProps, ParticleOrb()`
 - **RevealText.tsx** (51) — Lines that rise out of a mask, as if set: for page titles and the one · `RevealText()`
 - **Shimmer.tsx** (17) — "Working…" label with a light sweeping across it (see `.shimmer` in · `Shimmer()`
 - **Spotlight.tsx** (40) — Spotlight card: a soft accent light follows the pointer across the surface · `Spotlight()`
 - **TaskCheck.fluid.tsx** (42) — TaskCheck in the fluid design (D94). Fluid Goo's Checkbox has no strike-through, so this keeps · `FluidTaskCheck()`
 - **TaskCheck.tsx** (52) — Task check: done in three precise steps, 520 ms in all — the circle fills · `interface TaskCheckProps, TaskCheck`
-- **TextScramble.tsx** (35) — Decode: characters cycle through glyphs and settle left to right into the · `TextScramble()`
 - **VoiceOrb.tsx** (74) — Voice orb: a small glass sphere with light swirling inside. Small, it is a · `interface VoiceOrbProps, VoiceOrb()`
-- **index.ts** (17)
+- **index.ts** (13)
 
 ## packages/ui/ui/components/layout/
 - **AppShell.tsx** (119) — App frame: a floating glass sidebar on desktop, the glass Dock (tab bar) on · `type NavItem, interface Nav, AppShell()`
@@ -840,8 +831,8 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **DesignRoot.tsx** (30) — Root of the app (D96): Fluid Goo's `FluidApp`. It carries the theme (from our light/dark · `DesignRoot()`
 
 ## packages/ui/ui/lib/
-- **chrome.test.ts** (76)
-- **chrome.ts** (107) — Pure rules behind the phone chrome (keyboard, hide-on-scroll, toasts), kept free of · `type KeyboardPlatform, interface ViewportSample, interface KeyboardState, KB_MIN, keyboardState(), detectPlatform(), interface ScrollSample, interface HideState, HIDE_START, hideStep(), phoneToasts(), neighbour()`
+- **chrome.test.ts** (63)
+- **chrome.ts** (97) — Pure rules behind the phone chrome (keyboard, hide-on-scroll, toasts), kept free of · `type KeyboardPlatform, interface ViewportSample, interface KeyboardState, KB_MIN, keyboardState(), detectPlatform(), interface ScrollSample, interface HideState, HIDE_START, hideStep(), neighbour()`
 - **cn.ts** (5) — Joins class names, skipping falsy values. No merging: components never need to override their own classes. · `cn()`
 - **design.test.ts** (27)
 - **design.ts** (134) — The look of the app (D96). NeuralAgent is drawn with Fluid Goo (the `fluid-goo` package); the · `type Design, FLUID_ACCENTS, type FluidAccent, fluidAccentColor, AI_LIGHTS, type AiLight, interface FluidPrefs, FLUID_DEFAULTS, aiLightSettings(), type SavedFluidPrefs, prefsOf(), DESIGN, FLUID, useDesign` +6
@@ -887,8 +878,9 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **montage.mjs** (12) — One labelled contact sheet from many screenshots (cheaper to review than many images).
 - **neural-e2e.mjs** (202) — End-to-end check of Neural v2 against a test daemon and the scripted fake LLM (no model quota).
 - **neural-smoke.mjs** (96) — Short smoke test of Neural v2 with a REAL model (costs a few cents). The test daemon must have
+- **prod.mjs** (40) — The desktop production build (dev.html entry) served with the app's own CSP header, so the
 - **seed.mjs** (96) — Demo data for screenshots in a test daemon: four workspaces, stand-in Claude/Codex/Gemini · `SPINNER, seed()`
-- **shot.mjs** (150) — Screenshot driver for the desktop UI (dev.html) against a test daemon, at standard sizes in
+- **shot.mjs** (152) — Screenshot driver for the desktop UI (dev.html) against a test daemon, at standard sizes in
 - **site-og.mjs** (63) — Generates the four 1200x630 share cards (apps/web/public/og.png, og/download.png, og/changelog.png, og/app.pn…
 - **site-posters.mjs** (182) — Posters of the live demo: still WebP images of the scenes, shown on the site while the real demo
 - **subagent-fixture.mjs** (153) — Fake Claude Code conversation with background work, for the subagent screens (D65): a main · `IDS, writeFixture(), live()`

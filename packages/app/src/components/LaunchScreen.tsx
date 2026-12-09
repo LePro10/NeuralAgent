@@ -1,8 +1,7 @@
 // The app's side of the launch screen (lib/launch.ts): it lifts the moment the daemon state is
 // there. A slow start keeps the launch screen calm (the mark breathes, no text); only after the
 // grace time, when the computer still does not answer, it says so under the mark with a retry.
-import { Button } from "@neuralagent/ui";
-import { RefreshCw } from "lucide-react";
+import { ArrowClockwiseIcon, Button } from "fluid-goo";
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { launch, useLaunch } from "../lib/launch";
@@ -32,7 +31,7 @@ export function LaunchScreen({ ready, offline }: { ready: boolean; offline: bool
           : "It may be asleep or offline. This keeps trying by itself."
       }
     >
-      <Button variant="glass" Icon={RefreshCw} onClick={() => client.poke()}>
+      <Button variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={() => client.poke()}>
         Try again
       </Button>
       <Button variant="ghost" onClick={() => launch.done()}>

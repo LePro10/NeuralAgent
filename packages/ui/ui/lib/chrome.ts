@@ -88,16 +88,6 @@ export function hideStep(prev: HideState, s: ScrollSample, threshold = 24, edge 
   return { hidden, y: s.y, run };
 }
 
-/**
- * Phones show one toast: the newest that is allowed on a phone, except that a toast with an
- * action (Undo) or an error outranks a newer plain one while it is alive (newest of those wins).
- */
-export function phoneToasts<T extends { desktopOnly?: boolean; undo?: unknown; tone?: string }>(list: T[]): T[] {
-  const ok = list.filter((t) => !t.desktopOnly);
-  const urgent = ok.filter((t) => t.undo || t.tone === 'danger');
-  return (urgent.length ? urgent : ok).slice(-1);
-}
-
 /** Previous / next id in a list (agent swipe on the Island); null at the ends. */
 export function neighbour(ids: string[], current: string, dir: -1 | 1): string | null {
   const i = ids.indexOf(current);

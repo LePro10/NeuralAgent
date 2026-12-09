@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { detectPlatform, HIDE_START, hideStep, keyboardState, neighbour, phoneToasts, type HideState, type ViewportSample } from './chrome.ts';
+import { detectPlatform, HIDE_START, hideStep, keyboardState, neighbour, type HideState, type ViewportSample } from './chrome.ts';
 
 const base: ViewportSample = { platform: 'android', typing: true, innerHeight: 800, vvHeight: 800, vvOffsetTop: 0, full: 800, touch: true, userFocus: true };
 
@@ -52,19 +52,6 @@ test('hideStep: always shown at the top and at the end', () => {
   assert.equal(run([100, 200, 1996]).hidden, false);
   // Too short to scroll: never hides.
   assert.equal(run([0, 10, 20], 20).hidden, false);
-});
-
-test('phoneToasts keeps only the newest phone toast', () => {
-  const list = [{ id: 1 }, { id: 2 }, { id: 3, desktopOnly: true }];
-  assert.deepEqual(phoneToasts(list).map((t) => t.id), [2]);
-  assert.deepEqual(phoneToasts([{ id: 1, desktopOnly: true }]), []);
-});
-
-test('phoneToasts: an Undo or error toast outranks a newer plain one', () => {
-  const list = [{ id: 1, undo: () => {} }, { id: 2 }];
-  assert.deepEqual(phoneToasts(list).map((t) => t.id), [1]);
-  assert.deepEqual(phoneToasts([{ id: 1, tone: 'danger' }, { id: 2, tone: 'success' }]).map((t) => t.id), [1]);
-  assert.deepEqual(phoneToasts([{ id: 1, undo: () => {} }, { id: 2, tone: 'danger' }, { id: 3 }]).map((t) => t.id), [2]);
 });
 
 test('neighbour', () => {

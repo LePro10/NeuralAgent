@@ -4,7 +4,6 @@ export * from './StreamingText';
 export * from './Sources';
 export * from './Message';
 export * from './Thinking';
-export * from './AgentTrace';
 export * from './ToolCallCard';
 export * from './QuestionCard';
 export * from './ConfirmCard';

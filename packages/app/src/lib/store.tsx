@@ -38,13 +38,11 @@ export function useDaemon<T>(sel: (c: DaemonClient) => T): T {
 /** Per-device UI state (which workspace is open, …), remembered across restarts. */
 interface UiState {
   workspace: string | null;
-  sidebarPinned: boolean;
   /** New agents in git workspaces get their own worktree. */
   worktrees: boolean;
   setWorkspace: (id: string | null) => void;
-  setSidebarPinned: (v: boolean) => void;
   setWorktrees: (v: boolean) => void;
-  /** Claude sessions show the Claude view (true) or the terminal (false); null = the layout's default (phone: view, desktop: terminal). */
+  /** Claude sessions show the Claude view (true) or the terminal (false); null = never chosen, which means the Claude view (chat). */
   claudeView: boolean | null;
   setClaudeView: (v: boolean) => void;
 }
@@ -53,10 +51,8 @@ export const useUi = create<UiState>()(
   persist(
     (set) => ({
       workspace: null,
-      sidebarPinned: false,
       worktrees: false,
       setWorkspace: (workspace) => set({ workspace }),
-      setSidebarPinned: (sidebarPinned) => set({ sidebarPinned }),
       setWorktrees: (worktrees) => set({ worktrees }),
       claudeView: null,
       setClaudeView: (claudeView) => set({ claudeView }),
