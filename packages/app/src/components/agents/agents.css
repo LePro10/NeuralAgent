@@ -1,0 +1,59 @@
+/*
+ * The desktop's Agents page (AgentsDashboard.tsx): Fluid Goo's SessionList on opaque cards (the
+ * surface, as a pane tile). This file only places the two lists and gives the rows what the
+ * library has no part for (an answer under a row). Colours, radii and type come from the tokens.
+ */
+
+/* What goes on now, then what is over: one column at reading width; side by side when the page is
+   wide enough for two lists of ~500 px (a 1440 px window), so all three answers sit above the fold. */
+.na-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--fg-space-5);
+  max-width: 920px;
+  margin-bottom: var(--fg-space-8);
+}
+
+@container (min-width: 1060px) {
+  .na-board--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: none;
+  }
+}
+
+/* fluid-goo gap: a SessionList row has no place for an action under its text; its preview is
+   clamped to two lines. An answer in the row needs the box unclamped (as on the phone). */
+.na-board .fg-session-list__preview:has(> .na-ask) {
+  display: block;
+  overflow: visible;
+}
+
+/* "Nothing needs you right now": the place of the first section, said quietly. */
+.na-board__calm {
+  margin: 0;
+  padding: 10px 12px 4px 34px;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  font-weight: var(--fg-weight-semibold);
+  line-height: var(--fg-leading-footnote);
+}
+
+/* "Show 23 more", on the card's foot, in line with the rows' text. */
+.na-board__card .fg-card__footer {
+  padding-inline: 22px;
+}
+
+.na-board__filter {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* No agents yet: the empty state in the middle of what is left of the window. */
+.na-board__empty {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
+}

@@ -1,0 +1,15 @@
+// What an agent's row says under its title (agents/rows.tsx, the phone's agent screen). Pure, so
+// it is unit-tested (said.test.ts).
+import { isNoiseLine } from "../../lib/agentReason.ts";
+
+/** What the agent said, when that says more than the row already does (not a hook's name, not its own title again). */
+export function saidLine(s: { title: string }, said: string): string {
+  const q = said.trim();
+  // A hook's bare name ("PermissionRequest") is the protocol talking, not the agent.
+  if (!q || isNoiseLine(q) || /^[A-Z][a-z]+(?:[A-Z][a-z]+)+$/.test(q)) return "";
+  // The cut-off tail of a wrapped terminal line ("s)") says nothing.
+  if (q.replace(/[^\p{L}\p{N}]/gu, "").length < 2) return "";
+  const a = q.toLowerCase();
+  const b = s.title.trim().toLowerCase();
+  return a.startsWith(b) || b.startsWith(a) ? "" : q;
+}

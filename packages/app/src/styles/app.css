@@ -25,6 +25,10 @@
 @import "../components/settings/settings.css";
 /* Tour and release notes: the notes sheet around Fluid Goo's Changelog (components/tour). */
 @import "../components/tour/tour.css";
+/* The desktop's Agents page: the grouped list and an answer under a row (components/agents). */
+@import "../components/agents/agents.css";
+/* Usage: limit cards, the range's figures, chart and tables (components/usage). */
+@import "../components/usage/usage.css";
 
 @source "../";
 @source "../../../ui/ui";

@@ -1,0 +1,57 @@
+/*
+ * The Usage page (UsagePage.tsx): plan limits per agent CLI side by side, then the range's figures,
+ * chart and tables on cards. Cards, bars, charts and tables are the library's; this file only lays
+ * them out. Colours, radii and type come from the library's tokens.
+ */
+.na-usage {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-5);
+  padding-bottom: var(--fg-space-8);
+}
+
+/* One card per agent CLI: two side by side when there is room. */
+.na-usage__limits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--fg-space-5);
+}
+
+@container (min-width: 640px) {
+  .na-usage__limits:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* fluid-goo gap: UsageView keeps the inset it has in its popover (16 px beside, 14 px above each
+   section); inline in a Card, whose padding already insets it, the bars would sit 16 px further in
+   than the card's title. */
+.na-usage__bars .fg-cc-usage__section {
+  margin-inline: 0;
+  padding-top: 0;
+}
+
+/* The range's three or four figures (agent time only once there is some): two by two on a phone,
+   one row from 600 px on. */
+.na-usage__figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--fg-space-4);
+}
+
+@container (min-width: 600px) {
+  .na-usage__figures {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+.na-usage__note {
+  margin: 0;
+  padding-inline: var(--fg-space-1);
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+}

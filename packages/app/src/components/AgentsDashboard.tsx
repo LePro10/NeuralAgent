@@ -1,212 +1,288 @@
-import { compact, money, totalTokens } from "../lib/format";
-import type { AgentStatus, Session } from "@neuralagent/protocol";
-import { Button, ConfirmSheet, Empty, FLUID, IconButton, List, Menu, Page, SwipeRow, cn, toast, useLayoutMode, type MenuEntry, type SwipeAction } from "@neuralagent/ui";
-import { Bot, ChevronRight, Download, Ellipsis, ExternalLink, RotateCw, Square, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useOpenAgent } from "../lib/openAgent";
-import { humanError } from "../lib/agentReason";
-import { agentSays, shortAgo, useNow } from "../lib/agentui";
-import { STATUS, activityOf } from "../lib/status";
-import { useCatalogSheet, useClient, useDaemon } from "../lib/store";
-import { Stat as GooStat } from "fluid-goo";
-import { EngineTile } from "./EngineTile";
-import { FluidAgentStatus } from "./fluidStatus";
-import { Glow } from "./Glow";
+// Desktop: the Agents page, the app's start page. It answers one question at a glance: who needs
+// me, who works, what finished. The phone's inbox on a big screen: the same sections, words and
+// rows (agents/rows.tsx). "Needs you" first, with the agent's question and Allow / Deny in place
+// for a yes/no permission; "Working" with its live line; "Finished" (done, not looked at yet);
+// then the quiet rest, folded when long. What goes on now and what is over are two lists, side by
+// side on a wide window and one under the other on a narrow one, read in the same order. A row
+// opens the agent in its workspace. With agents in many projects a filter in the toolbar narrows
+// the lists; it never hides who needs you (agents/board.ts).
+import type { Session } from "@neuralagent/protocol";
+import { Page } from "@neuralagent/ui";
+import {
+  ArrowClockwiseIcon,
+  ArrowUpForwardSquareIcon,
+  Button,
+  Card,
+  CheckmarkIcon,
+  Dialog,
+  DownloadIcon,
+  EmptyState,
+  FolderBadgePlusIcon,
+  FolderIcon,
+  GlassScope,
+  Menu,
+  PencilIcon,
+  PlusIcon,
+  PromptDialog,
+  SessionList,
+  SquareStackIcon,
+  StopFillIcon,
+  ToolbarButton,
+  TrashIcon,
+  toast,
+  type MenuEntry,
+  type SessionListItem,
+  type SessionListSection,
+} from "fluid-goo";
+import { useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { builderAgents } from "../lib/autopilot";
+import { shortAgo, useNow } from "../lib/agentui";
+import { buildInbox } from "../lib/inbox";
+import { openAgentOnDesktop } from "../lib/openAgent";
+import { useCatalogSheet, useClient, useDaemon, useUi } from "../lib/store";
+import { boardOf, fold, projectsOf, shownProject } from "./agents/board";
+import { useAgentRows, useSwipeTap } from "./agents/rows";
+import { sortWorkspaces } from "./desktop/attention";
+import { useAddWorkspace } from "./desktop/Sidebar";
+import { inboxLine } from "./phone/AgentsInbox";
 
-const FIRST: Record<string, number> = { waiting: 0, error: 1, done: 2, working: 3, starting: 4, idle: 5, exited: 6 };
-
-/** Status word colours: the activity vocabulary (waiting = accent, done = ember, error = red). */
-const WORD: Record<AgentStatus, string> = {
-  waiting: "text-accent",
-  working: "text-ink",
-  starting: "text-ink",
-  done: "text-ember",
-  error: "text-danger",
-  idle: "text-dim",
-  exited: "text-dim",
-};
-
-/** Every agent across all workspaces: what it is doing, its last words; tap opens it, swipe for more. */
 export function AgentsDashboard() {
   const client = useClient();
-  const state = useDaemon((c) => c.state);
-  const openAgent = useOpenAgent();
+  const sessions = useDaemon((c) => c.state?.sessions);
+  const profiles = useDaemon((c) => c.state?.profiles);
+  const workspaces = useDaemon((c) => c.state?.workspaces);
+  const setWorkspace = useUi((u) => u.setWorkspace);
+  const addWorkspace = useAddWorkspace();
   const openCatalog = useCatalogSheet((c) => c.setOpen);
-  const phone = useLayoutMode() === "phone";
-  const now = useNow(5000);
+  const now = useNow(15000);
+
+  const inbox = useMemo(() => buildInbox(sessions, profiles), [sessions, profiles]);
+  const projects = useMemo(() => projectsOf(inbox, workspaces), [inbox, workspaces]);
+  const [filter, setFilter] = useState<string>();
+  const project = shownProject(filter, projects);
+  const board = useMemo(() => boardOf(inbox, project), [inbox, project]);
+  const [restOpen, setRestOpen] = useState(false);
+  const rest = fold(board.others, restOpen);
+
+  const open = (sid: string) => openAgentOnDesktop(client, setWorkspace, sid);
+  const fail = (e: unknown) => void toast.danger((e as Error).message);
   const [closing, setClosing] = useState<Session | null>(null);
+  const [renaming, setRenaming] = useState<Session | null>(null);
 
-  const engineOf = (s: Session) => state?.profiles.find((p) => p.id === s.profile_id)?.engine ?? "shell";
-  const { groups, counts } = useMemo(() => {
-    // Agents only: plain terminals and installers live in their panes.
-    const engine = (s: Session) => state?.profiles.find((p) => p.id === s.profile_id)?.engine ?? "shell";
-    const all = Object.values(state?.sessions ?? {}).filter((s) => engine(s) !== "shell" && !s.profile_id.startsWith("install:"));
-    const groups = (state?.workspaces ?? [])
-      .map((w) => ({
-        w,
-        sessions: all.filter((s) => s.workspace_id === w.id).sort((a, b) => FIRST[a.status]! - FIRST[b.status]! || b.status_since - a.status_since),
-      }))
-      .filter((g) => g.sessions.length > 0);
-    const n = (k: AgentStatus[]) => all.filter((s) => s.alive && k.includes(s.status)).length;
-    return { groups, counts: { waiting: n(["waiting"]), working: n(["working", "starting"]), done: n(["done"]), error: n(["error"]) } };
-  }, [state?.sessions, state?.workspaces, state?.profiles]);
+  // A project's name under the title, unless the list is that project's (an agent that needs
+  // you from another project keeps it).
+  const rows = useAgentRows((s) => !project || s.workspace_id !== project);
+  const active = rows([...board.needs, ...board.working]);
+  // The quiet rest says no more than its title, project and status.
+  const after = [...rows(board.finished), ...rows(rest.shown).map((r) => ({ ...r, preview: undefined }))];
+  const byId = useMemo(() => new Map(Object.values(sessions ?? {}).map((s) => [s.id, s])), [sessions]);
+  const section = (label: string, items: { id: string }[]): SessionListSection => ({ label, ids: items.map((i) => i.id) });
 
-  /** Desktop: the session's workspace with its tab in front; phones: the agent's own screen. */
-  const open = (s: Session) => openAgent(s.id);
-  const act = (r: Parameters<typeof client.req>[0]) => client.req(r).then(() => {}, (e) => void toast((e as Error).message, { tone: "danger" }));
-  const stop = (s: Session) => act({ m: "session_stop", p: { id: s.id } });
-  const restart = (s: Session) => act({ m: "session_restart", p: { id: s.id } });
+  const actions = (item: SessionListItem): MenuEntry[] => {
+    const s = byId.get(item.id);
+    if (!s) return [];
+    const req = (m: "session_stop" | "session_restart") => void client.req({ m, p: { id: s.id } }).catch(fail);
+    return [
+      { label: "Open", icon: <ArrowUpForwardSquareIcon />, onSelect: () => open(s.id) },
+      { label: "Rename…", icon: <PencilIcon />, onSelect: () => setRenaming(s) },
+      { separator: true },
+      ...(s.alive ? [{ label: "Stop", icon: <StopFillIcon />, onSelect: () => req("session_stop") }] : []),
+      { label: "Restart", icon: <ArrowClockwiseIcon />, onSelect: () => req("session_restart") },
+      { label: "Close…", icon: <TrashIcon />, danger: true, onSelect: () => setClosing(s) },
+    ];
+  };
+  const list = { actions, open, now };
+  // Where "Needs you" would be: said once, quietly.
+  const calm = board.needs.length === 0 && <p className="na-board__calm">Nothing needs you right now</p>;
 
-  const install = phone ? (
-    <IconButton label="Install agents" variant="ghost" onClick={() => openCatalog(true)}>
-      <Download />
-    </IconButton>
-  ) : (
-    <Button size="sm" variant="ghost" Icon={Download} onClick={() => openCatalog(true)}>
-      Install agents
-    </Button>
+  const toolbar = (
+    <>
+      {projects.length > 1 && <ProjectFilter projects={projects} value={project} onChange={(id) => (setFilter(id), setRestOpen(false))} />}
+      {/* With no agents the empty state carries it. */}
+      {inbox.counts.all > 0 && <NewAgent />}
+    </>
   );
 
   return (
-    <div className="relative h-full">
-    <Glow tint="agents" />
-    <Page title="Agents" eyebrow="Overview" actions={install} wide>
-      {groups.length === 0 ? (
-        <Empty
-          Icon={Bot}
-          title="No agents running"
-          detail="Start one from an empty pane or with New agent in a workspace."
-          action={
-            <Button variant="ghost" Icon={Download} onClick={() => openCatalog(true)}>
-              Install agents
-            </Button>
-          }
-        />
-      ) : (
-        <div className="flex flex-col gap-7">
-          <Summary counts={counts} />
-          <div className="grid gap-7 @5xl:grid-cols-2 @5xl:items-start">
-            {groups.map(({ w, sessions }) => (
-              <List key={w.id} label={w.name}>
-                {sessions.map((s) => {
-                  const trailing: SwipeAction[] = [
-                    s.alive ? { label: "Stop", Icon: Square, tone: "warning", onAction: () => void stop(s) } : { label: "Restart", Icon: RotateCw, tone: "accent", onAction: () => void restart(s) },
-                    { label: "Close", Icon: Trash2, tone: "danger", onAction: () => setClosing(s) },
-                  ];
-                  const menu: MenuEntry[] = [
-                    { label: "Open", Icon: ExternalLink, onSelect: () => open(s) },
-                    s.alive ? { label: "Stop", Icon: Square, onSelect: () => void stop(s) } : { label: "Restart", Icon: RotateCw, onSelect: () => void restart(s) },
-                    { label: "Close", Icon: Trash2, destructive: true, divider: true, onSelect: () => setClosing(s) },
-                  ];
-                  return (
-                    <SwipeRow key={s.id} trailing={trailing}>
-                      <AgentRow s={s} engine={engineOf(s)} now={now} onOpen={() => open(s)} menu={phone ? undefined : menu} />
-                    </SwipeRow>
-                  );
-                })}
-              </List>
-            ))}
-          </div>
-        </div>
-      )}
-      <ConfirmSheet
-        open={closing !== null}
-        onClose={() => setClosing(null)}
-        title={`Close “${closing?.title ?? ""}”?`}
-        message="The agent stops and its pane closes. Its conversation stays in History."
-        confirmLabel="Close agent"
-        destructive
-        Icon={Trash2}
-        onConfirm={() => (closing ? act({ m: "session_close", p: { id: closing.id } }) : undefined)}
-      />
-    </Page>
-    </div>
-  );
-}
-
-/** Three figures at the top: who needs you, who works, who finished. */
-function Summary({ counts }: { counts: { waiting: number; working: number; done: number; error: number } }) {
-  const cells = [
-    { n: counts.waiting + counts.error, label: "Need you", tone: counts.error && !counts.waiting ? "text-danger" : "text-accent", dot: counts.error && !counts.waiting ? "bg-danger" : "bg-accent" },
-    { n: counts.working, label: "Working", tone: "text-bright", dot: "bg-success" },
-    { n: counts.done, label: "Done", tone: "text-ember", dot: "bg-ember" },
-  ];
-  if (FLUID) return <FluidSummary counts={counts} />;
-  return (
-    <div className="grid grid-cols-3 gap-2.5">
-      {cells.map((c) => (
-        <div key={c.label} className="surface rounded-list px-3.5 py-3">
-          <div className={cn("tabular text-title-1 font-light", c.n ? c.tone : "text-faint")}>{c.n}</div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-footnote text-dim">
-            <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", c.n ? c.dot : "bg-fill-4")} />
-            <span className="truncate">{c.label}</span>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Fluid design: Fluid Goo's compact stat tiles (the number rolls on a spring), a status dot as the symbol. */
-function FluidSummary({ counts }: { counts: { waiting: number; working: number; done: number; error: number } }) {
-  const phone = useLayoutMode() === "phone";
-  const red = counts.error > 0 && counts.waiting === 0;
-  const cells = [
-    { n: counts.waiting + counts.error, label: "Need you", color: red ? "var(--fg-system-red)" : "var(--fg-system-orange)" },
-    { n: counts.working, label: "Working", color: "var(--fg-accent)" },
-    { n: counts.done, label: "Done", color: "var(--fg-system-green)" },
-  ];
-  return (
-    <div className="grid grid-cols-3 gap-2.5">
-      {cells.map((c) => (
-        <GooStat
-          key={c.label}
-          compact={phone}
-          label={c.label}
-          value={c.n}
-          icon={<span aria-hidden="true" className="inline-block size-2 rounded-full" style={{ background: c.n ? c.color : "var(--fg-fill-primary)" }} />}
-        />
-      ))}
-    </div>
-  );
-}
-
-function AgentRow({ s, engine, now, onOpen, menu }: { s: Session; engine: string; now: number; onOpen: () => void; menu?: MenuEntry[] }) {
-  const st = STATUS[s.status];
-  const notices = useDaemon((c) => c.state?.orchestrator?.messages);
-  const raw = agentSays(s, notices);
-  const said = s.status === "error" ? humanError(raw || s.last_line).text : raw;
-  const usage = s.usage
-    ? [s.usage.cost_usd != null ? money(s.usage.cost_usd) : null, `${compact(totalTokens(s.usage.tokens))} tokens`].filter(Boolean).join(" · ")
-    : "";
-  return (
-    <div data-lead="" className="flex w-full items-stretch">
-      <button type="button" onClick={onOpen} className="press-row flex min-w-0 flex-1 items-start gap-3 py-3 pl-4 text-left hover:bg-fill-1">
-        <EngineTile engine={engine} activity={s.alive ? activityOf([s.status]) : undefined} className="mt-0.5" />
-        <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 text-headline text-bright">{s.title}</span>
-          <span className="mt-0.5 flex items-center gap-1.5 text-footnote">
-            {FLUID ? <FluidAgentStatus status={s.status} alive={s.alive} className="shrink-0" /> : <span className={cn("shrink-0", WORD[s.status])}>{s.alive ? st.label : "Stopped"}</span>}
-            <span className="truncate text-dim">· {shortAgo(s.status_since, now)}</span>
-          </span>
-          {said && <span className="mt-1 line-clamp-2 block text-subhead text-ink">{said}</span>}
-          {usage && <span className="mt-1 block truncate text-footnote text-faint">{usage}</span>}
-        </span>
-        {!menu && <ChevronRight strokeWidth={2.2} className="mt-1 mr-3 size-icon-sm shrink-0 text-faint" />}
-      </button>
-      {menu && (
-        <div className="flex items-start pt-2.5 pr-2">
-          <Menu
-            title={s.title}
-            items={menu}
-            trigger={(show) => (
-              <IconButton label={`Actions for ${s.title}`} variant="ghost" size="sm" onClick={show}>
-                <Ellipsis />
-              </IconButton>
-            )}
+    <Page title="Agents" eyebrow={inboxLine(inbox)} actions={toolbar} wide>
+      {inbox.counts.all === 0 ? (
+        <div className="na-board__empty">
+          <EmptyState
+            illustration="agents"
+            title="No agents yet"
+            description={
+              workspaces?.length
+                ? "Start one in a workspace. It works on its own and shows up here when it needs you."
+                : "Add a project folder as a workspace, then start an agent in it."
+            }
+            actions={
+              <>
+                {!!workspaces?.length && <NewAgent prominent />}
+                <Button variant={workspaces?.length ? "plain" : "primary"} leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace().then((id) => id && setWorkspace(id))}>
+                  Add workspace
+                </Button>
+                {/* With workspaces, "Install agents…" is in New agent's menu. */}
+                {!workspaces?.length && (
+                  <Button variant="plain" leadingIcon={<DownloadIcon />} onClick={() => openCatalog(true)}>
+                    Install agents
+                  </Button>
+                )}
+              </>
+            }
           />
         </div>
+      ) : (
+        // Opaque cards (the surface, like a pane tile): the lists' sticky section titles wear the
+        // same surface, so rows slide under them; and sixty rows carry no backdrop filter.
+        // What goes on now (needs you, working) and what is over (finished, the others): one column,
+        // or side by side on a wide window when both have rows, read in the same order.
+        <GlassScope glass={false}>
+          <div className={"na-board" + (active.length && after.length ? " na-board--two" : "")}>
+            {active.length > 0 && (
+              <Card variant="solid" radius="lg" padding={1} className="na-board__card">
+                {calm}
+                <BoardList {...list} label="Needs you and working" sessions={active} sections={[section("Needs you", board.needs), section("Working", board.working)]} />
+              </Card>
+            )}
+            {after.length > 0 && (
+              <Card variant="solid" radius="lg" padding={1} className="na-board__card" footer={rest.more > 0 || restOpen ? <More more={rest.more} open={restOpen} onToggle={() => setRestOpen((o) => !o)} /> : undefined}>
+                {!active.length && calm}
+                <BoardList {...list} label="Finished and other agents" sessions={after} sections={[section("Finished", board.finished), section("Other agents", rest.shown)]} />
+              </Card>
+            )}
+          </div>
+        </GlassScope>
       )}
+      <Dialog
+        open={closing !== null}
+        onOpenChange={(o) => !o && setClosing(null)}
+        size="sm"
+        title={`Close “${closing?.title ?? ""}”?`}
+        description={closing?.alive ? "The agent stops and its pane closes." : "Its pane closes and it leaves the list."}
+        actions={[
+          { label: "Cancel" },
+          { label: "Close agent", variant: "destructive", onClick: () => (closing ? client.req({ m: "session_close", p: { id: closing.id } }).catch(fail) : undefined) },
+        ]}
+      />
+      <PromptDialog
+        open={renaming !== null}
+        onOpenChange={(o) => !o && setRenaming(null)}
+        title="Rename agent"
+        label="Name"
+        defaultValue={renaming?.title ?? ""}
+        confirmLabel="Rename"
+        onSubmit={(title) => (renaming && title !== renaming.title ? client.req({ m: "session_rename", p: { id: renaming.id, title } }) : undefined)}
+      />
+    </Page>
+  );
+}
+
+/** "Show 23 more" under the folded rest, and back. */
+function More({ more, open, onToggle }: { more: number; open: boolean; onToggle: () => void }) {
+  return (
+    <Button size="sm" variant="plain" onClick={onToggle} className="na-board__more">
+      {open ? "Show fewer" : `Show ${more} more`}
+    </Button>
+  );
+}
+
+/**
+ * One of the page's lists. Selection follows the keys (arrows; Return opens); a click opens the
+ * agent at once. The row's menu button and the answer buttons keep their clicks to themselves
+ * (SessionList, rows.tsx).
+ */
+function BoardList({ label, sessions, sections, actions, open, now }: { label: string; sessions: SessionListItem[]; sections: SessionListSection[]; actions: (s: SessionListItem) => MenuEntry[]; open: (sid: string) => void; now: number }) {
+  const { list, quiet } = useSwipeTap();
+  const [selected, setSelected] = useState<string | null>(null);
+  const down = useRef<{ x: number; y: number } | null>(null);
+  const onPointerDown = (e: PointerEvent) => void (down.current = { x: e.clientX, y: e.clientY });
+  const onClick = (e: MouseEvent) => {
+    const row = (e.target as Element).closest<HTMLElement>(".fg-session-list__row");
+    const from = down.current;
+    if (!row || quiet.current || row.classList.contains("is-swiped")) return;
+    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) return;
+    const id = sessions.find((it) => row.id.endsWith(`-${it.id}`))?.id;
+    if (id) open(id);
+  };
+  return (
+    <div onPointerDownCapture={onPointerDown} onClick={onClick}>
+      <SessionList
+        ref={list}
+        aria-label={label}
+        sessions={sessions}
+        sections={sections.filter((s) => s.ids.length)}
+        value={selected}
+        onValueChange={setSelected}
+        onOpen={(it) => open(it.id)}
+        actions={actions}
+        relativeTime={(d) => shortAgo(+d, now)}
+      />
     </div>
+  );
+}
+
+/** Toolbar: which project's agents (all by default). The shown one wears a checkmark for its symbol. */
+function ProjectFilter({ projects, value, onChange }: { projects: { id: string; name: string; agents: number }[]; value?: string; onChange: (id?: string) => void }) {
+  const items: MenuEntry[] = [
+    { label: "All projects", icon: value ? <SquareStackIcon /> : <CheckmarkIcon />, onSelect: () => onChange(undefined) },
+    { separator: true },
+    ...projects.map((p) => ({ label: `${p.name} (${p.agents})`, icon: p.id === value ? <CheckmarkIcon /> : <FolderIcon />, onSelect: () => onChange(p.id) })),
+  ];
+  const name = projects.find((p) => p.id === value)?.name;
+  return (
+    <Menu
+      aria-label="Show agents of"
+      placement="bottom-end"
+      items={items}
+      trigger={
+        <ToolbarButton icon={<FolderIcon />} active={!!name} aria-label={name ? `Project: ${name}` : "All projects"} title="Show the agents of one project">
+          <span className="na-board__filter">{name ?? "All projects"}</span>
+        </ToolbarButton>
+      }
+    />
+  );
+}
+
+/**
+ * "New agent": the default agent (Settings → Agents) in a workspace of your choice. The daemon puts
+ * it in a pane of that workspace, which then opens. "Install agents…" is at the end, as in a
+ * workspace's own New agent menu.
+ */
+function NewAgent({ prominent }: { prominent?: boolean }) {
+  const client = useClient();
+  const profiles = useDaemon((c) => c.state?.profiles);
+  const catalog = useDaemon((c) => c.state?.catalog);
+  const def = useDaemon((c) => c.state?.settings.default_profile);
+  const workspaces = useDaemon((c) => c.state?.workspaces);
+  const worktrees = useUi((u) => u.worktrees);
+  const setWorkspace = useUi((u) => u.setWorkspace);
+  const openCatalog = useCatalogSheet((c) => c.setOpen);
+  const agent = builderAgents(profiles, catalog, def)[0];
+  const start = async (wid: string, git: boolean) => {
+    if (!agent) return;
+    try {
+      await client.req({ m: "session_start", p: { workspace_id: wid, profile_id: agent.id, ...(git && worktrees ? { worktree: true } : {}) } });
+      setWorkspace(wid);
+    } catch (e) {
+      toast.danger((e as Error).message);
+    }
+  };
+  const items: MenuEntry[] = [
+    ...(agent
+      ? [{ heading: `Start ${agent.name} in` }, ...sortWorkspaces(workspaces).map((w) => ({ label: w.name, icon: <FolderIcon />, onSelect: () => void start(w.id, !!w.git) })), { separator: true as const }]
+      : []),
+    { label: "Install agents…", icon: <DownloadIcon />, onSelect: () => openCatalog(true) },
+  ];
+  return (
+    <Menu
+      aria-label="New agent"
+      placement={prominent ? "bottom-start" : "bottom-end"}
+      items={items}
+      trigger={
+        <Button variant="primary" size={prominent ? "md" : "sm"} leadingIcon={<PlusIcon />}>
+          New agent
+        </Button>
+      }
+    />
   );
 }
