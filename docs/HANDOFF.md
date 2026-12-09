@@ -65,11 +65,13 @@ stylesheet static). **1 in progress.**
     (per-pane Chat | Terminal, attention light only for needs-you/failed, focus mark, drag to
     swap, dividers, zoom, new-agent picker, add-workspace dialog, shortcuts, `data-tour`
     attributes `tabs`, `new-agent`, `pane`, `view-switch`), frame times in a wall of 16.
-  - **T tour and What's new**: checkpoint `a8fe6b4` (`lib/tours.ts`, `components/tour/**`,
-    `UpdateDialog.tsx`, `ReleaseNotes.tsx`, scene `tour`). Probably not mounted in `App.tsx`
-    yet and nothing may listen to `na:tour` yet: check, mount once among the shared overlays,
-    verify first run (desktop, phone), update with features, bug-fix update, replay from
-    Settings. Then remove Settings' `stepAside`/`resumeSettings`.
+  - **T tour and What's new: done** (`ffefa94`; `lib/tours.ts`, `components/tour/**`,
+    `StartMoments` mounted in `App.tsx`, `UpdateDialog`/`ReleaseNotes` on the library, scene
+    `tour` with one case per run). Left over: Settings' `stepAside`/`resumeSettings` can go;
+    `lib/updates.ts` "Update failed" toast repeats the dialog's banner; `sidebarState.ts` should
+    export a show-sidebar function (the tour clicks the toggle); the What's-new glass dialog lets
+    a busy page show through in light mode. The tour's release is tied to the next version
+    number: check `lib/tours.ts` `since` values at release time.
 - **Shelved (D98, the owner on 2026-12-09): Neural, Autopilot, History.** Hidden by
   `lib/archive.ts` and the daemon's `ARCHIVED`; do not redesign them and spend no more time on
   them. Their old pages (`NeuralPage.tsx`, `components/autopilot/**`, `HistoryPage.tsx`) keep
