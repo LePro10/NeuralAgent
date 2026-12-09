@@ -10,12 +10,10 @@
  *  round controls (52/64)    →  glass circles (`fg-material`, glass edge and glow); active = solid
  *                               label colour; hang-up = solid system red
  */
-import { Aurora } from 'fluid-goo';
 import { motion, useMotionValue } from 'motion/react';
 import { Mic, MicOff, PhoneOff, RotateCw, X } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { cn } from '../../lib/cn';
-import { useFluidPrefs } from '../../lib/design';
 import { haptic } from '../../lib/haptics';
 import { SPRING } from '../../lib/motion';
 import { Shimmer } from '../effects/Shimmer';
@@ -33,7 +31,6 @@ function phrases(text: string) {
 }
 
 export function FluidVoiceOverlay({ state, transcript = '', spokenWords = 0, heard, muted, onMute, onEnd, onInterrupt, onRetry, level, label = 'Voice', subtitle, controls, call, className }: VoiceOverlayProps) {
-  const { background } = useFluidPrefs();
   const fallback = useMotionValue(0);
   const list = useMemo(() => phrases(transcript), [transcript]);
   const current = list.findIndex((p) => spokenWords < p.end);
@@ -50,7 +47,7 @@ export function FluidVoiceOverlay({ state, transcript = '', spokenWords = 0, hea
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.18 } }} transition={{ duration: 0.3 }}
       className={cn('absolute inset-0 z-30 flex flex-col items-center overflow-hidden', className)}
       style={{ background: 'var(--fg-bg)', paddingTop: 'calc(var(--safe-top) + 14px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}>
-      {background !== 'plain' && <Aurora variant={background} />}
+
       {call ? (
         <div className="relative flex w-full max-w-[760px] flex-col items-center gap-0.5 px-5 pt-6 text-center">
           <span style={{ fontSize: 'var(--fg-text-title2)', fontWeight: 700, color: 'var(--fg-label)' }}>{label}</span>

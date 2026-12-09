@@ -9,5 +9,7 @@
 @import "./base.css";
 @import "./effects.css";
 @import "./phone.css";
-/* The fluid design (D94): our tokens re-pointed at Fluid Goo's. Inert in the neural design. */
+/* Fluid Goo's stylesheet, in its own layer below Tailwind's utilities (the order is declared at
+   the top of the app's stylesheet), then our tokens re-pointed at Fluid Goo's. */
+@import "./fluid-goo.css";
 @import "./fluid.css";

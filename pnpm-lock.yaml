@@ -332,8 +332,8 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0
       fluid-goo:
-        specifier: 0.11.0
-        version: 0.11.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.19.0
+        version: 0.19.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^1.63.0
         version: 1.63.0(@types/react@19.3.0)(react@19.3.1)
@@ -388,8 +388,8 @@ importers:
   packages/ui:
     dependencies:
       fluid-goo:
-        specifier: 0.11.0
-        version: 0.11.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.19.0
+        version: 0.19.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^1.61.0
         version: 1.63.0(@types/react@19.3.0)(react@19.3.1)
@@ -1066,8 +1066,8 @@ packages:
       picomatch:
         optional: true
 
-  fluid-goo@0.11.0:
-    resolution: {integrity: sha512-cis6XAOaxD039u3b69W/3WgNqLTIeZHQeZFvDtCX8T8MjVa+Tv61L/tMhBHj3n1/cWGtY7nmGYjjeVoVZxnSdA==}
+  fluid-goo@0.19.0:
+    resolution: {integrity: sha512-hD49lyIL7JLGf9skpVpl8lthuLF4NrZodlL2WZWWBlo7kW7C3UVu4boXuKLf4HtA1wBTKtno6DKwWEDbIHjWgw==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -2111,7 +2111,7 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  fluid-goo@0.11.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  fluid-goo@0.19.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)

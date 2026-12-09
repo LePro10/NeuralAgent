@@ -7,7 +7,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal, type ITheme } from "@xterm/xterm";
-import { ContextMenu, FLUID, cn, designReady, haptic, toast, useFluidPrefs, type MenuEntry } from "@neuralagent/ui";
+import { ContextMenu, FLUID, cn, haptic, toast, useFluidPrefs, type MenuEntry } from "@neuralagent/ui";
 import { ClipboardPaste, Copy, ScrollText, TextSelect } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { copyFromProgram, copyWithToast, readClipboardText } from "../lib/clipboard";
@@ -157,7 +157,6 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, onFocus }:
     // after start, so read the palette on the next frame and again once the styles are in.
     const retheme = () => (FLUID ? requestAnimationFrame(() => !disposed && (t.options.theme = theme())) : (t.options.theme = theme()));
     window.addEventListener(THEME_EVENT, retheme);
-    if (FLUID) void designReady.then(retheme);
     const fit = new FitAddon();
     t.loadAddon(fit);
     const uni = new Unicode11Addon();

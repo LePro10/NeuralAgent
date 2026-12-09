@@ -20,4 +20,3 @@ export * from './lib/navigation';
 export * from './lib/tokens';
 export * from './lib/design';
 export * from './fluid/DesignRoot';
-export * from './fluid/BackdropPreview';

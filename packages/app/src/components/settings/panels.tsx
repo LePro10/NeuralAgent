@@ -14,7 +14,7 @@ import { ACCENTS, accentOf, APPEARANCES, resolvedAppearance, SCHEMES, useTheme }
 import { openUpdateDialog, useUpdates } from "../../lib/updates";
 import { useZoom, zoomLabel, ZOOM_STEPS } from "../../lib/zoom";
 import { BrandMark } from "../BrandMark";
-import { DesignChoice, FluidLook, Group } from "./DesignPanel";
+import { FluidLook, Group } from "./DesignPanel";
 import { CHANGELOG_URL } from "../ReleaseNotes";
 
 const fail = (e: unknown) => toast((e as Error).message ?? String(e), { tone: "danger" });
@@ -74,7 +74,6 @@ export function AppearancePanel() {
   const zoomable = !!usePlatform().zoom;
   return (
     <div className="flex flex-col gap-7">
-      <DesignChoice />
 
       <Group title="Mode" className="grid grid-cols-3 gap-3 p-4">
         <div className="contents" role="radiogroup" aria-label="Appearance">
