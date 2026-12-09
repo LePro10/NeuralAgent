@@ -1,6 +1,7 @@
-// Files explorer (D68): text and code with line numbers and light highlighting (highlight.ts).
+// Files explorer (D68): text and code with line numbers and light highlighting (highlight.ts), in
+// Fluid Goo's code colours (`fg-code-colors`, as its CodeBlock and CodeEditor).
 // Lines render in blocks that skip layout while off screen, so long files stay smooth.
-import { FLUID, cn } from "@neuralagent/ui";
+import { cx } from "fluid-goo";
 import { memo, useMemo, type CSSProperties } from "react";
 import { highlight, type Line } from "./highlight";
 
@@ -20,7 +21,7 @@ export const CodeView = memo(function CodeView({ text, lang, wrap, className }: 
   }, [lines]);
   const gutter = `${Math.max(2, String(lines.length).length)}ch`;
   return (
-    <div className={cn("fv-code", FLUID && "fg-code-colors", className)} data-wrap={wrap} style={{ "--fv-gutter": gutter } as CSSProperties}>
+    <div className={cx("fv-code", "fg-code-colors", className)} data-wrap={wrap} style={{ "--fv-gutter": gutter } as CSSProperties}>
       {blocks.map((b, bi) => (
         <div key={bi} className="fv-block" style={{ "--fv-rows": b.length } as CSSProperties}>
           {b.map((line, li) => (

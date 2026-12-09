@@ -1,12 +1,14 @@
-// Files explorer: what you can do with a file or folder (the long-press / right-click menu and the
-// viewer's "More" menu): copy its path, send it to an agent, open it on the computer, show it in
-// Finder, or bring it to this device (download / share).
+// Files explorer: what you can do with a file or folder (the right-click / touch-and-hold menu and
+// the viewer's "More" menu): copy its path, send it to an agent, open it on the computer, show it in
+// Finder, or bring it to this device (download / share). The menus are Fluid Goo's `Menu` and
+// `ContextMenu`; "which agent?" is its `Dialog`.
 import type { FileEntry, Session } from "@neuralagent/protocol";
-import { ActionSheet, type MenuEntry, toast } from "@neuralagent/ui";
-import { Copy, Download, ExternalLink, FolderSearch, Send, Share } from "lucide-react";
+import { toast } from "@neuralagent/ui";
+import { ArrowUpForwardSquareIcon, BubbleLeftIcon, CopyIcon, Dialog, DownloadIcon, FolderIcon, ShareIcon, type MenuEntry } from "fluid-goo";
 import { useState, type ReactNode } from "react";
 import { writeClipboard } from "../../lib/clipboard";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
+import { useBackCloses } from "../phone/overlay";
 import { useClaudeChat } from "../workspace/ClaudeViewSwitch";
 import { Aborted, giveToDevice, readWhole } from "./api";
 import { formatSize } from "./model";
@@ -15,15 +17,19 @@ import { agentsFor, sendPathTo } from "./send";
 /** Reads the whole file (reporting progress); stops asking for pieces once `signal` aborts. */
 export type Fetch = (onProgress?: (done: number, total: number) => void, signal?: AbortSignal) => Promise<Blob>;
 
+type Target = Pick<FileEntry, "path" | "name" | "dir" | "size">;
+
 export interface FileActions {
-  /** Menu entries for an entry; `fetch` reuses a blob the viewer already has. */
-  menu: (e: Pick<FileEntry, "path" | "name" | "dir" | "size">, fetch?: Fetch) => MenuEntry[];
+  /** Menu entries for an entry (Fluid Goo's `MenuEntry`); `fetch` reuses a blob the viewer already has. */
+  menu: (e: Target, fetch?: Fetch) => MenuEntry[];
   copyPath: (path: string) => void;
   sendToAgent: (path: string) => void;
   give: (e: Pick<FileEntry, "path" | "name" | "size">, fetch?: Fetch) => void;
   /** Render once (the agent picker). */
   sheet: ReactNode;
 }
+
+const fail = (err: Error) => void toast(err.message, { tone: "danger" });
 
 export function useFileActions({ workspaceId, phone, onSent }: { workspaceId?: string; phone: boolean; onSent?: (sid: string) => void }): FileActions {
   const client = useClient();
@@ -35,6 +41,7 @@ export function useFileActions({ workspaceId, phone, onSent }: { workspaceId?: s
   const live = agentsFor(agents, workspaceId);
   const local = platform.kind === "desktop";
   const share = !!platform.shareFile || (phone && typeof navigator !== "undefined" && "share" in navigator);
+  useBackCloses(!!picking, () => setPicking(null));
 
   const copyPath = (path: string) =>
     void writeClipboard(path, platform).then((ok) => toast(ok ? "Path copied" : "Could not copy the path", ok ? undefined : { tone: "danger" }));
@@ -55,9 +62,10 @@ export function useFileActions({ workspaceId, phone, onSent }: { workspaceId?: s
   };
 
   const give = (e: Pick<FileEntry, "path" | "name" | "size">, fetch?: Fetch) => {
-    // A long download can be stopped: no more pieces are asked for.
+    // A long download can be stopped: no more pieces are asked for. The toast's words change in
+    // place while it loads (same tone, same Cancel), so it never flickers.
     const ac = new AbortController();
-    const stop = { undo: () => ac.abort(), actionLabel: "Cancel", tone: "loading" as const, duration: 600_000 };
+    const stop = { undo: () => ac.abort(), actionLabel: "Cancel", tone: "loading" as const, duration: Infinity };
     const t = e.size > 512 * 1024 ? toast(`Loading ${e.name}…`, stop) : null;
     const progress = (done: number, total: number) => !ac.signal.aborted && t?.update(`Loading ${e.name}… ${formatSize(done)} of ${formatSize(total)}`, stop);
     (fetch ? fetch(progress, ac.signal) : readWhole(client, e.path, { onProgress: progress, signal: ac.signal }).then((r) => r.blob))
@@ -68,7 +76,10 @@ export function useFileActions({ workspaceId, phone, onSent }: { workspaceId?: s
       .then(
         (how) => (t ? t.update(how === "shared" ? "Ready" : `${e.name} downloaded`, { tone: "success" }) : how === "downloaded" && toast(`${e.name} downloaded`, { tone: "success" })),
         (err: Error) => {
-          if (err instanceof Aborted || ac.signal.aborted) return void toast("Download stopped", { tone: "neutral" });
+          if (err instanceof Aborted || ac.signal.aborted) {
+            t?.dismiss();
+            return void toast("Download stopped", { tone: "neutral" });
+          }
           if (t) t.update(err.message, { tone: "danger" });
           else toast(err.message, { tone: "danger" });
         },
@@ -76,28 +87,42 @@ export function useFileActions({ workspaceId, phone, onSent }: { workspaceId?: s
   };
 
   const menu: FileActions["menu"] = (e, fetch) => {
-    const out: MenuEntry[] = [];
+    const open: MenuEntry[] = [];
     if (local && platform.openPath && !e.dir) {
-      out.push({ label: "Open in default app", Icon: ExternalLink, onSelect: () => void platform.openPath!(e.path).catch((err: Error) => toast(err.message, { tone: "danger" })) });
+      open.push({ label: "Open in default app", icon: <ArrowUpForwardSquareIcon />, onSelect: () => void platform.openPath!(e.path).catch(fail) });
     }
     if (local && platform.revealPath) {
-      out.push({ label: "Show in Finder", Icon: FolderSearch, onSelect: () => void platform.revealPath!(e.path).catch((err: Error) => toast(err.message, { tone: "danger" })) });
+      open.push({ label: "Show in Finder", icon: <FolderIcon />, onSelect: () => void platform.revealPath!(e.path).catch(fail) });
     }
     if (!local && !e.dir) {
-      out.push({ label: share ? "Share or save…" : "Download", Icon: share ? Share : Download, onSelect: () => give(e, fetch) });
+      open.push({ label: share ? "Share or save…" : "Download", icon: share ? <ShareIcon /> : <DownloadIcon />, onSelect: () => give(e, fetch) });
     }
-    out.push({ label: "Copy path", Icon: Copy, divider: out.length > 0, onSelect: () => copyPath(e.path) });
-    out.push({ label: "Send to agent", Icon: Send, detail: live.length === 1 ? live[0]!.title : undefined, disabled: live.length === 0, onSelect: () => sendToAgent(e.path) });
-    return out;
+    const one = live.length === 1 ? live[0]! : null;
+    return [
+      ...open,
+      ...(open.length ? [{ separator: true } as const] : []),
+      { label: "Copy path", icon: <CopyIcon />, onSelect: () => copyPath(e.path) },
+      {
+        label: one ? `Send to ${one.title}` : "Send to agent…",
+        icon: <BubbleLeftIcon />,
+        disabled: live.length === 0,
+        onSelect: () => sendToAgent(e.path),
+      },
+    ];
   };
 
+  const name = picking?.split("/").pop() ?? "";
   const sheet = (
-    <ActionSheet
+    <Dialog
       open={!!picking}
-      onClose={() => setPicking(null)}
+      onOpenChange={(o) => !o && setPicking(null)}
+      size="sm"
       title="Send to which agent?"
-      message="The path goes into its next message; you add the words."
-      items={live.map((s) => ({ id: s.id, label: s.title, detail: s.status === "waiting" ? "Waiting for you" : undefined, onSelect: () => picking && void send(s, picking) }))}
+      description={`${name} goes into its next message; you add the words.`}
+      actions={[
+        ...live.map((s) => ({ label: s.status === "waiting" ? `${s.title} · needs you` : s.title, onClick: () => void (picking && send(s, picking)) })),
+        { label: "Cancel" },
+      ]}
     />
   );
   return { menu, copyPath, sendToAgent, give, sheet };

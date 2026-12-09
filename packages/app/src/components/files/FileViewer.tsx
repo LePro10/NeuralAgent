@@ -1,19 +1,39 @@
-// Files explorer (D68): one open file. Code and text with line numbers, Markdown rendered (with
-// its source a tap away), pictures, PDFs (inline where the browser shows them), audio and video;
-// anything else as a card to open, show, download or share. Big text opens with its first part.
-// Text can be edited and saved; a file changed on the computer meanwhile is never overwritten
-// without asking.
+// Files explorer (D68): one open file. Code and text with line numbers (CodeView, which stays smooth
+// for a 4 MB log), Markdown rendered (with its source a tap away), pictures, PDFs (inline where the
+// browser shows them), audio and video; anything else as a card to open, show, download or share.
+// Big text opens with its first part. Text is edited in Fluid Goo's CodeEditor and saved; a file
+// changed on the computer meanwhile is never overwritten without asking.
 import type { FileEntry } from "@neuralagent/protocol";
 import { RequestError } from "@neuralagent/protocol";
-import { Button, ConfirmSheet, Empty, IconButton, Menu, type MenuEntry, Spinner, cn, toast } from "@neuralagent/ui";
-import { Code2, Ellipsis, Eye, FileQuestion, FileWarning, Pencil, RotateCw, Save, WrapText, X } from "lucide-react";
+import { toast } from "@neuralagent/ui";
+import {
+  Banner,
+  Button,
+  CheckmarkIcon,
+  CodeEditor,
+  Dialog,
+  EllipsisIcon,
+  EmptyState,
+  Menu,
+  NavigationBarButton,
+  NavigationBarGroup,
+  PencilIcon,
+  Skeleton,
+  Spinner,
+  XmarkIcon,
+  cx,
+  fileSymbolFor,
+  type CodeEditorHandle,
+  type MenuEntry,
+} from "fluid-goo";
+import { ArrowClockwiseIcon, ChevronLeftForwardslashChevronRightIcon, DocTextIcon, Line3HorizontalIcon } from "fluid-goo";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useClient, usePlatform } from "../../lib/store";
 import { Markdown } from "../claude/Markdown";
+import { useBackCloses } from "../phone/overlay";
 import type { FileActions, Fetch } from "./actions";
 import { saveText } from "./api";
 import { CodeView } from "./CodeView";
-import { iconOf } from "./FileIcon";
 import { useFile } from "./hooks";
 import { MAX_MEDIA, MAX_TEXT, formatDate, formatSize, langOf, lineCount } from "./model";
 import { useFilePrefs } from "./prefs";
@@ -32,7 +52,9 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [discard, setDiscard] = useState(false);
-  const area = useRef<HTMLTextAreaElement>(null);
+  const editor = useRef<CodeEditorHandle>(null);
+  useBackCloses(conflict, () => setConflict(false));
+  useBackCloses(discard, () => setDiscard(false));
   useEffect(() => {
     setDraft(null);
     setSource(false);
@@ -40,7 +62,7 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
 
   const name = file?.head.name ?? path.split("/").pop() ?? path;
   const editing = draft !== null;
-  const dirty = editing && draft !== file?.text;
+  const dirty = editing && draft !== file?.text?.replace(/\r\n/g, "\n");
   const entry: Pick<FileEntry, "path" | "name" | "dir" | "size"> = { path: file?.head.path ?? path, name, dir: false, size: file?.head.size ?? 0 };
   const canEdit = !!file && file.head.writable && file.text !== null && file.head.size <= MAX_TEXT && file.kind !== "binary" && !file.lossy;
 
@@ -48,7 +70,7 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
     if (!file || draft === null) return;
     setSaving(true);
     try {
-      // A textarea turns line ends into "\n": a file with Windows line ends keeps them.
+      // The editor's line ends are "\n": a file with Windows line ends keeps them.
       const out = file.text?.includes("\r\n") ? draft.replace(/\r?\n/g, "\r\n") : draft;
       const saved = await saveText(client, file.head.path, out, force ? undefined : file.head.mtime);
       replace(out, saved);
@@ -68,8 +90,8 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
       toast("Loading the whole file first…", { tone: "neutral" });
       return;
     }
-    setDraft(file.text ?? "");
-    setTimeout(() => area.current?.focus(), 0);
+    setDraft((file.text ?? "").replace(/\r\n/g, "\n"));
+    setTimeout(() => editor.current?.focus(), 0);
   };
   // Once a "load all" for editing lands, editing can start.
   const wantEdit = useRef(false);
@@ -88,73 +110,79 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
         .join(" · ");
 
   const more: MenuEntry[] = [
-    ...(file?.text !== null && file?.kind !== "markdown" && !editing ? [{ label: wrap ? "Don't wrap lines" : "Wrap lines", Icon: WrapText, onSelect: () => prefs.setWrap(!wrap) } satisfies MenuEntry] : []),
-    ...(file?.kind === "markdown" && !editing ? [{ label: source ? "Show formatted" : "Show source", Icon: source ? Eye : Code2, onSelect: () => setSource(!source) } satisfies MenuEntry] : []),
-    { label: "Reload", Icon: RotateCw, disabled: editing, onSelect: reload },
-    ...actions.menu(entry, file?.blob ? async () => file.blob! : fetchBlob).map((m, i) => (i === 0 ? { ...m, divider: true } : m)),
+    ...(file?.text !== null && file?.kind !== "markdown" && !editing ? [{ label: wrap ? "Don't wrap lines" : "Wrap lines", icon: <Line3HorizontalIcon />, onSelect: () => prefs.setWrap(!wrap) }] : []),
+    ...(file?.kind === "markdown" && !editing
+      ? [{ label: source ? "Show formatted" : "Show source", icon: source ? <DocTextIcon /> : <ChevronLeftForwardslashChevronRightIcon />, onSelect: () => setSource(!source) }]
+      : []),
+    { label: "Reload", icon: <ArrowClockwiseIcon />, disabled: editing, onSelect: reload },
+    { separator: true },
+    ...actions.menu(entry, file?.blob ? async () => file.blob! : fetchBlob),
   ];
+  const edit = () => ((wantEdit.current = !file!.complete), startEdit());
+  const cancel = () => (dirty ? setDiscard(true) : setDraft(null));
 
-  const tools = editing ? (
+  const tools = phone ? (
+    editing ? (
+      <NavigationBarGroup>
+        <NavigationBarButton icon={<XmarkIcon />} aria-label="Cancel" onClick={cancel} />
+        <NavigationBarButton icon={saving ? <Spinner size="sm" /> : <CheckmarkIcon />} aria-label="Save" prominent={dirty} disabled={!dirty || saving} onClick={() => void save()} />
+      </NavigationBarGroup>
+    ) : (
+      <NavigationBarGroup>
+        {canEdit && <NavigationBarButton icon={<PencilIcon />} aria-label="Edit" onClick={edit} />}
+        <Menu aria-label={`More for ${name}`} items={more} trigger={<NavigationBarButton icon={<EllipsisIcon />} aria-label={`More for ${name}`} />} />
+      </NavigationBarGroup>
+    )
+  ) : editing ? (
     <>
-      <Button size="sm" variant="quiet" onClick={() => (dirty ? setDiscard(true) : setDraft(null))}>
+      <Button size="sm" variant="ghost" onClick={cancel}>
         Cancel
       </Button>
-      <Button size="sm" variant="primary" Icon={Save} busy={saving} disabled={!dirty} onClick={() => void save()}>
+      <Button size="sm" variant="primary" loading={saving} disabled={!dirty} onClick={() => void save()}>
         Save
       </Button>
     </>
   ) : (
     <>
-      {canEdit && (
-        <IconButton label="Edit" variant={phone ? "glass" : "ghost"} size={phone ? "md" : "sm"} onClick={() => ((wantEdit.current = !file!.complete), startEdit())}>
-          <Pencil size={phone ? 18 : 15} />
-        </IconButton>
-      )}
-      <Menu
-        title={name}
-        items={more}
-        trigger={(show) => (
-          <IconButton label={`More for ${name}`} variant={phone ? "glass" : "ghost"} size={phone ? "md" : "sm"} onClick={show}>
-            <Ellipsis size={phone ? 18 : 15} />
-          </IconButton>
-        )}
-      />
+      {canEdit && <Button size="sm" variant="ghost" leadingIcon={<PencilIcon />} aria-label="Edit" title="Edit" onClick={edit} />}
+      <Menu aria-label={`More for ${name}`} items={more} trigger={<Button size="sm" variant="ghost" leadingIcon={<EllipsisIcon />} aria-label={`More for ${name}`} title="More" />} />
     </>
   );
 
   let body: ReactNode;
   if (error && !file) {
-    body = <Empty Icon={FileWarning} title="This file cannot be opened" detail={error} bare={!phone} action={<Button size="sm" variant="ghost" onClick={reload}>Try again</Button>} />;
+    body = (
+      <EmptyState
+        tone="error"
+        size={phone ? "md" : "sm"}
+        title="This file cannot be opened"
+        description={error}
+        actions={
+          <Button size="sm" variant="soft" onClick={reload}>
+            Try again
+          </Button>
+        }
+      />
+    );
   } else if (!file) {
     body = (
-      <div className="grid h-40 place-items-center">
-        <Spinner />
+      <div className="na-file__loading">
+        <Skeleton lines={10} label="Loading the file" />
       </div>
     );
   } else if (editing) {
     body = (
-      <textarea
-        ref={area}
+      <CodeEditor
+        ref={editor}
+        className="na-file__editor"
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === "s") {
-            e.preventDefault();
-            if (dirty) void save();
-          }
-          if (e.key === "Tab" && !e.shiftKey) {
-            e.preventDefault();
-            const t = e.currentTarget;
-            const [a, b] = [t.selectionStart, t.selectionEnd];
-            setDraft(`${draft!.slice(0, a)}\t${draft!.slice(b)}`);
-            requestAnimationFrame(() => t.setSelectionRange(a + 1, a + 1));
-          }
-        }}
-        spellCheck={false}
-        autoCapitalize="off"
-        autoCorrect="off"
+        onValueChange={setDraft}
+        onSave={() => dirty && void save()}
+        language={langOf(name) || "text"}
+        wrap={wrap}
+        dirty={dirty}
+        minHeight={320}
         aria-label={`Edit ${name}`}
-        className={cn("fv-edit h-full min-h-96 w-full px-4 py-3", phone && "rounded-2xl bg-fill-1")}
       />
     );
   } else if (file.text !== null) {
@@ -162,30 +190,33 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
     body = (
       <>
         {partial && (
-          <div className={cn("mb-2 flex items-center gap-3 rounded-xl bg-fill-2 px-3.5 py-2.5 text-footnote text-dim", !phone && "mx-3 mt-2")}>
-            <span className="min-w-0 flex-1">
-              {progress
-                ? `Loading… ${formatSize(progress.done)} of ${formatSize(progress.total)}`
-                : `Showing the first ${formatSize(file.head.data.length ? Math.floor((file.head.data.length * 3) / 4) : 0)} of ${formatSize(file.head.size)}.`}
-            </span>
-            {!progress &&
-              (file.head.size <= MAX_TEXT ? (
-                <Button size="xs" variant="ghost" onClick={loadAll}>
+          <Banner
+            tone="info"
+            size="sm"
+            className="na-file__partial"
+            actions={
+              progress ? undefined : file.head.size <= MAX_TEXT ? (
+                <Button size="sm" variant="soft" onClick={loadAll}>
                   Load all
                 </Button>
               ) : (
-                <Button size="xs" variant="ghost" onClick={() => actions.give(entry, fetchBlob)}>
+                <Button size="sm" variant="soft" onClick={() => actions.give(entry, fetchBlob)}>
                   {platform.kind === "desktop" ? "Save a copy" : "Download"}
                 </Button>
-              ))}
-          </div>
+              )
+            }
+          >
+            {progress
+              ? `Loading… ${formatSize(progress.done)} of ${formatSize(progress.total)}`
+              : `Showing the first ${formatSize(file.head.data.length ? Math.floor((file.head.data.length * 3) / 4) : 0)} of ${formatSize(file.head.size)}.`}
+          </Banner>
         )}
         {file.kind === "markdown" && !source ? (
-          <div className={cn("fv-md", phone ? "px-1" : "px-6 py-4")}>
+          <div className="na-file__md">
             <Markdown text={file.text} />
           </div>
         ) : (
-          <div className={cn(!wrap && "overflow-x-auto", phone && "-mx-4")}>
+          <div className={cx("na-file__code", !wrap && "na-file__code--scroll")}>
             <CodeView text={file.text} lang={file.kind === "markdown" ? "" : langOf(name)} wrap={wrap} />
           </div>
         )}
@@ -193,31 +224,29 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
     );
   } else if (file.url && file.kind === "image") {
     body = (
-      <div className={cn("grid min-h-full place-items-center", !phone && "p-4")}>
-        <img src={file.url} alt={name} className="fv-checker max-h-full max-w-full rounded-lg object-contain" />
+      <div className="na-file__media">
+        <img src={file.url} alt={name} className="na-file__image" />
       </div>
     );
   } else if (file.url && file.kind === "pdf" && !phone && platform.kind !== "android") {
-    body = <iframe src={file.url} title={name} className="size-full min-h-96 border-0 bg-fill-1" />;
+    body = <iframe src={file.url} title={name} className="na-file__pdf" />;
   } else if (file.url && file.kind === "audio") {
     body = (
-      <div className="grid place-items-center p-8">
-        <audio src={file.url} controls className="w-full max-w-md" />
+      <div className="na-file__media">
+        <audio src={file.url} controls className="na-file__audio" />
       </div>
     );
   } else if (file.url && file.kind === "video") {
     body = (
-      <div className="grid min-h-full place-items-center p-2">
-        <video src={file.url} controls playsInline className="max-h-full max-w-full rounded-lg" />
+      <div className="na-file__media">
+        <video src={file.url} controls playsInline className="na-file__image" />
       </div>
     );
   } else if (progress || (file.kind !== "binary" && file.head.size <= MAX_MEDIA && !file.url)) {
     body = (
-      <div className="grid h-48 place-items-center text-footnote text-dim">
-        <div className="flex flex-col items-center gap-3">
-          <Spinner />
-          {progress && `${formatSize(progress.done)} of ${formatSize(progress.total)}`}
-        </div>
+      <div className="na-file__media na-file__media--wait">
+        <Spinner />
+        {progress && `${formatSize(progress.done)} of ${formatSize(progress.total)}`}
       </div>
     );
   } else {
@@ -228,23 +257,20 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
     <>
       {chrome({ title: name, eyebrow, tools, body, editing })}
       {actions.sheet}
-      <ConfirmSheet
+      <Dialog
         open={conflict}
-        onClose={() => setConflict(false)}
-        onConfirm={() => save(true)}
+        onOpenChange={setConflict}
+        size="sm"
         title="The file changed on the computer"
-        message="Someone (maybe an agent) changed it since you opened it. Saving replaces their version with yours."
-        confirmLabel="Replace with mine"
-        destructive
+        description="Someone (maybe an agent) changed it since you opened it. Saving replaces their version with yours."
+        actions={[{ label: "Cancel" }, { label: "Replace with mine", variant: "destructive", onClick: () => save(true) }]}
       />
-      <ConfirmSheet
+      <Dialog
         open={discard}
-        onClose={() => setDiscard(false)}
-        onConfirm={() => setDraft(null)}
+        onOpenChange={setDiscard}
+        size="sm"
         title="Discard your changes?"
-        confirmLabel="Discard"
-        destructive
-        Icon={X}
+        actions={[{ label: "Keep editing" }, { label: "Discard", variant: "destructive", onClick: () => setDraft(null) }]}
       />
     </>
   );
@@ -253,34 +279,33 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
 /** Files the viewer cannot show (or too big to fetch): what you can do with them instead. */
 function FileCard({ name, size, entry, phone, actions, fetch }: { name: string; size: number; entry: Pick<FileEntry, "path" | "name" | "dir" | "size">; phone: boolean; actions: FileActions; fetch: Fetch }) {
   const platform = usePlatform();
-  const { Icon } = iconOf({ name, dir: false, protected: false });
+  const Glyph = fileSymbolFor(name);
   const local = platform.kind === "desktop" && !!platform.openPath;
   const share = !!platform.shareFile || (phone && typeof navigator !== "undefined" && "share" in navigator);
+  const fail = (e: Error) => void toast(e.message, { tone: "danger" });
   return (
-    <Empty
-      Icon={Icon ?? FileQuestion}
+    <EmptyState
+      icon={<Glyph />}
+      size={phone ? "md" : "sm"}
       title={name}
-      detail={`${formatSize(size)} · ${local ? "Opens in its own app." : "This device can open it in another app."}`}
-      bare={!phone}
-      action={
-        <div className="flex flex-wrap justify-center gap-2">
-          {local ? (
-            <>
-              <Button size="sm" onClick={() => void platform.openPath!(entry.path).catch((e: Error) => toast(e.message, { tone: "danger" }))}>
-                Open
-              </Button>
-              {platform.revealPath && (
-                <Button size="sm" variant="ghost" onClick={() => void platform.revealPath!(entry.path).catch((e: Error) => toast(e.message, { tone: "danger" }))}>
-                  Show in Finder
-                </Button>
-              )}
-            </>
-          ) : (
-            <Button size="sm" onClick={() => actions.give(entry, fetch)}>
-              {share ? "Open or share" : "Download"}
+      description={`${formatSize(size)} · ${local ? "Opens in its own app." : "This device can open it in another app."}`}
+      actions={
+        local ? (
+          <>
+            <Button size="sm" onClick={() => void platform.openPath!(entry.path).catch(fail)}>
+              Open
             </Button>
-          )}
-        </div>
+            {platform.revealPath && (
+              <Button size="sm" variant="soft" onClick={() => void platform.revealPath!(entry.path).catch(fail)}>
+                Show in Finder
+              </Button>
+            )}
+          </>
+        ) : (
+          <Button size="sm" onClick={() => actions.give(entry, fetch)}>
+            {share ? "Open or share" : "Download"}
+          </Button>
+        )
       }
     />
   );

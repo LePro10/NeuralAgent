@@ -270,6 +270,9 @@ importers:
       '@neuralagent/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      fluid-goo:
+        specifier: 0.19.0
+        version: 0.19.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^1.63.0
         version: 1.63.0(@types/react@19.3.0)(react@19.3.1)

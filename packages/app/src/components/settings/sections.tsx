@@ -139,8 +139,8 @@ export function useSections(): SectionGroup[] {
     calls: { render: () => <CallsPanel hostName={host} /> },
     remote: remote
       ? platform.account
-        ? { title: "Account and devices", own: true, render: () => platform.account!.render() }
-        : { title: "Account and devices", render: () => <RemotePanel /> }
+        ? { title: "Remote access", own: true, render: () => platform.account!.render() }
+        : { title: "Remote access", render: () => <RemotePanel /> }
       : { summary: pending ? "Waiting" : paired ? `${paired} paired` : undefined, attention: pending, render: () => <RemotePanel /> },
     system: {
       render: () => <SystemPanel hostName={host ?? undefined} />,

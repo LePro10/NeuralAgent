@@ -1,5 +1,4 @@
-import { Shimmer, prefersReducedMotion } from "@neuralagent/ui";
-import { PhoneOff } from "lucide-react";
+import { Button, XmarkIcon, prefersReducedMotion } from "fluid-goo";
 import { useEffect, useRef } from "react";
 import type { HudCallState } from "../lib/platform";
 import { startTheme } from "../lib/theme";
@@ -12,13 +11,14 @@ startTheme();
 export type VoiceLevelSource = (onLevel: (level: number) => void) => () => void;
 
 const BARS = 7;
-const HEIGHT = 22;
 
 const CALL_WORDS: Record<HudCallState, string> = { connecting: "Neural…", listening: "Listening", thinking: "Thinking…", speaking: "Neural speaks" };
 
 /**
- * The pill shown at the bottom of the screen while dictating or after "Hey Neural". During a
- * "Hey Neural" call (`call`) it says what Neural does and has a hang-up button.
+ * The pill shown at the bottom of the screen while dictating or after "Hey Neural" (its own
+ * transparent window, `apps/desktop/src/hud.tsx`). A solid raised capsule, not glass: there is
+ * nothing behind the window to refract. During a "Hey Neural" call (`call`) it says what Neural
+ * does and has a hang-up button. The bars carry the motion; the words stay still.
  */
 export function VoiceHud({ status, levels, call, onHangup }: { status: VoiceStatus | null; levels?: VoiceLevelSource; call?: HudCallState | null; onHangup?: () => void }) {
   const activity = status?.activity ?? "idle";
@@ -26,22 +26,13 @@ export function VoiceHud({ status, levels, call, onHangup }: { status: VoiceStat
   const writing = inCall ? call === "thinking" || call === "connecting" : activity === "transcribing";
   const mode = writing ? "writing" : activity === "listening" || activity === "awake" ? "listening" : "idle";
   const words = inCall ? CALL_WORDS[call] : writing ? "Writing…" : activity === "awake" ? "Hey Neural is listening" : "Listening…";
+  const hangup = inCall && !!onHangup;
   return (
-    <div className="flex h-full items-center justify-center p-1">
-      <div className={`flex h-10 items-center gap-3 rounded-full bg-raised shadow-edge ${inCall && onHangup ? "pr-1 pl-4" : "px-4"}`}>
+    <div className="na-hud">
+      <div className="na-hud__pill" data-hangup={hangup || undefined} role="status" aria-live="polite">
         <LevelBars mode={mode} levels={levels} label={writing ? "Working" : "Listening"} />
-        {writing ? <Shimmer className="text-meta text-dim">{words}</Shimmer> : <span className="text-meta text-dim">{words}</span>}
-        {inCall && onHangup && (
-          <button
-            type="button"
-            aria-label="Hang up"
-            title="Hang up"
-            onClick={onHangup}
-            className="ml-1 grid size-8 place-items-center rounded-full bg-danger/15 text-danger transition-colors hover:bg-danger/25 active:bg-danger/35"
-          >
-            <PhoneOff size={15} strokeWidth={1.8} />
-          </button>
-        )}
+        <span className="na-hud__words">{words}</span>
+        {hangup && <Button className="na-hud__hangup" variant="danger" size="sm" leadingIcon={<XmarkIcon />} aria-label="Hang up" title="Hang up" onClick={onHangup} />}
       </div>
     </div>
   );
@@ -50,7 +41,7 @@ export function VoiceHud({ status, levels, call, onHangup }: { status: VoiceStat
 /**
  * A short row of rounded bars that follows the microphone level. Levels arrive ~25×/s; each frame
  * eases the bars towards them (fast attack, slower release), writing `scaleY` straight to the DOM
- * so React never renders per frame. While writing, the bars settle into a low, slow shimmer.
+ * so React never renders per frame. While writing, the bars settle into a low, slow wave.
  */
 function LevelBars({ mode, levels, label }: { mode: "listening" | "writing" | "idle"; levels?: VoiceLevelSource; label: string }) {
   const box = useRef<HTMLDivElement>(null);
@@ -94,13 +85,9 @@ function LevelBars({ mode, levels, label }: { mode: "listening" | "writing" | "i
   }, [mode]);
 
   return (
-    <div ref={box} role="img" aria-label={label} className="flex shrink-0 items-center gap-1" style={{ height: HEIGHT }}>
+    <div ref={box} role="img" aria-label={label} className="na-hud__bars" data-mode={mode}>
       {Array.from({ length: BARS }, (_, i) => (
-        <span
-          key={i}
-          className={`h-full w-1 rounded-full will-change-transform transition-colors duration-300 ${mode === "writing" ? "bg-dim" : "bg-accent"}`}
-          style={{ transform: `scaleY(${METER_REST})` }}
-        />
+        <span key={i} style={{ transform: `scaleY(${METER_REST})` }} />
       ))}
     </div>
   );

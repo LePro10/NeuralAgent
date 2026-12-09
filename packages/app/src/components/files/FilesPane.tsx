@@ -1,9 +1,8 @@
-// Files explorer (D67), desktop: a pane next to the agents. The folder on the left, the open file
-// on the right; a narrow pane shows one at a time. Where it is (folder and file) lives in the
-// layout (`PaneContent::Files`), so it comes back after a restart.
+// Files explorer (D67), desktop: a pane next to the agents. The folder on the leading side, the
+// open file beside it; a narrow pane shows one at a time. Where it is (folder and file) lives in the
+// layout (`PaneContent::Files`), so it comes back after a restart. Styles: files.css.
 import type { FileListing } from "@neuralagent/protocol";
-import { IconButton, cn } from "@neuralagent/ui";
-import { ArrowLeft, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Button, ChevronLeftIcon, SidebarLeftIcon, cx } from "fluid-goo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDaemon } from "../../lib/store";
 import { useFileActions } from "./actions";
@@ -50,25 +49,29 @@ export function FilesPane({
   const showFile = !!file && (wide || !showFolder);
 
   return (
-    <div ref={box} className="flex size-full min-h-0 flex-col bg-surface" onPointerDown={onFocus}>
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-line px-2">
+    <div ref={box} className="na-files" onPointerDown={onFocus}>
+      <div className="na-files__head">
         {!wide && file ? (
-          <IconButton label="Back to the folder" variant="ghost" size="sm" onClick={() => onNavigate({ path })}>
-            <ArrowLeft size={15} />
-          </IconButton>
+          <Button variant="ghost" size="sm" leadingIcon={<ChevronLeftIcon />} aria-label="Back to the folder" title="Back to the folder" onClick={() => onNavigate({ path })} />
         ) : (
           wide &&
           file && (
-            <IconButton label={folded ? "Show the folder" : "Hide the folder"} variant="ghost" size="sm" onClick={() => setFolded(!folded)}>
-              {folded ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
-            </IconButton>
+            <Button
+              variant="ghost"
+              size="sm"
+              leadingIcon={<SidebarLeftIcon />}
+              aria-label={folded ? "Show the folder" : "Hide the folder"}
+              aria-pressed={!folded}
+              title={folded ? "Show the folder" : "Hide the folder"}
+              onClick={() => setFolded(!folded)}
+            />
           )
         )}
-        <Crumbs crumbs={crumbs} onGo={(p) => onNavigate({ path: p })} className="min-w-0 flex-1" />
+        <Crumbs crumbs={crumbs} onGo={(p) => onNavigate({ path: p })} />
       </div>
-      <div className="flex min-h-0 flex-1">
+      <div className="na-files__split">
         {showFolder && (
-          <div className={cn("min-h-0 shrink-0", showFile ? "w-72 border-r border-line" : "flex-1")}>
+          <div className={cx("na-files__side", showFile && "na-files__side--narrow")}>
             <FolderView
               path={path}
               phone={false}
@@ -82,7 +85,7 @@ export function FilesPane({
           </div>
         )}
         {showFile && (
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="na-files__viewer">
             <FileViewer
               key={file}
               path={file!}
@@ -90,14 +93,14 @@ export function FilesPane({
               actions={actions}
               chrome={({ title, eyebrow, tools, body }) => (
                 <>
-                  <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-subhead text-bright">{title}</p>
-                      <p className="truncate text-caption text-faint">{eyebrow}</p>
+                  <div className="na-file__head">
+                    <div className="na-file__title">
+                      <p className="na-file__name">{title}</p>
+                      {eyebrow && <p className="na-file__facts">{eyebrow}</p>}
                     </div>
-                    {tools}
+                    <div className="na-file__tools">{tools}</div>
                   </div>
-                  <div className="min-h-0 flex-1 overflow-auto">{body}</div>
+                  <div className="na-file__body">{body}</div>
                 </>
               )}
             />

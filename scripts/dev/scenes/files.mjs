@@ -2,7 +2,7 @@
 // a binary, on phones (router pages) and on the desktop (the Files pane next to the agents).
 // Seed first (env.mjs up --seed), then put demo files into the api-server workspace:
 //   node scripts/dev/scenes/files.mjs --make <home>
-// Usage: node scripts/dev/shot.mjs files [folder code md big image binary pdf search home]
+// Usage: node scripts/dev/shot.mjs files [folder code md big image binary pdf search edit menu home]
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -82,6 +82,10 @@ function png(width, height) {
 if (process.argv[2] === "--make") make(process.argv[3] ?? "/tmp/na-ui");
 
 export default async ({ p, shot, sleep, tap, phone, home, args }) => {
+  // Fluid Goo's dev warnings (and any other) are printed at the end.
+  const warnings = [];
+  p.on("console", (m) => m.type() === "warning" && !/GL Driver/.test(m.text()) && warnings.push(m.text().slice(0, 160)));
+  const done = () => console.log(`files: ${phone ? "phone" : "desk"} warnings: ${warnings.length ? warnings.join(" | ") : "none"}`);
   const { W } = JSON.parse(readFileSync(join(home, "seed.json"), "utf8"));
   const ws = W["api-server"];
   const dir = realpathSync(`${home}-ws/api-server`);
@@ -121,11 +125,25 @@ export default async ({ p, shot, sleep, tap, phone, home, args }) => {
       await hash(`#/files/home/${encodeURIComponent("~")}`, 1800);
       await shot("13-home");
     }
+    if (want("edit")) {
+      await hash(file("package.json"), 1600);
+      await tap(p.getByRole("button", { name: "Edit" }).first());
+      await sleep(900);
+      await p.keyboard.type("x");
+      await sleep(500);
+      await shot("12-edit");
+      await tap(p.getByRole("button", { name: "Cancel" }).first());
+      await sleep(800);
+      await shot("13-discard");
+      await tap(p.getByRole("button", { name: "Discard" }).first());
+      await sleep(600);
+    }
     if (want("code")) {
       await hash(file("src/files.rs"), 1800);
       const more = p.getByRole("button", { name: /^More for/ }).first();
       if (await more.count()) { await tap(more); await sleep(800); await shot("11-file-menu"); }
     }
+    done();
     return;
   }
 
@@ -141,10 +159,13 @@ export default async ({ p, shot, sleep, tap, phone, home, args }) => {
   if (!(await btn.count())) return console.log("files: no Files button (old daemon?)");
   await btn.click();
   await sleep(1500);
-  const row = (name) => p.locator("[data-row]", { hasText: name }).first();
+  const row = (name) => p.locator(`[data-row="${name}"] button`).first();
   // The pane keeps its place in the layout: start from the project folder.
   const top = async () => {
-    // Fluid design: the current folder is plain text in the breadcrumbs, so there may be no button.
+    // A narrow pane shows the file alone: back to the folder first.
+    const back = p.getByRole("button", { name: "Back to the folder" }).first();
+    if (await back.count()) await back.click();
+    // The current folder is plain text in the breadcrumbs, so there may be no button.
     const crumb = p.getByRole("navigation", { name: "Folder path" }).getByRole("button").first();
     if (await crumb.count()) await crumb.click();
     await sleep(900);
@@ -159,14 +180,43 @@ export default async ({ p, shot, sleep, tap, phone, home, args }) => {
     await shot("02-code");
     await top();
   }
-  if (want("md")) { await row("README.md").click(); await sleep(1400); await shot("03-markdown"); }
-  if (want("big")) { await row("logs.txt").click(); await sleep(2200); await shot("04-big"); }
+  if (want("md")) { await row("README.md").click(); await sleep(1400); await shot("03-markdown"); await top(); }
+  if (want("big")) { await row("logs.txt").click(); await sleep(2200); await shot("04-big"); await top(); }
   if (want("image") || want("binary")) {
     await row("assets").click();
     await sleep(900);
-    if (want("image")) { await row("cover.png").click(); await sleep(1400); await shot("05-image"); }
+    if (want("image")) {
+      await row("cover.png").click();
+      await sleep(1400);
+      await shot("05-image");
+      const back = p.getByRole("button", { name: "Back to the folder" }).first();
+      if (await back.count()) await back.click();
+      await sleep(600);
+    }
     if (want("binary")) { await row("blob.bin").click(); await sleep(1400); await shot("06-binary"); }
     await top();
+  }
+  if (want("edit")) {
+    await row("README.md").click();
+    await sleep(1200);
+    await p.getByRole("button", { name: "Edit" }).first().click();
+    await sleep(800);
+    await p.keyboard.type("Edited here. ");
+    await sleep(400);
+    await shot("08-edit");
+    await p.getByRole("button", { name: "Cancel" }).first().click();
+    await sleep(700);
+    await shot("09-discard");
+    await p.getByRole("button", { name: "Discard" }).first().click();
+    await sleep(600);
+    await top();
+  }
+  if (want("menu")) {
+    await row("package.json").click({ button: "right" });
+    await sleep(700);
+    await shot("10-context-menu");
+    await p.keyboard.press("Escape");
+    await sleep(400);
   }
   if (want("search")) {
     await p.getByPlaceholder("Filter or search").fill("model");
@@ -174,4 +224,5 @@ export default async ({ p, shot, sleep, tap, phone, home, args }) => {
     await shot("07-search");
     await p.getByPlaceholder("Filter or search").fill("");
   }
+  done();
 };

@@ -1,32 +1,39 @@
-// Files explorer: one folder. A filter field (and a name search through everything below), sort
-// and "hidden files" options, then the entries: folders first, git marks, size and date. Phones get
-// finger-sized rows (long-press for actions); the desktop pane gets compact rows with arrow keys
-// and a right-click menu.
+// Files explorer: one folder. A filter field (and a name search through everything below), the view
+// options (sort, hidden files, add files, refresh), then the entries as Fluid Goo's Files-app list:
+// folders first, git marks, size and date. Right-click (desktop) or touch-and-hold (phone) opens
+// the entry's actions; on the desktop the arrow keys move between rows. Styles: files.css.
 import type { FileEntry, FileListing } from "@neuralagent/protocol";
-import { ContextMenu, Empty, FLUID, IconButton, List, Menu, type MenuEntry, Row, SearchField, SkeletonList, Spinner, type SysColor, cn, toast } from "@neuralagent/ui";
-import { Breadcrumbs } from "fluid-goo";
-import { ArrowDownUp, ChevronRight, Eye, EyeOff, FolderX, Link2, RotateCw, SearchX, Upload } from "lucide-react";
+import { toast } from "@neuralagent/ui";
+import {
+  ArrowClockwiseIcon,
+  Breadcrumbs,
+  Button,
+  CheckmarkIcon,
+  CloudArrowUpIcon,
+  EllipsisCircleIcon,
+  EmptyState,
+  EyeIcon,
+  EyeSlashIcon,
+  FileList,
+  FileListItem,
+  LinkIcon,
+  LockFillIcon,
+  Menu,
+  SearchField,
+  Skeleton,
+  Spinner,
+  cx,
+  useContextMenu,
+  type MenuEntry,
+} from "fluid-goo";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useClient } from "../../lib/store";
 import type { FileActions } from "./actions";
 import { uploadInto } from "./api";
-import { GitMark, iconOf } from "./FileIcon";
+import { GitMark } from "./FileIcon";
 import { useFileSearch, useFolder } from "./hooks";
 import { type Crumb, crumbsOf, dirOf, filterEntries, formatDate, formatSize, relPath, type SortKey, sortEntries } from "./model";
 import { useFilePrefs } from "./prefs";
-
-const INK: Record<SysColor, string> = {
-  blue: "text-sys-blue",
-  green: "text-sys-green",
-  orange: "text-sys-orange",
-  red: "text-sys-red",
-  yellow: "text-sys-yellow",
-  purple: "text-sys-purple",
-  pink: "text-sys-pink",
-  teal: "text-sys-teal",
-  indigo: "text-sys-indigo",
-  gray: "text-dim",
-};
 
 const ROWS = 400;
 
@@ -37,44 +44,10 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: "kind", label: "Kind" },
 ];
 
-/** "project › src › components": each part goes back up to that folder. */
-export const Crumbs = (props: { crumbs: Crumb[]; onGo: (path: string) => void; className?: string }) => (FLUID ? <FluidCrumbs {...props} /> : <NeuralCrumbs {...props} />);
-
-/** Fluid: Fluid Goo's `Breadcrumbs` (the middle folds into "…" on deep paths). */
-function FluidCrumbs({ crumbs, onGo, className }: { crumbs: Crumb[]; onGo: (path: string) => void; className?: string }) {
+/** "project › src › components": each part goes back up to that folder; the middle folds on deep paths. */
+export function Crumbs({ crumbs, onGo, className }: { crumbs: Crumb[]; onGo: (path: string) => void; className?: string }) {
   const items = crumbs.map((c, i) => ({ label: c.name, onClick: i === crumbs.length - 1 ? undefined : () => onGo(c.path) }));
-  return <Breadcrumbs aria-label="Folder path" items={items} maxItems={4} className={cn("min-w-0", className)} />;
-}
-
-function NeuralCrumbs({ crumbs, onGo, className }: { crumbs: Crumb[]; onGo: (path: string) => void; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, [crumbs]);
-  return (
-    <nav ref={ref} aria-label="Folder path" className={cn("scroll-x flex min-w-0 items-center overflow-x-auto", className)}>
-      {crumbs.map((c, i) => {
-        const last = i === crumbs.length - 1;
-        return (
-          <span key={c.path} className="flex shrink-0 items-center">
-            {i > 0 && <ChevronRight size={13} strokeWidth={1.8} className="mx-0.5 shrink-0 text-faint" aria-hidden />}
-            <button
-              type="button"
-              onClick={() => !last && onGo(c.path)}
-              aria-current={last ? "page" : undefined}
-              className={cn(
-                "max-w-48 truncate rounded-md px-1.5 py-0.5 text-subhead transition-colors",
-                last ? "text-bright" : "text-dim hover:bg-fill-2 hover:text-bright",
-              )}
-            >
-              {c.name}
-            </button>
-          </span>
-        );
-      })}
-    </nav>
-  );
+  return <Breadcrumbs aria-label="Folder path" items={items} maxItems={4} className={cx("na-files__crumbs", className)} />;
 }
 
 export function crumbsFor(listing: FileListing | null, path: string, fallbackRoot: string, fallbackName: string): Crumb[] {
@@ -93,14 +66,12 @@ export interface FolderViewProps {
   onUp?: () => void;
   /** Told what the folder is (crumbs above the list). */
   onListing?: (l: FileListing | null) => void;
-  /** Extra toolbar buttons (desktop: close the pane's viewer, …). */
-  tools?: ReactNode;
 }
 
-export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpenFile, onUp, onListing, tools }: FolderViewProps) {
+export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpenFile, onUp, onListing }: FolderViewProps) {
   const client = useClient();
   const { sort, hidden, setSort, setHidden } = useFilePrefs();
-  const { listing, error, loading, reload } = useFolder(path, hidden);
+  const { listing, error, reload } = useFolder(path, hidden);
   const [query, setQuery] = useState("");
   const search = useFileSearch(path, query, hidden);
   const upload = useRef<HTMLInputElement>(null);
@@ -115,15 +86,17 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
   const deeper = useMemo(() => (search.results ?? []).filter((e) => dirOf(e.path) !== (listing?.path ?? path)), [search.results, listing, path]);
 
   const open = (e: FileEntry) => (e.dir ? onOpenFolder(e.path) : onOpenFile(e));
+  // One context menu for every row: right-click, touch-and-hold, Shift+F10.
+  const ctx = useContextMenu<FileEntry>({ items: (e) => actions.menu(e), "aria-label": "File actions" });
 
   const addFiles = async (files: FileList | null) => {
     if (!files?.length || !listing) return;
     setUploading(true);
-    const t = toast(`Uploading ${files.length === 1 ? files[0]!.name : `${files.length} files`}…`, { tone: "loading", duration: 3_600_000 });
+    const t = toast(`Uploading ${files.length === 1 ? files[0]!.name : `${files.length} files`}…`, { tone: "loading" });
     try {
       let last: FileEntry | null = null;
       for (const f of Array.from(files)) {
-        last = await uploadInto(client, listing.path, f, (done, total) => t.update(`Uploading ${f.name}… ${formatSize(done)} of ${formatSize(total)}`, { tone: "loading", duration: 3_600_000 }));
+        last = await uploadInto(client, listing.path, f, (done, total) => t.update(`Uploading ${f.name}… ${formatSize(done)} of ${formatSize(total)}`, { tone: "loading" }));
       }
       t.update(files.length === 1 && last ? `Added ${last.name}` : `Added ${files.length} files`, { tone: "success" });
       reload();
@@ -136,31 +109,40 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
   };
 
   const options: MenuEntry[] = [
-    ...SORTS.map((s): MenuEntry => ({
-      label: s.label,
-      section: s.key === "name" ? "Sort by" : undefined,
-      checked: sort.key === s.key,
-      onSelect: () => setSort({ key: s.key, desc: sort.key === s.key ? !sort.desc : false }),
-    })),
-    { label: "Show hidden files", Icon: hidden ? EyeOff : Eye, kind: "check", checked: hidden, divider: true, onSelect: () => setHidden(!hidden) },
-    ...(listing?.writable ? [{ label: "Add files from this device…", Icon: Upload, onSelect: () => upload.current?.click() } satisfies MenuEntry] : []),
-    { label: "Refresh", Icon: RotateCw, onSelect: reload },
+    { heading: "Sort by" },
+    ...SORTS.map((s): MenuEntry => {
+      const on = sort.key === s.key;
+      return {
+        label: s.label,
+        icon: on ? <CheckmarkIcon /> : <span />,
+        shortcut: on ? (sort.desc ? "↓" : "↑") : undefined,
+        onSelect: () => setSort({ key: s.key, desc: on ? !sort.desc : false }),
+      };
+    }),
+    { separator: true },
+    { label: hidden ? "Hide hidden files" : "Show hidden files", icon: hidden ? <EyeSlashIcon /> : <EyeIcon />, onSelect: () => setHidden(!hidden) },
+    ...(listing?.writable ? [{ label: "Add files from this device…", icon: <CloudArrowUpIcon />, onSelect: () => upload.current?.click() }] : []),
+    { label: "Refresh", icon: <ArrowClockwiseIcon />, onSelect: reload },
   ];
 
-  const toolbar = (
-    <div className={cn("flex items-center gap-2", phone ? "mb-4" : "px-2 pt-2 pb-1.5")}>
-      <SearchField value={query} onChange={setQuery} placeholder={phone ? "Search files" : "Filter or search"} className="min-w-0 flex-1" />
-      {uploading && <Spinner size={14} />}
-      <Menu
-        title="View"
-        items={options}
-        trigger={(show) => (
-          <IconButton label="Sort and view" variant={phone ? "glass" : "ghost"} size={phone ? "md" : "sm"} onClick={show}>
-            <ArrowDownUp size={phone ? 18 : 15} />
-          </IconButton>
-        )}
+  const bar = (
+    <div className="na-files__bar">
+      <SearchField
+        value={query}
+        onChange={(e) => setQuery(e.currentTarget.value)}
+        onClear={() => setQuery("")}
+        placeholder={phone ? "Search files" : "Filter or search"}
+        aria-label={phone ? "Search files" : "Filter or search"}
+        size={phone ? "md" : "sm"}
+        shape="capsule"
+        wrapperClassName="na-files__search"
       />
-      {tools}
+      {uploading && <Spinner size="sm" aria-label="Uploading" />}
+      <Menu
+        aria-label="View options"
+        items={options}
+        trigger={<Button variant={phone ? "glass" : "ghost"} size={phone ? "md" : "sm"} leadingIcon={<EllipsisCircleIcon />} aria-label="View options" title="View options" />}
+      />
       <input ref={upload} type="file" multiple hidden onChange={(e) => void addFiles(e.target.files)} />
     </div>
   );
@@ -168,108 +150,95 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
   let body: ReactNode;
   if (error && !listing) {
     body = (
-      <Empty
-        Icon={FolderX}
+      <EmptyState
+        tone="error"
+        size={phone ? "md" : "sm"}
         title="This folder cannot be opened"
-        detail={error}
-        action={
-          <button type="button" className="text-subhead text-tab" onClick={reload}>
+        description={error}
+        actions={
+          <Button variant="soft" size="sm" onClick={reload}>
             Try again
-          </button>
+          </Button>
         }
       />
     );
   } else if (!listing) {
-    body = phone ? <SkeletonList rows={8} /> : <div className="grid h-32 place-items-center"><Spinner /></div>;
+    body = <RowsSkeleton />;
   } else if (entries.length === 0 && !query) {
-    body = <Empty Icon={FolderX} title="Empty folder" detail={hidden ? undefined : "Hidden files are not shown."} bare={!phone} />;
+    body = <EmptyState illustration="files" size={phone ? "md" : "sm"} title="Empty folder" description={hidden ? undefined : "Hidden files are not shown."} />;
   } else {
     const rows = entries.length > limit ? entries.slice(0, limit) : entries;
-    const shown = phone ? (
-      <PhoneRows entries={rows} root={listing.root} actions={actions} onOpen={open} />
-    ) : (
-      <DeskRows entries={rows} root={listing.root} actions={actions} selected={selected} onOpen={open} onUp={onUp} />
-    );
     body = (
       <>
-        {(entries.length > 0 || !query) && shown}
-        {rows.length < entries.length && (
-          <button type="button" onClick={() => setLimit(Infinity)} className={cn("w-full py-3 text-subhead text-tab", !phone && "py-2 text-footnote")}>
-            Show all {entries.length.toLocaleString()}
-          </button>
+        {(entries.length > 0 || !query) && (
+          <Rows key={listing.path} entries={rows} root={listing.root} ctx={ctx.getTriggerProps} selected={selected} onOpen={open} onUp={phone ? undefined : onUp} />
         )}
-        {listing.truncated && <p className="px-4 py-2 text-footnote text-faint">Only the first {listing.entries.length} entries are shown. Use search to find the rest.</p>}
+        {rows.length < entries.length && (
+          <Button variant="plain" size="sm" className="na-files__more" onClick={() => setLimit(Infinity)}>
+            Show all {entries.length.toLocaleString()}
+          </Button>
+        )}
+        {listing.truncated && <p className="na-files__note">Only the first {listing.entries.length} entries are shown. Use search to find the rest.</p>}
         {query.trim().length >= 2 && (
-          <SearchResults phone={phone} busy={search.busy} results={deeper} root={listing.root} actions={actions} onOpen={open} selected={selected} none={entries.length === 0} />
+          <SearchResults phone={phone} busy={search.busy} results={deeper} root={listing.root} ctx={ctx.getTriggerProps} onOpen={open} selected={selected} none={entries.length === 0} />
         )}
       </>
     );
   }
 
   return (
-    <div className={cn("flex min-h-0 flex-col", !phone && "h-full")}>
-      {toolbar}
-      <div className={cn(!phone && "min-h-0 flex-1 overflow-y-auto pb-4", loading && listing && "transition-opacity")}>{body}</div>
+    <div className={cx("na-files__folder", phone && "na-files__folder--phone")}>
+      {bar}
+      <div className="na-files__scroll">{body}</div>
+      {ctx.menu}
     </div>
   );
 }
 
-function detailOf(e: FileEntry): string {
-  const date = formatDate(e.mtime);
-  if (e.protected) return "Opens only on the computer";
-  if (e.dir) return date;
-  return [formatSize(e.size), date].filter(Boolean).join(" · ");
-}
-
-function PhoneRows({ entries, root, actions, onOpen, label }: { entries: FileEntry[]; root: string; actions: FileActions; onOpen: (e: FileEntry) => void; label?: string }) {
+function RowsSkeleton() {
   return (
-    <List label={label}>
-      {entries.map((e) => {
-        const { Icon, color } = iconOf(e);
-        return (
-          <ContextMenu key={e.path} items={actions.menu(e)} onTap={() => !e.protected && onOpen(e)} radius={14}>
-            <Row
-              Icon={Icon}
-              tile={color}
-              title={
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate">{e.name}</span>
-                  {e.link && <Link2 size={13} className="shrink-0 text-faint" aria-label="Link" />}
-                </span>
-              }
-              detail={label ? relPath(dirOf(e.path), root) : detailOf(e)}
-              trailing={e.git ? <GitMark status={e.git} dir={e.dir} /> : undefined}
-              chevron={e.dir && !e.protected}
-              onClick={() => {}}
-            />
-          </ContextMenu>
-        );
-      })}
-    </List>
+    <div className="na-files__skeleton" aria-busy>
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="na-files__skeleton-row">
+          <Skeleton shape="block" width={32} height={32} />
+          <Skeleton lines={2} />
+        </div>
+      ))}
+    </div>
   );
 }
 
-function DeskRows({
+function factsOf(e: FileEntry): ReactNode | undefined {
+  if (e.protected) return "Opens only on the computer";
+  return undefined;
+}
+
+type Trigger = ReturnType<ReturnType<typeof useContextMenu<FileEntry>>["getTriggerProps"]>;
+
+function Rows({
   entries,
   root,
-  actions,
+  ctx,
   selected,
   onOpen,
   onUp,
   showDir,
+  label,
 }: {
   entries: FileEntry[];
   root: string;
-  actions: FileActions;
+  ctx: (e: FileEntry) => Trigger;
   selected?: string;
   onOpen: (e: FileEntry) => void;
+  /** Desktop: arrow keys move between rows, Backspace / ⌘↑ goes up. */
   onUp?: () => void;
   showDir?: boolean;
+  label?: string;
 }) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLUListElement>(null);
   const move = (by: number) => {
-    const rows = Array.from(box.current?.querySelectorAll<HTMLButtonElement>("[data-row]") ?? []);
-    const i = rows.indexOf(document.activeElement as HTMLButtonElement);
+    const rows = Array.from(box.current?.querySelectorAll<HTMLElement>("[data-row] button") ?? []);
+    const i = rows.indexOf(document.activeElement as HTMLElement);
     rows[Math.max(0, Math.min(rows.length - 1, i < 0 ? 0 : i + by))]?.focus();
   };
   const onKey = (ev: KeyboardEvent) => {
@@ -278,36 +247,33 @@ function DeskRows({
     else if ((ev.key === "Backspace" || (ev.key === "ArrowUp" && ev.metaKey)) && onUp) (ev.preventDefault(), onUp());
   };
   return (
-    <div ref={box} role="list" onKeyDown={onKey} className="flex flex-col px-1.5">
-      {entries.map((e) => {
-        const { Icon, color } = iconOf(e);
-        return (
-          <ContextMenu key={e.path} items={actions.menu(e)} radius={8}>
-            <button
-              type="button"
-              data-row
-              role="listitem"
-              onClick={() => !e.protected && onOpen(e)}
-              title={e.protected ? "macOS guards this folder; open it on the computer" : e.name}
-              className={cn(
-                "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-subhead outline-none transition-colors",
-                selected === e.path ? "bg-fill-3 text-bright" : "text-ink hover:bg-fill-2 focus-visible:bg-fill-2",
-                e.protected && "opacity-60",
-              )}
-            >
-              <Icon size={15} strokeWidth={1.8} className={cn("shrink-0", INK[color])} />
-              <span className="min-w-0 flex-1 truncate">
-                {e.name}
-                {showDir && <span className="ml-2 text-footnote text-faint">{relPath(dirOf(e.path), root)}</span>}
+    <FileList ref={box} aria-label={label ?? "Files"} onKeyDown={onKey} className="na-files__list">
+      {entries.map((e) => (
+        <FileListItem
+          key={e.path}
+          data-row={e.name}
+          name={e.name}
+          kind={e.dir ? "folder" : "file"}
+          bytes={e.dir || e.protected ? undefined : e.size}
+          detail={showDir ? relPath(dirOf(e.path), root) : factsOf(e)}
+          secondary={showDir || e.protected ? undefined : formatDate(e.mtime) || undefined}
+          icon={e.protected ? <LockFillIcon /> : undefined}
+          selected={selected === e.path}
+          onOpen={e.protected ? undefined : () => onOpen(e)}
+          linkProps={e.protected ? undefined : { title: e.name }}
+          className={cx(e.protected && "na-files__row--shut")}
+          actions={
+            e.git || e.link ? (
+              <span className="na-files__marks">
+                {e.link && <LinkIcon size={13} aria-label="Link" />}
+                {e.git && <GitMark status={e.git} dir={e.dir} />}
               </span>
-              {e.link && <Link2 size={12} className="shrink-0 text-faint" aria-label="Link" />}
-              {e.git && <GitMark status={e.git} dir={e.dir} />}
-              {!e.dir && <span className="w-14 shrink-0 text-right text-caption text-faint tabular-nums">{formatSize(e.size)}</span>}
-            </button>
-          </ContextMenu>
-        );
-      })}
-    </div>
+            ) : undefined
+          }
+          {...ctx(e)}
+        />
+      ))}
+    </FileList>
   );
 }
 
@@ -316,7 +282,7 @@ function SearchResults({
   busy,
   results,
   root,
-  actions,
+  ctx,
   onOpen,
   selected,
   none,
@@ -325,27 +291,24 @@ function SearchResults({
   busy: boolean;
   results: FileEntry[];
   root: string;
-  actions: FileActions;
+  ctx: (e: FileEntry) => Trigger;
   onOpen: (e: FileEntry) => void;
   selected?: string;
   none: boolean;
 }) {
   if (busy && results.length === 0) {
     return (
-      <div className="flex items-center gap-2 px-4 py-3 text-footnote text-faint">
-        <Spinner size={13} /> Searching the folders below…
-      </div>
+      <p className="na-files__note na-files__searching">
+        <Spinner size="sm" /> Searching the folders below…
+      </p>
     );
   }
-  if (results.length === 0) return none ? <Empty Icon={SearchX} title="Nothing found" detail="No file or folder below this one has that name." bare={!phone} /> : null;
-  return phone ? (
-    <div className="mt-6">
-      <PhoneRows entries={results} root={root} actions={actions} onOpen={onOpen} label="In folders below" />
-    </div>
-  ) : (
-    <div className="mt-3">
-      <p className="px-3.5 pb-1 text-caption text-faint">In folders below</p>
-      <DeskRows entries={results} root={root} actions={actions} selected={selected} onOpen={onOpen} showDir />
-    </div>
+  if (results.length === 0)
+    return none ? <EmptyState illustration="search" size={phone ? "md" : "sm"} title="Nothing found" description="No file or folder below this one has that name." /> : null;
+  return (
+    <section className="na-files__deeper">
+      <h3 className="na-files__heading">In folders below</h3>
+      <Rows entries={results} root={root} ctx={ctx} onOpen={onOpen} selected={selected} showDir label="In folders below" />
+    </section>
   );
 }

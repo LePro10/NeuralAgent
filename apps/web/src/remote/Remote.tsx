@@ -1,10 +1,30 @@
 import { App as AgentApp, bindCallAudio, DaemonProvider, HostUpdateWatcher, launch as launchScreen, LaunchNote, updateNotice, useClient, useDaemon, useLaunch, type Platform } from "@neuralagent/app";
 import { DaemonClient } from "@neuralagent/protocol";
 import { parsePairLink, type RelayDevice } from "@neuralagent/remote";
-import { Avatar, Button, Callout, ConfirmSheet, List, Page, Pill, Row, Spinner, detectPlatform, toast, Toaster } from "@neuralagent/ui";
-import { Code, LayoutGrid, KeyRound, LogIn, LogOut, Monitor, PlugZap, RefreshCw, ShieldCheck, Smartphone } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Brand } from "../brand";
+import { Page, detectPlatform, toast } from "@neuralagent/ui";
+import {
+  ArrowClockwiseIcon,
+  Banner,
+  Button,
+  ClockIcon,
+  Dialog,
+  DisplayIcon,
+  EmptyState,
+  IphoneIcon,
+  KeyIcon,
+  LaptopIcon,
+  NosignIcon,
+  PersonFillIcon,
+  SettingRow,
+  SettingsGroup,
+  SignOutIcon,
+  Skeleton,
+  SquareGrid2x2Icon,
+  TextField,
+  WaveformPathEcgIcon,
+} from "fluid-goo";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { BrandMark } from "../brand";
 import { disablePush, doneOpening, enablePush, onOpenRequest, pushState, rememberNames, setPushSilent, startWorker, syncPush, takeLaunchRequest } from "./push";
 import { account, deviceName, lastHost, link, native, REDIRECT, useLink } from "./session";
 import { webUpdate } from "./webUpdate";
@@ -15,25 +35,31 @@ const launch = takeLaunchRequest();
 document.documentElement.dataset.os ??= detectPlatform(navigator.userAgent, navigator.maxTouchPoints ?? 0);
 
 /**
- * Centered column for everything before a computer is open, on the same ground as the launch
- * screen. Showing it lifts the launch screen (once `ready`, e.g. the sign-in buttons are known).
+ * The frame of everything before a computer is open (sign-in, approval, pairing, the computer list,
+ * offline): the mark, one title, one line, then the one next step; Fluid Goo parts on the window
+ * surface, centred in a reading column. Showing it lifts the launch screen (once `ready`, e.g. the
+ * sign-in buttons are known). Styles: remote.css.
  */
-function Screen({ children, ready = true }: { children: React.ReactNode; ready?: boolean }) {
+function Screen({ title, lead, children, ready = true }: { title?: ReactNode; lead?: ReactNode; children: ReactNode; ready?: boolean }) {
   useEffect(() => {
     if (ready) launchScreen.done();
   }, [ready]);
   return (
-    <div className="ground min-h-full">
-      <main
-        className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-7 px-4"
-        style={{ paddingTop: "calc(var(--safe-top) + 40px)", paddingBottom: "calc(var(--safe-bottom) + 40px)" }}
-      >
-        <Brand />
+    <main className="na-remote">
+      <div className="na-remote__column">
+        <a href="/" className="na-remote__brand" aria-label="NeuralAgent">
+          <BrandMark size={28} />
+          <span>NeuralAgent</span>
+        </a>
+        {(title || lead) && (
+          <header className="na-remote__head">
+            {title && <h1 className="na-remote__title">{title}</h1>}
+            {lead && <p className="na-remote__lead">{lead}</p>}
+          </header>
+        )}
         {children}
-      </main>
-      {/* Sign-in, pairing and "offline" report their errors as toasts too. */}
-      <Toaster />
-    </div>
+      </div>
+    </main>
   );
 }
 
@@ -46,23 +72,23 @@ interface Ask {
   run: () => Promise<unknown>;
 }
 
-/** Destructive steps (sign out, disconnect) ask first, in an iOS confirmation sheet. */
+/** Destructive steps (sign out, disconnect) ask first, in Fluid Goo's alert. */
 function useAsk(): [(a: Ask) => void, React.ReactNode] {
   const [ask, setAsk] = useState<Ask | null>(null);
+  // The words stay while the alert closes.
+  const [last, setLast] = useState<Ask | null>(null);
+  const shown = ask ?? last;
   const node = (
-    <ConfirmSheet
+    <Dialog
       open={!!ask}
-      onClose={() => setAsk(null)}
-      onConfirm={async () => {
-        await ask?.run();
-      }}
-      title={ask?.title ?? ""}
-      message={ask?.message}
-      confirmLabel={ask?.label ?? "OK"}
-      destructive
+      onOpenChange={(o) => !o && setAsk(null)}
+      size="sm"
+      title={shown?.title}
+      description={shown?.message}
+      actions={[{ label: "Cancel" }, { label: shown?.label ?? "OK", variant: "destructive", onClick: () => shown?.run() }]}
     />
   );
-  return [setAsk, node];
+  return [(a) => (setLast(a), setAsk(a)), node];
 }
 
 const SIGN_OUT: Omit<Ask, "run"> = { title: "Sign out on this device?", message: "You can sign in again any time; nothing changes on the computer.", label: "Sign out" };
@@ -179,7 +205,7 @@ export function Remote() {
     if (l.status === "connecting") {
       return (
         <LaunchNote title="Still connecting…" detail="Check this device's internet connection. NeuralAgent keeps trying by itself.">
-          <Button variant="glass" Icon={RefreshCw} onClick={() => link.wake()}>
+          <Button variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={() => link.wake()}>
             Try again
           </Button>
         </LaunchNote>
@@ -199,7 +225,7 @@ const LABEL: Record<string, string> = { google: "Continue with Google", github: 
 function SignIn({ error }: { error: string | null }) {
   const [providers, setProviders] = useState<string[] | null>(null);
   const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   // The launch screen waits for the sign-in options, so the buttons do not pop in after it.
   const { late } = useLaunch();
   useEffect(() => {
@@ -208,55 +234,63 @@ function SignIn({ error }: { error: string | null }) {
       .then((c) => setProviders(c.providers ?? []), () => setProviders([]));
   }, []);
   const go = async (provider: string, extra?: Record<string, string>) => {
-    setBusy(true);
+    setBusy(provider);
     try {
       const url = await account.signInUrl(provider, REDIRECT, extra);
       if (native) await native.signIn(url);
       else location.href = url;
     } catch (e) {
-      setBusy(false);
+      setBusy(null);
       fail(e);
     }
   };
+  const shown = providers?.filter((p) => p !== "test") ?? [];
   return (
-    <Screen ready={!!providers || late}>
-      <div className="flex flex-col gap-2">
-        <h1 className="display text-display">{native ? "NeuralAgent" : "Web remote"}</h1>
-        <p className="text-body text-dim">See and steer the agents on your computer. Sign in with the account you use in NeuralAgent on the computer.</p>
-      </div>
-      {error && <Callout tone="danger" title="Sign-in failed">{error}</Callout>}
-      {!providers && <Spinner label="Loading" />}
-      <div className="flex flex-col gap-2">
-        {providers?.filter((p) => p !== "test").map((p) => (
-          <Button key={p} block variant={p === "google" ? "primary" : "glass"} Icon={p === "github" ? Code : LogIn} busy={busy} onClick={() => void go(p)}>
+    <Screen
+      ready={!!providers || late}
+      title={native ? "Your agents, on this phone" : "Your agents, in this browser"}
+      lead="See and steer the agents on your computer. Sign in with the account you use in NeuralAgent on the computer."
+    >
+      {error && (
+        <Banner tone="danger" title="Sign-in failed">
+          {error}
+        </Banner>
+      )}
+      <div className="na-remote__actions">
+        {!providers && <Skeleton shape="block" height={48} label="Loading the sign-in options" />}
+        {shown.map((p, i) => (
+          <Button key={p} size="lg" fullWidth variant={i === 0 ? "primary" : "soft"} loading={busy === p} disabled={!!busy && busy !== p} onClick={() => void go(p)}>
             {LABEL[p] ?? `Continue with ${p}`}
           </Button>
         ))}
         {providers?.includes("test") && (
           <form
-            className="mt-2 flex flex-col gap-2"
+            className="na-remote__test"
             onSubmit={(e) => {
               e.preventDefault();
               void go("test", { email, name: email.split("@")[0] ?? email });
             }}
           >
-            <label className="px-1 text-detail text-dim" htmlFor="test-email">Test sign-in (development only)</label>
-            <input
+            <TextField
               id="test-email"
               type="email"
               required
+              label="Test sign-in (development only)"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="h-11 rounded-field bg-fill-2 px-3 text-input text-bright outline-none placeholder:text-faint"
+              autoComplete="email"
             />
-            <Button type="submit" variant="tint" busy={busy}>Test sign-in</Button>
+            <Button type="submit" variant="tinted" size="lg" fullWidth loading={busy === "test"}>
+              Test sign-in
+            </Button>
           </form>
         )}
       </div>
-      <Callout Icon={ShieldCheck} title="Or scan a code">
-        On your computer, open NeuralAgent → Remote → Add phone and scan the code with this device's camera. No password needed.
-      </Callout>
+      <p className="na-remote__aside">
+        <IphoneIcon size={15} aria-hidden />
+        <span>Or pair without a password: on your computer open NeuralAgent → Settings → Remote access → Add a phone, and scan the code with this device's camera.</span>
+      </p>
     </Screen>
   );
 }
@@ -269,7 +303,7 @@ function Pair({ pair, onDone, onCancel }: { pair: { code: string; host: string; 
     setBusy(true);
     try {
       const h = await account.pair(pair.code, pair.host, pair.fp);
-      toast(`Connected to ${h.name}`);
+      toast(`Connected to ${h.name}`, { tone: "success" });
       onDone(h.id);
     } catch (e) {
       setError((e as Error).message);
@@ -277,22 +311,21 @@ function Pair({ pair, onDone, onCancel }: { pair: { code: string; host: string; 
     }
   };
   return (
-    <Screen>
-      <div className="flex flex-col gap-2">
-        <h1 className="display text-display">Add this device</h1>
-        <p className="text-body text-dim">
-          This {deviceName.split(" on ")[1] ?? "device"} joins your account and can reach the computer that showed the code.
-        </p>
-      </div>
-      <List label="Computer's key" footer="It should match the key under Remote → Security on your computer.">
-        <Row Icon={KeyRound} title={<span className="font-mono">{pair.fp}</span>} />
-      </List>
-      {error && <Callout tone="danger" title="Could not add this device">{error} Show a new code on your computer and scan it again.</Callout>}
-      <div className="flex flex-col gap-2">
-        <Button block Icon={PlugZap} busy={busy} onClick={() => void go()}>
+    <Screen title="Add this device" lead={`This ${deviceName.split(" on ")[1] ?? "device"} joins your account and can reach the computer that showed the code.`}>
+      <SettingsGroup title="Computer's key" footer="It should match the key under Settings → Remote access → Security on your computer.">
+        <SettingRow icon={<KeyIcon />} iconColor="gray" label={<span className="na-remote__key">{pair.fp}</span>} />
+      </SettingsGroup>
+      {error && (
+        <Banner tone="danger" title="Could not add this device">
+          {error}
+          {/show a new/i.test(error) ? "" : " Show a new code on your computer and scan it again."}
+        </Banner>
+      )}
+      <div className="na-remote__actions">
+        <Button size="lg" fullWidth loading={busy} onClick={() => void go()}>
           Connect
         </Button>
-        <Button block variant="quiet" onClick={onCancel}>
+        <Button size="lg" fullWidth variant="plain" onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -302,18 +335,17 @@ function Pair({ pair, onDone, onCancel }: { pair: { code: string; host: string; 
 
 function Waiting() {
   const l = useLink();
-  const user = account.user;
-  const pending = user?.status === "pending";
+  const pending = account.user?.status === "pending";
   return (
     <Screen>
       {pending ? (
-        <Callout tone="warning" title="Waiting for approval">
-          Your request was sent. You'll get an email, and this page unlocks by itself, as soon as it is approved.
-        </Callout>
+        <EmptyState
+          icon={<ClockIcon />}
+          title="Waiting for approval"
+          description="Your request was sent. You'll get an email, and this page unlocks by itself as soon as it is approved."
+        />
       ) : (
-        <Callout tone="danger" title={l.status === "blocked" ? "No access" : "Remote access is off"}>
-          {l.error ?? "This account can't use remote access."}
-        </Callout>
+        <EmptyState tone="error" icon={<NosignIcon />} title={l.status === "blocked" ? "No access" : "Remote access is off"} description={l.error ?? "This account can't use remote access."} />
       )}
       <SignedInAs />
     </Screen>
@@ -324,40 +356,42 @@ function SignedInAs() {
   const user = account.user;
   const [ask, asking] = useAsk();
   return (
-    <List>
-      <Row leading={<Avatar name={user?.name || user?.email || "?"} src={user?.avatar ?? undefined} size={32} />} title={user?.name || "Signed in"} detail={user?.email} />
-      <Row Icon={LogOut} danger title="Sign out" onClick={() => ask({ ...SIGN_OUT, run: () => account.signOut().catch(fail) })} />
+    <SettingsGroup title="Signed in">
+      <SettingRow icon={<PersonFillIcon />} iconColor="gray" label={user?.name || user?.email || "Signed in"} description={user?.name ? user.email : undefined} />
+      <SettingRow icon={<SignOutIcon />} iconColor="red" label="Sign out" destructive onClick={() => ask({ ...SIGN_OUT, run: () => account.signOut().catch(fail) })} />
       {asking}
-    </List>
+    </SettingsGroup>
   );
 }
 
 function Hosts({ hosts, onPick }: { hosts: RelayDevice[]; onPick: (id: string) => void }) {
   const l = useLink();
   return (
-    <Screen>
-      <div className="flex flex-col gap-2">
-        <h1 className="display text-display">Your computers</h1>
-        <p className="text-body text-dim">Pick the computer whose agents you want to see.</p>
-      </div>
-      {l.status === "offline" && <Callout tone="warning">{l.error ?? "The relay is not reachable."} Retrying…</Callout>}
+    <Screen title="Your computers" lead={hosts.length ? "Pick the computer whose agents you want to see." : undefined}>
+      {l.status === "offline" && (
+        <Banner tone="warning" title="Reconnecting">
+          {l.error ?? "The relay is not reachable."} NeuralAgent keeps trying by itself.
+        </Banner>
+      )}
       {hosts.length === 0 ? (
-        <Callout Icon={Monitor} title="No computer yet">
-          On your computer, open NeuralAgent → Remote and sign in with the same account. It shows up here right away.
-        </Callout>
+        <EmptyState
+          icon={<LaptopIcon />}
+          title="No computer yet"
+          description="On your computer, open NeuralAgent → Settings → Remote access and sign in with the same account. It shows up here right away."
+        />
       ) : (
-        <List>
+        <SettingsGroup>
           {hosts.map((h) => (
-            <Row
+            <SettingRow
               key={h.id}
-              Icon={Monitor}
-              tile={h.online ? "green" : "gray"}
-              title={h.name}
-              detail={h.online ? "Online" : "Offline · NeuralAgent is closed, asleep or disconnected"}
+              icon={<LaptopIcon />}
+              iconColor={h.online ? "green" : "gray"}
+              label={h.name}
+              description={h.online ? "Online" : "Offline · NeuralAgent is closed, asleep or disconnected"}
               onClick={() => onPick(h.id)}
             />
           ))}
-        </List>
+        </SettingsGroup>
       )}
       <SignedInAs />
     </Screen>
@@ -480,17 +514,21 @@ function Connected({ host, onSwitch }: { host: RelayDevice; onSwitch: () => void
 function Offline({ host, onSwitch }: { host: RelayDevice; onSwitch: () => void }) {
   return (
     <Screen>
-      <Callout tone="warning" title={`${host.name} is offline`}>
-        NeuralAgent on that computer is closed, asleep or disconnected from remote. This page connects by itself when it is back.
-      </Callout>
-      <Button variant="glass" Icon={RefreshCw} onClick={onSwitch}>
-        Other computer
-      </Button>
+      <EmptyState
+        icon={<LaptopIcon />}
+        title={`${host.name} is offline`}
+        description="NeuralAgent on that computer is closed, asleep or disconnected from remote. This page connects by itself when it is back."
+        actions={
+          <Button variant="soft" onClick={onSwitch}>
+            Other computer
+          </Button>
+        }
+      />
     </Screen>
   );
 }
 
-/** "This device" inside the agent UI: which computer, switching, the emergency switch, sign out. */
+/** "This device" inside the agent UI (Settings → Remote access): which computer, switching, the emergency switch, sign out. */
 function DevicePage({ host, onSwitch }: { host: RelayDevice; onSwitch: () => void }) {
   const client = useClient();
   const status = useDaemon((c) => c.status);
@@ -498,34 +536,31 @@ function DevicePage({ host, onSwitch }: { host: RelayDevice; onSwitch: () => voi
   const [ask, asking] = useAsk();
   return (
     <Page title="This device" eyebrow={native ? "Android app" : "Web remote"}>
-      <div className="flex flex-col gap-6 pb-8">
-        <List label="Computer">
-          <Row
-            Icon={Monitor}
-            title={host.name}
-            detail="End-to-end encrypted through the relay"
-            trailing={<Pill tone={status === "open" ? "success" : "warning"} dot>{status === "open" ? "Connected" : "Reconnecting"}</Pill>}
-          />
-          <Row Icon={RefreshCw} title="Switch computer" onClick={onSwitch} />
-        </List>
+      <div className="na-remote__groups">
+        <SettingsGroup title="Computer" footer="End-to-end encrypted through the relay.">
+          <SettingRow icon={<LaptopIcon />} iconColor={status === "open" ? "green" : "gray"} label={host.name} detail={status === "open" ? "Connected" : "Reconnecting…"} />
+          <SettingRow icon={<ArrowClockwiseIcon />} iconColor="gray" label="Switch computer" onClick={onSwitch} />
+        </SettingsGroup>
         {native && (
-          <List label="Home screen" footer="Shows what the agents were doing when the app last looked. The Agents tile is in Quick Settings → Edit.">
-            <Row
-              Icon={LayoutGrid}
-              title="Agents widget"
-              trailing={
-                <Button size="sm" variant="glass" onClick={() => void native!.plugin.pinWidget().then((r) => r.ok || toast("Long-press the home screen → Widgets → NeuralAgent."), fail)}>
+          <SettingsGroup title="Home screen" footer="Shows what the agents were doing when the app last looked. The Agents tile is in Quick Settings → Edit.">
+            <SettingRow
+              icon={<SquareGrid2x2Icon />}
+              iconColor="blue"
+              label="Agents widget"
+              control={
+                <Button size="sm" variant="soft" onClick={() => void native!.plugin.pinWidget().then((r) => r.ok || toast("Long-press the home screen → Widgets → NeuralAgent."), fail)}>
                   Add
                 </Button>
               }
             />
-          </List>
+          </SettingsGroup>
         )}
-        <List label="Emergency" footer="Cuts every phone and browser off this computer. Turn it back on at the computer.">
-          <Row
-            Icon={PlugZap}
-            title="Disconnect remote"
-            danger
+        <SettingsGroup title="Emergency" footer="Cuts every phone and browser off this computer. Turn it back on at the computer.">
+          <SettingRow
+            icon={<WaveformPathEcgIcon />}
+            iconColor="red"
+            label="Disconnect remote"
+            destructive
             onClick={() =>
               ask({
                 title: "Disconnect remote access?",
@@ -535,12 +570,12 @@ function DevicePage({ host, onSwitch }: { host: RelayDevice; onSwitch: () => voi
               })
             }
           />
-        </List>
-        <List label="Account">
-          <Row leading={<Avatar name={user?.name || user?.email || "?"} src={user?.avatar ?? undefined} size={26} />} title={user?.name || "Signed in"} detail={user?.email} />
-          <Row Icon={Smartphone} title={deviceName} detail="This device" />
-          <Row Icon={LogOut} danger title="Sign out on this device" onClick={() => ask({ ...SIGN_OUT, run: () => account.signOut().catch(fail) })} />
-        </List>
+        </SettingsGroup>
+        <SettingsGroup title="Account">
+          <SettingRow icon={<PersonFillIcon />} iconColor="gray" label={user?.name || user?.email || "Signed in"} description={user?.name ? user.email : undefined} />
+          <SettingRow icon={<DisplayIcon />} iconColor="gray" label={deviceName} description="This device" />
+          <SettingRow icon={<SignOutIcon />} iconColor="red" label="Sign out on this device" destructive onClick={() => ask({ ...SIGN_OUT, run: () => account.signOut().catch(fail) })} />
+        </SettingsGroup>
         {asking}
       </div>
     </Page>

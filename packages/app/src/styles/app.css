@@ -11,8 +11,12 @@
 @import "@neuralagent/ui/styles/claude.css";
 /* Launch screen (lib/launch.ts). */
 @import "./launch.css";
-/* Files explorer: code viewer, markdown colours (components/files). */
-@import "../components/files/code.css";
+/* Files explorer: the pane, a folder's list, the viewer, the code viewer (components/files). */
+@import "../components/files/files.css";
+/* Where the one toast stack sits on the desktop and the phone. */
+@import "./toasts.css";
+/* Changes sheet, folder picker, browser pane (components/ChangesSheet, FolderBrowser, BrowserPane). */
+@import "../components/tools.css";
 /* The desktop window: toolbar row, sidebar head and foot, page frame (components/desktop). */
 @import "../components/desktop/desktop.css";
 /* The phone: safe areas, page room, the agent screen's island and dock (components/phone). */

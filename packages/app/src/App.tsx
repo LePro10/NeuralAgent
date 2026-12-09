@@ -1,4 +1,4 @@
-import { Toaster, toast, useLayoutMode } from "@neuralagent/ui";
+import { toast, useLayoutMode } from "@neuralagent/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LaunchScreen } from "./components/LaunchScreen";
 import { UpdateDialog } from "./components/UpdateDialog";
@@ -222,7 +222,6 @@ export function App() {
       {state && <StartMoments />}
       {/* A call stays on screen wherever you go meanwhile. */}
       <CallScreen />
-      <Toaster />
     </>
   );
 

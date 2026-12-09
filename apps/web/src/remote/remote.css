@@ -2,3 +2,90 @@
 
 @source "./";
 @source "../brand.tsx";
+
+/*
+ * Before a computer is open (Remote.tsx `Screen`): the mark, one title and line, then the next
+ * step, in a reading column centred on Fluid Goo's window surface; safe areas kept clear.
+ */
+.na-remote {
+  display: flex;
+  min-height: var(--fg-screen-h, 100dvh);
+  padding:
+    calc(env(safe-area-inset-top, 0px) + var(--fg-space-10))
+    max(var(--fg-space-4), env(safe-area-inset-right, 0px))
+    calc(env(safe-area-inset-bottom, 0px) + var(--fg-space-10))
+    max(var(--fg-space-4), env(safe-area-inset-left, 0px));
+}
+.na-remote__column {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--fg-space-6);
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+}
+.na-remote__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fg-space-2);
+  align-self: flex-start;
+  color: var(--fg-label);
+  font-size: var(--fg-text-headline);
+  font-weight: var(--fg-weight-headline);
+  line-height: var(--fg-leading-headline);
+  text-decoration: none;
+}
+.na-remote__brand svg {
+  --color-accent: var(--fg-accent);
+}
+.na-remote__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-2);
+}
+.na-remote__title {
+  margin: 0;
+  font-size: var(--fg-text-title1);
+  font-weight: var(--fg-weight-title1);
+  line-height: var(--fg-leading-title1);
+  color: var(--fg-label);
+}
+.na-remote__lead {
+  margin: 0;
+  font-size: var(--fg-text-body);
+  line-height: var(--fg-leading-body);
+  color: var(--fg-label-secondary);
+}
+.na-remote__actions,
+.na-remote__test {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-2);
+}
+.na-remote__test {
+  margin-top: var(--fg-space-3);
+}
+.na-remote__aside {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fg-space-2);
+  margin: 0;
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+  color: var(--fg-label-secondary);
+}
+.na-remote__aside svg {
+  flex: none;
+  margin-top: 1px;
+}
+.na-remote__key {
+  font-family: var(--fg-font-mono);
+  overflow-wrap: anywhere;
+}
+.na-remote__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-6);
+  padding-bottom: var(--fg-space-8);
+}

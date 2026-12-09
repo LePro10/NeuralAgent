@@ -17,6 +17,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **A new window.** The sidebar shows pages and projects with one status mark each, the toolbar belongs to the page you are on, and a "needs you" capsule appears when an agent outside your view waits for you or failed: one click takes you there.
 - **The phone app is rebuilt**: tabs for Agents, Projects and Settings, swipe back, the agent's status as an island under the title, and you can answer a permission question right in the list. The screen's edge lights up orange only when the agent needs you.
 - **A short tour** shows the basics at the first start, and after an update that brings new things you see what is new (not after bug-fix releases). You can take the tour again in Settings → About.
+- **Agents is the start page**: who needs you (answer right in the row), who works, what finished, with a project filter. Usage shows your limits per engine with the reset time and your activity for today, 7 and 30 days.
+- Files, changes, the folder picker, the browser pane and the sign-in of the web remote are rebuilt in the same design. Notices appear in one place (top right on the computer) and no longer cover the message field.
 - **Settings are regrouped** by what you look for (General, Agents, Neural and voice, This computer, About), open over your work with Cmd+, and can be searched. New: choose when the AI light shows (only when an agent needs you, always, never) and whether Claude agents open as chat or terminal.
 
 ### Removed

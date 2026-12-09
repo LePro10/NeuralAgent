@@ -1,0 +1,49 @@
+/*
+ * Where the one toast stack sits (DesignRoot mounts Fluid Goo's Toaster at the top centre).
+ * Desktop window: the top trailing corner, under the toolbar row, like a macOS notification: it
+ * never covers the toolbar's buttons or a pane's composer (only, for a moment, the end of the top
+ * right pane's header, whose controls show on hover).
+ * Phone shell: under the navigation bar's inline height, never on the bar's buttons.
+ * Elsewhere (web remote sign-in, admin): the library's top centre.
+ * The one-time usage notice (lib/usageNotice.ts) must never cover a control; on the desktop it
+ * takes the stack to the sidebar's empty lower part, above its footer, while it is up (the script
+ * measures the sidebar and sets `data-na-notice` with the box), and waits while that is not free.
+ *
+ * fluid-goo gap: `Toaster` has `position: 'top' | 'bottom'` only, always centred; a trailing
+ * placement (and a top offset for an app's own bar) would belong there.
+ */
+@media (min-width: 600px) {
+  :root:has(.na-desk) .fg-toaster.fg-toaster--top {
+    top: calc(env(safe-area-inset-top, 0px) + 60px);
+    left: auto;
+    inset-inline-end: 16px;
+    translate: none;
+  }
+}
+
+:root:has([data-mode="phone"]) .fg-toaster.fg-toaster--top {
+  top: calc(var(--fg-safe-top, env(safe-area-inset-top, 0px)) + 56px);
+}
+
+:root[data-na-notice] .fg-toaster.fg-toaster--top {
+  top: auto;
+  bottom: var(--na-notice-bottom);
+  left: var(--na-notice-left);
+  inset-inline-end: auto;
+  width: var(--na-notice-width);
+  translate: none;
+}
+/* In the narrow sidebar a one-line toast becomes a small card: the words, then the button. */
+:root[data-na-notice] .fg-toaster.fg-toaster--top .fg-toast--compact {
+  width: 100%;
+  border-radius: var(--fg-radius-lg);
+}
+:root[data-na-notice] .fg-toaster.fg-toaster--top .fg-toast--compact .fg-toast__content {
+  width: 100%;
+  max-width: none;
+  flex-wrap: wrap;
+  padding: var(--fg-space-3) var(--fg-space-3) var(--fg-space-3) var(--fg-space-4);
+}
+:root[data-na-notice] .fg-toaster.fg-toaster--top .fg-toast__text {
+  flex-basis: 100%;
+}

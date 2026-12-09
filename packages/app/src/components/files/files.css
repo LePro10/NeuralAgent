@@ -1,0 +1,320 @@
+/*
+ * Files explorer (components/files): the desktop pane (head with the path, folder beside the open
+ * file), the folder's bar and list (Fluid Goo's SearchField, Menu, FileList), the viewer's head and
+ * body, and the code viewer (CodeView: line numbers from `data-n`, so copying never copies them;
+ * blocks of lines skip layout while off screen, which keeps a 4 MB log smooth; Fluid Goo's code
+ * colours through `fg-code-colors`).
+ */
+
+/* ------------------------------------------------------------------ desktop pane */
+.na-files {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.na-files__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--fg-space-1);
+  min-height: 40px;
+  padding-inline: var(--fg-space-2);
+  border-bottom: 1px solid var(--fg-separator);
+}
+.na-files__crumbs {
+  flex: 1;
+  min-width: 0;
+}
+.na-files__split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.na-files__side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.na-files__side--narrow {
+  flex: none;
+  width: 300px;
+  border-inline-end: 1px solid var(--fg-separator);
+}
+.na-files__viewer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ------------------------------------------------------------------ one folder */
+.na-files__folder {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.na-files__folder--phone {
+  height: auto;
+}
+.na-files__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--fg-space-2);
+  padding: var(--fg-space-2) var(--fg-space-2) var(--fg-space-2);
+}
+.na-files__folder--phone .na-files__bar {
+  padding: 0 0 var(--fg-space-3);
+}
+.na-files__search {
+  flex: 1;
+  min-width: 0;
+}
+.na-files__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--fg-space-2) var(--fg-space-4);
+}
+.na-files__folder--phone .na-files__scroll {
+  overflow: visible;
+  padding: 0 0 var(--fg-space-6);
+}
+.na-files__more {
+  display: flex;
+  margin: var(--fg-space-2) auto 0;
+}
+.na-files__note {
+  margin: 0;
+  padding: var(--fg-space-2) var(--fg-space-4);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+  color: var(--fg-label-secondary);
+}
+.na-files__searching {
+  display: flex;
+  align-items: center;
+  gap: var(--fg-space-2);
+}
+.na-files__deeper {
+  margin-top: var(--fg-space-5);
+}
+.na-files__heading {
+  margin: 0;
+  padding: 0 var(--fg-space-4) var(--fg-space-2);
+  font-size: var(--fg-text-footnote);
+  font-weight: var(--fg-weight-regular);
+  line-height: var(--fg-leading-footnote);
+  color: var(--fg-label-secondary);
+}
+.na-files__marks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fg-space-2);
+  color: var(--fg-label-secondary);
+}
+.na-files__row--shut {
+  color: var(--fg-label-secondary);
+}
+.na-files__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-4);
+  padding: var(--fg-space-3) var(--fg-space-4);
+}
+.na-files__skeleton-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--fg-space-3);
+}
+
+/* The git mark after a name: the letter says it, the colour echoes it (never orange: that is
+   "needs you"). */
+.na-git-mark {
+  font-family: var(--fg-font-mono);
+  font-size: var(--fg-text-caption1);
+  line-height: 1;
+  color: var(--fg-label-secondary);
+}
+.na-git-mark[data-git="modified"] { color: var(--fg-system-blue); }
+.na-git-mark:is([data-git="added"], [data-git="untracked"]) { color: var(--fg-system-green); }
+.na-git-mark:is([data-git="deleted"], [data-git="conflicted"]) { color: var(--fg-system-red); }
+.na-git-mark[data-git="renamed"] { color: var(--fg-system-teal); }
+
+/* ------------------------------------------------------------------ one file */
+.na-file__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--fg-space-2);
+  min-height: 48px;
+  padding: var(--fg-space-1) var(--fg-space-2) var(--fg-space-1) var(--fg-space-4);
+  border-bottom: 1px solid var(--fg-separator);
+}
+.na-file__title {
+  flex: 1;
+  min-width: 0;
+}
+.na-file__name,
+.na-file__facts {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.na-file__name {
+  font-size: var(--fg-text-subhead);
+  font-weight: var(--fg-weight-headline);
+  line-height: var(--fg-leading-subhead);
+  color: var(--fg-label);
+}
+.na-file__facts {
+  font-size: var(--fg-text-caption1);
+  line-height: var(--fg-leading-caption1);
+  color: var(--fg-label-secondary);
+}
+.na-file__tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--fg-space-1);
+}
+.na-file__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+.na-file__loading {
+  padding: var(--fg-space-4);
+}
+.na-file__partial {
+  margin: var(--fg-space-2) var(--fg-space-3) 0;
+}
+.na-file-page .na-file__partial {
+  margin: 0 0 var(--fg-space-3);
+}
+.na-file__md {
+  padding: var(--fg-space-4) var(--fg-space-6);
+}
+.na-file-page .na-file__md {
+  padding: 0;
+}
+.na-file__code--scroll {
+  overflow-x: auto;
+}
+/* On a phone the code runs edge to edge (its gutter is the line numbers). */
+.na-file-page .na-file__code {
+  margin-inline: calc(-1 * var(--fg-mobile-gutter, 16px));
+}
+.na-file__editor {
+  margin: var(--fg-space-2);
+}
+.na-file-page .na-file__editor {
+  margin: 0;
+}
+.na-file__media {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: var(--fg-space-4);
+}
+.na-file__media--wait {
+  gap: var(--fg-space-3);
+  min-height: 192px;
+  font-size: var(--fg-text-footnote);
+  color: var(--fg-label-secondary);
+}
+/* Pictures on a checkerboard so transparent ones stay visible. */
+.na-file__image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: var(--fg-radius-md);
+  background-color: var(--fg-fill-quaternary);
+  background-image:
+    linear-gradient(45deg, var(--fg-fill-tertiary) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--fg-fill-tertiary) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--fg-fill-tertiary) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--fg-fill-tertiary) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.na-file__pdf {
+  width: 100%;
+  height: 100%;
+  min-height: 384px;
+  border: 0;
+  background: var(--fg-fill-quaternary);
+}
+.na-file__audio {
+  width: 100%;
+  max-width: 28rem;
+}
+
+/* ------------------------------------------------------------------ code viewer */
+.fv-code {
+  font-family: var(--fg-font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--fg-label);
+  tab-size: 4;
+  min-width: 100%;
+  width: max-content;
+  padding-block: var(--fg-space-2) var(--fg-space-6);
+}
+.fv-code[data-wrap="true"] {
+  width: auto;
+}
+[data-mode="phone"] .fv-code {
+  font-size: 12px;
+}
+.fv-block {
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(var(--fv-rows, 400) * 1.6 * 12.5px);
+}
+.fv-line {
+  display: grid;
+  grid-template-columns: var(--fv-gutter, 4ch) minmax(0, 1fr);
+  column-gap: 14px;
+  padding-inline-end: var(--fg-space-4);
+  white-space: pre;
+}
+.fv-code[data-wrap="true"] .fv-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fv-line::before {
+  content: attr(data-n);
+  text-align: right;
+  color: var(--fg-label-tertiary);
+  user-select: none;
+  -webkit-user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  .fv-line:hover::before {
+    color: var(--fg-label-secondary);
+  }
+}
+.fv-line > span:empty::after {
+  content: " ";
+}
+.fv-com { color: var(--fg-code-cm); }
+.fv-str { color: var(--fg-code-str); }
+.fv-num { color: var(--fg-code-num); }
+.fv-lit { color: var(--fg-code-lit); font-weight: var(--fg-weight-semibold); }
+.fv-kw { color: var(--fg-code-kw); font-weight: var(--fg-weight-semibold); }
+.fv-type { color: var(--fg-code-type); }
+.fv-fn { color: var(--fg-code-fn); }
+.fv-tag { color: var(--fg-code-tag); }
+.fv-attr { color: var(--fg-code-at); }
+.fv-prop { color: var(--fg-code-prop); }
