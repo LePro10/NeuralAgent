@@ -120,7 +120,9 @@ for (const dev of devices) {
         await sleep(1300);
         return;
       } else if (name === "Settings" || section) {
-        // Desktop: the account at the foot of the sidebar opens Settings.
+        // Desktop: the account at the foot of the sidebar opens Settings (close an open one first:
+        // its dialog covers the sidebar).
+        if (await p.getByRole("dialog").count()) { await p.keyboard.press("Escape"); await sleep(500); }
         await p.locator('[aria-label$=", settings"]').first().click();
       } else {
         await desk(name).click();

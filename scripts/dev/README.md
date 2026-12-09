@@ -52,6 +52,11 @@ node scripts/dev/env.mjs down                  # stops exactly what `up` started
   series of a cold start per surface (CDP screencast in Chromium, screenshot polling in WebKit;
   `--slow` throttles network and CPU) plus a montage each → `research-local/polish/launch-shots/`.
   Needs the web build and the daemon/relay (`--features test-login`) binaries; header has details.
+- `prod.mjs [--port 1463] [--no-csp]`: builds the desktop app (`dev.html` entry) and serves it
+  with the CSP of `tauri.conf.json` (inline scripts of the page allowed by hash, as Tauri does).
+  Start the env with `--no-vite` on the same port, then run any scene with `shot.mjs --port`:
+  a blocked script, font, worker or image is a console error in the output. It checks the page,
+  not the window (traffic lights, drag region, HUD window need the real shell).
 - `montage.mjs out.png [--tile 240] a.png b.png …`: one labelled contact sheet. Review the
   montage first (cheap), open single shots only where something looks off.
 
