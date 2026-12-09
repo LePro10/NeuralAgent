@@ -70,6 +70,14 @@ stylesheet static). **1 in progress.**
     export a show-sidebar function (the tour clicks the toggle); the What's-new glass dialog lets
     a busy page show through in light mode. The tour's release is tied to the next version
     number: check `lib/tours.ts` `since` values at release time.
+- Running since the evening of 2026-12-09 (Opus, they do not commit): **P Agents and Usage pages**
+  (`AgentsDashboard.tsx`, `UsagePage.tsx`; env `/tmp/na-rd-p` :1487) and **R remaining screens**
+  (files, folder picker, browser pane, changes sheet, one toaster, voice HUD, web remote sign-in
+  `apps/web/src/remote/Remote.tsx`, launch screen colours; env `/tmp/na-rd-r` :1488). After them:
+  stage 5 (delete the neural halves and twins, `lib/theme.ts` schemes, shrink `packages/ui`;
+  the shelved pages keep what they import), then the final pass.
+- The dev daemon `target/debug/neuralagentd` was rebuilt on 2026-12-09 with D97/D98:
+  `session_seen` and the screen check work live (checked against `/tmp/na-redesign-ui`).
 - **Shelved (D98, the owner on 2026-12-09): Neural, Autopilot, History.** Hidden by
   `lib/archive.ts` and the daemon's `ARCHIVED`; do not redesign them and spend no more time on
   them. Their old pages (`NeuralPage.tsx`, `components/autopilot/**`, `HistoryPage.tsx`) keep
