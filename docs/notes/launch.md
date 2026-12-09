@@ -8,12 +8,12 @@ the browser (`/app/`) and in the Android app.
 |---|---|---|
 | Android splash | ground colour + 64 dp mark (light/dark) | `res/drawable/launch_mark_*.xml`, `values{,-night}/launch.xml`, `styles.xml`; `NativePlugin.launchTheme` picks the app's appearance on Android 13+ |
 | Android window / WebView | the same ground colour | `MainActivity` (WebView background), activity theme DayNight |
-| Tauri window | dark ground, light ground when macOS is light | `tauri.conf.json` `backgroundColor`, `src-tauri/src/lib.rs` |
+| Tauri window | dark ground (#0e0e10), light ground (#f5f5f7) when macOS is light | `tauri.conf.json` `backgroundColor`, `src-tauri/src/lib.rs` |
 | Entry HTML (before JS) | theme script + `#na-launch` | `<!--launch-->` in `apps/desktop/{index,dev}.html`, `apps/web/app/index.html`, replaced by `launchFrame()` (`packages/app/src/lib/launchFrame.ts`) |
-| CSS | ground, lights, bloom, mark, phases | `packages/app/src/styles/launch.css` (linked render-blocking) |
+| CSS | ground (Fluid Goo's window colour `--fg-window`, #f5f5f7 / #0e0e10 plus the tint), mark, phases | `packages/app/src/styles/launch.css` (linked render-blocking) |
 
 ## Phases (`lib/launch.ts`, `data-phase` on `#na-launch`)
-`still` (first frame) → `play` (lights and accent bloom fade in, the panes pulse once) → `wait`
+`still` (first frame) → `play` (the panes pulse once, no lights or bloom since D96) → `wait`
 (the accent pane breathes) → `out` (the layer fades, the mark grows a little) → `gone`.
 The motion runs at least `MIN_MS` (640 ms); `launch.done()` lifts it after that. On Android the
 motion starts only when the native splash is gone (`MainActivity` fires `na-splash-gone`; the page
