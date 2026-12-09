@@ -40,9 +40,12 @@ stylesheet static). **1 in progress.**
   `.na-page`; the chat shows its own "This session has ended." next to the shell's banner;
   `NeuralPage` glass warnings; stale comments in `ClaudeViewSwitch.tsx` and `claude/PromptCard.ts`;
   unused `HomeFolderRow` in `files/HomeAccess.tsx`.
-- **D Claude chat on the kit**: checkpoint `f63ed90` (typechecks, tests pass, not reviewed). The
-  agent stopped at the weekly Fable limit on 2026-12-09 and was resumed to finish scenes and the
-  verification pass (env `/tmp/na-rd-d` :1483).
+- **D Claude chat on the kit: done** (`b559dd0`, `components/claude/**`): kit composer, Gate for
+  asks, `focused` prop, docked on the phone. Not played against a real CLI (every `cv_action`
+  path, dictation, uploads). Left over: `phone.css` `.fg-navbar-spacer` measures 0 px in a long
+  conversation, the first rows lie under the bar (try `flex: none`); `scenes/claude-images.mjs`
+  still uses `.cv-scroll`; dead: `--claude-serif` in ui `tokens.css`, the
+  `@fontsource-variable/source-serif-4` dependency, `--cv-*` in `files/code.css`, ui `claude.css`.
 - **S Settings: done** (`82db3ef`, `components/settings/**`, `SettingsPage.tsx`): library
   `Dialog` with section list on the desktop (Cmd+,), root list + routes on the phone, search, old
   ids mapped (`SECTION_MOVED`), AI light pref (`useAiLight` in `ui/lib/design.ts`, default
@@ -50,15 +53,23 @@ stylesheet static). **1 in progress.**
   Remote, local voice, reports, the Tauri webview. Left over: `claude/Composer.tsx` should pass
   `light={focused && ai.composer}`; `lib/theme.ts` still carries `scheme`/`accent`/`SCHEMES`
   (delete with the THEME_SCRIPT parts); `shot.mjs` `more("Remote access")` is stale on phones.
-- **T tour and What's new** (Opus; `lib/tours.ts`, `components/tour/**`, `UpdateDialog.tsx`,
-  `ReleaseNotes.tsx`, `lib/whatsNew.ts`, one mount in `App.tsx`; env `/tmp/na-rd-t` :1486):
-  running. When it is done, Settings' `stepAside`/`resumeSettings` can go.
-- **W workspace and panes** (stage 2, Opus; `WorkspaceView*.tsx`, `PaneTree.tsx`, `Pane.tsx`,
-  `components/workspace/**`, `AddWorkspace.tsx`, `lib/layout.ts`; env `/tmp/na-rd-w` :1485):
-  running. Sends `session_seen`, per-pane Chat | Terminal, attention light only for needs-you /
-  failed.
-  If a session ends while agents run: `git status`, `pnpm typecheck && pnpm test`, look at their
-  screenshots (`/tmp/na-rd-*-shots`) next to `ref/library/`, then commit per part.
+- **STOPPED AT THE ACCOUNT'S WEEKLY USAGE LIMIT (2026-12-09, resets Sat 2026-12-12 20:00
+  Zurich).** Two build agents died mid-work; their trees typecheck and the tests pass (263), but
+  nobody has looked at the result. Pick up here:
+  - **W workspace and panes**: checkpoint `8846e2e` (`WorkspaceView.tsx`, `PaneTree.tsx`,
+    `Pane.tsx`, `EmptyPane.tsx`, `AddWorkspace.tsx`, `components/workspace/**` with
+    `WorkspaceBar.tsx`, `PaneDrag.tsx`, `seen.ts`/`useSeen.ts` for `session_seen`, `agents.ts`,
+    `keys.ts`; scenes `workspace`, `workspace-flow`, `workspace-wall`). It was removing the tab
+    strip stopgap from `desktop.css` when it stopped. To do: run the three scenes, look at the
+    shots (1/2/4/6/9/16 panes, light and dark, 900 to 1920 px), check the brief's list
+    (per-pane Chat | Terminal, attention light only for needs-you/failed, focus mark, drag to
+    swap, dividers, zoom, new-agent picker, add-workspace dialog, shortcuts, `data-tour`
+    attributes `tabs`, `new-agent`, `pane`, `view-switch`), frame times in a wall of 16.
+  - **T tour and What's new**: checkpoint `a8fe6b4` (`lib/tours.ts`, `components/tour/**`,
+    `UpdateDialog.tsx`, `ReleaseNotes.tsx`, scene `tour`). Probably not mounted in `App.tsx`
+    yet and nothing may listen to `na:tour` yet: check, mount once among the shared overlays,
+    verify first run (desktop, phone), update with features, bug-fix update, replay from
+    Settings. Then remove Settings' `stepAside`/`resumeSettings`.
 - Status fix (D97, `a9aaa1a`, `d2e5023`): the daemon checks a Claude session's status against its
   screen (`status_watch.rs`), `session_seen` turns done to idle. **Not wired in the UI yet**: the
   pane (desktop) and the agent screen (phone) must send `session_seen` (stage 2). The dev daemon
