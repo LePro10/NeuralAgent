@@ -158,6 +158,26 @@ window colours.
   screen (`status_watch.rs`), `session_seen` turns done to idle; the pane (desktop) and the
   agent screen (phone) send it (`workspace/useSeen.ts`). Scene `claude-states` prints `SPINNER`
   (`scripts/dev/seed.mjs`) in its "working" states, or they end after 8 s.
+- **Library fixes are on a branch, not released** (2026-12-09): worktree
+  `~/Documents/fluid-goo-na-fixes`, branch `neuralagent-redesign-fixes`, 17 commits on `cd6f61c`,
+  nothing pushed or published; the main checkout is untouched. Typecheck and build pass there;
+  it was checked in the library's docs (Chromium, some WebKit), not in this app, not on a phone.
+  Fixed: the `NavigationBar` spacer (0 px), `SessionList` tap after a swipe, `Banner` overflow and
+  symbol position, the glass warning during a fade, `Tour` following a moving target. Added:
+  `TabBar` `onReselect`, `NavList` `rowProps`/`onAction`/`sectionProps`, `SessionList`
+  `statusLabels` and item `footer`, `AppShell` `contentLayout="fill"`, `Dialog` `size="xl"` (880),
+  `Toaster` `align`/`offset`, symbols `PinIcon`, `PinSlashIcon`, `AirplaneIcon`,
+  `SelectionPinInOutIcon` (the last two drawn without a reference: the owner should look).
+  For existing users: a `Banner` with a margin is narrower by it, its symbol moves 0.5 to 2 px.
+  **After a release** this app can drop: `phone.css` `.fg-navbar-spacer` and the `.na-ask`
+  preview rule (use `footer`), `agents/rows.tsx` `useSwipeTap`, the follow part of
+  `tour/AppTour.tsx` `useFollow`, the re-tap logic in `phone/PhoneApp.tsx` `tabLink`,
+  `desktop/Sidebar.tsx` `rowOf`/`onContextMenu`/`onKeyDown` and its `data-tour` effect,
+  the `.fg-shell__content` rule in `desktop.css`, the desktop rule in `styles/toasts.css`, and
+  the lucide `Plane`/`TextSelect` icons. Still open in the list below: the dock bound to the
+  root pane, a `Dialog` sidebar frame, forced reduced motion, `FluidApp` `light`, drawer
+  breakpoints, `Dialog` body padding and WebKit blur, a nav row's `detail`, island glass under
+  the keyboard, the follow engine with `display: contents`.
 - Fluid Goo gaps found so far (fix upstream on a branch, release only with the owner's go):
   `NavList` rows take no handlers/attributes (context menu, title, rename, drag) and there is no
   action row; `AppShell` has no content column without padding/scroll, drawer breakpoint only
