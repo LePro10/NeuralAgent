@@ -136,10 +136,14 @@ window colours.
      middle gives "idle" after about 9 s, `session_seen` turns "done" to "idle". A permission
      question (mode set to default with `cv_action` `set_mode`, a Write): "waiting" after 1 s
      and it stays, `answer` 1 gives "working" then "done" and the file exists; closed with
-     `interrupt` instead it becomes "idle" after 9 s and no file is written. **Still open with
-     a real CLI:** the same from the UI by eye (Allow on an inbox row, the Gate in the chat),
-     the question tool, queue, rewind, stop of a background task, a CLI whose statusline hides
-     the footer hint, a turn Claude starts by itself, chat as the default view. Note: the
+     `interrupt` instead it becomes "idle" after 9 s and no file is written. Seen in the UI
+     with that real session: the chat is the default view, the Gate shows the question with
+     its diff, Allow on the phone's inbox row answers it and the row turns to "Ready". Two
+     things to polish from those pictures: in a small tile (about 210 px wide) the Gate is cut
+     at the bottom and the composer's buttons peek out under it; at 360 px the composer's mode
+     chip is cut to "M…". **Still open with a real CLI:** the question tool, queue, rewind,
+     stop of a background task, a CLI whose statusline hides the footer hint, a turn Claude
+     starts by itself. Note: the
      CLI under a `/tmp` config folder says "API Usage Billing" (it bills the API key of the
      environment, not the subscription); keep such runs few and on haiku.
   4. A pass on a real phone (S25) and the installed PWA.
