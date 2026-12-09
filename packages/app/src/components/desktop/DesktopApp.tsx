@@ -1,52 +1,55 @@
-// The desktop window (D96): sidebar, pages, workspaces, the command palette. Everything that is
-// the same on a phone (alerts, calls, tray, shared sheets) lives in App.tsx and arrives as `shared`.
+// The desktop window (D96): Fluid Goo's `AppShell` with a floating glass sidebar (Sidebar.tsx),
+// a toolbar row that belongs to the page on screen, and the page itself. Everything a phone
+// shares (alerts, calls, tray, shared sheets) lives in App.tsx and arrives as `shared`.
+//
+//   toolbar   sidebar toggle · back + title (from the page, PageFrame.tsx) · the slot a workspace
+//             fills with its tabs and actions (`<InToolbar>`) · the page's actions · the
+//             "needs you" capsule (NeedsYou.tsx)
+//   content   a page framed by `DesktopPageFrame`, or a page that fills the window by itself
+//             (a workspace, Neural)
+//
+// Layout notes: docs/notes/redesign.md; styles: desktop.css.
 import type { Workspace } from "@neuralagent/protocol";
-import { AppShell, Button, CommandPalette, ConfirmSheet, ConnectionPill, Empty, NavPage, Page, Sidebar, toast, ACTIVITY_LABEL, type CommandGroup, type NavItem } from "@neuralagent/ui";
-import { ArrowDownToLine, Copy, Folder, FolderGit2, FolderOpen, FolderPlus, Gauge, History, LayoutDashboard, Palette, Pencil, Pin, PinOff, Plug, Server, Settings, Smartphone, Sparkles, Trash2, Plane } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AccountRow } from "../AccountRow";
-import { UpdateBadge } from "../UpdateBadge";
+import { PageFrameContext } from "@neuralagent/ui";
+import { AGENT_STATUS_LABEL, AppShell, Banner, Button, EmptyState, FolderBadgePlusIcon, SidebarToggle } from "fluid-goo";
+import { MotionConfig } from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AgentsDashboard } from "../AgentsDashboard";
-import { BrandMark } from "../BrandMark";
 import { HistoryPage } from "../HistoryPage";
 import { UsagePage } from "../UsagePage";
 import { SettingsPage } from "../SettingsPage";
-import { addWorkspaceFlow, changeFolderFlow } from "../AddWorkspace";
 import { NeuralPage } from "../NeuralPage";
 import { AutopilotPage } from "../autopilot/AutopilotPage";
 import { useAutopilotSupported, usePilotUi } from "../autopilot/hooks";
 import { attentionCount } from "../../lib/autopilot";
 import { WorkspaceView } from "../WorkspaceView";
 import { ZoomControl } from "../ZoomControl";
-import { activityOf } from "../../lib/status";
-import { writeClipboard } from "../../lib/clipboard";
-import { LEGACY_HOME, PAGE } from "../../lib/nav";
+import { LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
+import { openAgentOnDesktop } from "../../lib/openAgent";
+import { ShellSlotsProvider } from "../../lib/shellSlots";
 import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
 import { MOVED_TO_SETTINGS, requestSettingsSection } from "../../lib/settingsRoute";
+import { attention, failureKey, nextAway, rowMark, sortWorkspaces, visibleSessions } from "./attention";
+import { NeedsYouCapsule } from "./NeedsYou";
+import { DesktopPageFrame, FrameHostContext, ToolbarTitle, type FrameHost } from "./PageFrame";
+import { Palette } from "./Palette";
+import { SidebarFoot, SidebarHead, SidebarNav, useAddWorkspace } from "./Sidebar";
+import { useWindowKeys } from "./shortcuts";
+import { useSidebarState } from "./sidebarState";
 
-const ADD = PAGE.add;
-const NEURAL = PAGE.neural;
-const AGENTS = PAGE.agents;
-const AUTOPILOT = PAGE.autopilot;
-const HISTORY = PAGE.history;
-const USAGE = PAGE.usage;
-const SETTINGS = PAGE.settings;
+const SIDEBAR_WIDTH = 248;
+/** Old spacing variables some pages still read: the window has no floating bars over a page any more. */
+const OLD_SPACING = { "--sidebar-space": "0px", "--safe-top": "0px", "--tabbar-space": "0px", "--dock-h": "0px" } as CSSProperties;
 
-/** Settings sections the command palette reaches directly (⌘K). */
-const SETTINGS_SHORTCUTS = [
-  { id: "set-remote", section: "remote", label: "Remote access", Icon: Smartphone, keywords: "phone devices pair pairing account sign in" },
-  { id: "set-mcp", section: "mcp", label: "MCP servers", Icon: Plug, keywords: "tools servers mcp" },
-  { id: "set-appearance", section: "appearance", label: "Appearance", Icon: Palette, keywords: "theme dark light colour color" },
-  { id: "set-updates", section: "updates", label: "Updates", Icon: ArrowDownToLine, keywords: "version update changelog" },
-];
+const isPage = (id: string | null) => id === null || LEGACY_HOME.includes(id) || (Object.values(PAGE) as string[]).includes(id) || !!MOVED_TO_SETTINGS[id];
 
 /** The workspace on screen right now (undefined on a page), for App.tsx's alert rules. */
 export function useShownWorkspace(): Workspace | undefined {
   const workspace = useUi((u) => u.workspace);
   const list = useDaemon((c) => c.state?.workspaces);
   return useMemo(() => {
-    if (workspace === null || LEGACY_HOME.includes(workspace) || (Object.values(PAGE) as string[]).includes(workspace) || MOVED_TO_SETTINGS[workspace]) return undefined;
-    const sorted = [...(list ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order);
+    if (isPage(workspace)) return undefined;
+    const sorted = sortWorkspaces(list);
     return sorted.find((w) => w.id === workspace) ?? sorted[0];
   }, [workspace, list]);
 }
@@ -55,196 +58,198 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const client = useClient();
   const platform = usePlatform();
   const state = useDaemon((c) => c.state);
-  const { workspace, setWorkspace, sidebarPinned, setSidebarPinned } = useUi();
+  const { workspace, setWorkspace } = useUi();
+  const workspaces = useMemo(() => sortWorkspaces(state?.workspaces), [state?.workspaces]);
+  const autopilotOn = useAutopilotSupported();
+  const pages = useMemo(() => PAGES.filter((p) => p.id !== PAGE.settings && (p.optional !== "autopilot" || autopilotOn)), [autopilotOn]);
 
-  const workspaces = useMemo(() => [...(state?.workspaces ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order), [state?.workspaces]);
-  // Neural is the home screen until something else is picked.
-  // The old phone tabs (Workspaces, More) are not desktop pages: Neural stands in.
-  const neural = workspace === NEURAL || workspace === null || LEGACY_HOME.includes(workspace);
-  const dashboard = workspace === AGENTS;
-  const autopilotPage = workspace === AUTOPILOT;
-  // Old routes of pages that moved into Settings (remembered from an earlier run, links) open their section.
+  // ── which page ──
+  // Old routes of pages that moved into Settings (remembered from an earlier run) open their section.
   const moved = workspace ? MOVED_TO_SETTINGS[workspace] : undefined;
   useEffect(() => {
     if (!moved) return;
     requestSettingsSection(moved);
-    setWorkspace(SETTINGS);
+    setWorkspace(PAGE.settings);
   }, [moved, setWorkspace]);
-  const settingsOpen = workspace === SETTINGS || !!moved;
-  const history = workspace === HISTORY;
-  const usage = workspace === USAGE;
-  const current = neural || dashboard || autopilotPage || settingsOpen || history || usage ? undefined : (workspaces.find((w) => w.id === workspace) ?? workspaces[0]);
+  const current = useShownWorkspace();
+  // Nothing was ever picked (or the old phone tabs were): Neural is home, unless there is no
+  // workspace yet. Then the one next step is to add one.
+  const unpicked = workspace === null || LEGACY_HOME.includes(workspace);
+  const welcome = !!state && workspaces.length === 0 && (unpicked || !isPage(workspace));
+  const page = welcome ? "welcome" : moved || workspace === PAGE.settings ? PAGE.settings : unpicked || workspace === PAGE.add ? PAGE.neural : isPage(workspace) ? (workspace as string) : (current?.id ?? "welcome");
+  const settingsOpen = page === PAGE.settings;
+  const selected = settingsOpen || page === "welcome" ? "" : page;
 
-  const addWorkspace = async () => {
-    // This computer (system dialog) or another one over SSH; phones and browsers browse folders.
-    const w = await addWorkspaceFlow(client, platform);
-    if (w) setWorkspace(w.id);
+  // ── the sidebar ──
+  const side = useSidebarState();
+  const addWorkspaceFlow = useAddWorkspace();
+  const addWorkspace = useCallback(async () => {
+    const id = await addWorkspaceFlow();
+    if (id) setWorkspace(id);
+  }, [addWorkspaceFlow, setWorkspace]);
+  const go = useCallback(
+    (id: string) => {
+      setWorkspace(id);
+      side.picked();
+    },
+    [setWorkspace, side],
+  );
+  const openSettings = useCallback(
+    (section?: string) => {
+      if (section) requestSettingsSection(section);
+      setWorkspace(PAGE.settings);
+      side.picked();
+    },
+    [setWorkspace, side],
+  );
+
+  // ── who wants you ──
+  const onAgents = page === PAGE.agents;
+  const [seenFailures, setSeenFailures] = useState<ReadonlySet<string>>(() => new Set());
+  // A failure that was on screen (its pane, or the Agents page) has been looked at: it keeps its
+  // red mark where it lives, but it does not call you back from elsewhere.
+  useEffect(() => {
+    const visible = current ? visibleSessions(state?.layouts[current.id]) : null;
+    const keys = Object.values(state?.sessions ?? {})
+      .filter((s) => s.status === "error" && (onAgents || visible?.has(s.id)))
+      .map(failureKey);
+    setSeenFailures((old) => (keys.every((k) => old.has(k)) ? old : new Set([...old, ...keys])));
+  }, [state?.sessions, state?.layouts, current, onAgents]);
+  const wants = useMemo(() => attention(state, current?.id, { inFront: onAgents, seenFailures }), [state, current?.id, onAgents, seenFailures]);
+  const walk = useRef(new Set<string>());
+  const openNext = () => {
+    if (wants.away.every((s) => walk.current.has(s.id))) walk.current.clear();
+    const s = nextAway(wants.away, walk.current);
+    if (!s) return;
+    walk.current.add(s.id);
+    openAgentOnDesktop(client, setWorkspace, s.id);
   };
 
-  const allStatuses = Object.values(state?.sessions ?? {}).map((s) => s.status);
-  const waiting = allStatuses.filter((s) => s === "waiting").length;
-  // Autopilot (D87): shown when the daemon has it; the dot works, the count is what needs you.
-  const autopilotOn = useAutopilotSupported();
-  const pilotsWorking = (state?.autopilot?.pilots ?? []).some((p) => p.status === "working");
-  const pilotCount = attentionCount(state?.autopilot);
-  // Remote sign-in waits for approval: shown on Settings → Remote access, the account and the More tab.
-  const remoteWaiting = platform.kind === "desktop" && state?.remote.status === "pending" ? ("waiting" as const) : undefined;
-  // Workspaces in the sidebar: right-click to rename (the folder stays), pin, copy the path or
-  // remove; drag to reorder. Dropped next to pinned ones, a workspace becomes pinned (and back).
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<Workspace | null>(null);
-  const updateWs = (id: string, p: { name?: string; pinned?: boolean; order?: number }) =>
-    client.req({ m: "workspace_update", p: { id, ...p } }).catch((e) => toast((e as Error).message, { tone: "danger" }));
-  const reorderWs = (ids: string[], moved: string) => {
-    const byId = new Map(workspaces.map((w) => [w.id, w]));
-    const at = ids.indexOf(moved);
-    const above = byId.get(ids[at - 1] ?? "");
-    const pinned = above ? above.pinned : !!byId.get(ids[at + 1] ?? "")?.pinned;
-    ids.forEach((id, order) => {
-      const w = byId.get(id);
-      if (!w) return;
-      const p = { ...(w.order !== order && { order }), ...(id === moved && w.pinned !== pinned && { pinned }) };
-      if (Object.keys(p).length) void updateWs(id, p);
-    });
-  };
-  const wsMenu = (w: Workspace) => [
-    { label: "Rename", Icon: Pencil, onSelect: () => setRenaming(w.id) },
-    { label: w.pinned ? "Unpin" : "Pin to top", Icon: w.pinned ? PinOff : Pin, onSelect: () => void updateWs(w.id, { pinned: !w.pinned }) },
-    { label: "Change folder…", Icon: FolderOpen, onSelect: () => void changeFolderFlow(client, platform, w) },
-    { label: "Copy folder path", Icon: Copy, onSelect: () => void writeClipboard(w.path, platform).then((ok) => toast(ok ? "Path copied" : "Could not copy the path", ok ? undefined : { tone: "danger" })) },
-    { label: "Remove…", Icon: Trash2, destructive: true, divider: true, onSelect: () => setRemoving(w) },
-  ];
-
-  const items: NavItem[] = [
-    { id: NEURAL, label: "Neural", Icon: Sparkles, activity: state?.orchestrator.busy ? "working" : undefined },
-    { id: AGENTS, label: "Agents", Icon: LayoutDashboard, activity: waiting > 0 ? "waiting" : undefined },
-    ...(autopilotOn ? [{ id: AUTOPILOT, label: "Autopilot", Icon: Plane, activity: pilotsWorking ? ("working" as const) : pilotCount > 0 ? ("waiting" as const) : undefined, badge: pilotCount > 0 }] : []),
-    { id: HISTORY, label: "History", Icon: History },
-    { id: USAGE, label: "Usage", Icon: Gauge },
-    ...workspaces.map((w) => {
-      const statuses = Object.values(state?.sessions ?? {}).filter((s) => s.workspace_id === w.id).map((s) => s.status);
-      // "Done" means finished and not looked at yet: the open workspace never shows it.
-      const act = activityOf(statuses.filter((s) => s !== "done" || w.id !== current?.id));
-      return {
-        id: w.id,
-        label: w.name,
-        Icon: w.ssh ? Server : w.git ? FolderGit2 : Folder,
-        group: "Workspaces",
-        activity: act,
-        menu: wsMenu(w),
-        reorder: true,
-        title: w.ssh ? `${w.ssh.host}:${w.path}` : w.path,
-      };
-    }),
-    { id: ADD, label: "Add workspace", Icon: FolderPlus, groupStart: workspaces.length > 0 },
-  ];
-
-  const selected = neural ? NEURAL : dashboard ? AGENTS : autopilotPage ? AUTOPILOT : history ? HISTORY : usage ? USAGE : settingsOpen ? SETTINGS : (current?.id ?? "");
-  const go = (id: string) => (id === ADD ? void addWorkspace() : setWorkspace(id));
-  const openSettings = (section: string) => {
-    requestSettingsSection(section);
-    setWorkspace(SETTINGS);
-  };
-  // ⌘K (desktop sidebar): jump to any page or workspace, or start something.
+  // ── palette and keys ──
   const [palette, setPalette] = useState(false);
-  const paletteGroups: CommandGroup[] = [
-    {
-      label: "Workspaces",
-      items: items.filter((i) => i.group === "Workspaces").map((i) => ({ id: i.id, label: i.label, Icon: i.Icon, detail: i.activity ? ACTIVITY_LABEL[i.activity] : undefined, onSelect: () => setWorkspace(i.id) })),
+  useWindowKeys({
+    palette: () => setPalette((v) => !v),
+    settings: () => openSettings(),
+    sidebar: side.toggle,
+    row: (n) => {
+      const id = [...pages.map((p) => p.id as string), ...workspaces.map((w) => w.id)][n];
+      if (id) go(id);
     },
-    {
-      label: "Go to",
-      items: [
-        ...items.filter((i) => !i.group && i.id !== ADD).map((i) => ({ id: i.id, label: i.label, Icon: i.Icon, onSelect: () => setWorkspace(i.id) })),
-        { id: SETTINGS, label: "Settings", Icon: Settings, keywords: "preferences account", onSelect: () => setWorkspace(SETTINGS) },
-        ...SETTINGS_SHORTCUTS.map((s) => ({ ...s, onSelect: () => openSettings(s.section) })),
-      ],
-    },
-    {
-      label: "Actions",
-      items: [
-        { id: "add-workspace", label: "Add workspace…", Icon: FolderPlus, keywords: "folder project open", onSelect: () => void addWorkspace() },
-        ...(autopilotOn
-          ? [{ id: "new-connector", label: "New connector…", Icon: Plug, keywords: "autopilot connect discord github email", onSelect: () => { setWorkspace(AUTOPILOT); usePilotUi.getState().askConnectors(true); } }]
-          : []),
-      ],
-    },
-  ];
+  });
 
-  const body = !state ? (
-    <div className="h-full" />
-  ) : autopilotPage ? (
-    <AutopilotPage />
-  ) : neural ? (
-    <NeuralPage onSettings={() => setWorkspace(SETTINGS)} />
-  ) : settingsOpen ? (
-    <SettingsPage />
-  ) : dashboard ? (
-    <AgentsDashboard />
-  ) : history ? (
-    <HistoryPage />
-  ) : usage ? (
-    <UsagePage />
-  ) : current ? (
-    <WorkspaceView key={current.id} workspaceId={current.id} />
-  ) : (
-    <Page title="Welcome" eyebrow="NeuralAgent">
-      <Empty
-        Icon={FolderPlus}
-        title="Add a workspace"
-        detail="A workspace is a project folder. Agents you start there run in panes and keep running when you close the window."
-        action={
-          <Button Icon={FolderPlus} onClick={addWorkspace}>
+  // ── the toolbar's places ──
+  const [lead, setLead] = useState<HTMLElement | null>(null);
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+  const [frames, setFrames] = useState<string[]>([]);
+  const [scrolled, setScrolled] = useState(false);
+  const enter = useCallback((id: string) => setFrames((f) => [...f.filter((x) => x !== id), id]), []);
+  const leave = useCallback((id: string) => setFrames((f) => f.filter((x) => x !== id)), []);
+  const host = useMemo<FrameHost>(() => ({ lead, actions, top: frames.at(-1) ?? null, enter, leave, setScrolled }), [lead, actions, frames, enter, leave]);
+  // A page that frames itself (Neural draws its own header; a workspace fills the toolbar) has no title here.
+  const ownTitle = frames.length > 0 || page === PAGE.neural || !!current;
+  const fallbackTitle = page === "welcome" ? "Welcome" : (pageOf(page)?.label ?? "");
+
+  const body = !state ? null : page === "welcome" ? (
+    <div className="na-welcome">
+      <EmptyState
+        illustration="agents"
+        title="Add your first workspace"
+        description="A workspace is a project folder. Agents you start there run side by side in panes, and keep running when you close the window."
+        actions={
+          <Button leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace()}>
             Add workspace
           </Button>
         }
       />
-    </Page>
-  );
+    </div>
+  ) : page === PAGE.autopilot ? (
+    <AutopilotPage />
+  ) : page === PAGE.neural ? (
+    <NeuralPage onSettings={() => openSettings()} />
+  ) : settingsOpen ? (
+    <SettingsPage />
+  ) : page === PAGE.agents ? (
+    <AgentsDashboard />
+  ) : page === PAGE.history ? (
+    <HistoryPage />
+  ) : page === PAGE.usage ? (
+    <UsagePage />
+  ) : current ? (
+    <WorkspaceView key={current.id} workspaceId={current.id} />
+  ) : null;
+
+  const markOf = (w: Workspace) => {
+    const mark = rowMark(Object.values(state?.sessions ?? {}).filter((s) => s.workspace_id === w.id), w.id === current?.id);
+    return mark && AGENT_STATUS_LABEL[mark];
+  };
 
   return (
-    <AppShell
-      sidebar={
-        <Sidebar
-          items={items}
-          value={settingsOpen ? "" : selected}
-          onChange={go}
-          search={() => setPalette((v) => !v)}
-          brand={{ mark: <BrandMark size={20} className="text-ink" />, word: <span className="text-button text-bright">NeuralAgent</span> }}
-          above={(open) => <UpdateBadge open={open} />}
-          footer={(open) => <AccountRow open={open} active={settingsOpen} activity={remoteWaiting} onSettings={() => setWorkspace(SETTINGS)} />}
-          pinned={sidebarPinned}
-          onPinnedChange={setSidebarPinned}
-          onReorder={reorderWs}
-          renaming={renaming}
-          onRename={(id, name) => {
-            setRenaming(null);
-            if (name) void updateWs(id, { name });
-          }}
-          // macOS draws the window buttons over the top-left corner.
-          className={platform.trafficLights ? "top-7" : undefined}
-        />
-      }
-    >
-      <NavPage id={selected || "welcome"} depth={0}>
-        {body}
-      </NavPage>
-      <ConnectionPill show={disconnected} />
-      <CommandPalette open={palette} onClose={() => setPalette(false)} groups={paletteGroups} placeholder="Jump to a workspace or page…" />
-      {shared}
-      <ConfirmSheet
-        open={!!removing}
-        onClose={() => setRemoving(null)}
-        onConfirm={async () => {
-          if (removing) await client.req({ m: "workspace_remove", p: { id: removing.id } }).catch((e) => toast((e as Error).message, { tone: "danger" }));
-        }}
-        title={`Remove ${removing?.name ?? "workspace"}?`}
-        message="It leaves NeuralAgent and its agents stop; the folder and its files stay on the computer."
-        confirmLabel="Remove"
-        destructive
-        Icon={Trash2}
-      />
-      <ZoomControl />
-    </AppShell>
+    <PageFrameContext.Provider value={DesktopPageFrame}>
+      <FrameHostContext.Provider value={host}>
+        <ShellSlotsProvider toolbar={toolbar}>
+          {/* Reduced motion reaches every motion component of the pages, not only CSS. */}
+          <MotionConfig reducedMotion="user">
+            <AppShell
+              className="na-desk"
+              style={OLD_SPACING}
+              // macOS draws the window buttons over the top-left corner (desktop.css leaves them room).
+              data-lights={platform.trafficLights || undefined}
+              data-scrolled={scrolled || undefined}
+              sidebarWidth={SIDEBAR_WIDTH}
+              sidebarCollapsed={side.collapsed}
+              onSidebarCollapsedChange={side.setCollapsed}
+              sidebarHeader={<SidebarHead onSearch={() => setPalette(true)} />}
+              sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={{ agents: wants.all.length, autopilot: attentionCount(state?.autopilot) }} onChange={go} onAdd={() => void addWorkspace()} />}
+              sidebarFooter={<SidebarFoot settingsOpen={settingsOpen} onSettings={() => openSettings()} />}
+              header={
+                <>
+                  <span className="na-bar__lights" aria-hidden />
+                  <SidebarToggle />
+                  <div ref={setLead} className="na-bar__lead">
+                    {!ownTitle && fallbackTitle && <ToolbarTitle title={fallbackTitle} />}
+                  </div>
+                  {/* The workspace's tabs and actions land here; on a page it is the window's drag space. */}
+                  <div ref={setToolbar} className="na-bar__slot" data-tauri-drag-region />
+                  <div ref={setActions} className="na-bar__actions" />
+                  <NeedsYouCapsule needs={wants.needs} failed={wants.failed} onOpen={openNext} />
+                </>
+              }
+            >
+              {disconnected && (
+                <div className="na-desk__banner">
+                  <Banner tone="warning" size="sm" title="Connection lost">
+                    {platform.kind === "desktop" ? "NeuralAgent's background service does not answer. Reconnecting…" : "Your computer does not answer. Reconnecting…"}
+                  </Banner>
+                </div>
+              )}
+              <div className="na-desk__page">{body}</div>
+            </AppShell>
+            <Palette
+              open={palette}
+              onOpenChange={setPalette}
+              pages={pages}
+              workspaces={workspaces}
+              markOf={markOf}
+              onGo={go}
+              onSettings={openSettings}
+              onAddWorkspace={() => void addWorkspace()}
+              onNewConnector={
+                autopilotOn
+                  ? () => {
+                      setWorkspace(PAGE.autopilot);
+                      usePilotUi.getState().askConnectors(true);
+                    }
+                  : undefined
+              }
+              sidebarShown={!side.collapsed}
+              onToggleSidebar={side.toggle}
+            />
+            {shared}
+            <ZoomControl />
+          </MotionConfig>
+        </ShellSlotsProvider>
+      </FrameHostContext.Provider>
+    </PageFrameContext.Provider>
   );
 }

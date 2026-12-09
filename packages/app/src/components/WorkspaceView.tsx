@@ -7,6 +7,7 @@ import { activeTab, gridOf, newTab, order, panes, removePane, setContent, setSiz
 import { STATUS, mostUrgent } from "../lib/status";
 import { launchable } from "../lib/profiles";
 import { useCatalogSheet, useChanges, useClient, useDaemon, useUi } from "../lib/store";
+import { InToolbar } from "../lib/shellSlots";
 import { useWorktreeStart } from "../lib/worktree";
 import { AgentGlyph } from "./AgentGlyph";
 import type { PaneActions } from "./Pane";
@@ -157,7 +158,10 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col" style={{ paddingTop: "var(--safe-top)", paddingLeft: "var(--sidebar-space)", paddingBottom: "var(--tabbar-space)" }}>
-      <DesktopBar workspaceId={workspaceId} layout={layout} tab={tab} save={save} addTab={addTab} closeTab={closeTab} editTab={editTab} />
+      {/* The bar (tabs and actions) is the desktop window's toolbar while this workspace is shown. */}
+      <InToolbar>
+        <DesktopBar workspaceId={workspaceId} layout={layout} tab={tab} save={save} addTab={addTab} closeTab={closeTab} editTab={editTab} />
+      </InToolbar>
       <div className="relative min-h-0 flex-1 px-2 pb-2">
         <div className="relative h-full w-full">{tree}</div>
       </div>
@@ -252,7 +256,7 @@ function DesktopBar({ workspaceId, layout, tab, save, addTab, closeTab, editTab 
     });
     const gitTitle = git && `${git.branch}: ${git.changed === 1 ? "1 changed file" : `${git.changed} changed files`}. Show changes`;
     return (
-      <div data-tauri-drag-region className="flex h-12 shrink-0 items-center gap-2 pr-2.5 pl-2">
+      <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center gap-2">
         <FluidTabStrip
           tabs={tabs}
           active={tab.id}

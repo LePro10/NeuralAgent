@@ -1,33 +1,30 @@
-// The user at the foot of the sidebar: photo (Google/GitHub when the relay knows it), name, email,
-// initials as fallback. One click opens Settings, where the account, remote access and sign-out live.
-import { ActivityMark, Avatar, type Activity } from "@neuralagent/ui";
-import { Settings } from "lucide-react";
-import { useDaemon } from "../lib/store";
+// The person at the foot of the desktop sidebar: portrait (Google/GitHub photo when the relay
+// knows it, else a monogram), name and one quiet line. One click opens Settings, where the
+// account, remote access and sign-out live. While a remote sign-in waits for approval, the quiet
+// line says so (orange: it needs you), and nothing else changes.
+import { AgentStatusWord, Avatar, GearIcon } from "fluid-goo";
+import { useDaemon, usePlatform } from "../lib/store";
 
-export function AccountRow({ open, active, activity, onSettings }: { open: boolean; active?: boolean; activity?: Activity; onSettings: () => void }) {
+export function AccountRow({ active, onSettings }: { active?: boolean; onSettings: () => void }) {
+  const platform = usePlatform();
   const account = useDaemon((c) => c.state?.remote.account);
-  const name = account?.name || account?.email || "NeuralAgent";
+  const pending = useDaemon((c) => c.state?.remote.status === "pending") && platform.kind === "desktop";
+  const name = account?.name || account?.email || "This computer";
   const detail = account ? account.email : "Local only";
   return (
-    <button
-      type="button"
-      onClick={onSettings}
-      aria-label={`${name}, settings`}
-      aria-current={active ? "page" : undefined}
-      title={open ? undefined : "Settings"}
-      // 6.5 px: the avatar's centre on the rail's centre line, like the nav icons above it.
-      style={{ paddingLeft: 6.5 }}
-      className={"pressable group flex h-11 w-full items-center gap-2.5 rounded-field px-2 text-left hover:bg-fill-2 " + (active ? "bg-fill-3 shadow-edge" : "")}
-    >
-      <span className="relative shrink-0">
-        <Avatar name={name} src={account?.avatar} size={30} color={account?.avatar ? undefined : "var(--color-accent)"} />
-        <ActivityMark activity={activity} edge="ring-chrome" size={8} corner="-top-0.5 -right-0.5" />
+    <button type="button" className="na-account" onClick={onSettings} aria-label={`${name}${pending ? ", a sign-in waits for approval" : ""}, settings`} aria-current={active ? "page" : undefined} data-active={active || undefined}>
+      <Avatar name={name} src={account?.avatar ?? undefined} size="sm" color={account ? "auto" : "gray"} />
+      <span className="na-account__text">
+        <span className="na-account__name">{name}</span>
+        {pending ? (
+          <AgentStatusWord status="needs" className="na-account__detail">
+            Approve sign-in
+          </AgentStatusWord>
+        ) : (
+          <span className="na-account__detail">{detail}</span>
+        )}
       </span>
-      <span className="min-w-0 flex-1 whitespace-nowrap transition-opacity duration-200" style={{ opacity: open ? 1 : 0, transitionDelay: open ? "60ms" : "0ms" }}>
-        <span className="block truncate text-chip leading-tight text-bright">{name}</span>
-        <span className="block truncate text-tiny leading-tight text-dim">{detail}</span>
-      </span>
-      {open && <Settings size={15} strokeWidth={1.6} className={"shrink-0 transition-colors group-hover:text-ink " + (active ? "text-ink" : "text-faint")} />}
+      <GearIcon className="na-account__gear" size={16} />
     </button>
   );
 }

@@ -1,0 +1,372 @@
+/*
+ * The desktop window (components/desktop): what sits between Fluid Goo's AppShell and our pages.
+ * Colours, radii, type and motion come from the library's tokens (--fg-*). The shell itself
+ * (sidebar glass, toolbar buttons, rows, selection) is the library's; nothing here re-draws it.
+ */
+
+/* ------------------------------------------------------------------ content
+ * A page owns its scrolling (DesktopPageFrame), or fills the window by itself (a workspace,
+ * Neural). So the shell's content column neither pads nor scrolls.
+ * fluid-goo gap: AppShell has no option for a content column without padding and scroll. */
+.na-desk > .fg-shell__frame > .fg-shell__main > .fg-shell__content {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.na-desk__page {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* The toolbar's hairline while the page's content is under it (the shell's own one follows
+   the shell's scroller, which does not scroll here). */
+.na-desk__page::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  height: 1px;
+  background: var(--fg-separator);
+  opacity: 0;
+  transition: opacity var(--fg-duration-fast) var(--fg-ease-out);
+  pointer-events: none;
+}
+
+.na-desk[data-scrolled] .na-desk__page::before {
+  opacity: 1;
+}
+
+.na-desk__banner {
+  flex: none;
+  padding: 0 24px 8px;
+}
+
+/* ------------------------------------------------------------------ toolbar row
+ * [lights] [sidebar toggle] [back · title] [slot: the workspace's bar] [page actions] [needs you] */
+.na-bar__lead {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.na-bar__lead:empty,
+.na-bar__actions:empty {
+  display: none;
+}
+
+.na-bar__slot {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+  min-width: 0;
+  /* A bar that still does not fit scrolls sideways inside its place; it never slides under the
+   * controls beside it. The block padding leaves the buttons' shadows room inside the clip. */
+  margin-block: -10px;
+  padding-block: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.na-bar__slot::-webkit-scrollbar {
+  display: none;
+}
+
+/* In a tight toolbar the tabs give way first: their list scrolls by itself. (The library's
+ * toolbar group is `flex: none`; the workspace's tab strip should carry this itself.) */
+.na-bar__slot .fg-toolbar-group:has(> [role='tablist']) {
+  flex-shrink: 1;
+  min-width: 72px;
+}
+
+.na-bar__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.na-bar__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  color: var(--fg-label);
+  font-family: var(--fg-font-display);
+  font-size: var(--fg-text-headline);
+  font-weight: var(--fg-weight-bold);
+  line-height: var(--fg-leading-headline);
+  letter-spacing: var(--fg-tracking-headline);
+  white-space: nowrap;
+}
+
+.na-bar__title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.na-bar__title-detail {
+  flex: none;
+  color: var(--fg-label-secondary);
+  font-family: var(--fg-font-sans);
+  font-size: var(--fg-text-footnote);
+  font-weight: var(--fg-weight-regular);
+  letter-spacing: var(--fg-tracking-footnote);
+}
+
+/* macOS draws the window buttons over the top-left corner. With the sidebar on screen they
+   sit on its glass (the head leaves them room, below); with it tucked away the toolbar does. */
+.na-bar__lights {
+  display: none;
+  flex: none;
+  width: 56px;
+}
+
+.na-desk[data-lights].is-sidebar-collapsed .na-bar__lights {
+  display: block;
+}
+
+/* The capsule arrives quietly: its own opacity and size, once. */
+.na-needs {
+  flex: none;
+  animation: na-needs-in var(--fg-duration-soft) var(--fg-ease-goo) both;
+}
+
+.na-needs__count {
+  display: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tight toolbar: the sidebar is open beside the page (860 px and up) in a narrow window. */
+@media (min-width: 860px) and (max-width: 999.98px) {
+  .na-desk:not(.is-sidebar-collapsed) .na-needs__words {
+    display: none;
+  }
+
+  .na-desk:not(.is-sidebar-collapsed) .na-needs__count {
+    display: inline;
+  }
+}
+
+@keyframes na-needs-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .na-needs {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ sidebar */
+.na-side__head {
+  display: grid;
+  gap: 10px;
+}
+
+.na-desk[data-lights] .na-side__head {
+  padding-top: 22px;
+}
+
+.na-side__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px 0;
+  color: var(--fg-label);
+  font-family: var(--fg-font-display);
+  font-size: var(--fg-text-headline);
+  font-weight: var(--fg-weight-bold);
+  letter-spacing: var(--fg-tracking-headline);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.na-side__mark {
+  flex: none;
+  color: var(--fg-label);
+}
+
+/* The search field only opens the palette: it reads as a field, and behaves as a button. */
+.na-side__search {
+  cursor: pointer;
+}
+
+/* A workspace's name fills its row, so the tooltip with its path shows over the whole row. */
+.na-side__ws::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* "Add workspace" sits under the rows, its symbol and text on the rows' columns. */
+.na-side__add {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+  padding-inline: 9px 8px;
+  color: var(--fg-label-secondary);
+  font-weight: var(--fg-weight-regular);
+}
+
+.na-side__rename {
+  display: block;
+  cursor: text;
+}
+
+.na-side__foot {
+  display: grid;
+  gap: 2px;
+}
+
+.na-account {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--fg-radius-md);
+  background: none;
+  color: var(--fg-label);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.na-account[data-active] {
+  background: var(--fg-row-selection);
+}
+
+@media (hover: hover) {
+  .na-account:hover:not([data-active]) {
+    background: var(--fg-fill-quaternary);
+  }
+}
+
+.na-account:focus-visible,
+.na-version:focus-visible {
+  outline: none;
+  box-shadow: var(--fg-focus-ring);
+}
+
+.na-account__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.na-account__name,
+.na-account__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-account__name {
+  font-size: var(--fg-text-footnote);
+  font-weight: var(--fg-weight-semibold);
+  line-height: var(--fg-leading-footnote);
+  letter-spacing: var(--fg-tracking-footnote);
+}
+
+.na-account__detail {
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-caption1);
+  line-height: var(--fg-leading-caption1);
+  letter-spacing: var(--fg-tracking-caption1);
+}
+
+.na-account__gear {
+  flex: none;
+  color: var(--fg-label-secondary);
+}
+
+/* The running version: one quiet line (UpdateBadge). */
+.na-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--fg-radius-xs);
+  background: none;
+  color: var(--fg-label-secondary);
+  font: inherit;
+  font-size: var(--fg-text-caption1);
+  line-height: var(--fg-leading-caption1);
+  letter-spacing: var(--fg-tracking-caption1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.na-version[data-failed] {
+  color: var(--fg-system-orange-text);
+}
+
+.na-version[data-phone] {
+  min-height: 44px;
+  padding-inline: 16px;
+  font-size: var(--fg-text-footnote);
+}
+
+@media (hover: hover) {
+  .na-version:hover {
+    color: var(--fg-label);
+  }
+}
+
+/* ------------------------------------------------------------------ a framed page */
+.na-page {
+  container-type: inline-size;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* The content starts on the toolbar's leading edge (the shell's 24 px), at every window width. */
+.na-page__body {
+  --fg-page-gutter: 24px;
+
+  padding-top: 8px;
+}
+
+.na-page__heading {
+  margin: 4px 0 20px;
+  color: var(--fg-label);
+  font-family: var(--fg-font-display);
+  font-size: var(--fg-text-title1);
+  font-weight: var(--fg-weight-bold);
+  line-height: var(--fg-leading-title1);
+  letter-spacing: var(--fg-tracking-title1);
+}
+
+.na-page__header {
+  margin-bottom: 20px;
+}
+
+/* ------------------------------------------------------------------ welcome */
+.na-welcome {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 24px 24px 12vh;
+}

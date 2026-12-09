@@ -1,0 +1,41 @@
+// The window's own keyboard shortcuts (the workspace has more: WorkspaceView handles its keys in
+// the capture phase and stops them, so pane digits win while a workspace is open).
+//
+//   ⌘K        command palette          ⌘,   Settings
+//   ⌘1 … ⌘9   the Nth row of the sidebar   ⌘B   hide / show the sidebar
+//
+// On Windows and Linux the key is Ctrl. A focused terminal keeps plain Ctrl keys for the shell
+// (Ctrl+B is tmux's prefix, Ctrl+K kills a line): there the shortcuts need Ctrl+Shift, the same
+// rule as the workspace's keys (`isAppShortcut`).
+import { useEffect, useRef } from "react";
+import { isAppShortcut } from "../TerminalView";
+
+export interface WindowKeys {
+  palette: () => void;
+  settings: () => void;
+  sidebar: () => void;
+  /** N = 0 … 8. */
+  row: (n: number) => void;
+}
+
+export function useWindowKeys(keys: WindowKeys) {
+  const ref = useRef(keys);
+  ref.current = keys;
+  useEffect(() => {
+    const mac = navigator.userAgent.includes("Mac");
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const inTerminal = e.target instanceof Element && !!e.target.closest(".xterm");
+      const plain = !inTerminal && (mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey && !e.shiftKey;
+      if (!plain && !isAppShortcut(e)) return;
+      const digit = /^Digit([1-9])$/.exec(e.code);
+      const run = digit ? () => ref.current.row(Number(digit[1]) - 1) : e.code === "KeyK" ? ref.current.palette : e.code === "Comma" ? ref.current.settings : e.code === "KeyB" ? ref.current.sidebar : null;
+      if (!run) return;
+      e.preventDefault();
+      run();
+    };
+    // Bubble phase: whatever a page or pane handled first (and stopped) never arrives here.
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}

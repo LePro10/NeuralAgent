@@ -142,7 +142,8 @@ html[data-design="fluid"] [data-mode="phone"] {
 /* Our surface classes, drawn the Fluid Goo way. */
 html[data-design="fluid"] {
   & body { background: transparent; color: var(--fg-label); }
-  & :focus-visible { outline: var(--fg-focus-ring-width, 3px) solid var(--fg-focus-ring-color, var(--fg-accent)); outline-offset: var(--fg-focus-ring-offset, 2px); }
+  /* Our own leftover elements only: the library's parts draw their own ring. */
+  & :focus-visible:not([class*="fg-"]) { outline: var(--fg-focus-ring-width, 3px) solid var(--fg-focus-ring-color, var(--fg-accent)); outline-offset: var(--fg-focus-ring-offset, 2px); }
 
   & .surface, & .card { background: var(--fg-surface); box-shadow: none; }
   & .raised { background: var(--fg-surface-raised); box-shadow: var(--fg-shadow-sm); }

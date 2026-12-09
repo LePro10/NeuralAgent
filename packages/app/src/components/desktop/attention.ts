@@ -1,0 +1,91 @@
+// Who wants you, and what a navigation row says about it (D96). Pure, so it is unit-tested;
+// the sidebar and the toolbar's "needs you" capsule only render it.
+//
+// One rule decides "wants you" everywhere: `sectionOf` in lib/inbox.ts (waiting for an answer,
+// or failed). The Agents row counts those agents; the capsule counts the ones you cannot see.
+import type { AgentStatus, DaemonClient, Session, Workspace, WorkspaceLayout } from "@neuralagent/protocol";
+import { buildInbox } from "../../lib/inbox.ts";
+import { activeTab, panes } from "../../lib/layout.ts";
+
+type State = NonNullable<DaemonClient["state"]>;
+
+/** The one mark a workspace row carries: its most urgent state, in the library's vocabulary. */
+export type RowMark = "needs" | "failed" | "working" | "done";
+
+/**
+ * Needs you > failed > working > done. `open`: the workspace is on screen, so a finished agent
+ * has been looked at and says nothing ("done" only while not looked at).
+ */
+export function rowMark(sessions: Session[], open: boolean): RowMark | undefined {
+  const has = (...list: AgentStatus[]) => sessions.some((s) => list.includes(s.status) && (s.alive || s.status === "error"));
+  if (has("waiting")) return "needs";
+  if (has("error")) return "failed";
+  if (has("working", "starting")) return "working";
+  if (!open && sessions.some((s) => s.status === "done")) return "done";
+  return undefined;
+}
+
+/** Pinned first, then the order the person gave them. */
+export const sortWorkspaces = (list: Workspace[] | undefined): Workspace[] => [...(list ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order);
+
+/** Sessions whose pane is on screen: the front tab of the shown workspace (a zoomed pane hides its neighbours). */
+export function visibleSessions(layout: WorkspaceLayout | undefined): Set<string> {
+  const tab = layout && activeTab(layout);
+  if (!tab) return new Set();
+  const shown = panes(tab.root).filter((p) => !tab.zoomed || p.id === tab.zoomed);
+  return new Set(shown.flatMap((p) => (p.content.kind === "terminal" ? [p.content.session] : [])));
+}
+
+/** A failure counts once: the same failure (same agent, same moment) is not raised again after it was seen. */
+export const failureKey = (s: Session) => `${s.id}:${s.status_since}`;
+
+export interface Attention {
+  /** Agents that want you (waiting or failed), most urgent first: who waits longest, then failures. */
+  all: Session[];
+  /** The ones you cannot see right now; the capsule shows while this is not empty. */
+  away: Session[];
+  needs: number;
+  failed: number;
+}
+
+/**
+ * `shown`: the workspace on screen (undefined on a page). `inFront`: the Agents page is open, which
+ * lists every agent that wants you, so nothing is "away". `seenFailures`: failures already looked at.
+ */
+export function attention(state: State | null | undefined, shown: string | undefined, opts: { inFront?: boolean; seenFailures?: ReadonlySet<string> } = {}): Attention {
+  const wants = buildInbox(state?.sessions, state?.profiles).needs.map((i) => i.s);
+  const all = [...wants.filter((s) => s.status !== "error"), ...wants.filter((s) => s.status === "error")];
+  const visible = shown ? visibleSessions(state?.layouts[shown]) : new Set<string>();
+  const away = opts.inFront ? [] : all.filter((s) => !visible.has(s.id) && !(s.status === "error" && opts.seenFailures?.has(failureKey(s))));
+  return { all, away, needs: away.filter((s) => s.status !== "error").length, failed: away.filter((s) => s.status === "error").length };
+}
+
+/** The next agent a click on the capsule opens: the most urgent one not visited in this walk; the walk restarts when all were. */
+export function nextAway(away: Session[], visited: ReadonlySet<string>): Session | undefined {
+  return away.find((s) => !visited.has(s.id)) ?? away[0];
+}
+
+/** "2 need you", "1 failed", "1 needs you · 2 failed". */
+export function attentionLabel(needs: number, failed: number): string {
+  const n = needs > 0 ? `${needs} ${needs === 1 ? "needs" : "need"} you` : "";
+  const f = failed > 0 ? `${failed} failed` : "";
+  return [n, f].filter(Boolean).join(" · ");
+}
+
+/**
+ * A workspace moved one step up or down among its neighbours of the same kind (pinned or not):
+ * the `workspace_update` patches that make the order so. Empty when it is already at the end.
+ */
+export function moveWorkspace(sorted: Workspace[], id: string, by: -1 | 1): { id: string; order: number }[] {
+  const at = sorted.findIndex((w) => w.id === id);
+  const other = sorted[at + by];
+  if (at < 0 || !other || other.pinned !== sorted[at]!.pinned) return [];
+  const next = [...sorted];
+  [next[at], next[at + by]] = [next[at + by]!, next[at]!];
+  return next.flatMap((w, order) => (w.order === order ? [] : [{ id: w.id, order }]));
+}
+
+export const canMove = (sorted: Workspace[], id: string, by: -1 | 1): boolean => {
+  const at = sorted.findIndex((w) => w.id === id);
+  return at >= 0 && !!sorted[at + by] && sorted[at + by]!.pinned === sorted[at]!.pinned;
+};
