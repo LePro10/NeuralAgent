@@ -1205,3 +1205,10 @@ context read in every component, and the root provider would remount the tree an
 re-skin of our tokens (cheaper, but not Fluid Goo's components or motion); replacing the neural
 design (the owner wants both). The package is young (0.11.0 the day it was added) and pinned
 exactly; `pnpm-workspace.yaml` carries a `minimumReleaseAgeExclude` entry for it.
+
+## D95 — API keys can read the statistics: scope `stats:read` (2026-11-16)
+A scheduled agent (the "marketing radar": visits, referrers, downloads, active installs) needs the
+numbers of `GET /api/admin/stats` without the owner's sign-in. A third key scope, `stats:read`, opens
+that one route; it returns counters and install summaries with no account in them. Users, devices,
+requests and the audit log stay closed to keys. Alternatives: a public stats page (shows a small
+project's numbers to everyone), an outside analytics service (a second place that sees visitors).

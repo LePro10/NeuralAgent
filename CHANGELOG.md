@@ -11,6 +11,9 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ## [Unreleased]
 
+### Improved
+- Admin API keys can now read the usage statistics (new permission "Read statistics"), so a scheduled agent can report on visits, downloads and installs.
+
 ## [0.6.0] - 2026-11-13
 
 ### New

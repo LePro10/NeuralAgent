@@ -135,7 +135,7 @@ struct StatsQuery {
     days: Option<u32>,
 }
 
-async fn stats(State(r): State<Arc<Relay>>, _: Admin, Query(q): Query<StatsQuery>) -> ApiResult<Json<Value>> {
+async fn stats(State(r): State<Arc<Relay>>, _: Scoped<2>, Query(q): Query<StatsQuery>) -> ApiResult<Json<Value>> {
     let days = q.days.unwrap_or(30).clamp(1, 365);
     let mut s = r.db.stats(days)?;
     s["online"] = r.hub.connections().into();

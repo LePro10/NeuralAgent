@@ -1,11 +1,34 @@
 # NeuralAgent
 
-A desktop app for running many AI coding agents side by side — Claude Code, Codex, Gemini and
-more in a grid of persistent terminals — with a dashboard, local voice control, an orchestrator
-called **Neural**, and a phone remote.
+**One calm place for all your AI coding agents.** Run Claude Code, Codex, Gemini CLI, OpenCode and
+nine more side by side on your own computer, talk to them, and answer their questions from your
+phone. Free and open source, for macOS, Windows, Linux and Android.
 
-Open source under the [GNU AGPL-3.0](LICENSE). © Leandro Probst. Contributions are welcome:
-see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+**[Download](https://agent.neuralhub.dev/download/)** · **[Try the live demo](https://agent.neuralhub.dev/)** ·
+[Changelog](https://agent.neuralhub.dev/changelog)
+
+[![The NeuralAgent desktop app: four coding agents working side by side in a grid of terminal panes](apps/web/public/demo/desk-grid.webp)](https://agent.neuralhub.dev/)
+
+## What it does
+- **Side by side.** Every agent gets its own persistent terminal pane. Layouts are saved per
+  workspace. One background service owns the agents, so they keep working when the app closes or updates.
+- **It waits for you.** When an agent needs a decision, its pane says so, and risky steps
+  (deleting files, force pushing, publishing) ask Allow or Deny first.
+- **Your phone is the remote.** The same app on Android or in the browser reaches your computer
+  through an end-to-end encrypted relay. A push says who is waiting.
+- **Say "Hey Neural".** An orchestrator starts agents, answers their prompts and reports back.
+  Wake word, speech to text and the voice all run on your computer.
+- **Autopilot.** It reads your Discord, GitHub and mail through connectors, sorts what comes in
+  and drafts the answers. You decide what it may do.
+- **Files, changes, history.** Git status and the diff of what an agent changed, a readable chat
+  for Claude Code, searchable past conversations.
+
+The agents are the real CLIs with your own accounts; NeuralAgent never sees your prompts or code.
+What the app counts and what it never collects: [`docs/notes/insights.md`](docs/notes/insights.md).
+
+## Take part
+Bug or idea: open an [issue](https://github.com/LePro10/NeuralAgent/issues). Code:
+[`CONTRIBUTING.md`](CONTRIBUTING.md). Licensed under the [GNU AGPL-3.0](LICENSE), © Leandro Probst.
 
 ## Where to start
 - [`AGENTS.md`](AGENTS.md): entry point for contributors and agents (repo map, rules, release checklist).

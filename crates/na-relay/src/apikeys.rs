@@ -1,8 +1,9 @@
 //! Scoped admin API keys and answers to problem reports (docs/notes/autopilot.md, D91).
 //!
 //! A key (`nak_…`) is shown once when created and stored hashed. It carries scopes:
-//! `reports:read` (list and read reports) and `reports:reply` (answer, change status). It never
-//! reaches users, devices or deletion. The report routes of the admin API accept either an admin
+//! `reports:read` (list and read reports), `reports:reply` (answer, change status) and `stats:read`
+//! (the anonymous usage and website counters of `GET /api/admin/stats`, D95). It never reaches
+//! users, devices or deletion. The report routes of the admin API accept either an admin
 //! session or a key with the needed scope. Reporters read answers through `GET /api/me/reports`.
 
 use std::sync::Arc;
@@ -30,7 +31,7 @@ CREATE TABLE IF NOT EXISTS report_answers(
 CREATE INDEX IF NOT EXISTS report_answers_report ON report_answers(report_id);
 ";
 
-pub const SCOPES: [&str; 2] = ["reports:read", "reports:reply"];
+pub const SCOPES: [&str; 3] = ["reports:read", "reports:reply", "stats:read"];
 const KEY_PREFIX: &str = "nak_";
 const MAX_KEYS: usize = 50;
 
@@ -150,7 +151,7 @@ pub struct Reporter {
     pub by_key: bool,
 }
 
-/// `SCOPE` 0 = reports:read, 1 = reports:reply.
+/// `SCOPE` 0 = reports:read, 1 = reports:reply, 2 = stats:read.
 pub struct Scoped<const SCOPE: u8>(pub Reporter);
 
 impl<const SCOPE: u8> FromRequestParts<Arc<Relay>> for Scoped<SCOPE> {

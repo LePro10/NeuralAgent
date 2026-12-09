@@ -199,7 +199,7 @@ timeout. The extension remembers the port; the pairing code shown in the app car
 (`NA-<port>-<code>`).
 
 ## Reports answered from the app (our example, D91)
-Relay: scoped **API keys** (admin area → API keys: name, scopes `reports:read`, `reports:reply`,
+Relay: scoped **API keys** (admin area → API keys: name, scopes `reports:read`, `reports:reply`, `stats:read` (D95),
 shown once, stored hashed, revocable, last use shown); `POST /api/admin/reports/{id}/reply`
 stores an answer and pushes it to the reporter's devices (signed-in reports only; anonymous ones
 cannot be answered and the API says so); `GET /api/me/reports` lists one's own reports with

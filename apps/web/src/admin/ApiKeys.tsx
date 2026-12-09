@@ -8,6 +8,7 @@ import { usePolled } from "./hooks";
 const SCOPES: { value: KeyScope; label: string; hint: string }[] = [
   { value: "reports:read", label: "Read reports", hint: "List and open problem reports." },
   { value: "reports:reply", label: "Answer reports", hint: "Send answers and change the status." },
+  { value: "stats:read", label: "Read statistics", hint: "Anonymous counters: visits, downloads, installs. No accounts." },
 ];
 
 /** Scoped keys for tools that talk to the admin API (for example the NeuralAgent admin connector). */

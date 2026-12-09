@@ -99,7 +99,7 @@ export interface ReportDetail {
   answers: ReportAnswer[];
 }
 
-export type KeyScope = "reports:read" | "reports:reply";
+export type KeyScope = "reports:read" | "reports:reply" | "stats:read";
 
 export interface ApiKey {
   id: string;

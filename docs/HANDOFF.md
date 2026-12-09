@@ -5,6 +5,27 @@ Current state for a fresh session. Start with [../AGENTS.md](../AGENTS.md) (rule
 plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoffs:
 [archive/HANDOFF-2026-10-30.md](archive/HANDOFF-2026-10-30.md) and git history of this file.
 
+## Marketing analysis (2026-11-16)
+Report (German, git-ignored): `research-local/marketing-analyse.md`; plan in five phases:
+`research-local/marketing-plan.md` (owner's order: free reach first, then learn from the new users; no user mails, no paid
+notarization). Post drafts for the owner: `research-local/posts/launch-drafts.md`. Findings: never launched (no
+public post), GitHub repo description says "(private)", remote is invite-only, macOS not notarized,
+name collision with getneuralagent.com. Owner's goal: many daily users and a community, not
+revenue; the remote stays invite-only, no paywall test.
+**Relay + website deployed 2026-11-16:** build `0.6.0+mwj79p5z`, rollback image
+`neuralagent-relay:prev` = `0.6.0+mwfhjxqm`; health, `/changelog/`, `/app/`, `/admin/` checked, a
+reports-only key gets 403 on `/api/admin/stats`. GitHub repo description, homepage and topics set.
+**Done, uncommitted:** key scope `stats:read` for `GET /api/admin/stats` (D95:
+`apikeys.rs`, `admin.rs`, test in `tests.rs`, admin `ApiKeys.tsx`); new `README.md` top (pitch,
+download, picture, features). `cargo test -p na-relay`, web typecheck, `check:docs` pass.
+Also uncommitted and **not deployed yet**: `apps/web/index.html` meta descriptions no longer mention
+teams. Funnel numbers read on 2026-11-16 (report, section 8): one Reddit post brought about 80
+outside visitors, about 15 % clicked download, about 4 outside installs, none active after a week.
+**Next:** owner rotates the two keys pasted in chat and stores a new one in the keychain (service
+`neuralagent-admin-api`); find out why installs stop (first-run test on Windows, Linux build:
+7 downloads, 0 installs); add the Discord invite
+(owner sends the link) to site and README, pick the launch angle. The name stays (owner, 2026-11-16).
+
 ## Released 0.5.2 (2026-11-02)
 Tag `v0.5.2` = `mobile-overhaul` `7e4921f` (`main` not moved, as before). CI release run
 41494519192 green; `/api/releases/latest` serves 0.5.2. Relay + website deployed: build

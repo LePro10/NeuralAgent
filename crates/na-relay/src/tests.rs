@@ -396,6 +396,16 @@ async fn api_keys_and_report_answers() {
     assert_eq!(send(M::DELETE, &format!("/api/admin/reports/{sid}"), None, &rw).await.0, 401, "no deleting with a key");
     assert_eq!(send(M::GET, "/api/admin/users", None, &rw).await.0, 401);
 
+    // stats:read opens the counters and nothing else (D95).
+    assert_eq!(send(M::GET, "/api/admin/stats", None, &rw).await.0, 403, "a report key reads no stats");
+    let (_, k3) = send(M::POST, "/api/admin/keys", Some(json!({ "name": "radar", "scopes": ["stats:read"] })), &boss.access).await;
+    let radar = k3["key"].as_str().unwrap().to_string();
+    let (st, s) = send(M::GET, "/api/admin/stats?days=7", None, &radar).await;
+    assert!(st == 200 && s.get("totals").is_some() && s.get("installs").is_some());
+    assert_eq!(send(M::GET, "/api/admin/reports", None, &radar).await.0, 403);
+    assert_eq!(send(M::GET, "/api/admin/users", None, &radar).await.0, 401);
+    assert_eq!(send(M::DELETE, &format!("/api/admin/keys/{}", k3["id"].as_str().unwrap()), None, &boss.access).await.0, 200);
+
     // Reply: anonymous refused with a clear message, signed-in stored and visible to the owner only.
     let (st, e) = send(M::POST, &format!("/api/admin/reports/{aid}/reply"), Some(json!({ "text": "hi" })), &rw).await;
     assert_eq!(st, 400);
