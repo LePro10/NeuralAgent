@@ -19,10 +19,10 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **A short tour** shows the basics at the first start, and after an update that brings new things you see what is new (not after bug-fix releases). You can take the tour again in Settings → About.
 - **Agents is the start page**: who needs you (answer right in the row), who works, what finished, with a project filter. Usage shows your limits per engine with the reset time and your activity for today, 7 and 30 days.
 - Files, changes, the folder picker, the browser pane and the sign-in of the web remote are rebuilt in the same design. Notices appear in one place (top right on the computer) and no longer cover the message field.
-- **Settings are regrouped** by what you look for (General, Agents, Neural and voice, This computer, About), open over your work with Cmd+, and can be searched. New: choose when the AI light shows (only when an agent needs you, always, never) and whether Claude agents open as chat or terminal.
+- **Settings are regrouped** by what you look for (General, Agents, Voice, This computer, About), open over your work with Cmd+, and can be searched. New: choose when the AI light shows (only when an agent needs you, always, never) and whether Claude agents open as chat or terminal.
 
 ### Removed
-- Neural, Autopilot and History are no longer part of the app. Agents is the start page. Routines and connectors of the autopilot no longer run.
+- Neural, Autopilot and History are no longer part of the app. Agents is the start page. Routines and connectors of the autopilot no longer run. The settings for Neural and for calls are gone with them; dictation stays under Voice.
 
 ### Fixed
 - **"Working" is now true.** An agent you stopped with Esc no longer stays "working" for days (which also kept the computer awake and inflated the count in Discord), and an agent that picks up work by itself, for example when a background task reports back, shows as working again. A permission question you closed with Esc no longer stays "needs you".
