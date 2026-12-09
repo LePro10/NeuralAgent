@@ -6,12 +6,17 @@ type Tone = "neutral" | "accent" | "success" | "warning" | "danger" | "live" | "
 export const STATUS: Record<AgentStatus, { label: string; tone: Tone; pulse?: boolean }> = {
   starting: { label: "Starting", tone: "neutral", pulse: true },
   working: { label: "Working", tone: "live", pulse: true },
-  waiting: { label: "Needs input", tone: "warning", pulse: true },
+  waiting: { label: "Needs you", tone: "warning", pulse: true },
   done: { label: "Done", tone: "success" },
-  error: { label: "Error", tone: "danger" },
-  idle: { label: "Idle", tone: "neutral" },
-  exited: { label: "Exited", tone: "neutral" },
+  error: { label: "Failed", tone: "danger" },
+  idle: { label: "Ready", tone: "neutral" },
+  exited: { label: "Ended", tone: "neutral" },
 };
+
+/** Our status as Fluid Goo's session state (the one vocabulary every status mark uses, D96). */
+export type ShownState = "starting" | "working" | "waiting" | "ready" | "ended" | "error";
+const SHOWN: Record<AgentStatus, ShownState> = { starting: "starting", working: "working", waiting: "waiting", done: "ready", error: "error", idle: "ready", exited: "ended" };
+export const sessionStateOf = (status: AgentStatus, alive = true): ShownState => (alive || status === "error" ? SHOWN[status] : "ended");
 
 /** The most urgent status wins (for tab and workspace badges). */
 const RANK: AgentStatus[] = ["waiting", "error", "done", "working", "starting", "idle", "exited"];
