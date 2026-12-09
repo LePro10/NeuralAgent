@@ -4,7 +4,7 @@ import { Button, EmptyState, NavigationBarButton, PlusIcon, SettingRow, Settings
 import { useMemo, useState } from "react";
 import { attentionCount } from "../../lib/autopilot";
 import { buildInbox, type Inbox } from "../../lib/inbox";
-import { PAGES } from "../../lib/nav";
+import { ALL_PAGES } from "../../lib/nav";
 import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
 import { useCatalogSheet, useDaemon } from "../../lib/store";
 import { useAutopilotSupported } from "../autopilot/hooks";
@@ -28,7 +28,7 @@ export function inboxLine(i: Inbox): string | undefined {
   return [plural(i.counts.all, "agent"), i.counts.needs ? `${i.counts.needs} need${i.counts.needs === 1 ? "s" : ""} you` : i.counts.working ? `${i.counts.working} working` : ""].filter(Boolean).join(" · ");
 }
 
-const AUTOPILOT = PAGES.find((p) => p.optional === "autopilot")!;
+const AUTOPILOT = ALL_PAGES.find((p) => p.optional === "autopilot")!;
 
 export function AgentsInbox() {
   const inbox = useInbox();

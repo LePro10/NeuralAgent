@@ -14,6 +14,7 @@
 // PaneStack.tsx: `shell.adoptScroller(top, live[0])`), so a pushed pane cannot be the docked
 // conversation yet, and the tab bar cannot hide while a pane is pushed. The agent screen is
 // written as "a bar, then content" and can become a pane the day the library allows it.
+import { isArchived } from "../../lib/archive";
 import { PageFrameContext, Surface, openLayerCount, useAiLight } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, MobileShell, PaneStack, TabBar, TabBarAccessoryButton, TabBarAccessoryContent, useMobileShell, type PaneStackEntry, type TabBarItem, type TabBarLinkProps } from "fluid-goo";
 import { MotionConfig } from "motion/react";
@@ -145,6 +146,11 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   const [body, setBody] = useState<AgentBody>("flow");
 
   const top = stack.at(-1);
+  // A shelved page (lib/archive.ts) that a link or the last visit still names: Agents stands in.
+  const shelved = (tab === "neural" && isArchived("neural")) || stack.some((r) => (r.k === "history" && isArchived("history")) || ((r.k === "autopilot" || r.k === "connectors" || r.k === "connector") && isArchived("autopilot")));
+  useEffect(() => {
+    if (shelved) phoneRouter().go({ tab: "agents", stack: [] });
+  }, [shelved]);
   const sid = top?.k === "agent" ? top.sid : null;
   const session = useDaemon((c) => (sid ? c.state?.sessions[sid] : undefined));
   // Another agent waits for you while this one is open: Back says so.

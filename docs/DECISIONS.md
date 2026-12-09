@@ -1243,3 +1243,15 @@ idle); Enter typed in the terminal counts as a prompt for agents without hooks.
 (daemon-side, so the desktop, the phone and Discord agree). A client sends it when the agent has
 been in view (its pane visible in the focused window, or its screen open on the phone). Before,
 "done" marks stayed for weeks on every workspace and said nothing.
+
+## D98 — Neural, Autopilot and History are shelved (2026-12-09)
+The owner's call during the redesign: these three are not needed any more and are not redesigned.
+They are not deleted: `packages/app/src/lib/archive.ts` (`ARCHIVED`) takes them out of the page
+table (`lib/nav.tsx`), so the sidebar, the palette, the phone's tabs and the rows that led to them
+no longer show them; a remembered or linked route falls back to Agents, which is the home page now.
+The daemon has the same switch (`ARCHIVED` in `crates/na-protocol`): it does not start Neural's
+watcher or the autopilot (no routines, no connectors) and does not advertise the features, so
+nothing runs unseen. Saved data (`autopilot.json`, `neural.json`) stays on disk. Not touched: the
+Settings sections Neural, Voice and Calls, dictation, the "Hey Neural" call (they still work as
+before). To bring a feature back, flip its entry in both places.
+

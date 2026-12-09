@@ -28,9 +28,19 @@ pub const PROTOCOL_VERSION: u32 = 1;
 pub const DAEMON_FEATURES: &[&str] =
     &["call_warm", "files", "neural", "host_system", "cv_stop_task", "neural_cleanup", "autopilot", "reports_mine", "connector_recover"];
 
-/// [`DAEMON_FEATURES`] as sent in `HelloOk`.
+/// Shelved features (D98): Neural's watcher and the autopilot do not run and are not advertised;
+/// their code and their saved data stay. The app has the same switch (`packages/app/src/lib/archive.ts`).
+/// To bring one back, take its name out here and there.
+pub const ARCHIVED: &[&str] = &["neural", "autopilot"];
+
+/// Is this feature shelved?
+pub fn archived(feature: &str) -> bool {
+    ARCHIVED.contains(&feature)
+}
+
+/// [`DAEMON_FEATURES`] as sent in `HelloOk`, without the shelved ones.
 pub fn daemon_features() -> Vec<String> {
-    DAEMON_FEATURES.iter().map(|f| f.to_string()).collect()
+    DAEMON_FEATURES.iter().filter(|f| !archived(f)).map(|f| f.to_string()).collect()
 }
 
 pub type Id = String;

@@ -18,6 +18,9 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **The phone app is rebuilt**: tabs for Agents, Neural, Projects and Settings, swipe back, the agent's status as an island under the title, and you can answer a permission question right in the list. The screen's edge lights up orange only when the agent needs you.
 - **Settings are regrouped** by what you look for (General, Agents, Neural and voice, This computer, About), open over your work with Cmd+, and can be searched. New: choose when the AI light shows (only when an agent needs you, always, never) and whether Claude agents open as chat or terminal.
 
+### Removed
+- Neural, Autopilot and History are no longer part of the app. Agents is the start page. Routines and connectors of the autopilot no longer run.
+
 ### Fixed
 - **"Working" is now true.** An agent you stopped with Esc no longer stays "working" for days (which also kept the computer awake and inflated the count in Discord), and an agent that picks up work by itself, for example when a background task reports back, shows as working again. A permission question you closed with Esc no longer stays "needs you".
 - Codex agents show as working in every turn, not only the first, also when you type the prompt in the terminal.

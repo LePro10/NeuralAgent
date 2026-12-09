@@ -70,6 +70,11 @@ stylesheet static). **1 in progress.**
     yet and nothing may listen to `na:tour` yet: check, mount once among the shared overlays,
     verify first run (desktop, phone), update with features, bug-fix update, replay from
     Settings. Then remove Settings' `stepAside`/`resumeSettings`.
+- **Shelved (D98, the owner on 2026-12-09): Neural, Autopilot, History.** Hidden by
+  `lib/archive.ts` and the daemon's `ARCHIVED`; do not redesign them and spend no more time on
+  them. Their old pages (`NeuralPage.tsx`, `components/autopilot/**`, `HistoryPage.tsx`) keep
+  old `@neuralagent/ui` parts alive: the stage-5 deletion must leave what they import or move it
+  with them. Settings still has the sections Neural, Voice, Calls (untouched).
 - Status fix (D97, `a9aaa1a`, `d2e5023`): the daemon checks a Claude session's status against its
   screen (`status_watch.rs`), `session_seen` turns done to idle. **Not wired in the UI yet**: the
   pane (desktop) and the agent screen (phone) must send `session_seen` (stage 2). The dev daemon
@@ -91,7 +96,7 @@ stylesheet static). **1 in progress.**
   `Banner` inline puts the icon at the top next to a tall action; the island's glass goes flat
   under the shell's keyboard clip-path; the follow engine stops when the scroller's child is
   `display: contents`.
-- Next: Agents and Neural pages (stage 3), stage 4 the remaining pages and overlays, stage 5 deletion of the neural
+- Next: the Agents page and Usage (stage 3), stage 4 the remaining pages and overlays, stage 5 deletion of the neural
   halves and the final pass (real Tauri window with a `/tmp` home, 360 px, one live Claude CLI).
 Test processes of this round (stop only these): app env `/tmp/na-redesign-ui` on :1461
 (`CLAUDE_CONFIG_DIR=/tmp/na-redesign-claude`), the agents' envs above, the Fluid Goo

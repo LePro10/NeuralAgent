@@ -113,8 +113,13 @@ fn serve() -> Result<()> {
         remote::start(&core);
         telemetry::start(&core);
         core.orch_status();
-        tokio::spawn(neural::watch(core.clone()));
-        autopilot::start(&core);
+        // Shelved (D98): nothing watches the agents for Neural, no pilot runs its routines.
+        if !na_protocol::archived("neural") {
+            tokio::spawn(neural::watch(core.clone()));
+        }
+        if !na_protocol::archived("autopilot") {
+            autopilot::start(&core);
+        }
         {
             let core = core.clone();
             std::thread::spawn(move || core.refresh_catalog());

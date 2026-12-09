@@ -24,7 +24,7 @@ import { useAutopilotSupported, usePilotUi } from "../autopilot/hooks";
 import { attentionCount } from "../../lib/autopilot";
 import { WorkspaceView } from "../WorkspaceView";
 import { ZoomControl } from "../ZoomControl";
-import { LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
+import { HOME, LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
 import { openAgentOnDesktop } from "../../lib/openAgent";
 import { ShellSlotsProvider } from "../../lib/shellSlots";
 import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
@@ -83,11 +83,11 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
     setWorkspace(place.current);
   }, [asksSettings, moved, setWorkspace]);
   const current = useShownWorkspace();
-  // Nothing was ever picked (or the old phone tabs were): Neural is home, unless there is no
+  // Nothing was ever picked (or an old or shelved page was): Agents is home, unless there is no
   // workspace yet. Then the one next step is to add one.
   const unpicked = workspace === null || LEGACY_HOME.includes(workspace);
   const welcome = !!state && workspaces.length === 0 && (unpicked || !isPage(workspace));
-  const page = welcome ? "welcome" : unpicked || asksSettings || workspace === PAGE.add ? PAGE.neural : isPage(workspace) ? (workspace as string) : (current?.id ?? "welcome");
+  const page = welcome ? "welcome" : unpicked || asksSettings || workspace === PAGE.add ? HOME : isPage(workspace) ? (workspace as string) : (current?.id ?? "welcome");
   const settingsOpen = useSettingsRoute((r) => r.open);
   const selected = page === "welcome" ? "" : page;
 

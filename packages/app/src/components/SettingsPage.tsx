@@ -11,6 +11,7 @@
 //
 // A section can show a detail above itself (a profile, an MCP server, a workspace) through
 // `useSettingsNav`. Search finds sections and the rows inside them (`settings/searchIndex.ts`).
+import { isArchived } from "../lib/archive";
 import { Page, PageFrameContext, type PageProps } from "@neuralagent/ui";
 import {
   Badge,
@@ -103,7 +104,7 @@ export function PhoneSettingsRoot() {
           );
         })}
         <SettingsGroup title="Activity">
-          <SettingRow icon={<ClockArrowCirclepathIcon />} iconColor="gray" label="History" keywords={["past", "conversations", "transcripts", "resume"]} onClick={() => phoneRouter().push({ k: "history" })} />
+          {!isArchived("history") && <SettingRow icon={<ClockArrowCirclepathIcon />} iconColor="gray" label="History" keywords={["past", "conversations", "transcripts", "resume"]} onClick={() => phoneRouter().push({ k: "history" })} />}
           <SettingRow icon={<GaugeIcon />} iconColor="gray" label="Usage" keywords={["tokens", "cost", "limits"]} onClick={() => phoneRouter().push({ k: "usage" })} />
         </SettingsGroup>
         {rows.length > 0 && (

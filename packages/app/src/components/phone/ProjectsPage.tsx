@@ -1,5 +1,6 @@
 // Phones: the Projects tab (every project folder on the computer, its state at a glance) and one
 // project's page: its agents, a new agent, its files, its git changes, its past conversations.
+import { isArchived } from "../../lib/archive";
 import type { Workspace } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
 import {
@@ -170,7 +171,7 @@ export function ProjectPage({ id }: { id: string }) {
           <SettingRow icon={<PlusIcon />} iconColor="gray" label="New agent" onClick={() => setAdding(true)} />
           {files && !w.ssh && (w.approved || platform.kind === "desktop") && <SettingRow icon={<FolderIcon />} iconColor="gray" label="Files" onClick={() => phoneRouter().push({ k: "files", ws: w.id })} />}
           {w.git && <SettingRow icon={<ArrowTriangleBranchIcon />} iconColor="gray" label="Changes" detail={w.git.changed ? String(w.git.changed) : "None"} onClick={() => showChanges(w.id)} />}
-          <SettingRow icon={<ClockArrowCirclepathIcon />} iconColor="gray" label="Past conversations" onClick={() => phoneRouter().push({ k: "history", project: w.id })} />
+          {!isArchived("history") && <SettingRow icon={<ClockArrowCirclepathIcon />} iconColor="gray" label="Past conversations" onClick={() => phoneRouter().push({ k: "history", project: w.id })} />}
         </SettingsGroup>
         <p className="na-phone__foot">{w.path}</p>
       </PhonePageFrame>

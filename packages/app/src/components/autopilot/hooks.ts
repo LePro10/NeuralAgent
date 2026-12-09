@@ -1,4 +1,5 @@
 // Autopilot (D87): the state, the requests and the little UI state the screens share.
+import { isArchived } from "../../lib/archive";
 import type { AutopilotOp, AutopilotState, Connector, Pilot } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
 import { create } from "zustand";
@@ -12,7 +13,7 @@ export function useAutopilot(): AutopilotState {
 
 /** True when the connected daemon has the Autopilot feature (older ones: hide every entry). */
 export function useAutopilotSupported(): boolean {
-  return useDaemon((c) => c.status === "open" && c.has("autopilot"));
+  return useDaemon((c) => !isArchived("autopilot") && c.status === "open" && c.has("autopilot"));
 }
 
 export type PilotTab = "inbox" | "chat" | "instructions";

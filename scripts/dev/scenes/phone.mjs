@@ -2,7 +2,7 @@
 // screen with its menu, the new-agent sheet.
 // Usage: node scripts/dev/shot.mjs phone --devices phone,small --schemes light,dark
 //   [agents new agent menu neural projects project settings section history]
-// History shows the machine's real past conversations: keep those shots private.
+// Neural and History are shelved (lib/archive.ts) and have no step here.
 export default async ({ p, shot, sleep, go, tap, phone, args }) => {
   if (!phone) return;
   // The one-time usage-statistics toast would sit over the top of the first shots.
@@ -44,7 +44,6 @@ export default async ({ p, shot, sleep, go, tap, phone, args }) => {
       await back();
     }
   }
-  if (want("neural")) { await go("Neural"); await shot("06-neural"); }
   if (want("projects") || want("project")) {
     await go("Projects");
     if (want("projects")) await shot("07-projects");
@@ -57,14 +56,5 @@ export default async ({ p, shot, sleep, go, tap, phone, args }) => {
     await go("Settings");
     if (want("settings")) await shot("09-settings");
     if (want("section")) { await tap(row("^Appearance")); await sleep(1100); await shot("10-section"); await back(); }
-  }
-  if (want("history")) {
-    await go("Settings");
-    const history = row("^History");
-    await history.evaluate((e) => e.scrollIntoView({ block: "center" }));
-    await sleep(500);
-    await tap(history);
-    await sleep(1600);
-    await shot("11-history-private");
   }
 };
