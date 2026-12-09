@@ -132,7 +132,8 @@ window colours.
   3. **A real Claude CLI.** Done on 2026-12-09 against Claude Code 2.1.340 (haiku profile in a
      test daemon, `CLAUDE_CONFIG_DIR` under `/tmp`): the status check. The first version failed
      it (every working agent became idle after 8 s, see D97); fixed and run again: a 30 s
-     streaming answer stays "working" and ends "done", a short answer stays "done", Esc in the
+     streaming answer stays "working" and ends "done", a Bash call that is silent for 25 s stays
+     "working" (the spinner row runs), a short answer stays "done", Esc in the
      middle gives "idle" after about 9 s, `session_seen` turns "done" to "idle". A permission
      question (mode set to default with `cv_action` `set_mode`, a Write): "waiting" after 1 s
      and it stays, `answer` 1 gives "working" then "done" and the file exists; closed with
@@ -153,15 +154,18 @@ window colours.
   `lib/archive.ts` and the daemon's `ARCHIVED`; do not redesign them and spend no more time on
   them. Their old pages (`NeuralPage.tsx`, `components/autopilot/**`, `HistoryPage.tsx`) keep
   old `@neuralagent/ui` parts alive: the stage-5 deletion must leave what they import or move it
-  with them. Settings hides the sections Neural and Calls; Voice (dictation, wake word) stays.
+  with them. Settings hides the sections Neural and Calls; Voice (dictation, wake word) stays, and
+  the wake word "Hey Neural" still starts a call to the shelved Neural (not tried). No live
+  screen links to the hidden sections; an old link falls back to the first section.
 - Status fix (D97, `a9aaa1a`, `d2e5023`): the daemon checks a Claude session's status against its
   screen (`status_watch.rs`), `session_seen` turns done to idle; the pane (desktop) and the
   agent screen (phone) send it (`workspace/useSeen.ts`). Scene `claude-states` prints `SPINNER`
   (`scripts/dev/seed.mjs`) in its "working" states, or they end after 8 s.
 - **Library fixes are on a branch, not released** (2026-12-09): worktree
   `~/Documents/fluid-goo-na-fixes`, branch `neuralagent-redesign-fixes`, 17 commits on `cd6f61c`,
-  nothing pushed or published; the main checkout is untouched. Typecheck and build pass there;
-  it was checked in the library's docs (Chromium, some WebKit), not in this app, not on a phone.
+  nothing pushed or published; the main checkout is untouched (checked). Everything else here is
+  the build agent's report, not re-run: typecheck and build pass there; checked in the library's
+  docs (Chromium, some WebKit), not in this app, not on a phone.
   Fixed: the `NavigationBar` spacer (0 px), `SessionList` tap after a swipe, `Banner` overflow and
   symbol position, the glass warning during a fade, `Tour` following a moving target. Added:
   `TabBar` `onReselect`, `NavList` `rowProps`/`onAction`/`sectionProps`, `SessionList`
