@@ -53,8 +53,14 @@ traffic lights and the window drag region keep working.
 the toolbar a **"needs you" capsule** that appears only when an agent outside your focus waits,
 and jumps to it. A pane is a tile on standard material: header (status, title, on hover or focus
 its controls; a Chat | Terminal switch for Claude agents), body, and for chats the composer.
-Edge light per pane only for needs-you (orange, breathing) and failure (red pulse). The
-composer's own light runs only in the focused pane, so a wall of working agents stays calm.
+Edge light per pane only for needs-you (orange, breathing) and failure (red pulse).
+Measured in a wall of 6, 9 and 16 chat panes (2026-12-09, `research-local/redesign/ref/spike-wall-*.png`,
+source `spike-pane-wall.tsx.txt`): the library carries it, with two rules. **The pane tile is a
+plain surface** (`--fg-surface`, hairline), never `Card variant="material"`: that has a backdrop
+filter and the composer's glass would sit inside it. **Only the focused pane, and a pane that
+asks, mounts the composer** (16 glass composers halve the frame rate in Chromium and eat half of
+every small tile); the others end in the transcript, and a click focuses the pane and brings its
+composer. One composer on screen also says where the keys go.
 
 **Claude chat** (`components/claude/`): the kit's `ClaudeCodeComposer` (modes, model/effort/fast,
 commands, mentions, context gauge, activity tray, rewind, queue, attachments, dictation) with the
@@ -84,6 +90,16 @@ Registry: `lib/tours.ts` (steps by `data-tour` targets, features by version).
 **Other pages**: Agents (the library's `SessionList` sections Needs you / Working / Earlier, with
 answering in place), Neural (chat thread and composer), Autopilot, History, Usage, MCP, Files,
 browser pane, call and voice screens, update dialog. Each is rebuilt from library parts.
+
+## Seams between the parts (already in the code)
+- `App.tsx`: what both shells share (alerts, calls, tray, shared sheets). The desktop window is
+  `components/desktop/`, the phone is `components/phone/`.
+- `lib/nav.tsx`: the pages, once (ids, labels, symbols, where the phone shows them).
+- `components/status/AgentStatus.tsx` + `sessionStateOf()` in `lib/status.ts`: the one status mark.
+- `Page` (from `@neuralagent/ui`) asks the shell how to frame a page (`PageFrameContext`): a
+  shell provides a component taking `PageProps`. Pages keep calling `<Page title actions …>`.
+- `lib/shellSlots.tsx`: `<InToolbar>` (the desktop window's toolbar row) and `<Docked>` (the
+  phone shell's dock). The shell provides the target elements with `ShellSlotsProvider`.
 
 ## Rules for building
 - Imports: `fluid-goo` and `fluid-goo/claude-code` only (never deep paths). Icons: the library's
