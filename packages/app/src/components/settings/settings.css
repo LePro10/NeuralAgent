@@ -1,0 +1,611 @@
+/*
+ * Settings (components/settings, SettingsPage.tsx): what sits between Fluid Goo's Dialog, NavList,
+ * PaneStack, SettingsGroup and SettingRow and our sections. Groups, rows and controls are the
+ * library's; this file only lays out the dialog (sidebar beside content) and the few things a
+ * section puts inside a group that are not rows (a form, a preview, a note). Colours, radii,
+ * type and motion come from the library's tokens (--fg-*).
+ */
+
+/* ------------------------------------------------------------------ the dialog (desktop)
+ * A wide dialog: the section list on the leading side, the section beside it.
+ * 900 px window: 836 × ~600 (list 232, content 604). From 1104 px on: 1040 wide; 760 high from
+ * an 824 px high window on. Wider would only stretch the rows: a setting's label and its control
+ * should stay within one glance.
+ * fluid-goo gap: Dialog's largest size is 640 px and it has no frame with a sidebar (the library
+ * builds this only inside ClaudeCodeSettings), so the width is set on the morph wrapper here. */
+.fg-dialog-morph:has(.na-settings) {
+  width: min(1040px, calc(100vw - 64px));
+}
+
+.fg-dialog__panel.na-settings {
+  --na-settings-side: 232px;
+  max-width: none;
+  height: min(760px, calc(100dvh - 64px));
+}
+
+.na-settings .fg-dialog__content {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* The dialog's own title names it for assistive tech; the section's bar shows where one is. */
+.na-settings .fg-dialog__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The body is the layout itself, edge to edge: the library's body is a padded text column that
+   fades out at its top and bottom (a mask, which also keeps WebKit from blurring under the bar). */
+.na-settings .fg-dialog__body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.na-settings__layout {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: var(--na-settings-side) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.na-settings__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-3);
+  min-height: 0;
+  padding: var(--fg-space-4) var(--fg-space-2) var(--fg-space-3);
+  /* The list is read, not glanced at: the thick material over the dialog's glass, so the page
+     behind (its headings, its buttons) does not show through the section names. */
+  background: color-mix(in srgb, var(--fg-window) var(--fg-material-thick), transparent);
+  box-shadow: inset -1px 0 0 var(--fg-separator);
+}
+
+.na-settings__side > .fg-search {
+  margin-inline: var(--fg-space-2);
+}
+
+.na-settings__nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.na-settings__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The stack inside the dialog: no tab bar or notch to make room for, the dialog's gutters, and
+   room for the close button at the end of the bar (the same as the library's own settings). */
+.na-settings__stack {
+  --fg-tabbar-space: 0px;
+  --fg-safe-top: 0px;
+  --fg-mobile-gutter: var(--fg-space-6);
+  --fg-mobile-gutter-end: var(--fg-space-6);
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+.na-settings .fg-pane-stack__top {
+  padding-inline-end: 60px;
+}
+
+/* fluid-goo gap: inside a Dialog, WebKit does not draw the bar's backdrop blur, so with the soft
+   scroll edge the lines stay readable under the title. Here the edge is the window colour itself,
+   fading out below the bar, the same in both engines, and it reaches under the close button. */
+.na-settings .fg-navbar--soft::before {
+  inset-inline-end: -60px;
+  background: linear-gradient(var(--fg-window) 64%, color-mix(in srgb, var(--fg-window) 0%, transparent));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.na-settings__content {
+  padding-top: var(--fg-space-1);
+}
+
+/* ------------------------------------------------------------------ a section's content */
+.na-set-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-6);
+  min-width: 0;
+}
+
+/* The row a search result points at, for a moment. */
+[data-setting].is-found {
+  animation: na-set-found 900ms var(--fg-ease-out) 2;
+}
+
+@keyframes na-set-found {
+  50% {
+    background: var(--fg-accent-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-setting].is-found {
+    animation: none;
+    background: var(--fg-accent-soft);
+  }
+}
+
+/* A form inside a group (fields, a preview): the rows' own gutter. */
+.na-set-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-3);
+  min-width: 0;
+  padding: var(--fg-space-3) var(--fg-space-4);
+}
+
+.na-set-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fg-space-2);
+  align-items: center;
+}
+
+.na-set-actions__end {
+  margin-inline-start: auto;
+}
+
+.na-set-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--fg-space-2);
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.na-set-value {
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-subhead);
+  line-height: var(--fg-leading-subhead);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.na-set-value--mono,
+.na-set-mono,
+.na-set-mono input {
+  font-family: var(--fg-font-mono);
+}
+
+.na-set-mono {
+  font-size: var(--fg-text-caption1);
+  overflow-wrap: anywhere;
+}
+
+.na-set-slider {
+  width: 168px;
+  max-width: 44vw;
+}
+
+.na-set-progress {
+  width: 132px;
+}
+
+/* Name and value of one secret, side by side; one under the other where it gets narrow. */
+.na-set-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: var(--fg-space-2);
+  align-items: start;
+}
+
+/* What the computer would send, as it is. */
+.na-set-code {
+  max-height: 320px;
+  margin: 0;
+  padding: var(--fg-space-3) var(--fg-space-4);
+  overflow: auto;
+  border-radius: var(--fg-code-radius);
+  background: var(--fg-code-fill);
+  color: var(--fg-label-secondary);
+  font-family: var(--fg-font-mono);
+  font-size: var(--fg-text-caption1);
+  line-height: var(--fg-leading-relaxed);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fg-settings-group .na-set-code {
+  margin: 0 var(--fg-space-4) var(--fg-space-3);
+}
+
+/* ------------------------------------------------------------------ appearance: the AI light sample */
+.na-set-light {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-3);
+  align-items: center;
+  padding: var(--fg-space-4);
+}
+
+.na-set-light__pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-2);
+  align-items: flex-start;
+  width: min(280px, 100%);
+  padding: var(--fg-space-4);
+  border-radius: var(--fg-radius-lg);
+  background: var(--fg-bg);
+  box-shadow: inset 0 0 0 1px var(--fg-separator);
+}
+
+.na-set-light__line {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--fg-radius-full);
+  background: var(--fg-fill-tertiary);
+}
+
+.na-set-light__line--short {
+  width: 62%;
+}
+
+/* ------------------------------------------------------------------ notes (dictations, reports) */
+.na-set-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-1);
+  min-width: 0;
+  padding: var(--fg-space-3) var(--fg-space-4);
+}
+
+.na-set-note + .na-set-note {
+  box-shadow: inset 0 1px 0 var(--fg-separator);
+}
+
+.na-set-note__head {
+  display: flex;
+  gap: var(--fg-space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.na-set-note__meta {
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+  font-variant-numeric: tabular-nums;
+}
+
+.na-set-note__text {
+  min-width: 0;
+  margin: 0;
+  color: var(--fg-label);
+  font-size: var(--fg-text-subhead);
+  line-height: var(--fg-leading-subhead);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.na-set-note__text--clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* The team's answer under a report. */
+.na-set-note__answer {
+  margin-top: var(--fg-space-2);
+  padding-inline-start: var(--fg-space-3);
+  box-shadow: inset 2px 0 0 var(--fg-accent);
+}
+
+/* ------------------------------------------------------------------ remote: account, pairing code */
+.na-set-account {
+  display: flex;
+  gap: var(--fg-space-3);
+  align-items: center;
+  min-width: 0;
+  padding: var(--fg-space-3) var(--fg-space-4);
+}
+
+.na-set-account__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.na-set-account__name {
+  overflow: hidden;
+  color: var(--fg-label);
+  font-size: var(--fg-text-headline);
+  line-height: var(--fg-leading-headline);
+  font-weight: var(--fg-weight-headline);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-set-account__mail {
+  overflow: hidden;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-set-qr {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-3);
+  align-items: center;
+  padding: var(--fg-space-5) var(--fg-space-4);
+}
+
+.na-set-qr__code {
+  width: 196px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--fg-radius-md);
+}
+
+.na-set-qr__code svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.na-set-qr__hint {
+  margin: 0;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ about */
+.na-set-about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-1);
+  align-items: center;
+  padding: var(--fg-space-2) 0 0;
+  text-align: center;
+}
+
+.na-set-about__mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--fg-space-2);
+  border-radius: var(--fg-radius-lg);
+  background: var(--fg-surface-raised);
+  color: var(--fg-label);
+  box-shadow: inset 0 0 0 1px var(--fg-separator);
+}
+
+.na-set-about__name {
+  color: var(--fg-label);
+  font-family: var(--fg-font-display);
+  font-size: var(--fg-text-title3);
+  line-height: var(--fg-leading-title3);
+  font-weight: var(--fg-weight-title3);
+  letter-spacing: var(--fg-tracking-title3);
+}
+
+.na-set-about__version {
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-subhead);
+  line-height: var(--fg-leading-subhead);
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+/* ------------------------------------------------------------------ discord: the card as others see it */
+.na-set-discord {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-3);
+  margin: 0;
+  padding: var(--fg-space-4);
+}
+
+.na-set-discord__who {
+  display: flex;
+  gap: var(--fg-space-2);
+  align-items: center;
+  color: var(--fg-label);
+  font-size: var(--fg-text-headline);
+  line-height: var(--fg-leading-headline);
+  font-weight: var(--fg-weight-headline);
+}
+
+.na-set-discord__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-3);
+  padding: var(--fg-space-3);
+  border-radius: var(--fg-radius-md);
+  background: var(--fg-fill-quaternary);
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+}
+
+.na-set-discord__kicker {
+  font-size: var(--fg-text-caption1);
+  line-height: var(--fg-leading-caption1);
+  font-weight: var(--fg-weight-medium);
+}
+
+.na-set-discord__row {
+  display: flex;
+  gap: var(--fg-space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.na-set-discord__art {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: var(--fg-radius-md);
+  background: var(--fg-label);
+  color: var(--fg-bg);
+}
+
+.na-set-discord__dot {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--fg-radius-full);
+  background: var(--fg-label-tertiary);
+  box-shadow: 0 0 0 3px var(--fg-surface);
+}
+
+.na-set-discord__dot[data-state='working'] {
+  background: var(--fg-accent);
+}
+
+.na-set-discord__dot[data-state='waiting'] {
+  background: var(--fg-system-orange);
+}
+
+.na-set-discord__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--fg-label);
+}
+
+.na-set-discord__text > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-set-discord__name {
+  font-size: var(--fg-text-subhead);
+  line-height: var(--fg-leading-subhead);
+  font-weight: var(--fg-weight-medium);
+}
+
+.na-set-discord__time {
+  color: var(--fg-success-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.na-set-discord__button {
+  display: grid;
+  place-items: center;
+  height: var(--fg-control-sm);
+  border-radius: var(--fg-radius-sm);
+  background: var(--fg-fill-secondary);
+  color: var(--fg-label);
+  font-weight: var(--fg-weight-medium);
+}
+
+.na-set-discord__meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--fg-space-1) var(--fg-space-3);
+  margin: 0;
+  font-size: var(--fg-text-caption1);
+  line-height: var(--fg-leading-caption1);
+}
+
+.na-set-discord__meta dt {
+  color: var(--fg-label-tertiary);
+}
+
+.na-set-discord__meta dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-set-discord__status {
+  display: flex;
+  gap: var(--fg-space-2);
+  align-items: baseline;
+}
+
+/* fluid-goo gap: a row's control drops under its label only at 320 px (a three-part segmented
+   control at 360); a Select with long options or a control beside a long label squeezes the label
+   on every phone. Rows marked for it (kit.tsx STACK) drop below 440 px, like the library's own. */
+@container fg-settings (max-width: 440px) {
+  .na-set-row--stack .fg-setting__body {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .na-set-row--stack .fg-setting__body > .fg-setting__control {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .na-set-row--stack .fg-setting__body > .fg-setting__icon ~ .fg-setting__control {
+    grid-column: 2 / -1;
+  }
+
+  .na-set-row--stack .fg-setting__control > * {
+    width: 100%;
+  }
+
+  .na-set-row--stack .fg-setting__control > .fg-segmented {
+    display: flex;
+  }
+
+  .na-set-row--stack .fg-setting__control > .fg-segmented > .fg-segmented__item {
+    flex: 1 1 0;
+  }
+}
+
+/* ------------------------------------------------------------------ phone
+ * The shell's page gives the gutters and the gap; the library's Settings adds its own padding. */
+.na-set-root,
+.na-set-page {
+  padding: 0;
+}
+
+@media (max-width: 520px) {
+  .na-set-pair {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .na-set-pair > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .na-set-slider {
+    width: 132px;
+  }
+}

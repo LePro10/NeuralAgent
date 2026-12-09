@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { test } from "node:test";
+import { SECTION_IDS } from "../../lib/settingsRoute.ts";
+import { GROUPS, ROWS, SECTIONS, matches, searchSettings } from "./searchIndex.ts";
+
+test("every section id has exactly one entry, in a known group", () => {
+  assert.deepEqual([...SECTIONS.map((s) => s.id)].sort(), [...SECTION_IDS].sort());
+  const groups = new Set(GROUPS.map((g) => g.id));
+  for (const s of SECTIONS) assert.ok(groups.has(s.group), s.id);
+});
+
+test("every indexed row belongs to a section and has a unique anchor there", () => {
+  const seen = new Set<string>();
+  for (const r of ROWS) {
+    assert.ok((SECTION_IDS as readonly string[]).includes(r.section), r.label);
+    const key = `${r.section}/${r.anchor}`;
+    assert.ok(!seen.has(key), key);
+    seen.add(key);
+  }
+});
+
+test("matching needs every word, in any case, and nothing matches an empty query", () => {
+  assert.ok(matches("Keep AWAKE", "Keep the computer awake"));
+  assert.ok(!matches("keep discord", "Keep the computer awake"));
+  assert.ok(!matches("   ", "anything"));
+  assert.ok(matches("what's new", "What’s new"));
+});
+
+test("search finds sections by title, keyword and group", () => {
+  assert.deepEqual(searchSettings("discord").sections.map((s) => s.id), ["discord"]);
+  assert.ok(searchSettings("zoom").sections.some((s) => s.id === "appearance"));
+  assert.deepEqual(searchSettings("neural and voice").sections.map((s) => s.id), ["neural", "voice", "calls"]);
+});
+
+test("search finds rows that live inside a section", () => {
+  const hit = (q: string) => searchSettings(q).rows.map((r) => `${r.section}/${r.anchor}`);
+  assert.ok(hit("keep awake").includes("system/keep-awake"));
+  assert.ok(hit("terminal").includes("agents/claude-view"));
+  assert.ok(hit("tour").includes("about/tour"));
+  assert.ok(hit("glow").includes("appearance/light"));
+  assert.ok(hit("qr").includes("remote/pair"));
+});
+
+test("sections that are not on this device are left out", () => {
+  const r = searchSettings("permissions", ["appearance", "about"]);
+  assert.deepEqual(r.sections, []);
+  assert.deepEqual(r.rows, []);
+});
+
+test("every indexed row is a row a section really draws (its anchor is in a panel's source)", () => {
+  const dir = new URL(".", import.meta.url);
+  const source = readdirSync(dir)
+    .filter((f) => f.endsWith(".tsx"))
+    .map((f) => readFileSync(new URL(f, dir), "utf8"))
+    .join("\n");
+  for (const r of ROWS) {
+    const drawn = source.includes(`data-setting="${r.anchor}"`) || source.includes(`anchor="${r.anchor}"`);
+    assert.ok(drawn, `${r.section}/${r.anchor} ("${r.label}") is in the search index but no panel draws it`);
+  }
+});

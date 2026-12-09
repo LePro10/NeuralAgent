@@ -1,37 +1,59 @@
-import { Button, ConfirmSheet, Disclosure, toast } from "@neuralagent/ui";
-import { Copy, History, Trash2 } from "lucide-react";
+// Settings → Voice → Recent dictations (D85): the last dictations of the computer, so a text is
+// never lost when the app it was typed into drops it. Copy one, delete one, or clear all.
+import { toast } from "@neuralagent/ui";
+import { Button, CopyIcon, EmptyState, MicIcon, SettingsGroup, Skeleton, TrashIcon } from "fluid-goo";
 import { useEffect, useState } from "react";
 import { copyWithToast } from "../../lib/clipboard";
 import { dictationTime, wordCount } from "../../lib/dictations";
-import { usePlatform } from "../../lib/store";
+import { useHostVoice } from "../../lib/host";
+import { useClient, usePlatform } from "../../lib/store";
 import type { Dictation, VoiceApi, VoiceStatus } from "../../lib/voice";
+import { Actions, Controls, Stack, useConfirm } from "./kit";
 
-/**
- * The last dictations of the host (D85): a text is never lost when the app it was typed into
- * drops it. Collapsed by default; copy, delete one, or clear all. Hidden on hosts that do not
- * keep a history yet.
- */
-export function DictationHistory({ api, status }: { api: VoiceApi; status: VoiceStatus }) {
+/** The voice engine's state, live. */
+export function useVoiceStatus(api: VoiceApi | null | undefined): VoiceStatus | null {
+  const [status, setStatus] = useState<VoiceStatus | null>(null);
+  useEffect(() => {
+    if (!api) return setStatus(null);
+    api.status().then(setStatus, () => {});
+    return api.onStatus(setStatus);
+  }, [api]);
+  return status;
+}
+
+export function DictationHistory() {
+  const client = useClient();
   const platform = usePlatform();
+  const { api } = useHostVoice(client, platform.voice);
+  const status = useVoiceStatus(api);
   const [list, setList] = useState<Dictation[] | null>(null);
-  const [open, setOpen] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const idle = status.activity === "idle";
-  const latest = status.last_text;
+  const [confirm, confirming] = useConfirm();
+  const idle = status?.activity === "idle";
+  const latest = status?.last_text;
 
   useEffect(() => {
-    if (!api.history || !idle) return;
+    if (!api?.history || !idle) return;
     let live = true;
     api.history().then(
       (l) => live && setList(l),
-      () => live && setList(null),
+      () => live && setList([]),
     );
     return () => {
       live = false;
     };
-  }, [api, idle, latest, open]);
+  }, [api, idle, latest]);
 
-  if (!api.history || !list) return null;
+  if (!api?.history) return <EmptyState icon={<MicIcon />} size="sm" title="Not available" description="Open NeuralAgent on the computer to see its dictations." />;
+  if (!list)
+    return (
+      <SettingsGroup>
+        <div className="na-set-block">
+          <Skeleton lines={4} label="Loading dictations" />
+        </div>
+      </SettingsGroup>
+    );
+  if (list.length === 0) return <EmptyState icon={<MicIcon />} size="sm" title="Nothing yet" description="Your last 50 dictations are kept here, only on this computer." />;
+
   const remove = async (id: string) => {
     try {
       await api.deleteDictation?.(id);
@@ -40,44 +62,31 @@ export function DictationHistory({ api, status }: { api: VoiceApi; status: Voice
       toast(`Could not delete: ${String(e)}`, { tone: "danger" });
     }
   };
-  const clear = async () => {
-    try {
-      await api.clearHistory?.();
-      setList([]);
-    } catch (e) {
-      toast(`Could not clear: ${String(e)}`, { tone: "danger" });
-    }
-  };
+  const clear = () =>
+    confirm({
+      title: "Clear all dictations?",
+      message: "They are deleted from this computer and cannot be brought back.",
+      label: "Clear all",
+      run: async () => {
+        await api.clearHistory?.();
+        setList([]);
+      },
+    });
 
   return (
-    <>
-      <Disclosure Icon={History} title="Recent dictations" value={list.length ? String(list.length) : undefined} open={open} onOpenChange={setOpen}>
-        {list.length === 0 ? (
-          <p className="py-1 text-subhead text-dim">Nothing yet. Your last 50 dictations are kept here, only on this computer.</p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {list.map((d) => (
-              <DictationItem key={d.id} d={d} onCopy={() => void copyWithToast(d.text, platform)} onDelete={() => void remove(d.id)} />
-            ))}
-            <div className="flex justify-end pt-1">
-              <Button size="sm" variant="quiet" Icon={Trash2} onClick={() => setAsking(true)}>
-                Clear all
-              </Button>
-            </div>
-          </div>
-        )}
-      </Disclosure>
-      <ConfirmSheet
-        open={asking}
-        onClose={() => setAsking(false)}
-        onConfirm={() => void clear()}
-        title="Clear all dictations?"
-        message="They are deleted from this computer and cannot be brought back."
-        confirmLabel="Clear all"
-        destructive
-        Icon={Trash2}
-      />
-    </>
+    <Stack>
+      <SettingsGroup>
+        {list.map((d) => (
+          <DictationItem key={d.id} d={d} onCopy={() => void copyWithToast(d.text, platform)} onDelete={() => void remove(d.id)} />
+        ))}
+      </SettingsGroup>
+      <Actions>
+        <Button variant="danger" onClick={clear}>
+          Clear all
+        </Button>
+      </Actions>
+      {confirming}
+    </Stack>
   );
 }
 
@@ -86,19 +95,21 @@ function DictationItem({ d, onCopy, onDelete }: { d: Dictation; onCopy: () => vo
   const long = d.text.length > 240;
   const words = wordCount(d.text);
   return (
-    <div className="rounded-xl bg-fill-1 px-3 py-2.5">
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 text-footnote text-dim tabular">
+    <div className="na-set-note">
+      <div className="na-set-note__head">
+        <span className="na-set-note__meta">
           {dictationTime(d.at)} · {words} {words === 1 ? "word" : "words"}
         </span>
-        <Button size="sm" variant="quiet" Icon={Copy} aria-label="Copy dictation" onClick={onCopy} />
-        <Button size="sm" variant="quiet" Icon={Trash2} aria-label="Delete dictation" onClick={onDelete} />
+        <Controls>
+          <Button size="sm" variant="ghost" aria-label="Copy dictation" leadingIcon={<CopyIcon />} onClick={onCopy} />
+          <Button size="sm" variant="ghost" aria-label="Delete dictation" leadingIcon={<TrashIcon />} onClick={onDelete} />
+        </Controls>
       </div>
-      <p className={`mt-1 text-subhead whitespace-pre-wrap text-ink select-text ${full ? "" : "line-clamp-4"}`}>{d.text}</p>
+      <p className={full ? "na-set-note__text" : "na-set-note__text na-set-note__text--clamp"}>{d.text}</p>
       {long && (
-        <button type="button" onClick={() => setFull(!full)} className="mt-1 text-footnote text-accent">
+        <Button size="sm" variant="plain" onClick={() => setFull(!full)}>
           {full ? "Show less" : "Show all"}
-        </button>
+        </Button>
       )}
     </div>
   );

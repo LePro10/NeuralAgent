@@ -1,0 +1,139 @@
+// Small shared pieces of the Settings sections: the daemon's settings with a setter, error toasts,
+// a confirmation (Fluid Goo's Dialog), and the few layout helpers a section needs around the
+// library's SettingsGroup / SettingRow. Styles: settings.css.
+import type { Settings } from "@neuralagent/protocol";
+import { toast } from "@neuralagent/ui";
+import { Dialog, Select, SettingRow, Switch, type SelectOption, type SettingRowProps } from "fluid-goo";
+import { useCallback, useId, useState, type ReactNode } from "react";
+import { useClient, useDaemon } from "../../lib/store";
+
+export const fail = (e: unknown) => toast((e as Error).message ?? String(e), { tone: "danger" });
+
+/** The computer's settings (kept by the daemon) and a setter that sends the whole record back. */
+export function useSettings() {
+  const client = useClient();
+  const settings = useDaemon((c) => c.state?.settings);
+  const set = (patch: Partial<Settings>) => settings && client.req({ m: "settings_set", p: { settings: { ...settings, ...patch } } }).catch(fail);
+  return { settings, set };
+}
+
+export interface Ask {
+  title: string;
+  message?: string;
+  /** The word on the button that does it. */
+  label: string;
+  /** Not destructive: the button is the accent one, not red. */
+  safe?: boolean;
+  run: () => unknown;
+}
+
+/** Steps that cannot be undone ask first. Returns the function that asks and the dialog to render. */
+export function useConfirm(): [(a: Ask) => void, ReactNode] {
+  const [ask, setAsk] = useState<Ask | null>(null);
+  // The words stay while the dialog closes.
+  const [last, setLast] = useState<Ask | null>(null);
+  const open = useCallback((a: Ask) => {
+    setLast(a);
+    setAsk(a);
+  }, []);
+  const shown = ask ?? last;
+  const node = (
+    <Dialog
+      open={!!ask}
+      onOpenChange={(o) => !o && setAsk(null)}
+      size="sm"
+      title={shown?.title}
+      description={shown?.message}
+      actions={[
+        { label: "Cancel" },
+        {
+          label: shown?.label ?? "OK",
+          variant: shown?.safe ? "preferred" : "destructive",
+          onClick: async () => {
+            try {
+              await shown?.run();
+            } catch (e) {
+              fail(e);
+            }
+          },
+        },
+      ]}
+    />
+  );
+  return [open, node];
+}
+
+/** A value at the end of a row that is only read ("0.9.2", "3 days ago"). */
+export function Value({ children, mono }: { children: ReactNode; mono?: boolean }) {
+  return <span className={mono ? "na-set-value na-set-value--mono" : "na-set-value"}>{children}</span>;
+}
+
+/** Several controls at the end of one row. */
+export function Controls({ children }: { children: ReactNode }) {
+  return <span className="na-set-controls">{children}</span>;
+}
+
+/** Fields and buttons inside a group (a group's rows are the library's; this is the padded block for a form). */
+export function Block({ children, anchor }: { children: ReactNode; anchor?: string }) {
+  return (
+    <div className="na-set-block" data-setting={anchor}>
+      {children}
+    </div>
+  );
+}
+
+/** Buttons side by side under a form. */
+export function Actions({ children }: { children: ReactNode }) {
+  return <div className="na-set-actions">{children}</div>;
+}
+
+/** A section's groups, one under the other. */
+export function Stack({ children }: { children: ReactNode }) {
+  return <div className="na-set-stack">{children}</div>;
+}
+
+type RowBase = Omit<SettingRowProps, "control" | "htmlFor" | "onClick" | "href" | "pane" | "onChange">;
+
+/** A row with a switch; a click on the label toggles it. `anchor` names the row for search. */
+export function SwitchRow({
+  checked,
+  onChange,
+  anchor,
+  loading,
+  disabled,
+  ...row
+}: RowBase & { checked: boolean; onChange: (v: boolean) => void; anchor?: string; loading?: boolean }) {
+  const id = useId();
+  return (
+    <SettingRow {...row} disabled={disabled} data-setting={anchor} htmlFor={id} control={<Switch id={id} checked={checked} disabled={disabled} loading={loading} onCheckedChange={onChange} />} />
+  );
+}
+
+/** On a phone-wide group the control of such a row goes under its label instead of squeezing it (settings.css). */
+export const STACK = "na-set-row--stack";
+
+/**
+ * A row with one choice out of a few (a menu of options, each with a line of explanation).
+ * `stack`: the options are long ("While agents work, on power"), so on a phone the menu goes under the label.
+ */
+export function SelectRow<T extends string>({
+  value,
+  options,
+  onChange,
+  anchor,
+  disabled,
+  stack,
+  className,
+  ...row
+}: RowBase & { value: T; options: ReadonlyArray<SelectOption<T>>; onChange: (v: T) => void; anchor?: string; stack?: boolean }) {
+  const name = typeof row.label === "string" ? row.label : undefined;
+  return (
+    <SettingRow
+      {...row}
+      className={[stack && STACK, className].filter(Boolean).join(" ") || undefined}
+      disabled={disabled}
+      data-setting={anchor}
+      control={<Select aria-label={name} size="sm" value={value} options={options} disabled={disabled} onValueChange={onChange} />}
+    />
+  );
+}

@@ -72,7 +72,7 @@ macOS has no public "duck others" API.
   `apps/desktop/src/main.tsx` maps `platform.call.active(on)` (called by `App.tsx` at call start
   and end) to `duck_call`; `Info.plist` `NSAppleEventsUsageDescription` and the entitlement
   `com.apple.security.automation.apple-events`.
-- UI: `OtherAudio` / `CallPlayers` in `packages/app/src/components/HostSettings.tsx`.
+- UI: `OtherAudio` / `CallPlayers` in `packages/app/src/components/settings/VoicePanel.tsx`.
 
 ## Checking by hand
 - `cargo test -p neuralagent-desktop duck` (unit tests).

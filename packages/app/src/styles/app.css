@@ -19,6 +19,8 @@
 @import "../components/phone/phone.css";
 /* The Claude chat: layout around the Fluid Goo Claude Code kit (components/claude). */
 @import "../components/claude/claude.css";
+/* Settings: the dialog with its section list, and what a section puts inside a group (components/settings). */
+@import "../components/settings/settings.css";
 
 @source "../";
 @source "../../../ui/ui";

@@ -12,10 +12,15 @@ export default async ({ p, shot, sleep, more, phone }) => {
   }
   await more("Settings");
   await p.mouse.move(900, 450);
-  const size = p.getByRole("tablist", { name: "Interface size" });
-  await size.scrollIntoViewIfNeeded();
+  // Settings opens on Appearance (or where it was left: pick it).
+  await p.locator(".na-settings__nav .fg-nav__item").filter({ hasText: /^Appearance$/ }).first().click();
+  await sleep(600);
+  await p.locator('[data-setting="zoom"]').first().evaluate((e) => e.scrollIntoView({ block: "center" }));
   await sleep(500);
   await shot("01-setting");
+  // The shortcuts belong to the window: close the dialog to see the size change.
+  await p.keyboard.press("Escape");
+  await sleep(600);
   await p.keyboard.press("Meta+Equal");
   await p.keyboard.press("Meta+Equal");
   await sleep(300);

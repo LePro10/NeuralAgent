@@ -1,17 +1,16 @@
-// Settings → Agents (every known agent CLI: installed, or one-click install that runs visibly in a
-// pane) and Settings → Profiles (your own launch profiles). They were one sheet before (D71); now
-// they are Settings pages like the others, and the profile editor is a detail page.
-import type { CatalogEntry, Profile, Session } from "@neuralagent/protocol";
-import { Button, Callout, Empty, FLUID, IconButton, InlinePicker, List, Row, toast, useLayoutMode } from "@neuralagent/ui";
-import { ExternalLink, Plus, RotateCw, UserCog } from "lucide-react";
+// Settings → Agents: which agent NeuralAgent starts on its own, how Claude agents open (chat or
+// terminal), the agent CLIs that are installed, and the ones that can be installed with one click
+// (the install runs visibly in a pane, so every step can be seen and answered).
+import type { CatalogEntry, Session } from "@neuralagent/protocol";
+import { useLayoutMode } from "@neuralagent/ui";
+import { ArrowClockwiseIcon, ArrowUpRightIcon, Banner, Button, SegmentedControl, SettingRow, SettingsGroup, Skeleton } from "fluid-goo";
 import { useState } from "react";
-import { phoneRouter } from "../../lib/phoneRoute";
 import { builderAgents } from "../../lib/autopilot";
-import { joinArgs } from "../../lib/profiles";
+import { phoneRouter } from "../../lib/phoneRoute";
+import { closeSettings } from "../../lib/settingsRoute";
 import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
-import { EngineTile } from "../EngineTile";
-import { ProfileEditor } from "../ProfileEditor";
-import { useSettingsNav } from "./nav";
+import { AgentGlyph } from "../AgentGlyph";
+import { Controls, STACK, SelectRow, Stack, Value, fail, useSettings } from "./kit";
 
 /** The workspace an install runs in: the one Settings → Agents was opened from, else the first. */
 let installTarget: string | null = null;
@@ -19,12 +18,22 @@ export function rememberInstallTarget(workspaceId: string | null) {
   installTarget = workspaceId;
 }
 
+const VIEWS = [
+  { value: "chat" as const, label: "Chat" },
+  { value: "terminal" as const, label: "Terminal" },
+];
+
 export function AgentsPanel() {
   const client = useClient();
   const platform = usePlatform();
   const catalog = useDaemon((c) => c.state?.catalog);
   const workspaces = useDaemon((c) => c.state?.workspaces);
+  const profiles = useDaemon((c) => c.state?.profiles);
+  const { settings, set } = useSettings();
   const setWorkspace = useUi((u) => u.setWorkspace);
+  // Chat is the default (D96); the terminal stays one click away in every pane.
+  const chat = useUi((u) => u.claudeView) ?? true;
+  const setClaudeView = useUi((u) => u.setClaudeView);
   const phone = useLayoutMode() === "phone";
   const [refreshing, setRefreshing] = useState(false);
   const target = workspaces?.find((w) => w.id === installTarget) ?? workspaces?.[0];
@@ -34,7 +43,7 @@ export function AgentsPanel() {
     try {
       await client.req({ m: "catalog_refresh" });
     } catch (e) {
-      toast((e as Error).message, { tone: "danger" });
+      fail(e);
     } finally {
       setRefreshing(false);
     }
@@ -44,145 +53,119 @@ export function AgentsPanel() {
     if (!target) return;
     try {
       const s = await client.req<Session>({ m: "session_start", p: { workspace_id: target.id, profile_id: `install:${a.id}` } });
-      // The installer runs visibly: phones open its screen, desktop its workspace.
+      // The installer runs visibly: phones open its screen, the desktop its workspace.
       if (phone) phoneRouter().openAgent(s.id);
-      else setWorkspace(target.id);
+      else {
+        setWorkspace(target.id);
+        closeSettings();
+      }
     } catch (e) {
-      toast((e as Error).message, { tone: "danger" });
+      fail(e);
     }
   };
 
-  const settings = useDaemon((c) => c.state?.settings);
-  const profiles = useDaemon((c) => c.state?.profiles);
   // Agents NeuralAgent may start on its own (autopilot, connector builds, Neural), default first.
   const agents = builderAgents(profiles, catalog, settings?.default_profile);
-  const setDefault = (id: string) =>
-    settings && client.req({ m: "settings_set", p: { settings: { ...settings, default_profile: id } } }).catch((e) => toast((e as Error).message, { tone: "danger" }));
-
   const installed = (catalog ?? []).filter((a) => a.installed);
   const available = (catalog ?? []).filter((a) => !a.installed);
   const docs = (a: CatalogEntry) =>
-    platform.openExternal && (
-      <IconButton size="sm" variant="ghost" label={`${a.name} docs`} onClick={() => platform.openExternal?.(a.docs_url)}>
-        <ExternalLink />
-      </IconButton>
+    platform.openExternal && <Button size="sm" variant="ghost" aria-label={`${a.name} documentation`} leadingIcon={<ArrowUpRightIcon />} onClick={() => platform.openExternal?.(a.docs_url)} />;
+
+  if (!catalog)
+    return (
+      <SettingsGroup title="Installed">
+        <div className="na-set-block">
+          <Skeleton lines={3} label="Looking for agents" />
+        </div>
+      </SettingsGroup>
     );
 
   return (
-    <div className="flex flex-col gap-7">
-      {!target && <Callout tone="warning">Add a workspace first: installs run in one of its panes.</Callout>}
-      {agents.length > 0 && (() => {
-        const picker = (
-          <InlinePicker
-            title="Default agent"
-            kind="list"
-            value={agents.find((a) => a.id === settings?.default_profile) ? settings!.default_profile : agents[0]!.id}
+    <Stack>
+      <SettingsGroup title="Defaults">
+        {agents.length > 0 && (
+          <SelectRow stack
+            anchor="default-agent"
+            label="Default agent"
+            description="Started by the autopilot, connector builds and Neural"
+            keywords={["autopilot", "connector", "neural"]}
+            value={agents.find((a) => a.id === settings?.default_profile) ? settings!.default_profile! : agents[0]!.id}
             options={agents.map((a) => ({ value: a.id, label: a.name }))}
-            onChange={setDefault}
+            onChange={(default_profile) => void set({ default_profile })}
           />
-        );
-        const help = "Used whenever NeuralAgent starts an agent on its own: the autopilot, building a connector and Neural. You can still pick another one each time.";
-        // Fluid: the picker sits in a settings group, the help as its footnote.
-        if (FLUID) return <List footer={help}>{picker}</List>;
-        return (
-          <div>
-            {picker}
-            <p className="mt-1.5 px-1 text-detail text-dim">{help}</p>
-          </div>
-        );
-      })()}
+        )}
+        <SettingRow
+          className={STACK}
+          data-setting="claude-view"
+          label="Open Claude agents as"
+          description={phone ? "The default; each agent can be switched on its screen" : "The default; every pane has the switch too"}
+          keywords={["chat", "terminal", "view", "default"]}
+          control={<SegmentedControl aria-label="Open Claude agents as" size="sm" options={VIEWS} value={chat ? "chat" : "terminal"} onValueChange={(v) => setClaudeView(v === "chat")} />}
+        />
+      </SettingsGroup>
+
       {installed.length > 0 && (
-        <List label="Installed">
+        <SettingsGroup title="Installed">
           {installed.map((a) => (
-            <Row
+            <SettingRow
               key={a.id}
-              leading={<EngineTile engine={a.id} />}
-              title={a.name}
-              detail={<span className="block truncate font-mono">{a.path}</span>}
-              value={a.version ?? undefined}
-              chevron={false}
-              trailing={docs(a)}
-            />
-          ))}
-        </List>
-      )}
-      {available.length > 0 && (
-        <List label="Available" footer={target ? `Installs run in a pane of ${target.name}, so you can see and answer every step.` : undefined}>
-          {available.map((a) => (
-            <Row
-              key={a.id}
-              leading={<EngineTile engine={a.id} />}
-              title={a.name}
-              detail={<span className="block truncate">{a.install_note ?? <span className="font-mono">{a.install}</span>}</span>}
-              chevron={false}
-              trailing={
-                <span className="flex items-center gap-1">
+              icon={<AgentGlyph engine={a.id} size={16} />}
+              iconColor="gray"
+              label={a.name}
+              description={<span className="na-set-mono">{a.path}</span>}
+              control={
+                <Controls>
+                  {a.version && <Value>{a.version}</Value>}
                   {docs(a)}
-                  {a.install && (
-                    <Button size="sm" variant="tint" disabled={!target} onClick={() => install(a)}>
-                      Install
-                    </Button>
-                  )}
-                </span>
+                </Controls>
               }
             />
           ))}
-        </List>
+        </SettingsGroup>
       )}
-      <List footer="Looks again for CLIs you installed outside NeuralAgent.">
-        <Row Icon={RotateCw} title={refreshing ? "Looking…" : "Look for agents again"} chevron={false} onClick={refreshing ? undefined : () => void refresh()} />
-      </List>
-    </div>
-  );
-}
 
-/** The editor as a detail page: new (`profile === null`) or an existing custom profile. */
-export function profileDetail(profile: Profile | null, back: () => void) {
-  return { title: profile ? profile.name : "New profile", node: <ProfileEditor key={profile?.id ?? "new"} profile={profile} onDone={back} /> };
-}
+      {available.length > 0 && !target && (
+        <Banner tone="warning" title="Add a workspace first">
+          Installs run in a pane of a workspace, so you can see and answer every step.
+        </Banner>
+      )}
+      {available.length > 0 && (
+        <SettingsGroup data-setting="available" title="Available" footer={target ? `Installs run in a pane of ${target.name}, so you can see and answer every step.` : undefined}>
+          {available.map((a) => (
+            <SettingRow
+              key={a.id}
+              icon={<AgentGlyph engine={a.id} size={16} />}
+              iconColor="gray"
+              label={a.name}
+              description={a.install_note ?? <span className="na-set-mono">{a.install}</span>}
+              control={
+                <Controls>
+                  {docs(a)}
+                  {a.install && (
+                    <Button size="sm" variant="tinted" disabled={!target} onClick={() => void install(a)}>
+                      Install
+                    </Button>
+                  )}
+                </Controls>
+              }
+            />
+          ))}
+        </SettingsGroup>
+      )}
 
-/** The key a profile's detail page has (phones: `#/settings/profiles/<key>`). */
-export const profileKey = (p: Profile | null) => (p ? `p-${p.id}` : "new");
-
-export function ProfilesPanel() {
-  const nav = useSettingsNav();
-  const profiles = useDaemon((c) => c.state?.profiles);
-  const custom = (profiles ?? []).filter((p) => !p.builtin);
-  const open = (p: Profile | null) => {
-    const d = profileDetail(p, nav.back);
-    nav.push(profileKey(p), d.title, d.node);
-  };
-  return (
-    <div className="flex flex-col gap-7">
-      {custom.length === 0 ? (
-        <Empty
-          Icon={UserCog}
-          title="No profiles yet"
-          detail="A profile starts an agent CLI with your own arguments, for example Claude with another model."
-          action={
-            <Button variant="accent" Icon={Plus} onClick={() => open(null)} className="rounded-full">
-              New profile
+      <SettingsGroup>
+        <SettingRow
+          data-setting="refresh"
+          label="Look for agents again"
+          description="Finds CLIs you installed outside NeuralAgent"
+          keywords={["refresh", "detect"]}
+          control={
+            <Button size="sm" variant="soft" loading={refreshing} leadingIcon={<ArrowClockwiseIcon />} onClick={() => void refresh()}>
+              Look again
             </Button>
           }
         />
-      ) : (
-        <>
-          <List label="Your profiles" footer="A profile starts a CLI with your own arguments, for example another model.">
-            {custom.map((p) => (
-              <Row
-                key={p.id}
-                leading={<EngineTile engine={p.engine} />}
-                title={p.name}
-                detail={<span className="block truncate font-mono">{[p.command, joinArgs(p.args)].filter(Boolean).join(" ")}</span>}
-                onClick={() => open(p)}
-              />
-            ))}
-          </List>
-          <List>
-            <Row Icon={Plus} title="New profile" onClick={() => open(null)} />
-          </List>
-        </>
-      )}
-    </div>
+      </SettingsGroup>
+    </Stack>
   );
 }

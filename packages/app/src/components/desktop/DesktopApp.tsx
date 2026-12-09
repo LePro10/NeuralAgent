@@ -13,11 +13,11 @@ import type { Workspace } from "@neuralagent/protocol";
 import { PageFrameContext } from "@neuralagent/ui";
 import { AGENT_STATUS_LABEL, AppShell, Banner, Button, EmptyState, FolderBadgePlusIcon, SidebarToggle } from "fluid-goo";
 import { MotionConfig } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AgentsDashboard } from "../AgentsDashboard";
 import { HistoryPage } from "../HistoryPage";
 import { UsagePage } from "../UsagePage";
-import { SettingsPage } from "../SettingsPage";
+import { SettingsDialog } from "../SettingsPage";
 import { NeuralPage } from "../NeuralPage";
 import { AutopilotPage } from "../autopilot/AutopilotPage";
 import { useAutopilotSupported, usePilotUi } from "../autopilot/hooks";
@@ -28,7 +28,7 @@ import { LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
 import { openAgentOnDesktop } from "../../lib/openAgent";
 import { ShellSlotsProvider } from "../../lib/shellSlots";
 import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
-import { MOVED_TO_SETTINGS, requestSettingsSection } from "../../lib/settingsRoute";
+import { MOVED_TO_SETTINGS, closeSettings, openSettings as showSettings, useSettingsRoute } from "../../lib/settingsRoute";
 import { attention, failureKey, nextAway, rowMark, sortWorkspaces, visibleSessions } from "./attention";
 import { NeedsYouCapsule } from "./NeedsYou";
 import { DesktopPageFrame, FrameHostContext, ToolbarTitle, type FrameHost } from "./PageFrame";
@@ -64,21 +64,32 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const pages = useMemo(() => PAGES.filter((p) => p.id !== PAGE.settings && (p.optional !== "autopilot" || autopilotOn)), [autopilotOn]);
 
   // ── which page ──
-  // Old routes of pages that moved into Settings (remembered from an earlier run) open their section.
+  // Settings is a dialog over the page (SettingsDialog), not a page. `PAGE.settings` and the pages
+  // that moved into Settings are still asked for (AgentCatalog, an older build's remembered page):
+  // such a request opens the dialog and the window stays where it was. One remembered from the last
+  // run only falls back to home, so Settings does not pop up at launch.
   const moved = workspace ? MOVED_TO_SETTINGS[workspace] : undefined;
-  useEffect(() => {
-    if (!moved) return;
-    requestSettingsSection(moved);
-    setWorkspace(PAGE.settings);
-  }, [moved, setWorkspace]);
+  const asksSettings = workspace === PAGE.settings || !!moved;
+  const place = useRef<string | null>(null);
+  // True while the value remembered from the last run is the one that asks.
+  const stale = useRef(asksSettings);
+  if (!asksSettings) place.current = workspace;
+  useLayoutEffect(() => {
+    if (!asksSettings) {
+      stale.current = false;
+      return;
+    }
+    if (!stale.current) showSettings(moved);
+    setWorkspace(place.current);
+  }, [asksSettings, moved, setWorkspace]);
   const current = useShownWorkspace();
   // Nothing was ever picked (or the old phone tabs were): Neural is home, unless there is no
   // workspace yet. Then the one next step is to add one.
   const unpicked = workspace === null || LEGACY_HOME.includes(workspace);
   const welcome = !!state && workspaces.length === 0 && (unpicked || !isPage(workspace));
-  const page = welcome ? "welcome" : moved || workspace === PAGE.settings ? PAGE.settings : unpicked || workspace === PAGE.add ? PAGE.neural : isPage(workspace) ? (workspace as string) : (current?.id ?? "welcome");
-  const settingsOpen = page === PAGE.settings;
-  const selected = settingsOpen || page === "welcome" ? "" : page;
+  const page = welcome ? "welcome" : unpicked || asksSettings || workspace === PAGE.add ? PAGE.neural : isPage(workspace) ? (workspace as string) : (current?.id ?? "welcome");
+  const settingsOpen = useSettingsRoute((r) => r.open);
+  const selected = page === "welcome" ? "" : page;
 
   // ── the sidebar ──
   const side = useSidebarState();
@@ -96,11 +107,10 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   );
   const openSettings = useCallback(
     (section?: string) => {
-      if (section) requestSettingsSection(section);
-      setWorkspace(PAGE.settings);
+      showSettings(section);
       side.picked();
     },
-    [setWorkspace, side],
+    [side],
   );
 
   // ── who wants you ──
@@ -129,7 +139,8 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const [palette, setPalette] = useState(false);
   useWindowKeys({
     palette: () => setPalette((v) => !v),
-    settings: () => openSettings(),
+    // ⌘, opens Settings and closes it again.
+    settings: () => (useSettingsRoute.getState().open ? closeSettings() : openSettings()),
     sidebar: side.toggle,
     row: (n) => {
       const id = [...pages.map((p) => p.id as string), ...workspaces.map((w) => w.id)][n];
@@ -167,8 +178,6 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
     <AutopilotPage />
   ) : page === PAGE.neural ? (
     <NeuralPage onSettings={() => openSettings()} />
-  ) : settingsOpen ? (
-    <SettingsPage />
   ) : page === PAGE.agents ? (
     <AgentsDashboard />
   ) : page === PAGE.history ? (
@@ -245,6 +254,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               sidebarShown={!side.collapsed}
               onToggleSidebar={side.toggle}
             />
+            <SettingsDialog />
             {shared}
             <ZoomControl />
           </MotionConfig>

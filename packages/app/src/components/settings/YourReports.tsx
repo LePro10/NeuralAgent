@@ -1,8 +1,7 @@
 // Settings → Privacy and support → "Your reports": the problem reports sent from this account and
 // the answers the NeuralAgent team wrote back (D91). Shown only when signed in to Remote and the
 // computer's service knows `reports_mine`.
-import { List, Pill, Row, Spinner } from "@neuralagent/ui";
-import { MessageSquare } from "lucide-react";
+import { Badge, Banner, SettingsGroup, Skeleton } from "fluid-goo";
 import { useEffect, useState } from "react";
 import { reportDate, reportsMine, reportsSupported, type MyReport } from "../../lib/reports";
 import { useClient, useDaemon } from "../../lib/store";
@@ -28,24 +27,41 @@ export function YourReports() {
   }, [client, account, supported]);
 
   if (!account || !supported) return null;
-  if (!reports && !error) return <div className="flex justify-center py-4"><Spinner label="Loading your reports" /></div>;
-  if (error) return <p className="px-1 text-footnote text-dim">Could not load your reports: {error}</p>;
-  if (!reports || reports.length === 0) return null;
+  if (error)
+    return (
+      <Banner tone="neutral" variant="plain">
+        Could not load your reports: {error}
+      </Banner>
+    );
+  if (!reports)
+    return (
+      <SettingsGroup title="Your reports">
+        <div className="na-set-block">
+          <Skeleton lines={2} label="Loading your reports" />
+        </div>
+      </SettingsGroup>
+    );
+  if (reports.length === 0) return null;
 
   return (
-    <List label="Your reports" footer="Answers from the NeuralAgent team appear here and arrive as a notification.">
+    <SettingsGroup data-setting="reports" title="Your reports" footer="Answers from the NeuralAgent team appear here and arrive as a notification.">
       {reports.map((r) => (
-        <div key={r.id} className="flex flex-col gap-2">
-          <Row
-            wrap
-            title={<span className="flex flex-wrap items-center gap-1.5"><span className="truncate">{r.summary}</span><Pill size="sm" tone={tone(r.status)}>{r.status}</Pill></span>}
-            detail={`${r.id} · ${reportDate(r.created_at)}`}
-          />
+        <div key={r.id} className="na-set-note">
+          <div className="na-set-note__head">
+            <span className="na-set-note__text">{r.summary}</span>
+            <Badge tone={tone(r.status)}>{r.status}</Badge>
+          </div>
+          <div className="na-set-note__meta">
+            {r.id} · {reportDate(r.created_at)}
+          </div>
           {r.answers.map((a) => (
-            <Row key={a.at + a.text.slice(0, 8)} wrap Icon={MessageSquare} title={a.text} detail={`NeuralAgent · ${reportDate(a.at)}`} />
+            <div key={a.at + a.text.slice(0, 8)} className="na-set-note__answer">
+              <div className="na-set-note__text">{a.text}</div>
+              <div className="na-set-note__meta">NeuralAgent · {reportDate(a.at)}</div>
+            </div>
           ))}
         </div>
       ))}
-    </List>
+    </SettingsGroup>
   );
 }

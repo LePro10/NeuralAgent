@@ -1,17 +1,17 @@
-// Settings → System (D58-D60): the computer's permissions, how the background service starts, and
-// how it runs. On the desktop the app asks the OS itself (platform.system, src-tauri/src/system.rs);
-// phones and browsers see the same through the daemon: `host_system` for the service and
-// `host_ui` "system.status" (answered by the desktop app while it is open) for permissions.
-import type { DaemonClient, HostSystem } from "@neuralagent/protocol";
-import { Button, Callout, ConfirmSheet, List, Pill, Row, Switch, toast } from "@neuralagent/ui";
-import { AlertTriangle, Check, RotateCw, ShieldCheck, Wrench } from "lucide-react";
+// Settings → System (D58-D60): the computer's permissions, how NeuralAgent starts, whether the
+// computer stays awake for agents, and (one level down) the background service. On the desktop the
+// app asks the OS itself (platform.system, src-tauri/src/system.rs); phones and browsers see the
+// same through the daemon: `host_system` for the service and `host_ui` "system.status" (answered
+// by the desktop app while it is open) for permissions.
+import type { DaemonClient, HostSystem, KeepAwake } from "@neuralagent/protocol";
+import { toast } from "@neuralagent/ui";
+import { Badge, Banner, Button, EmptyState, LaptopIcon, Menu, SettingRow, SettingsGroup, Skeleton } from "fluid-goo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PermissionState, ServiceStart, SystemApi, SystemAutostart, SystemPermission, SystemStatus } from "../../lib/platform";
 import { useClient, usePlatform } from "../../lib/store";
 import { ago } from "../../lib/time";
-import { Choice } from "./panels";
-
-const fail = (e: unknown) => toast((e as Error).message ?? String(e), { tone: "danger" });
+import { Controls, SelectRow, Stack, SwitchRow, Value, fail, useConfirm, useSettings } from "./kit";
+import { useSettingsNav } from "./nav";
 
 const STATE: Record<PermissionState, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
   granted: { label: "On", tone: "success" },
@@ -35,12 +35,7 @@ function useSystemStatus(client: DaemonClient, local: SystemApi | undefined, fas
   const [appClosed, setAppClosed] = useState(false);
   const load = useCallback(async () => {
     try {
-      const s = local
-        ? await local.status()
-        : await client.req<SystemStatus>({
-            m: "host_ui",
-            p: { op: "system.status" },
-          });
+      const s = local ? await local.status() : await client.req<SystemStatus>({ m: "host_ui", p: { op: "system.status" } });
       setStatus(s);
       setAppClosed(false);
     } catch (e) {
@@ -80,9 +75,20 @@ function useHostSystem(client: DaemonClient) {
   return { info, reload: load };
 }
 
+async function restartService(client: DaemonClient, reload: () => void) {
+  try {
+    await client.req({ m: "host_restart" });
+    toast("Restarting the service…");
+    setTimeout(reload, 6000);
+  } catch (e) {
+    fail(e);
+  }
+}
+
 export function SystemPanel({ hostName }: { hostName?: string }) {
   const platform = usePlatform();
   const client = useClient();
+  const nav = useSettingsNav();
   const local = platform.system;
   const [guide, setGuide] = useState<string[] | null>(null);
   const { status, setStatus, appClosed } = useSystemStatus(client, local, !!guide);
@@ -90,139 +96,133 @@ export function SystemPanel({ hostName }: { hostName?: string }) {
   const host = hostName ?? "this computer";
 
   return (
-    <div className="flex flex-col gap-7">
+    <Stack>
       {/* Here the list below says it already; an older service's warning still matters. */}
       {(!local || !info?.host_mode) &&
         info?.warnings.map((w) => (
-          <Callout key={w} tone="warning" Icon={AlertTriangle}>
+          <Banner key={w} tone="warning">
             {w}
-          </Callout>
+          </Banner>
         ))}
       {guide && local && status && (
-        <Guide
-          api={local}
-          status={status}
-          ids={guide}
-          onDone={() => setGuide(null)}
-          onRestart={() => restartService(client, reloadHost)}
-          canRestart={!!info?.can_restart}
-        />
+        <Guide api={local} status={status} ids={guide} onDone={() => setGuide(null)} onRestart={() => void restartService(client, reloadHost)} canRestart={!!info?.can_restart} />
       )}
       <Permissions status={status} api={local} host={host} appClosed={appClosed} onGuide={() => setGuide(toSetUp(status).map((p) => p.id))} guiding={!!guide} />
-      {status && <AutostartList status={status} api={local} onChange={setStatus} />}
-      <Service info={info} host={host} onRestart={() => restartService(client, reloadHost)} />
-    </div>
+      {status && <Autostart status={status} api={local} onChange={setStatus} />}
+      <Power />
+      {info && (
+        <SettingsGroup>
+          <SettingRow
+            data-setting="service"
+            label="Background service"
+            description="Keeps your agents running when the window is closed"
+            detail={`Running since ${ago(info.started_at)}`}
+            keywords={["daemon", "restart", "service"]}
+            onClick={() => nav.push("service", "Background service", <ServiceDetail hostName={hostName} />)}
+          />
+        </SettingsGroup>
+      )}
+    </Stack>
   );
 }
 
-function Permissions({
-  status,
-  api,
-  host,
-  appClosed,
-  onGuide,
-  guiding,
-}: {
-  status: SystemStatus | null;
-  api?: SystemApi;
-  host: string;
-  appClosed: boolean;
-  onGuide: () => void;
-  guiding: boolean;
-}) {
-  const [repair, setRepair] = useState<SystemPermission | null>(null);
+function Permissions({ status, api, host, appClosed, onGuide, guiding }: { status: SystemStatus | null; api?: SystemApi; host: string; appClosed: boolean; onGuide: () => void; guiding: boolean }) {
+  const [confirm, confirming] = useConfirm();
   if (!status) {
     if (!api && appClosed)
       return (
-        <List label="Permissions" footer={`Open NeuralAgent on ${host} to see which permissions are on.`}>
-          <Row title="NeuralAgent is not open on the computer" chevron={false} />
-        </List>
+        <SettingsGroup data-setting="permissions" title="Permissions">
+          <EmptyState size="sm" icon={<LaptopIcon />} title="NeuralAgent is not open on the computer" description={`Open it on ${host} to see which permissions are on.`} />
+        </SettingsGroup>
       );
-    return null;
+    return (
+      <SettingsGroup title="Permissions">
+        <div className="na-set-block">
+          <Skeleton lines={3} label="Checking permissions" />
+        </div>
+      </SettingsGroup>
+    );
   }
   if (!status.permissions.length) return null;
   const missing = toSetUp(status);
   const remote = !api;
+  const repair = (p: SystemPermission) =>
+    confirm({
+      title: `Repair ${p.title}?`,
+      message: "NeuralAgent's entry is removed from System Settings and macOS asks again. Switch it on in the window that opens.",
+      label: "Repair",
+      safe: true,
+      run: () => api?.repair(p.id),
+    });
   return (
     <>
-      <List
-        label={`Permissions on ${host}`}
+      {missing.length > 0 && !guiding && (
+        <Banner
+          tone="warning"
+          title={`${missing.length} permission${missing.length > 1 ? "s" : ""} missing`}
+          actions={
+            remote ? undefined : (
+              <Button size="sm" onClick={onGuide}>
+                Set up
+              </Button>
+            )
+          }
+        >
+          {remote ? "macOS only lets you switch these on at the computer itself: Settings → System → “Set up”." : "One step at a time: each opens the right place in System Settings."}
+        </Banner>
+      )}
+      <SettingsGroup
+        data-setting="permissions"
+        title={`Permissions on ${host}`}
         footer={
           status.os === "macos"
-            ? "Full Disk Access is the one that matters for remote work: without it, agents in Documents, Desktop or Downloads stop at a dialog on the Mac's screen that nobody can answer from the phone. You grant it once; updates keep it."
+            ? "Full Disk Access matters most for remote work: without it, agents in Documents, Desktop or Downloads stop at a dialog on the Mac's screen that nobody can answer from the phone. You grant it once; updates keep it."
             : undefined
         }
       >
         {status.permissions.map((p) => {
           const st = STATE[p.state];
           return (
-            <Row
+            <SettingRow
               key={p.id}
-              title={p.title}
-              detail={p.detail}
-              wrap
-              onClick={remote ? undefined : () => void (p.state === "granted" ? api.open(p.id) : api.request(p.id)).catch(fail)}
-              chevron={false}
-              trailing={
-                <Pill tone={st.tone} dot>
-                  {st.label}
-                </Pill>
+              label={p.title}
+              description={p.detail}
+              control={
+                <Controls>
+                  <Badge tone={st.tone} dot>
+                    {st.label}
+                  </Badge>
+                  {!remote && (
+                    <Button size="sm" variant="ghost" onClick={() => void (p.state === "granted" ? api.open(p.id) : api.request(p.id)).catch(fail)}>
+                      {p.state === "granted" ? "Open" : "Turn on"}
+                    </Button>
+                  )}
+                </Controls>
               }
             />
           );
         })}
-      </List>
-      {remote ? (
-        missing.length > 0 && (
-          <Callout tone="warning" Icon={ShieldCheck} title={`${missing.length} permission${missing.length > 1 ? "s" : ""} missing`}>
-            macOS only lets you switch these on at the computer itself: Settings → System → “Set up all permissions”.
-          </Callout>
-        )
-      ) : (
-        <List footer="“Repair” is for a permission that shows as on in System Settings but does not work (often after an update): it removes the old entry and asks again.">
-          {missing.length > 0 && !guiding && (
-            <Row Icon={ShieldCheck} tile="blue" title="Set up all permissions" detail={`${missing.length} to go, one step at a time`} onClick={onGuide} />
-          )}
-          {missing.length === 0 && <Row Icon={Check} tile="green" title="All needed permissions are on" chevron={false} />}
-          {status.os === "macos" && <Row Icon={Wrench} title="Repair a permission" onClick={() => setRepair(status.permissions[0] ?? null)} />}
-        </List>
-      )}
-      {repair && api && <RepairPicker api={api} permissions={status.permissions} onClose={() => setRepair(null)} />}
-    </>
-  );
-}
-
-function RepairPicker({ api, permissions, onClose }: { api: SystemApi; permissions: SystemPermission[]; onClose: () => void }) {
-  const [pick, setPick] = useState<SystemPermission | null>(null);
-  return (
-    <>
-      <List
-        label="Which one does not work?"
-        action={
-          <Button size="xs" variant="quiet" onClick={onClose}>
-            Done
-          </Button>
-        }
-      >
-        {permissions
-          .filter((p) => p.id !== "automation")
-          .map((p) => (
-            <Row key={p.id} title={p.title} value={STATE[p.state].label} onClick={() => setPick(p)} />
-          ))}
-      </List>
-      <ConfirmSheet
-        open={!!pick}
-        onClose={() => setPick(null)}
-        title={`Repair ${pick?.title ?? ""}?`}
-        message="NeuralAgent's entry is removed from System Settings and macOS asks again. Switch it on in the window that opens."
-        confirmLabel="Repair"
-        onConfirm={async () => {
-          if (!pick) return;
-          await api.repair(pick.id).catch(fail);
-          setPick(null);
-          onClose();
-        }}
-      />
+        {!remote && status.os === "macos" && (
+          <SettingRow
+            label="Repair a permission"
+            description="For one that shows as on in System Settings but does not work, often after an update"
+            keywords={["fix", "broken"]}
+            control={
+              <Menu
+                aria-label="Repair a permission"
+                placement="bottom-end"
+                trigger={
+                  <Button size="sm" variant="soft">
+                    Repair…
+                  </Button>
+                }
+                items={status.permissions.filter((p) => p.id !== "automation").map((p) => ({ label: p.title, onSelect: () => repair(p) }))}
+              />
+            }
+          />
+        )}
+      </SettingsGroup>
+      {confirming}
     </>
   );
 }
@@ -235,21 +235,7 @@ const HOW: Record<string, string> = {
 };
 
 /** One permission at a time: open its pane, wait until it is on, go on. */
-function Guide({
-  api,
-  status,
-  ids,
-  onDone,
-  onRestart,
-  canRestart,
-}: {
-  api: SystemApi;
-  status: SystemStatus;
-  ids: string[];
-  onDone: () => void;
-  onRestart: () => void;
-  canRestart: boolean;
-}) {
+function Guide({ api, status, ids, onDone, onRestart, canRestart }: { api: SystemApi; status: SystemStatus; ids: string[]; onDone: () => void; onRestart: () => void; canRestart: boolean }) {
   const [skipped, setSkipped] = useState<string[]>([]);
   const asked = useRef<string | null>(null);
   const byId = new Map(status.permissions.map((p) => [p.id, p]));
@@ -266,104 +252,62 @@ function Guide({
   }, [api, current]);
   if (!current)
     return (
-      <div ref={box}>
-        <Callout
-          tone="success"
-          Icon={Check}
-          title="Done"
-          action={
-            <Button size="sm" variant="quiet" onClick={onDone}>
-              Close
-            </Button>
-          }
-        >
-          {fdaDone && canRestart ? (
-            <span className="flex flex-col items-start gap-2">
-              Restart the background service once so it uses Full Disk Access (running agents stop and resume).
-              <Button size="sm" Icon={RotateCw} onClick={onRestart}>
+      <Banner
+        ref={box}
+        tone="success"
+        title="Done"
+        actions={
+          <>
+            {fdaDone && canRestart && (
+              <Button size="sm" onClick={onRestart}>
                 Restart the service
               </Button>
-            </span>
-          ) : (
-            "The permissions are set. Updates keep them."
-          )}
-        </Callout>
-      </div>
+            )}
+            <Button size="sm" variant="soft" onClick={onDone}>
+              Close
+            </Button>
+          </>
+        }
+      >
+        {fdaDone && canRestart ? "Restart the background service once so it uses Full Disk Access (running agents stop and resume)." : "The permissions are set. Updates keep them."}
+      </Banner>
     );
   return (
-    <div ref={box}>
-      <Callout
-        tone="accent"
-        Icon={ShieldCheck}
-        title={`Step ${step} of ${ids.length}: ${current.title}`}
-      >
-        <span className="flex flex-col items-start gap-3">
-          {HOW[current.id] ?? current.detail} This page goes on by itself once it is on.
-          <span className="flex gap-2">
-            <Button size="sm" onClick={() => void api.request(current.id).catch(fail)}>
-              Open again
-            </Button>
-            <Button size="sm" variant="quiet" onClick={() => setSkipped((s) => [...s, current.id])}>
-              Skip
-            </Button>
-          </span>
-        </span>
-      </Callout>
-    </div>
+    <Banner
+      ref={box}
+      tone="info"
+      title={`Step ${step} of ${ids.length}: ${current.title}`}
+      actions={
+        <>
+          <Button size="sm" onClick={() => void api.request(current.id).catch(fail)}>
+            Open again
+          </Button>
+          <Button size="sm" variant="soft" onClick={() => setSkipped((s) => [...s, current.id])}>
+            Skip
+          </Button>
+        </>
+      }
+    >
+      {HOW[current.id] ?? current.detail} This page goes on by itself once it is on.
+    </Banner>
   );
 }
 
-const START: Record<string, { value: ServiceStart; title: string; detail: string }[]> = {
+const START: Record<string, { value: ServiceStart; label: string; description: string }[]> = {
   macos: [
-    {
-      value: "off",
-      title: "Off",
-      detail: "The service starts when you open NeuralAgent",
-    },
-    {
-      value: "login",
-      title: "When you log in",
-      detail: "Works without opening the window",
-    },
-    {
-      value: "boot",
-      title: "When the Mac starts",
-      detail: "Even before login (admin password once)",
-    },
+    { value: "off", label: "When I open NeuralAgent", description: "Not before" },
+    { value: "login", label: "When I log in", description: "Works without opening the window" },
+    { value: "boot", label: "When the Mac starts", description: "Even before login (admin password once)" },
   ],
   windows: [
-    {
-      value: "off",
-      title: "Off",
-      detail: "The service starts when you open NeuralAgent",
-    },
-    {
-      value: "login",
-      title: "When you sign in",
-      detail: "Works without opening the window",
-    },
-    {
-      value: "boot",
-      title: "When Windows starts",
-      detail: "Even before sign-in (administrator once)",
-    },
+    { value: "off", label: "When I open NeuralAgent", description: "Not before" },
+    { value: "login", label: "When I sign in", description: "Works without opening the window" },
+    { value: "boot", label: "When Windows starts", description: "Even before sign-in (administrator once)" },
   ],
   linux: [
-    {
-      value: "off",
-      title: "Off",
-      detail: "The service starts when you open NeuralAgent",
-    },
-    {
-      value: "login",
-      title: "When you log in",
-      detail: "A systemd user service",
-    },
-    {
-      value: "boot",
-      title: "When the computer starts",
-      detail: "Even before login (password once)",
-    },
+    { value: "off", label: "When I open NeuralAgent", description: "Not before" },
+    { value: "login", label: "When I log in", description: "A systemd user service" },
+    { value: "boot", label: "When the computer starts", description: "Even before login (password once)" },
   ],
 };
 
@@ -374,9 +318,9 @@ const CAVEAT: Record<string, string> = {
   linux: "Before login there is no desktop session (no microphone, no keyring).",
 };
 
-function AutostartList({ status, api, onChange }: { status: SystemStatus; api?: SystemApi; onChange: (s: SystemStatus) => void }) {
+function Autostart({ status, api, onChange }: { status: SystemStatus; api?: SystemApi; onChange: (s: SystemStatus) => void }) {
   const [busy, setBusy] = useState(false);
-  const options = START[status.os] ?? START.linux;
+  const options = START[status.os] ?? START.linux!;
   const a = status.autostart;
   const set = async (next: SystemAutostart) => {
     if (!api || busy) return;
@@ -392,39 +336,68 @@ function AutostartList({ status, api, onChange }: { status: SystemStatus; api?: 
   };
   if (!api)
     return (
-      <List label="Start automatically" footer="Change this at the computer.">
-        <Row title="Background service" value={options.find((o) => o.value === a.service)?.title ?? a.service} chevron={false} />
-        <Row title="Open the window at login" value={a.window ? "On" : "Off"} chevron={false} />
-      </List>
+      <SettingsGroup data-setting="autostart" title="Startup" footer="Change this at the computer.">
+        <SettingRow label="Agents can run" control={<Value>{options.find((o) => o.value === a.service)?.label ?? a.service}</Value>} />
+        <SettingRow label="Open the window at login" control={<Value>{a.window ? "On" : "Off"}</Value>} />
+      </SettingsGroup>
     );
   const blocked = status.blocked;
   return (
-    <>
-      <List
-        label="Start the background service automatically"
-        footer={
-          a.service === "boot" ? CAVEAT[status.os] : "Stopping the service in the app does not change this; it only decides what happens after a restart."
-        }
-      >
-        {options.map((o) => (
-          <Choice
-            key={o.value}
-            title={o.title}
-            detail={o.detail}
-            checked={a.service === o.value}
-            onSelect={() => !blocked && void set({ ...a, service: o.value })}
-          />
-        ))}
-      </List>
-      <List footer={blocked ?? (status.stale ? "Autostart pointed at another copy of NeuralAgent and now points at this one." : undefined)}>
-        <Row
-          title="Open the window at login"
-          trailing={
-            <Switch label="Open the window at login" checked={a.window} disabled={!!blocked || busy} onChange={(window) => void set({ ...a, window })} />
-          }
-        />
-      </List>
-    </>
+    <SettingsGroup
+      data-setting="autostart"
+      title="Startup"
+      footer={
+        blocked ??
+        (a.service === "boot"
+          ? CAVEAT[status.os]
+          : status.stale
+            ? "Autostart pointed at another copy of NeuralAgent and now points at this one."
+            : "The background service is what runs your agents; it can start before you open the window.")
+      }
+    >
+      <SelectRow stack
+        label="Start the background service"
+        keywords={["autostart", "login", "boot", "startup"]}
+        value={a.service}
+        options={options}
+        disabled={!!blocked || busy}
+        onChange={(service) => void set({ ...a, service })}
+      />
+      <SwitchRow label="Open the window at login" keywords={["autostart", "startup"]} checked={a.window} disabled={!!blocked || busy} onChange={(window) => void set({ ...a, window })} />
+    </SettingsGroup>
+  );
+}
+
+const KEEP: { value: KeepAwake; label: string; description: string }[] = [
+  { value: "off", label: "Never", description: "The computer sleeps as usual" },
+  { value: "while_working", label: "While agents work", description: "Also on battery" },
+  { value: "while_working_on_power", label: "While agents work, on power", description: "Not on battery" },
+];
+
+/** Sleep and restarts: so long tasks finish, and go on after the computer or the service stopped. */
+function Power() {
+  const { settings, set } = useSettings();
+  if (!settings) return null;
+  return (
+    <SettingsGroup title="Long tasks">
+      <SelectRow stack
+        anchor="keep-awake"
+        label="Keep the computer awake"
+        description="So long tasks finish"
+        keywords={["sleep", "battery", "power"]}
+        value={settings.keep_awake}
+        options={KEEP}
+        onChange={(keep_awake) => void set({ keep_awake })}
+      />
+      <SwitchRow
+        anchor="resume"
+        label="Resume agents after a restart"
+        description="Agents that ran when the computer or the service stopped start again where they were"
+        keywords={["restart", "crash"]}
+        checked={settings.resume_on_start}
+        onChange={(resume_on_start) => void set({ resume_on_start })}
+      />
+    </SettingsGroup>
   );
 }
 
@@ -434,57 +407,56 @@ const MODE: Record<string, string> = {
   app: "Started by the app",
 };
 
-function Service({ info, host, onRestart }: { info: HostSystem | null; host: string; onRestart: () => void }) {
-  const [confirm, setConfirm] = useState(false);
-  if (!info) return null;
+/** Settings → System → Background service: how it runs, and restarting it. */
+export function ServiceDetail({ hostName }: { hostName?: string }) {
+  const client = useClient();
+  const { info, reload } = useHostSystem(client);
+  const [confirm, confirming] = useConfirm();
+  const host = hostName ?? "this computer";
+  if (!info)
+    return (
+      <SettingsGroup>
+        <div className="na-set-block">
+          <Skeleton lines={3} label="Asking the service" />
+        </div>
+      </SettingsGroup>
+    );
   return (
-    <>
-      <List
-        label="Background service"
+    <Stack>
+      {info.before_login && (
+        <Banner tone="info" title="Waiting for login">
+          Nobody is logged in yet: the keychain and the microphone come after login.
+        </Banner>
+      )}
+      <SettingsGroup
         footer={
           info.can_restart
             ? "If the service stops unexpectedly, it starts again by itself."
             : `This service was started by an older version. Quit NeuralAgent on ${host} and stop the agents once, then open it again.`
         }
       >
-        <Row title="Running since" value={ago(info.started_at)} chevron={false} />
-        {info.booted_at && <Row title="Computer started" value={ago(info.booted_at)} chevron={false} />}
-        <Row title="Kept running by" value={info.host_mode ? (MODE[info.host_mode] ?? info.host_mode) : "Nothing (older version)"} chevron={false} />
-        {info.restarts > 0 && <Row title="Restarted after a stop" value={`${info.restarts}×`} chevron={false} />}
-        {info.before_login && (
-          <Row title="Waiting for login" detail="Nobody is logged in yet: keychain and microphone come after login." wrap chevron={false} />
-        )}
-        {info.can_restart && (
-          <Row
-            Icon={RotateCw}
-            title="Restart the service"
-            detail="Starts the newest installed version; running agents stop and resume."
-            wrap
-            onClick={() => setConfirm(true)}
+        <SettingRow label="Running since" control={<Value>{ago(info.started_at)}</Value>} />
+        {info.booted_at && <SettingRow label="Computer started" control={<Value>{ago(info.booted_at)}</Value>} />}
+        <SettingRow label="Kept running by" control={<Value>{info.host_mode ? (MODE[info.host_mode] ?? info.host_mode) : "Nothing (older version)"}</Value>} />
+        {info.restarts > 0 && <SettingRow label="Restarted after a stop" control={<Value>{info.restarts}×</Value>} />}
+      </SettingsGroup>
+      {info.can_restart && (
+        <SettingsGroup footer="Starts the newest installed version. Running agents stop for a few seconds and resume where they were.">
+          <SettingRow
+            destructive
+            label="Restart the service"
+            onClick={() =>
+              confirm({
+                title: "Restart the service?",
+                message: "Running agents stop for a few seconds and resume where they were.",
+                label: "Restart",
+                run: () => restartService(client, reload),
+              })
+            }
           />
-        )}
-      </List>
-      <ConfirmSheet
-        open={confirm}
-        onClose={() => setConfirm(false)}
-        title="Restart the service?"
-        message="Running agents stop for a few seconds and resume where they were."
-        confirmLabel="Restart"
-        onConfirm={() => {
-          setConfirm(false);
-          onRestart();
-        }}
-      />
-    </>
+        </SettingsGroup>
+      )}
+      {confirming}
+    </Stack>
   );
-}
-
-async function restartService(client: DaemonClient, reload: () => void) {
-  try {
-    await client.req({ m: "host_restart" });
-    toast("Restarting the service…");
-    setTimeout(reload, 6000);
-  } catch (e) {
-    fail(e);
-  }
 }

@@ -1,0 +1,154 @@
+// Settings → Appearance: light or dark, the accent, how clear the glass is and how much of the
+// accent tints the window, when the AI light shows, and (desktop app) the interface size. All of
+// it is saved on this device: the look in `packages/ui/ui/lib/design.ts`, light/dark in
+// `lib/theme.ts`, the size in `lib/zoom.ts`.
+import { AI_LIGHTS, FLUID_ACCENTS, fluidAccentColor, haptic, setFluidPrefs, useFluidPrefs, type AiLight } from "@neuralagent/ui";
+import { Button, CircleLefthalfFilledIcon, ColorPicker, MoonIcon, SegmentedControl, SettingRow, SettingsGroup, Slider, SunIcon, prefersReducedMotion } from "fluid-goo";
+import { usePlatform } from "../../lib/store";
+import { useTheme, type Appearance } from "../../lib/theme";
+import { useZoom, ZOOM_STEPS } from "../../lib/zoom";
+import { LightPreview } from "./LightPreview";
+import { SelectRow, Stack, Value } from "./kit";
+
+const MODES: { value: Appearance; label: string; icon: React.ReactNode }[] = [
+  { value: "system", label: "System", icon: <CircleLefthalfFilledIcon /> },
+  { value: "light", label: "Light", icon: <SunIcon /> },
+  { value: "dark", label: "Dark", icon: <MoonIcon /> },
+];
+
+const SWATCHES = FLUID_ACCENTS.map((id) => ({ value: fluidAccentColor(id), label: id.charAt(0).toUpperCase() + id.slice(1) }));
+
+const CLARITY = [
+  { value: "0.15", label: "Frosted" },
+  { value: "0.5", label: "Regular" },
+  { value: "0.85", label: "Clear" },
+];
+/** The clarity step nearest to a saved value (older versions saved any percentage). */
+const clarityOf = (t: number) => CLARITY.reduce((best, o) => (Math.abs(Number(o.value) - t) < Math.abs(Number(best.value) - t) ? o : best)).value;
+
+const LIGHTS: Record<AiLight, { label: string; description: string }> = {
+  alerts: { label: "When an agent needs you", description: "Orange when it asks, red when it failed" },
+  always: { label: "Also while agents work", description: "Every working agent glows" },
+  off: { label: "Never", description: "No light at all" },
+};
+const LIGHT_OPTIONS = AI_LIGHTS.map((value) => ({ value, ...LIGHTS[value] }));
+
+export const modeLabel = (a: Appearance | undefined) => MODES.find((m) => m.value === (a ?? "system"))?.label ?? "System";
+
+export function AppearancePanel() {
+  const appearance = useTheme((t) => t.appearance) ?? "system";
+  const setAppearance = useTheme((t) => t.setAppearance);
+  const { accent, translucency, tint, light } = useFluidPrefs();
+  const zoomable = !!usePlatform().zoom;
+  return (
+    <Stack>
+      <SettingsGroup title="Theme">
+        <SettingRow
+          data-setting="mode"
+          label="Appearance"
+          keywords={["light", "dark", "system", "mode", "theme"]}
+          control={
+            <SegmentedControl
+              aria-label="Appearance"
+              size="sm"
+              options={MODES}
+              value={appearance}
+              onValueChange={(v) => {
+                haptic("select");
+                setAppearance(v);
+              }}
+            />
+          }
+        />
+        <SettingRow
+          data-setting="accent"
+          label="Accent"
+          keywords={["colour", "color"]}
+          control={
+            // Fluid Goo's default accent is blue, so "blue" stands for the default.
+            <ColorPicker
+              aria-label="Accent"
+              size="sm"
+              allowCustom={false}
+              swatches={SWATCHES}
+              value={fluidAccentColor(accent ?? "blue")}
+              onValueChange={(v) => {
+                haptic("select");
+                const id = FLUID_ACCENTS.find((a) => fluidAccentColor(a) === v) ?? null;
+                setFluidPrefs({ accent: id === "blue" ? null : id });
+              }}
+            />
+          }
+        />
+      </SettingsGroup>
+
+      <SettingsGroup title="Glass">
+        <SettingRow
+          data-setting="clarity"
+          label="Clarity"
+          description="How much shows through bars, menus and sheets"
+          keywords={["translucency", "frosted", "clear", "blur"]}
+          control={<SegmentedControl aria-label="Clarity" size="sm" options={CLARITY} value={clarityOf(translucency)} onValueChange={(v) => setFluidPrefs({ translucency: Number(v) })} />}
+        />
+        <SettingRow
+          data-setting="tint"
+          label="Tint"
+          description="How much of the accent colours the window"
+          control={<Slider className="na-set-slider" aria-label="Tint" min={0} max={100} step={5} value={Math.round(tint * 100)} onValueChange={(v) => setFluidPrefs({ tint: v / 100 })} />}
+        />
+      </SettingsGroup>
+
+      <SettingsGroup title="AI light" footer="The light around a pane, the window and the message field. With many agents open, it says the most when it only shows for the one that needs you.">
+        <SelectRow stack
+          anchor="light"
+          label="Show the light"
+          keywords={["glow", "edge", "border", "needs you", "alerts"]}
+          value={light}
+          options={LIGHT_OPTIONS}
+          onChange={(v) => setFluidPrefs({ light: v })}
+        />
+        <LightPreview light={light} />
+      </SettingsGroup>
+
+      <SettingsGroup title="Motion">
+        <SettingRow
+          label="Reduce motion"
+          description="Follows the setting of your system"
+          keywords={["animation", "accessibility"]}
+          control={<Value>{prefersReducedMotion() ? "On" : "Off"}</Value>}
+        />
+      </SettingsGroup>
+
+      {zoomable && <InterfaceSize />}
+    </Stack>
+  );
+}
+
+/** Desktop: how big everything is drawn (the window's zoom), with the shortcuts that change it. */
+function InterfaceSize() {
+  const { scale, setScale } = useZoom();
+  const mod = navigator.userAgent.includes("Mac") ? "⌘" : "Ctrl ";
+  const min = Math.round(ZOOM_STEPS[0]! * 100);
+  const max = Math.round(ZOOM_STEPS.at(-1)! * 100);
+  return (
+    <SettingsGroup
+      title="Interface size"
+      footer={`Text and controls in this window, on this computer only. Also ${mod}+ and ${mod}−, ${mod}0 for 100%, ${mod.trim()} with the scroll wheel, or a pinch.`}
+    >
+      <SettingRow
+        data-setting="zoom"
+        label="Size"
+        keywords={["zoom", "scale", "text size"]}
+        control={
+          <span className="na-set-controls">
+            <Slider className="na-set-slider" aria-label="Interface size" min={min} max={max} step={10} ticks value={Math.round(scale * 100)} onValueChange={(v) => setScale(v / 100)} />
+            <Value>{Math.round(scale * 100)}%</Value>
+            <Button size="sm" variant="soft" disabled={scale === 1} onClick={() => setScale(1)}>
+              Reset
+            </Button>
+          </span>
+        }
+      />
+    </SettingsGroup>
+  );
+}

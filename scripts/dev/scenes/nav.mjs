@@ -20,10 +20,13 @@ export default async ({ p, shot, sleep, go, more, tap, phone }) => {
     await p.mouse.wheel(0, 900);
     await sleep(600);
     await shot("03-settings-end");
-    for (const [name, file] of [["Remote access", "04-remote"], ["MCP servers", "05-mcp"]]) {
-      await more(name);
-      await shot(file);
-    }
+    // Remote access is the computer's row at the top of Settings now.
+    await go("Settings");
+    await tap(p.locator(".na-set-root .fg-setting__label").first());
+    await sleep(1300);
+    await shot("04-remote");
+    await more("MCP servers");
+    await shot("05-mcp");
     return;
   }
   await go("Agents");
@@ -55,8 +58,10 @@ export default async ({ p, shot, sleep, go, more, tap, phone }) => {
   await p.mouse.move(900, 450);
   await sleep(500);
   await shot("04-settings");
-  await shot("04-settings-list", { clip: { x: 0, y: 0, width: 440, height: 900 } });
   for (const [name, file] of [["Remote access", "05-remote"], ["MCP servers", "06-mcp"]]) {
+    // Settings is a dialog now: close it, so the sidebar's foot can be clicked again.
+    await p.keyboard.press("Escape");
+    await sleep(600);
     await more(name);
     await p.mouse.move(900, 450);
     await sleep(500);

@@ -14,7 +14,7 @@
 // PaneStack.tsx: `shell.adoptScroller(top, live[0])`), so a pushed pane cannot be the docked
 // conversation yet, and the tab bar cannot hide while a pane is pushed. The agent screen is
 // written as "a bar, then content" and can become a pane the day the library allows it.
-import { PageFrameContext, Surface, openLayerCount } from "@neuralagent/ui";
+import { PageFrameContext, Surface, openLayerCount, useAiLight } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, MobileShell, PaneStack, TabBar, TabBarAccessoryButton, TabBarAccessoryContent, useMobileShell, type PaneStackEntry, type TabBarItem, type TabBarLinkProps } from "fluid-goo";
 import { MotionConfig } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -183,6 +183,9 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
     badge: id === "agents" && inbox.counts.needs ? inbox.counts.needs : undefined,
   }));
 
+  // The AI light as chosen in Settings → Appearance (default: only when the agent needs you or failed).
+  const light = useAiLight();
+
   // Back in the bar and the swipe: the page leaves at once, the history follows.
   const onPanes = (next: PaneStackEntry[]) => {
     if (next.length >= pages.length) return;
@@ -201,6 +204,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
                 className="na-phone"
                 data-space="agent"
                 data-body={body}
+                light={light}
                 status={session ? sessionStateOf(session.status, session.alive) : undefined}
                 dock={<div ref={setDock} className="na-dock" />}
               >
@@ -213,6 +217,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
                 mode="page"
                 className="na-phone"
                 data-space="tabs"
+                light={light}
                 tabBar={
                   <TabBar
                     data-tour="tabs"
