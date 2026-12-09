@@ -9,6 +9,7 @@
  */
 import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
 import { ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
+import { useAiLight } from "@neuralagent/ui";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, SessionBanner, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useClient, usePlatform } from "../../lib/store";
@@ -70,6 +71,8 @@ export interface ComposerProps {
 }
 
 export function Composer({ session, meta, chat, entries, tasks, busy, phone, focused, empty, gate, onTerminal, onSubmitted, onAgent, onOutput, activityOpen, onActivityOpenChange }: ComposerProps) {
+  // The AI light as chosen in Settings → Appearance: around the field only while this pane is focused.
+  const composerLight = useAiLight().composer;
   const sid = session.id;
   const client = useClient();
   const platform = usePlatform();
@@ -318,7 +321,7 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
         gate={gate.node}
         keepKeyboard={phone}
         autoFocus={focused && !phone && !asking}
-        light={focused}
+        light={focused && composerLight}
         placeholder={placeholder}
         compactPlaceholder={gate.placeholder ?? "Reply"}
         banner={banner}
