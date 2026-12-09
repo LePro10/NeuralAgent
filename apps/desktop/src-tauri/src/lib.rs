@@ -189,7 +189,8 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, _, event| voice::on_shortcut(app, event.state)).build())
         .setup(|app| {
             // Launch: before the page paints, the window shows its own colour. The config's is the
-            // dark launch screen's (Fluid Goo's window colour, `--fg-window`: #0e0e10 / #f5f5f7); in light mode use the light one.
+            // dark launch screen's (Fluid Goo's window colour, `--fg-window`: #0e0e10 / #f5f5f7);
+            // in light mode use the light one.
             if let Some(w) = app.get_webview_window("main")
                 && matches!(w.theme(), Ok(tauri::Theme::Light))
             {

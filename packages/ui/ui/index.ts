@@ -6,7 +6,6 @@ export * from './components/core';
 export * from './components/layout';
 export * from './components/overlays';
 export * from './components/effects';
-export * from './components/data';
 export * from './components/ai';
 export * from './lib/cn';
 export * from './lib/motion';

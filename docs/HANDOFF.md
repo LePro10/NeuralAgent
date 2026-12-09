@@ -15,11 +15,16 @@ bar, compare side by side) and `ref/before/` (the app before).
 Owner's answers (2026-12-09): library bugs are fixed in `~/Documents/fluid-goo` on a branch, npm
 release only with their go; scope = the apps (desktop, phone remote, Android), landing page later;
 agents may commit locally (no push, no release); never touch the running installed app.
-**Main is not releasable until this round is done:** `/admin`, the website demo and the voice HUD
-still render old components through the flipped `byDesign` (check before any deploy).
+**State on 2026-12-09 (evening): every screen in scope is rebuilt and checked in test browsers;
+nothing is pushed, released or deployed.** Not seen by anyone yet: the real Tauri window, a real
+phone, the installed PWA (see "What is left" below). `/admin` and the website (landing page, demo
+stage) are not migrated: they are the next round, and they keep the remaining old `@neuralagent/ui`
+parts and `lib/theme.ts` schemes alive.
+The bullets A to R below are the build agents' reports. Fixed since they were written: the phone
+nav bar spacer, the composer's light, `useUi().sidebarPinned`, `session_seen` from the pane and
+the phone, the `.cv-scroll` scene selector, the serif face and the `--cv-*` tokens, the native
+window colours.
 
-Stage (see the note): **0 done** (`4c84d78`: fluid-goo 0.19.0, `FluidApp` root, one design,
-stylesheet static). **1 in progress.**
 - Done in 1 (orchestrator): admin, demo and HUD on the Fluid root (`146b3fd`); the seams
   (`e823a1b`: `components/desktop/DesktopApp.tsx` split from `App.tsx`, `lib/nav.tsx`,
   `components/status/AgentStatus.tsx`, `PageFrameContext` in `ui/components/layout/Page.tsx`);
@@ -85,7 +90,10 @@ stylesheet static). **1 in progress.**
   - **The built page under the app's CSP is clean**: `scripts/dev/prod.mjs` serves the desktop
     production build with the CSP of `tauri.conf.json`; scenes workspace, pages, settings, tour,
     files, changes, browser, toasts, fluid-claude, claude-states, termtext (desk) and phone ran
-    with no blocked resource and no page error.
+    with no blocked resource and no page error. It serves the `dev.html` entry; `index.html`
+    and `hud.html` of the real build have one inline script (the launch frame's, there since
+    0.6.0, allowed by its hash) and no `<style>` element, so Tauri 2.12 leaves `style-src`
+    alone (`tauri/src/manager/mod.rs`: nonces only for `<style>` elements in the page).
   - **The real Tauri window was not started, on purpose.** A second start with the app id
     `dev.neuralhub.neuralagent` goes through the single-instance socket
     (`/tmp/dev_neuralhub_neuralagent_si.sock`) to the owner's running app, a fresh home registers
@@ -94,17 +102,26 @@ stylesheet static). **1 in progress.**
     here anyway. **For the owner (2 minutes, by eye):** traffic lights against the sidebar head
     (`trafficLightPosition` is not set; the desktop agent guessed x 20 / y 22), the drag region,
     the voice HUD window, the window colour before the page paints. A separate start needs
-    another identifier (`tauri build --debug --no-bundle --config '{"identifier":"…smoke"}'`), a
+    another identifier (`tauri build --debug --no-bundle --config '{"identifier":"…smoke"}'`:
+    untested, nobody ran it), a
     `/tmp` `NEURALAGENT_HOME` with dictation off, and the inherited `NEURALAGENT_*` unset.
-  - **Stage 5 turned out small.** A module graph over every entry (desktop, HUD, site, demo,
-    admin, remote) plus a name scan found no dead app files: what is old in `@neuralagent/ui`
-    is still used by the shelved pages, the call UI, the site and `/admin`. Removed: seven
-    components nothing used (`AgentTrace`, `Meter`, `TickRing`, `LightBorder`, `LogoIntro`,
-    `ParticleOrb`, `TextScramble`), `phoneToasts`, `useUi().sidebarPinned`; the launch note's
-    buttons are library buttons. Live screens take from the old library only helpers (`toast`,
-    `useLayoutMode`, `haptic`, layers, the design bridge, `Page` as the frame bridge) and
-    `ContextMenu` in `TerminalView` (it has the screen preview). Not done: `lib/theme.ts`
-    schemes + `THEME_SCRIPT` (own commit, re-run `launch.mjs`), `/admin` migration.
+  - **Stage 5 (old code out), done as far as this round goes.** Removed from `@neuralagent/ui`:
+    55 component files nothing outside the library reached (the old `AppShell`, `Sidebar`, `Dock`,
+    `Island`, `TabBar`, `CommandPalette`, the charts, `ToolCallCard`, `QuestionCard`, `ModelPill`,
+    `Glass`, `AuroraField`, `Odometer`, `AgentTrace`, `ParticleOrb` and more, each with its
+    `.fluid` twin), `styles/claude.css` (`--cv-*`), `--claude-serif` and the Source Serif
+    package, `phoneToasts`, `useUi().sidebarPinned`. How they were found: names imported from
+    the library by `packages/app`, `apps/**` and `scripts`, followed through the library's own
+    imports; then the compiler, the tests, both builds and the scenes on a fresh seed confirmed
+    it. (A bundler module graph is useless for this: barrels keep everything "reached".)
+    What stays, and why: 83 library files still used by the shelved pages (Neural, Autopilot,
+    History), the call UI, the site, the demo and `/admin`; the css of the removed components in
+    `packages/ui/ui/styles/` (nobody checked which rules are dead); `lib/theme.ts` schemes and
+    `THEME_SCRIPT`'s scheme part, because the website demo's look picker
+    (`apps/web/src/demo/{api,stage,frame,isolate}`) drives them: remove them in the landing-page
+    round. Live screens take from the old library only helpers (`toast`, `useLayoutMode`,
+    `haptic`, layers, the design bridge, `Page` as the frame bridge) and `ContextMenu` in
+    `TerminalView` (it has the screen preview).
   What is left, in this order:
   1. The owner's look at the real window (above), then `trafficLightPosition` if needed.
   2. Frame times in a wall of 16 panes: measured on the production build in WebKit (the Mac

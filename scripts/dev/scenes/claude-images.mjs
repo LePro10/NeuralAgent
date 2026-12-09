@@ -56,7 +56,7 @@ export default async ({ p, shot, sleep, tap, phone, home, req, args }) => {
   const chat = p.getByRole("tab", { name: "Chat" }).first();
   if (await chat.count()) await chat.click().catch(() => {});
   await sleep(2500);
-  const scroller = p.locator(".cv-scroll").first();
+  const scroller = p.locator(".cc-scroll").first();
   await scroller.evaluate((el) => el.scrollTo(0, 0)).catch(() => {});
   await sleep(1200);
   await shot("01-images");

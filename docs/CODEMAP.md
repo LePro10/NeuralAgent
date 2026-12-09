@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-09 by `node scripts/codemap.mjs` (900 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-09 by `node scripts/codemap.mjs` (851 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -44,7 +44,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **dictations.rs** (140) — The last dictations, kept on this computer so a text is not lost when the app it was typed · `const KEEP, struct Dictation, struct Dictations`
 - **duck.rs** (987) — Lowers other audio while the user talks to the computer (D73, `docs/notes/ducking.md`): while · `const DEFAULT_LEVEL, enum Reason, enum Route, struct Target, trait Backend, impl Backend for Box, struct Duck, struct Ducking, voice(), configure(), duck_call(), struct DuckApp, duck_apps(), duck_allow_apps()`
 - **hud.rs** (87) — A small pill at the bottom of the screen while dictating or after "Hey Neural", so the user · `create(), update(), hud_call()`
-- **lib.rs** (279) — `run_service(), run()`
+- **lib.rs** (280) — `run_service(), run()`
 - **main.rs** (11) — Prevents an extra console window on Windows in release builds.
 - **mic.rs** (198) — Microphone capture: the default input device as 16 kHz mono f32 chunks. · `take_level(), meter(), struct Mic, probe(), impl Drop for Mic`
 - **models.rs** (3) — Voice models moved to `na_voice::download` so the daemon can manage them for remote clients.
@@ -282,12 +282,12 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **call.rs** (759) — Voice calls with Neural. The client streams echo-cancelled microphone audio; everything · `const OUT_RATE, struct Engines, struct Calls, struct CallHandle, impl Drop for CallHandle, lang_of()`
 - **catalog.rs** (315) — Known agent CLIs: how to find, install, start and resume them, and how we get their status. · `enum PromptMode, enum Hooks, struct Agent, const AGENTS, agent(), detect(), parse_version()`
 - **claude_view.rs** (2310) — Claude view: reads the transcript of a Claude Code session (JSONL in `~/.claude/projects`) · `struct ClaudeView, struct Parsed, const EFFORTS, effort_from_output(), detect_effort(), settings_effort(), parse_line(), parse_line_in(), detect_prompt(), detect_activity(), detect_mode(), claude_dir(), match_files()`
-- **core.rs** (1583) — The daemon's state and everything that changes it. · `now_ms(), err(), struct Core, struct Subscription, apply()`
+- **core.rs** (1587) — The daemon's state and everything that changes it. · `now_ms(), err(), struct Core, struct Subscription, apply()`
 - **cv_action.rs** (618) — Claude view: actions the phone asks for (`Request::CvAction`), done by typing the CLI's own · `menu_now()`
 - **cv_commands.rs** (369) — Claude view: the slash commands of Claude Code (table for CLI 2.1.316) plus the user's, · `builtin(), front_matter(), read_small(), collect_commands(), collect_skills(), collect_plugins()`
 - **cv_image.rs** (290) — Images in a Claude transcript (a `Read` of a picture, pasted images, screenshots from MCP · `const MAX_SEND, images_in(), index_of(), image_ref(), image_url(), dims(), serve(), fit()`
 - **cv_parse.rs** (485) — Claude view: the less common transcript shapes, kept out of `claude_view::parse_line`. · `between(), tool_meta(), agent_result_text(), task_kind(), task_notification(), enum ShellLine, shell_line(), split_pasted(), hook_attachment(), stop_hook_summary(), api_error(), refusal(), enum QueueOp, queue_op()` +4
-- **cv_screen.rs** (273) — Claude view: more that is read off the CLI's screen. The busy spinner (Claude Code drops · `spinner(), is_spinner(), checkbox(), wants_text(), detect_menu(), fingerprint(), classify()`
+- **cv_screen.rs** (335) — Claude view: more that is read off the CLI's screen. The busy spinner (Claude Code drops · `spinner(), busy_hint(), conversation_print(), checkbox(), wants_text(), detect_menu(), fingerprint(), classify()`
 - **cv_tasks.rs** (869) — Claude view: the background tasks of a conversation (subagents, background shells, monitors). · `valid_agent_id(), subagent_dir(), subagent_path(), struct Tasks, struct Step, last_step(), step_label()`
 - **discord.rs** (1043) — Discord Rich Presence (Settings → Discord, D72). `discord_presence` is a privacy preset (Off, · `struct Extra, gather(), resolve(), presence(), card(), compact(), duration(), model_label(), streak(), preview(), struct Discord, impl Ipc for DiscordIpcClient`
 - **env.rs** (225) — The environment agents run in. · `const STRIP, struct LoginEnv, default_shell()`
@@ -314,7 +314,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **service.rs** (189) — The service's side of the host that keeps it running (D59). · `const RESTART, const HANDOVER, static SHUTDOWN, init(), host_mode(), booted_at(), before_login(), system(), restart(), watch_handover()`
 - **speech.rs** (64) — Process-wide speech memory rules (D74, D75). · `const MALLOC_ENV, forget_malloc_env(), parakeet()`
 - **ssh.rs** (379) — Workspaces on other computers over SSH (D87). The system `ssh` does everything, so · `quote(), validate(), list(), parse_listing(), roots(), mkdir(), resolve(), git_summary(), launch(), known_hosts(), parse_config()`
-- **status_watch.rs** (231) — Keeps a Claude session's status honest against what its screen shows. · `const CALM, const SPIN, const SUBAGENT_QUIET, struct Look, struct Watch, correct()`
+- **status_watch.rs** (359) — Keeps a Claude session's status honest against what its screen shows. · `const CALM, const SPIN, const SETTLE, const SUBAGENT_QUIET, struct Look, struct Shown, struct Watch, correct()`
 - **telemetry.rs** (410) — Anonymous usage stats and problem reports (Settings → Privacy, docs/notes/insights.md). · `struct Telemetry, enabled(), os_version(), os_label(), ping_body(), start(), redact(), diagnostics(), send_report(), reports_mine()`
 - **usage.rs** (642) — Token use and cost from the CLIs' own transcripts, so it covers every conversation on this · `struct Price, price(), struct Usage, claude_limits(), since_day(), today()`
 
@@ -487,7 +487,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **stickModel.ts** (152) — The decision part of "stick to the bottom" (no DOM, tested in `lib/stickModel.test.ts`). · `NEAR_END, interface Metrics, class StickModel, firstVisible()`
 - **toolText.ts** (329) — Words and numbers for tool calls (pure, no React; tested in `lib/cvEntries.test.ts`): · `type Use, type Res, str, short, inputOf, type ToolMeta, interface Hunk, metaOf, toolTitle(), VERB, verbOf, toolArg(), isPathTool, isCodeArg` +18
 - **tools.tsx** (135) — What a tool call shows when its row is opened, with the library's parts: a command as · `CwdContext, useRel, picsOf(), picName, resultText, outputText(), Output(), ChangeDiff(), EditBody(), Todos(), StepBody(), hasBody()`
-- **transcriptData.ts** (278) — Entries → what the library's transcript parts need (pure; tested in `lib/cvKit.test.ts`). · `interface PromptTurn, promptTurns(), type TurnState, turnState(), turnFooter(), type StepLine, stepLines(), lookedTitle(), shortPath(), interface ToolLine, toolLine(), unknownTitle, toolMeta(), activityWord()` +10
+- **transcriptData.ts** (281) — Entries → what the library's transcript parts need (pure; tested in `lib/cvKit.test.ts`). · `interface PromptTurn, promptTurns(), type TurnState, turnState(), turnFooter(), type StepLine, stepLines(), lookedTitle(), shortPath(), interface ToolLine, toolLine(), unknownTitle, toolMeta(), activityWord()` +10
 - **useChatSession.ts** (254) — What a chat keeps while its composer comes and goes (an unfocused desktop pane has none): · `interface Chip, flash, interface ChatSession, useChatSession()`
 - **useConversation.ts** (68) — The conversation of a Claude session, live from the daemon (reconnects included). With · `useConversation(), interface Tasks, useTaskList()`
 - **useDictation.ts** (75) — Speech to text: records on this device (16 kHz mono PCM), the host's local model transcribes. · `useDictation()`
@@ -614,7 +614,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **cvEntries.test.ts** (173)
 - **cvImages.test.ts** (51)
 - **cvImages.ts** (98) — Images in the Claude view (a `Read` of a picture, pasted images, MCP screenshots). The daemon · `REMOTE_EDGE, edgeFor, interface Loaded, b64ToBlob(), fromData, class ImageCache, fitBox(), sourceOf(), withoutSources, saveName(), kb`
-- **cvKit.test.ts** (229) — The chat's pure mapping onto the Fluid Goo Claude Code kit: transcript rows, asks, composer data.
+- **cvKit.test.ts** (231) — The chat's pure mapping onto the Fluid Goo Claude Code kit: transcript rows, asks, composer data.
 - **cvWork.test.ts** (91) — Background work of a Claude conversation: status, ids, summary, fade, tree (components/claude/work.ts).
 - **dictations.test.ts** (24)
 - **dictations.ts** (14) — Formatting for the kept dictations (D85, `components/settings/DictationHistory.tsx`). · `dictationTime(), wordCount`
@@ -689,25 +689,18 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **link.test.ts** (120) — Stands in for the browser's WebSocket; the test plays the relay.
 
 ## packages/ui/ui/
-- **index.ts** (23) — Everything, for projects that install the whole library. Copy-in projects
+- **index.ts** (22) — Everything, for projects that install the whole library. Copy-in projects
 
 ## packages/ui/ui/components/ai/
 - **AssistantOrb.tsx** (24) — Luna's presence in chat: the voice orb, driven by assistant state. · `AssistantOrb()`
-- **ChangePill.tsx** (39) — What an answer changed, as small pills under it ("Moved Gym to 18:00", · `interface Change, ChangePills()`
 - **Composer.fluid.tsx** (273) — Composer, SendButton and ComposerDock in the fluid design (D94). · `FluidComposer(), FluidSendButton(), FluidComposerDock()`
 - **Composer.tsx** (350) — The assistant's input: a slim glass pill (44px on phones, 40 on desktop) · `type Attachment, interface ComposerHandle, interface ComposerProps, Composer, SendButton, ComposerDock`
 - **ConfirmCard.fluid.tsx** (39) — ConfirmCard in the fluid design (D94): Fluid Goo's `PermissionPrompt`, controlled. · `FluidConfirmCard()`
 - **ConfirmCard.tsx** (66) — Approval before an external or irreversible action (send a mail, pay, · `type Decision, interface ConfirmCardProps, ConfirmCard`
-- **DiffCard.fluid.tsx** (33) — DiffCard in the fluid design (D94): a Fluid Goo `Card` holding `DiffView` (green/red washes, · `FluidDiffCard()`
-- **DiffCard.tsx** (106) — What a change did, line by line. Inline (one column, red out / green in) · `type DiffLine, diffLines(), interface DiffCardProps, DiffCard`
 - **EmptyChatHero.fluid.tsx** (27) — EmptyChatHero in the fluid design (D94): Fluid Goo's `ChatGreeting`. · `FluidEmptyChatHero()`
 - **EmptyChatHero.tsx** (53) — The first screen of a chat: the mark (or a small orb), a greeting that · `interface EmptyChatHeroProps, EmptyChatHero`
 - **Message.fluid.tsx** (91) — Messages in the fluid design (D94): Fluid Goo's `ChatMessage`, `ChatAction` and `Divider`. · `FluidUserBubble(), FluidAssistantMessage(), FluidMessageActions(), FluidChatDivider()`
 - **Message.tsx** (129) — Messages. The user speaks in a bubble (right, tail at the bottom-right); · `interface UserBubbleProps, interface AssistantMessageProps, type Feedback, interface MessageActionsProps, UserBubble, AssistantMessage, MessageActions, ChatDivider`
-- **ModelPill.fluid.tsx** (49) — ModelPill in the fluid design (D94): a soft capsule button (Fluid Goo `fg-button--soft`, sm) · `FluidModelPill()`
-- **ModelPill.tsx** (84) — Which model answers this chat. A quiet pill in the chat header that opens a · `interface ModelOption, interface ModelPillProps, ModelPill`
-- **QuestionCard.fluid.tsx** (57) — QuestionCard in the fluid design (D94): Fluid Goo's `QuestionCard`, one per question. · `FluidQuestionCard()`
-- **QuestionCard.tsx** (113) — When the assistant needs a decision, it asks with options instead of a wall · `interface Question, interface Answer, interface QuestionCardProps, QuestionCard`
 - **Sources.fluid.tsx** (81) — Sources in the fluid design (D94). Fluid Goo has no citation part, so these are built from its · `FluidSourceIcon(), FluidCitation(), FluidSourceCards(), FluidSourceStack()`
 - **Sources.tsx** (115) — Sources make an answer checkable. Inline, a numbered citation sits where a · `interface Source, SourceIcon, Citation, SourceCards, SourceStack`
 - **StreamingText.fluid.tsx** (29) — StreamingText in the fluid design (D94): Fluid Goo's `Markdown` (full chat markdown, dangling · `FluidStreamingText()`
@@ -716,11 +709,9 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **Suggestions.tsx** (57) — Starting points for an empty chat. Suggestions are real next steps from · `interface Suggestion, interface SuggestionGridProps, SuggestionGrid`
 - **Thinking.fluid.tsx** (38) — ThinkingIndicator in the fluid design (D94). · `FluidThinkingIndicator()`
 - **Thinking.tsx** (61) — "Working" indicators, quietest first. Use the one that matches what you · `type ThinkingVariant, ThinkingIndicator`
-- **ToolCallCard.fluid.tsx** (38) — ToolCallCard in the fluid design (D94): Fluid Goo's `ToolStep` (one calm row that pours open · `FluidToolCallCard()`
-- **ToolCallCard.tsx** (98) — A tool call as a first-class event, not a log line. Four states, one card: · `type ToolState, interface ToolCallCardProps, ToolCallCard`
 - **VoiceOverlay.tsx** (155) — Voice mode (the call screen): the assistant's orb in the middle, a status word under it, and · `type VoiceState, interface VoiceOverlayProps, VoiceOverlay(), interface VoiceControlProps, VoiceControl()`
 - **Waveform.tsx** (94) — Voice level as bars. With `stream` (a MediaStream from getUserMedia) the · `Waveform(), requestMic()`
-- **index.ts** (18)
+- **index.ts** (13)
 - **stream.ts** (98) — Streaming helpers. Networks deliver tokens in bursts (a worker batches · `releaseStep(), toWordEnd(), useSmoothText(), useStable(), useLinger(), useElapsed()`
 
 ## packages/ui/ui/components/core/
@@ -732,8 +723,6 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **Button.tsx** (137) — Buttons. Pill-shaped, light type, no glow. One action per view is `primary` · `type ButtonVariant, type ButtonSize, interface ButtonProps, Button, type IconButtonVariant, IconButton`
 - **Chips.fluid.tsx** (59) — Chips, ToggleChip and Pill in the fluid design (D94). · `FluidChips(), FluidToggleChip(), FluidPill()`
 - **Chips.tsx** (91) — Chips filter, Pills label. Chips are buttons (h-control-sm: 36 on phones, quiet surfaces, scroll · `interface ChipOption, type Tone, TONE, Chips, ToggleChip, Pill`
-- **ConnectionPill.fluid.tsx** (34) — ConnectionPill in the fluid design (D94): a Fluid Goo `Glass` capsule with its activity · `FluidConnectionPill()`
-- **ConnectionPill.tsx** (38) — Calm connection indicator: a small material pill that drops in under the · `ConnectionPill`
 - **Feedback.fluid.tsx** (99) — States in the fluid design (D94). · `FluidEmpty(), FluidCallout(), FluidStatusDot(), FluidSpinner(), FluidSkeleton(), FluidSkeletonText(), FluidSkeletonRow(), FluidSkeletonList(), FluidKbd()`
 - **Feedback.tsx** (110) — States are part of the feature: empty, loading, error, live. · `Empty, Callout, StatusDot, Spinner, Skeleton, SkeletonText, SkeletonRow, SkeletonList, Kbd`
 - **Field.fluid.tsx** (84) — Inputs in the fluid design (D94). · `fluidInputClass, FluidField(), FluidInput(), FluidTextArea(), FluidSearchField()`
@@ -742,70 +731,32 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **List.tsx** (121) — Inset grouped list (iOS Settings) and its row. A surface lit from above, · `type SysColor, interface RowProps, IconTile, List, Row`
 - **Segmented.fluid.tsx** (40) — Segmented control in the fluid design (D94): Fluid Goo's `SegmentedControl` (the liquid drop · `FluidSegmented()`
 - **Segmented.tsx** (62) — Segmented control (iOS): a filled capsule track and a lifted thumb that · `interface SegmentedOption, Segmented`
-- **Slider.fluid.tsx** (33) — Slider in the fluid design (D94): Fluid Goo's `Slider` (a drop for a thumb that stretches the · `FluidSlider()`
-- **Slider.tsx** (102) — Slider. A 4px track that fills in the place's colour, an 18px thumb that · `Slider`
 - **Stat.fluid.tsx** (41) — Figures in the fluid design (D94), from Fluid Goo's `Stat` parts. · `FluidStat(), FluidTrend()`
 - **Stat.tsx** (46) — Figures. `Stat` is the small tile (a value over a label, in rows of 2–3); · `Stat, Trend`
 - **Switch.fluid.tsx** (65) — Switch and Check in the fluid design (D94). · `FluidSwitch(), FluidCheck()`
 - **Switch.tsx** (93) — Switch and Check. · `Switch, Check`
 - **fluidKit.ts** (58) — Shared bits of the fluid twins in core/ and data/ (D94): how our tones and system colours map · `FLUID_TONE, FLUID_TONE_COLOR, FLUID_TONE_TEXT, FLUID_SYS, fgTint`
-- **index.ts** (13)
-
-## packages/ui/ui/components/data/
-- **BarChart.fluid.tsx** (95) — Bar chart in the fluid design (D94), from Fluid Goo's bar-chart parts: `fg-chart`, · `FluidBarChart()`
-- **BarChart.tsx** (99) — Bar chart you can scrub. Thin bars (max 14px) with round ends, a quiet · `BarChart`
-- **Donut.fluid.tsx** (31) — Donut in the fluid design (D94): Fluid Goo's `DonutChart` (thick round-capped segments with · `FluidDonut()`
-- **Donut.tsx** (57) — Donut: shares of a whole. Segments keep small gaps and round ends, and draw · `interface DonutPart, Donut`
-- **Heatmap.fluid.tsx** (115) — Heatmaps in the fluid design (D94), from Fluid Goo's calendar-heatmap parts: `fg-heat` (its · `FluidHeatLegend(), FluidCalendarHeatmap(), FluidGridHeatmap()`
-- **Heatmap.tsx** (115) — Heatmaps: one colour, brightness = amount (five steps), always with a · `interface HeatDay, HeatLegend, CalendarHeatmap, GridHeatmap`
-- **Legend.fluid.tsx** (16) — Legend in the fluid design (D94): Fluid Goo's chart legend (`fg-chart__legend`, 8 px dots, · `FluidLegend()`
-- **Legend.tsx** (18) — `interface Series, Legend`
-- **LineChart.fluid.tsx** (88) — Line chart and Sparkline in the fluid design (D94). · `FluidLineChart(), FluidSparkline()`
-- **LineChart.tsx** (103) — Line with a crosshair, and the Sparkline. Gaps (null) are skipped. A · `LineChart, Sparkline`
-- **Ring.fluid.tsx** (32) — Progress ring in the fluid design (D94): Fluid Goo's `ProgressRing` (round caps on a track · `FluidRing()`
-- **Ring.tsx** (69) — Progress ring. One component for what used to be four (Home, charts, · `Ring`
-- **index.ts** (8) — `useScrub`
-- **scrub.ts** (43) — Scrubbing a chart with mouse or finger. · `useScrub(), num`
+- **index.ts** (11)
 
 ## packages/ui/ui/components/effects/
 - **Ambient.fluid.tsx** (12) — Ambient in the fluid design (D94): nothing. The place light at the top of a page is a neural · `FluidAmbient()`
 - **Ambient.tsx** (86) — Ambient light at the top of a page: soft, two- or three-coloured light that · `type AmbientMotion, interface AmbientProps, Ambient`
-- **AuroraField.fluid.tsx** (10) — AuroraField in the Fluid Goo design: nothing. `FluidApp` lights the window itself (one soft · `FluidAuroraField()`
-- **AuroraField.tsx** (26) — AuroraField: the calm colour field behind the whole app. Three large soft · `AuroraField`
-- **Glass.fluid.tsx** (33) — Glass surfaces in the fluid design (D94): Fluid Goo's `Glass` (Liquid Glass material). · `FluidGlassPanel(), FluidLiquidGlass()`
-- **Glass.tsx** (75) — Glass surfaces. · `GlassPanel, LiquidGlass`
 - **Logo.fluid.tsx** (82) — The NeuralAgent mark in the fluid design (D94). It stays our brand mark (same geometry, same · `FluidMarkDefs(), FluidLogoMark()`
 - **Logo.tsx** (125) — NeuralHub mark "n.": one monoline stroke and a dot. The right leg stops · `N_PATH, N_DOT, Wordmark(), MarkDefs, LogoMark`
 - **LogoLoader.tsx** (32) — The mark at work: a short light runs along the "n" while the dot breathes. · `LogoLoader()`
-- **Magnetic.tsx** (43) — Magnetic: the child leans towards the pointer while it is near, and springs · `Magnetic()`
-- **Odometer.fluid.tsx** (23) — Odometer in the fluid design (D94): Fluid Goo's `AnimatedNumber` (the value rolls on the · `FluidOdometer()`
-- **Odometer.tsx** (55) — Odometer: every digit is a reel 0–9 that rolls to its place on a spring · `interface OdometerProps, Odometer, NumberTicker`
 - **RevealText.tsx** (51) — Lines that rise out of a mask, as if set: for page titles and the one · `RevealText()`
 - **Shimmer.tsx** (17) — "Working…" label with a light sweeping across it (see `.shimmer` in · `Shimmer()`
-- **Spotlight.tsx** (40) — Spotlight card: a soft accent light follows the pointer across the surface · `Spotlight()`
-- **TaskCheck.fluid.tsx** (42) — TaskCheck in the fluid design (D94). Fluid Goo's Checkbox has no strike-through, so this keeps · `FluidTaskCheck()`
-- **TaskCheck.tsx** (52) — Task check: done in three precise steps, 520 ms in all — the circle fills · `interface TaskCheckProps, TaskCheck`
 - **VoiceOrb.tsx** (74) — Voice orb: a small glass sphere with light swirling inside. Small, it is a · `interface VoiceOrbProps, VoiceOrb()`
-- **index.ts** (13)
+- **index.ts** (7)
 
 ## packages/ui/ui/components/layout/
-- **AppShell.tsx** (119) — App frame: a floating glass sidebar on desktop, the glass Dock (tab bar) on · `type NavItem, interface Nav, AppShell()`
-- **Dock.fluid.tsx** (154) — The Dock (phone tab bar) in the fluid design (D94), same props as ours. Fluid Goo has no tab bar, · `FluidDock()`
-- **Dock.tsx** (184) — The Dock: the one bottom drop on phones ("Two Drops"), here as the tab bar. · `interface TabItem, signalOf, Dock`
-- **Island.fluid.tsx** (195) — Island and IslandPanel in the fluid design (D94), same props as ours. Fluid Goo's own "island" · `FluidIsland(), FluidIslandPanel()`
-- **Island.tsx** (215) — The Island: the top drop on phone agent screens ("Two Drops"). One 44px floating capsule · `type IslandTone, Island, IslandPanel`
 - **Page.fluid.tsx** (127) — Page, Section and BackButton in the fluid design (D94), same props as ours. · `FluidBackButton(), FluidPage(), FluidSection()`
 - **Page.tsx** (102) — A scrollable screen with a large title — and the one owner of page spacing. · `interface PageProps, PageFrameContext, Page(), Section, BackButton`
-- **Sidebar.fluid.tsx** (314) — Sidebar in the fluid design (D94), same props as ours: Fluid Goo's macOS-26 sidebar. · `FluidSidebar()`
-- **Sidebar.tsx** (344) — Desktop navigation: a glass island that floats off the window's edge — · `interface SidebarItem, Sidebar`
-- **TabBar.tsx** (3) — Old name of the phone Dock (see Dock.tsx). The liquid lens, refraction copy and More grid are gone. · `TabBar`
-- **index.ts** (7)
+- **index.ts** (2)
 
 ## packages/ui/ui/components/overlays/
 - **ActionSheet.fluid.tsx** (115) — ActionSheet and ActionRows in the fluid design (D94). Fluid Goo has no action sheet, so this is · `FluidActionSheet(), FluidActionRows()`
 - **ActionSheet.tsx** (116) — Action sheet (phones): a choice rises from the bottom as an opaque card of · `ActionSheet, ActionRows`
-- **CommandPalette.fluid.tsx** (64) — Command palette in the fluid design (D94): Fluid Goo's `CommandPalette`, same props as ours. · `FluidCommandPalette()`
-- **CommandPalette.tsx** (228) — Command palette (⌘K / Ctrl+K): one field that reaches everything. · `interface Command, interface CommandGroup, fuzzyMatch(), useCommandShortcut(), CommandPalette`
 - **ConfirmButton.fluid.tsx** (109) — ConfirmButton in the fluid design (D94), same props and states as ours (idle → armed → busy → · `FluidConfirmButton()`
 - **ConfirmButton.tsx** (121) — Confirm inside the button itself — no dialog. The first tap arms it: the · `ConfirmButton`
 - **ConfirmSheet.fluid.tsx** (54) — ConfirmSheet in the fluid design (D94): Fluid Goo's alert `Dialog`, same props as ours. · `FluidConfirmSheet()`
@@ -820,12 +771,10 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **MenuList.tsx** (99) — The one look of every small menu (pull-down, context menu): an opaque · `MENU_SURFACE, menuHeight(), MenuItems`
 - **Sheet.fluid.tsx** (206) — Sheet in the fluid design (D94): Fluid Goo's Drawer and Dialog, same props as ours. · `FluidSheet()`
 - **Sheet.tsx** (398) — Panel for tasks — writing a mail, adding an event, picking files. · `interface SheetProps, Sheet`
-- **Stack.tsx** (193) — Navigation stack inside a tab or pane (folder → subfolder → file, list → · `interface StackLevel, interface StackApi, useStack(), useStackNav(), Stack()`
-- **SwipeRow.tsx** (152) — List row with iOS Mail-style swipe actions. Adapted from 21st.dev · `interface SwipeAction, swipeState, SwipeRow()`
 - **Toast.tsx** (126) — Toasts (D96): the app's way to raise one, on Fluid Goo's one toast stack. `FluidApp` (DesignRoot) · `type ToastTone, interface ToastOptions, interface ToastHandle, toast, Toaster()`
 - **fluidParts.tsx** (55) — Shared pieces of the fluid overlays (D94). Not exported from the package. · `usePresence(), FgPortal(), FgClose()`
 - **geometry.ts** (30) — Overlays position themselves with `position: fixed`. Inside a transformed · `interface Box, frameOf(), toLocal(), pointToLocal()`
-- **index.ts** (14)
+- **index.ts** (11)
 
 ## packages/ui/ui/fluid/
 - **DesignRoot.tsx** (30) — Root of the app (D96): Fluid Goo's `FluidApp`. It carries the theme (from our light/dark · `DesignRoot()`

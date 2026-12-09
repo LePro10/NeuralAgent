@@ -463,7 +463,6 @@
   --claude-line: rgb(222 220 209 / 0.15);
   --claude-accent: #d97757; --claude-link: #71a9e6;
   --claude-primary: #faf9f5; --claude-on-primary: #141413;
-  --claude-serif: "Source Serif 4", "Iowan Old Style", "Apple Garamond", Georgia, serif;
   --claude-ease: cubic-bezier(0.165, 0.84, 0.44, 1);
   --claude-radius-bubble: 18px; --claude-radius-composer: 24px;
 }
