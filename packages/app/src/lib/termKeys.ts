@@ -10,6 +10,8 @@ export const SEQ = {
   left: "\x1b[D",
   right: "\x1b[C",
   enter: "\r",
+  /** Ctrl+C: stops what the agent (or the program in the shell) is doing. */
+  interrupt: "\x03",
 } as const;
 
 /** Ctrl + a key: the control byte (Ctrl+C → 0x03, Ctrl+[ → Esc, Ctrl+Space → NUL); null if it has none. */

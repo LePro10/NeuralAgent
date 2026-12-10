@@ -202,6 +202,15 @@
     padding-inline: var(--fg-space-1);
   }
 
+  /* A terminal body paints its own page (`--fg-terminal-bg`, darker than the window and without
+     its glow), from under the run island down to the keys. Seen alone that page is a box hanging
+     under the bar. The screen takes the terminal's colour instead, edge to edge: bar, island and
+     keys float on one surface, as they do on a chat. (`--fg-terminal-bg` is scoped to the
+     terminal; the fallback is its value.) */
+  .na-phone[data-space='agent']:has(.na-agent__term) {
+    background: var(--fg-terminal-bg, var(--fg-background-secondary));
+  }
+
   .na-agent__state {
     display: grid;
     flex: 1 0 auto;
@@ -340,6 +349,7 @@
   }
 
   .na-keys__key {
+    min-width: var(--fg-hit, 44px);
     padding-inline: var(--fg-space-2);
     font-family: var(--fg-font-mono);
     font-size: var(--fg-text-footnote);

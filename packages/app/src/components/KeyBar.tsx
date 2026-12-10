@@ -8,10 +8,8 @@ import {
   ControlIcon,
   CopyIcon,
   EllipsisIcon,
-  EscapeIcon,
   GlassGroup,
   GlassGroupButton,
-  KeyboardIcon,
   ReturnIcon,
   TabIcon,
 } from "fluid-goo";
@@ -22,15 +20,17 @@ import { isImage, pastedImages, pathToken, uploadFile } from "./claude/files";
 import { showTerminalText } from "./TerminalText";
 
 /**
- * Phones: the keys a phone keyboard lacks, as one capsule of glass right above the keyboard
- * (type · Esc · Tab · up · down · Enter · more). The terminal takes everything else. On the
- * agent's screen the row sits in the shell's dock and rides the keyboard with it.
+ * Phones: how you talk to an agent that has no chat (Codex, Gemini, a shell, a Claude agent's
+ * terminal). On the agent's screen it sits in the shell's dock and rides the keyboard.
  *
- * - The terminal itself takes no keyboard on touch (TerminalView: Android IMEs garble xterm input).
- *   "Type" opens a composer above the keys (autocorrect and dictation work; images upload and
- *   land as a path) and brings the keyboard up; sending writes the line plus Enter.
- * - "More" opens a second row that scrolls sideways: Ctrl, left and right, select text, then
- *   ⇧Tab, y / n and digits for menus.
+ * - The prompt field is always there, at the bottom like a chat's composer: the terminal itself
+ *   takes no keyboard on touch (TerminalView: Android IMEs garble xterm input). Autocorrect and
+ *   dictation work; images upload and land as a path; sending writes the line plus Enter. It does
+ *   not take focus by itself: the keyboard comes up when you tap it.
+ * - One row of the keys a phone keyboard lacks and a terminal needs to answer a CLI's menus and
+ *   to stop it: Esc · Tab · up · down · Enter · ^C · more.
+ * - "More" opens a second row that scrolls sideways: left and right, ⇧Tab, Ctrl, y / n and digits
+ *   for menus, and select text.
  * - Ctrl is sticky: tap it, then a letter, either on the row it shows (^C ^D ^Z …) or typed on
  *   the keyboard. Tap it again to let go.
  * - Arrows repeat while held.
@@ -39,12 +39,10 @@ export function KeyBar({ sid }: { sid: string }) {
   const client = useClient();
   const [ctrl, setCtrl] = useState(false);
   const [more, setMore] = useState(false);
-  const [line, setLine] = useState(false);
-  // An image pasted into the terminal opens the typing line with it.
+  // An image pasted into the terminal goes to the prompt field.
   const [pending, setPending] = useState<File[]>([]);
   useEffect(() => {
     const on = (e: Event) => {
-      setLine(true);
       setPending((p) => [...p, (e as CustomEvent<File>).detail]);
     };
     window.addEventListener("na-paste-image", on);
@@ -82,14 +80,12 @@ export function KeyBar({ sid }: { sid: string }) {
 
   return (
     <div className="na-keys" data-no-swipe>
-      {line && <LineInput sid={sid} pending={pending} onTaken={() => setPending([])} />}
       {more && (
         <div className="na-keys__more" role="toolbar" aria-label="More keys">
           <GlassGroup>
-            <Key icon={<ControlIcon />} aria="Control" pressed={ctrl} onPress={toggle(setCtrl)} />
             <Key icon={<ArrowLeftIcon />} aria="Left" repeat onPress={() => send(SEQ.left)} />
             <Key icon={<ArrowRightIcon />} aria="Right" repeat onPress={() => send(SEQ.right)} />
-            <Key icon={<CopyIcon />} aria="Select and copy text" onPress={() => showTerminalText(sid)} />
+            <Key icon={<ControlIcon />} aria="Control" pressed={ctrl} onPress={toggle(setCtrl)} />
           </GlassGroup>
           <GlassGroup>
             {ctrl ? (
@@ -113,19 +109,24 @@ export function KeyBar({ sid }: { sid: string }) {
               </>
             )}
           </GlassGroup>
+          <GlassGroup>
+            <Key icon={<CopyIcon />} aria="Select and copy text" onPress={() => showTerminalText(sid)} />
+          </GlassGroup>
         </div>
       )}
       <div className="na-keys__row" role="toolbar" aria-label="Terminal keys">
         <GlassGroup>
-          <Key icon={<KeyboardIcon />} aria="Type to the agent" pressed={line} onPress={toggle(setLine)} />
-          <Key icon={<EscapeIcon />} aria="Escape" onPress={() => send(SEQ.esc)} />
+          {/* Words where a symbol would be a riddle (the escape symbol reads as "reload"). */}
+          <Key label="esc" aria="Escape" onPress={() => send(SEQ.esc)} />
           <Key icon={<TabIcon />} aria="Tab" onPress={() => send(SEQ.tab)} />
           <Key icon={<ArrowUpIcon />} aria="Up" repeat onPress={() => send(SEQ.up)} />
           <Key icon={<ArrowDownIcon />} aria="Down" repeat onPress={() => send(SEQ.down)} />
           <Key icon={<ReturnIcon />} aria="Enter" onPress={() => send(SEQ.enter)} />
+          <Key label="^C" aria="Control C: stop what it is doing" onPress={() => send(SEQ.interrupt)} />
           <Key icon={<EllipsisIcon />} aria="More keys" pressed={more} onPress={toggle(setMore)} />
         </GlassGroup>
       </div>
+      <LineInput sid={sid} pending={pending} onTaken={() => setPending([])} />
     </div>
   );
 }
@@ -220,7 +221,6 @@ function LineInput({ sid, pending, onTaken }: { sid: string; pending: File[]; on
   return (
     <>
       <ChatComposer
-        autoFocus
         value={text}
         onValueChange={setText}
         onSubmit={submit}
