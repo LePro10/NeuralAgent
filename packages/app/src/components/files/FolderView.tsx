@@ -30,9 +30,10 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useClient } from "../../lib/store";
 import type { FileActions } from "./actions";
 import { uploadInto } from "./api";
+import { UploadStopped, uploadWords } from "./upload";
 import { GitMark } from "./FileIcon";
 import { useFileSearch, useFolder } from "./hooks";
-import { type Crumb, crumbsOf, dirOf, filterEntries, formatDate, formatSize, relPath, type SortKey, sortEntries } from "./model";
+import { type Crumb, crumbsOf, dirOf, filterEntries, formatDate, relPath, type SortKey, sortEntries } from "./model";
 import { useFilePrefs } from "./prefs";
 
 const ROWS = 400;
@@ -92,16 +93,24 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
   const addFiles = async (files: FileList | null) => {
     if (!files?.length || !listing) return;
     setUploading(true);
-    const t = toast(`Uploading ${files.length === 1 ? files[0]!.name : `${files.length} files`}…`, { tone: "loading" });
+    // A big file takes minutes over a phone's link: the toast says how far it is and can stop it.
+    const stop = new AbortController();
+    const going = { tone: "loading" as const, undo: () => stop.abort(), actionLabel: "Stop" };
+    const t = toast(`Uploading ${files.length === 1 ? files[0]!.name : `${files.length} files`}…`, going);
+    let added = 0;
     try {
       let last: FileEntry | null = null;
       for (const f of Array.from(files)) {
-        last = await uploadInto(client, listing.path, f, (done, total) => t.update(`Uploading ${f.name}… ${formatSize(done)} of ${formatSize(total)}`, { tone: "loading" }));
+        last = await uploadInto(client, listing.path, f, (done, total) => t.update(`Uploading ${f.name}… ${uploadWords(done, total)}`, going), stop.signal);
+        added++;
       }
       t.update(files.length === 1 && last ? `Added ${last.name}` : `Added ${files.length} files`, { tone: "success" });
       reload();
     } catch (e) {
-      t.update((e as Error).message, { tone: "danger" });
+      if (e instanceof UploadStopped) {
+        t.update(added ? `Stopped. Added ${added} of ${files.length} files.` : "Upload stopped", { tone: "neutral" });
+        if (added) reload();
+      } else t.update((e as Error).message, { tone: "danger" });
     } finally {
       setUploading(false);
       if (upload.current) upload.current.value = "";

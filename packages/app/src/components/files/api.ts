@@ -2,7 +2,8 @@
 // 512 KiB each) so a relay frame stays small and a big file shows progress.
 import type { DaemonClient, FileChunk, FileEntry, FileListing, FileUploadResult } from "@neuralagent/protocol";
 import type { Platform } from "../../lib/platform";
-import { CHUNK, b64ToBytes, bytesToB64, chunksOf, uploadId } from "./model";
+import { CHUNK, b64ToBytes, chunksOf, uploadId } from "./model";
+import { sendInPieces } from "./upload";
 
 export const listFolder = (client: DaemonClient, path: string, hidden: boolean) => client.req<FileListing>({ m: "file_list", p: { path, hidden } });
 
@@ -54,20 +55,24 @@ export async function readWhole(
   }
 }
 
-/** Uploads `file` into the folder `dir` in pieces; resolves with the new entry (its name may get a number). */
-export async function uploadInto(client: DaemonClient, dir: string, file: File, onProgress?: (done: number, total: number) => void): Promise<FileEntry> {
+/**
+ * Uploads `file` into the folder `dir` in pieces (upload.ts: read piece by piece, paced for the
+ * relay, resumed after a lost connection); resolves with the new entry (its name may get a number).
+ */
+export async function uploadInto(
+  client: DaemonClient,
+  dir: string,
+  file: File,
+  onProgress?: (done: number, total: number) => void,
+  signal?: AbortSignal,
+): Promise<FileEntry> {
   const id = uploadId();
-  const pieces = chunksOf(file.size);
-  if (pieces.length === 0) pieces.push([0, 0]);
-  let last: FileUploadResult | null = null;
-  for (const [i, [offset, len]] of pieces.entries()) {
-    const bytes = new Uint8Array(await file.slice(offset, offset + len).arrayBuffer());
-    last = await client.req<FileUploadResult>({
-      m: "file_upload",
-      p: { dir, name: file.name || "upload", id, offset, data: bytesToB64(bytes), last: i === pieces.length - 1, size: file.size },
-    });
-    onProgress?.(last.received, file.size);
-  }
+  const name = file.name || "upload";
+  const last = await sendInPieces(
+    file,
+    ({ offset, data, last }) => client.req<FileUploadResult>({ m: "file_upload", p: { dir, name, id, offset, data, last, size: file.size } }),
+    { onProgress, signal },
+  );
   if (!last?.entry) throw new Error("The upload did not finish");
   return last.entry;
 }

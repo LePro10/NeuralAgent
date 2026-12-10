@@ -573,6 +573,71 @@ fn numbered(name: &str, i: u32) -> String {
     }
 }
 
+/// One piece of an upload has landed in `part` (`<dir>/.na-upload-<id>.part`).
+#[derive(Debug)]
+pub struct Piece {
+    pub received: u64,
+    pub part: PathBuf,
+    /// The last piece is in: the caller moves `part` where the file belongs.
+    pub done: bool,
+}
+
+/// Writes one piece (base64 `data`, at most `MAX_CHUNK` bytes) of the upload `id` into a part file
+/// in `dir`: the Files explorer's uploads (`upload`) and any other upload that comes in pieces (a
+/// chat's attachment). Pieces arrive in order; the same piece sent again (its answer was lost with
+/// the connection) is taken as already there. `max` caps the whole file.
+#[allow(clippy::too_many_arguments)]
+pub fn put_piece(dir: &Path, id: &str, offset: u64, data: &str, last: bool, size: Option<u64>, max: u64) -> Result<Piece, ApiError> {
+    if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err(err(ErrorCode::BadRequest, "bad upload id"));
+    }
+    if data.len() as u64 > (MAX_CHUNK as u64) * 4 / 3 + 16 {
+        return Err(err(ErrorCode::BadRequest, "piece too big"));
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| err(ErrorCode::BadRequest, "piece is not base64"))?;
+    let part = dir.join(format!(".na-upload-{id}.part"));
+    let have = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+    let received = offset + bytes.len() as u64;
+    if offset == 0 {
+        prune_parts(dir);
+    } else if part.exists() && have == received && !bytes.is_empty() {
+        // Sent again: it is there already.
+        return Ok(Piece { received, part, done: last });
+    } else if !part.exists() || have != offset {
+        return Err(err(ErrorCode::Conflict, "The upload lost a piece; try again"));
+    }
+    if received > max || size.is_some_and(|s| s > max) {
+        let _ = std::fs::remove_file(&part);
+        return Err(err(ErrorCode::BadRequest, format!("This file is too big ({} at most)", gb_round(max))));
+    }
+    // What is still to come must fit and leave room for the computer itself.
+    let need = size.map_or(bytes.len() as u64, |s| s.saturating_sub(offset).max(bytes.len() as u64));
+    if let Some(free) = free_space(dir)
+        && free < need + MIN_FREE
+    {
+        let _ = std::fs::remove_file(&part);
+        return Err(err(ErrorCode::BadRequest, no_space(free, need)));
+    }
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(offset > 0)
+        .truncate(offset == 0)
+        .open(&part)
+        .map_err(|e| err(ErrorCode::Forbidden, format!("Cannot write here: {e}")))?;
+    f.write_all(&bytes).map_err(|e| err(ErrorCode::Internal, format!("Could not write: {e}")))?;
+    Ok(Piece { received, part, done: last })
+}
+
+/// "1 GB", "512 MB": a size limit in words.
+fn gb_round(b: u64) -> String {
+    if b >= 1 << 30 { format!("{} GB", b >> 30) } else { format!("{} MB", b >> 20) }
+}
+
+/// Uploads finished lately, by their part file: the last piece sent again (its answer was lost with
+/// the connection) gets the same answer instead of "lost a piece".
+static FINISHED: std::sync::Mutex<Vec<(PathBuf, FileUploadResult)>> = std::sync::Mutex::new(Vec::new());
+
 #[allow(clippy::too_many_arguments)]
 pub fn upload(
     home: &Path,
@@ -589,10 +654,6 @@ pub fn upload(
     if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err(err(ErrorCode::BadRequest, "bad upload id"));
     }
-    if data.len() as u64 > (MAX_CHUNK as u64) * 4 / 3 + 16 {
-        return Err(err(ErrorCode::BadRequest, "piece too big"));
-    }
-    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| err(ErrorCode::BadRequest, "piece is not base64"))?;
     let (dir, root) = resolve(home, roots, dir)?;
     if !root.writable {
         return Err(err(ErrorCode::Forbidden, "Files cannot be added here from this device"));
@@ -601,56 +662,46 @@ pub fn upload(
         return Err(err(ErrorCode::BadRequest, "This is not a folder"));
     }
     let part = dir.join(format!(".na-upload-{id}.part"));
-    let have = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
-    if offset == 0 {
-        prune_parts(&dir);
-    } else if !part.exists() || have != offset {
-        return Err(err(ErrorCode::Conflict, "The upload lost a piece; try again"));
+    if last && offset > 0 && !part.exists() {
+        let done = FINISHED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .find(|(p, r)| *p == part && r.received > offset)
+            .map(|(_, r)| r.clone());
+        if let Some(r) = done {
+            return Ok(r);
+        }
     }
-    if offset + bytes.len() as u64 > MAX_UPLOAD || size.is_some_and(|s| s > MAX_UPLOAD) {
-        let _ = std::fs::remove_file(&part);
-        return Err(err(ErrorCode::BadRequest, "This file is too big (1 GB at most)"));
-    }
-    // What is still to come must fit and leave room for the computer itself.
-    let need = size.map_or(bytes.len() as u64, |s| s.saturating_sub(offset).max(bytes.len() as u64));
-    if let Some(free) = free_space(&dir)
-        && free < need + MIN_FREE
-    {
-        let _ = std::fs::remove_file(&part);
-        return Err(err(ErrorCode::BadRequest, no_space(free, need)));
-    }
-    let mut f = std::fs::OpenOptions::new()
-        .create(true)
-        .write(true)
-        .append(offset > 0)
-        .truncate(offset == 0)
-        .open(&part)
-        .map_err(|e| err(ErrorCode::Forbidden, format!("Cannot write here: {e}")))?;
-    f.write_all(&bytes).map_err(|e| err(ErrorCode::Internal, format!("Could not write: {e}")))?;
-    let received = offset + bytes.len() as u64;
-    if !last {
+    let Piece { received, part, done } = put_piece(&dir, id, offset, data, last, size, MAX_UPLOAD)?;
+    if !done {
         return Ok(FileUploadResult { received, entry: None });
     }
-    drop(f);
     // A hard link never replaces an existing file (a rename would): try names until one is free.
     for i in 1..1000 {
         let target = dir.join(numbered(&name, i));
-        match std::fs::hard_link(&part, &target) {
+        let linked = match std::fs::hard_link(&part, &target) {
             Ok(()) => {
                 let _ = std::fs::remove_file(&part);
-                let n = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                return Ok(FileUploadResult { received, entry: entry_of(&target, n, home) });
+                true
             }
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+            // File systems without hard links: check, then rename.
+            Err(_) if target.exists() => false,
             Err(_) => {
-                // File systems without hard links: check, then rename.
-                if target.exists() {
-                    continue;
-                }
                 std::fs::rename(&part, &target).map_err(|e| err(ErrorCode::Internal, format!("Could not finish the upload: {e}")))?;
-                let n = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                return Ok(FileUploadResult { received, entry: entry_of(&target, n, home) });
+                true
             }
+        };
+        if linked {
+            let n = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let r = FileUploadResult { received, entry: entry_of(&target, n, home) };
+            let mut fin = FINISHED.lock().unwrap_or_else(|e| e.into_inner());
+            if fin.len() >= 16 {
+                fin.remove(0);
+            }
+            fin.push((part, r.clone()));
+            return Ok(r);
         }
     }
     Err(err(ErrorCode::Conflict, "Too many files with this name"))
@@ -1017,6 +1068,31 @@ mod tests {
         }
         assert!(!w.join(".na-upload-u4.part").exists() || free >= MAX_UPLOAD + MIN_FREE);
         assert!(no_space(3 << 29, 1 << 30).contains("1.5 GB free, this file needs 1.0 GB"));
+        let _ = std::fs::remove_dir_all(&w);
+    }
+
+    #[test]
+    fn a_piece_sent_again_after_a_lost_answer_is_taken() {
+        let w = tmp("again");
+        let r = vec![Root { path: w.clone(), name: "w".into(), writable: true, shut: false }];
+        let d = w.to_string_lossy().into_owned();
+        let b64 = base64::engine::general_purpose::STANDARD;
+        upload(&w, &r, &d, "a.bin", "r1", 0, &b64.encode(b"one "), false, Some(12)).unwrap();
+        upload(&w, &r, &d, "a.bin", "r1", 4, &b64.encode(b"two "), false, Some(12)).unwrap();
+        // The answer to "two " was lost: it comes again, and is not written twice.
+        assert_eq!(upload(&w, &r, &d, "a.bin", "r1", 4, &b64.encode(b"two "), false, Some(12)).unwrap().received, 8);
+        // A piece that never came is still a lost piece.
+        assert_eq!(upload(&w, &r, &d, "a.bin", "r1", 12, &b64.encode(b"x"), false, Some(12)).unwrap_err().code, ErrorCode::Conflict);
+        let done = upload(&w, &r, &d, "a.bin", "r1", 8, &b64.encode(b"end."), true, Some(12)).unwrap();
+        assert_eq!(std::fs::read_to_string(w.join("a.bin")).unwrap(), "one two end.");
+        // The last piece again: the same file, not a second one, not an error.
+        let again = upload(&w, &r, &d, "a.bin", "r1", 8, &b64.encode(b"end."), true, Some(12)).unwrap();
+        assert_eq!(again.entry.map(|e| e.name), done.entry.map(|e| e.name));
+        assert!(!w.join("a 2.bin").exists());
+        // `put_piece` caps by its caller's limit.
+        let e = put_piece(&w, "r2", 0, &b64.encode(b"0123456789"), true, Some(10), 8).unwrap_err();
+        assert_eq!(e.message, "This file is too big (0 MB at most)");
+        assert_eq!(gb_round(1 << 30), "1 GB");
         let _ = std::fs::remove_dir_all(&w);
     }
 

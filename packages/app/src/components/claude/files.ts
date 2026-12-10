@@ -1,16 +1,27 @@
 /** Getting images from paste, drop, camera and clipboard buttons to the host's upload folder. */
-import type { DaemonClient, UploadResult } from "@neuralagent/protocol";
+import type { DaemonClient, Request, UploadResult } from "@neuralagent/protocol";
+import { uploadId } from "../files/model";
+import { sendInPieces } from "../files/upload";
 
 /** On a computer, images up to this size go as they are (screenshots stay sharp PNGs). */
 const MAX_RAW = 3.5 * 1024 * 1024;
 /** Long edge photos are scaled to (Claude downsizes anything bigger anyway). */
 const LONG_EDGE = 2000;
 /**
- * Largest file sent at all. The bytes travel base64 in JSON, and over the relay base64 again
- * inside a sealed envelope (~1.8×): the relay and the daemon take frames up to 16 MB, and a
- * bigger one does not fail alone, it closes the whole connection.
+ * Largest file sent in one message (computers that do not take uploads in pieces). The bytes travel
+ * base64 in JSON, and over the relay base64 again inside a sealed envelope (~1.8×): the relay and
+ * the daemon take frames up to 16 MB, and a bigger one does not fail alone, it closes the whole
+ * connection. Do not raise it: bigger files go in pieces.
  */
 export const MAX_SEND = 8 * 1024 * 1024;
+/** Largest file sent in pieces (512 KiB each, files/upload.ts), when the computer takes them. */
+export const MAX_PIECES = 1024 * 1024 * 1024;
+/**
+ * The computer takes a chat's upload in pieces: `upload` with `id`, `offset`, `last` and `size`,
+ * like `file_upload` (na_protocol::DAEMON_FEATURES). Until it says so, one message of at most
+ * MAX_SEND.
+ */
+export const UPLOAD_PIECES = "upload_pieces";
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif", "image/bmp": "bmp", "application/pdf": "pdf", "text/plain": "txt" };
 const BY_EXT: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", heic: "image/heic", heif: "image/heif", bmp: "image/bmp", pdf: "application/pdf" };
 
@@ -97,7 +108,7 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
  * 3–12 MB and the mobile link is slow), on a computer only when big. GIFs keep their
  * animation; anything the browser cannot decode (HEIC on most browsers) goes as it is.
  */
-export async function shrink(file: File, phone: boolean): Promise<{ blob: Blob; name: string }> {
+export async function shrink(file: File, phone: boolean, max = MAX_SEND): Promise<{ blob: Blob; name: string }> {
   const type = typeOf(file);
   const ext = EXT[type] ?? "png";
   const name = /\.[a-z0-9]{2,4}$/i.test(file.name) ? file.name : `${file.name || "image"}.${ext}`;
@@ -121,18 +132,31 @@ export async function shrink(file: File, phone: boolean): Promise<{ blob: Blob; 
       // not decodable here: send the original if it is small enough
     }
   }
-  if (file.size > MAX_SEND) {
+  if (file.size > max) {
     const heic = /heic|heif/.test(type);
-    throw new Error(heic ? `HEIC photo too big to send (${mb(file.size)}, max ${mb(MAX_SEND)}). Pick it as JPEG, or set the camera to "Most compatible".` : `File too big to send (${mb(file.size)}, max ${mb(MAX_SEND)}).`);
+    throw new Error(heic ? `HEIC photo too big to send (${mb(file.size)}, max ${mb(max)}). Pick it as JPEG, or set the camera to "Most compatible".` : `File too big to send (${mb(file.size)}, max ${mb(max)}).`);
   }
   return { blob: file, name };
 }
 
-/** Uploads to the host (the session's computer) and returns the absolute path there. */
-export async function uploadFile(client: DaemonClient, sid: string, file: File, phone = false): Promise<string> {
-  const { blob, name } = await shrink(file, phone);
+/**
+ * Uploads to the host (the session's computer) and returns the absolute path there. A computer
+ * that takes uploads in pieces gets them so (up to 1 GB, never the whole file in memory, with
+ * progress); an older one gets one message of at most MAX_SEND.
+ */
+export async function uploadFile(client: DaemonClient, sid: string, file: File, phone = false, onProgress?: (done: number, total: number) => void, signal?: AbortSignal): Promise<string> {
+  const pieces = client.has(UPLOAD_PIECES);
+  const { blob, name } = await shrink(file, phone, pieces ? MAX_PIECES : MAX_SEND);
+  if (pieces) {
+    const id = uploadId();
+    // `id`, `offset`, `last` and `size` are the piece fields (UPLOAD_PIECES); the generated
+    // request type gains them with the protocol change.
+    const r = await sendInPieces(blob, ({ offset, data, last }) => client.req<UploadResult>({ m: "upload", p: { sid, name, data, id, offset, last, size: blob.size } } as unknown as Request), { onProgress, signal });
+    return r.path;
+  }
   const data = await blobToB64(blob);
   const r = await client.req<UploadResult>({ m: "upload", p: { sid, name, data } });
+  onProgress?.(blob.size, blob.size);
   return r.path;
 }
 
