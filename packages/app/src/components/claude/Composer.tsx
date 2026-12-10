@@ -99,11 +99,13 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
   const lastFetch = useRef(0);
   const slash = chat.text.startsWith("/");
   useEffect(() => {
+    // A resting pane asks once it takes the keyboard (a wall of panes would ask all at once).
+    if (!focused && !slash) return;
     // Commands change (new files in ~/.claude/commands, skills): look again when the list opens.
     if (lastFetch.current && (!slash || Date.now() - lastFetch.current < 15_000)) return;
     lastFetch.current = Date.now();
     client.req<CvCommand[]>({ m: "cv_commands", p: { sid } }).then(setDaemonCommands).catch(() => {});
-  }, [client, sid, slash]);
+  }, [client, sid, slash, focused]);
   const commands = useMemo(() => mergeCommands(daemonCommands), [daemonCommands]);
   const commandList = useMemo(() => commandOptions(commands, phone), [commands, phone]);
   const [confirm, setConfirm] = useState<{ c: Command; line: string } | null>(null);
@@ -291,6 +293,14 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
     if (wasAsking.current && !asking && focused && !phone) field.current?.focus();
     wasAsking.current = asking;
   }, [asking, focused, phone]);
+  // Every pane keeps its composer: the keys follow the pane that takes the keyboard.
+  const wasFocused = useRef(focused);
+  useEffect(() => {
+    const field_ = field.current;
+    if (focused && !wasFocused.current && !phone && !asking && field_ && !field_.contains(document.activeElement)) field_.focus({ preventScroll: true });
+    if (!focused && field_ && document.activeElement === field_) field_.blur();
+    wasFocused.current = focused;
+  }, [focused, phone, asking]);
 
   const queue = chat.queued.map((q, i) => (
     <span key={q.id} className="cc-queued">
@@ -308,7 +318,7 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
 
   return (
     <div
-      className="cc-composer"
+      className={focused ? "cc-composer" : "cc-composer cc-composer--rest"}
       onPasteCapture={(e) => {
         // Files in the clipboard are the composer's own paste; this is the shell's clipboard image.
         if (filesOf(e.clipboardData).length) return;

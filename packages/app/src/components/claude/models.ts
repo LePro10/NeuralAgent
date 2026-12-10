@@ -9,10 +9,11 @@ export const MODELS: { alias: string; name: string; hint: string }[] = [
   { alias: "sonnet[1m]", name: "Sonnet 1M", hint: "Sonnet with a 1M-token context" },
 ];
 
-/** claude-haiku-5-5 → "Haiku 5.5" */
+/** claude-haiku-5-5 → "Haiku 5.5"; a gateway's or cloud's prefix goes (`cc/…`, `us.anthropic.…`). */
 export function modelName(id?: string | null): string {
   if (!id) return "Model";
-  const m = /^claude-(?:(\d+)(?:-(\d+))?-)?([a-z]+)(?:-(\d+)(?:-(\d{1,2}))?)?/.exec(id);
+  const bare = id.replace(/^.*\//, "").replace(/^(?:[\w-]+\.)*anthropic\./, "");
+  const m = /^claude-(?:(\d+)(?:-(\d+))?-)?([a-z]+)(?:-(\d{1,2})(?:-(\d{1,2}))?(?!\d))?/.exec(bare);
   if (!m) return id;
   const fam = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
   const major = m[4] ?? m[1];

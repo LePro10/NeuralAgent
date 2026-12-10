@@ -14,6 +14,7 @@
 //   frames=<n>       shots after the send (default 4), every `every` ms (default 1500)
 //   answer=<label>   press the Gate button with this label first (e.g. `Yes,_I_trust_this_folder`)
 //   look             one shot, nothing sent
+//   focus=<n>        click pane n's conversation first (it takes the keyboard)
 //   unfocus          click the other pane first, so the shots show an unfocused pane too
 //   slash=<text>     type `/…` and shoot the command menu
 // Shots: research-local/shots/claude-live-<device>-<scheme>-<step>.png (--out to change).
@@ -73,6 +74,11 @@ export default async function scene({ p, shot, tap, sleep, phone, args, home }) 
   console.log("open:", await seen(p));
   await shot("0-open");
   if (o.look) return;
+
+  if (o.focus) {
+    await p.locator(".cc-view .cc-scroll").nth(Number(o.focus)).click({ position: { x: 60, y: 60 } });
+    await sleep(600);
+  }
 
   if (o.unfocus) {
     const views = p.locator(".cc-view");

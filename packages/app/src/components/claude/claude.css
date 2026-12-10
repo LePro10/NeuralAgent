@@ -112,19 +112,16 @@
   .cc-dock__inner { display: flex; flex-direction: column; gap: var(--fg-space-3); max-width: var(--cc-measure); margin-inline: auto; min-width: 0; }
   /* A long diff scrolls inside the Gate's well, so the field under it stays on screen. */
   .cc-dock .fg-permission__detail { max-height: min(232px, 32cqh); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--fg-radius-md); }
-  /* An unfocused pane ends in one quiet line where its composer would be. */
-  .cc-quiet {
-    display: flex;
-    align-items: center;
-    gap: var(--fg-space-2);
-    max-width: var(--cc-measure);
-    min-height: var(--fg-control-md);
-    margin-inline: auto;
-    padding: 0 var(--cc-inset) var(--fg-space-3);
-    color: var(--fg-label-tertiary);
-    font-size: var(--fg-text-footnote);
+  /* An unfocused pane's composer rests: the same glass without its blur (it lies on the pane's
+     plain surface, where a blur shows nothing but costs a frame in a wall of panes), and in a
+     small tile without the row of pills under the field. A click takes the keyboard. */
+  .cc-composer--rest :is(.fg-goo-union__body, .fg-goo-union__clip, .fg-material) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
-  .cc-quiet > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @container cc-view (max-width: 300px) {
+    .cc-composer--rest .fg-composer__footer { display: none; }
+  }
 
   /* ── layers over the conversation: a subagent's transcript, the terminal ── */
   .cc-layer { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 0; background: var(--fg-window); }
@@ -169,6 +166,13 @@
      starts at the edge there, as it does on a phone. */
   @container cc-view (max-width: 400px) {
     .cc-composer .fg-agent-composer .fg-composer__footer { padding-inline-start: var(--fg-space-1); }
+  }
+  /* Narrower still, the mode pill keeps its symbol and tone (its name stays in the button's label
+     and its list) and the model pill gets the room, instead of "M…" next to an empty pill. */
+  @container cc-view (max-width: 380px) {
+    .cc-composer .fg-cc-composer__controls > .fg-cc-adaptive-anchor:first-child { flex: none; min-width: 0; }
+    .cc-composer .fg-cc-composer__controls > .fg-cc-adaptive-anchor:first-child :is(.fg-cc-pill__label, .fg-cc-pill__chevron) { display: none; }
+    .cc-composer .fg-cc-composer__controls > .fg-cc-adaptive-anchor:has(> .fg-cc-model-picker) { flex-shrink: 1; max-width: none; }
   }
   .cc-queued { display: flex; align-items: center; gap: var(--fg-space-2); min-width: 0; }
   .cc-queued > :not(.cc-queued__text) { flex: none; }

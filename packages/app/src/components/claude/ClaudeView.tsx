@@ -161,7 +161,8 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
   const chat = useChatSession({ sid, meta: conv.meta, busy: working, phone, entries, area: root });
   const gate = useGate({ sid, prompt, pending: open, cwd: session.cwd, phone, focused, meta: conv.meta });
   const asking = gate.node !== undefined;
-  const showComposer = session.alive && (focused || asking);
+  // Every live pane keeps its composer (an unfocused one rests: no light, no blur); a click there takes the keyboard.
+  const showComposer = session.alive;
 
   // ── what Claude does right now: the last line of the running turn ──
   const turnStart = useMemo(() => [...entries].reverse().find((e) => e.t === "user")?.m.ts, [entries]);
@@ -265,11 +266,6 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
               <div className="cc-dock" style={phone ? { paddingBottom: keyboard.open ? 8 : "max(10px, var(--safe-bottom))" } : undefined}>
                 <div className="cc-dock__inner">{composer}</div>
               </div>
-            ) : session.alive ? (
-              // An unfocused pane ends in its transcript and one quiet line; a click or a key there takes the keyboard.
-              <button type="button" className="cc-quiet" onClick={onFocus} onFocus={onFocus}>
-                <span>{chat.text.trim() ? `Draft: ${chat.text.trim()}` : chat.queued.length ? `${chat.queued.length} queued` : "Reply to Claude"}</span>
-              </button>
             ) : null}
           </div>
 
