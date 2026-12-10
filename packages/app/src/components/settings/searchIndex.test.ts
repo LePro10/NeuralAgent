@@ -40,6 +40,7 @@ test("search finds rows that live inside a section", () => {
   assert.ok(hit("tour").includes("about/tour"));
   assert.ok(hit("glow").includes("appearance/light"));
   assert.ok(hit("qr").includes("remote/pair"));
+  assert.ok(hit("alert sound").includes("notifications/sound"));
 });
 
 test("sections that are not on this device are left out", () => {

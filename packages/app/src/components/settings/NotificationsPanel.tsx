@@ -1,10 +1,12 @@
 // Settings → Notifications: when an agent finishes, needs you or fails, this device plays a
 // chime, shows a notification, both or nothing (`lib/alerts.ts`). On phones and in browsers a
-// notification is a push from the relay, so choosing one turns push on or off.
+// notification is a push from the relay, so choosing one turns push on or off. Which sound: three
+// sets (`lib/sounds.ts`), each tried with its own buttons before choosing.
 import { toast } from "@neuralagent/ui";
 import { Banner, Button, PlayFillIcon, SettingRow, SettingsGroup } from "fluid-goo";
 import { useEffect, useState } from "react";
-import { ALERT_TEXT, chime, setAlertMode, useAlerts, wantsNotify, wantsSound, type AlertMode } from "../../lib/alerts";
+import { ALERT_TEXT, chime, setAlertMode, setAlertSound, useAlerts, wantsNotify, wantsSound, type AlertKind, type AlertMode } from "../../lib/alerts";
+import { SOUNDS } from "../../lib/sounds";
 import type { PushState } from "../../lib/platform";
 import { usePlatform } from "../../lib/store";
 import { SelectRow, Stack, fail } from "./kit";
@@ -21,9 +23,16 @@ export function alertsSummary(): string {
   return m === "both" ? "On" : m === "sound" ? "Sound only" : m === "notify" ? "Silent" : "Off";
 }
 
+/** The preview buttons: each kind of alert, in the order they usually come. */
+const KINDS: { kind: AlertKind; label: string }[] = [
+  { kind: "done", label: "Finished" },
+  { kind: "waiting", label: "Needs you" },
+  { kind: "error", label: "Failed" },
+];
+
 export function NotificationsPanel() {
   const platform = usePlatform();
-  const { mode, chosen } = useAlerts();
+  const { mode, chosen, sound } = useAlerts();
   const push = platform.push;
   const [pushState, setPushState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,6 +111,34 @@ export function NotificationsPanel() {
             <Button size="sm" variant="soft" leadingIcon={<PlayFillIcon />} onClick={test}>
               Try it
             </Button>
+          }
+        />
+      </SettingsGroup>
+      <SettingsGroup title="Sound" footer="Each kind of alert has its own sound. Choosing a sound plays its “Finished”; the buttons play the others.">
+        <SelectRow
+          stack
+          anchor="sound"
+          label="Alert sound"
+          keywords={["sound", "chime", "tone", "glass", "drop", "bell"]}
+          value={sound}
+          options={SOUNDS}
+          onChange={(s) => {
+            setAlertSound(s);
+            chime("done", s);
+          }}
+        />
+        <SettingRow
+          data-setting="sound-preview"
+          label="Listen"
+          keywords={["preview", "play", "sound"]}
+          control={
+            <span className="na-set-controls">
+              {KINDS.map((k) => (
+                <Button key={k.kind} size="sm" variant="soft" leadingIcon={<PlayFillIcon />} onClick={() => chime(k.kind, sound)}>
+                  {k.label}
+                </Button>
+              ))}
+            </span>
           }
         />
       </SettingsGroup>

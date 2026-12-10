@@ -13,7 +13,7 @@ import { FolderBrowserSheet } from "./components/FolderBrowser";
 import { endCall, holdCall, startCall, useCall } from "./lib/call";
 import { openAgentOnDesktop } from "./lib/openAgent";
 import { phoneRouter, usePhoneNav } from "./lib/phoneRoute";
-import { ALERT_TEXT, chime, useAlerts, wantsNotify, wantsSound } from "./lib/alerts";
+import { ALERT_TEXT, alertNotice, chime, useAlerts, wantsNotify, wantsSound } from "./lib/alerts";
 import { useClient, useDaemon, usePlatform, useUi } from "./lib/store";
 import type { HudCallState } from "./lib/platform";
 import { useUpdateWatch } from "./lib/updates";
@@ -177,7 +177,11 @@ export function App() {
           tone: ev.kind === "error" ? "danger" : undefined,
           desktopOnly: ev.kind === "done",
         });
-      } else if (wantsNotify(mode) && !platform.push) platform.notify?.(title, ALERT_TEXT[ev.kind]);
+      } else if (wantsNotify(mode) && !platform.push) {
+        // Its name, and what it said (finished) or wants (needs you): lib/alertText.ts.
+        const n = alertNotice(ev.kind, s, ev.text);
+        platform.notify?.(n.title, n.body);
+      }
     });
     return () => void off();
   }, [client, platform]);

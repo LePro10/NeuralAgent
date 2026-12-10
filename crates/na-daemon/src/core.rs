@@ -1360,7 +1360,8 @@ impl Core {
             "PreToolUse" | "PostToolUse" | "PostToolUseFailure" => self.transition(sid, AgentStatus::Working, None, mark),
             "PermissionRequest" => {
                 let tool = text("tool_name").unwrap_or_else(|| "a tool".into());
-                self.transition(sid, AgentStatus::Waiting, Some(format!("Wants to use {tool}")), mark);
+                let ask = crate::ask::ask_text(&tool, &payload["tool_input"], text("cwd").as_deref());
+                self.transition(sid, AgentStatus::Waiting, Some(ask), mark);
             }
             "Notification" => {
                 // Permission prompts need the user; "idle" reminders do not change anything.

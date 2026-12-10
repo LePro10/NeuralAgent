@@ -6,12 +6,18 @@
 // in-app note while the app is in front but elsewhere; a sound and/or a system notification while
 // it is in the background. Phones and browsers get their notifications as pushes from the relay
 // (also when the page is closed); the pushes are silent when sound is off.
+//
+// Which sound plays is this device's choice too (`lib/sounds.ts`: three sets, each with a sound for
+// finished, needs you and failed). What a notification says: `lib/alertText.ts`.
 import { create } from "zustand";
+import { ALERT_TEXT, alertNotice, type AlertKind } from "./alertText.ts";
+import { DEFAULT_SOUND, isSound, playSound, type SoundId } from "./sounds.ts";
 
+export { ALERT_TEXT, alertNotice, type AlertKind };
 export type AlertMode = "both" | "sound" | "notify" | "off";
-export type AlertKind = "done" | "waiting" | "error";
 
 const KEY = "na:alerts";
+const SOUND_KEY = "na:alert-sound";
 const MODES: AlertMode[] = ["both", "sound", "notify", "off"];
 
 function stored(): AlertMode | null {
@@ -23,8 +29,24 @@ function stored(): AlertMode | null {
   }
 }
 
+function storedSound(): SoundId {
+  try {
+    const v = localStorage.getItem(SOUND_KEY);
+    return isSound(v) ? v : DEFAULT_SOUND;
+  } catch {
+    return DEFAULT_SOUND;
+  }
+}
+
 /** `chosen`: false until the person picks something (phones then follow their push state). */
-export const useAlerts = create<{ mode: AlertMode; chosen: boolean }>()(() => ({ mode: stored() ?? "both", chosen: stored() !== null }));
+export const useAlerts = create<{ mode: AlertMode; chosen: boolean; sound: SoundId }>()(() => ({ mode: stored() ?? "both", chosen: stored() !== null, sound: storedSound() }));
+
+export function setAlertSound(sound: SoundId) {
+  useAlerts.setState({ sound });
+  try {
+    localStorage.setItem(SOUND_KEY, sound);
+  } catch {}
+}
 
 export function setAlertMode(mode: AlertMode) {
   useAlerts.setState({ mode, chosen: true });
@@ -35,8 +57,6 @@ export function setAlertMode(mode: AlertMode) {
 
 export const wantsSound = (m: AlertMode) => m === "both" || m === "sound";
 export const wantsNotify = (m: AlertMode) => m === "both" || m === "notify";
-
-export const ALERT_TEXT: Record<AlertKind, string> = { done: "Finished", waiting: "Needs your input", error: "Stopped with an error" };
 
 // One audio context for the chimes. Browsers only let it play after a tap or click on the page,
 // so the first one anywhere wakes it up.
@@ -52,27 +72,8 @@ function audio(): AudioContext | null {
 }
 if (typeof window !== "undefined") window.addEventListener("pointerdown", () => void audio(), { once: true, capture: true });
 
-/** Two soft bell notes: rising when done, falling when it waits for you, low when it failed. */
-const NOTES: Record<AlertKind, number[]> = { done: [659.25, 987.77], waiting: [880, 659.25], error: [392, 293.66] };
-
-export function chime(kind: AlertKind) {
+/** The chosen sound for `kind` (or `sound`, to try one in Settings). */
+export function chime(kind: AlertKind, sound: SoundId = useAlerts.getState().sound) {
   const c = audio();
-  if (!c) return;
-  const t0 = c.currentTime + 0.02;
-  NOTES[kind].forEach((f, i) => {
-    const t = t0 + i * 0.14;
-    // A sine plus a quiet octave reads as a small bell rather than a test tone.
-    for (const [mul, peak] of [[1, 0.14], [2, 0.03]] as const) {
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.type = "sine";
-      o.frequency.value = f * mul;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(peak, t + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
-      o.connect(g).connect(c.destination);
-      o.start(t);
-      o.stop(t + 0.75);
-    }
-  });
+  if (c) playSound(c, sound, kind);
 }
