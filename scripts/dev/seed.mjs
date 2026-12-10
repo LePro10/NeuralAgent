@@ -2,7 +2,8 @@
 // sessions in different states (done, waiting for permission, working, error),
 // optional MCP servers and a fake LLM for Neural. No model quota is used.
 //
-//   NEURALAGENT_HOME=/tmp/na-ui node scripts/dev/seed.mjs base|llm|nollm|mcp|ask ["question"]
+//   NEURALAGENT_HOME=/tmp/na-ui node scripts/dev/seed.mjs base|llm|nollm|mcp|ask|quiet ["question"]
+//   (`quiet`: Discord presence off; `base` does it too)
 //
 // `base` is idempotent (skips when the demo workspaces exist). Ids land in <home>/seed.json.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -18,6 +19,14 @@ export const SPINNER = String.raw`( while :; do printf '\r\033[2Kâœ» Ponderingâ€
 
 const WORKSPACES = ["landing-site", "api-server", "product-docs", "customer-portal-redesign-2026"];
 
+/**
+ * A test daemon shows its presence on the owner's real Discord while Discord runs (the default
+ * is "general"), next to or over the installed app's. Test homes keep it off.
+ */
+async function quietDiscord(c) {
+  await c.req("settings_set", { settings: { ...c.state().settings, discord_presence: "off" } });
+}
+
 export async function seed(home, step = "base", { llmPort = 11499, question } = {}) {
   const c = await connect(home, { name: "seed", subscribe: true });
   const { req } = c;
@@ -27,6 +36,7 @@ export async function seed(home, step = "base", { llmPort = 11499, question } = 
     if (step === "base") {
       const have = new Set((c.state()?.workspaces ?? []).map((w) => w.name));
       if (WORKSPACES.every((n) => have.has(n))) return console.log("seed: demo data already there");
+      await quietDiscord(c);
       const W = {};
       for (const n of WORKSPACES) {
         const path = `${home}-ws/${n}`;
@@ -80,8 +90,11 @@ export async function seed(home, step = "base", { llmPort = 11499, question } = 
       await req("mcp_save", { server: { id: "linear", enabled: false, transport: { type: "http", url: "https://mcp.linear.app/sse" }, secrets: [] }, values: {} });
       await req("mcp_save", { server: { id: "playwright", enabled: true, transport: { type: "stdio", command: "npx", args: ["@playwright/mcp@latest"] }, secrets: [] }, values: {} });
       console.log("seed: three MCP servers");
+    } else if (step === "quiet") {
+      await quietDiscord(c);
+      console.log("seed: Discord presence off");
     } else {
-      throw new Error(`unknown seed step ${step} (base|llm|nollm|mcp|ask)`);
+      throw new Error(`unknown seed step ${step} (base|llm|nollm|mcp|ask|quiet)`);
     }
   } finally {
     c.close();
