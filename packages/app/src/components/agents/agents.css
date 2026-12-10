@@ -22,11 +22,61 @@
   }
 }
 
+/* ───────────── agents as rows (rows.tsx), on the phone (.na-agents) and here (.na-board) ───────────── */
+
+/* The agent's mark before its title: which CLI it is, at a glance. */
+.na-row__logo {
+  display: inline-block;
+  margin-inline-end: var(--fg-space-2);
+  vertical-align: -2px;
+}
+
+/* The row's AI light sits under the row's text and never takes a tap. */
+.na-row__light {
+  pointer-events: none;
+}
+
+/* fluid-goo gap: "Ready" (an agent that waits for its next task) draws the dashed "pending"
+   circle, which reads as loading next to "Working". In a list the word says it alone; the rows
+   that work wear the light. */
+.fg-session-list .fg-session-status--ready .fg-session-status__symbol {
+  display: none;
+}
+
 /* fluid-goo gap: a SessionList row has no place for an action under its text; its preview is
-   clamped to two lines. An answer in the row needs the box unclamped (as on the phone). */
-.na-board .fg-session-list__preview:has(> .na-ask) {
+   clamped to two lines. An answer in the row needs the box unclamped. */
+.na-board .fg-session-list__preview:has(> .na-ask),
+.na-agents .fg-session-list__preview:has(> .na-ask) {
   display: block;
   overflow: visible;
+}
+
+.na-ask {
+  display: grid;
+  gap: var(--fg-space-3);
+  min-width: 0;
+  padding-block: var(--fg-space-1) var(--fg-space-2);
+}
+
+.na-ask__text {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-label);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.na-ask__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fg-space-2);
+}
+
+.na-ask__sent {
+  margin: 0;
+  color: var(--fg-label-secondary);
 }
 
 /* "Nothing needs you right now": the place of the first section, said quietly. */

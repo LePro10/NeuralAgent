@@ -115,40 +115,7 @@
     margin-inline: calc(-1 * var(--fg-mobile-gutter, 16px)) calc(-1 * var(--fg-mobile-gutter-end, 16px));
   }
 
-  /* fluid-goo gap: a SessionList row has no place for an action under its text; its preview is
-     clamped to two lines of text. An answer in the row needs the box unclamped. */
-  .na-agents .fg-session-list__preview:has(> .na-ask) {
-    display: block;
-    overflow: visible;
-  }
-
-  .na-ask {
-    display: grid;
-    gap: var(--fg-space-3);
-    min-width: 0;
-    padding-block: var(--fg-space-1) var(--fg-space-2);
-  }
-
-  .na-ask__text {
-    display: -webkit-box;
-    margin: 0;
-    overflow: hidden;
-    color: var(--fg-label);
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-
-  .na-ask__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--fg-space-2);
-  }
-
-  .na-ask__sent {
-    margin: 0;
-    color: var(--fg-label-secondary);
-  }
+  /* An answer inside a row (`.na-ask`) and the rows' marks and light: agents/agents.css. */
 
   /* ───────────────────────── the agent screen ───────────────────────── */
 
