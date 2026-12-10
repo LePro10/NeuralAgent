@@ -215,6 +215,7 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
       onSubmitted={follow}
       onAgent={openTask}
       onOutput={setOutput}
+      onTodoToggle={hasTodos ? () => setTodosOpen((o) => !o) : undefined}
       activityOpen={activityOpen}
       onActivityOpenChange={setActivityOpen}
     />

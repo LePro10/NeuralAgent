@@ -19,7 +19,7 @@
  */
 import type { CvBlock, CvMessage } from "@neuralagent/protocol";
 import { AgentActivity, AgentMessage, AgentTranscript, AgentTurn, AskReceipt, Button, ChatAction, ClockArrowCirclepathIcon, CopyIcon, CheckmarkIcon, Divider, DocTextIcon, ToolRegister, ToolStep, type AgentActivityState, type AskAnswer } from "fluid-goo";
-import { claudeCodeTools } from "fluid-goo/claude-code";
+import { AdvisorNote, claudeCodeTools, type AdvisorNoteStatus } from "fluid-goo/claude-code";
 import { createContext, memo, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { canRewind } from "./actions";
 import { entryCache, gallery, latestTodo, sepLabel, textOf, toEntries, type Entry, type Piece, type Turn } from "./entries";
@@ -27,6 +27,7 @@ import { GalleryContext, NoImage, Pictures, Viewer, type Pic } from "./Images";
 import { copyText, Markdown, useExternalLinks } from "./Markdown";
 import { BlockNote, SystemEntry } from "./Notices";
 import { EditRows, StepRun, ToolRow } from "./Steps";
+import { modelName } from "./models";
 import { AgentCards } from "./Subagents";
 import { Output, picName, picsOf, Todos } from "./tools";
 import { inputOf, str, toolArg, todosOf, type Res, type Use } from "./toolText";
@@ -130,8 +131,13 @@ function PieceView({ p, e, running, streaming, copy }: { p: Piece; e: Turn; runn
     }
     case "note":
       return <BlockNote block={p.block} />;
+    case "advisor":
+      // The advice itself stays encrypted in the transcript: who advised and how it went.
+      return <AdvisorNote status={ADVISOR_STATUS.has(p.status) ? (p.status as AdvisorNoteStatus) : "reviewed"} model={p.model ? modelName(p.model) : "Advisor"} />;
   }
 }
+
+const ADVISOR_STATUS: ReadonlySet<string> = new Set(["advising", "reviewed", "declined", "unavailable"]);
 
 function TurnPieces({ e, running, live }: { e: Turn; running: ReadonlySet<string>; live: boolean }) {
   const end = e.pieces.length - 1;

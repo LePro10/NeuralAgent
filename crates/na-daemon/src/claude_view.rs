@@ -105,6 +105,8 @@ struct TailState {
     effort_seen: bool,
     /// The last effort read off the screen: only a change there overrides the transcript.
     screen_effort: Option<String>,
+    /// The advisor came from the session itself, not the settings default.
+    advisor_seen: bool,
     /// A subagent transcript: its lines are all `isSidechain`.
     sidechain: bool,
     tasks: Tasks,
@@ -145,6 +147,10 @@ pub struct Parsed {
     pub shell_out: Option<(String, Option<String>, Option<String>)>,
     /// A file checkpoint for the user message with this uuid.
     pub checkpoint: Option<String>,
+    /// The advisor changed: its model or name, `Some("")` when switched off.
+    pub advisor: Option<String>,
+    /// `/effort ultracode on|off`, or the CLI entering ultracode.
+    pub ultracode: Option<bool>,
 }
 
 /// Effort levels Claude Code takes, lowest first.
@@ -166,6 +172,23 @@ pub fn effort_from_output(out: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// The advisor a `/advisor` output sets: "Advisor set to Fable 5.2" → "Fable 5.2", "Advisor disabled" → "".
+pub fn advisor_from_output(out: &str) -> Option<String> {
+    let t = out.trim();
+    if let Some(rest) = t.strip_prefix("Advisor set to ") {
+        let name = rest.lines().next().unwrap_or("").trim().trim_end_matches('.');
+        return (!name.is_empty()).then(|| name.to_string());
+    }
+    t.starts_with("Advisor disabled").then(String::new)
+}
+
+/// The advisor new sessions start with (`advisorModel` in Claude Code's settings).
+pub fn settings_advisor(dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(dir.join("settings.json")).ok()?;
+    let v: Value = serde_json::from_str(&text).ok()?;
+    v["advisorModel"].as_str().map(str::to_string)
 }
 
 /// The effort in the CLI's status line ("◐ medium · /effort").
@@ -311,6 +334,12 @@ pub fn parse_line_in(v: &Value, off: u64, sidechain: bool) -> Parsed {
                     }
                 }
                 "task_status" => p.task_status = Some(a.clone()),
+                // Present when the advisor is offered to this model; `toolChange` says whether it came or went.
+                "advisor_tool" => {
+                    let on = a["available"].as_bool() != Some(false) && a["toolChange"].as_str() != Some("remove");
+                    p.advisor = Some(if on { a["model"].as_str().unwrap_or("").to_string() } else { String::new() });
+                }
+                "ultra_effort_enter" => p.ultracode = Some(true),
                 "plan_mode" | "plan_mode_exit" | "plan_mode_reentry" => {
                     p.plan_file = a["planFilePath"].as_str().filter(|f| !f.is_empty()).map(str::to_string)
                 }
@@ -353,6 +382,7 @@ pub fn parse_line_in(v: &Value, off: u64, sidechain: bool) -> Parsed {
                         return p;
                     }
                     p.effort = effort_from_output(&out);
+                    p.advisor = advisor_from_output(&out);
                     ("output", out)
                 }
                 _ => return p,
@@ -375,6 +405,12 @@ pub fn parse_line_in(v: &Value, off: u64, sidechain: bool) -> Parsed {
             }
             p.model = model.clone();
             let think_ms = v["thinkingDurationMs"].as_u64();
+            // Who advised in this turn (its usage lists an `advisor_message` iteration).
+            let advisor_model = m["usage"]["iterations"]
+                .as_array()
+                .and_then(|its| its.iter().find(|i| i["type"] == "advisor_message"))
+                .and_then(|i| i["model"].as_str())
+                .map(str::to_string);
             let mut blocks = vec![];
             for b in m["content"].as_array().into_iter().flatten() {
                 match b["type"].as_str() {
@@ -386,6 +422,19 @@ pub fn parse_line_in(v: &Value, off: u64, sidechain: bool) -> Parsed {
                     }
                     Some("thinking") => {
                         blocks.push(CvBlock::Thinking { text: b["thinking"].as_str().unwrap_or("").to_string(), ms: think_ms })
+                    }
+                    Some("server_tool_use") if b["name"] == "advisor" => blocks.push(CvBlock::Advisor {
+                        id: b["id"].as_str().unwrap_or("").to_string(),
+                        status: "advising".into(),
+                        model: advisor_model.clone(),
+                    }),
+                    Some(t @ ("advisor_tool_result" | "advisor_tool_result_error")) => {
+                        let failed = t.ends_with("_error") || b["content"]["type"].as_str().is_some_and(|c| c.contains("error"));
+                        blocks.push(CvBlock::Advisor {
+                            id: b["tool_use_id"].as_str().unwrap_or("").to_string(),
+                            status: if failed { "unavailable" } else { "reviewed" }.into(),
+                            model: advisor_model.clone(),
+                        })
                     }
                     Some("tool_use") => {
                         let (id, name) = (b["id"].as_str().unwrap_or("").to_string(), b["name"].as_str().unwrap_or("").to_string());
@@ -452,10 +501,20 @@ pub fn parse_line_in(v: &Value, off: u64, sidechain: bool) -> Parsed {
                 } else if let Some(name) = between(s, "<command-name>", "</command-name>") {
                     let args = between(s, "<command-args>", "</command-args>").unwrap_or("").trim();
                     let line = if args.is_empty() { name.to_string() } else { format!("{name} {args}") };
+                    if name == "/effort"
+                        && let Some(rest) = args.strip_prefix("ultracode")
+                    {
+                        p.ultracode = match rest.trim() {
+                            "on" => Some(true),
+                            "off" => Some(false),
+                            _ => None,
+                        };
+                    }
                     p.msg = Some(mk(Some("command"), vec![CvBlock::Text { text: line }]));
                 } else if let Some(out) = between(s, "<local-command-stdout>", "</local-command-stdout>") {
                     let out = strip_ansi(out).trim().to_string();
                     p.effort = effort_from_output(&out);
+                    p.advisor = advisor_from_output(&out);
                     if !out.is_empty() {
                         p.msg = Some(mk(Some("output"), vec![CvBlock::Text { text: clip(&out, MAX_TEXT) }]));
                     }
@@ -601,6 +660,16 @@ impl TailState {
                 meta_changed |= self.meta.effort != e;
                 self.meta.effort = e;
             }
+            if let Some(a) = p.advisor {
+                self.advisor_seen = true;
+                let a = Some(a);
+                meta_changed |= self.meta.advisor != a;
+                self.meta.advisor = a;
+            }
+            if let Some(u) = p.ultracode {
+                meta_changed |= self.meta.ultracode != Some(u);
+                self.meta.ultracode = Some(u);
+            }
             for (n, d) in p.skills {
                 self.skills.insert(n, d);
             }
@@ -696,6 +765,14 @@ impl TailState {
             meta_changed |= self.meta.effort != e;
             self.meta.effort = e;
         }
+        if !self.advisor_seen
+            && !self.sidechain
+            && let Some(dir) = claude_dir()
+        {
+            let a = settings_advisor(&dir);
+            meta_changed |= self.meta.advisor != a;
+            self.meta.advisor = a;
+        }
         let running = (!self.tasks.is_empty()).then(|| self.tasks.running());
         if self.meta.tasks_running != running {
             self.meta.tasks_running = running;
@@ -739,6 +816,7 @@ impl TailState {
             };
             self.effort_seen = false;
             self.screen_effort = None;
+            self.advisor_seen = false;
             self.tasks = Tasks::default();
             self.todo_pending.clear();
             self.asking.clear();
@@ -1833,6 +1911,46 @@ mod tests {
         let mut st = TailState::default();
         let (evs, _) = st.feed(data.as_bytes(), 0);
         (st, evs)
+    }
+
+    /// Shapes as Claude Code 2.1.341 writes them (keys and order from real sessions, values made up;
+    /// the advice itself is an encrypted blob there).
+    #[test]
+    fn advisor_and_ultracode_from_the_transcript() {
+        let usage = json!({"input_tokens": 3, "iterations": [
+            {"type": "message", "input_tokens": 3},
+            {"type": "advisor_message", "model": "claude-fable-5-2", "input_tokens": 900, "output_tokens": 40},
+            {"type": "message", "input_tokens": 3}
+        ]});
+        let (st, evs) = feed(&[
+            json!({"type":"attachment","uuid":"a0","attachment":{"type":"advisor_tool","available":true,"model":"cc/claude-fable-5-2","toolChange":"add"}}),
+            json!({"type":"assistant","uuid":"x1","message":{"id":"msg_a","role":"assistant","model":"claude-opus-5-5","content":[{"type":"server_tool_use","id":"srvtoolu_1","name":"advisor","input":{}}],"usage":usage}}),
+            json!({"type":"assistant","uuid":"x2","message":{"id":"msg_a","role":"assistant","model":"claude-opus-5-5","content":[{"type":"advisor_tool_result","tool_use_id":"srvtoolu_1","content":{"type":"advisor_redacted_result","encrypted_content":"AAAA"}}],"usage":usage}}),
+            json!({"type":"assistant","uuid":"x3","message":{"id":"msg_b","role":"assistant","content":[{"type":"advisor_tool_result_error","tool_use_id":"srvtoolu_2","content":{"type":"advisor_tool_result_error","error_code":"unavailable"}}]}}),
+        ]);
+        assert_eq!(st.meta.advisor.as_deref(), Some("cc/claude-fable-5-2"));
+        let blocks: Vec<&CvBlock> = st.msgs.iter().flat_map(|m| &m.blocks).collect();
+        let fable = Some("claude-fable-5-2".to_string());
+        assert_eq!(blocks[0], &CvBlock::Advisor { id: "srvtoolu_1".into(), status: "advising".into(), model: fable.clone() });
+        assert_eq!(blocks[1], &CvBlock::Advisor { id: "srvtoolu_1".into(), status: "reviewed".into(), model: fable });
+        assert!(matches!(blocks[2], CvBlock::Advisor { status, .. } if status == "unavailable"));
+        assert!(evs.iter().any(|e| matches!(e, CvEvent::Upsert { .. })));
+
+        // `/advisor` (the menu): the command line, then its output.
+        let cmd = |args: &str| json!({"type":"user","uuid":"c","message":{"role":"user","content":format!("<command-name>/effort</command-name>\n            <command-message>effort</command-message>\n            <command-args>{args}</command-args>")}});
+        let out = |text: &str, u: &str| json!({"type":"user","uuid":u,"message":{"role":"user","content":format!("<local-command-stdout>{text}</local-command-stdout>")}});
+        let (st, _) = feed(&[out("Advisor set to Fable 5.2", "o1")]);
+        assert_eq!(st.meta.advisor.as_deref(), Some("Fable 5.2"));
+        let (st, _) = feed(&[out("Advisor set to Fable 5.2", "o1"), out("Advisor disabled", "o2")]);
+        assert_eq!(st.meta.advisor.as_deref(), Some(""));
+
+        // Ultracode: the CLI entering it, `/effort ultracode on|off`.
+        let (st, _) = feed(&[json!({"type":"attachment","uuid":"u0","attachment":{"type":"ultra_effort_enter","reminderType":"full"}})]);
+        assert_eq!(st.meta.ultracode, Some(true));
+        let (st, _) = feed(&[cmd("ultracode on"), cmd("ultracode off")]);
+        assert_eq!(st.meta.ultracode, Some(false));
+        let (st, _) = feed(&[cmd("high")]);
+        assert_eq!(st.meta.ultracode, None);
     }
 
     #[test]

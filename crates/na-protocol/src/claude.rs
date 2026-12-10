@@ -139,6 +139,18 @@ pub enum CvBlock {
         #[ts(type = "number")]
         pre_tokens: Option<u64>,
     },
+    /// Claude asked the advisor (`server_tool_use` "advisor", then its `advisor_tool_result`). The
+    /// advice itself is encrypted in the transcript: only who advised and how it went.
+    Advisor {
+        /// The call's id: the use and its result carry the same one (the later status wins).
+        id: String,
+        /// `advising`, `reviewed`, `unavailable`.
+        status: String,
+        /// The advisor's model (`claude-fable-5-2`), from the turn's usage.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        model: Option<String>,
+    },
     /// An image the user attached.
     Image {
         media_type: String,
@@ -552,6 +564,15 @@ pub struct CvMeta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub actions: Option<bool>,
+    /// The advisor (`/advisor`): its model (`claude-fable-5-2`, or the CLI's name "Fable 5.2"),
+    /// empty when switched off, absent when not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub advisor: Option<String>,
+    /// Ultracode (`/effort ultracode`): on since the CLI said so in this session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ultracode: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]

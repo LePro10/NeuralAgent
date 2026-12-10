@@ -72,4 +72,13 @@ tasks_running?: number,
 /**
  * The daemon plays `CvAction`s for this session (absent: an older daemon; the client types keys itself).
  */
-actions?: boolean, };
+actions?: boolean, 
+/**
+ * The advisor (`/advisor`): its model (`claude-fable-5-2`, or the CLI's name "Fable 5.2"),
+ * empty when switched off, absent when not known.
+ */
+advisor?: string, 
+/**
+ * Ultracode (`/effort ultracode`): on since the CLI said so in this session.
+ */
+ultracode?: boolean, };

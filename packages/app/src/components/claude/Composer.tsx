@@ -21,7 +21,7 @@ import type { Entry } from "./entries";
 import { filesOf, pastedImages, readClipboardFiles } from "./files";
 import type { Gate } from "./Gate";
 import { fastOf } from "./metaInfo";
-import { DEFAULT_EFFORT, MODES, modeOf } from "./models";
+import { ADVISORS, advisorValue, DEFAULT_EFFORT, MODES, modeOf } from "./models";
 import type { Step } from "./promptState";
 import { SEND_NOW, TAKE_BACK } from "./queue";
 import { errorTitle, lastError } from "./transcriptData";
@@ -43,6 +43,8 @@ function usePending<T>(actual: T, ms = 6000): [T, (next: T) => void] {
 }
 
 const KIT_MODES = new Map(claudeCodeModes.map((m) => [m.value, m]));
+/** Commands the kit's composer runs itself once it has their props (`advisors`, `onRename`). */
+const KIT_OWN: ReadonlySet<string> = new Set(["advisor", "rename"]);
 
 export interface ComposerProps {
   session: Session;
@@ -67,12 +69,14 @@ export interface ComposerProps {
   onAgent: (task: CvTask) => void;
   /** Opens a shell's or a monitor's output. */
   onOutput: (task: CvTask) => void;
+  /** Ctrl+T: shows or folds Claude's checklist (only when there is one). */
+  onTodoToggle?: () => void;
   /** The tray's panel, opened from elsewhere (a badge in the app). */
   activityOpen: boolean;
   onActivityOpenChange: (open: boolean) => void;
 }
 
-export function Composer({ session, meta, chat, entries, tasks, busy, phone, focused, empty, gate, onTerminal, onSent, onSubmitted, onAgent, onOutput, activityOpen, onActivityOpenChange }: ComposerProps) {
+export function Composer({ session, meta, chat, entries, tasks, busy, phone, focused, empty, gate, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
   // The AI light as chosen in Settings → Appearance: around the field only while this pane is focused.
   const composerLight = useAiLight().composer;
   const sid = session.id;
@@ -124,8 +128,9 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
   const onCommand = (command: AgentCommand, args: string, info: ClaudeCodeCommandInfo): boolean | void => {
     const c = findCommand(commands, command.name);
     if (!c) return;
-    // Model, effort, fast, context, usage, tasks, rewind: the composer's own control, when it has one.
-    if (kitControl(c) && info.builtIn) return void saveRecent(c.name);
+    // Model, effort, fast, context, usage, tasks, rewind, advisor, rename: the composer's own control,
+    // when it has one (it calls back below, and that types the command into the CLI).
+    if ((kitControl(c) || KIT_OWN.has(c.name)) && info.builtIn) return void saveRecent(c.name);
     const line = commandLine(c, args);
     if (c.confirm) return setConfirm({ c, line }), true;
     runLine(line, c);
@@ -199,6 +204,11 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
   const efforts = useMemo(effortRows, []);
   const setModel = (m: string) => (showModel(m), void act(client, sid, live, { k: "model", model: m }, [{ prompt: `/model ${m}` }]).catch((e: Error) => flash(e.message)));
   const setEffort = (l: string) => (showEffort(l), void act(client, sid, live, { k: "effort", level: l }, [{ prompt: `/effort ${l}` }]).catch((e: Error) => flash(e.message)));
+  // Advisor and ultracode: the CLI's own commands (they save the choice in Claude Code's settings, as typed ones do).
+  const [advisor, showAdvisor] = usePending<string | null>(advisorValue(meta.advisor));
+  const [ultracode, showUltracode] = usePending(meta.ultracode ?? false);
+  const setAdvisor = (a: string | null) => (showAdvisor(a), void prompt(a ? `/advisor ${a}` : "/advisor off"));
+  const setUltracode = (on: boolean) => (showUltracode(on), void prompt(`/effort ultracode ${on ? "on" : "off"}`));
   const setFast = (on: boolean) => (showFast(on), void act(client, sid, live, { k: "fast", on }, [{ prompt: on ? "/fast on" : "/fast off" }]).catch((e: Error) => flash(e.message)));
 
   // ── context, usage ──
@@ -364,6 +374,15 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
         effort={effort}
         onEffortChange={setEffort}
         {...(fastNow !== null ? { fast, onFastChange: setFast } : {})}
+        advisors={ADVISORS}
+        advisor={advisor}
+        onAdvisorChange={setAdvisor}
+        ultracode={ultracode}
+        onUltracodeChange={setUltracode}
+        // Ctrl+B sends what runs in the foreground to the background; Ctrl+T folds the checklist.
+        onBackgroundRequest={() => void act(client, sid, live, { k: "background" }, [{ write: "\x02" }]).catch((e: Error) => flash(e.message))}
+        onTodoToggle={onTodoToggle}
+        onRename={(name) => runLine(name.trim() ? `/rename ${name.trim()}` : "/rename")}
         // context, usage
         context={context}
         onCompact={(instructions) => runLine(instructions.trim() ? `/compact ${instructions.trim()}` : "/compact")}

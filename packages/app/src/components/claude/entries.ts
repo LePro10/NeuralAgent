@@ -28,7 +28,9 @@ export type Piece =
   | { t: "plan"; key: string; use: Use }
   | { t: "ask"; key: string; use: Use }
   /** An API error, hook message, compaction or other block inside Claude's output. */
-  | { t: "note"; key: string; block: CvBlock };
+  | { t: "note"; key: string; block: CvBlock }
+  /** Claude asked the advisor: one row per call, the newest status of its id. */
+  | { t: "advisor"; key: string; id: string; status: string; model: string | null };
 
 export interface Turn {
   t: "turn";
@@ -191,6 +193,15 @@ function buildTurn(msgs: CvMessage[], prevTs: number): Turn {
           flush();
           pieces.push({ t: "media", key: key2, use: b });
         } else step({ t: "tool", key: key2, use: b });
+      } else if (b.k === "advisor") {
+        const seen = pieces.find((p): p is Extract<Piece, { t: "advisor" }> => p.t === "advisor" && p.id === b.id);
+        if (seen) {
+          seen.status = b.status;
+          seen.model = b.model ?? seen.model;
+        } else {
+          flush();
+          pieces.push({ t: "advisor", key: k, id: b.id, status: b.status, model: b.model ?? null });
+        }
       } else if (NOTE_BLOCKS.has(b.k)) {
         flush();
         pieces.push({ t: "note", key: k, block: b });

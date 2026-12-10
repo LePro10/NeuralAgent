@@ -70,3 +70,16 @@ export const TERMINAL_COMMANDS = new Set(["config", "login", "logout", "resume",
 
 /** Context window of a model id, for the usage ring. */
 export const contextLimit = (model?: string | null) => (/\[1m\]|1m/i.test(model ?? "") ? 1_000_000 : 200_000);
+
+/** Models that can advise (`/advisor <alias>`), strongest first. */
+export const ADVISORS: { value: string; label: string; description: string }[] = [
+  { value: "fable", label: "Fable", description: "Strongest judgment for hard calls" },
+  { value: "opus", label: "Opus", description: "Most capable for ambitious work" },
+  { value: "sonnet", label: "Sonnet", description: "Quick second opinion" },
+];
+
+/** The advisor's alias from what the CLI said ("cc/claude-fable-5-2", "Fable 5.2"); `null` when off or not known. */
+export function advisorValue(advisor?: string | null): string | null {
+  if (!advisor) return null;
+  return /fable|opus|sonnet|haiku/i.exec(advisor)?.[0]?.toLowerCase() ?? null;
+}

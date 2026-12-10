@@ -55,7 +55,19 @@ trigger?: string,
 /**
  * Context tokens before compaction.
  */
-pre_tokens?: number, } | { "k": "image", media_type: string, 
+pre_tokens?: number, } | { "k": "advisor", 
+/**
+ * The call's id: the use and its result carry the same one (the later status wins).
+ */
+id: string, 
+/**
+ * `advising`, `reviewed`, `unavailable`.
+ */
+status: string, 
+/**
+ * The advisor's model (`claude-fable-5-2`), from the turn's usage.
+ */
+model?: string, } | { "k": "image", media_type: string, 
 /**
  * Absent when the transcript has no bytes for it (or from an older daemon).
  */
