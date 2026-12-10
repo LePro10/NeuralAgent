@@ -108,24 +108,6 @@ export function closeSettings() {
   useSettingsRoute.setState({ open: false });
 }
 
-// The release notes are an older sheet that would open underneath the Settings dialog. Settings
-// steps aside for it and comes back, on the same section, once it is closed.
-let aside = false;
-
-/** Desktop: close Settings for a dialog that opens from it; `resumeSettings` brings it back. */
-export function stepAside() {
-  if (!useSettingsRoute.getState().open) return;
-  aside = true;
-  closeSettings();
-}
-
-/** Desktop: reopen Settings if it stepped aside. */
-export function resumeSettings() {
-  if (!aside) return;
-  aside = false;
-  openSettings();
-}
-
 /** Settings search: every word of `query` appears in `text` (title and keywords), any case. */
 export function matchesQuery(query: string, text: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);

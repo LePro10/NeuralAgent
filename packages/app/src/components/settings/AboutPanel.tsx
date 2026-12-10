@@ -17,7 +17,7 @@ import {
 } from "fluid-goo";
 import { useEffect } from "react";
 import { checkHostUpdate, installHostUpdate, useHostUpdate, watchHostUpdate } from "../../lib/host";
-import { requestTour, stepAside } from "../../lib/settingsRoute";
+import { requestTour } from "../../lib/settingsRoute";
 import { useClient, usePlatform } from "../../lib/store";
 import { applyUpdate, checkNow, openUpdateDialog, useUpdates } from "../../lib/updates";
 import { BrandMark } from "../BrandMark";
@@ -25,11 +25,8 @@ import { CHANGELOG_URL } from "../ReleaseNotes";
 import { Controls, Stack, Value } from "./kit";
 
 const SITE = "https://agent.neuralhub.dev";
-/** The release notes, in front: on the desktop Settings steps aside for them and returns after. */
-const showNotes = (mode: "offer" | "current") => {
-  stepAside();
-  openUpdateDialog(mode);
-};
+/** The release notes, in front: on the desktop their dialog stacks above Settings (NotesSheet). */
+const showNotes = (mode: "offer" | "current") => openUpdateDialog(mode);
 const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 export function AboutPanel({ hostName }: { hostName: string | null }) {

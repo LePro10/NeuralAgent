@@ -11,6 +11,12 @@
 //
 // A section can show a detail above itself (a profile, an MCP server, a workspace) through
 // `useSettingsNav`. Search finds sections and the rows inside them (`settings/searchIndex.ts`).
+//
+// Opening on the desktop: the dialog grows out of what opened it (the account row, ⌘,). A section
+// costs tens of milliseconds to mount, which used to land in the first frames of that grow and made
+// it start late and stutter. So the dialog opens with the section list only, and the section itself
+// mounts once the grow has landed (`useLanded`) and fades in. Switching sections later, or
+// a request while Settings is open, shows the section at once.
 import { isArchived } from "../lib/archive";
 import { Page, PageFrameContext, type PageProps } from "@neuralagent/ui";
 import {
@@ -22,6 +28,7 @@ import {
   DisplayIcon,
   EmptyState,
   GaugeIcon,
+  GROW,
   NavList,
   NavigationBar,
   PaneStack,
@@ -29,12 +36,14 @@ import {
   SettingRow,
   Settings,
   SettingsGroup,
+  prefersReducedMotion,
+  settleTime,
   type NavSection,
   type PaneStackEntry,
 } from "fluid-goo";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { phoneRouter, usePhoneNav } from "../lib/phoneRoute";
-import { closeSettings, resolveSection, resumeSettings, takeSettingsAnchor, takeSettingsSection, useSettingsRoute, type SectionId } from "../lib/settingsRoute";
+import { closeSettings, resolveSection, takeSettingsAnchor, takeSettingsSection, useSettingsRoute, type SectionId } from "../lib/settingsRoute";
 import { useDaemon, usePlatform } from "../lib/store";
 import { openUpdateDialog, useUpdates } from "../lib/updates";
 import { SettingsNavCtx, type SettingsNav } from "./settings/nav";
@@ -208,11 +217,6 @@ let lastSection: SectionId = "appearance";
 /** Settings over the page: opened by ⌘, the sidebar's foot, the palette or `requestSettingsSection`. */
 export function SettingsDialog() {
   const open = useSettingsRoute((r) => r.open);
-  // Back from the release notes (AboutPanel's showNotes).
-  const notes = useUpdates().dialog;
-  useEffect(() => {
-    if (!notes) resumeSettings();
-  }, [notes]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && closeSettings()} title="Settings" size="lg" closeLabel="Close Settings" className="na-settings">
       <DialogBody />
@@ -230,7 +234,24 @@ function OwnPageFrame({ header, children }: PageProps) {
   );
 }
 
+/**
+ * False while the dialog's grow is still on its way (the library's `grow` spring, until it is within
+ * 0.1 % of its size: about a pixel, so even its tail keeps its pace), then true. Starts true under
+ * reduced motion (no grow to protect).
+ */
+function useLanded() {
+  const [landed, setLanded] = useState(prefersReducedMotion);
+  useEffect(() => {
+    if (landed) return;
+    // A transition: React renders the section in slices, so the grow's last frames keep their pace.
+    const t = window.setTimeout(() => startTransition(() => setLanded(true)), settleTime(GROW, 0.001) * 1000);
+    return () => window.clearTimeout(t);
+  }, []);
+  return landed;
+}
+
 function DialogBody() {
+  const landed = useLanded();
   const groups = useSections();
   const all = flat(groups);
   const [query, setQuery] = useState("");
@@ -321,14 +342,16 @@ function DialogBody() {
           </div>
         </nav>
         <div ref={main} className="na-settings__main">
-          <PaneStack className="na-settings__stack" swipeBack={false} panes={panes} onPanesChange={(next) => next.length === 0 && setDetail(null)}>
-            <NavigationBar title={section.title} titleDisplay="inline" scrollEdge="soft" />
-            <PageFrameContext.Provider value={OwnPageFrame}>
-              <Settings key={section.id} className="na-settings__content">
-                {section.render()}
-              </Settings>
-            </PageFrameContext.Provider>
-          </PaneStack>
+          {landed && (
+            <PaneStack className="na-settings__stack" swipeBack={false} panes={panes} onPanesChange={(next) => next.length === 0 && setDetail(null)}>
+              <NavigationBar title={section.title} titleDisplay="inline" scrollEdge="soft" />
+              <PageFrameContext.Provider value={OwnPageFrame}>
+                <Settings key={section.id} className="na-settings__content">
+                  {section.render()}
+                </Settings>
+              </PageFrameContext.Provider>
+            </PaneStack>
+          )}
         </div>
       </div>
     </SettingsNavCtx.Provider>
