@@ -117,12 +117,15 @@
   letter-spacing: var(--fg-tracking-footnote);
 }
 
-/* macOS draws the window buttons over the top-left corner. With the sidebar on screen they
-   sit on its glass (the head leaves them room, below); with it tucked away the toolbar does. */
+/* macOS draws the window buttons in the top-left corner: `trafficLightPosition` in tauri.conf.json
+   puts the close button's centre at (28, 28), the centre of the sidebar's 20 px corner at (8, 8),
+   so they sit concentric in it, 13 px from both rims (scenes/desk-lights.mjs draws them). With the
+   sidebar on screen the head leaves them room (below); tucked away, the toolbar does: the buttons
+   end at x 81, and 13 px later comes the first toolbar button. */
 .na-bar__lights {
   display: none;
   flex: none;
-  width: 56px;
+  width: 64px;
 }
 
 .na-desk[data-lights].is-sidebar-collapsed .na-bar__lights {
@@ -170,8 +173,9 @@
   gap: 10px;
 }
 
+/* The buttons end at y 35; the brand mark starts 13 px below them, the same margin as above. */
 .na-desk[data-lights] .na-side__head {
-  padding-top: 22px;
+  padding-top: 26px;
 }
 
 .na-side__brand {
