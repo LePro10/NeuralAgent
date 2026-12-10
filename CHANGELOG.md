@@ -29,6 +29,13 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - Codex agents show as working in every turn, not only the first, also when you type the prompt in the terminal.
 
 ### Improved
+- **Panes look like the sidebar**: rounder corners, the same glass, no blue frame around the pane you work in, and the pane's buttons in one glass capsule. New tabs and panes grow in smoothly; menus no longer flash a scrollbar.
+- **New agent starts at once**: pick an agent and it opens, no extra prompt field. The agents carry their real logos (Claude, Codex, Gemini, OpenCode), and two profiles with the same name show what sets them apart.
+- **The Claude chat answers right away**: your message shows the moment you send it, and if nothing comes back the chat says why and offers the terminal. Every Claude pane keeps its message field, also when several are open.
+- **Notifications say what happened**: the agent's last message when it finishes, and what it wants to run or edit when it asks you. Three new sounds to choose from, with a preview, in Settings → Notifications.
+- The Discord preview in Settings looks like Discord's own activity card, in a small and a full-profile size.
+- Settings open smoothly and have clean round corners; Usage loads without grey placeholder bars.
+- **Phone**: agents that work or need you glow in the list, menus open at the button, New agent is a centred dialog with the agents' logos, the terminal has a message field that is always there and a shorter key row, and large files upload in pieces with progress and resume.
 - Admin API keys can now read the usage statistics (new permission "Read statistics"), so a scheduled agent can report on visits, downloads and installs.
 
 ## [0.6.0] - 2026-11-13

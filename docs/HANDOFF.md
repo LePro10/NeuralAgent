@@ -16,6 +16,16 @@ reports: `research-local/round-2026-12-10/<lane>-report.md`. Only the orchestrat
 CHANGELOG, HANDOFF, DECISIONS. Owner's live test env with real agents (clean env, no seed):
 `/tmp/na-live`, Vite :1490 (opened in the owner's browser). Demo fakes explain the double
 "Claude Code" chip and `zsh:` previews (`fclaude` runs `scripts/dev/fake-cli.sh`).
+**Interim state at 23:00** (lane statuses, not final reports): W1–W3, W5–W9 done, W4 keyboard
+ring still open; C1, C2 done with the real CLI (haiku), C3 (kit parity: advisor, ultracode, loops,
+workflows, Ctrl+B/T) in work, then chat uploads in pieces (protocol change, P1 follow-up); S1–S3,
+S5 (desktop), S6 done, S4 three sound sets built (owner must listen and pick); push bodies are
+NOT sealed (relay sees kind/host/sid) so phone push stays generic; P2–P5 done, P1 Files upload
+done (300 MB checked, paced, resumes), chat attachments still 8 MB. Test daemons default to
+Discord presence "General" and post to the owner's real Discord if it runs. The test app
+(lane T, `scripts/dev/test-app.sh start|stop|build|status`, guards in
+`apps/desktop/src-tauri/src/test_instance.rs`) runs as "NeuralAgent Test" from
+`/tmp/na-testapp`; rebuilt at 22:50 with the interim state. Auditor resumed after an API 503.
 
 ## Redesign on Fluid Goo (D96), in progress (started 2026-12-09)
 The owner's order: autonomous, no time limit, across usage limits; keep this section current and
