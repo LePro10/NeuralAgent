@@ -14,12 +14,16 @@ const focusInfo = (p) =>
     const el = document.activeElement;
     if (!el || el === document.body) return { el: "body" };
     const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    // An invisible helper (xterm's input textarea: opacity 0) draws no mark, whatever its outline.
+    let seen = r.width > 1 && r.height > 1;
+    for (let a = el; a && seen; a = a.parentElement) if (getComputedStyle(a).opacity === "0") seen = false;
     return {
       el: `${el.tagName.toLowerCase()}${el.getAttribute("role") ? `[role=${el.getAttribute("role")}]` : ""}.${[...el.classList].slice(0, 2).join(".")}`,
       outline: cs.outlineStyle === "none" ? "none" : `${cs.outlineWidth} ${cs.outlineStyle}`,
       shadow: cs.boxShadow === "none" ? "none" : "set",
       radius: cs.borderTopLeftRadius,
-      visible: el.matches(":focus-visible"),
+      visible: el.matches(":focus-visible") && seen,
     };
   });
 
@@ -136,15 +140,30 @@ export default async ({ p, shot, sleep, phone, home, args }) => {
     await sleep(300);
     log("w4 after tab click: focus", await focusInfo(p));
     log("w4 after tab click: square marks", await squareMarks(p));
-    await p.keyboard.press("Tab");
-    await sleep(250);
-    const kb = await focusInfo(p);
-    log("w4 keyboard Tab: focus", kb);
-    if (kb.visible && kb.outline === "none" && kb.shadow === "none") log("FAIL w4", "keyboard focus without a ring");
-    if (kb.visible && kb.outline !== "none" && parseFloat(kb.radius) === 0) log("FAIL w4", "square keyboard ring");
+    // WebKit's Tab skips buttons (as Safari and the app's WebView do unless the Mac's keyboard
+    // navigation is on); Option-Tab reaches them.
+    const alt = p.context().browser()?.browserType().name() === "webkit" ? "Alt+" : "";
+    for (const key of ["Shift+Tab", "Shift+Tab", "Tab", "Tab", "Tab", "Tab"].map((k) => alt + k)) {
+      await p.keyboard.press(key);
+      await sleep(200);
+      const kb = await focusInfo(p);
+      log(`w4 keyboard ${key}: focus`, kb);
+      if (kb.visible && kb.outline === "none" && kb.shadow === "none") log("FAIL w4", "keyboard focus without a ring");
+      if (kb.visible && kb.outline !== "none" && parseFloat(kb.radius) === 0) log("FAIL w4", `square keyboard ring on ${kb.el}`);
+    }
     await shot("w4-04-keyboard", { clip: bar });
     await p.mouse.click(700, 500);
     await sleep(300);
+    // ⌘N: a new pane with the launcher; its first agent has the keyboard (Enter starts it), and
+    // says so with a rounded ring; ⌘W closes the pane again.
+    await p.keyboard.press("Meta+n");
+    await sleep(900);
+    const launch = await focusInfo(p);
+    log("w4 ⌘N launcher: focus", launch);
+    if (launch.visible && launch.outline !== "none" && parseFloat(launch.radius) === 0) log("FAIL w4", "square ring on the launcher");
+    await shot("w4-05-launcher-keys");
+    await p.keyboard.press("Meta+w");
+    await sleep(600);
   }
 
   // W7: the menus never scroll (no scrollbar to flash), from the toolbar and from a pane.
