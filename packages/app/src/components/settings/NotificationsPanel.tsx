@@ -9,7 +9,7 @@ import { ALERT_TEXT, chime, setAlertMode, setAlertSound, useAlerts, wantsNotify,
 import { SOUNDS } from "../../lib/sounds";
 import type { PushState } from "../../lib/platform";
 import { usePlatform } from "../../lib/store";
-import { SelectRow, Stack, fail } from "./kit";
+import { STACK, SelectRow, Stack, fail } from "./kit";
 
 const ALERT_MODES: { value: AlertMode; label: string; description: string }[] = [
   { value: "both", label: "Sound and notification", description: "A chime, and a notification while you are elsewhere" },
@@ -129,10 +129,11 @@ export function NotificationsPanel() {
         />
         <SettingRow
           data-setting="sound-preview"
+          className={STACK}
           label="Listen"
           keywords={["preview", "play", "sound"]}
           control={
-            <span className="na-set-controls">
+            <span className="na-set-controls na-set-listen">
               {KINDS.map((k) => (
                 <Button key={k.kind} size="sm" variant="soft" leadingIcon={<PlayFillIcon />} onClick={() => chime(k.kind, sound)}>
                   {k.label}

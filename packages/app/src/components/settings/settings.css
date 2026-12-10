@@ -655,6 +655,24 @@
   }
 }
 
+/* Notifications → Listen: on a narrow page the three sound buttons share one row, words only. */
+@container fg-settings (max-width: 440px) {
+  .na-set-listen {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .na-set-listen > .fg-button {
+    min-width: 0;
+    padding-inline: var(--fg-space-2);
+  }
+
+  /* The words are what tell them apart; the play symbol would cut them. */
+  .na-set-listen .fg-button__icon {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------ phone
  * The shell's page gives the gutters and the gap; the library's Settings adds its own padding. */
 .na-set-root,

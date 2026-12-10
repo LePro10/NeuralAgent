@@ -148,10 +148,12 @@ function Preview({ hostName }: { hostName: string | null }) {
           {size === "profile" && <p className="na-set-discord__heading">Current activity</p>}
           <ActivityCard card={card ?? null} now={now} />
         </div>
-        <figcaption className="na-set-discord__foot">
-          <span className="na-set-discord__hover">{card ? `On hover: the picture says “${card.large_text}”, the badge “${card.small_text}”.` : ""}</span>
-          <SegmentedControl<Size> size="sm" aria-label="Card size" options={SIZES} value={size} onValueChange={setSize} />
-        </figcaption>
+        {card && (
+          <figcaption className="na-set-discord__foot">
+            <span className="na-set-discord__hover">{`On hover: the picture says “${card.large_text}”, the badge “${card.small_text}”.`}</span>
+            <SegmentedControl<Size> size="sm" aria-label="Card size" options={SIZES} value={size} onValueChange={setSize} />
+          </figcaption>
+        )}
       </figure>
     </SettingsGroup>
   );
