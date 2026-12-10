@@ -48,8 +48,8 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: var(--fg-fill-secondary) transparent;
+    /* The platform's own scrollbar: on a Mac it overlays and fades out (a styled one stood at the
+       pane's edge all the time in the app's WebView). */
     /* The old phone frame floats its Island over the top of the chat. */
     padding-top: var(--island-space, 0px);
     scroll-padding-top: var(--island-space, 0px);
@@ -112,6 +112,12 @@
   .cc-dock__inner { display: flex; flex-direction: column; gap: var(--fg-space-3); max-width: var(--cc-measure); margin-inline: auto; min-width: 0; }
   /* A long diff scrolls inside the Gate's well, so the field under it stays on screen. */
   .cc-dock .fg-permission__detail { max-height: min(232px, 32cqh); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--fg-radius-md); }
+  /* While Claude asks (a question, a permission, a plan) the card takes the composer's whole width,
+     so card and field read as one piece: the "+" steps aside, as the kit does it for a finger
+     (its `data-gate-wide`), with the kit's own transitions. */
+  .cc-composer .fg-composer[data-gate] .fg-composer__slot { width: 0; }
+  .cc-composer .fg-composer[data-gate] .fg-composer__tray { opacity: 0; scale: 0.6; pointer-events: none; transition-delay: 0s; }
+  .cc-composer .fg-composer[data-gate] > .fg-composer__bar > .fg-composer__round { margin-inline-start: calc(-1 * (var(--fg-composer-round) + 8px)); opacity: 0; scale: 0.6; pointer-events: none; }
   /* An unfocused pane's composer rests: the same glass without its blur (it lies on the pane's
      plain surface, where a blur shows nothing but costs a frame in a wall of panes), and in a
      small tile without the row of pills under the field. A click takes the keyboard. */
