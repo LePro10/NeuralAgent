@@ -26,6 +26,16 @@ Discord presence "General" and post to the owner's real Discord if it runs. The 
 (lane T, `scripts/dev/test-app.sh start|stop|build|status`, guards in
 `apps/desktop/src-tauri/src/test_instance.rs`) runs as "NeuralAgent Test" from
 `/tmp/na-testapp`; rebuilt at 22:50 with the interim state. Auditor resumed after an API 503.
+**00:50:** lanes W, S, P, T and the auditor finished (reports in the round folder; the owner added
+W10, W11, C4, C5 from the real test app). Audit: 35 findings A1–A35 in `audit.md`. Wave 2: a
+desktop agent (D2: A1–A3, A9–A11, A13–A16, A18, A24, A29–A31, A34, A35 + W leftovers; report
+`D2-report.md`) and a phone/settings agent (P2: A4, A5, A12 phone, A17, A20–A22, A25–A28, A32,
+A33; `P2-report.md`). Lane C still runs: C5 (stick to bottom), A6–A8, A11, A12, A19, C3, chat
+uploads in pieces + cancel. Lane C's `/advisor` test rewrote the owner's `~/.claude/settings.json`
+(model, advisorModel; restored to "opus"/"fable" from reads, no earlier copy). Owner wants at the
+end: test app rebuilt and opened, and how to test on the phone (plan: USB + `adb reverse` of the
+Vite and daemon ports, open `http://127.0.0.1:<vite>/dev.html#…` on the phone via `adb shell am
+start`, so the token never shows).
 
 ## Redesign on Fluid Goo (D96), in progress (started 2026-12-09)
 The owner's order: autonomous, no time limit, across usage limits; keep this section current and
