@@ -13,7 +13,7 @@ import { contextOf, fastOf, type MetaX } from "./metaInfo.ts";
 import { DEFAULT_EFFORT, EFFORTS, MODELS, MODES, modelAlias, modelName, type Mode } from "./models.ts";
 import { changeRows, diffStat, inputOf, str } from "./toolText.ts";
 import { promptTurns } from "./transcriptData.ts";
-import { kindOf, statusOf, stepOf, titleOf } from "./work.ts";
+import { kindOf, loopLapsed, statusOf, stepOf, titleOf } from "./work.ts";
 
 // ── commands ──
 
@@ -135,21 +135,45 @@ export function usageData(meta: CvMeta): UsageData | undefined {
 
 export interface ActivityRow {
   id: string;
-  kind: "shell" | "agent" | "monitor" | "workflow";
+  kind: "shell" | "agent" | "monitor" | "workflow" | "loop";
   title: string;
-  status: "running" | "done" | "failed" | "stopped";
+  status: "running" | "waiting" | "done" | "failed" | "stopped";
   detail?: string;
   model?: string;
   startedAt?: number;
   endedAt?: number;
   tokens?: number;
+  nextRunAt?: number;
+  lastRunAt?: number;
+  schedule?: string;
+  runs?: number;
 }
 
-/** Subagents, shells and monitors besides the main turn, in the tray's shape. */
-export function activityRows(tasks: CvTask[], endedAt?: (t: CvTask) => number | undefined): ActivityRow[] {
+/**
+ * Subagents, shells, monitors, workflows and loops besides the main turn, in the tray's shape. A
+ * loop waits between runs (its ring fills toward the next one) and works while a run is on.
+ */
+export function activityRows(tasks: CvTask[], endedAt?: (t: CvTask) => number | undefined, now = Date.now()): ActivityRow[] {
   return tasks.map((t) => {
     const s = statusOf(t);
     const kind = kindOf(t);
+    if (kind === "loop") {
+      const lapsed = loopLapsed(t, now);
+      const live = s === "running" || s === "background";
+      return {
+        id: t.id,
+        kind,
+        title: titleOf(t),
+        status: lapsed !== undefined ? "done" : live ? (t.next_run ? "waiting" : "running") : s,
+        detail: t.summary || undefined,
+        startedAt: t.started || undefined,
+        endedAt: lapsed ?? t.ended ?? endedAt?.(t),
+        nextRunAt: live && lapsed === undefined ? t.next_run || undefined : undefined,
+        lastRunAt: t.active || undefined,
+        schedule: t.schedule || undefined,
+        runs: t.runs || undefined,
+      };
+    }
     return {
       id: t.id,
       kind: kind === "bash" ? "shell" : kind,

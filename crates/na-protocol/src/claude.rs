@@ -334,6 +334,19 @@ pub struct CvTask {
     #[ts(optional)]
     #[ts(type = "number")]
     pub active: Option<i64>,
+    /// Loops (`kind = loop`): when the next run is due (ms since epoch; a self-paced loop's wakeup).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    #[ts(type = "number")]
+    pub next_run: Option<i64>,
+    /// Loops: runs so far (each `scheduled_task_fire`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub runs: Option<u32>,
+    /// Loops: the schedule (a cron line such as `0 9 * * 1-5`, or `self-paced`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub schedule: Option<String>,
 }
 
 /// A todo item (TodoWrite / TaskCreate / TaskUpdate).

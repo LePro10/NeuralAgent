@@ -28,6 +28,19 @@ function lines(now) {
     base(278, { type: "assistant", uuid: "k-x4", message: { id: "msg_k1", role: "assistant", model: "claude-opus-5-5", content: [{ type: "text", text: "The test waits for a fixed 200 ms. I replaced it with a wait for the payment event, so CI's slower machines pass too." }], usage } }),
     base(270, { type: "system", uuid: "k-d1", subtype: "turn_duration", durationMs: 29000 }),
     base(260, { type: "attachment", uuid: "k-ue", attachment: { type: "ultra_effort_enter", reminderType: "full" } }),
+    // A self-paced /loop: booked, fired once (a one-off task id of its own), booked again.
+    base(250, { type: "user", uuid: "k-l0", message: { role: "user", content: "/loop keep an eye on the CI run" } }),
+    base(248, { type: "assistant", uuid: "k-l1", message: { id: "msg_k2", role: "assistant", model: "claude-opus-5-5", content: [{ type: "tool_use", id: "toolu_kw1", name: "ScheduleWakeup", input: { delaySeconds: 180, reason: "CI run still queued", prompt: "Check the CI run and continue.", noop: false } }] } }),
+    base(247, { type: "user", uuid: "k-l2", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_kw1", content: "Next wakeup scheduled (in 180s)." }] }, toolUseResult: { scheduledFor: now - 67_000, clampedDelaySeconds: 180, wasClamped: false } }),
+    base(246, { type: "system", uuid: "k-l3", subtype: "turn_duration", durationMs: 4000 }),
+    base(67, { type: "system", uuid: "k-l4", subtype: "scheduled_task_fire", content: "Claude resuming /loop wakeup", isMeta: false, taskId: "a11f521b", cron: "0 9 * * *", prompt: "Check the CI run and continue.", taskKind: "loop", cronKind: "loop" }),
+    base(66, { type: "user", uuid: "k-l5", isMeta: true, wakeupSource: "loop_wakeup", scheduledTaskId: "a11f521b", turnOrigin: "scheduled", message: { role: "user", content: "Check the CI run and continue." } }),
+    base(62, { type: "assistant", uuid: "k-l6", message: { id: "msg_k3", role: "assistant", model: "claude-opus-5-5", content: [{ type: "text", text: "The CI run is at step 3 of 5. I will look again in a few minutes." }, { type: "tool_use", id: "toolu_kw2", name: "ScheduleWakeup", input: { delaySeconds: 240, reason: "CI run is at step 3 of 5", prompt: "Check the CI run and continue.", noop: false } }] } }),
+    base(61, { type: "user", uuid: "k-l7", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_kw2", content: "Next wakeup scheduled (in 240s)." }] }, toolUseResult: { scheduledFor: now + 179_000, clampedDelaySeconds: 240, wasClamped: false } }),
+    // A workflow started in the background.
+    base(58, { type: "assistant", uuid: "k-w1", message: { id: "msg_k4", role: "assistant", model: "claude-opus-5-5", content: [{ type: "tool_use", id: "toolu_kf1", name: "Workflow", input: { script: "export default async () => {}" } }] } }),
+    base(57, { type: "user", uuid: "k-w2", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_kf1", content: "Workflow launched in the background." }] }, toolUseResult: { status: "async_launched", taskId: "wkit0001", taskType: "local_workflow", workflowName: "review-sweep", runId: "run_kit", summary: "Reviews every changed file", transcriptDir: "/t", scriptPath: "/s" } }),
+    base(55, { type: "system", uuid: "k-l8", subtype: "turn_duration", durationMs: 12000 }),
   ];
 }
 
@@ -76,4 +89,15 @@ export default async function scene({ p, shot, sleep, phone, home, req, tap }) {
     await p.keyboard.press("Escape");
     await sleep(400);
   } else console.log("claude-kit: no model pill");
+  // The activity tray: the loop's chip (its ring fills toward the next run) and the workflow.
+  const chips = p.locator(".fg-cc-activity-chip");
+  console.log("claude-kit: chips", await chips.count(), JSON.stringify(await chips.allInnerTexts()));
+  await shot("3-activity-tray");
+  if (await chips.count()) {
+    await tap(chips.first()).catch((e) => console.log("claude-kit: chip", e.message));
+    await sleep(900);
+    console.log("claude-kit: panel", JSON.stringify((await p.locator(".fg-cc-activity-list").first().innerText().catch(() => "")).slice(0, 400)));
+    await shot("4-activity-panel");
+    await p.keyboard.press("Escape");
+  }
 }

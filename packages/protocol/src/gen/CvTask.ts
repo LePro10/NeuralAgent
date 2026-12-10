@@ -57,4 +57,16 @@ output_file?: string,
 /**
  * Last sign of life (ms since epoch): the subagent's transcript was last written then.
  */
-active?: number, };
+active?: number, 
+/**
+ * Loops (`kind = loop`): when the next run is due (ms since epoch; a self-paced loop's wakeup).
+ */
+next_run?: number, 
+/**
+ * Loops: runs so far (each `scheduled_task_fire`).
+ */
+runs?: number, 
+/**
+ * Loops: the schedule (a cron line such as `0 9 * * 1-5`, or `self-paced`).
+ */
+schedule?: string, };

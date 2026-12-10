@@ -224,12 +224,20 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
   const onActivityStop = (id: string) => {
     const t = taskOf(id);
     if (!t) return;
-    if (!canStop(t)) return flash(kindOf(t) === "agent" ? "This agent runs inside the turn: stop the turn to stop it." : "This one cannot be stopped from here.");
+    if (!canStop(t))
+      return flash(
+        kindOf(t) === "agent"
+          ? "This agent runs inside the turn: stop the turn to stop it."
+          : kindOf(t) === "loop"
+            ? "Ask Claude to stop the loop."
+            : "This one cannot be stopped from here.",
+      );
     void client.cvAction(sid, { k: "stop_task", id }).catch((e: Error) => flash(e.message));
   };
   const onActivityOpen = (id: string) => {
     const t = taskOf(id);
-    if (!t) return;
+    // A loop has nothing to open: its runs are turns of this chat.
+    if (!t || kindOf(t) === "loop") return;
     // The list closes in the same step: what opens is a layer over the chat.
     onActivityOpenChange(false);
     (kindOf(t) === "agent" ? onAgent : onOutput)(t);

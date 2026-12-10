@@ -58,6 +58,9 @@ fn norm_status(st: &str) -> String {
     .into()
 }
 
+/// The id of a session's self-paced loop (`ScheduleWakeup` books its next run).
+pub const WAKEUP: &str = "loop-wakeup";
+
 /// A tool call that becomes a task once its result names the task id.
 struct Pending {
     kind: &'static str,
@@ -188,6 +191,50 @@ impl Tasks {
                     },
                 );
             }
+            // A workflow (Ultracode): its result names the task.
+            "Workflow" => {
+                self.pending.insert(id.into(), Pending { kind: "workflow", description: String::new(), command: None, started: ts });
+            }
+            // A self-paced `/loop`: Claude books its next run (`noop` books one too: nothing to do this
+            // tick), or ends the loop with `{stop: true}`. One loop per session; the newest booking wins.
+            "ScheduleWakeup" if input["stop"].as_bool() == Some(true) => {
+                if self.list.iter().any(|t| t.id == WAKEUP) {
+                    self.upsert(WAKEUP, None, |t| {
+                        t.status = "stopped".into();
+                        t.ended = Some(ts);
+                        t.next_run = None;
+                    });
+                }
+            }
+            "ScheduleWakeup" => {
+                self.upsert(WAKEUP, Some(id), |t| {
+                    t.kind = "loop".into();
+                    t.background = true;
+                    t.schedule = Some("self-paced".into());
+                    if let Some(p) = s(&input["prompt"]) {
+                        t.description = clip(&p, 300);
+                    }
+                    t.summary = s(&input["reason"]).map(|r| clip(&r, 300));
+                    if t.status != "running" || t.started.is_none() {
+                        t.started = Some(ts);
+                        t.runs = None;
+                    }
+                    t.status = "running".into();
+                    t.ended = None;
+                });
+                self.pending.insert(id.into(), Pending { kind: "wakeup", description: String::new(), command: None, started: ts });
+            }
+            // A scheduled task Claude cancels (a `/loop` with an interval).
+            "CronDelete" => {
+                if let Some(cid) = s(&input["id"]).or_else(|| s(&input["taskId"]))
+                    && self.list.iter().any(|t| t.id == cid && t.kind == "loop")
+                {
+                    self.upsert(&cid, None, |t| {
+                        t.status = "stopped".into();
+                        t.ended = Some(ts);
+                    });
+                }
+            }
             "Monitor" => {
                 self.pending.insert(
                     id.into(),
@@ -209,10 +256,31 @@ impl Tasks {
     /// A tool result with its `toolUseResult`.
     pub fn tool_result(&mut self, tool_use_id: &str, r: &Value, is_error: bool, ts: i64) {
         if let Some(p) = self.pending.remove(tool_use_id) {
+            if p.kind == "wakeup" {
+                let at = r["scheduledFor"].as_i64().filter(|&n| n > 0);
+                let stopped = r["stopped"].as_bool() == Some(true) || is_error;
+                self.upsert(WAKEUP, None, |t| {
+                    if stopped {
+                        t.status = if is_error { "failed" } else { "stopped" }.into();
+                        t.ended = Some(ts);
+                        t.next_run = None;
+                    } else {
+                        t.next_run = at.or(t.next_run);
+                    }
+                });
+                return;
+            }
             let Some(task_id) = s(&r["backgroundTaskId"]).or_else(|| s(&r["taskId"])) else { return };
+            let workflow = p.kind == "workflow";
             self.upsert(&task_id, Some(tool_use_id), |t| {
                 t.kind = p.kind.into();
-                t.description = p.description;
+                t.description = if workflow { s(&r["workflowName"]).or_else(|| s(&r["summary"])).unwrap_or_default() } else { p.description };
+                if workflow {
+                    t.summary = s(&r["summary"]).map(|x| clip(&x, 600));
+                    if let Some(st) = s(&r["status"]) {
+                        t.status = norm_status(&st);
+                    }
+                }
                 t.command = p.command;
                 t.background = true;
                 t.started = Some(p.started);
@@ -301,6 +369,54 @@ impl Tasks {
         });
     }
 
+    /// `system.scheduled_task_fire`: a scheduled `/loop` ran. A self-paced loop's wakeup fires as a
+    /// one-off task of its own ("Claude resuming /loop wakeup (Dec 7 10:17pm)", a new id each time):
+    /// it counts as a run of the session's loop. Any other fire is a loop with an interval, by id.
+    pub fn loop_fired(&mut self, v: &Value, ts: i64) {
+        let Some(id) = s(&v["taskId"]) else { return };
+        let wakeup = v["content"].as_str().is_some_and(|c| c.contains("/loop wakeup"))
+            || self.get(WAKEUP).is_some_and(|t| t.status == "running" && t.next_run.is_some_and(|n| (n - ts).abs() < 120_000));
+        if wakeup {
+            self.upsert(WAKEUP, None, |t| {
+                t.kind = "loop".into();
+                t.background = true;
+                t.schedule = Some("self-paced".into());
+                if t.description.is_empty() {
+                    t.description = s(&v["prompt"]).map(|p| clip(&p, 300)).unwrap_or_default();
+                }
+                t.status = "running".into();
+                t.ended = None;
+                t.next_run = None;
+                t.runs = Some(t.runs.unwrap_or(0) + 1);
+                t.active = Some(ts);
+                t.started = t.started.or(Some(ts));
+            });
+            return;
+        }
+        self.upsert(&id, None, |t| {
+            t.kind = "loop".into();
+            t.background = true;
+            t.status = "running".into();
+            if let Some(p) = s(&v["prompt"]) {
+                t.description = clip(&p, 300);
+            }
+            t.schedule = s(&v["cron"]).or(t.schedule.take());
+            t.runs = Some(t.runs.unwrap_or(0) + 1);
+            t.active = Some(ts);
+            t.started = t.started.or(Some(ts));
+        });
+    }
+
+    /// The end of a turn: a self-paced loop that fired in it and booked no next run is over.
+    pub fn turn_ended(&mut self, ts: i64) {
+        if self.get(WAKEUP).is_some_and(|t| t.status == "running" && t.next_run.is_none() && t.active.is_some()) {
+            self.upsert(WAKEUP, None, |t| {
+                t.status = "completed".into();
+                t.ended = Some(ts);
+            });
+        }
+    }
+
     /// `attachment.task_status`: the CLI's own view of a task (after compaction, on resume).
     pub fn status_attachment(&mut self, a: &Value) {
         let Some(id) = s(&a["taskId"]) else { return };
@@ -308,6 +424,7 @@ impl Tasks {
             "local_bash" => "bash",
             "local_agent" | "remote_agent" => "agent",
             k if k.contains("monitor") => "monitor",
+            k if k.contains("workflow") => "workflow",
             _ => "",
         };
         let tool_use_id = s(&a["shell"]["toolUseId"]);

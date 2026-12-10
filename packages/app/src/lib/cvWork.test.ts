@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CvTask } from "@neuralagent/protocol";
-import { agentIdOf, canOpen, detailOf, flatten, KEEP_MS, nextFade, statusOf, stripItems, summaryOf, trailOf, workTree, type WorkNode } from "../components/claude/work.ts";
+import { agentIdOf, canOpen, canStop, detailOf, flatten, KEEP_MS, nextFade, statusOf, stripItems, summaryOf, trailOf, workTree, type WorkNode } from "../components/claude/work.ts";
+import { activityRows } from "../components/claude/composerData.ts";
 
 const task = (id: string, o: Partial<CvTask> = {}): CvTask => ({ id, kind: "agent", description: id, status: "running", background: false, has_transcript: false, ...o });
 
@@ -87,4 +88,25 @@ test("tree: a fan-out of four or more agents becomes one group", () => {
   const strip = workTree(fan.slice(2), [...fan, task("solo", { started: 90_000 })]);
   assert.equal(strip.length, 1);
   assert.ok(strip[0]!.k === "group" && strip[0]!.label === "3 Explore agents" && strip[0]!.running === 3);
+});
+
+test("loops: wait between runs, work during one, and leave once a booked run never came", () => {
+  const now = 1_800_000_000_000;
+  const loop = (o: Partial<CvTask> = {}) =>
+    task("loop-wakeup", { kind: "loop", background: true, schedule: "self-paced", description: "Check the deploy", summary: "Deploy still rolling", ...o });
+  const [waiting] = activityRows([loop({ next_run: now + 60_000, active: now - 600_000, runs: 2 })], undefined, now);
+  assert.equal(waiting.kind, "loop");
+  assert.equal(waiting.status, "waiting");
+  assert.equal(waiting.nextRunAt, now + 60_000);
+  assert.equal(waiting.lastRunAt, now - 600_000);
+  assert.equal(waiting.runs, 2);
+  assert.equal(waiting.schedule, "self-paced");
+  assert.equal(activityRows([loop()], undefined, now)[0].status, "running");
+  const late = loop({ next_run: now - 6 * 60_000 });
+  assert.equal(activityRows([late], undefined, now)[0].status, "done");
+  // It ended at its booked time, long ago: not in the strip any more; on time, it stays.
+  assert.equal(stripItems([late], now, () => undefined).length, 0);
+  assert.equal(stripItems([loop({ next_run: now - 60_000 })], now, () => undefined).length, 1);
+  assert.equal(canStop(loop()), false);
+  assert.equal(summaryOf([loop()]), "1 loop running");
 });

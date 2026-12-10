@@ -15,7 +15,7 @@ import type { CvTask } from "@neuralagent/protocol";
 import { agentTypeName, duration } from "./toolText.ts";
 
 export type WorkStatus = "running" | "background" | "done" | "failed" | "stopped";
-export type WorkKind = "agent" | "bash" | "monitor" | "workflow";
+export type WorkKind = "agent" | "bash" | "monitor" | "workflow" | "loop";
 
 /** How long a finished item stays in the strip. */
 export const KEEP_MS = 45_000;
@@ -25,6 +25,8 @@ export const BATCH_MS = 2_500;
 export const GROUP_MIN = 4;
 /** No transcript write for this long: the row says how long it has been quiet. */
 export const QUIET_MS = 60_000;
+/** A loop whose booked run is this far past without firing has stopped (the CLI closed, say). */
+export const LOOP_LATE_MS = 5 * 60_000;
 
 export const isLive = (s: WorkStatus) => s === "running" || s === "background";
 
@@ -44,7 +46,12 @@ export const STATUS_WORD: Record<WorkStatus, string> = {
 };
 
 export function kindOf(t: Pick<CvTask, "kind">): WorkKind {
-  return t.kind === "bash" || t.kind === "monitor" || t.kind === "workflow" ? t.kind : "agent";
+  return t.kind === "bash" || t.kind === "monitor" || t.kind === "workflow" || t.kind === "loop" ? t.kind : "agent";
+}
+
+/** When a loop that should have run by now (and did not) ended: its booked time. */
+export function loopLapsed(t: Pick<CvTask, "kind" | "status" | "next_run">, now: number): number | undefined {
+  return t.kind === "loop" && t.status === "running" && t.next_run && now - t.next_run > LOOP_LATE_MS ? t.next_run : undefined;
 }
 
 /** A tool call id (`toolu_…`) is not an agent id yet: the agent's transcript cannot be opened by it. */
@@ -71,6 +78,8 @@ export function typeOf(t: CvTask): string {
       return "Monitor";
     case "workflow":
       return "Workflow";
+    case "loop":
+      return "Loop";
     default:
       return agentTypeName(t.agent_type);
   }
@@ -110,10 +119,12 @@ export function summaryOf(items: CvTask[]): string {
   const agents = n("agent");
   const shells = n("bash");
   const monitors = n("monitor");
+  const loops = n("loop");
   const parts: string[] = [];
   if (agents) parts.push(`${agents} ${agents === 1 ? "agent" : "agents"}`);
   if (shells) parts.push(`${shells} ${shells === 1 ? "shell" : "shells"}`);
   if (monitors) parts.push(`${monitors} ${monitors === 1 ? "monitor" : "monitors"}`);
+  if (loops) parts.push(`${loops} ${loops === 1 ? "loop" : "loops"}`);
   if (parts.length) {
     parts[0] = `${parts[0]} running`;
     return parts.join(" · ");
@@ -133,8 +144,9 @@ export function summaryOf(items: CvTask[]): string {
  */
 export function stripItems(tasks: CvTask[], now: number, endedAt: (t: CvTask) => number | undefined): CvTask[] {
   return tasks.filter((t) => {
-    if (t.status === "running") return true;
-    const end = endedAt(t) ?? t.ended;
+    const lapsed = loopLapsed(t, now);
+    if (t.status === "running" && lapsed === undefined) return true;
+    const end = lapsed ?? endedAt(t) ?? t.ended;
     return end !== undefined && now - end < KEEP_MS;
   });
 }
@@ -143,8 +155,9 @@ export function stripItems(tasks: CvTask[], now: number, endedAt: (t: CvTask) =>
 export function nextFade(tasks: CvTask[], now: number, endedAt: (t: CvTask) => number | undefined): number | undefined {
   let next: number | undefined;
   for (const t of tasks) {
-    if (t.status === "running") continue;
-    const end = endedAt(t) ?? t.ended;
+    const lapsed = loopLapsed(t, now);
+    if (t.status === "running" && lapsed === undefined) continue;
+    const end = lapsed ?? endedAt(t) ?? t.ended;
     if (end === undefined) continue;
     const left = end + KEEP_MS - now;
     if (left > 0 && (next === undefined || left < next)) next = left;
@@ -245,4 +258,5 @@ export function trailOf(tasks: CvTask[], id: string): CvTask[] {
 }
 
 /** A background task the daemon can stop by itself (`stop_task`); the rest end with the turn. */
-export const canStop = (t: CvTask) => t.status === "running" && t.background && !t.parent && kindOf(t) !== "workflow";
+export const canStop = (t: CvTask) =>
+  t.status === "running" && t.background && !t.parent && kindOf(t) !== "workflow" && kindOf(t) !== "loop";

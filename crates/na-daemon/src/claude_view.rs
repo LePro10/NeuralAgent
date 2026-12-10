@@ -713,6 +713,12 @@ impl TailState {
                 if let Some(a) = &p.task_status {
                     self.tasks.status_attachment(a);
                 }
+                if v["type"] == "system" && v["subtype"] == "scheduled_task_fire" {
+                    self.tasks.loop_fired(&v, ts);
+                }
+                if v["type"] == "system" && v["subtype"] == "turn_duration" {
+                    self.tasks.turn_ended(ts);
+                }
                 if let Some(m) = &p.msg
                     && let Some(b @ CvBlock::TaskNote { .. }) = m.blocks.first()
                 {
@@ -1951,6 +1957,51 @@ mod tests {
         assert_eq!(st.meta.ultracode, Some(false));
         let (st, _) = feed(&[cmd("high")]);
         assert_eq!(st.meta.ultracode, None);
+    }
+
+    /// Loops and workflows as the CLI writes them (2.1.341 shapes, values made up).
+    #[test]
+    fn loops_and_workflows_become_tasks() {
+        let wake = |id: &str, ts: &str, noop: bool| {
+            vec![
+                json!({"type":"assistant","uuid":format!("a{id}"),"timestamp":ts,"message":{"id":format!("m{id}"),"role":"assistant","content":[{"type":"tool_use","id":format!("tu{id}"),"name":"ScheduleWakeup","input":{"delaySeconds":1800,"reason":"Check the deploy again","prompt":"Check the deploy and continue.","noop":noop}}]}}),
+                json!({"type":"user","uuid":format!("r{id}"),"timestamp":ts,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":format!("tu{id}"),"content":"Next wakeup scheduled for 09:13:00 (in 1833s)."}]},"toolUseResult":{"scheduledFor":1795767180000i64 + if noop { 60_000 } else { 0 },"clampedDelaySeconds":1800,"wasClamped":false}}),
+            ]
+        };
+        let fire = |id: &str| {
+            json!({"type":"system","uuid":format!("f{id}"),"timestamp":"2026-11-27T09:13:00Z","subtype":"scheduled_task_fire","content":"Claude resuming /loop wakeup (Nov 27 9:13am)","isMeta":false,"taskId":id,"cron":"13 9 * * *","prompt":"Check the deploy and continue.","taskKind":"loop","cronKind":"loop"})
+        };
+        let end = |id: &str| json!({"type":"system","uuid":format!("e{id}"),"subtype":"turn_duration","durationMs":1000,"isMeta":false});
+        // Booked (a noop booking books too), fired twice with a new task id each time, booked again.
+        let mut lines = wake("1", "2026-11-27T08:42:00Z", false);
+        lines.extend(wake("2", "2026-11-27T08:43:00Z", true));
+        lines.extend([end("1"), fire("a11f521b")]);
+        lines.extend(wake("3", "2026-11-27T09:14:00Z", false));
+        lines.extend([end("2"), fire("e8f7da12")]);
+        let (st, _) = feed(&lines);
+        let t = st.tasks.get(cv_tasks::WAKEUP).expect("self-paced loop");
+        assert_eq!((t.kind.as_str(), t.status.as_str(), t.runs, t.next_run), ("loop", "running", Some(2), None));
+        assert_eq!((t.schedule.as_deref(), t.description.as_str()), (Some("self-paced"), "Check the deploy and continue."));
+        assert!(st.tasks.get("a11f521b").is_none(), "a wakeup is a run of the loop, not a task of its own");
+        // A tick that books no next run ends the loop.
+        lines.push(end("3"));
+        let (st, _) = feed(&lines);
+        assert_eq!(st.tasks.get(cv_tasks::WAKEUP).unwrap().status, "completed");
+        // Booked, then stopped (`{stop: true}`).
+        let mut lines = wake("1", "2026-11-27T08:42:00Z", false);
+        assert_eq!(feed(&lines).0.tasks.get(cv_tasks::WAKEUP).unwrap().next_run, Some(1795767180000));
+        lines.extend([
+            json!({"type":"assistant","uuid":"s1","message":{"id":"ms","role":"assistant","content":[{"type":"tool_use","id":"tus","name":"ScheduleWakeup","input":{"stop":true}}]}}),
+            json!({"type":"user","uuid":"s2","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tus","content":"Loop stopped"}]},"toolUseResult":{"scheduledFor":0,"clampedDelaySeconds":0,"wasClamped":false,"stopped":true,"cancelledWakeups":1}}),
+        ]);
+        assert_eq!(feed(&lines).0.tasks.get(cv_tasks::WAKEUP).unwrap().status, "stopped");
+        // A workflow.
+        let (st, _) = feed(&[
+            json!({"type":"assistant","uuid":"g1","message":{"id":"m2","role":"assistant","content":[{"type":"tool_use","id":"tu_g","name":"Workflow","input":{"script":"agents.map(...)"}}]}}),
+            json!({"type":"user","uuid":"g2","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu_g","content":"Workflow started"}]},"toolUseResult":{"status":"async_launched","taskId":"wf_12345","taskType":"local_workflow","workflowName":"review-sweep","runId":"run_1","summary":"Reviews every changed file","transcriptDir":"/t","scriptPath":"/s"}}),
+        ]);
+        let wf = st.tasks.get("wf_12345").expect("workflow");
+        assert_eq!((wf.kind.as_str(), wf.status.as_str(), wf.description.as_str()), ("workflow", "running", "review-sweep"));
     }
 
     #[test]
