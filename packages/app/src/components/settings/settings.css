@@ -15,6 +15,11 @@
  * builds this only inside ClaudeCodeSettings), so the width is set on the morph wrapper here. */
 .fg-dialog-morph:has(.na-settings) {
   width: min(1040px, calc(100vw - 64px));
+  /* fluid-goo gap: the dialog's glass keeps the menu radius (--fg-radius-lg) while its panel clips
+     its content at the sheet radius (--fg-radius-2xl), so the opaque section column was cut on a
+     wider curve than the glass and a crescent of bare glass showed at the corners. One radius for
+     both, the sidebar's (the window's other floating glass). */
+  --fg-dialog-radius: var(--fg-radius-lg);
 }
 
 .fg-dialog__panel.na-settings {
@@ -101,6 +106,20 @@
   flex: 1 1 auto;
   height: auto;
   min-height: 0;
+  /* It mounts once the dialog's grow has landed (SettingsPage useLanded) and fades in. */
+  animation: na-settings-in var(--fg-duration-standard) var(--fg-ease-out) backwards;
+}
+
+@keyframes na-settings-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .na-settings__stack {
+    animation: none;
+  }
 }
 
 .na-settings .fg-pane-stack__top {
@@ -423,8 +442,19 @@
   user-select: text;
 }
 
-/* ------------------------------------------------------------------ discord: the card as others see it */
+/* ------------------------------------------------------------------ discord: the card as others see it
+ * Discord's own activity card (its profile popout, and the larger one of the full profile), drawn
+ * in Discord's dark look whatever this app's scheme is: it is a picture of what Discord shows.
+ * The colours are sampled from Discord itself (research shots s12/s13), not app tokens. */
 .na-set-discord {
+  --na-dc-card: rgb(39 40 44); /* token-ok: Discord's activity card */
+  --na-dc-stage: rgb(25 25 28); /* token-ok: Discord's profile around it */
+  --na-dc-text: rgb(237 237 239); /* token-ok: Discord's text */
+  --na-dc-muted: rgb(162 162 168); /* token-ok: Discord's secondary text and icons */
+  --na-dc-green: rgb(108 168 113); /* token-ok: Discord's elapsed-time green */
+  --na-dc-button: rgb(255 255 255 / 0.08); /* token-ok: Discord's secondary button */
+  --na-dc-art: 72px;
+  --na-dc-badge: 30px;
   display: flex;
   flex-direction: column;
   gap: var(--fg-space-3);
@@ -432,32 +462,58 @@
   padding: var(--fg-space-4);
 }
 
-.na-set-discord__who {
+.na-set-discord[data-size='profile'] {
+  --na-dc-art: 112px;
+  --na-dc-badge: 40px;
+}
+
+/* The profile around the card, Discord's colour, so the card sits as it does there. */
+.na-set-discord__stage {
   display: flex;
+  flex-direction: column;
   gap: var(--fg-space-2);
-  align-items: center;
-  color: var(--fg-label);
-  font-size: var(--fg-text-headline);
-  line-height: var(--fg-leading-headline);
-  font-weight: var(--fg-weight-headline);
+  padding: var(--fg-space-3);
+  border-radius: var(--fg-radius-md);
+  background: var(--na-dc-stage);
+  color: var(--na-dc-text);
+  font-family: var(--fg-font-sans);
+}
+
+.na-set-discord__heading {
+  margin: 0;
+  color: var(--na-dc-muted);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+  font-weight: var(--fg-weight-semibold);
 }
 
 .na-set-discord__card {
   display: flex;
   flex-direction: column;
   gap: var(--fg-space-3);
-  padding: var(--fg-space-3);
-  border-radius: var(--fg-radius-md);
-  background: var(--fg-fill-quaternary);
-  color: var(--fg-label-secondary);
+  margin: 0;
+  padding: var(--fg-space-3) var(--fg-space-4) var(--fg-space-4);
+  border-radius: var(--fg-radius-sm);
+  background: var(--na-dc-card);
+}
+
+.na-set-discord__card--empty {
+  color: var(--na-dc-muted);
   font-size: var(--fg-text-footnote);
   line-height: var(--fg-leading-footnote);
 }
 
-.na-set-discord__kicker {
-  font-size: var(--fg-text-caption1);
-  line-height: var(--fg-leading-caption1);
-  font-weight: var(--fg-weight-medium);
+.na-set-discord__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+  font-weight: var(--fg-weight-semibold);
+}
+
+.na-set-discord__more {
+  color: var(--na-dc-muted);
 }
 
 .na-set-discord__row {
@@ -467,35 +523,33 @@
   min-width: 0;
 }
 
+.na-set-discord[data-size='profile'] .na-set-discord__row {
+  gap: var(--fg-space-4);
+}
+
 .na-set-discord__art {
   position: relative;
-  display: grid;
   flex: none;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  border-radius: var(--fg-radius-md);
-  background: var(--fg-label);
-  color: var(--fg-bg);
+  width: var(--na-dc-art);
+  height: var(--na-dc-art);
 }
 
-.na-set-discord__dot {
+.na-set-discord__art > img:first-child {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--fg-radius-xs);
+}
+
+/* The small round image on the big one's corner, ringed in the card's colour as Discord does. */
+.na-set-discord__badge {
   position: absolute;
-  right: -4px;
-  bottom: -4px;
-  width: 18px;
-  height: 18px;
+  right: calc(var(--na-dc-badge) / -5);
+  bottom: calc(var(--na-dc-badge) / -5);
+  width: var(--na-dc-badge);
+  height: var(--na-dc-badge);
   border-radius: var(--fg-radius-full);
-  background: var(--fg-label-tertiary);
-  box-shadow: 0 0 0 3px var(--fg-surface);
-}
-
-.na-set-discord__dot[data-state='working'] {
-  background: var(--fg-accent);
-}
-
-.na-set-discord__dot[data-state='waiting'] {
-  background: var(--fg-system-orange);
+  box-shadow: 0 0 0 4px var(--na-dc-card);
 }
 
 .na-set-discord__text {
@@ -503,7 +557,13 @@
   flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
-  color: var(--fg-label);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+}
+
+.na-set-discord[data-size='profile'] .na-set-discord__text {
+  font-size: var(--fg-text-subhead);
+  line-height: var(--fg-leading-subhead);
 }
 
 .na-set-discord__text > div {
@@ -515,11 +575,21 @@
 .na-set-discord__name {
   font-size: var(--fg-text-subhead);
   line-height: var(--fg-leading-subhead);
-  font-weight: var(--fg-weight-medium);
+  font-weight: var(--fg-weight-bold);
+}
+
+.na-set-discord[data-size='profile'] .na-set-discord__name {
+  font-size: var(--fg-text-headline);
+  line-height: var(--fg-leading-headline);
 }
 
 .na-set-discord__time {
-  color: var(--fg-success-text);
+  display: flex;
+  gap: var(--fg-space-1);
+  align-items: center;
+  margin-top: var(--fg-space-1);
+  color: var(--na-dc-green);
+  font-family: var(--fg-font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -527,30 +597,26 @@
   display: grid;
   place-items: center;
   height: var(--fg-control-sm);
-  border-radius: var(--fg-radius-sm);
-  background: var(--fg-fill-secondary);
-  color: var(--fg-label);
+  border-radius: var(--fg-radius-xs);
+  background: var(--na-dc-button);
+  font-size: var(--fg-text-footnote);
   font-weight: var(--fg-weight-medium);
 }
 
-.na-set-discord__meta {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--fg-space-1) var(--fg-space-3);
-  margin: 0;
-  font-size: var(--fg-text-caption1);
-  line-height: var(--fg-leading-caption1);
+/* Under the card, in this app's look: what the hover tooltips say, and the size switch. */
+.na-set-discord__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fg-space-2) var(--fg-space-4);
+  align-items: center;
+  justify-content: space-between;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
 }
 
-.na-set-discord__meta dt {
-  color: var(--fg-label-tertiary);
-}
-
-.na-set-discord__meta dd {
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.na-set-discord__hover {
+  min-width: 0;
 }
 
 .na-set-discord__status {

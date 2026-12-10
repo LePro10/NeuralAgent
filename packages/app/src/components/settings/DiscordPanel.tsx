@@ -1,13 +1,31 @@
 // Settings → Discord (D72): a privacy preset, what each part of the card shows, and a live preview
 // of the card exactly as the daemon computes it (`discord_preview`). While no agent runs the daemon
 // sends an example; the status under the card says what Discord shows right now.
+//
+// The preview is Discord's own activity card, in Discord's look: "Playing", the app's picture with
+// the status badge on its corner, the name, the two lines, the green elapsed time. It shows what
+// `discord.rs` sends (details, state with the party size, the timer, the two hover texts as
+// tooltips and under the card, the button). The pictures are copies of the ones Discord loads from
+// the website (`apps/web/public/discord`), so the preview needs no network.
 import type { DiscordCard, DiscordOptions, DiscordPreview } from "@neuralagent/protocol";
-import { Avatar, Badge, SettingsGroup } from "fluid-goo";
+import { Badge, EllipsisIcon, SegmentedControl, SettingsGroup } from "fluid-goo";
 import { useEffect, useState } from "react";
 import { currentOptions, customize, elapsed, partyText, PRESETS, STATS } from "../../lib/discord";
 import { useClient, useDaemon } from "../../lib/store";
-import { BrandMark } from "../BrandMark";
+import badgeIdle from "./discord/badge-idle.png";
+import badgeWaiting from "./discord/badge-waiting.png";
+import badgeWorking from "./discord/badge-working.png";
+import logo from "./discord/logo.png";
 import { SelectRow, Stack, SwitchRow, useSettings } from "./kit";
+
+/** The small image per badge, as `discord.rs` names them (`small-<badge>.png`). */
+const BADGES: Record<string, string> = { idle: badgeIdle, waiting: badgeWaiting, working: badgeWorking };
+
+type Size = "popout" | "profile";
+const SIZES: { value: Size; label: string }[] = [
+  { value: "popout", label: "Profile card" },
+  { value: "profile", label: "Full profile" },
+];
 
 /** How often the preview asks the daemon again (the numbers move, Discord gets them every 15 s). */
 const POLL_MS = 3000;
@@ -96,6 +114,7 @@ function useNow(on: boolean) {
 
 function Preview({ hostName }: { hostName: string | null }) {
   const p = usePreview();
+  const [size, setSize] = useState<Size>("popout");
   const card = p && p !== "unsupported" ? p.card : undefined;
   const now = useNow(card?.start !== undefined);
   if (p === "unsupported") return null;
@@ -124,53 +143,63 @@ function Preview({ hostName }: { hostName: string | null }) {
         </span>
       }
     >
-      <ProfileCard card={card ?? null} now={now} />
+      <figure aria-label="Preview of your Discord activity" className="na-set-discord" data-size={size}>
+        <div className="na-set-discord__stage">
+          {size === "profile" && <p className="na-set-discord__heading">Current activity</p>}
+          <ActivityCard card={card ?? null} now={now} />
+        </div>
+        <figcaption className="na-set-discord__foot">
+          <span className="na-set-discord__hover">{card ? `On hover: the picture says “${card.large_text}”, the badge “${card.small_text}”.` : ""}</span>
+          <SegmentedControl<Size> size="sm" aria-label="Card size" options={SIZES} value={size} onValueChange={setSize} />
+        </figcaption>
+      </figure>
     </SettingsGroup>
   );
 }
 
-/** The activity block of a Discord profile, as others see it. */
-function ProfileCard({ card, now }: { card: DiscordCard | null; now: number }) {
+/** Discord's activity card as others see it on your profile. */
+function ActivityCard({ card, now }: { card: DiscordCard | null; now: number }) {
+  if (!card) return <div className="na-set-discord__card na-set-discord__card--empty">No activity shown</div>;
   return (
-    <figure aria-label="Preview of your Discord profile" className="na-set-discord">
-      <div className="na-set-discord__who">
-        <Avatar name="You" size="sm" />
-        <span>You</span>
+    <div className="na-set-discord__card">
+      <div className="na-set-discord__head">
+        <span>Playing</span>
+        <EllipsisIcon className="na-set-discord__more" size={18} aria-hidden />
       </div>
-      {card ? (
-        <div className="na-set-discord__card">
-          <div className="na-set-discord__kicker">Playing</div>
-          <div className="na-set-discord__row">
-            <span className="na-set-discord__art" title={card.large_text}>
-              <BrandMark size={30} />
-              <span className="na-set-discord__dot" data-state={card.badge} title={card.small_text} />
-            </span>
-            <div className="na-set-discord__text">
-              <div className="na-set-discord__name">NeuralAgent</div>
-              <div>{card.details}</div>
-              {card.state && (
-                <div>
-                  {card.state} {partyText(card.party)}
-                </div>
-              )}
-              {card.start !== undefined && <div className="na-set-discord__time">{elapsed(card.start, now)}</div>}
+      <div className="na-set-discord__row">
+        <span className="na-set-discord__art" title={card.large_text}>
+          <img src={logo} alt="" />
+          <img className="na-set-discord__badge" src={BADGES[card.badge] ?? badgeIdle} alt="" title={card.small_text} />
+        </span>
+        <div className="na-set-discord__text">
+          <div className="na-set-discord__name">NeuralAgent</div>
+          <div>{card.details}</div>
+          {card.state && <div>{[card.state, partyText(card.party)].filter(Boolean).join(" ")}</div>}
+          {card.start !== undefined && (
+            <div className="na-set-discord__time">
+              <Gamepad />
+              {elapsed(card.start, now)}
             </div>
-          </div>
-          {card.buttons.map((b) => (
-            <div key={b} className="na-set-discord__button">
-              {b}
-            </div>
-          ))}
-          <dl className="na-set-discord__meta">
-            <dt>Image tooltip</dt>
-            <dd>{card.large_text}</dd>
-            <dt>Badge</dt>
-            <dd>{card.small_text}</dd>
-          </dl>
+          )}
         </div>
-      ) : (
-        <div className="na-set-discord__card na-set-discord__card--empty">No activity shown</div>
-      )}
-    </figure>
+      </div>
+      {card.buttons.map((b) => (
+        <div key={b} className="na-set-discord__button">
+          {b}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Discord's controller glyph in front of the elapsed time. */
+function Gamepad() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path
+        fillRule="evenodd"
+        d="M7.6 5.5h8.8a5.6 5.6 0 0 1 5.47 4.4l1.06 4.8a3.3 3.3 0 0 1-5.56 3l-2.07-2.2H8.7l-2.07 2.2a3.3 3.3 0 0 1-5.56-3l1.06-4.8A5.6 5.6 0 0 1 7.6 5.5ZM7 8.5a.8.8 0 0 0-.8.8v1.4H4.8a.8.8 0 0 0 0 1.6h1.4v1.4a.8.8 0 0 0 1.6 0v-1.4h1.4a.8.8 0 0 0 0-1.6H7.8V9.3A.8.8 0 0 0 7 8.5Zm9.6.3a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm-2.3 2.6a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"
+      />
+    </svg>
   );
 }
