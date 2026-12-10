@@ -2,8 +2,10 @@
  * The workspace (D96): its bar in the window toolbar, the wall of panes, the pane frame, the
  * launcher of an empty pane and the "Add workspace" dialog. Colours, radii, type and motion come
  * from Fluid Goo's tokens (--fg-*). Rules for the wall (docs/notes/redesign.md, "pane wall"):
- * a pane is a plain surface with a hairline, never glass; only the focused pane carries the glass
- * composer; nothing lights a pane but an agent that needs you or failed.
+ * a pane is a tile like the floating sidebar (its radius, its glass fill and specular rim) but
+ * without a backdrop filter (16 blurred tiles would halve the frame rate, and the focused pane's
+ * composer is the glass inside it); its controls are a glass capsule like the toolbar's; nothing
+ * lights a pane but an agent that needs you or failed.
  */
 
 /* ------------------------------------------------------------------ the workspace */
@@ -14,7 +16,9 @@
   --na-gap: 8px;
   --na-wall-x: 8px;
   --na-wall-bottom: 8px;
-  --na-pane-radius: var(--fg-radius-sm);
+  /* The sidebar's radius (AppShell's floating panel: the window radius less its inset), so a
+     pane and the sidebar read as the same kind of tile. */
+  --na-pane-radius: min(calc(max(6px, var(--fg-shell-window-radius, calc(var(--fg-shell-radius, var(--fg-radius-lg)) + var(--fg-shell-inset, 8px))) - var(--fg-shell-inset, 8px)) * var(--fg-corner-scale, 1)), 50%);
 
   position: relative;
   display: flex;
@@ -142,8 +146,55 @@
   min-width: 0;
   min-height: 0;
   border-radius: var(--na-pane-radius);
+  corner-shape: var(--fg-corner-shape);
+  transition: box-shadow var(--fg-duration-standard) var(--fg-ease-out);
 }
 
+/* Arriving (entrance.ts): a new pane, or the panes of a tab switched to, grow in from a little
+   smaller (transform only: the composer's glass inside never sits under a fading ancestor); the
+   content mounts a moment later and fades in from under the veil. */
+.na-pane[data-enter] {
+  animation: na-pane-in var(--fg-duration-standard) var(--fg-ease-panel) both;
+}
+
+.na-pane__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--fg-glass-tint);
+  pointer-events: none;
+}
+
+.na-pane[data-ready] .na-pane__veil {
+  animation: na-veil-out var(--fg-duration-small) var(--fg-ease-out) forwards;
+}
+
+@keyframes na-pane-in {
+  from {
+    scale: 0.97;
+  }
+}
+
+@keyframes na-veil-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .na-pane[data-enter] {
+    animation: none;
+  }
+
+  .na-pane__veil {
+    display: none;
+  }
+}
+
+/* The sidebar's glass fill (AppShell's panel at its translucency), without the blur: the window's
+   light shows through. No inner glow and no shadow on a pane at rest: blurred shadows on every
+   tile of a 16-pane wall, repainted as a divider moves, cost a third of the frame (measured). */
 .na-pane__surface {
   display: flex;
   flex: 1;
@@ -152,18 +203,23 @@
   min-height: 0;
   overflow: hidden;
   border-radius: inherit;
-  background: var(--fg-surface);
+  corner-shape: inherit;
+  background: light-dark(color-mix(in srgb, var(--fg-glass-tint) 72%, transparent), color-mix(in srgb, var(--fg-glass-tint) 86%, transparent));
+  box-shadow: inset 0 -1px 1px 0 var(--fg-glass-lowlight);
 }
 
-/* The hairline, on top of whatever the body draws (a terminal paints its own background). The
-   focused pane's is the accent; an agent that needs you or failed colours it (under its light). */
+/* The edge, on top of whatever the body draws: the glass hairline and the rim of light along the
+   top, where the window's light falls (the library's list rim; a masked gradient rim like the
+   sidebar's cost a 16-pane wall frames while a divider moves). An agent that needs you or failed
+   colours the hairline (under its light). */
 .na-pane::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--fg-separator);
+  corner-shape: inherit;
+  box-shadow: inset 0 0 0 1px var(--fg-glass-edge), inset 0 1px 0 0 color-mix(in srgb, var(--fg-glass-rim) 55%, transparent);
   pointer-events: none;
 }
 
@@ -177,10 +233,14 @@
   box-shadow: inset 0 0 0 1px var(--fg-system-orange);
 }
 
-/* Focus wins over the attention edge: the person is already looking at that pane (its header
-   still says "Needs you" or "Failed", and a needs-you light keeps glowing). */
-.na-pane[data-focused]::after {
-  box-shadow: inset 0 0 0 1px var(--fg-accent);
+/* The pane with the keyboard stands out by light, not by a line: its rim catches the window's
+   light in full and it lifts a little off the window (the sidebar's shadow). */
+.na-pane[data-focused] {
+  box-shadow: var(--fg-shadow-md);
+}
+
+.na-pane[data-focused]:not([data-attention])::after {
+  box-shadow: inset 0 0 0 1px var(--fg-glass-edge), inset 0 1px 0 0 var(--fg-glass-rim);
 }
 
 /* ------------------------------------------------------------------ the header */
@@ -189,8 +249,9 @@
   flex: none;
   align-items: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 4px 0 10px;
+  /* The capsule sits concentric in the pane's corner: equal room above and beside it. */
+  height: 40px;
+  padding: 0 5px 0 14px;
   cursor: default;
   touch-action: none;
   -webkit-user-select: none;
@@ -248,7 +309,7 @@
   display: none;
   flex: none;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
 }
 
 .na-pane[data-focused] .na-pane__actions {
@@ -261,8 +322,43 @@
   }
 }
 
-.na-pane__actions .fg-segmented {
-  margin-inline-end: 4px;
+.na-pane__group {
+  flex: none;
+}
+
+/* A preview's address row and the files' path row are the pane's header (paneChrome.ts): the
+   pane's glass shows through them, they take its gestures, the capsule sits at their end. */
+.na-pane .na-files__head[data-in-pane] {
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 5px 0 8px;
+  cursor: default;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.na-files__tool {
+  flex: none;
+}
+
+.na-pane .na-browser[data-in-pane] .fg-browser__toolbar {
+  gap: 14px;
+  padding: 6px;
+  background: transparent;
+  cursor: default;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Safari's address field: centred and not wider than a page title needs, so the row keeps empty
+   space to drag the pane by (and to double-click to zoom); in a narrow pane the wider gaps do. */
+.na-pane .na-browser[data-in-pane] .fg-browser__address {
+  max-width: 560px;
+  margin-inline: auto;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* ------------------------------------------------------------------ the body */
@@ -398,6 +494,17 @@ body[data-pane-drag] * {
   box-shadow: none;
 }
 
+/* fluid-goo gap: a context menu rings the element it opened on with a square outline; here that
+   is the whole strip. The ring goes to the tab the menu is about instead, rounded like the tab. */
+.na-wsbar__tabs .fg-tabs[data-fg-context-open] {
+  outline: none;
+}
+
+.na-wsbar__tabs [role='tab'][data-na-context] {
+  border-radius: var(--fg-radius-full);
+  box-shadow: inset 0 0 0 2px var(--fg-focus-ring-color);
+}
+
 .na-wsbar__add,
 .na-wsbar__group,
 .na-wsbar > .fg-menu-anchor {
@@ -427,6 +534,23 @@ body[data-pane-drag] * {
   gap: 8px;
 }
 
+/* "New agent" menu: an agent that shares its name with another says what differs. */
+.na-agent-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.na-agent-item__detail {
+  overflow: hidden;
+  color: var(--fg-label-secondary);
+  font-family: var(--fg-font-mono);
+  font-size: var(--fg-text-caption1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ------------------------------------------------------------------ the launcher (empty pane) */
 .na-launch {
   container-type: size;
@@ -439,59 +563,129 @@ body[data-pane-drag] * {
 .na-launch__inner {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  gap: 16px;
   width: 100%;
-  max-width: 440px;
+  max-width: 560px;
   margin: auto;
 }
 
 .na-launch__title {
   margin: 0;
   color: var(--fg-label);
-  font-size: var(--fg-text-headline);
+  font-family: var(--fg-font-display);
+  font-size: var(--fg-text-title3);
   font-weight: var(--fg-weight-semibold);
-  letter-spacing: var(--fg-tracking-headline);
+  line-height: var(--fg-leading-title3);
+  letter-spacing: var(--fg-tracking-title3);
 }
 
-.na-launch__row {
+/* The agents: tiles of standard material, the mark over the name. */
+.na-launch__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.na-launch__agent {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 96px;
+  text-align: center;
 }
 
-.na-launch__space {
-  flex: 1;
+.na-launch__mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--fg-label);
+}
+
+.na-launch__text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.na-launch__name,
+.na-launch__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-launch__name {
+  color: var(--fg-label);
+  font-size: var(--fg-text-footnote);
+  font-weight: var(--fg-weight-semibold);
+  line-height: var(--fg-leading-footnote);
+  letter-spacing: var(--fg-tracking-footnote);
+}
+
+.na-launch__detail {
+  color: var(--fg-label-secondary);
+  font-family: var(--fg-font-mono);
+  font-size: var(--fg-text-caption1);
+  line-height: var(--fg-leading-caption1);
 }
 
 .na-launch__extras {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 2px;
 }
 
-/* A tile of a full wall: the choice and Start stay, the rest steps back. */
-@container (max-width: 380px) {
-  .na-launch__extras,
-  .na-launch__hint {
+/* A tile of a full wall: the agents turn into rows, the title steps back; in the smallest tiles
+   the extras too (the toolbar has Files, the pane menu the rest). */
+@container (max-width: 240px) or (max-height: 220px) {
+  .na-launch__extras {
     display: none;
   }
 }
 
-@container (max-height: 300px) {
-  .na-launch__field,
-  .na-launch__title {
-    display: none;
-  }
-}
-
-@container (max-width: 380px) or (max-height: 300px) {
+@container (max-width: 380px) or (max-height: 320px) {
   .na-launch {
     padding: 10px;
   }
 
   .na-launch__inner {
+    align-items: stretch;
     gap: 8px;
+  }
+
+  .na-launch__title {
+    display: none;
+  }
+
+  .na-launch__grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px;
+  }
+
+  .na-launch__agent {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 36px;
+    text-align: start;
+  }
+
+  .na-launch__mark {
+    width: 20px;
+    height: 20px;
+  }
+
+  .na-launch__mark svg {
+    width: 18px;
+    height: 18px;
   }
 }
 

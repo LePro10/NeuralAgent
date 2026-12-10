@@ -52,7 +52,7 @@ export function paneTitle(content: PaneContent | undefined, session: Session | u
 // fluid-goo gap: no "rows" / split-down symbol next to ColumnsIcon.
 export const RowsIcon = () => <ColumnsIcon style={{ rotate: "90deg" }} />;
 
-export function paneMenu({ client, session, sid, isClaude, claudeView, zoomed, actions, compact, onRename, onChanges }: {
+export function paneMenu({ client, session, sid, isClaude, claudeView, zoomed, actions, compact, shown, onRename, onChanges }: {
   client: DaemonClient;
   session: Session | undefined;
   sid: string | null;
@@ -62,6 +62,8 @@ export function paneMenu({ client, session, sid, isClaude, claudeView, zoomed, a
   actions: PaneActions;
   /** The header has no room for its own buttons: they are in here. */
   compact: boolean;
+  /** What the header shows as buttons (the menu leaves those out, so it stays short enough never to scroll). */
+  shown?: { split: boolean; zoom: boolean };
   onRename: () => void;
   onChanges: () => void;
 }): MenuEntry[] {
@@ -85,9 +87,9 @@ export function paneMenu({ client, session, sid, isClaude, claudeView, zoomed, a
     session?.alive && { label: "Stop", icon: <StopFillIcon />, onSelect: () => void client.req({ m: "session_stop", p: { id: session.id } }).catch(fail) },
   );
   group(
-    { label: "Split right", icon: <ColumnsIcon />, shortcut: shortcut("splitRight"), onSelect: () => actions.split("row") },
-    { label: "Split down", icon: <RowsIcon />, shortcut: shortcut("splitDown"), onSelect: () => actions.split("column") },
-    { label: zoomed ? "Restore size" : "Zoom", icon: zoomed ? <ArrowsCompressIcon /> : <ArrowsExpandIcon />, shortcut: shortcut("zoom"), onSelect: actions.zoom },
+    !shown?.split && { label: "Split right", icon: <ColumnsIcon />, shortcut: shortcut("splitRight"), onSelect: () => actions.split("row") },
+    !shown?.split && { label: "Split down", icon: <RowsIcon />, shortcut: shortcut("splitDown"), onSelect: () => actions.split("column") },
+    !shown?.zoom && { label: zoomed ? "Restore size" : "Zoom", icon: zoomed ? <ArrowsCompressIcon /> : <ArrowsExpandIcon />, shortcut: shortcut("zoom"), onSelect: actions.zoom },
   );
   group({ label: session?.alive ? "Stop and close" : "Close", icon: <XmarkIcon />, danger: true, shortcut: shortcut("close"), onSelect: actions.close });
   return items;

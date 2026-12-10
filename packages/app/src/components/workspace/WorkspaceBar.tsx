@@ -33,14 +33,16 @@ import {
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { panes } from "../../lib/layout";
 import { useCatalogSheet, useChanges, useDaemon, useUi } from "../../lib/store";
-import { AgentGlyph } from "../AgentGlyph";
+import { AgentLogo } from "../AgentLogo";
 import { useAgentChoices } from "../EmptyPane";
+import { choiceDetails } from "./agents";
 import { useFilesSupported } from "../files/support";
 import { combo, KEYS, shortcut } from "./keys";
 import { RowsIcon } from "./paneMenu";
 import { sessionsOf, type WorkspaceApi } from "./useWorkspace";
 
-const PRESETS = [1, 2, 4, 6, 9, 16];
+/** Grid presets of the layout menu (one pane needs none: closing panes gets there). */
+const PRESETS = [2, 4, 6, 9, 16];
 /** The id prefix of the tabs (`<prefix>-tab-<id>`), so a right-click finds its tab. */
 export const TAB_PREFIX = "na-wstab";
 const tabIdOf = (el: Element | null) => el?.closest("[role=tab]")?.id.slice(`${TAB_PREFIX}-tab-`.length) ?? null;
@@ -89,9 +91,17 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
           { label: "Close tab", icon: <XmarkIcon />, danger: true, onSelect: () => ops.closeTab(t) },
         ]
       : [];
+  // The menu opens on the whole strip; the tab it is about wears the ring (rounded, like the tab)
+  // while it is open, not the strip (workspace.css).
+  const marked = useRef<Element | null>(null);
   const context = useContextMenu<null>({
     items: () => tabMenu(layout?.tabs.find((t) => t.id === lastClicked.current)),
     "aria-label": "Tab",
+    onOpenChange: (open) => {
+      if (open) return;
+      marked.current?.removeAttribute("data-na-context");
+      marked.current = null;
+    },
   });
   if (!layout || !tab) return null;
 
@@ -117,25 +127,37 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
   const wide = fold < 1;
   const newLabel = fold < 2;
 
+  // Short enough never to scroll (a desktop menu stops at 360 px, and a menu that scrolls flashes
+  // its scrollbar under the pointer): no headings, and the tab's other actions live on the tab
+  // (right-click; double-click renames, "+" adds one).
   const layoutItems: MenuEntry[] = [
-    { heading: "Layout" },
     { label: "Split right", icon: <ColumnsIcon />, shortcut: shortcut("splitRight"), onSelect: () => ops.split("row") },
     { label: "Split down", icon: <RowsIcon />, shortcut: shortcut("splitDown"), onSelect: () => ops.split("column") },
     { label: "Even out", icon: <SquareGrid2x2Icon />, disabled: count < 2, onSelect: ops.evenOut },
     { separator: true },
-    { heading: "Grid" },
     ...PRESETS.map((n) => ({
-      label: n === 1 ? "1 pane" : `${n} panes`,
+      label: `${n} panes`,
       icon: n === count ? <CheckmarkIcon /> : <span aria-hidden />,
       disabled: n < count,
       onSelect: () => ops.arrange(n),
     })),
     { separator: true },
-    { heading: "Tab" },
-    ...tabMenu(tab),
+    { label: "Close tab", icon: <XmarkIcon />, danger: true, onSelect: () => ops.closeTab(tab) },
   ];
+  const details = choiceDetails(agents);
   const agentItems: MenuEntry[] = [
-    ...agents.map((p) => ({ label: p.name, icon: <AgentGlyph engine={p.engine} size={15} />, onSelect: () => void ops.startAgent(p) })),
+    ...agents.map((p) => ({
+      label: details[p.id] ? (
+        <span className="na-agent-item">
+          {p.name}
+          <span className="na-agent-item__detail">{details[p.id]}</span>
+        </span>
+      ) : (
+        p.name
+      ),
+      icon: <AgentLogo profile={p} size={17} />,
+      onSelect: () => void ops.startAgent(p),
+    })),
     { separator: true },
     ...(git ? [{ label: "Own worktree per agent", icon: worktrees ? <CheckmarkIcon /> : <ArrowTriangleBranchIcon />, onSelect: () => setWorktrees(!worktrees) }] : []),
     { label: "Install agents…", icon: <DownloadIcon />, onSelect: () => openCatalog(true) },
@@ -146,7 +168,12 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
       <div
         className="na-wsbar__tabs"
         data-single={layout.tabs.length === 1 || undefined}
-        onContextMenuCapture={(e) => (lastClicked.current = tabIdOf(e.target as Element))}
+        onContextMenuCapture={(e) => {
+          lastClicked.current = tabIdOf(e.target as Element);
+          marked.current?.removeAttribute("data-na-context");
+          marked.current = (e.target as Element).closest("[role=tab]");
+          marked.current?.setAttribute("data-na-context", "");
+        }}
         onDoubleClick={(e) => {
           const t = layout.tabs.find((x) => x.id === tabIdOf(e.target as Element));
           if (t) ops.renameTab(t);

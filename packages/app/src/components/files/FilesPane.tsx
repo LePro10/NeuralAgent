@@ -2,9 +2,10 @@
 // open file beside it; a narrow pane shows one at a time. Where it is (folder and file) lives in the
 // layout (`PaneContent::Files`), so it comes back after a restart. Styles: files.css.
 import type { FileListing } from "@neuralagent/protocol";
-import { Button, ChevronLeftIcon, SidebarLeftIcon, cx } from "fluid-goo";
+import { ChevronLeftIcon, GlassGroup, GlassGroupButton, SidebarLeftIcon, cx } from "fluid-goo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDaemon } from "../../lib/store";
+import type { PaneChrome } from "../workspace/paneChrome";
 import { useFileActions } from "./actions";
 import { FileViewer } from "./FileViewer";
 import { Crumbs, FolderView, crumbsFor } from "./FolderView";
@@ -18,12 +19,15 @@ export function FilesPane({
   file,
   onNavigate,
   onFocus,
+  chrome,
 }: {
   workspaceId: string;
   path: string;
   file?: string;
   onNavigate: (to: { path: string; file?: string }) => void;
   onFocus?: () => void;
+  /** In a pane, the path row is the pane's header: its controls at the end, its gestures on the row (workspace/paneChrome.ts). */
+  chrome?: PaneChrome;
 }) {
   const ws = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId));
   const actions = useFileActions({ workspaceId, phone: false });
@@ -50,24 +54,29 @@ export function FilesPane({
 
   return (
     <div ref={box} className="na-files" onPointerDown={onFocus}>
-      <div className="na-files__head">
+      <div className="na-files__head" data-in-pane={chrome ? "" : undefined} onPointerDown={chrome?.onPointerDown} onMouseDown={chrome?.onMouseDown} onDoubleClick={chrome?.onDoubleClick}>
+        {/* The pane header's kind of button: a small glass drop (like the pane's capsule). */}
         {!wide && file ? (
-          <Button variant="ghost" size="sm" leadingIcon={<ChevronLeftIcon />} aria-label="Back to the folder" title="Back to the folder" onClick={() => onNavigate({ path })} />
+          <GlassGroup size="sm" className="na-files__tool">
+            <GlassGroupButton icon={<ChevronLeftIcon />} aria-label="Back to the folder" title="Back to the folder" onClick={() => onNavigate({ path })} />
+          </GlassGroup>
         ) : (
           wide &&
           file && (
-            <Button
-              variant="ghost"
-              size="sm"
-              leadingIcon={<SidebarLeftIcon />}
-              aria-label={folded ? "Show the folder" : "Hide the folder"}
-              aria-pressed={!folded}
-              title={folded ? "Show the folder" : "Hide the folder"}
-              onClick={() => setFolded(!folded)}
-            />
+            <GlassGroup size="sm" className="na-files__tool">
+              <GlassGroupButton
+                icon={<SidebarLeftIcon />}
+                active={!folded}
+                aria-pressed={!folded}
+                aria-label={folded ? "Show the folder" : "Hide the folder"}
+                title={folded ? "Show the folder" : "Hide the folder"}
+                onClick={() => setFolded(!folded)}
+              />
+            </GlassGroup>
           )
         )}
         <Crumbs crumbs={crumbs} onGo={(p) => onNavigate({ path: p })} />
+        {chrome?.tools}
       </div>
       <div className="na-files__split">
         {showFolder && (

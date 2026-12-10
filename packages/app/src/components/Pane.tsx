@@ -1,12 +1,14 @@
 // One pane of the workspace wall: an agent's chat or terminal, a preview, the files, or the
-// launcher. A tile on a plain surface with a hairline (never glass: the focused pane's composer is
-// the glass, redesign.md "pane wall"). The header is one compact row: the agent's symbol, its title
-// (double-click renames it in place), its one status, and on the trailing side, while the pane is
-// focused or hovered, its controls. The header drags the pane onto another one.
+// launcher. A tile like the floating sidebar (its radius, glass fill and rim, but no backdrop
+// filter: the focused pane's composer is the glass inside it, redesign.md "pane wall"). The header
+// is one compact row: the agent's mark, its title (double-click renames it in place), its one
+// status, and on the trailing side, while the pane is focused or hovered, its controls in one glass
+// capsule. The header drags the pane onto another one.
 //
-// Calm until it is about you: the focused pane wears a 1 px accent ring; a pane whose agent needs
-// you wears the orange edge light, a failed one a red pulse and a red hairline. Nothing else lights
-// a pane (the user's "AI light" choice can add the run light, or switch it off).
+// Calm until it is about you: the focused pane only catches more light (its rim, a soft lift); a
+// pane whose agent needs you wears the orange edge light, a failed one a red pulse and a red
+// hairline. Nothing else lights a pane (the user's "AI light" choice can add the run light, or
+// switch it off).
 import type { PaneContent, Session } from "@neuralagent/protocol";
 import { useAiLight } from "@neuralagent/ui";
 import {
@@ -18,6 +20,8 @@ import {
   ColumnsIcon,
   EllipsisIcon,
   FolderIcon,
+  GlassGroup,
+  GlassGroupButton,
   GlobeIcon,
   InlineEdit,
   IntelligenceLight,
@@ -30,10 +34,10 @@ import {
   planLight,
   useLightPhase,
 } from "fluid-goo";
-import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { sessionStateOf } from "../lib/status";
 import { useChanges, useClient } from "../lib/store";
-import { AgentGlyph } from "./AgentGlyph";
+import { AgentLogo } from "./AgentLogo";
 import { BrowserPane } from "./BrowserPane";
 import { EmptyPane } from "./EmptyPane";
 import { FilesPane } from "./files/FilesPane";
@@ -42,6 +46,8 @@ import { AgentStatus } from "./status/AgentStatus";
 import { TerminalView } from "./TerminalView";
 import { ClaudeViewSwitch } from "./workspace/ClaudeViewSwitch";
 import { combo, KEYS } from "./workspace/keys";
+import { usePaneEntrance } from "./workspace/entrance";
+import { HEAD_CONTROLS, type PaneChrome } from "./workspace/paneChrome";
 import { startPaneDrag } from "./workspace/PaneDrag";
 import { RowsIcon, paneMenu, paneTitle, usePaneSession } from "./workspace/paneMenu";
 import type { PaneActions } from "./workspace/useWorkspace";
@@ -98,6 +104,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const pending = useWsUi((s) => s.pending[paneId]);
   const dragging = useWsUi((s) => s.drag?.from === paneId);
   const dropEdge = useWsUi((s) => (s.drag?.over?.pane === paneId ? s.drag.over.edge : null));
+  const { enter, ready } = usePaneEntrance(paneId, index);
 
   // The one loud thing: the edge light for an agent that needs you (orange) or failed (red pulse).
   const shown = session ? sessionStateOf(session.status, session.alive) : undefined;
@@ -117,18 +124,49 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       zoomed,
       actions,
       compact: size === "s",
+      shown: { split: size === "l", zoom: size !== "s" },
       onRename: () => setRenaming(paneId),
       onChanges: () => session && showChanges(workspaceId, session.id),
     });
 
   const symbol = profile ? (
-    <AgentGlyph engine={profile.engine} size={14} />
+    <AgentLogo profile={profile} size={15} tone="mono" />
   ) : content.kind === "browser" ? (
     <GlobeIcon />
   ) : content.kind === "files" ? (
     <FolderIcon />
   ) : (
     <PlusIcon />
+  );
+
+  // The header's gestures: drag the pane by it; a double-click zooms (and must not select the
+  // words around the header either).
+  const gestures = {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => startPaneDrag(e, paneId, <PaneLabel symbol={symbol} title={title} />, actions.moveTo),
+    onMouseDown: (e: MouseEvent<HTMLElement>) => e.detail > 1 && !(e.target as Element).closest(".fg-inline-edit, input") && e.preventDefault(),
+    onDoubleClick: (e: MouseEvent<HTMLElement>) => !(e.target as Element).closest(HEAD_CONTROLS) && actions.zoom(),
+  };
+  // A preview or the files have a toolbar of their own: it is the header (paneChrome.ts).
+  const hosted = !sid && (content.kind === "browser" || content.kind === "files");
+  // The pane's controls: one glass capsule, the toolbar's kind (a button that comes or goes as the
+  // pane narrows pours in or out of it). "More" only when it holds something the capsule does not
+  // (a hosted toolbar has a "…" of its own; splitting stays in the window's Layout menu and keys).
+  const controls = (
+    <div className="na-pane__actions" role="toolbar" aria-label={`${title}: pane`}>
+      {isClaude && sid && size !== "s" && <ClaudeViewSwitch sid={sid} labels={size === "l"} />}
+      {/* In a preview's address row it matches the row's own round buttons. */}
+      <GlassGroup size={hosted && content.kind === "browser" ? "md" : "sm"} className="na-pane__group">
+        {size === "l" && <HeadButton label="Split right" keys={combo(KEYS.splitRight)} icon={<ColumnsIcon />} onClick={() => actions.split("row")} />}
+        {size === "l" && <HeadButton label="Split down" keys={combo(KEYS.splitDown)} icon={<RowsIcon />} onClick={() => actions.split("column")} />}
+        {size !== "s" && (
+          <HeadButton label={zoomed ? "Restore size" : "Zoom"} keys={combo(KEYS.zoom)} icon={zoomed ? <ArrowsCompressIcon /> : <ArrowsExpandIcon />} onClick={actions.zoom} />
+        )}
+        {(session || (size !== "l" && !hosted)) && (
+          <Menu aria-label={`More for ${title}`} placement="bottom-end" items={menu()} trigger={<GlassGroupButton icon={<EllipsisIcon />} aria-label="More" title="More" />} />
+        )}
+        <HeadButton label={session?.alive ? "Stop and close" : "Close"} keys={combo(KEYS.close)} icon={<XmarkIcon />} onClick={actions.close} />
+      </GlassGroup>
+    </div>
   );
 
   return (
@@ -140,16 +178,14 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       data-focused={focused || undefined}
       data-attention={attention}
       data-size={size}
+      data-enter={enter || undefined}
+      data-ready={ready || undefined}
+      data-hosted={hosted || undefined}
       onPointerDownCapture={actions.focus}
     >
       <section className="na-pane__surface" aria-label={title}>
-        <header
-          className="na-pane__head"
-          onPointerDown={(e) => startPaneDrag(e, paneId, <PaneLabel symbol={symbol} title={title} />, actions.moveTo)}
-          // A double-click zooms; it must not select the words around the header either.
-          onMouseDown={(e) => e.detail > 1 && !(e.target as Element).closest(".fg-inline-edit") && e.preventDefault()}
-          onDoubleClick={(e) => !(e.target as Element).closest("button, [role=radiogroup], .fg-inline-edit") && actions.zoom()}
-        >
+        {!hosted && (
+        <header className="na-pane__head" {...gestures}>
           <span className="na-pane__symbol" aria-hidden>
             {symbol}
           </span>
@@ -174,28 +210,11 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
             <AgentStatus className="na-pane__status" status={session.status} alive={session.alive} since={session.status_since} variant={size === "s" ? "dot" : "pill"} />
           )}
           <span className="na-pane__fill" />
-          <div className="na-pane__actions" role="toolbar" aria-label={`${title}: pane`}>
-            {isClaude && sid && size !== "s" && <ClaudeViewSwitch sid={sid} labels={size === "l"} />}
-            {size === "l" && (
-              <>
-                <HeadButton label="Split right" keys={combo(KEYS.splitRight)} icon={<ColumnsIcon />} onClick={() => actions.split("row")} />
-                <HeadButton label="Split down" keys={combo(KEYS.splitDown)} icon={<RowsIcon />} onClick={() => actions.split("column")} />
-              </>
-            )}
-            {size !== "s" && (
-              <HeadButton label={zoomed ? "Restore size" : "Zoom"} keys={combo(KEYS.zoom)} icon={zoomed ? <ArrowsCompressIcon /> : <ArrowsExpandIcon />} onClick={actions.zoom} />
-            )}
-            <Menu
-              aria-label={`More for ${title}`}
-              placement="bottom-end"
-              items={menu()}
-              trigger={<Button variant="ghost" size="sm" leadingIcon={<EllipsisIcon />} aria-label="More" title="More" />}
-            />
-            <HeadButton label={session?.alive ? "Stop and close" : "Close"} keys={combo(KEYS.close)} icon={<XmarkIcon />} onClick={actions.close} />
-          </div>
+          {controls}
         </header>
+        )}
         <div className="na-pane__body">
-          <Body
+          {ready && <Body
             workspaceId={workspaceId}
             paneId={paneId}
             content={content}
@@ -208,8 +227,11 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
             webgl={webgl}
             pending={pending}
             actions={actions}
-          />
-          {session && !session.alive && <Ended session={session} onRestart={() => void restart()} />}
+            chrome={hosted ? { tools: controls, ...gestures } : undefined}
+          />}
+          {ready && session && !session.alive && <Ended session={session} onRestart={() => void restart()} />}
+          {/* The content fades in under this as the pane arrives (workspace.css, entrance.ts). */}
+          {enter && <div className="na-pane__veil" aria-hidden />}
         </div>
       </section>
       <IntelligenceLight active={plan.window && win.visible} variant="edge" tone={plan.phase.tone} palette={plan.settings.palette} />
@@ -230,7 +252,7 @@ function PaneLabel({ symbol, title }: { symbol: ReactNode; title: string }) {
   );
 }
 
-/** A quiet header button with its name and shortcut in the tooltip. */
+/** A button of the header's capsule, with its name and shortcut in the tooltip. */
 function HeadButton({ label, keys, icon, onClick }: { label: string; keys?: string; icon: ReactNode; onClick: () => void }) {
   return (
     <Tooltip
@@ -241,12 +263,12 @@ function HeadButton({ label, keys, icon, onClick }: { label: string; keys?: stri
         </span>
       }
     >
-      <Button variant="ghost" size="sm" leadingIcon={icon} aria-label={label} onClick={onClick} />
+      <GlassGroupButton icon={icon} aria-label={label} onClick={onClick} />
     </Tooltip>
   );
 }
 
-function Body({ workspaceId, paneId, content, session, sid, claudeView, focused, webgl, pending, actions }: {
+function Body({ workspaceId, paneId, content, session, sid, claudeView, focused, webgl, pending, actions, chrome }: {
   workspaceId: string;
   paneId: string;
   content: PaneContent;
@@ -257,16 +279,19 @@ function Body({ workspaceId, paneId, content, session, sid, claudeView, focused,
   webgl: boolean;
   pending: string | undefined;
   actions: PaneActions;
+  /** The pane's controls and header gestures, for content whose own toolbar is the header. */
+  chrome?: PaneChrome;
 }) {
   if (sid && session && claudeView) return <ClaudeView key={session.id} session={session} webgl={webgl} focused={focused} onFocus={actions.focus} />;
   if (sid && session) return <TerminalView key={session.id} sid={sid} focused={focused} startedAt={session.started_at} webgl={webgl} onFocus={actions.focus} />;
-  if (content.kind === "browser") return <BrowserPane url={content.url} onFocus={actions.focus} onNavigate={(url) => actions.setContent({ kind: "browser", url })} />;
+  if (content.kind === "browser") return <BrowserPane url={content.url} chrome={chrome} onFocus={actions.focus} onNavigate={(url) => actions.setContent({ kind: "browser", url })} />;
   if (content.kind === "files")
     return (
       <FilesPane
         workspaceId={workspaceId}
         path={content.path}
         file={content.file}
+        chrome={chrome}
         onFocus={actions.focus}
         onNavigate={(to) => actions.setContent({ kind: "files", path: to.path, ...(to.file ? { file: to.file } : {}) })}
       />

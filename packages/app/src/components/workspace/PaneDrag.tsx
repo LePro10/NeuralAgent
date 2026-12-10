@@ -9,7 +9,7 @@ import { useWsUi } from "./wsUi";
 
 /** Controls in a header keep their clicks; anything else in it starts a drag (the title too: a
  *  click or double-click on it never moves far enough to become one). */
-const NO_DRAG = "input, textarea, select, a[href], [role=radiogroup], [role=menuitem], [contenteditable=true]";
+const NO_DRAG = "input, textarea, select, a[href], [role=radiogroup], [role=menuitem], [role=toolbar], [contenteditable=true]";
 const control = (t: Element) => !!t.closest(NO_DRAG) || !!t.closest("button:not(.fg-inline-edit__read)");
 const THRESHOLD = 6;
 
