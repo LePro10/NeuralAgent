@@ -8,6 +8,7 @@ mod models;
 mod permissions;
 mod service;
 mod system;
+mod test_instance;
 mod tray;
 mod update;
 mod voice;
@@ -170,13 +171,31 @@ fn init_logging() {
     }
 }
 
+/// This build's config (identifier, windows, frontend). One expansion for the window and the host.
+fn context() -> tauri::Context<tauri::Wry> {
+    tauri::generate_context!()
+}
+
 /// `neuralagent --service …` runs the host without a window (service.rs); returns its exit code.
 pub fn run_service(args: &[String]) -> i32 {
+    test_instance::init(&context().config().identifier);
+    if let Err(e) = test_instance::check_start() {
+        eprintln!("NeuralAgent test app: {e}");
+        return 2;
+    }
     service::main(args)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = context();
+    // A test app (another identifier) never runs on the installed app's data: before anything
+    // reads or writes it, logging included (test_instance.rs).
+    test_instance::init(&context.config().identifier);
+    if let Err(e) = test_instance::check_start() {
+        test_instance::refuse(&e);
+        std::process::exit(2);
+    }
     init_logging();
     tauri::Builder::default()
         // One app window per user: a second start (Start menu, desktop file, Dock while an
@@ -197,7 +216,7 @@ pub fn run() {
                 let _ = w.set_background_color(Some(tauri::window::Color(0xf5, 0xf5, 0xf7, 0xff)));
             }
             // Update tests: install a waiting update right away, without the UI.
-            if std::env::var("NEURALAGENT_UPDATE_NOW").as_deref() == Ok("1") {
+            if std::env::var("NEURALAGENT_UPDATE_NOW").as_deref() == Ok("1") && !test_instance::active() {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
                     if let Err(e) = update::update_install(handle).await {
@@ -206,6 +225,9 @@ pub fn run() {
                 });
             }
             let data = daemon::data_dir()?;
+            if test_instance::active() {
+                test_instance::write_marker(&data);
+            }
             // Before voice: it puts back volumes a crashed run left lowered, then takes reports.
             app.manage(duck::Ducking::start(&data));
             let voice = Voice::new(app.handle().clone(), data);
@@ -259,7 +281,7 @@ pub fn run() {
             system::system_repair,
             system::system_autostart
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while starting NeuralAgent")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {

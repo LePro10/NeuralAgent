@@ -51,6 +51,10 @@ fn updater(app: &AppHandle) -> Result<Updater, String> {
 
 #[tauri::command]
 pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    // A test app never updates: the release would replace it with the real app (test_instance.rs).
+    if crate::test_instance::active() {
+        return Ok(None);
+    }
     let found = updater(&app)?.check().await.map_err(|e| e.to_string())?;
     Ok(found.map(|u| UpdateInfo { version: u.version.clone(), current: u.current_version.clone(), notes: u.body.clone() }))
 }
@@ -58,6 +62,9 @@ pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> 
 /// Downloads, verifies and installs the update, then restarts the app.
 #[tauri::command]
 pub async fn update_install(app: AppHandle) -> Result<(), String> {
+    if crate::test_instance::active() {
+        return Err("The test app does not update itself.".into());
+    }
     let Some(update) = updater(&app)?.check().await.map_err(|e| e.to_string())? else {
         return Err("already up to date".into());
     };

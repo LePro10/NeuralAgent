@@ -86,6 +86,14 @@ pub struct Ctx {
     /// Mode of the host that runs the service right now (`login`, `boot`, `app`): launchd must
     /// not unload that one, or the service and the agents would lose their "NeuralAgent" identity.
     pub active_host: Option<String>,
+    /// A test app (test_instance.rs): the labels and files are the installed app's, so it only
+    /// ever sees a sandbox under its own home and never changes anything.
+    pub test: bool,
+}
+
+/// The dry-run root: `NEURALAGENT_SERVICE_ROOT`, and for a test app always one (in its home).
+fn root_for(test: bool, env_root: Option<PathBuf>, data: &Path) -> Option<PathBuf> {
+    if test { Some(env_root.unwrap_or_else(|| data.join("autostart-sandbox"))) } else { env_root }
 }
 
 impl Ctx {
@@ -97,17 +105,20 @@ impl Ctx {
             .and_then(Path::parent)
             .filter(|b| b.extension().is_some_and(|e| e == "app"))
             .map(Path::to_path_buf);
+        let data = crate::daemon::data_dir()?;
+        let test = crate::test_instance::active();
         Ok(Ctx {
             os: Os::this(),
             bundle: if cfg!(target_os = "macos") { bundle } else { None },
             exe,
             home: dirs::home_dir().context("no home folder")?,
-            data: crate::daemon::data_dir()?,
-            active_host: crate::daemon::data_dir().ok().and_then(|d| crate::service::active_mode(&d)),
+            active_host: crate::service::active_mode(&data),
             user: std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default(),
             uid: uid(),
             na_home: std::env::var("NEURALAGENT_HOME").ok().filter(|h| !h.is_empty()),
-            root: std::env::var_os("NEURALAGENT_SERVICE_ROOT").filter(|r| !r.is_empty()).map(PathBuf::from),
+            root: root_for(test, std::env::var_os("NEURALAGENT_SERVICE_ROOT").filter(|r| !r.is_empty()).map(PathBuf::from), &data),
+            data,
+            test,
         })
     }
 
@@ -545,6 +556,9 @@ pub fn installable(c: &Ctx) -> Result<()> {
 }
 
 pub fn set(c: &Ctx, want: Autostart) -> Result<Autostart> {
+    if c.test {
+        bail!("The test app never changes autostart: it would take over the installed NeuralAgent's.");
+    }
     let cur = status(c);
     if cur == want {
         return Ok(cur);
@@ -613,6 +627,9 @@ fn log_command(c: &Ctx, line: &str) -> Result<()> {
 }
 
 pub fn apply(c: &Ctx, steps: &[Step]) -> Result<()> {
+    if c.test && c.root.is_none() {
+        bail!("a test app changes autostart only in its sandbox");
+    }
     for step in steps {
         match step {
             Step::Write { path, text } => {
@@ -706,6 +723,7 @@ mod tests {
             na_home: None,
             root: Some(root.to_path_buf()),
             active_host: None,
+            test: false,
         }
     }
 
@@ -788,6 +806,28 @@ mod tests {
         assert!(matches!(p.as_slice(), [Step::Admin { cmds }] if cmds.len() == 1 && cmds[0][0] == "/bin/rm"), "{p:?}");
         let p = plan(&busy("boot"), LOGIN, Autostart { service: ServiceStart::Boot, window: false });
         assert!(matches!(&p[1], Step::Admin { cmds } if !cmds.iter().flatten().any(|a| a == "bootout" || a == "bootstrap")), "{p:?}");
+    }
+
+    /// A test app (test_instance.rs) uses the installed app's labels: it must never write them.
+    #[test]
+    fn a_test_app_never_changes_autostart() {
+        let data = PathBuf::from("/tmp/na-testapp");
+        // Always a sandbox under its home (or the given dry-run root); others keep theirs.
+        assert_eq!(root_for(true, None, &data), Some(data.join("autostart-sandbox")));
+        assert_eq!(root_for(true, Some("/tmp/x".into()), &data), Some(PathBuf::from("/tmp/x")));
+        assert_eq!(root_for(false, None, &data), None);
+        assert_eq!(root_for(false, Some("/tmp/x".into()), &data), Some(PathBuf::from("/tmp/x")));
+        // `set` refuses, even in its sandbox, and writes nothing.
+        let r = root("test-app");
+        let c = Ctx { test: true, ..ctx(Os::Mac, &r) };
+        assert!(set(&c, LOGIN).is_err());
+        assert!(set(&c, BOOT).is_err());
+        assert!(!r.exists(), "nothing written");
+        // Without a sandbox nothing runs at all (refresh after Settings → System opens).
+        let bare = Ctx { root: None, ..c.clone() };
+        assert!(apply(&bare, &[run(&["/usr/bin/true"], false)]).is_err());
+        assert!(apply(&bare, &[Step::Write { path: r.join("x.plist"), text: String::new() }]).is_err());
+        assert!(!r.exists(), "nothing written");
     }
 
     #[test]

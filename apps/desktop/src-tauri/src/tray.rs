@@ -17,7 +17,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id(ID)
         .icon(mark(if cfg!(target_os = "macos") { 36 } else { 32 }))
         .icon_as_template(true)
-        .tooltip("NeuralAgent")
+        .tooltip(crate::test_instance::name())
         .menu(&menu)
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -48,6 +48,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .build(app)?;
+    if let Some(tray) = app.tray_by_id(ID) {
+        set_badge(&tray, 0)?;
+    }
     Ok(())
 }
 
@@ -57,7 +60,7 @@ fn build_menu(app: &AppHandle, status: &str, remote: Option<bool>) -> tauri::Res
         &[
             &MenuItem::with_id(app, "status", status, false, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "open", "Open NeuralAgent", true, None::<&str>)?,
+            &MenuItem::with_id(app, "open", format!("Open {}", crate::test_instance::name()), true, None::<&str>)?,
         ],
     )?;
     if let Some(on) = remote {
@@ -79,7 +82,7 @@ pub fn update(app: &AppHandle, running: u32, working: u32, waiting: u32, remote:
         (n, _, q) => format!("{} · {q} need{} you", agents(n), if q == 1 { "s" } else { "" }),
     };
     tray.set_menu(Some(build_menu(app, &status, remote)?))?;
-    tray.set_tooltip(Some(format!("NeuralAgent — {status}")))?;
+    tray.set_tooltip(Some(format!("{} — {status}", crate::test_instance::name())))?;
     set_badge(&tray, waiting)?;
     Ok(())
 }
@@ -88,12 +91,22 @@ fn agents(n: u32) -> String {
     if n == 1 { "1 agent".into() } else { format!("{n} agents") }
 }
 
-/// macOS shows the count of agents waiting for input next to the icon.
+/// macOS shows the count of agents waiting for input next to the icon; a test app also "TEST", so
+/// nobody picks "Quit and stop all agents" on the wrong icon.
 fn set_badge(tray: &TrayIcon, waiting: u32) -> tauri::Result<()> {
     if cfg!(target_os = "macos") {
-        tray.set_title(if waiting > 0 { Some(waiting.to_string()) } else { None::<String> })?;
+        tray.set_title(badge(crate::test_instance::active(), waiting))?;
     }
     Ok(())
+}
+
+fn badge(test: bool, waiting: u32) -> Option<String> {
+    match (test, waiting) {
+        (false, 0) => None,
+        (false, n) => Some(n.to_string()),
+        (true, 0) => Some("TEST".into()),
+        (true, n) => Some(format!("TEST {n}")),
+    }
 }
 
 pub fn show_main(app: &AppHandle) {

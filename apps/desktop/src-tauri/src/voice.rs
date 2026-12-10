@@ -214,17 +214,21 @@ impl Voice {
     /// Applies settings at startup or after a change: hotkey and wake word.
     pub fn apply(self: &Arc<Self>) {
         let config = self.config.lock().clone();
-        crate::duck::configure(&self.app, config.duck, config.duck_level);
+        // A test app next to the installed one: no system-wide hotkey, no second wake word
+        // listener, no ducking (test_instance.rs).
+        let test = crate::test_instance::active();
+        crate::duck::configure(&self.app, config.duck && !test, config.duck_level);
         let shortcuts = self.app.global_shortcut();
         let _ = shortcuts.unregister_all();
         if config.dictation
+            && !test
             && let Err(e) = shortcuts.register(config.hotkey.as_str())
         {
             self.fail(format!("The shortcut {} is not available: {e}", config.hotkey));
         }
         let running = self.wake.lock().take();
         drop(running);
-        if config.wake_word {
+        if config.wake_word && !test {
             match WakeLoop::start(self.clone()) {
                 Ok(w) => *self.wake.lock() = Some(w),
                 Err(e) => self.fail(format!("{e:#}")),

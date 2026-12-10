@@ -28,6 +28,10 @@ pub struct DaemonInfo {
 }
 
 pub fn data_dir() -> Result<PathBuf> {
+    // A test app never falls back to the installed app's data dir (test_instance.rs).
+    if crate::test_instance::active() {
+        return crate::test_instance::home().map_err(anyhow::Error::msg);
+    }
     Ok(match std::env::var_os("NEURALAGENT_HOME") {
         Some(p) => PathBuf::from(p),
         None => dirs::data_dir().context("no data dir")?.join(APP_ID),
@@ -251,6 +255,10 @@ pub fn restart_newest() -> Result<()> {
 
 fn kill(dir: &Path) -> Result<()> {
     let Some(info) = read_info(dir) else { return Ok(()) };
+    if crate::test_instance::active() && !crate::test_instance::may_stop(info.pid, healthy(info.port)) {
+        tracing::warn!(pid = info.pid, "test app: leaving alone a service that is not this home's own");
+        return Ok(());
+    }
     #[cfg(unix)]
     {
         Command::new("kill").arg("-TERM").arg(info.pid.to_string()).status()?;

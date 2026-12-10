@@ -167,6 +167,10 @@ pub fn open(id: &str) -> Result<(), String> {
 /// but belongs to an older signature (an update before 0.3.4): System Settings shows it on, macOS
 /// says no.
 pub fn repair(id: &str) -> Result<(), String> {
+    // `tccutil` takes the release identifier: a test app would reset the installed app's entry.
+    if crate::test_instance::active() {
+        return Err("The test app does not reset permissions (that would reset the installed NeuralAgent's).".into());
+    }
     let service = match id {
         "accessibility" => "Accessibility",
         "microphone" => "Microphone",
