@@ -101,13 +101,33 @@ export function screenText(snapshot, n = 25) {
 }
 
 /**
+ * Test inputs a person sets on purpose in front of a tool (README: the Neural key, the fake mic,
+ * the update and relay URLs, telemetry off). Every other variable of the families below is dropped.
+ */
+const KEEP_ENV = new Set(["NEURALAGENT_LLM_KEY", "NEURALAGENT_TEST_MIC", "NEURALAGENT_UPDATE_URL", "NEURALAGENT_RELAY", "NEURALAGENT_TELEMETRY"]);
+const AGENT_SHELL_ENV = /^(NEURALAGENT_|ANTHROPIC_|CLAUDE_CODE_)|^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT)$/;
+
+/**
+ * The environment for a process we start, without what the calling agent shell carries: an agent
+ * session inside the installed app has `NEURALAGENT_HOST_MODE`/`_HANDOVER`/`_PORT`/`_HOOK_TOKEN`/
+ * `_SESSION` (a test daemon would hand over to the login service and exit, or report to the real
+ * daemon) and its own `ANTHROPIC_*`/`CLAUDE_CODE_*` (a real CLI in the test daemon would think it
+ * runs nested inside that session). `CLAUDE_CONFIG_DIR` stays: tests set it on purpose.
+ */
+export function cleanEnv(extra = {}) {
+  const env = {};
+  for (const [k, v] of Object.entries(process.env)) if (KEEP_ENV.has(k) || !AGENT_SHELL_ENV.test(k)) env[k] = v;
+  return { ...env, ...extra };
+}
+
+/**
  * Start a long-running process detached, output to `log`. Returns its pid. The process keeps
- * running after this script exits; stop it with `stopPid`.
+ * running after this script exits; stop it with `stopPid`. Its environment is `cleanEnv(env)`.
  */
 export function startDetached(cmd, args, { env = {}, cwd = ROOT, log }) {
   mkdirSync(dirname(log), { recursive: true });
   const fd = openSync(log, "a");
-  const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: ["ignore", fd, fd] });
+  const child = spawn(cmd, args, { cwd, env: cleanEnv(env), detached: true, stdio: ["ignore", fd, fd] });
   child.unref();
   return child.pid;
 }
