@@ -316,7 +316,7 @@
   }
 
   .na-keys__key {
-    min-width: var(--fg-hit, 44px);
+    min-width: var(--fg-hit-min, 44px);
     padding-inline: var(--fg-space-2);
     font-family: var(--fg-font-mono);
     font-size: var(--fg-text-footnote);
