@@ -12,7 +12,7 @@ import { launchable } from "../../lib/profiles";
 import { useCatalogSheet, useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
 import { useWorktreeStart } from "../../lib/worktree";
 import { addWorkspaceFlow } from "../AddWorkspace";
-import { AgentGlyph } from "../AgentGlyph";
+import { AgentLogo } from "../AgentLogo";
 import { useBackCloses } from "./overlay";
 
 const LAST = "neuralagent.newAgent";
@@ -138,7 +138,7 @@ export function NewSheet({ open, onClose, workspaceId }: { open: boolean; onClos
             {agents.map((p) => (
               <SettingRow
                 key={p.id}
-                icon={<AgentGlyph engine={p.engine} size={16} />}
+                icon={<AgentLogo profile={p} size={18} />}
                 iconColor="gray"
                 label={p.name}
                 description={(twins.get(p.name) ?? 0) > 1 ? commandLine(p) : undefined}
