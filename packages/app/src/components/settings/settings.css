@@ -467,8 +467,15 @@
   --na-dc-badge: 40px;
 }
 
-/* The profile around the card, Discord's colour, so the card sits as it does there. */
+.na-set-discord[data-size='profile'] .na-set-discord__stage {
+  max-width: 520px;
+}
+
+/* The profile around the card, Discord's colour, so the card sits as it does there, about as wide
+   as Discord's profile card (popout) or its full profile column. */
 .na-set-discord__stage {
+  width: 100%;
+  max-width: 380px;
   display: flex;
   flex-direction: column;
   gap: var(--fg-space-2);

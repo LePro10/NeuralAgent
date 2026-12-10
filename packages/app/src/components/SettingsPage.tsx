@@ -41,7 +41,7 @@ import {
   type NavSection,
   type PaneStackEntry,
 } from "fluid-goo";
-import { startTransition, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { phoneRouter, usePhoneNav } from "../lib/phoneRoute";
 import { closeSettings, resolveSection, takeSettingsAnchor, takeSettingsSection, useSettingsRoute, type SectionId } from "../lib/settingsRoute";
 import { useDaemon, usePlatform } from "../lib/store";
@@ -243,8 +243,7 @@ function useLanded() {
   const [landed, setLanded] = useState(prefersReducedMotion);
   useEffect(() => {
     if (landed) return;
-    // A transition: React renders the section in slices, so the grow's last frames keep their pace.
-    const t = window.setTimeout(() => startTransition(() => setLanded(true)), settleTime(GROW, 0.001) * 1000);
+    const t = window.setTimeout(() => setLanded(true), settleTime(GROW, 0.001) * 1000);
     return () => window.clearTimeout(t);
   }, []);
   return landed;
