@@ -662,12 +662,13 @@ pub fn upload(
         return Err(err(ErrorCode::BadRequest, "This is not a folder"));
     }
     let part = dir.join(format!(".na-upload-{id}.part"));
-    if last && offset > 0 && !part.exists() {
+    // (A file of one piece too: the id is new for every upload, so only a repeat finds it.)
+    if last && !part.exists() {
         let done = FINISHED
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .iter()
-            .find(|(p, r)| *p == part && r.received > offset)
+            .find(|(p, r)| *p == part && r.received >= offset)
             .map(|(_, r)| r.clone());
         if let Some(r) = done {
             return Ok(r);
@@ -1089,6 +1090,11 @@ mod tests {
         let again = upload(&w, &r, &d, "a.bin", "r1", 8, &b64.encode(b"end."), true, Some(12)).unwrap();
         assert_eq!(again.entry.map(|e| e.name), done.entry.map(|e| e.name));
         assert!(!w.join("a 2.bin").exists());
+        // A file of one piece sent again: still one file.
+        upload(&w, &r, &d, "s.txt", "r3", 0, &b64.encode(b"hi"), true, Some(2)).unwrap();
+        let again = upload(&w, &r, &d, "s.txt", "r3", 0, &b64.encode(b"hi"), true, Some(2)).unwrap();
+        assert_eq!(again.entry.map(|e| e.name).as_deref(), Some("s.txt"));
+        assert!(!w.join("s 2.txt").exists());
         // `put_piece` caps by its caller's limit.
         let e = put_piece(&w, "r2", 0, &b64.encode(b"0123456789"), true, Some(10), 8).unwrap_err();
         assert_eq!(e.message, "This file is too big (0 MB at most)");
