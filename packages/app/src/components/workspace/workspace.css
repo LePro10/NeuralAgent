@@ -8,6 +8,15 @@
  * lights a pane but an agent that needs you or failed.
  */
 
+/* The pane's corner as a length the AI light can read (it parses `--fg-ai-radius` or the
+   border radius as a number: a `min()`/`calc()` string reads as 0, a square light on a round
+   pane). Registered, so it computes to plain pixels. */
+@property --na-pane-r {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 20px;
+}
+
 /* ------------------------------------------------------------------ the workspace */
 .na-ws {
   /* One measure for the wall: the gap between panes (the divider you drag) equals the margin
@@ -17,8 +26,12 @@
   --na-wall-x: 8px;
   --na-wall-bottom: 8px;
   /* The sidebar's radius (AppShell's floating panel: the window radius less its inset), so a
-     pane and the sidebar read as the same kind of tile. */
-  --na-pane-radius: min(calc(max(6px, var(--fg-shell-window-radius, calc(var(--fg-shell-radius, var(--fg-radius-lg)) + var(--fg-shell-inset, 8px))) - var(--fg-shell-inset, 8px)) * var(--fg-corner-scale, 1)), 50%);
+     pane and the sidebar read as the same kind of tile. --na-pane-r is the round corner (what
+     the system WebKit draws); the border radius scales it where corner-shape draws a
+     superellipse, the same way the sidebar does. Every rim, hairline, veil and light of a pane
+     follows this one corner. */
+  --na-pane-r: max(6px, calc(var(--fg-shell-window-radius, calc(var(--fg-shell-radius, var(--fg-radius-lg)) + var(--fg-shell-inset, 8px))) - var(--fg-shell-inset, 8px)));
+  --na-pane-radius: min(calc(var(--na-pane-r) * var(--fg-corner-scale, 1)), 50%);
 
   position: relative;
   display: flex;
@@ -148,6 +161,8 @@
   border-radius: var(--na-pane-radius);
   corner-shape: var(--fg-corner-shape);
   transition: box-shadow var(--fg-duration-standard) var(--fg-ease-out);
+  /* The AI light's ring (needs you, working) follows the pane's round corner. */
+  --fg-ai-radius: var(--na-pane-r);
 }
 
 /* Arriving (entrance.ts): a new pane, or the panes of a tab switched to, grow in from a little
@@ -327,11 +342,13 @@
 }
 
 /* A preview's address row and the files' path row are the pane's header (paneChrome.ts): the
-   pane's glass shows through them, they take its gestures, the capsule sits at their end. */
+   pane's glass shows through them, they take its gestures, the capsule sits at their end. Like
+   an agent's header they hold 30 px controls 5 px from the pane's edges (over their hairline),
+   so a capsule in a corner is concentric with it (radius 15 = 20 − 5). */
 .na-pane .na-files__head[data-in-pane] {
   gap: 6px;
-  min-height: 40px;
-  padding: 0 5px 0 8px;
+  min-height: 41px;
+  padding: 0 5px;
   cursor: default;
   touch-action: none;
   -webkit-user-select: none;
@@ -343,8 +360,9 @@
 }
 
 .na-pane .na-browser[data-in-pane] .fg-browser__toolbar {
+  --fg-control-md: var(--fg-control-sm);
   gap: 14px;
-  padding: 6px;
+  padding: 5px;
   background: transparent;
   cursor: default;
   touch-action: none;
@@ -352,9 +370,24 @@
   user-select: none;
 }
 
+/* BrowserFrame's own buttons are window-toolbar size (38 px); in a pane header they take the
+   header's 30 px, like the capsule beside them. */
+.na-pane .na-browser[data-in-pane] .fg-toolbar-button {
+  --fg-tb-size: var(--fg-control-sm);
+}
+
+.na-pane .na-browser[data-in-pane] .fg-toolbar-group {
+  height: var(--fg-control-sm);
+}
+
+.na-pane .na-browser[data-in-pane] .fg-toolbar-group > .fg-toolbar-button {
+  --fg-tb-size: calc(var(--fg-control-sm) - 4px);
+}
+
 /* Safari's address field: centred and not wider than a page title needs, so the row keeps empty
    space to drag the pane by (and to double-click to zoom); in a narrow pane the wider gaps do. */
 .na-pane .na-browser[data-in-pane] .fg-browser__address {
+  height: var(--fg-control-sm);
   max-width: 560px;
   margin-inline: auto;
   -webkit-user-select: text;
@@ -399,6 +432,7 @@
   inset: 0;
   z-index: 4;
   border-radius: inherit;
+  corner-shape: inherit;
   background: var(--fg-fill-quaternary);
   pointer-events: none;
 }
@@ -409,6 +443,7 @@
   inset: 0;
   z-index: 4;
   border-radius: inherit;
+  corner-shape: inherit;
   background: var(--fg-accent-soft);
   box-shadow: inset 0 0 0 2px var(--fg-accent);
   pointer-events: none;

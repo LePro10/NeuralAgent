@@ -154,8 +154,8 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const controls = (
     <div className="na-pane__actions" role="toolbar" aria-label={`${title}: pane`}>
       {isClaude && sid && size !== "s" && <ClaudeViewSwitch sid={sid} labels={size === "l"} />}
-      {/* In a preview's address row it matches the row's own round buttons. */}
-      <GlassGroup size={hosted && content.kind === "browser" ? "md" : "sm"} className="na-pane__group">
+      {/* The same size in every header (a preview's address row sizes its own buttons to it). */}
+      <GlassGroup size="sm" className="na-pane__group">
         {size === "l" && <HeadButton label="Split right" keys={combo(KEYS.splitRight)} icon={<ColumnsIcon />} onClick={() => actions.split("row")} />}
         {size === "l" && <HeadButton label="Split down" keys={combo(KEYS.splitDown)} icon={<RowsIcon />} onClick={() => actions.split("column")} />}
         {size !== "s" && (
