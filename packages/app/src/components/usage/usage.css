@@ -55,3 +55,44 @@
   font-size: var(--fg-text-footnote);
   line-height: var(--fg-leading-footnote);
 }
+
+/* First load: one quiet line in the space the figures and the chart will take (no grey bones, no
+   fake bars). It fades in only when reading takes a moment (UsagePage QUIET_MS). */
+.na-usage__reading {
+  display: flex;
+  gap: var(--fg-space-2);
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+  opacity: 0;
+  transition: opacity var(--fg-duration-standard) var(--fg-ease-out);
+}
+
+.na-usage__reading[data-show] {
+  opacity: 1;
+}
+
+/* The real numbers arrive: they fade in; while another range loads they stay and dim a little. */
+.na-usage__in {
+  animation: na-usage-in var(--fg-duration-standard) var(--fg-ease-out) backwards;
+  transition: opacity var(--fg-duration-standard) var(--fg-ease-out);
+}
+
+.na-usage__in[data-busy] {
+  opacity: 0.6;
+}
+
+@keyframes na-usage-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .na-usage__in {
+    animation: none;
+  }
+}

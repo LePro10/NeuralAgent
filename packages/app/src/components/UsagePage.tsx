@@ -3,6 +3,11 @@
 // then the chosen range: four figures and the cost per day, then by model and by project. The
 // numbers come from the CLIs' own transcripts on this computer (the daemon's usage report) and
 // from what the CLIs report about their limits. Desktop page and pushed phone page alike.
+//
+// Loading is quiet: the first report usually arrives at once, so nothing stands in for it at first;
+// only when reading takes a moment does one line with a spinner fade in (no grey bones, no fake
+// bars), and the figures, the chart and the tables then fade in with the real numbers. While
+// another range loads, the numbers shown stay and dim a little.
 import type { UsageReport } from "@neuralagent/protocol";
 import { Page, useLayoutMode } from "@neuralagent/ui";
 import {
@@ -15,6 +20,7 @@ import {
   NavigationBarButton,
   SegmentedControl,
   SpendChart,
+  Spinner,
   Stat,
   Table,
   ToolbarButton,
@@ -28,6 +34,21 @@ import { useClient, useDaemon } from "../lib/store";
 import { agentTime, ago, costByDay, costText, engineName, groupBy, limitsByEngine, modelName, resetsIn, tokenSum, totalsOf, type Group } from "./usage/usage";
 
 type Range = "1" | "7" | "30";
+
+/** How long the first report may take before the "Reading…" line fades in: most arrive well within it. */
+const QUIET_MS = 400;
+
+/** True once `on` has stayed true for `ms`. */
+function useLate(on: boolean, ms: number) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (!on) return;
+    const t = window.setTimeout(() => setLate(true), ms);
+    return () => window.clearTimeout(t);
+  }, [on, ms]);
+  return on && late;
+}
 const RANGES: { value: Range; label: string }[] = [
   { value: "1", label: "Today" },
   { value: "7", label: "7 days" },
@@ -81,6 +102,7 @@ export function UsagePage() {
   const byProject = useMemo(() => groupBy(rows, (r) => r.workspace_id ?? "", (k) => workspaces?.find((w) => w.id === k)?.name ?? "Other folders"), [rows, workspaces]);
 
   const first = !report && !error;
+  const slow = useLate(first, QUIET_MS);
   const refresh = () => void (loading || load(days));
   const action = phone ? (
     <NavigationBarButton icon={<ArrowClockwiseIcon />} aria-label="Refresh" disabled={loading} onClick={refresh} />
@@ -122,40 +144,37 @@ export function UsagePage() {
               <Banner tone="danger" title="Could not read usage" actions={<Button size="sm" onClick={refresh}>Try again</Button>}>
                 {error}
               </Banner>
-            ) : report && rows.length === 0 ? (
+            ) : first ? (
+              <div className="na-usage__reading" data-show={slow || undefined} role="status">
+                <Spinner size="sm" aria-hidden />
+                <span>Reading the agents’ transcripts…</span>
+              </div>
+            ) : rows.length === 0 ? (
               <EmptyState size="sm" illustration="search" title="No usage in this range" description="Agent runs from Claude Code and Codex on this computer show up here." />
             ) : (
-              <>
+              <div className="na-usage__in" data-busy={loading || undefined}>
                 <div className="na-usage__figures">
-                  <Stat variant="plain" label="API price equivalent" state={first ? "loading" : undefined} value={totals.cost} format={(v) => (totals.unpriced && v === 0 ? "—" : money(v))} />
-                  <Stat variant="plain" label="Tokens" state={first ? "loading" : undefined} value={tokenSum(totals.tokens)} format={compact} />
-                  <Stat variant="plain" label="Model calls" state={first ? "loading" : undefined} value={totals.calls} format={compact} />
-                  {(first || busy.value > 0) && <Stat variant="plain" label="Agent time" state={first ? "loading" : undefined} value={busy.value} unit={busy.unit} />}
+                  <Stat variant="plain" label="API price equivalent" value={totals.cost} format={(v) => (totals.unpriced && v === 0 ? "—" : money(v))} />
+                  <Stat variant="plain" label="Tokens" value={tokenSum(totals.tokens)} format={compact} />
+                  <Stat variant="plain" label="Model calls" value={totals.calls} format={compact} />
+                  {busy.value > 0 && <Stat variant="plain" label="Agent time" value={busy.value} unit={busy.unit} />}
                 </div>
                 {days !== "1" && (
-                  <SpendChart
-                    aria-label="API price equivalent per day"
-                    height={180}
-                    state={first ? "loading" : undefined}
-                    series={series}
-                    data={byDay.map((d) => ({ label: d.label, values: d.cost }))}
-                  />
+                  <SpendChart aria-label="API price equivalent per day" height={180} series={series} data={byDay.map((d) => ({ label: d.label, values: d.cost }))} />
                 )}
-              </>
+              </div>
             )}
           </Card>
 
-          {!error && (first || rows.length > 0) && (
+          {!error && rows.length > 0 && (
             <>
-              <Card variant="solid" title="By model" className="na-usage__card">
-                <ModelTable groups={byModel} loading={first} />
+              <Card variant="solid" title="By model" className="na-usage__card na-usage__in" data-busy={loading || undefined}>
+                <ModelTable groups={byModel} />
               </Card>
-              <Card variant="solid" title="By project" className="na-usage__card">
+              <Card variant="solid" title="By project" className="na-usage__card na-usage__in" data-busy={loading || undefined}>
                 <Table<Group>
                   aria-label="Usage by project"
                   dense
-                  state={first ? "loading" : undefined}
-                  skeletonRows={3}
                   rowKey={(g) => g.key}
                   data={byProject}
                   columns={[
@@ -178,7 +197,7 @@ export function UsagePage() {
 }
 
 /** By model: what each model used, the token kinds when there is room for them. */
-function ModelTable({ groups, loading }: { groups: Group[]; loading: boolean }) {
+function ModelTable({ groups }: { groups: Group[] }) {
   const box = useRef<HTMLDivElement>(null);
   const wide = useElementWidth(box) >= 640;
   const kinds: TableColumn<Group>[] = wide
@@ -194,8 +213,6 @@ function ModelTable({ groups, loading }: { groups: Group[]; loading: boolean }) 
       <Table<Group>
         aria-label="Usage by model"
         dense
-        state={loading ? "loading" : undefined}
-        skeletonRows={3}
         rowKey={(g) => g.key}
         data={groups}
         columns={[
