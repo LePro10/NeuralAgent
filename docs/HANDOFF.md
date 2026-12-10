@@ -5,6 +5,18 @@ Current state for a fresh session. Start with [../AGENTS.md](../AGENTS.md) (rule
 plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoffs:
 [archive/HANDOFF-2026-10-30.md](archive/HANDOFF-2026-10-30.md) and git history of this file.
 
+## Owner's fix round, 2026-12-10 (in progress)
+The owner tried the redesign (demo env `/tmp/na-demo` on :1470) and dictated 18 screenshots of
+problems. Numbered list (the source of truth for this round):
+`research-local/round-2026-12-10/issues.md` (IDs W1–W9 workspace, C1–C3 Claude chat, S1–S6
+settings/alerts/usage, P1–P5 phone, G, T). Six Opus agents in the same tree with fixed path
+ownership (see the list's lanes): W, C, S, P, T (a second real test app, guarded, NOT launched
+until its audit is reviewed) and an auditor (`research-local/round-2026-12-10/audit.md`). Lane
+reports: `research-local/round-2026-12-10/<lane>-report.md`. Only the orchestrator writes
+CHANGELOG, HANDOFF, DECISIONS. Owner's live test env with real agents (clean env, no seed):
+`/tmp/na-live`, Vite :1490 (opened in the owner's browser). Demo fakes explain the double
+"Claude Code" chip and `zsh:` previews (`fclaude` runs `scripts/dev/fake-cli.sh`).
+
 ## Redesign on Fluid Goo (D96), in progress (started 2026-12-09)
 The owner's order: autonomous, no time limit, across usage limits; keep this section current and
 carry on (no `/clear` stop). Plan, principles, build rules: [notes/redesign.md](notes/redesign.md).
