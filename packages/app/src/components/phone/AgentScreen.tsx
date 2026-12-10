@@ -264,7 +264,8 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
       )}
       {session && (
         <>
-          <ActionSheet open={menu} onOpenChange={setMenu} anchorRef={more} title={session.title} message={ws?.name} actions={actions} onAction={onAction} />
+          {/* A list that grows out of "…", where the finger is (not a sheet from below). */}
+          <ActionSheet open={menu} onOpenChange={setMenu} anchorRef={more} title={session.title} message={ws?.name} actions={actions} onAction={onAction} presentation="popover" />
           <PromptDialog
             open={renaming}
             onOpenChange={setRenaming}

@@ -176,7 +176,8 @@ export function ProjectPage({ id }: { id: string }) {
         <p className="na-phone__foot">{w.path}</p>
       </PhonePageFrame>
       <NewSheet open={adding} onClose={() => setAdding(false)} workspaceId={w.id} />
-      <ActionSheet open={menu} onOpenChange={setMenu} anchorRef={more} title={w.name} actions={actions} onAction={onAction} />
+      {/* A list that grows out of "…", where the finger is (the owner's call over a sheet from below). */}
+      <ActionSheet open={menu} onOpenChange={setMenu} anchorRef={more} title={w.name} actions={actions} onAction={onAction} presentation="popover" />
       <Dialog
         open={removing}
         onOpenChange={setRemoving}
