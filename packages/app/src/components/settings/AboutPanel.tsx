@@ -128,9 +128,7 @@ function ThisDevice({ web }: { web: boolean }) {
           label={u.offer ? "Update available" : u.checkedAt && !u.error ? "Up to date" : "Updates"}
           description={
             u.error
-              ? u.offer
-                ? `Did not install: ${u.error}`
-                : `Could not check: ${u.error}`
+              ? `Could not check: ${u.error}`
               : u.checkedAt
                 ? `Checked at ${time(u.checkedAt)}; checks again by itself every few minutes`
                 : "Checks by itself a few seconds after start and every few minutes"
