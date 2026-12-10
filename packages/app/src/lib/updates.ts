@@ -154,7 +154,8 @@ export async function applyUpdate(): Promise<void> {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     set({ installing: false, progress: null, error: msg });
-    toast(`Update failed: ${msg}`, { tone: "danger", actionLabel: "Retry", undo: () => void applyUpdate(), duration: 15000 });
+    // The update dialog says it in its own banner with "Try again"; a toast only where it is closed.
+    if (!state.dialog) toast(`Update failed: ${msg}`, { tone: "danger", actionLabel: "Retry", undo: () => void applyUpdate(), duration: 15000 });
   }
 }
 
