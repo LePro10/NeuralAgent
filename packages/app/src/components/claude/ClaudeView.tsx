@@ -12,6 +12,7 @@
 import type { CvTask, Session } from "@neuralagent/protocol";
 import { useKeyboard, useLayoutMode } from "@neuralagent/ui";
 import { Button, ChatGreeting, Dialog, TerminalIcon, TerminalOutput, useMobileShell } from "fluid-goo";
+import { TranscriptNotice } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePhoneNav } from "../../lib/phoneRoute";
 import { Docked, useShellSlots } from "../../lib/shellSlots";
@@ -27,6 +28,7 @@ import { filesOf } from "./files";
 import { useGate } from "./Gate";
 import { ImageSidContext } from "./Images";
 import { modelName } from "./models";
+import { usePendingPrompt } from "./pending";
 import { TasksContext, type AgentRef } from "./Subagents";
 import { SubagentView } from "./SubagentView";
 import { activityWord } from "./transcriptData";
@@ -86,12 +88,15 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
     return () => ro.disconnect();
   }, []);
 
-  const entries = useEntries(conv.messages);
+  // A sent message shows at once; the transcript's own copy replaces it a moment later.
+  const sent = usePendingPrompt(sid, conv.messages, conv.meta, session.alive);
+  const entries = useEntries(sent.messages);
   const tail = useMemo(() => lastTurn(entries), [entries]);
 
   // `busy` from a newer daemon (hooks + spinner); older ones: the session status or the spinner text.
   const busy = session.alive && (conv.meta.busy ?? (session.status === "working" || !!conv.meta.activity));
-  const working = useHeld(busy, 400);
+  // On its way to the CLI: working until it is taken, or until the chat says why it is not.
+  const working = useHeld(busy || (!!sent.pending && !sent.stall), 400);
   const prompt = session.alive ? conv.prompt : null;
 
   // Calls without a result: running now, or waiting for an answer in the Gate.
@@ -173,7 +178,18 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
     requestAnimationFrame(() => scroll.current?.toBottom());
   }, [shell]);
 
-  const empty = conv.ready && conv.messages.length === 0;
+  const empty = conv.ready && sent.messages.length === 0;
+  const openTerminal = () => (onFocus(), setTerminal("menu"));
+  const stalled =
+    sent.stall === "no-transcript" ? (
+      <TranscriptNotice kind="info" detail="This agent may not be the Claude Code CLI, or it is still starting. Its terminal shows what happened." action={{ label: "Open the terminal", onClick: openTerminal }}>
+        Nothing from Claude Code yet
+      </TranscriptNotice>
+    ) : sent.stall === "slow" ? (
+      <TranscriptNotice kind="info" detail="The terminal may be waiting for something." action={{ label: "Open the terminal", onClick: openTerminal }}>
+        Claude has not picked up your message yet
+      </TranscriptNotice>
+    ) : null;
   const folder = session.cwd.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
   const greeting = (
     <div className="cc-empty">
@@ -194,6 +210,7 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
       empty={empty}
       gate={gate}
       onTerminal={(why) => setTerminal(why || "menu")}
+      onSent={sent.add}
       onSubmitted={follow}
       onAgent={openTask}
       onOutput={setOutput}
@@ -239,7 +256,7 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
               shell={docked}
               onFollow={follow}
               // On the phone the shell says it (its stopped banner sits in the dock).
-              bottom={!session.alive && !docked ? <p className="cc-ended">This session has ended.</p> : null}
+              bottom={!session.alive && !docked ? <p className="cc-ended">This session has ended.</p> : stalled}
             />
 
             {docked ? (

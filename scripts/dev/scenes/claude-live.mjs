@@ -47,6 +47,9 @@ async function openChat({ p, sleep, phone, tap, home, wsName }) {
   await sleep(2000);
 }
 
+/** The focused chat's field (the phone docks the composer outside the view). */
+const fieldOf = (p, phone) => p.locator(phone ? 'textarea[aria-label="Message Claude"]' : ".cc-view[data-focused] textarea").first();
+
 /** What the chat shows right now, in one line (for the time log). */
 async function seen(p) {
   return p.evaluate(() => {
@@ -90,7 +93,7 @@ export default async function scene({ p, shot, tap, sleep, phone, args, home }) 
   }
 
   if (o.slash) {
-    const field = p.locator(".cc-view[data-focused] textarea").first();
+    const field = fieldOf(p, phone);
     await field.click();
     await field.pressSequentially(word(o.slash), { delay: 40 });
     await sleep(1200);
@@ -99,7 +102,7 @@ export default async function scene({ p, shot, tap, sleep, phone, args, home }) 
   }
 
   if (o.send) {
-    const field = p.locator(".cc-view[data-focused] textarea").first();
+    const field = fieldOf(p, phone);
     await field.click();
     await field.fill(word(o.send));
     const t0 = Date.now();

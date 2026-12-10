@@ -179,7 +179,7 @@ const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
   const shell = m.blocks.find((b): b is Extract<CvBlock, { k: "shell" }> => b.k === "shell");
   const long = text.split("\n").length > CLAMP_LINES || text.length > 1200;
   const [all, setAll] = useState(false);
-  const mono = m.kind === "command" || !!shell;
+  const mono = m.kind === "command" || (m.kind === "pending" && text.startsWith("/")) || !!shell;
   const shown = shell ? `!${shell.command}` : text;
   return (
     <div className="cc-prompt">

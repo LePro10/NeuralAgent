@@ -60,6 +60,8 @@ export interface ComposerProps {
   gate: Gate;
   /** A command that needs the terminal UI was sent, or the owner asked for the terminal. */
   onTerminal: (why: string) => void;
+  /** A line went to the CLI while it was idle; `show`: it starts a turn (drawn at once as the owner's message). */
+  onSent: (text: string, show: boolean) => void;
   onSubmitted: () => void;
   /** Opens a subagent's transcript. */
   onAgent: (task: CvTask) => void;
@@ -70,7 +72,7 @@ export interface ComposerProps {
   onActivityOpenChange: (open: boolean) => void;
 }
 
-export function Composer({ session, meta, chat, entries, tasks, busy, phone, focused, empty, gate, onTerminal, onSubmitted, onAgent, onOutput, activityOpen, onActivityOpenChange }: ComposerProps) {
+export function Composer({ session, meta, chat, entries, tasks, busy, phone, focused, empty, gate, onTerminal, onSent, onSubmitted, onAgent, onOutput, activityOpen, onActivityOpenChange }: ComposerProps) {
   // The AI light as chosen in Settings → Appearance: around the field only while this pane is focused.
   const composerLight = useAiLight().composer;
   const sid = session.id;
@@ -112,6 +114,8 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
     if (name) saveRecent(name);
     void prompt(line);
     if (opensDialog(line, commands) || (c?.kind === "native" && !line.includes(" "))) onTerminal(`/${name ?? ""}`);
+    // A skill or custom command starts a turn: shown at once; the rest only waits to be seen in the transcript.
+    else if (!busy) onSent(line, (c ?? (name ? findCommand(commands, name) : undefined))?.kind === "prompt");
     onSubmitted();
   };
 
@@ -139,11 +143,13 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
       if (!body) return keep(text);
       void prompt(memoryPrompt(body));
       if (busy) chat.noteQueued(body);
+      else onSent(memoryPrompt(body), true);
     } else if (t.startsWith("/")) {
       runLine(t);
     } else {
       void prompt(t);
       if (busy) chat.noteQueued(t);
+      else onSent(t, true);
     }
     chat.sent();
     onSubmitted();
