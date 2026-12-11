@@ -41,7 +41,7 @@ const CHAPTERS: Chapter[] = [
   {
     label: "Waits",
     title: "It waits for you.",
-    description: "An agent that needs a decision stops and says so, in one place. A capsule in the toolbar jumps to it. Everything else stays quiet.",
+    description: "An agent that needs a decision stops and says so, in one place. A capsule in the toolbar jumps to it. Finished agents stay still.",
     hint: "Find the agent that needs you.",
     scene: "agents",
     poster: "agents",

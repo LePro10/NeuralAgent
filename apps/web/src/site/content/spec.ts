@@ -15,7 +15,7 @@ export const SPEC: SpecGroup[] = [
     items: [
       { icon: LayoutGrid, term: "Split-grid panes", line: "Panes split into a grid, with tabs. The layout is saved per workspace and comes back when you reopen." },
       { icon: FolderTree, term: "Workspaces", line: "In the sidebar. Rename in place, pin, drag to reorder, copy the folder path." },
-      { icon: Radio, term: "Calm until it is about you", line: "An agent that is just working stays quiet: a shimmering Working word, nothing glowing. One that needs you or failed stands out, and a capsule in the toolbar jumps to it." },
+      { icon: Radio, term: "One look, you know who needs you", line: "A working agent's pane edge wears the AI light, as does its run bar and message field. One that needs you turns orange and breathes, a failed one pulses red, a finished one is still. A capsule in the toolbar jumps to the one that needs you. Settings can reduce the light to alerts only." },
       { icon: Activity, term: "Live status", line: "Working, needs you, done or failed, said the same way everywhere." },
       { icon: Gauge, term: "Exact status for two agents", line: "Claude Code and Codex report exact status per process, without editing your own config. The rest is read from output and prompts." },
       { icon: ListChecks, term: "Agents dashboard", line: "Every agent across all workspaces in one list, with its status. It is the home page." },

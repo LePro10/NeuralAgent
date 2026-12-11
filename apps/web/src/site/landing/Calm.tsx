@@ -1,7 +1,8 @@
-// The signature scene: "calm until it is about you". Nine agents all quietly at work; the scroll lets them finish one by one
-// (the lines they write fill up, "Working" gives way to "Done", the pane steps back); then one pane's edge breathes orange and
-// it says what it needs. One story, one timeline (ScrollScene), scrubbed both ways on transform and opacity only. Its resting
-// state is the finished state: reduced motion and the no-script path show the last frame.
+// The signature scene: "one look, you know who needs you". Nine agents at work, each pane's edge wearing the AI light (the
+// library's Intelligence colours, as in the app); the scroll lets them finish one by one (the light goes out, the lines fill up,
+// "Working" gives way to "Done", the pane steps back); then the last one's edge turns orange and says what it needs. Like the
+// app above four working panes, the colours stand still: the light here is a static conic rim, only its opacity is scrubbed.
+// One timeline (ScrollScene), both ways, compositor only. Resting state = finished: reduced motion and no-script show the last frame.
 import type { CSSProperties } from "react";
 import { ScrollScene } from "fluid-goo";
 import { Glyph } from "./lib";
@@ -38,14 +39,14 @@ export function Calm() {
       <ScrollScene className="sg" length={2.2}>
         <div className="sg__inner">
           <h2 id="calm-title" className="lp-h2 sg__title">
-            Calm until it is about you.
+            One look. You know who needs you.
           </h2>
           <div className="sg__captions">
             <p className="lp-lead sg__cap sg__cap--a fg-scrub" style={range(0.62, 0.68)}>
-              Nine agents, all at work. Nothing asks for you.
+              Nine agents at work, each lit while it runs.
             </p>
             <p className="lp-lead sg__cap sg__cap--b fg-scrub" style={range(0.7, 0.78)}>
-              One needs you. Only that one speaks up.
+              When they finish the light goes out. The one that needs you turns orange.
             </p>
           </div>
 
@@ -80,12 +81,14 @@ export function Calm() {
                       ))}
                     </div>
                   </div>
+                  <span className="sg-light fg-scrub" style={range(Math.max(0, end - 0.02), end + 0.05)} />
                   {needs && <span className="sg-ring fg-scrub" style={range(NEEDS, 1)} />}
                 </div>
               );
             })}
           </div>
 
+          <div className="sg__bottom">
           <div className="sg__ask fg-scrub" style={range(0.76, 0.84)}>
             <span className="sg__ask-dot" />
             <span className="sg__ask-text">
@@ -94,6 +97,8 @@ export function Calm() {
             </span>
             <span className="sg__ask-btn">Deny</span>
             <span className="sg__ask-btn sg__ask-btn--go">Allow</span>
+          </div>
+          <p className="sg__quiet">Prefer it quieter? Light only for alerts.</p>
           </div>
         </div>
       </ScrollScene>

@@ -30,6 +30,17 @@
 .sg-pane { position: relative; min-width: 0; min-height: 0; border-radius: var(--fg-radius-xl); background: var(--fg-surface); box-shadow: inset 0 0 0 0.5px var(--fg-separator); }
 .sg-pane__body { height: 100%; box-sizing: border-box; padding: clamp(10px, 1.6cqi, 18px); display: grid; align-content: start; gap: clamp(10px, 1.8cqi, 20px); opacity: 0.58; }
 .sg-pane--needs .sg-pane__body { opacity: 1; }
+/* The AI light, cheap: a static conic rim in the library's spectrum (--fg-ai-p1..4) plus a soft static halo. Only opacity moves. */
+.sg-light { position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; }
+.sg-light::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: conic-gradient(from 210deg, var(--fg-ai-p1), var(--fg-ai-p2), var(--fg-ai-p3), var(--fg-ai-p4), var(--fg-ai-p1));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.sg-light::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 18px 1px color-mix(in oklab, var(--fg-ai-p2) 26%, transparent), 0 0 0 4px color-mix(in oklab, var(--fg-ai-p3) 8%, transparent); }
+.sg__bottom { display: grid; justify-items: center; gap: 10px; }
+.sg__quiet { margin: 0; font-size: var(--fg-text-footnote); color: var(--fg-label-tertiary); }
 .sg-pane__top { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-footnote); }
 .sg-pane__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-label); font-weight: var(--fg-weight-medium); }
 .sg-pane__state { margin-inline-start: auto; display: grid; justify-items: end; flex: none; font-size: var(--fg-text-caption1); }
@@ -65,6 +76,7 @@
 /* Motion: scrubbed by the scene's scroll. The keyframes name only where each thing STARTS; it ends in its resting state. */
 @media (prefers-reduced-motion: no-preference) {
   .sg-pane__lines i { animation-name: sg-write; }
+  .sg-light { animation-name: sg-light-out; }
   .sg-pane__body.fg-scrub { animation-name: sg-settle; }
   .sg-st--working { animation-name: sg-working-out; }
   .sg-st--done, .sg-st--needs { animation-name: sg-state-in; }
@@ -73,6 +85,7 @@
   .sg__cap--a { animation-name: sg-cap-out; }
   .sg__cap--b { animation-name: sg-cap-in; }
 }
+@keyframes sg-light-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes sg-write { from { transform: scaleX(0.12); } }
 @keyframes sg-settle { from { opacity: 1; } }
 @keyframes sg-working-out { from { opacity: 1; } to { opacity: 0; } }
