@@ -11,6 +11,10 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-11
+
+A new design from top to bottom, on the computer and the phone. Neural, Autopilot and History are no longer part of the app (their routines and connectors no longer run; dictation stays under Voice).
+
 ### New
 - **One design.** NeuralAgent is now built on Fluid Goo throughout: the window, the phone app, the Claude chat and the settings are rebuilt from its parts instead of repainted. The old look and the design switch are gone.
 - Claude agents open as a chat by default, on the computer too. The terminal stays one click away.
@@ -23,20 +27,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **A run bar over the chat** says what Claude is doing right now ("Reading Composer.tsx", "Needs you · Question"), with a clock and Stop.
 - **Backgrounds**: Settings → Appearance → Background offers nine wallpapers (light and dark) behind the window and the phone app, or none (the default).
 
-### Removed
-- Neural, Autopilot and History are no longer part of the app. Agents is the start page. Routines and connectors of the autopilot no longer run. The settings for Neural and for calls are gone with them; dictation stays under Voice.
-
-### Fixed
-- **"Working" is now true.** An agent you stopped with Esc no longer stays "working" for days (which also kept the computer awake and inflated the count in Discord), and an agent that picks up work by itself, for example when a background task reports back, shows as working again. A permission question you closed with Esc no longer stays "needs you".
-- Codex agents show as working in every turn, not only the first, also when you type the prompt in the terminal.
-- No more blue or square marks after a click or tap; the keyboard ring is round. The orange "needs you" light follows the pane's rounded corners.
-- A dark box under the header of a terminal agent's screen on the phone, a blue box around the phone's file editor, and a failed pane that said "Failed" three times and pulsed again on every tab switch.
-- A stopped upload no longer leaves a hidden file behind, and a failed update is announced once.
-- A scrollbar no longer flashes in menus when you hover the last item, or in panes and the window while the sidebar slides or the window resizes.
-- Right-clicking a tab or a sidebar name no longer selects the text, and the tab menu opens below the tab.
-
 ### Improved
-- **Panes look like the sidebar**: rounder corners, the same glass, no blue frame around the pane you work in, and the pane's buttons in one glass capsule. New tabs and panes grow in smoothly; menus no longer flash a scrollbar.
+- **Panes look like the sidebar**: rounder corners, the same glass, no blue frame around the pane you work in, and the pane's buttons in one glass capsule. New tabs and panes grow in smoothly.
 - **New agent starts at once**: pick an agent and it opens, no extra prompt field. The agents carry their real logos (Claude, Codex, Gemini, OpenCode), and two profiles with the same name show what sets them apart.
 - **The Claude chat answers right away**: your message shows the moment you send it and the chat stays at the bottom while Claude answers. If nothing comes back, or the agent fails at start, the chat says why. Every Claude pane keeps its message field, also when several are open, and a question from Claude sits with the message field as one card.
 - **More of Claude Code in the chat**: advisor notes, Ultracode, `/loop` and workflows in the background tasks, Ctrl+B, Ctrl+T and `/rename`. Attach files up to 1 GB, with progress; removing one stops the upload.
@@ -48,16 +40,25 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - When the computer does not answer, a calm note with "Try again" instead of buttons that cannot work.
 - **Phone**: menus open at the button, New agent is a centred dialog with the agents' logos, the terminal has a message field that is always there and a shorter key row, agents' names get more room, and files upload in pieces up to 1 GB with progress, Stop and resume.
 - Admin API keys can now read the usage statistics (new permission "Read statistics"), so a scheduled agent can report on visits, downloads and installs.
-- **The Claude chat looks and moves like the Fluid Goo example**: the message field glows while Claude works, poured from the send button, and a shimmering "Thinking…" line replaces the second timer. Settings → Appearance → AI light shows the message field in its preview.
+- **The Claude chat comes alive while it works**: the message field glows while Claude works, poured from the send button, and a shimmering "Thinking…" line replaces the second timer. Settings → Appearance → AI light shows the message field in its preview.
 - **Switching tabs and workspaces is calm**: pane headers no longer wobble, and the tabs you used last come back at once.
 - A new tab asks what to start in a small dialog (agent, Files, Preview or empty); an empty pane says where the agent will work and which keys split the wall.
 - **Add workspace → This computer** shows your folders at once; the Finder dialog is one click away.
 - Agents, Usage and the other pages sit centred in the window. Settings icons are calm, single-colour symbols instead of coloured tiles. The search palette (Cmd+K) keeps its size while you type.
 - The phone's status island says what Claude is doing, not only "Working".
 - **The AI light stays on**: a working agent keeps glowing when you click another pane. Settings → Appearance → AI light now sets the run bar (always, only alerts, off), the message field (on or off) and the pane edge (always, only alerts, off) on their own; all on by default.
-- A working pane's edge and its spinning ring wear the Apple Intelligence colours. In a wall of more than 4 working panes the resting ones keep their light, only its slow colour drift stands still, so the wall runs smoother.
+- A working pane's edge and its spinning ring wear the same rainbow light as the message field. In a wall of more than 4 working panes the resting ones keep their light, only its slow colour drift stands still, so the wall runs smoother.
 - The run bar no longer seems to cover the first lines of the chat. Many working chat panes no longer redraw on every event.
 - The window's traffic lights sit level with the brand mark and clear of the sidebar's rounded corner.
+
+### Fixed
+- **"Working" is now true.** An agent you stopped with Esc no longer stays "working" for days (which also kept the computer awake and inflated the count in Discord), and an agent that picks up work by itself, for example when a background task reports back, shows as working again. A permission question you closed with Esc no longer stays "needs you".
+- Codex agents show as working in every turn, not only the first, also when you type the prompt in the terminal.
+- No more blue or square marks after a click or tap; the keyboard ring is round. The orange "needs you" light follows the pane's rounded corners.
+- A dark box under the header of a terminal agent's screen on the phone, a blue box around the phone's file editor, and a failed pane that said "Failed" three times and pulsed again on every tab switch.
+- A stopped upload no longer leaves a hidden file behind, and a failed update is announced once.
+- A scrollbar no longer flashes in menus when you hover the last item, or in panes and the window while the sidebar slides or the window resizes.
+- Right-clicking a tab or a sidebar name no longer selects the text, and the tab menu opens below the tab.
 
 ## [0.6.0] - 2026-11-13
 
