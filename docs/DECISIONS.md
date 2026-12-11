@@ -1308,8 +1308,7 @@ Second look of the owner (list: `research-local/round-2026-12-11/issues.md` R1�
 `A`–`D` beside it). Lasting choices:
 - **AI light = the library default** (supersedes D99's composer-light rule): Fluid Goo's
   `DEFAULT_INTELLIGENCE`. The prompt bar and the run bar wear the light while Claude works, a pane's
-  edge lights only for needs you (orange) and failed (red); "Always" adds every working pane,
-  "Never" switches it off. In a wall only the focused pane's composer and bar are lit. Alternative
+  edge lights only for needs you (orange) and failed (red). (Light rules amended below, R13-R16.) Alternative
   kept from D99 (lit only with "Always"): the owner read it as broken; lighting every composer:
   16 lights in a wall.
 - **Run bar in chat panes** (`claude/RunBar.tsx`, `runPhrase.ts`): the example's bar (state, step,
@@ -1335,3 +1334,16 @@ Second look of the owner (list: `research-local/round-2026-12-11/issues.md` R1�
   window), and `desktop/settling.ts` sets `data-na-settling` for 450–800 ms on sidebar, resize, tab
   switch, split and zoom. Sidebar and header text is `user-select: none`; the tab menu hangs under
   its tab.
+- **Amendment (R13-R17): the AI light never depends on focus.** A pane that stopped glowing on blur
+  read as broken; the light follows only the session's state and the settings. The owner: focus is
+  not configurable. Three settings in Settings → Appearance → AI light (`lib/design.ts`): run bar
+  Always / Only alerts / Off, message field on/off, pane edge Always / Only alerts / Off; default all
+  on; the old one-word value migrates (`off` stays off). A working pane's edge is the library's
+  `IntelligenceLight`; the run bar's and pane header's ring take its colours.
+- **Light budget** (`claude/lightBudget.ts`, `DRIFT_BUDGET = 4`): above 4 working panes the ones
+  without the keyboard keep all lights, same colours and rims, only the slow colour drift stands
+  still (orange breathing and red pulse stay). Why: 9 to 16 drifting panes ran at 28-30 fps in
+  headless WebKit, now 63-68. Change: raise the constant (9 panes then about 40 fps there). Rejected:
+  focused pane only (owner), a hand-made cheap edge (not the library's look).
+- **Traffic lights at x 24 / y 33** (`trafficLightPosition`): level with the brand mark, 16 pt clear
+  of both sidebar rims; sidebar head padding-top 29, collapsed bar lights width 67.

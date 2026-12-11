@@ -19,7 +19,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **A short tour** shows the basics at the first start, and after an update that brings new things you see what is new (not after bug-fix releases). You can take the tour again in Settings → About.
 - **Agents is the start page**: who needs you (answer right in the row), who works, what finished, with a project filter. Usage shows your limits per engine with the reset time and your activity for today, 7 and 30 days.
 - Files, changes, the folder picker, the browser pane and the sign-in of the web remote are rebuilt in the same design. Notices appear in one place (top right on the computer) and no longer cover the message field.
-- **Settings are regrouped** by what you look for (General, Agents, Voice, This computer, About), open over your work with Cmd+, and can be searched. New: choose when the AI light shows (only when an agent needs you, always, never) and whether Claude agents open as chat or terminal.
+- **Settings are regrouped** by what you look for (General, Agents, Voice, This computer, About), open over your work with Cmd+, and can be searched. New: choose where the AI light shows (see Improved) and whether Claude agents open as chat or terminal.
 - **A run bar over the chat** says what Claude is doing right now ("Reading Composer.tsx", "Needs you · Question"), with a clock and Stop.
 - **Backgrounds**: Settings → Appearance → Background offers nine wallpapers (light and dark) behind the window and the phone app, or none (the default).
 
@@ -48,12 +48,16 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - When the computer does not answer, a calm note with "Try again" instead of buttons that cannot work.
 - **Phone**: menus open at the button, New agent is a centred dialog with the agents' logos, the terminal has a message field that is always there and a shorter key row, agents' names get more room, and files upload in pieces up to 1 GB with progress, Stop and resume.
 - Admin API keys can now read the usage statistics (new permission "Read statistics"), so a scheduled agent can report on visits, downloads and installs.
-- **The Claude chat looks and moves like the Fluid Goo example**: the message field glows while Claude works, poured from the send button, and a shimmering "Thinking…" line replaces the second timer. Settings → Appearance → AI light has clearer choices and shows the message field in its preview.
+- **The Claude chat looks and moves like the Fluid Goo example**: the message field glows while Claude works, poured from the send button, and a shimmering "Thinking…" line replaces the second timer. Settings → Appearance → AI light shows the message field in its preview.
 - **Switching tabs and workspaces is calm**: pane headers no longer wobble, and the tabs you used last come back at once.
 - A new tab asks what to start in a small dialog (agent, Files, Preview or empty); an empty pane says where the agent will work and which keys split the wall.
 - **Add workspace → This computer** shows your folders at once; the Finder dialog is one click away.
 - Agents, Usage and the other pages sit centred in the window. Settings icons are calm, single-colour symbols instead of coloured tiles. The search palette (Cmd+K) keeps its size while you type.
 - The phone's status island says what Claude is doing, not only "Working".
+- **The AI light stays on**: a working agent keeps glowing when you click another pane. Settings → Appearance → AI light now sets the run bar (always, only alerts, off), the message field (on or off) and the pane edge (always, only alerts, off) on their own; all on by default.
+- A working pane's edge and its spinning ring wear the Apple Intelligence colours. In a wall of more than 4 working panes the resting ones keep their light, only its slow colour drift stands still, so the wall runs smoother.
+- The run bar no longer seems to cover the first lines of the chat. Many working chat panes no longer redraw on every event.
+- The window's traffic lights sit level with the brand mark and clear of the sidebar's rounded corner.
 
 ## [0.6.0] - 2026-11-13
 

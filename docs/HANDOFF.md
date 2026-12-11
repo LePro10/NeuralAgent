@@ -6,8 +6,8 @@ plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoff
 [archive/HANDOFF-2026-10-30.md](archive/HANDOFF-2026-10-30.md) and git history of this file.
 
 ## Owner's fix round, 2026-12-11 (done, nothing pushed, released or deployed)
-Material (git-ignored): `research-local/round-2026-12-11/` (`issues.md` R1–R12, lane reports
-`A`–`D`, shots, `B/calm.mjs` measurement scene). Decisions: D100. Commits `8e9e680..HEAD`.
+Material (git-ignored): `research-local/round-2026-12-11/` (`issues.md` R1–R17, lane reports
+`A`–`F`, shots, `B/calm.mjs` measurement scene). Decisions: D100. Commits `8e9e680..HEAD`.
 - **Done**: R1/R2 AI light = library default, run bar and thinking line in chat panes, phone island
   shows the step; R3 calm tab/workspace switch (kept tabs: 4 tabs / 12 terminals); R4 New tab dialog
   and richer empty pane; R5 no text selection on right-click, menu under the tab; R6 no scrollbar
@@ -23,6 +23,17 @@ Material (git-ignored): `research-local/round-2026-12-11/` (`issues.md` R1–R12
   workspace mounted is the next step). Run bar on error has no Retry. `AddWorkspace.tsx` and
   `NeuralPage.tsx` still use coloured icon tiles. Two web tests ("only N events in 40 s") are
   timing-flaky under load.
+- **Part 2 (R13-R17, commits `1f1734a..HEAD`)**: the AI light never depends on focus; Settings →
+  Appearance → AI light has run bar / message field / pane edge on their own (all on by default,
+  old value migrates); the working pane's edge, its spinner ring and the run bar wear the
+  Intelligence colours; run bar spacing and top fade (R16); more than 4 working panes: resting
+  ones keep the light, drift stands still (`claude/lightBudget.ts`, `DRIFT_BUDGET`); chat panes no
+  longer re-render on every daemon event (`lib/shellSlots.tsx`, 9 panes 243 -> 18 renders/s);
+  R17 traffic lights x 24 / y 33, sidebar head padding 29. Decisions: D100 amendment.
+  Checked: headless WebKit scenes and fps (`E/measure.mjs`), Accessibility positions of the real
+  test window for the traffic lights (no real screenshot: no screen-recording grant).
+  Open: real-window look at the lights and the traffic lights; owner decision whether the drift may
+  stand still in big walls (else raise `DRIFT_BUDGET`, about 40 fps at 9 panes in headless WebKit).
 - **Fluid Goo gaps** (fix upstream, no release without the owner): AppShell frame does not clip
   the sliding column; Tabs/NavList/AppShell labels are selectable; `.fg-list__drop` adds scroll
   overflow; CommandPalette's SourceMorph resize should be optional; GlassGroup animates buttons
