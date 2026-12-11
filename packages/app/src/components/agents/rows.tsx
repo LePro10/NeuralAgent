@@ -4,12 +4,13 @@
 // its row; anything richer (a question with options, a plan) opens its screen.
 //
 // A row wears the AI light of its agent's pane, so the list tells at a glance who works and who
-// needs you: the spectrum while it works, orange while it waits for you, one red pulse when it
-// fails (off when the AI light is off in Settings → Appearance). A finished agent you have not
-// looked at yet is "unread" (the list's blue dot and bold title).
+// needs you, and stays calm with many rows lit (agents.css): a faint, still spectrum while it
+// works, orange while it waits for you, a steady red while it has failed (off when the AI light is
+// off in Settings → Appearance). A finished agent you have not looked at yet is "unread" (the
+// list's blue dot and bold title).
 import type { CvPrompt, Session } from "@neuralagent/protocol";
 import { haptic, useAiLight } from "@neuralagent/ui";
-import { Button, IntelligenceLight, useLightPhase, type SessionListItem, type SessionState } from "fluid-goo";
+import { Button, IntelligenceLight, type IntelligenceTone, type SessionListItem, type SessionState } from "fluid-goo";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { humanError } from "../../lib/agentReason";
@@ -69,7 +70,11 @@ export function useAgentRows(showProject: (s: Session) => boolean): (items: Inbo
  * fluid-goo gap: a SessionList item has no slot on the row itself, so this sits in the title (a
  * hidden anchor) and puts the light into the row element (the light reads its host's corners; the
  * row clips it). It glows up in place: a list that comes into view must not pour ten lights at once.
+ * Unlike a pane's light (one red pulse, then off), a failed row stays lit: the list is where you
+ * look for what went wrong.
  */
+const ROW_TONE: Partial<Record<SessionState, IntelligenceTone>> = { working: "run", waiting: "attention", error: "error" };
+
 function RowLight({ status }: { status: SessionState }) {
   const anchor = useRef<HTMLSpanElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -77,12 +82,12 @@ function RowLight({ status }: { status: SessionState }) {
   // section may be a new element): looked up after every render; an unchanged host does not re-render.
   useLayoutEffect(() => setHost(anchor.current?.closest<HTMLElement>(".fg-session-list__row") ?? null));
   const settings = useAiLight();
-  const phase = useLightPhase(status);
-  const on = settings.window !== "off" && phase.on;
+  const tone = ROW_TONE[status];
+  const on = settings.window !== "off" && !!tone;
   return (
     <>
       <span ref={anchor} hidden />
-      {host && createPortal(<IntelligenceLight active={on} variant="edge" tone={phase.tone} palette={settings.palette} entrance="glow" className="na-row__light" />, host)}
+      {host && createPortal(<IntelligenceLight active={on} variant="edge" tone={tone ?? "run"} palette={settings.palette} entrance="glow" className="na-row__light" />, host)}
     </>
   );
 }

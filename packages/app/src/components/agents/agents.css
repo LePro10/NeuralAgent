@@ -36,6 +36,30 @@
   pointer-events: none;
 }
 
+/* Calm with many rows lit (nine working agents must still read as a list, not a wall of glow):
+   working is a faint, still spectrum along the edge (the drift paused: the shimmering "Working"
+   says it moves); needs you is the clear orange; failed a steady red, held without the pulse so a
+   list that comes back into view does not flash. The root's opacity is the library's on/off. */
+.fg-ai-light.na-row__light[data-tone='run'] .fg-ai-light__pour {
+  opacity: 0.34;
+}
+
+.fg-ai-light.na-row__light[data-tone='run'] .fg-ai-light__field,
+.fg-ai-light.na-row__light[data-tone='run'] .fg-ai-light__field > i,
+.fg-ai-light.na-row__light[data-tone='run'] .fg-ai-light__field::before,
+.fg-ai-light.na-row__light[data-tone='run'] .fg-ai-light__field::after {
+  animation-play-state: paused;
+}
+
+.fg-ai-light.na-row__light[data-tone='attention'] .fg-ai-light__pour {
+  opacity: 0.78;
+}
+
+.fg-ai-light.na-row__light[data-tone='error'] .fg-ai-light__hold {
+  opacity: 0.5;
+  animation: none;
+}
+
 /* fluid-goo gap: "Ready" (an agent that waits for its next task) draws the dashed "pending"
    circle, which reads as loading next to "Working". In a list the word says it alone; the rows
    that work wear the light. */
