@@ -6,6 +6,8 @@
 // smaller, a phone held either way and a touch tablet below 1100 px get the app full-bleed in its
 // phone layout, with the toolbar condensed into Scene + Options.
 import { createRoot } from "react-dom/client";
+import "fluid-goo/styles.css";
+import { Button, ButtonLink, CheckmarkIcon, EllipsisIcon, FluidApp, Menu, SegmentedControl, Select, XmarkIcon } from "fluid-goo";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadWorld, parseLook, parseScene, parseView, SCENES, type DemoLook, type DemoScene, type DemoSummary, type DemoView, type DemoWorld } from "./api.ts";
 
@@ -98,12 +100,6 @@ function Mark() {
     </svg>
   );
 }
-
-const Icon = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d={d} />
-  </svg>
-);
 
 /** The status bar of the phone in the bezel view: a picture of one, aria-hidden. */
 function PhoneChrome() {
@@ -201,7 +197,6 @@ function Stage({ q }: { q: URLSearchParams }) {
   const [look, setLook] = useState<DemoLook>(() => ({ appearance: "dark", scheme: "night", ...parseLook(q) }));
   const [world, setWorld] = useState<DemoWorld | null>(null);
   const [live, setLive] = useState(false);
-  const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [bottomInset, setBottomInset] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -381,48 +376,53 @@ function Stage({ q }: { q: URLSearchParams }) {
     if (ok) window.setTimeout(() => setCopied(false), 1800);
   };
 
-  // The options sheet closes on Escape, on a click elsewhere and when the frame takes the pointer.
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: Event) => {
-      if (!bar.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", esc);
-    window.addEventListener("blur", () => setOpen(false), { once: true });
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
+  const appearance = look.appearance ?? "dark";
+  const scheme = look.scheme ?? "night";
+  const cap = (x: string) => x[0]!.toUpperCase() + x.slice(1);
+  const appearanceOptions = [
+    { value: "dark", label: "Dark" },
+    { value: "light", label: "Light" },
+  ] as const;
+  const schemeOptions = SCHEME_LIST.map((x) => ({ value: x, label: cap(x) }));
+  const sceneOptions = SCENES.map((x) => ({ value: x, label: SCENE_NAMES[x] }));
+  const deviceOptions = [
+    { value: "desk", label: "Desktop" },
+    { value: "phone", label: "Phone" },
+  ] as const;
 
-  const controls = (
+  // Wide: the controls sit in the bar. Narrow: one Menu carries them (the same functions).
+  const inline = (
     <>
-      <div className="stage-seg" role="group" aria-label="Appearance">
-        {(["dark", "light"] as const).map((a) => (
-          <button key={a} type="button" aria-pressed={look.appearance === a} onClick={() => push({ ...look, appearance: a })}>
-            {a === "dark" ? "Dark" : "Light"}
-          </button>
-        ))}
-      </div>
-      <select aria-label="Scheme" value={look.scheme} onChange={(e) => push({ ...look, scheme: e.target.value as DemoLook["scheme"], accent: null })}>
-        {SCHEME_LIST.map((s) => (
-          <option key={s} value={s}>
-            {s[0]!.toUpperCase() + s.slice(1)}
-          </option>
-        ))}
-      </select>
-      <button type="button" className="stage-btn" onClick={() => void share()}>
+      <SegmentedControl size="sm" aria-label="Appearance" options={appearanceOptions} value={appearance} onValueChange={(a) => push({ ...look, appearance: a })} />
+      <Select size="sm" aria-label="Colour scheme" options={schemeOptions} value={scheme} onValueChange={(v) => push({ ...look, scheme: v, accent: null })} />
+      <Button variant="ghost" size="sm" onClick={() => void share()}>
         {copied ? "Link copied" : "Copy link"}
-      </button>
-      <button type="button" className="stage-btn" onClick={() => play(scene)}>
+      </Button>
+      <Button variant="ghost" size="sm" onClick={() => play(scene)}>
         Replay
-      </button>
-      <a className="stage-btn is-primary" href="/download/">
+      </Button>
+      <ButtonLink size="sm" href="/download/">
         Get NeuralAgent
-      </a>
+      </ButtonLink>
     </>
+  );
+  const check = <CheckmarkIcon />;
+  const menu = (
+    <Menu
+      aria-label="Options"
+      trigger={<Button variant="glass" size="sm" leadingIcon={<EllipsisIcon />} aria-label="Options" />}
+      items={[
+        { heading: "Appearance" },
+        ...appearanceOptions.map((o) => ({ label: o.label, icon: appearance === o.value ? check : undefined, onSelect: () => push({ ...look, appearance: o.value }) })),
+        { heading: "Colour scheme" },
+        ...SCHEME_LIST.map((x) => ({ label: cap(x), icon: scheme === x ? check : undefined, onSelect: () => push({ ...look, scheme: x, accent: null }) })),
+        { separator: true as const },
+        { label: copied ? "Link copied" : "Copy link", onSelect: () => void share() },
+        { label: "Replay the scene", onSelect: () => play(scene) },
+        { separator: true as const },
+        { heading: NOTE },
+      ]}
+    />
   );
 
   const style = { "--stage-h": kb.h ? `${kb.h}px` : undefined, "--stage-top": kb.h ? `${kb.top}px` : undefined } as React.CSSProperties;
@@ -430,42 +430,23 @@ function Stage({ q }: { q: URLSearchParams }) {
   const posterUrl = posterOk ? `url(/demo/${shown === "phone" ? "phone" : "desk"}-${POSTER[scene]}.webp)` : undefined;
 
   return (
+    <FluidApp accent="var(--fg-system-blue)" theme={appearance} toaster={false}>
     <div className="stage" data-full={size.full} data-kb={kb.h ? "open" : "closed"} style={style}>
       <div ref={probe} className="stage-probe" aria-hidden="true" />
       <header className="stage-bar" ref={bar}>
         <a ref={brand} className="stage-brand" href="/" onClick={leave} aria-label={compact ? "Close the demo and go back to the site" : "NeuralAgent: back to the site"}>
-          {compact ? <Icon d="M6 6l12 12M18 6L6 18" /> : <Mark />}
+          {compact ? <XmarkIcon aria-hidden /> : <Mark />}
           <span>{compact ? "Close" : "NeuralAgent"}</span>
         </a>
-        {!compact && (
-          <div className="stage-seg" role="group" aria-label="Device">
-            <button type="button" aria-pressed={shown === "desk"} onClick={() => setView("desk")}>
-              Desktop
-            </button>
-            <button type="button" aria-pressed={shown === "phone"} onClick={() => setView("phone")}>
-              Phone
-            </button>
-          </div>
-        )}
-        <select aria-label="Scene" value={scene} onChange={(e) => play(e.target.value as DemoScene)} className="stage-scene">
-          {SCENES.map((s) => (
-            <option key={s} value={s}>
-              {SCENE_NAMES[s]}
-            </option>
-          ))}
-        </select>
-        <div className="grow" />
-        <div className="stage-inline">{controls}</div>
-        <a className="stage-btn is-primary stage-get" href="/download/">
-          Get it
-        </a>
-        <button type="button" className="stage-btn stage-opt" aria-expanded={open} aria-controls="stage-panel" aria-label="Options" onClick={() => setOpen((o) => !o)}>
-          <Icon d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4" />
-          <span>Options</span>
-        </button>
-        <div id="stage-panel" className="stage-panel" hidden={!open}>
-          {controls}
-          <p className="stage-panel-note">{NOTE}</p>
+        {!compact && <SegmentedControl size="sm" aria-label="Device" options={deviceOptions} value={shown} onValueChange={(v) => setView(v)} />}
+        <Select className="stage-scene" size="sm" aria-label="Scene" options={sceneOptions} value={scene} onValueChange={(v) => play(v)} />
+        <div className="stage-grow" />
+        <div className="stage-inline">{inline}</div>
+        <div className="stage-narrow">
+          <ButtonLink size="sm" href="/download/">
+            Get it
+          </ButtonLink>
+          {menu}
         </div>
       </header>
       <div className="stage-info">
@@ -475,9 +456,9 @@ function Stage({ q }: { q: URLSearchParams }) {
           <div className="stage-try" role="group" aria-label="Things to try">
             <span aria-hidden="true">Try</span>
             {TRY.map((t) => (
-              <button key={t.label} type="button" onClick={() => tryIt(t)}>
+              <Button key={t.label} variant="soft" size="sm" onClick={() => tryIt(t)}>
                 {t.label}
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -503,6 +484,7 @@ function Stage({ q }: { q: URLSearchParams }) {
         </p>
       </main>
     </div>
+    </FluidApp>
   );
 }
 

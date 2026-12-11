@@ -89,9 +89,9 @@ html[data-stage] .na-boot {
   grid-template-rows: auto auto minmax(0, 1fr);
   /* The notch and the sides of a landscape phone; the bottom is handed to the app inside the frame. */
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
-  background: var(--color-chrome);
-  color: var(--color-ink);
-  font-family: var(--font-sans);
+  background: var(--fg-window);
+  color: var(--fg-label);
+  font-family: var(--fg-font-sans);
 }
 @supports (height: 100dvh) {
   .stage {
@@ -114,167 +114,59 @@ html[data-stage] .na-boot {
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
-  min-height: 52px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-chrome);
+  min-height: 56px;
+  padding: 6px 16px;
+  background: var(--fg-window);
+  border-bottom: 1px solid var(--fg-separator);
 }
 .stage-bar > * {
   flex: 0 0 auto;
 }
-.stage-bar .grow {
+.stage-grow {
   flex: 1 1 0;
   min-width: 0;
 }
 .stage-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 44px;
-  margin-right: 8px;
-  color: var(--color-bright);
-  font-size: var(--text-callout);
-  font-weight: var(--font-weight-medium);
+  margin-right: 4px;
+  border-radius: var(--fg-radius-md);
+  color: var(--fg-label);
+  font-size: var(--fg-text-callout);
+  font-weight: var(--fg-weight-semibold);
+  letter-spacing: -0.01em;
   text-decoration: none;
 }
 .stage-brand svg {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
 }
-
-.stage-seg {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: var(--radius-field);
-  background: var(--color-fill-2);
-}
-.stage-btn,
-.stage-seg button {
-  position: relative;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-item);
-  background: transparent;
-  color: var(--color-dim);
-  font: inherit;
-  font-size: var(--text-footnote);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color 160ms var(--ease-out-soft),
-    color 160ms var(--ease-out-soft);
-}
-/* 36 px to look at, 44 px to hit. */
-.stage-btn::after,
-.stage-seg button::after {
-  content: "";
-  position: absolute;
-  inset: -4px 0;
-}
-.stage-seg button[aria-pressed="true"] {
-  background: var(--color-surface-hi);
-  color: var(--color-bright);
-  box-shadow: var(--shadow-rim);
-}
-.stage-btn:hover,
-.stage-seg button:hover {
-  color: var(--color-bright);
-}
-.stage-btn.is-primary {
-  background: var(--color-bright);
-  color: var(--color-on-bright);
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-}
-.stage-btn.is-primary:hover {
-  color: var(--color-on-bright);
-  opacity: 0.9;
-}
-.stage-bar select {
-  min-height: 36px;
-  max-width: 100%;
-  padding: 0 28px 0 12px;
-  border: 0;
-  border-radius: var(--radius-field);
-  background: var(--color-fill-2);
-  color: var(--color-ink);
-  font: inherit;
-  font-size: var(--text-footnote);
-}
-.stage-bar select.stage-scene {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.stage-bar :focus-visible {
-  outline: 2px solid var(--color-accent);
+.stage-brand:focus-visible {
+  outline: 2px solid var(--fg-accent);
   outline-offset: 2px;
 }
-
-/* Colour, link and download controls: in the bar when it is wide, in a sheet under it otherwise. */
+.stage-scene {
+  min-width: 11.5rem;
+}
 .stage-inline {
   display: none;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
-.stage-opt {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--color-fill-2);
-}
-.stage-opt svg {
-  width: 18px;
-  height: 18px;
-}
-.stage-panel {
-  position: absolute;
-  top: 100%;
-  right: 12px;
-  z-index: 10;
+.stage-narrow {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  width: min(420px, calc(100vw - 24px));
-  box-sizing: border-box;
-  margin-top: 6px;
-  padding: 12px;
-  border-radius: var(--radius-sheet);
-  background: var(--color-surface-hi);
-  box-shadow:
-    var(--shadow-float),
-    0 0 0 1px var(--color-line-2);
-}
-.stage-panel[hidden] {
-  display: none;
-}
-.stage-panel > .is-primary {
-  flex: 1 1 100%;
-  justify-content: center;
-  min-height: 44px;
-}
-.stage-panel > select {
-  flex: 1 1 0;
-}
-.stage-panel-note {
-  display: none;
-  flex: 1 1 100%;
-  margin: 0;
-  color: var(--color-dim);
-  font-size: var(--text-footnote);
-  line-height: 1.4;
 }
 @media (min-width: 1180px) {
   .stage-inline {
     display: flex;
   }
-  .stage-opt,
-  .stage-panel,
-  .stage-bar .stage-get {
+  .stage-narrow {
     display: none;
   }
 }
@@ -285,12 +177,11 @@ html[data-stage] .na-boot {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 2px 16px;
-  padding: 6px 16px;
-  background: var(--color-bg);
-  border-bottom: 1px solid var(--color-line);
-  color: var(--color-dim);
-  font-size: var(--text-footnote);
+  gap: 6px 16px;
+  padding: 8px 16px;
+  background: var(--fg-window);
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
   line-height: 1.4;
   text-align: center;
 }
@@ -301,22 +192,17 @@ html[data-stage] .na-boot {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--color-ink);
-  transition: color 200ms var(--ease-out-soft);
+  color: var(--fg-label);
 }
 .stage-host i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--color-faint);
+  background: var(--fg-label-quaternary);
 }
 .stage-host[data-tone="wait"] i,
 .stage-host[data-tone="flash"] i {
-  background: var(--color-accent);
-  animation: stage-pulse 1.6s ease-in-out infinite;
-}
-.stage-host[data-tone="flash"] {
-  color: var(--color-bright);
+  background: var(--fg-system-orange);
 }
 .stage-try {
   display: inline-flex;
@@ -326,44 +212,9 @@ html[data-stage] .na-boot {
   gap: 6px;
 }
 .stage-try > span {
-  color: var(--color-faint);
-  font-size: var(--text-caption);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.stage-try button {
-  position: relative;
-  min-height: 28px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--color-fill-2);
-  color: var(--color-ink);
-  font: inherit;
-  font-size: var(--text-footnote);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color 160ms var(--ease-out-soft),
-    color 160ms var(--ease-out-soft);
-}
-.stage-try button::after {
-  content: "";
-  position: absolute;
-  inset: -8px -2px;
-}
-.stage-try button:hover {
-  background: var(--color-fill-3);
-  color: var(--color-bright);
-}
-.stage-try :focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-@keyframes stage-pulse {
-  50% {
-    opacity: 0.35;
-  }
+  color: var(--fg-label-tertiary);
+  font-size: var(--fg-text-footnote);
+  margin-right: 2px;
 }
 
 .stage-well {
@@ -374,7 +225,7 @@ html[data-stage] .na-boot {
   min-height: 0;
   padding: 20px;
   overflow: hidden;
-  background: var(--color-bg);
+  background: var(--fg-window);
 }
 .stage-sr {
   position: absolute;
@@ -529,12 +380,6 @@ html[data-stage] .na-boot {
 
 /* A phone held sideways: every pixel of height goes to the app. */
 @media (max-height: 500px) {
-  .stage-note {
-    display: none;
-  }
-  .stage-panel-note {
-    display: block;
-  }
   .stage-info {
     display: none;
   }
@@ -551,18 +396,19 @@ html[data-stage] .na-boot {
 
 @media (max-width: 899px) {
   .stage-bar {
-    gap: 6px;
+    gap: 8px;
     padding: 4px 12px;
   }
-  .stage-bar select.stage-scene {
+  .stage-scene {
     flex: 1 1 0;
+    min-width: 0;
   }
-  .stage-bar .grow {
+  .stage-grow {
     display: none;
   }
 }
 @media (max-width: 479px) {
-  /* One scrolling line of chips instead of a wrapped block. */
+  /* One scrolling line of chips instead of a wrapped block; the brand is just the close mark. */
   .stage-try {
     flex-wrap: nowrap;
     justify-content: flex-start;
@@ -579,41 +425,19 @@ html[data-stage] .na-boot {
   .stage-try > * {
     flex: 0 0 auto;
   }
-  .stage-opt span {
+  .stage-brand span {
     display: none;
   }
-  .stage-opt {
-    padding: 0;
+  .stage-brand {
     min-width: 44px;
     justify-content: center;
-  }
-}
-
-/* Touch: 44 px targets, and 16 px text in selects so iOS does not zoom on focus. */
-@media (pointer: coarse), (max-width: 599px) {
-  .stage-btn,
-  .stage-seg button,
-  .stage-bar select {
-    min-height: 44px;
-  }
-  .stage-bar select {
-    font-size: 16px;
-  }
-  .stage-btn::after,
-  .stage-seg button::after {
-    inset: 0;
+    margin-right: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage-btn,
-  .stage-seg button,
-  .stage-host,
   .stage-screen iframe,
   .stage-poster {
     transition: none;
-  }
-  .stage-host i {
-    animation: none;
   }
 }
