@@ -109,6 +109,14 @@
   width: 20px;
 }
 
+/* On touch an open menu (a Select) says which field it belongs to by growing out of it; the
+   library's accent ring around the field on top of that read as a blue focus box. */
+@media (pointer: coarse) {
+  :is(.na-set-root, .na-set-page, .na-settings) .fg-select__button.is-open:not(:focus-visible)::before {
+    opacity: 0;
+  }
+}
+
 .na-settings__main {
   display: flex;
   flex-direction: column;

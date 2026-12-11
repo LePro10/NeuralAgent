@@ -1,7 +1,7 @@
 // Settings → Agents: which agent NeuralAgent starts on its own, how Claude agents open (chat or
 // terminal), the agent CLIs that are installed, and the ones that can be installed with one click
 // (the install runs visibly in a pane, so every step can be seen and answered).
-import type { CatalogEntry, Session } from "@neuralagent/protocol";
+import type { CatalogEntry, Profile, Session } from "@neuralagent/protocol";
 import { useLayoutMode } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, ArrowUpRightIcon, Banner, Button, SegmentedControl, SettingRow, SettingsGroup, Skeleton } from "fluid-goo";
 import { useState } from "react";
@@ -22,6 +22,10 @@ const VIEWS = [
   { value: "chat" as const, label: "Chat" },
   { value: "terminal" as const, label: "Terminal" },
 ];
+
+/** Two agents of the same name are told apart by their command ("Claude Code · fake-cli.sh"). */
+const twinName = (p: Profile, all: Profile[]) =>
+  all.filter((x) => x.name === p.name).length > 1 ? `${p.name} · ${[p.command.split(/[/\\]/).pop() ?? p.command, ...p.args].join(" ").trim()}` : p.name;
 
 export function AgentsPanel() {
   const client = useClient();
@@ -90,7 +94,7 @@ export function AgentsPanel() {
             description="Started by the autopilot, connector builds and Neural"
             keywords={["autopilot", "connector", "neural"]}
             value={agents.find((a) => a.id === settings?.default_profile) ? settings!.default_profile! : agents[0]!.id}
-            options={agents.map((a) => ({ value: a.id, label: a.name }))}
+            options={agents.map((a) => ({ value: a.id, label: twinName(a, agents) }))}
             onChange={(default_profile) => void set({ default_profile })}
           />
         )}
