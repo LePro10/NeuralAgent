@@ -74,6 +74,13 @@ function usePaneSize(ref: { current: HTMLElement | null }): Size {
 /** The statuses a header says (D96): needs you, failed, working, done and not looked at yet. Ready and ended say nothing. */
 const SAYS = new Set(["waiting", "error", "working", "starting", "done"]);
 
+/**
+ * Failures whose one red pulse a pane has shown (session id + when it failed). The light's error
+ * tone pulses whenever it turns on, so a pane mounted again for the same failure (its tab switched
+ * back to) would pulse again: it stays dark instead (the red hairline still says it).
+ */
+const pulsed = new Set<string>();
+
 export interface PaneProps {
   workspaceId: string;
   paneId: string;
@@ -113,6 +120,14 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const shown = session ? sessionStateOf(session.status, session.alive) : undefined;
   const plan = planLight(useAiLight(), useLightPhase(shown));
   const win = useWindowState();
+  const failure = session?.status === "error" ? `${session.id}:${session.status_since}` : null;
+  const [shownBefore] = useState(() => (failure && pulsed.has(failure) ? failure : null));
+  const lit = plan.window && win.visible && !(failure && failure === shownBefore);
+  useEffect(() => {
+    if (!failure || !lit) return;
+    if (pulsed.size > 500) pulsed.clear();
+    pulsed.add(failure);
+  }, [failure, lit]);
   const attention = session && (session.status === "error" ? "failed" : session.status === "waiting" && session.alive ? "needs" : undefined);
 
   const title = paneTitle(content, session);
@@ -242,7 +257,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
           {enter && <div className="na-pane__veil" aria-hidden />}
         </div>
       </section>
-      <IntelligenceLight active={plan.window && win.visible} variant="edge" tone={plan.phase.tone} palette={plan.settings.palette} />
+      <IntelligenceLight active={lit} variant="edge" tone={plan.phase.tone} palette={plan.settings.palette} />
       {dragging && <div className="na-pane__lifted" aria-hidden />}
       {dropEdge && <div className="na-pane__drop" data-edge={dropEdge} aria-hidden />}
     </div>

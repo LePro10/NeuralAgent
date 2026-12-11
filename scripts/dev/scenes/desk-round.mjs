@@ -284,6 +284,32 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
     log("a29 tabs left", await p.locator("[role=tab]").count());
   }
 
+  if (want("pulse")) {
+    // A failed pane's one red pulse must not replay when its tab comes back.
+    await openWorkspace(p, W["customer-portal-redesign-2026"], sleep);
+    const tabs = p.locator("[role=tab]");
+    if ((await tabs.count()) < 2) {
+      await p.getByRole("button", { name: "New tab" }).first().click();
+      await sleep(1200);
+    }
+    const light = () => p.evaluate(() => document.querySelector('.na-pane[data-attention="failed"] > .fg-ai-light--edge')?.className ?? "no failed pane");
+    // Load the page on the other tab, so the failed pane mounts for the first time on the switch.
+    await tabs.last().click();
+    await sleep(600);
+    await p.reload();
+    await sleep(2600);
+    await tabs.first().click();
+    await sleep(150);
+    log("pulse first visit", await light());
+    await sleep(1500);
+    await tabs.last().click();
+    await sleep(800);
+    await tabs.first().click();
+    await sleep(150);
+    log("pulse back again", await light());
+    await shot("pulse-01-back", { clip: { x: 260, y: 50, width: 1180, height: 400 } });
+  }
+
   if (want("stall")) {
     // The portal's first tab holds a terminal and a chat; a second tab holds a launcher. Switching to
     // the first mounts both (the long task of W5); `stall chat` adds a chat to the second tab.
