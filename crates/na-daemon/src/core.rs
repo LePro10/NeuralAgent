@@ -72,6 +72,8 @@ struct Live {
     last_hook: Option<Instant>,
     /// When the last update that only carried a new `last_line` went out (`line_due`).
     line_sent: Option<Instant>,
+    /// The ask that makes a Claude session "needs you", from its hooks (`status_watch::ask_step`).
+    ask: Option<crate::status_watch::Ask>,
 }
 
 struct Inner {
@@ -1051,6 +1053,7 @@ impl Core {
                 subagents: 0,
                 last_hook: None,
                 line_sent: None,
+                ask: None,
             },
         );
         self.emit(Event::SessionUpsert { session: session.clone() });
@@ -1253,6 +1256,9 @@ impl Core {
                 && let Some(next) = self.screen_says(&id, &s, &pty)
             {
                 tracing::debug!(sid = %id, from = ?s.status, to = ?next, "status corrected from the screen");
+                if let Some(l) = self.live.lock().get_mut(&id) {
+                    l.ask = None;
+                }
                 self.transition(&id, next, None, |x| x.last_line = line.clone());
                 continue;
             }
@@ -1292,6 +1298,23 @@ impl Core {
                 }
             }
         }
+    }
+
+    /// Claude Code's idle reminder came (its input waited for a prompt): a working or waiting
+    /// session is ready, unless subagents still run in the background or a dialog is on screen.
+    /// Clears the session's ask when it says yes.
+    fn idle_says_ready(&self, id: &Id, status: Option<AgentStatus>, background: bool) -> bool {
+        if background || !matches!(status, Some(AgentStatus::Working | AgentStatus::Waiting)) {
+            return false;
+        }
+        let Some(pty) = self.live.lock().get(id).map(|l| l.pty.clone()) else { return false };
+        if crate::cv_action::menu_now(&pty.screen_text()).is_some() {
+            return false;
+        }
+        if let Some(l) = self.live.lock().get_mut(id) {
+            l.ask = None;
+        }
+        true
     }
 
     /// What the screen of a hooks-driven (Claude) session says its status should be, if not the
@@ -1350,6 +1373,15 @@ impl Core {
             self.cv_status(sid, payload);
             return;
         }
+        let kind = text("notification_type").unwrap_or_default();
+        let msg = text("message").unwrap_or_default();
+        let (agent, call) = (text("agent_id"), text("tool_use_id"));
+        let ask_step = |ask: &mut Option<crate::status_watch::Ask>| {
+            crate::status_watch::ask_step(ask, event, &kind, &msg, agent.as_deref(), call.as_deref())
+        };
+        // Without a live session (none in practice) the hook alone decides.
+        let mut step = ask_step(&mut None);
+        let mut background = false;
         if event != "subagent-statusline"
             && let Some(l) = self.live.lock().get_mut(sid)
         {
@@ -1360,10 +1392,29 @@ impl Core {
                 "SessionStart" => l.subagents = 0,
                 _ => {}
             }
+            step = ask_step(&mut l.ask);
+            background = l.subagents > 0;
+        }
+        let status = || self.read(|st| st.sessions.get(sid).map(|s| s.status));
+        if event == "SubagentStop" && step == crate::status_watch::AskStep::Clear && status() == Some(AgentStatus::Waiting) {
+            // The subagent that asked is gone: the session goes on without the answer.
+            self.transition(sid, AgentStatus::Working, None, mark);
+            return;
         }
         if event == "subagent-statusline" || event == "SubagentStart" || event == "SubagentStop" {
             // Subagents: the Claude view's task list only, not the session's status.
             return;
+        }
+        if step == crate::status_watch::AskStep::Holds && matches!(event, "PreToolUse" | "PostToolUse" | "PostToolUseFailure") {
+            if status() == Some(AgentStatus::Waiting) {
+                // Another thread works (or a parallel call ends) while the dialog is still open.
+                self.update_session(sid, mark);
+                return;
+            }
+            // The session left "needs you" some other way (the screen): that ask is over.
+            if let Some(l) = self.live.lock().get_mut(sid) {
+                l.ask = None;
+            }
         }
         match event {
             "SessionStart" => {
@@ -1387,11 +1438,14 @@ impl Core {
                 self.transition(sid, AgentStatus::Waiting, Some(ask), mark);
             }
             "Notification" => {
-                // Permission prompts need the user; "idle" reminders do not change anything.
-                let kind = text("notification_type").unwrap_or_default();
-                let msg = text("message").unwrap_or_default();
-                if kind == "permission_prompt" || (kind.is_empty() && msg.to_lowercase().contains("permission")) {
-                    self.transition(sid, AgentStatus::Waiting, Some(msg), mark);
+                // Permission prompts and elicitations need the user (`ask_step` said so); an
+                // idle reminder never does.
+                if step == crate::status_watch::AskStep::Opens {
+                    self.transition(sid, AgentStatus::Waiting, Some(msg.clone()), mark);
+                } else if kind == "idle_prompt" && self.idle_says_ready(sid, status(), background) {
+                    // The CLI's input has waited for a prompt for a while (Claude Code: 60 s):
+                    // a dialog that was answered or a turn ended with Esc left nothing open.
+                    self.transition(sid, AgentStatus::Idle, None, mark);
                 } else {
                     self.update_session(sid, mark);
                 }

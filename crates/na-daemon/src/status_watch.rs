@@ -160,6 +160,95 @@ pub fn correct(status: AgentStatus, in_status: Duration, look: Look, background:
     }
 }
 
+/// An open ask ("needs you"): which thread asked (`None`: the main conversation, else a
+/// subagent's id) and about which tool call, as far as the hook said.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Ask {
+    pub agent: Option<String>,
+    pub tool_use_id: Option<String>,
+}
+
+/// What one hook means for the session's open ask.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AskStep {
+    /// A real ask opened (permission, question, plan approval, elicitation): needs you.
+    Opens,
+    /// An ask is still open and this hook does not answer it (another thread's activity, a
+    /// parallel tool call finishing): the status stays as it is.
+    Holds,
+    /// No ask is open (any more): the hook's usual status applies.
+    Clear,
+}
+
+/// Keeps `ask` up to date with one hook and says what that means.
+/// - `kind`: a `Notification`'s `notification_type`, `message` its text.
+/// - `agent`, `tool_use_id`: the hook's `agent_id` (set for a subagent's hooks) and tool call.
+///
+/// Only a real ask opens one: a permission request (also AskUserQuestion and plan approval,
+/// which come as permission requests), a permission notification, an MCP elicitation dialog. An
+/// idle reminder ("Claude is waiting for your input") is not one. An ask is answered when its
+/// thread moves on (its next tool call, the asked tool's result), when a turn starts or ends,
+/// or when the subagent that asked stops.
+pub fn ask_step(ask: &mut Option<Ask>, event: &str, kind: &str, message: &str, agent: Option<&str>, tool_use_id: Option<&str>) -> AskStep {
+    let same_thread = |a: &Ask| a.agent.as_deref() == agent;
+    let same_call = |a: &Ask| a.tool_use_id.is_some() && a.tool_use_id.as_deref() == tool_use_id;
+    match event {
+        "PermissionRequest" => {
+            *ask = Some(Ask { agent: agent.map(str::to_string), tool_use_id: tool_use_id.map(str::to_string) });
+            AskStep::Opens
+        }
+        "Notification" if is_ask_notification(kind, message) => {
+            // Usually right after the PermissionRequest of the same dialog: keep what that said.
+            ask.get_or_insert_with(|| Ask { agent: agent.map(str::to_string), tool_use_id: None });
+            AskStep::Opens
+        }
+        // The asking thread calls its next tool: the dialog was answered.
+        "PreToolUse" => match ask {
+            Some(a) if !same_thread(a) && !same_call(a) => AskStep::Holds,
+            _ => {
+                *ask = None;
+                AskStep::Clear
+            }
+        },
+        // A result: the asked call's own one answers it; another call of the same thread only
+        // when the ask did not say which call it was about (parallel calls finish while asking).
+        "PostToolUse" | "PostToolUseFailure" => match ask {
+            Some(a) if !same_call(a) && (!same_thread(a) || a.tool_use_id.is_some()) => AskStep::Holds,
+            _ => {
+                *ask = None;
+                AskStep::Clear
+            }
+        },
+        "SubagentStop" => {
+            if ask.as_ref().is_some_and(|a| a.agent.is_some() && same_thread(a)) {
+                *ask = None;
+            }
+            if ask.is_some() { AskStep::Holds } else { AskStep::Clear }
+        }
+        "UserPromptSubmit" | "Stop" | "StopFailure" | "SessionStart" => {
+            *ask = None;
+            AskStep::Clear
+        }
+        _ => {
+            if ask.is_some() {
+                AskStep::Holds
+            } else {
+                AskStep::Clear
+            }
+        }
+    }
+}
+
+/// A `Notification` that needs the user: a permission dialog or an MCP elicitation (older CLIs
+/// send no type; their permission message says so). Idle reminders and the like do not.
+pub fn is_ask_notification(kind: &str, message: &str) -> bool {
+    match kind {
+        "permission_prompt" | "elicitation_dialog" => true,
+        "" => message.to_lowercase().contains("permission"),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -354,5 +443,170 @@ mod tests {
         run(&mut w, t0, 3, 3, AgentStatus::Working, moving);
         let look = run(&mut w, t0, 6, 20, AgentStatus::Waiting, nothing);
         assert!(!look.menu_was_seen);
+    }
+
+    /// The owner's screen of 2026-12-11 (Claude Code 2.1.345, terminal mode, background agents):
+    /// a safety-check dialog was answered in the terminal and a Bash command runs for a minute.
+    /// No hook comes until it ends. `i`: seconds since it began.
+    fn owner_screen(i: u64) -> String {
+        let rule = "─".repeat(104);
+        format!(
+            "⏺ Agent \"C: sub-pages on new frame\" finished · 19m 1s\n\n  Read 2 files, ran 1 shell command\n\n⏺ Die Unterseiten sind solide.\n\n✻ Waiting for 1 background agent to finish\n\n⏺ Agent \"A1: shared site frame\" finished · 32m 44s\n\n⏺ Die Startseite ist gebaut.\n\n  Ran 1 shell command\n\n⏺ Nur noch 2,9 GB frei – Jetzt die Startseite:\n\n  Restarting dev server and shoot new landing · {a}s\n  ⎿  $ kill $(lsof -tiTCP:5392 -sTCP:LISTEN) 2>/dev/null; sleep 1; cd\n     /Users/x/apps/web && (npx vite --port 5392 --strictPort --force >\n     (ctrl+b to run in background)\n\n✻ Bunning… ({b}s · ↓ 889 tokens)\n  ⎿  Tip: Use --agent <agent_name> to start a session as one of your agents\n{rule}\n❯ \n{rule}\n  Opus 5.5 (high) · ctx 158k (35%) · NH session $45.52 | weekly 28%\n  ⏵⏵ bypass permissions on · 1 shell · esc to interrupt · ← 1 agent · ↓ to manage\n",
+            a = i,
+            b = i + 5
+        )
+    }
+
+    /// The same moment before the answer: the dialog in place of the input box.
+    fn owner_dialog(_: u64) -> String {
+        let rule = "─".repeat(104);
+        format!(
+            "⏺ Nur noch 2,9 GB frei – Jetzt die Startseite:\n\n{rule}\n Bash command\n\n   kill $(lsof -tiTCP:5392 -sTCP:LISTEN) 2>/dev/null; sleep 1; rm -f $S/*.png\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No, and tell Claude what to do differently (esc)\n\n  ⏵⏵ bypass permissions on · 1 shell · esc to interrupt · ← 1 agent · ↓ to manage\n"
+        )
+    }
+
+    fn shown_of(screen: &str) -> Shown {
+        Shown {
+            spinner: crate::cv_screen::spinner(screen),
+            busy: crate::cv_screen::busy_hint(screen),
+            print: crate::cv_screen::conversation_print(screen),
+            menu: crate::cv_action::menu_now(screen).is_some(),
+        }
+    }
+
+    #[test]
+    fn a_dialog_answered_in_the_terminal_is_working_while_the_tool_runs() {
+        let t0 = Instant::now();
+        let mut w = Watch::new(t0);
+        // The dialog: needs you, whatever the footer says.
+        let look = looks(&mut w, t0, 0, 8, AgentStatus::Waiting, |i| shown_of(&owner_dialog(i)));
+        assert!(look.menu);
+        assert_eq!(correct(AgentStatus::Waiting, S(8), look, false), None);
+        // Answered: the command runs, the spinner and its clock move. No hook says so.
+        let look = looks(&mut w, t0, 8, 3, AgentStatus::Waiting, |i| shown_of(&owner_screen(i)));
+        assert_eq!(correct(AgentStatus::Waiting, S(11), look, false), Some(AgentStatus::Working));
+        // The same without ever reading the dialog (a dialog this code does not know).
+        let mut w = Watch::new(t0);
+        let look = looks(&mut w, t0, 0, 4, AgentStatus::Waiting, |i| shown_of(&owner_screen(i)));
+        assert_eq!(correct(AgentStatus::Waiting, S(4), look, true), Some(AgentStatus::Working));
+    }
+
+    /// Plays hooks against `ask_step` the way `Core::on_hook` maps them to a status.
+    /// Events: (event, notification_type, agent_id, tool_use_id).
+    fn play(steps: &[(&str, &str, Option<&str>, Option<&str>)]) -> (AgentStatus, Option<Ask>) {
+        let mut ask = None;
+        let mut status = AgentStatus::Idle;
+        for (event, kind, agent, id) in steps {
+            let step = ask_step(&mut ask, event, kind, "", *agent, *id);
+            status = match (*event, step) {
+                (_, AskStep::Opens) => AgentStatus::Waiting,
+                ("SubagentStop", AskStep::Clear) if status == AgentStatus::Waiting => AgentStatus::Working,
+                ("PreToolUse" | "PostToolUse" | "PostToolUseFailure", AskStep::Holds) if status == AgentStatus::Waiting => status,
+                ("PreToolUse" | "PostToolUse" | "PostToolUseFailure" | "UserPromptSubmit", _) => AgentStatus::Working,
+                ("Stop", _) => AgentStatus::Done,
+                _ => status,
+            };
+        }
+        (status, ask)
+    }
+
+    const MAIN: Option<&str> = None;
+
+    #[test]
+    fn an_idle_reminder_is_never_an_ask() {
+        // Background agent wait → idle reminder → the agent finishes → Claude goes on by itself.
+        let (status, ask) = play(&[
+            ("UserPromptSubmit", "", MAIN, None),
+            ("SubagentStart", "", Some("a1"), None),
+            ("Stop", "", MAIN, None),
+            ("Notification", "idle_prompt", MAIN, None),
+        ]);
+        assert_eq!((status, ask), (AgentStatus::Done, None));
+        let (status, ask) = play(&[
+            ("UserPromptSubmit", "", MAIN, None),
+            ("SubagentStart", "", Some("a1"), None),
+            ("Notification", "idle_prompt", MAIN, None),
+            ("SubagentStop", "", Some("a1"), None),
+            ("UserPromptSubmit", "", MAIN, None),
+            ("PreToolUse", "", MAIN, Some("t1")),
+        ]);
+        assert_eq!((status, ask), (AgentStatus::Working, None));
+        assert!(!is_ask_notification("idle_prompt", "Claude is waiting for your input"));
+        assert!(!is_ask_notification("auth_success", "permission granted"));
+        assert!(is_ask_notification("elicitation_dialog", ""));
+        assert!(is_ask_notification("", "Claude needs your permission to use Bash"));
+    }
+
+    #[test]
+    fn the_owners_case_by_hooks_alone() {
+        // Permission for t1 answered in the terminal; it runs, then its result comes.
+        let asked =
+            [("UserPromptSubmit", "", MAIN, None), ("PreToolUse", "", MAIN, Some("t1")), ("PermissionRequest", "", MAIN, Some("t1"))];
+        let (status, ask) = play(&asked);
+        assert_eq!(status, AgentStatus::Waiting);
+        assert_eq!(ask, Some(Ask { agent: None, tool_use_id: Some("t1".into()) }));
+        let mut done = asked.to_vec();
+        done.push(("Notification", "permission_prompt", MAIN, None));
+        done.push(("PostToolUse", "", MAIN, Some("t1")));
+        assert_eq!(play(&done), (AgentStatus::Working, None));
+        // Denied, Claude goes on with another tool.
+        let mut denied = asked.to_vec();
+        denied.push(("PreToolUse", "", MAIN, Some("t2")));
+        assert_eq!(play(&denied), (AgentStatus::Working, None));
+        // Denied, the turn ends.
+        let mut ended = asked.to_vec();
+        ended.push(("Stop", "", MAIN, None));
+        assert_eq!(play(&ended), (AgentStatus::Done, None));
+    }
+
+    #[test]
+    fn another_threads_work_does_not_hide_an_open_ask() {
+        // The main conversation asks; a background subagent keeps calling tools.
+        let (status, ask) = play(&[
+            ("SubagentStart", "", Some("a1"), None),
+            ("PreToolUse", "", MAIN, Some("t1")),
+            ("PermissionRequest", "", MAIN, Some("t1")),
+            ("PreToolUse", "", Some("a1"), Some("s1")),
+            ("PostToolUse", "", Some("a1"), Some("s1")),
+        ]);
+        assert_eq!(status, AgentStatus::Waiting);
+        assert!(ask.is_some());
+        // A parallel call of the main conversation finishing does not answer it either.
+        let (status, _) = play(&[
+            ("PreToolUse", "", MAIN, Some("t1")),
+            ("PermissionRequest", "", MAIN, Some("t1")),
+            ("PostToolUse", "", MAIN, Some("t0")),
+        ]);
+        assert_eq!(status, AgentStatus::Waiting);
+        // A subagent asks; the main conversation's work does not answer it, its own does.
+        let sub = [
+            ("SubagentStart", "", Some("a1"), None),
+            ("PreToolUse", "", Some("a1"), Some("s1")),
+            ("PermissionRequest", "", Some("a1"), Some("s1")),
+        ];
+        let mut main_works = sub.to_vec();
+        main_works.push(("PreToolUse", "", MAIN, Some("t5")));
+        assert_eq!(play(&main_works).0, AgentStatus::Waiting);
+        let mut answered = sub.to_vec();
+        answered.push(("PostToolUse", "", Some("a1"), Some("s1")));
+        assert_eq!(play(&answered), (AgentStatus::Working, None));
+        // The subagent that asked stops: nothing is open any more.
+        let mut stopped = sub.to_vec();
+        stopped.push(("SubagentStop", "", Some("a1"), None));
+        assert_eq!(play(&stopped), (AgentStatus::Working, None));
+    }
+
+    #[test]
+    fn an_ask_without_a_call_id_ends_with_any_result_of_its_thread() {
+        // Older CLIs: only the notification, no PermissionRequest, no call id.
+        let (status, ask) = play(&[("PreToolUse", "", MAIN, Some("t1")), ("Notification", "", MAIN, None)]);
+        assert_eq!(status, AgentStatus::Working, "a notification without a type or the word permission is not an ask");
+        assert!(ask.is_none());
+        let mut ask = None;
+        assert_eq!(ask_step(&mut ask, "Notification", "", "Claude needs your permission to use Bash", None, None), AskStep::Opens);
+        assert_eq!(ask_step(&mut ask, "PostToolUse", "", "", None, Some("t1")), AskStep::Clear);
+        assert!(ask.is_none());
+        // An elicitation (MCP server asks for input) is an ask too.
+        assert_eq!(play(&[("Notification", "elicitation_dialog", MAIN, None)]).0, AgentStatus::Waiting);
     }
 }
