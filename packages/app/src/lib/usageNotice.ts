@@ -2,7 +2,8 @@
 // Usage stats are on unless turned off, so the user is told once, shortly after the first start
 // with a daemon that knows the setting, with a way straight to Settings → Privacy and support.
 //
-// It is a toast, and it must never cover a control. On the desktop it takes the toast stack to the
+// It is a toast, and it must never cover a control or content. In the phone layout (a narrow
+// window) it waits for the wide one. On the desktop it takes the toast stack to the
 // sidebar's empty lower part, above the footer (styles/toasts.css); without a sidebar it uses the
 // stack's usual place. Either way it only comes up while nothing clickable lies where it lands,
 // and steps aside when a control moves under it (a page change, a long workspace list), coming
@@ -90,9 +91,16 @@ export function controlUnderToaster(): boolean {
 /** The welcome tour or a dialog is up: the notice waits for it (it would sit on the tour or scrim). */
 const busy = () => [...document.querySelectorAll('.fg-tour__panel, [aria-modal="true"]')].some((e) => e.getClientRects().length > 0);
 
+/**
+ * The window is narrow enough for the phone layout: every spot of it is content (a title, the
+ * first lines of a chat or a terminal), so the notice waits for the wide window and its sidebar.
+ * (Phones themselves never show it: the web remote and Android reach it in Settings.)
+ */
+const phoneLayout = () => !!document.querySelector('[data-mode="phone"]');
+
 /** Finds a free place for the notice (the sidebar first, then the usual one); false if none. */
 function findPlace(): boolean {
-  if (busy()) return false;
+  if (busy() || phoneLayout()) return false;
   if (placeInSidebar() && !controlUnderToaster()) return true;
   unplace();
   return !controlUnderToaster();
@@ -143,7 +151,7 @@ export function useUsageNotice() {
         }
         // Keep the box on the sidebar as the window changes size.
         if (inSidebar) placeInSidebar();
-        if ((inSidebar && !document.documentElement.hasAttribute("data-na-notice")) || busy() || controlUnderToaster()) {
+        if ((inSidebar && !document.documentElement.hasAttribute("data-na-notice")) || busy() || phoneLayout() || controlUnderToaster()) {
           // Something clickable (or a dialog) came: step aside, and come back later unless read.
           leave();
           if (up >= READ_MS) markSeen();
