@@ -72,7 +72,8 @@ export function Value({ children, mono }: { children: ReactNode; mono?: boolean 
  * A path or a command line in a row's description: the home folder as "~", and lines that break
  * after a "/" or a space, never inside a folder's name (only a name longer than the row breaks).
  */
-export function Path({ children }: { children: string }) {
+export function Path({ children }: { children?: string | null }) {
+  if (!children) return null;
   const short = children.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
   const parts = short.split(/(?<=[/ ])/);
   return (
