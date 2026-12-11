@@ -196,7 +196,8 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
   const endedEarly = !session.alive && empty;
   const greeting = endedEarly ? (
     <div className="cc-empty">
-      <TranscriptNotice kind={failedOf(session) ? "error" : "info"} detail={endedWhy(session)} action={{ label: "Open the terminal", onClick: openTerminal }}>
+      {/* No "Open the terminal": an ended session's terminal can be empty; its last line is here. */}
+      <TranscriptNotice kind={failedOf(session) ? "error" : "info"} detail={endedWhy(session)}>
         {failedOf(session) ? "The agent stopped with an error before the conversation began" : "This session ended before the conversation began"}
       </TranscriptNotice>
     </div>
