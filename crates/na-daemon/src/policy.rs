@@ -35,7 +35,7 @@ pub fn check(core: &Core, client: &ClientInfo, req: &Request) -> Result<(), ApiE
             Some(_) => needs("controlling an agent outside an approved workspace"),
             None => Err(err(ErrorCode::NotFound, "no such session")),
         },
-        Request::Upload { sid, .. } | Request::CvFiles { sid, .. } | Request::CvFile { sid, .. } | Request::CvTaskOutput { sid, .. } => {
+        Request::Upload { sid, .. } | Request::UploadCancel { sid, .. } | Request::CvFiles { sid, .. } | Request::CvFile { sid, .. } | Request::CvTaskOutput { sid, .. } => {
             match ws_of_session(sid) {
                 Some((ws, _)) if approved(&ws) => Ok(()),
                 Some(_) => needs("adding files for an agent outside an approved workspace"),

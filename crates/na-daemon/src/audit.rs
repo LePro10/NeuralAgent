@@ -45,6 +45,7 @@ impl Audit {
         // Files (D67): logged once when opened (the first piece), an upload when it ends or fails.
         if (action == "file_read" && p["offset"].as_u64().unwrap_or(0) > 0)
             || (action == "file_upload" && result.is_ok() && p["last"] != true)
+            || (action == "upload" && result.is_ok() && p["id"].is_string() && p["last"] != true)
         {
             return;
         }

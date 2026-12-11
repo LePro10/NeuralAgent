@@ -26,7 +26,7 @@ pub const PROTOCOL_VERSION: u32 = 1;
 /// closes the session on a message it cannot parse. Add a name with every new client message or
 /// request a new web remote might send to an older computer.
 pub const DAEMON_FEATURES: &[&str] =
-    &["call_warm", "files", "neural", "host_system", "cv_stop_task", "neural_cleanup", "autopilot", "reports_mine", "connector_recover"];
+    &["call_warm", "files", "neural", "host_system", "cv_stop_task", "neural_cleanup", "autopilot", "reports_mine", "connector_recover", "upload_pieces"];
 
 /// Shelved features (D98): Neural's watcher and the autopilot do not run and are not advertised;
 /// their code and their saved data stay. The app has the same switch (`packages/app/src/lib/archive.ts`).
@@ -1322,12 +1322,32 @@ pub enum Request {
         sid: Id,
         query: String,
     },
-    /// Stores a file (an image) on the host for this session → `UploadResult`.
+    /// Stores a file (an image) on the host for this session → `UploadResult`. With `id` (feature
+    /// `upload_pieces`) it is one piece (base64, at most 1 MiB) of a bigger file, up to 1 GiB:
+    /// pieces of one upload share `id` and arrive in order; until the last one `path` is empty.
     Upload {
         sid: Id,
         name: String,
         /// Base64.
         data: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "number")]
+        offset: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        last: Option<bool>,
+        /// The whole file's size, so a full disk is refused before the first piece lands.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "number")]
+        size: Option<u64>,
+    },
+    /// A chat's upload in pieces was stopped or failed: its unfinished part goes (feature `upload_pieces`).
+    UploadCancel {
+        sid: Id,
+        id: String,
     },
     /// Speech to text on the host: base64 of 16-bit little-endian mono PCM at 16 kHz → `TranscribeResult`.
     Transcribe {
@@ -1419,6 +1439,11 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "number")]
         size: Option<u64>,
+    },
+    /// A `FileUpload` into `dir` was stopped or failed: its unfinished part goes (feature `upload_pieces`).
+    FileUploadCancel {
+        dir: String,
+        id: String,
     },
     /// Files and folders under `path` whose name contains `query` (at most 200) → `Vec<FileEntry>`.
     FileSearch {

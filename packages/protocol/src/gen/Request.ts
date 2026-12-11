@@ -50,7 +50,11 @@ max?: number, } } | { "m": "cv_file", "p": { sid: string, path: string, } } | { 
 /**
  * Base64.
  */
-data: string, } } | { "m": "transcribe", "p": { audio: string, lang?: string, } } | { "m": "term_resize", "p": { sid: string, cols: number, rows: number, } } | { "m": "profile_save", "p": { profile: Profile, } } | { "m": "profile_delete", "p": { id: string, } } | { "m": "catalog_refresh" } | { "m": "settings_set", "p": { settings: Settings, } } | { "m": "fs_list", "p": { path: string, 
+data: string, id?: string, offset?: number, last?: boolean, 
+/**
+ * The whole file's size, so a full disk is refused before the first piece lands.
+ */
+size?: number, } } | { "m": "upload_cancel", "p": { sid: string, id: string, } } | { "m": "transcribe", "p": { audio: string, lang?: string, } } | { "m": "term_resize", "p": { sid: string, cols: number, rows: number, } } | { "m": "profile_save", "p": { profile: Profile, } } | { "m": "profile_delete", "p": { id: string, } } | { "m": "catalog_refresh" } | { "m": "settings_set", "p": { settings: Settings, } } | { "m": "fs_list", "p": { path: string, 
 /**
  * Browse that computer instead (needs a working key login; D87).
  */
@@ -62,7 +66,7 @@ hidden: boolean, } } | { "m": "file_read", "p": { path: string, offset: number, 
 /**
  * The whole file's size, so a full disk is refused before the first piece lands.
  */
-size?: number, } } | { "m": "file_search", "p": { path: string, query: string, hidden: boolean, } } | { "m": "git_changes", "p": { workspace_id: string, session_id?: string, } } | { "m": "git_diff", "p": { workspace_id: string, session_id?: string, 
+size?: number, } } | { "m": "file_upload_cancel", "p": { dir: string, id: string, } } | { "m": "file_search", "p": { path: string, query: string, hidden: boolean, } } | { "m": "git_changes", "p": { workspace_id: string, session_id?: string, } } | { "m": "git_diff", "p": { workspace_id: string, session_id?: string, 
 /**
  * One file, or everything.
  */

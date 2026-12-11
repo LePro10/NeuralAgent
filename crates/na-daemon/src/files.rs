@@ -105,6 +105,7 @@ pub fn handle(home: &Path, roots: &[Root], gate: &Gate, req: na_protocol::Reques
     | R::FileRead { path, .. }
     | R::FileSave { path, .. }
     | R::FileUpload { dir: path, .. }
+    | R::FileUploadCancel { dir: path, .. }
     | R::FileSearch { path, .. } = &req
     {
         gate.check(&crate::fsbrowse::expand_lexical(home, path))?;
@@ -120,6 +121,7 @@ pub fn handle(home: &Path, roots: &[Root], gate: &Gate, req: na_protocol::Reques
         R::FileUpload { dir, name, id, offset, data, last, size } => {
             upload(home, roots, &dir, &name, &id, offset, &data, last, size).map(|x| json!(x))
         }
+        R::FileUploadCancel { dir, id } => upload_cancel(home, roots, &dir, &id).map(|_| serde_json::Value::Null),
         R::FileSearch { path, query, hidden } => search(home, roots, &path, &query, hidden).map(|x| json!(x)),
         _ => Err(err(ErrorCode::BadRequest, "not a file request")),
     }
@@ -582,13 +584,39 @@ pub struct Piece {
     pub done: bool,
 }
 
+/// An upload's id: letters, digits, `-` and `_` (it names the part file).
+fn upload_id_ok(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// An upload that was stopped or failed: its part file in `dir` goes (gone already is fine).
+pub fn drop_part(dir: &Path, id: &str) -> Result<(), ApiError> {
+    if !upload_id_ok(id) {
+        return Err(err(ErrorCode::BadRequest, "bad upload id"));
+    }
+    match std::fs::remove_file(dir.join(format!(".na-upload-{id}.part"))) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(err(ErrorCode::Internal, format!("Could not remove the unfinished upload: {e}"))),
+    }
+}
+
+/// `FileUploadCancel`: the part of a stopped upload into `dir` goes.
+pub fn upload_cancel(home: &Path, roots: &[Root], dir: &str, id: &str) -> Result<(), ApiError> {
+    let (dir, root) = resolve(home, roots, dir)?;
+    if !root.writable {
+        return Err(err(ErrorCode::Forbidden, "Files cannot be added here from this device"));
+    }
+    drop_part(&dir, id)
+}
+
 /// Writes one piece (base64 `data`, at most `MAX_CHUNK` bytes) of the upload `id` into a part file
 /// in `dir`: the Files explorer's uploads (`upload`) and any other upload that comes in pieces (a
 /// chat's attachment). Pieces arrive in order; the same piece sent again (its answer was lost with
 /// the connection) is taken as already there. `max` caps the whole file.
 #[allow(clippy::too_many_arguments)]
 pub fn put_piece(dir: &Path, id: &str, offset: u64, data: &str, last: bool, size: Option<u64>, max: u64) -> Result<Piece, ApiError> {
-    if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+    if !upload_id_ok(id) {
         return Err(err(ErrorCode::BadRequest, "bad upload id"));
     }
     if data.len() as u64 > (MAX_CHUNK as u64) * 4 / 3 + 16 {
@@ -651,7 +679,7 @@ pub fn upload(
     size: Option<u64>,
 ) -> Result<FileUploadResult, ApiError> {
     let name = clean_name(name).ok_or_else(|| err(ErrorCode::BadRequest, "This file name cannot be used"))?;
-    if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+    if !upload_id_ok(id) {
         return Err(err(ErrorCode::BadRequest, "bad upload id"));
     }
     let (dir, root) = resolve(home, roots, dir)?;

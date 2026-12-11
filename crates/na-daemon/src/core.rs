@@ -466,6 +466,7 @@ impl Core {
             | Request::CvTaskOutput { .. }
             | Request::CvFile { .. }
             | Request::Upload { .. }
+            | Request::UploadCancel { .. }
             | Request::Transcribe { .. }) => self.cv_handle(r).await.unwrap_or(Ok(Value::Null)),
             Request::CvAttach { .. } | Request::CvDetach { .. } | Request::TermAttach { .. } | Request::TermDetach { .. } => {
                 Err(err(ErrorCode::BadRequest, "connection-scoped"))
@@ -528,6 +529,7 @@ impl Core {
             | Request::FileRead { .. }
             | Request::FileSave { .. }
             | Request::FileUpload { .. }
+            | Request::FileUploadCancel { .. }
             | Request::FileSearch { .. }) => {
                 let gate = self.folder_gate(Some(client));
                 let (home, roots) = (self.env.home.clone(), self.read(|s| crate::files::roots(s, client, &self.env.home, &gate)));

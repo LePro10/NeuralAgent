@@ -68,11 +68,18 @@ export async function uploadInto(
 ): Promise<FileEntry> {
   const id = uploadId();
   const name = file.name || "upload";
-  const last = await sendInPieces(
-    file,
-    ({ offset, data, last }) => client.req<FileUploadResult>({ m: "file_upload", p: { dir, name, id, offset, data, last, size: file.size } }),
-    { onProgress, signal },
-  );
+  let last: FileUploadResult;
+  try {
+    last = await sendInPieces(
+      file,
+      ({ offset, data, last }) => client.req<FileUploadResult>({ m: "file_upload", p: { dir, name, id, offset, data, last, size: file.size } }),
+      { onProgress, signal },
+    );
+  } catch (e) {
+    // Stopped or failed: the hidden part of what arrived goes too (older computers keep it a day).
+    if (client.has("upload_pieces")) void client.req({ m: "file_upload_cancel", p: { dir, id } }).catch(() => {});
+    throw e;
+  }
   if (!last?.entry) throw new Error("The upload did not finish");
   return last.entry;
 }

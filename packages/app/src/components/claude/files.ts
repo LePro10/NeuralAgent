@@ -1,5 +1,5 @@
 /** Getting images from paste, drop, camera and clipboard buttons to the host's upload folder. */
-import type { DaemonClient, Request, UploadResult } from "@neuralagent/protocol";
+import type { DaemonClient, UploadResult } from "@neuralagent/protocol";
 import { uploadId } from "../files/model";
 import { sendInPieces } from "../files/upload";
 
@@ -18,8 +18,8 @@ export const MAX_SEND = 8 * 1024 * 1024;
 export const MAX_PIECES = 1024 * 1024 * 1024;
 /**
  * The computer takes a chat's upload in pieces: `upload` with `id`, `offset`, `last` and `size`,
- * like `file_upload` (na_protocol::DAEMON_FEATURES). Until it says so, one message of at most
- * MAX_SEND.
+ * like `file_upload`, and `upload_cancel` / `file_upload_cancel` remove a stopped one's part
+ * (na_protocol::DAEMON_FEATURES). Until it says so, one message of at most MAX_SEND.
  */
 export const UPLOAD_PIECES = "upload_pieces";
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif", "image/bmp": "bmp", "application/pdf": "pdf", "text/plain": "txt" };
@@ -149,10 +149,14 @@ export async function uploadFile(client: DaemonClient, sid: string, file: File, 
   const { blob, name } = await shrink(file, phone, pieces ? MAX_PIECES : MAX_SEND);
   if (pieces) {
     const id = uploadId();
-    // `id`, `offset`, `last` and `size` are the piece fields (UPLOAD_PIECES); the generated
-    // request type gains them with the protocol change.
-    const r = await sendInPieces(blob, ({ offset, data, last }) => client.req<UploadResult>({ m: "upload", p: { sid, name, data, id, offset, last, size: blob.size } } as unknown as Request), { onProgress, signal });
-    return r.path;
+    try {
+      const r = await sendInPieces(blob, ({ offset, data, last }) => client.req<UploadResult>({ m: "upload", p: { sid, name, data, id, offset, last, size: blob.size } }), { onProgress, signal });
+      return r.path;
+    } catch (e) {
+      // Stopped or failed: what arrived goes too (up to 1 GB would wait a week otherwise).
+      void client.req({ m: "upload_cancel", p: { sid, id } }).catch(() => {});
+      throw e;
+    }
   }
   const data = await blobToB64(blob);
   const r = await client.req<UploadResult>({ m: "upload", p: { sid, name, data } });

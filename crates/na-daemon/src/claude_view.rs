@@ -1744,11 +1744,22 @@ impl Core {
         match_files(&files, query, 40)
     }
 
-    pub fn cv_upload(&self, sid: &Id, name: &str, data: &str) -> Result<UploadResult, na_protocol::ApiError> {
+    pub fn cv_upload(&self, sid: &Id, name: &str, data: &str, piece: Option<UploadPiece>) -> Result<UploadResult, na_protocol::ApiError> {
         if self.read(|s| !s.sessions.contains_key(sid)) {
             return Err(err(ErrorCode::NotFound, "no such session"));
         }
-        store_upload(&self.paths.root, sid, name, data)
+        match piece {
+            Some(p) => store_piece(&self.paths.root, sid, name, data, &p),
+            None => store_upload(&self.paths.root, sid, name, data),
+        }
+    }
+
+    /// A chat's upload in pieces was stopped or failed: its part goes.
+    pub fn cv_upload_cancel(&self, sid: &Id, id: &str) -> Result<(), na_protocol::ApiError> {
+        if self.read(|s| !s.sessions.contains_key(sid)) {
+            return Err(err(ErrorCode::NotFound, "no such session"));
+        }
+        crate::files::drop_part(&self.paths.root.join("uploads").join(safe_name(sid)), id)
     }
 
     /// Speech to text with the local Parakeet model; blocks (run it on a blocking thread).
@@ -1820,10 +1831,18 @@ impl Core {
                     .await
                     .map_err(|e| err(ErrorCode::Internal, e.to_string()))
             }
-            Request::Upload { sid, name, data } => {
+            Request::Upload { sid, name, data, id, offset, last, size } => {
                 let core = self.clone();
-                match tokio::task::spawn_blocking(move || core.cv_upload(&sid, &name, &data)).await {
+                let piece = id.map(|id| UploadPiece { id, offset: offset.unwrap_or(0), last: last.unwrap_or(false), size });
+                match tokio::task::spawn_blocking(move || core.cv_upload(&sid, &name, &data, piece)).await {
                     Ok(r) => r.map(|r| json!(r)),
+                    Err(e) => Err(err(ErrorCode::Internal, e.to_string())),
+                }
+            }
+            Request::UploadCancel { sid, id } => {
+                let core = self.clone();
+                match tokio::task::spawn_blocking(move || core.cv_upload_cancel(&sid, &id)).await {
+                    Ok(r) => r.map(|_| Value::Null),
                     Err(e) => Err(err(ErrorCode::Internal, e.to_string())),
                 }
             }
@@ -1877,6 +1896,56 @@ fn prune_uploads(root: &Path) {
             let _ = std::fs::remove_dir(d.path());
         }
     }
+}
+
+/// One piece of a chat's upload (`Upload` with `id`).
+pub struct UploadPiece {
+    pub id: String,
+    pub offset: u64,
+    pub last: bool,
+    pub size: Option<u64>,
+}
+
+/// Chat uploads in pieces finished lately (`<session>/<id>` → path): the last piece sent again
+/// (its answer was lost with the connection) gets the same path instead of "lost a piece".
+static PIECES_DONE: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+
+/// One piece of a file for a chat, up to 1 GiB in all, any kind of file (Claude reads it by its
+/// path): into `<root>/uploads/<session>/.na-upload-<id>.part`, which the last piece makes
+/// `<stamp>-<name>` there (private). Until then the answer's path is empty.
+fn store_piece(root_dir: &Path, sid: &str, name: &str, data: &str, p: &UploadPiece) -> Result<UploadResult, na_protocol::ApiError> {
+    let name = safe_name(name);
+    let root = root_dir.join("uploads");
+    let dir = root.join(safe_name(sid));
+    let key = format!("{}/{}", safe_name(sid), p.id);
+    if p.last && !dir.join(format!(".na-upload-{}.part", p.id)).exists() {
+        let done = PIECES_DONE.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(k, _)| *k == key).map(|(_, v)| v.clone());
+        if let Some(path) = done {
+            return Ok(UploadResult { path });
+        }
+    }
+    if p.offset == 0 {
+        prune_uploads(&root);
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+    let piece = crate::files::put_piece(&dir, &p.id, p.offset, data, p.last, p.size, crate::files::MAX_UPLOAD)?;
+    #[cfg(unix)]
+    if p.offset == 0 {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&piece.part, std::fs::Permissions::from_mode(0o600));
+    }
+    if !piece.done {
+        return Ok(UploadResult { path: String::new() });
+    }
+    let path = dir.join(format!("{}-{name}", crate::core::now_ms()));
+    std::fs::rename(&piece.part, &path).map_err(|e| err(ErrorCode::Internal, format!("Could not finish the upload: {e}")))?;
+    let path = path.to_string_lossy().into_owned();
+    let mut done = PIECES_DONE.lock().unwrap_or_else(|e| e.into_inner());
+    if done.len() >= 16 {
+        done.remove(0);
+    }
+    done.push((key, path.clone()));
+    Ok(UploadResult { path })
 }
 
 /// Validates and writes one uploaded file under `<root>/uploads/<session>/`.
@@ -2326,6 +2395,40 @@ mod tests {
         assert!(store_upload(&root, "s1", "x.png", "!!!").is_err());
         assert!(store_upload(&root, "s1", "x.png", "").is_err());
         assert!(store_upload(&root, "s1", "x.png", &b64.encode(vec![0u8; MAX_UPLOAD + 1])).is_err());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// A chat's upload in pieces: any kind of file, the path at the last piece, the last piece sent
+    /// again gets the same path, and a stopped upload leaves no part behind.
+    #[test]
+    fn uploads_in_pieces_and_a_stopped_one_leaves_nothing() {
+        use base64::Engine;
+        let root = std::env::temp_dir().join(format!("na-upload-p-{}-{}", std::process::id(), rand::random::<u32>()));
+        let b64 = base64::engine::general_purpose::STANDARD;
+        let piece = |id: &str, offset: u64, last: bool| UploadPiece { id: id.into(), offset, last, size: Some(8) };
+        let dir = root.join("uploads").join("s1");
+        let r = store_piece(&root, "s1", "data set.zip", &b64.encode(b"PK\x03\x04"), &piece("u1", 0, false)).unwrap();
+        assert_eq!(r.path, "");
+        assert!(dir.join(".na-upload-u1.part").exists());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(dir.join(".na-upload-u1.part")).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        let done = store_piece(&root, "s1", "data set.zip", &b64.encode(b"rest"), &piece("u1", 4, true)).unwrap();
+        assert!(done.path.ends_with("-data_set.zip"), "{}", done.path);
+        assert_eq!(std::fs::read(&done.path).unwrap(), b"PK\x03\x04rest");
+        assert!(!dir.join(".na-upload-u1.part").exists());
+        // Its answer was lost: the last piece again.
+        assert_eq!(store_piece(&root, "s1", "data set.zip", &b64.encode(b"rest"), &piece("u1", 4, true)).unwrap().path, done.path);
+        // Out of order.
+        assert!(store_piece(&root, "s1", "b.bin", &b64.encode(b"x"), &piece("u2", 4, false)).is_err());
+        // Stopped: the part goes; stopping again (or one never started) is fine.
+        store_piece(&root, "s1", "c.bin", &b64.encode(b"half"), &piece("u3", 0, false)).unwrap();
+        crate::files::drop_part(&dir, "u3").unwrap();
+        assert!(!dir.join(".na-upload-u3.part").exists());
+        crate::files::drop_part(&dir, "u3").unwrap();
+        assert!(crate::files::drop_part(&dir, "../x").is_err());
         let _ = std::fs::remove_dir_all(root);
     }
 
