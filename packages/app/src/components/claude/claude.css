@@ -65,6 +65,8 @@
        chat thread: the browser's own scroll anchoring would move the view a second time. */
     overflow-anchor: none;
   }
+  /* Scrollbars that take room (Windows, Linux): a thin quiet one instead of the 15 px classic bar. */
+  .cc-scroll[data-bars="classic"] { scrollbar-width: thin; scrollbar-color: var(--fg-fill-primary) transparent; }
   .cc-column {
     display: flex;
     flex-direction: column;

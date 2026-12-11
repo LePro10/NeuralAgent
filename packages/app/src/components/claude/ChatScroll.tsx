@@ -77,7 +77,7 @@ const OwnScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function OwnScro
   const label = stick.unseen > 0 ? `${stick.unseen} new` : p.working ? "Claude is working" : "";
   return (
     <div className="cc-scroll-box">
-      <div ref={stick.scrollerRef} className="cc-scroll" data-empty={p.entries.length === 0 ? "" : undefined}>
+      <div ref={stick.scrollerRef} className="cc-scroll" data-empty={p.entries.length === 0 ? "" : undefined} data-bars={classicBars() ? "classic" : undefined}>
         <div ref={stick.contentRef} className="cc-column">
           <Column {...p} sentinel={stick.sentinelRef} />
         </div>
@@ -90,6 +90,23 @@ const OwnScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function OwnScro
     </div>
   );
 });
+
+let classic: boolean | undefined;
+
+/**
+ * Scrollbars that take room (Windows, Linux, a Mac set to show them always): the chat gets thin
+ * ones. Overlay scrollbars (a Mac's default, phones) stay the platform's own.
+ */
+function classicBars(): boolean {
+  if (classic !== undefined) return classic;
+  if (typeof document === "undefined" || !document.body) return false;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;top:-200px;width:50px;height:50px;overflow:scroll";
+  document.body.appendChild(probe);
+  classic = probe.offsetWidth - probe.clientWidth > 0;
+  probe.remove();
+  return classic;
+}
 
 /** The nearest ancestor that scrolls (the shell's scroller, or the pane's inside a pane stack). */
 function scrollerOf(el: HTMLElement | null): HTMLElement | null {
