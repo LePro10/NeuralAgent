@@ -34,6 +34,7 @@ import { attention, failureKey, nextAway, rowMark, sortWorkspaces, visibleSessio
 import { NeedsYouCapsule } from "./NeedsYou";
 import { DesktopPageFrame, FrameHostContext, ToolbarTitle, type FrameHost } from "./PageFrame";
 import { Palette } from "./Palette";
+import { useSettling } from "./settling";
 import { SidebarFoot, SidebarHead, SidebarNav, useAddWorkspace } from "./Sidebar";
 import { useWindowKeys } from "./shortcuts";
 import { useSidebarState } from "./sidebarState";
@@ -95,6 +96,9 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
 
   // ── the sidebar ──
   const side = useSidebarState();
+  // The sidebar's slide and window resizes: no scrollbar flashes in the content meanwhile (R12).
+  const pageBox = useRef<HTMLDivElement>(null);
+  useSettling(pageBox, side.collapsed, 800);
   // Toasts land where nothing is to press (the sidebar's empty foot first).
   useToastPlace();
   const addWorkspaceFlow = useAddWorkspace();
@@ -243,7 +247,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               )}
               {/* Out of reach, pages offer nothing that needs the computer (New agent, Add workspace). */}
               <OfflineContext.Provider value={disconnected}>
-                <div className="na-desk__page">{body}</div>
+                <div ref={pageBox} className="na-desk__page">{body}</div>
               </OfflineContext.Provider>
             </AppShell>
             <Palette

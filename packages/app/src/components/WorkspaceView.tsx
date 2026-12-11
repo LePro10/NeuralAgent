@@ -8,10 +8,11 @@
 //   ⌘N new agent · ⌘T new tab · ⌘W close pane · ⌘D split right · ⌘\ split down · ⌘↩ zoom
 //   ⌘1…9 pane · ⌘[ ⌘] tabs
 import { Button, Dialog, EmptyState, PlusIcon, PromptDialog, getTabPanelProps } from "fluid-goo";
-import type { Session, Tab } from "@neuralagent/protocol";
+import type { LayoutNode, Session, Tab } from "@neuralagent/protocol";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { order as orderOf, panes } from "../lib/layout";
 import { InToolbar } from "../lib/shellSlots";
+import { useSettling } from "./desktop/settling";
 import { visibleSessions } from "./desktop/attention";
 import { useAgentChoices } from "./EmptyPane";
 import { PaneTree, type TreeCtx } from "./PaneTree";
@@ -53,6 +54,8 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   // One tab alone may have more terminals than WebGL allows (a zoomed tab shows one).
   const webglFor = (t: Tab) => kept.length > 1 || (t.zoomed ? 1 : sessionsOf(t).length) <= WEBGL_MAX;
   const order = useMemo(() => (tab ? orderOf(tab) : []), [tab]);
+  // A tab switch, a split, a zoom or new sizes resize the panes' scrollers: no scrollbar flashes (R12).
+  useSettling(null, tab ? `${tab.id}|${tab.zoomed ?? ""}|${shapeOf(tab.root)}` : "");
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
@@ -171,6 +174,11 @@ function TabWall({ tab, front, wall, workspaceId, sessions, webgl, actionsFor, o
       <PaneTree node={tab.root} ctx={ctx} />
     </div>
   );
+}
+
+/** The tree's panes and split sizes, without their content: what changes the panes' boxes. */
+function shapeOf(n: LayoutNode): string {
+  return n.type === "pane" ? n.id : `${n.dir}(${n.sizes.map((x) => x.toFixed(3)).join(",")}:${n.children.map(shapeOf).join(",")})`;
 }
 
 /** Before the daemon has a layout for this workspace: one way on. */

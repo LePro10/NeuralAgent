@@ -32,6 +32,28 @@
   user-select: text;
 }
 
+/* ------------------------------------------------------------------ nothing scrolls the window
+ * AppShell slides its main column in at the new width while the sidebar goes (a transform), so for
+ * a moment the column reaches past the window and the page itself scrolled: a horizontal and a
+ * vertical bar flashed at the window's edges (R12). The window never scrolls; its parts do.
+ * fluid-goo gap: AppShell's frame does not clip the column while it slides. */
+.na-desk {
+  overflow: clip;
+}
+
+/* While the layout settles (settling.ts: the sidebar slides, the window or the wall resizes),
+   overlay scrollbars would flash on every chat and terminal whose box changed. Hidden meanwhile
+   (xterm draws its own bar, a layer); a classic scrollbar that takes room is left alone (hiding it
+   would reflow the chat), and so are scrollers that cannot tell which kind they have. */
+:root[data-na-settling] .na-desk .cc-scroll:not([data-bars='classic']) {
+  scrollbar-width: none;
+}
+
+:root[data-na-settling] .na-desk .xterm-scrollable-element > .scrollbar {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
 .na-desk__page {
   position: relative;
   flex: 1;
