@@ -21,6 +21,8 @@ export interface StickOptions {
   count: number;
   /** Key of the first entry: when it changes, older history was added on top. */
   firstKey: string | null;
+  /** Key of the last entry: a line swapped for another at the end (the sent one for the transcript's). */
+  lastKey?: string | null;
   /** Another conversation: start pinned at its end. */
   resetKey: string;
   /** Older messages exist. */
@@ -83,7 +85,7 @@ export function useStickToBottom(o: StickOptions) {
     let frame = 0;
     let byPointer = false;
     const onScroll = () => {
-      model.scroll({ top: el.scrollTop, height: el.scrollHeight, client: el.clientHeight }, now());
+      if (model.scroll({ top: el.scrollTop, height: el.scrollHeight, client: el.clientHeight }, now())) follow();
       if (loading.current && !model.pinned && !frame) {
         frame = requestAnimationFrame(() => {
           frame = 0;
@@ -172,7 +174,13 @@ export function useStickToBottom(o: StickOptions) {
     });
     ro.observe(el);
     if (content) ro.observe(content);
-    return () => ro.disconnect();
+    // What changes in the content, so a jump that follows it is not taken for the reader's.
+    const mo = typeof MutationObserver === "undefined" || !content ? null : new MutationObserver(() => model.mutated(now()));
+    mo?.observe(content!, { childList: true, subtree: true, characterData: true });
+    return () => {
+      ro.disconnect();
+      mo?.disconnect();
+    };
   }, [el, content, model, follow, sync]);
 
   // Older history: ask for it when the top comes near (also when the first page is short).
@@ -218,7 +226,7 @@ export function useStickToBottom(o: StickOptions) {
     prev.current = { count: o.count, first: o.firstKey, reset: o.resetKey };
     follow();
     sync();
-  }, [o.count, o.firstKey, o.resetKey, model, follow, sync]);
+  }, [o.count, o.firstKey, o.lastKey, o.resetKey, model, follow, sync]);
 
   const toBottom = useCallback(
     (opts: { smooth?: boolean } = {}) => {

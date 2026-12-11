@@ -115,3 +115,19 @@ test("a big jump up without a gesture (status-bar tap) unpins; a clamp after con
   k.scroll({ top: 3000, height: 4000, client: 1000 }, 2000);
   assert.equal(k.pinned, true);
 });
+
+test("a line swapped at the end clamps the view up: still pinned, and it follows again (C5)", () => {
+  const m = new StickModel();
+  m.scroll(at(1404, 2106, 702), 0);
+  // The sent line is replaced by the transcript's: the view drops back 135 px, same height.
+  m.mutated(1000);
+  assert.equal(m.scroll(at(1269, 2106, 702), 1010), true);
+  assert.equal(m.pinned, true);
+  assert.equal(m.unseen, 0);
+  // Without a content change just before, the same jump is someone else's (find in page): unpins.
+  const n = new StickModel();
+  n.scroll(at(1404, 2106, 702), 0);
+  n.mutated(100);
+  assert.equal(n.scroll(at(1269, 2106, 702), 1000), false);
+  assert.equal(n.pinned, false);
+});

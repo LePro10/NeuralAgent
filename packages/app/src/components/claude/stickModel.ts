@@ -9,6 +9,9 @@
  *   message is sent.
  * - Scrolls we start ourselves open an ignore window; scroll events inside it never change the
  *   state (a smooth scroll to the end does not unpin itself half way).
+ * - Content moves the view too: a line swapped for another (the sent message for the
+ *   transcript's) can clamp `scrollTop` up for a moment. Without a gesture that is no reason to
+ *   unpin: the view goes back to the end (like the kit's chat thread, which unpins on intent only).
  * - Never follow while a finger (or the scrollbar) is held; the follow waits for the release.
  */
 
@@ -19,6 +22,8 @@ const JUMP = 48;
 const INTENT_MS = 260;
 const MOMENTUM_MS = 1600;
 const INSTANT_IGNORE_MS = 60;
+/** A jump within this long after the content changed is the content's, not the reader's. */
+const SETTLE_MS = 250;
 const SMOOTH_IGNORE_MS = 450;
 
 export interface Metrics {
@@ -40,6 +45,7 @@ export class StickModel {
   private lastTop = 0;
   /** A follow was skipped while held; run it on release. */
   private owed = false;
+  private mutatedAt = -Infinity;
 
   private userish(now: number) {
     return this.held || now - this.intentAt < INTENT_MS || now < this.momentumUntil;
@@ -69,25 +75,34 @@ export class StickModel {
     return owed;
   }
 
-  /** A scroll event. */
-  scroll(m: Metrics, now: number) {
+  /** The content's DOM changed (lines added, swapped, text streamed in). */
+  mutated(now: number) {
+    this.mutatedAt = now;
+  }
+
+  /** A scroll event. Returns true when the content (not the reader) moved a pinned view off the end: follow again. */
+  scroll(m: Metrics, now: number): boolean {
     const moved = m.top - this.lastTop;
     this.lastTop = m.top;
-    if (now < this.ignoreUntil) return;
+    if (now < this.ignoreUntil) return false;
     const dist = m.height - m.top - m.client;
     const user = this.userish(now);
     if (user && Math.abs(moved) > 1) this.direction = moved < 0 ? "up" : "down";
     if (user && moved < -0.5 && dist > 1) {
       this.pinned = false;
-      return;
+      return false;
     }
-    // A jump up we did not see a gesture for (iOS status-bar tap, find in page, assistive tech):
-    // content changes never move the top up by this much while the end stays out of view.
-    if (!user && moved < -JUMP && dist > NEAR_END) {
+    // A jump up we did not see a gesture for (find in page, assistive tech) unpins, unless the
+    // content just changed: then it was the content.
+    if (!user && moved < -JUMP && dist > NEAR_END && now - this.mutatedAt > SETTLE_MS) {
       this.pinned = false;
-      return;
+      return false;
     }
-    if (dist <= NEAR_END && !(this.held && moved < 0)) this.pin();
+    if (dist <= NEAR_END && !(this.held && moved < 0)) {
+      this.pin();
+      return false;
+    }
+    return this.pinned && !user && !this.held;
   }
 
   /** Should we write `scrollTop = end` now (content or viewport changed)? */
@@ -131,6 +146,7 @@ export class StickModel {
     this.momentumUntil = 0;
     this.lastTop = 0;
     this.owed = false;
+    this.mutatedAt = -Infinity;
   }
 }
 

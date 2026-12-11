@@ -53,6 +53,9 @@
     /* The old phone frame floats its Island over the top of the chat. */
     padding-top: var(--island-space, 0px);
     scroll-padding-top: var(--island-space, 0px);
+    /* The follow and the anchor for older history are ours (useStickToBottom), as in the kit's
+       chat thread: the browser's own scroll anchoring would move the view a second time. */
+    overflow-anchor: none;
   }
   .cc-column {
     display: flex;

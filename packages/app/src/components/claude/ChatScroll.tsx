@@ -67,6 +67,7 @@ const OwnScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function OwnScro
   const stick = useStickToBottom({
     count: p.entries.length,
     firstKey: p.entries[0]?.key ?? null,
+    lastKey: p.entries[p.entries.length - 1]?.key ?? null,
     resetKey: p.resetKey,
     more: p.more,
     loadingOlder: p.loadingOlder,
