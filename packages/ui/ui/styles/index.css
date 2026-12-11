@@ -12,3 +12,4 @@
 /* Our tokens re-pointed at Fluid Goo's (D96). Fluid Goo's own stylesheet (`./fluid-goo.css`) is
    imported by each app entry that renders components, not here: the website's pages do not need it. */
 @import "./fluid.css";
+@import "./wallpaper.css";

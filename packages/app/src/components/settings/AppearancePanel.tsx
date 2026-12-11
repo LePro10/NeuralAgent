@@ -8,6 +8,7 @@ import { usePlatform } from "../../lib/store";
 import { useTheme, type Appearance } from "../../lib/theme";
 import { useZoom, ZOOM_STEPS } from "../../lib/zoom";
 import { LightPreview } from "./LightPreview";
+import { WallpaperPicker } from "./WallpaperPicker";
 import { SelectRow, Stack, Value } from "./kit";
 
 const MODES: { value: Appearance; label: string; icon: React.ReactNode }[] = [
@@ -98,7 +99,11 @@ export function AppearancePanel() {
         />
       </SettingsGroup>
 
-      <SettingsGroup title="AI light" footer="The light around a pane, the window and the message field. With many agents open, it says the most when it only shows for the one that needs you.">
+      <SettingsGroup title="Background" footer="A picture behind the window for the glass to bend. None keeps the built-in light. Light and dark each have their own image.">
+        <WallpaperPicker />
+      </SettingsGroup>
+
+      <SettingsGroup title="AI light" footer="The light around the message field, the run bar and a pane. With many agents open, a pane's edge says the most when it only lights for the one that needs you.">
         <SelectRow stack
           anchor="light"
           label="Show the light"

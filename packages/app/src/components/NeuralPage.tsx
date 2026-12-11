@@ -308,7 +308,7 @@ function ModelCallout({ onSettings }: { onSettings?: () => void }) {
   const phone = useLayoutMode() === "phone";
   if (FLUID && !phone)
     return (
-      <Card variant="solid" padding={4} icon={<KeyRound size={16} strokeWidth={2} />} iconColor="orange" title="Neural needs a model" description="Add your NeuralHub, Anthropic or OpenAI key, or use a local Ollama model.">
+      <Card variant="solid" padding={4} className="na-callout" icon={<KeyRound size={18} strokeWidth={2} />} title="Neural needs a model" description="Add your NeuralHub, Anthropic or OpenAI key, or use a local Ollama model.">
         {onSettings && (
           <Button size="sm" variant="accent" onClick={onSettings} className="mt-1 self-start rounded-full">
             Set up Neural

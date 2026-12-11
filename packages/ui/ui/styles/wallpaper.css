@@ -1,0 +1,36 @@
+/* The wallpaper layer (fluid/Wallpaper.tsx): under the glass, above the window's own light. */
+.na-wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: center / cover no-repeat;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.na-wallpaper[data-ready] {
+  opacity: 1;
+}
+
+/* A scrim so text and the pane tiles keep their contrast on the busiest renders. */
+.na-wallpaper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--na-wallpaper-scrim, transparent);
+}
+
+:root[data-appearance="dark"] {
+  --na-wallpaper-scrim: rgb(0 0 0 / 0.28);
+}
+
+:root[data-appearance="light"] {
+  --na-wallpaper-scrim: rgb(255 255 255 / 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .na-wallpaper {
+    transition: none;
+  }
+}

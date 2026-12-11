@@ -7,6 +7,7 @@
  */
 import { FluidApp, FluidProvider } from 'fluid-goo';
 import type { ReactNode } from 'react';
+import { Wallpaper } from './Wallpaper';
 import { fluidAccentColor, useFluidPrefs, useShownAppearance } from '../lib/design';
 
 const TOASTER = { position: 'top' } as const;
@@ -23,6 +24,7 @@ export function DesignRoot({ children, bare }: { children: ReactNode; bare?: boo
     );
   return (
     <FluidApp theme={theme} storageKey={false} accent={accent ? fluidAccentColor(accent) : undefined} translucency={translucency} tint={tint} toaster={TOASTER}>
+      <Wallpaper />
       {children}
     </FluidApp>
   );

@@ -387,9 +387,18 @@
   margin-bottom: 20px;
 }
 
+  /* The column is centred in the window (the width cap comes from <GooPage maxWidth>). */
+  margin-inline: auto;
 /* ------------------------------------------------------------------ the Agents board */
 /* Its section titles scroll with their rows: pinned, a title band cut across the card (square
    inside its round corners, rows half under it) and outlived its own rows. fluid-goo gap:
+/* A callout's symbol is bare and monochrome, like the Settings glyphs (R10): no coloured tile. */
+.na-callout .fg-card__icon {
+  background: none;
+  box-shadow: none;
+  color: var(--fg-label-secondary);
+}
+
    SessionList has no switch for that. */
 .na-board .fg-session-list__heading {
   position: static;
