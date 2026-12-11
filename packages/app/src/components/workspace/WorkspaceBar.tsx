@@ -37,6 +37,7 @@ import { AgentLogo } from "../AgentLogo";
 import { useAgentChoices } from "../EmptyPane";
 import { choiceDetails } from "./agents";
 import { useFilesSupported } from "../files/support";
+import { useOffline } from "../phone/ConnectionBanner";
 import { combo, KEYS, shortcut } from "./keys";
 import { RowsIcon } from "./paneMenu";
 import { sessionsOf, type WorkspaceApi } from "./useWorkspace";
@@ -55,6 +56,7 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
   const git = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.git);
   const sessions = useDaemon((c) => c.state?.sessions);
   const showChanges = useChanges((c) => c.show);
+  const offline = useOffline();
   const openCatalog = useCatalogSheet((c) => c.setOpen);
   const { worktrees, setWorktrees } = useUi();
   const filesOk = useFilesSupported();
@@ -239,16 +241,19 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
           trigger={<ToolbarButton icon={<SquareGrid2x2Icon />} aria-label="Layout" title="Layout and tab" />}
         />
       </ToolbarGroup>
-      <Menu
-        aria-label="New agent"
-        placement="bottom-end"
-        items={agentItems}
-        trigger={
-          <Button variant="primary" size="sm" leadingIcon={<PlusIcon />} aria-label={newLabel ? undefined : "New agent"} title={`New agent (${shortcut("newAgent")} opens a new pane with the choice)`} data-tour="new-agent">
-            {newLabel ? "New agent" : undefined}
-          </Button>
-        }
-      />
+      {/* Out of reach, an agent cannot start (the window's banner says why). */}
+      {!offline && (
+        <Menu
+          aria-label="New agent"
+          placement="bottom-end"
+          items={agentItems}
+          trigger={
+            <Button variant="primary" size="sm" leadingIcon={<PlusIcon />} aria-label={newLabel ? undefined : "New agent"} title={`New agent (${shortcut("newAgent")} opens a new pane with the choice)`} data-tour="new-agent">
+              {newLabel ? "New agent" : undefined}
+            </Button>
+          }
+        />
+      )}
     </div>
   );
 }

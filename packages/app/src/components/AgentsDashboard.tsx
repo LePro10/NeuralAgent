@@ -45,6 +45,7 @@ import { useAgentRows, useSwipeTap } from "./agents/rows";
 import { sortWorkspaces } from "./desktop/attention";
 import { useAddWorkspace } from "./desktop/Sidebar";
 import { inboxLine } from "./phone/AgentsInbox";
+import { useOffline } from "./phone/ConnectionBanner";
 
 export function AgentsDashboard() {
   const client = useClient();
@@ -55,6 +56,8 @@ export function AgentsDashboard() {
   const addWorkspace = useAddWorkspace();
   const openCatalog = useCatalogSheet((c) => c.setOpen);
   const now = useNow(15000);
+  // Out of reach, nothing that needs the computer is offered (the window's banner says why).
+  const offline = useOffline();
 
   const inbox = useMemo(() => buildInbox(sessions, profiles), [sessions, profiles]);
   const projects = useMemo(() => projectsOf(inbox, workspaces), [inbox, workspaces]);
@@ -99,7 +102,7 @@ export function AgentsDashboard() {
     <>
       {projects.length > 1 && <ProjectFilter projects={projects} value={project} onChange={(id) => (setFilter(id), setRestOpen(false))} />}
       {/* With no agents the empty state carries it. */}
-      {inbox.counts.all > 0 && <NewAgent />}
+      {inbox.counts.all > 0 && !offline && <NewAgent />}
     </>
   );
 
@@ -111,23 +114,27 @@ export function AgentsDashboard() {
             illustration="agents"
             title="No agents yet"
             description={
-              workspaces?.length
-                ? "Start one in a workspace. It works on its own and shows up here when it needs you."
-                : "Add a project folder as a workspace, then start an agent in it."
+              offline
+                ? "You can start one once your computer answers again."
+                : workspaces?.length
+                  ? "Start one in a workspace. It works on its own and shows up here when it needs you."
+                  : "Add a project folder as a workspace, then start an agent in it."
             }
             actions={
-              <>
-                {!!workspaces?.length && <NewAgent prominent />}
-                <Button variant={workspaces?.length ? "plain" : "primary"} leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace().then((id) => id && setWorkspace(id))}>
-                  Add workspace
-                </Button>
-                {/* With workspaces, "Install agents…" is in New agent's menu. */}
-                {!workspaces?.length && (
-                  <Button variant="plain" leadingIcon={<DownloadIcon />} onClick={() => openCatalog(true)}>
-                    Install agents
+              !offline && (
+                <>
+                  {!!workspaces?.length && <NewAgent prominent />}
+                  <Button variant={workspaces?.length ? "plain" : "primary"} leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace().then((id) => id && setWorkspace(id))}>
+                    Add workspace
                   </Button>
-                )}
-              </>
+                  {/* With workspaces, "Install agents…" is in New agent's menu. */}
+                  {!workspaces?.length && (
+                    <Button variant="plain" leadingIcon={<DownloadIcon />} onClick={() => openCatalog(true)}>
+                      Install agents
+                    </Button>
+                  )}
+                </>
+              )
             }
           />
         </div>

@@ -11,7 +11,7 @@
 // Layout notes: docs/notes/redesign.md; styles: desktop.css.
 import type { Workspace } from "@neuralagent/protocol";
 import { PageFrameContext } from "@neuralagent/ui";
-import { AGENT_STATUS_LABEL, AppShell, Banner, Button, EmptyState, FolderBadgePlusIcon, SidebarToggle } from "fluid-goo";
+import { AGENT_STATUS_LABEL, AppShell, ArrowClockwiseIcon, Banner, Button, EmptyState, FolderBadgePlusIcon, SidebarToggle } from "fluid-goo";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AgentsDashboard } from "../AgentsDashboard";
@@ -23,6 +23,7 @@ import { AutopilotPage } from "../autopilot/AutopilotPage";
 import { useAutopilotSupported, usePilotUi } from "../autopilot/hooks";
 import { attentionCount } from "../../lib/autopilot";
 import { WorkspaceView } from "../WorkspaceView";
+import { OfflineContext, useConnectionWords } from "../phone/ConnectionBanner";
 import { ZoomControl } from "../ZoomControl";
 import { HOME, LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
 import { openAgentOnDesktop } from "../../lib/openAgent";
@@ -169,11 +170,18 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
       <EmptyState
         illustration="agents"
         title="Add your first workspace"
-        description="A workspace is a project folder. Agents you start there run side by side in panes, and keep running when you close the window."
+        description={
+          disconnected
+            ? `You can add one once ${platform.kind === "desktop" ? "NeuralAgent's background service" : "your computer"} answers again.`
+            : "A workspace is a project folder. Agents you start there run side by side in panes, and keep running when you close the window."
+        }
         actions={
-          <Button leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace()}>
-            Add workspace
-          </Button>
+          // Out of reach, adding cannot work (the banner above says why).
+          !disconnected && (
+            <Button leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace()}>
+              Add workspace
+            </Button>
+          )
         }
       />
     </div>
@@ -212,7 +220,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               sidebarCollapsed={side.collapsed}
               onSidebarCollapsedChange={side.setCollapsed}
               sidebarHeader={<SidebarHead onSearch={() => setPalette(true)} />}
-              sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={{ agents: wants.all.length, autopilot: attentionCount(state?.autopilot) }} onChange={go} onAdd={() => void addWorkspace()} />}
+              sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={{ agents: wants.all.length, autopilot: attentionCount(state?.autopilot) }} onChange={go} onAdd={disconnected ? undefined : () => void addWorkspace()} />}
               sidebarFooter={<SidebarFoot settingsOpen={settingsOpen} onSettings={() => openSettings()} />}
               header={
                 <>
@@ -230,12 +238,13 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
             >
               {disconnected && (
                 <div className="na-desk__banner">
-                  <Banner tone="warning" size="sm" title="Connection lost">
-                    {platform.kind === "desktop" ? "NeuralAgent's background service does not answer. Reconnecting…" : "Your computer does not answer. Reconnecting…"}
-                  </Banner>
+                  <ConnectionLost local={platform.kind === "desktop"} />
                 </div>
               )}
-              <div className="na-desk__page">{body}</div>
+              {/* Out of reach, pages offer nothing that needs the computer (New agent, Add workspace). */}
+              <OfflineContext.Provider value={disconnected}>
+                <div className="na-desk__page">{body}</div>
+              </OfflineContext.Provider>
             </AppShell>
             <Palette
               open={palette}
@@ -264,5 +273,29 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
         </ShellSlotsProvider>
       </FrameHostContext.Provider>
     </PageFrameContext.Provider>
+  );
+}
+
+/**
+ * The computer does not answer (this one's background service, or the one you connect to): one
+ * calm line and "Try again", in the phone's words. Not orange: orange says an agent needs you.
+ */
+function ConnectionLost({ local }: { local: boolean }) {
+  const client = useClient();
+  const { title } = useConnectionWords();
+  return (
+    <Banner
+      size="sm"
+      variant="material"
+      tone="neutral"
+      layout="inline"
+      icon={false}
+      title={local ? "Can't reach NeuralAgent's background service" : title}
+      actions={
+        <Button size="sm" variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={() => client.poke()}>
+          Try again
+        </Button>
+      }
+    />
   );
 }

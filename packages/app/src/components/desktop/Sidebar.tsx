@@ -104,7 +104,8 @@ export interface SidebarNavProps {
   /** Agents that want you (the Agents row) and Autopilot items that do. */
   counts: { agents: number; autopilot: number };
   onChange: (id: string) => void;
-  onAdd: () => void;
+  /** Missing while the computer is out of reach: adding cannot work then. */
+  onAdd?: () => void;
 }
 
 export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, onAdd }: SidebarNavProps) {
@@ -199,9 +200,11 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     <div ref={root} className="na-side__nav" data-tour="sidebar" onContextMenu={onContextMenu} onKeyDown={onKeyDown}>
       <NavList aria-label="Main" sections={sections} value={value} onValueChange={onChange} />
       {/* Not a row of the list: it is an action, and the selection must not travel to it. */}
-      <Button variant="ghost" size="sm" className="na-side__add" leadingIcon={<FolderBadgePlusIcon />} onClick={onAdd}>
-        Add workspace
-      </Button>
+      {onAdd && (
+        <Button variant="ghost" size="sm" className="na-side__add" leadingIcon={<FolderBadgePlusIcon />} onClick={onAdd}>
+          Add workspace
+        </Button>
+      )}
       {menu.menu}
       <Dialog
         open={!!removing}
