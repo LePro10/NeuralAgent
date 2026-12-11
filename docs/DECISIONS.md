@@ -1347,3 +1347,34 @@ Second look of the owner (list: `research-local/round-2026-12-11/issues.md` R1�
   focused pane only (owner), a hand-made cheap edge (not the library's look).
 - **Traffic lights at x 24 / y 33** (`trafficLightPosition`): level with the brand mark, 16 pt clear
   of both sidebar rims; sidebar head padding-top 29, collapsed bar lights width 67.
+
+## D101 — After 0.7.0: calm switches, less traffic, phone-driven notifications, widgets
+Owner's night round (`research-local/round-2026-12-11/issues.md` R18–R24, lanes `G`–`L`). Lasting choices:
+- **Kept workspaces** (amends D100 "Kept tabs"): the window keeps the last visited views mounted, within a
+  budget of 12 agents / 6 tabs / 3 workspaces, hidden with visibility + `content-visibility` + `inert`;
+  a kept wall keeps its focused pane. Why: a remount replays every entrance and costs 100–300 ms.
+  Alternatives: React `<Activity>` (re-runs effects, rebuilds terminals), `visibility` only (no faster,
+  hidden walls keep laying out).
+- **Fresh panes without entrance animations**: a light already on when a chat mounts appears in its final
+  state; only a real start of work pours. Alternative: leave it to the library (R21/R22 not reproduced).
+- **Frame-batched store + spinner throttling** (R20): a burst of daemon events is one render per frame; a
+  working agent's spinner line leaves the daemon at most every 1.5 s; the Claude view ignores
+  counter-only spinner updates (word changes only). Why: measured ~4x less traffic and far fewer renders;
+  idle animations, polling and daemon CPU were not the cause. Alternative: throttle only in the UI (the
+  phone and relay would still carry the traffic).
+- **Notify scope decided on the relay by the driving device** (R24): the daemon puts `by` (the device that
+  last started, prompted or answered) on attention events; the relay keeps a per-device scope
+  (mine / all / none, default "mine", `PUT /api/me/notify`) and decides every push, so it works with the
+  app closed and one rule serves FCM and Web Push. Old computers without `by` push as before.
+  Alternatives: "phone was active recently" (fuzzy, needs a server decision anyway), client-only filter
+  (cannot work for a closed app), scope in the daemon (the relay owns devices).
+- **Widgets** (R23): native `RemoteViews` (four variants), fed by a tiny "glance" (ids, status letters,
+  times, limits) that the relay forwards as a silent, collapsible FCM data message, plus a richer
+  snapshot the app hands over when it changes. Privacy: no names or bodies in pushes; names only come from
+  the app's own snapshot. Alternatives: Glance/Compose (heavier, same limits), polling (battery). iOS PWAs
+  cannot have widgets. Every old/new mix of app, relay and computer is safe.
+- **Screen corners** (R18): own value > native corner (Android 12+) > library guess; the override lives in
+  the library's `fg-screen-radius` key and applies everywhere, Auto only in app/PWA/WebView.
+- **Needs you is tied to the asking agent and tool** (L): an ask ends only with that thread's next tool,
+  the asked call's result, a prompt/stop, or the subagent ending; a 60 s idle reminder ends a stale one.
+  Why: a background agent's tool calls cleared real open asks. Elicitation counts as needs you.

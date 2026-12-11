@@ -5,6 +5,36 @@ Current state for a fresh session. Start with [../AGENTS.md](../AGENTS.md) (rule
 plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoffs:
 [archive/HANDOFF-2026-10-30.md](archive/HANDOFF-2026-10-30.md) and git history of this file.
 
+## After 0.7.0, 2026-12-11 night (done locally, not pushed/released)
+Items R18–R24 of `research-local/round-2026-12-11/issues.md`, lane reports `G`–`L`, decisions D101,
+commits `445f9c9..HEAD`. Checked in the browser, the test app and the Android emulator only (Pixel
+launcher, API 36): not in the owner's real window, not on a real phone.
+- R18 screen corners: own setting (Auto + radius) + native Android corner; Auto fixed.
+- R19 switching: kept workspaces (12 agents / 6 tabs / 3 workspaces), fresh panes in final state.
+- R20 lag: frame-batched store, spinner ticks throttled in the daemon, claude-view word-only updates
+  (about 4x less traffic). Visible-window GPU numbers in the real WKWebView not measured.
+- R23 widgets: four Android variants, glance data messages, app snapshot. Glances only reach phones with
+  notifications on; Plan limits opens the app home; not seen on other launchers.
+- R24 notifications: only agents driven from that phone (mine/all/none), `by` from the daemon.
+- Also: stale "needs you" fixed (ask tracking per asker/tool, idle reminder); the owner's daemon was still
+  0.6.0 because the app swaps the service only when no agent runs (restart in Settings → System).
+- Landing, admin and site pages were rebuilt on Fluid Goo 0.20 in the same stretch (see git log).
+
+Needs to ship: **relay deploy** (notify scope, `PUT /api/me/notify`, glance forwarding, web remote UI);
+**desktop release** (`by`, glances, spinner throttle, status fix, kept workspaces); **APK** (widgets,
+native screen corner; old APKs keep working with the guess). Any mix of old and new is safe.
+
+Open:
+- R21/R22 (composer light as a big blurred rectangle, wrong radius on two lines) did not reproduce in
+  the browser; only in the real WKWebView. Suspect: the SVG mask is not repainted after a resize.
+- `Composer`/`Transcript` memo needs stable `useChatSession`/`useGate` first; `App.tsx` and
+  `DesktopApp.tsx` still subscribe to the whole state.
+- Library asks (fluid-goo): `useGooUnion` forces layout every render; a light already on at mount should
+  not pour; re-measure when `--fg-ai-radius` changes; WebView counted as standalone.
+- Suggestion: show "service is older than the app" with a restart button.
+- WARNING: another session (landing round) has an uncommitted TEMP override in `pnpm-workspace.yaml` and
+  `pnpm-lock.yaml` to a local fluid-goo 0.20 tgz. Never commit those two files (nor `ci.yml`).
+
 ## Released 0.7.0 (2026-12-11)
 Both fix rounds below and the whole Fluid Goo redesign shipped as **0.7.0**: tag `v0.7.0`, release run
 48859898980 green on all platforms, `/api/releases/latest` = 0.7.0; relay + website deployed from a clean

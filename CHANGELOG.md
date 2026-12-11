@@ -11,6 +11,24 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ## [Unreleased]
 
+### New
+- **Phone widgets** (Android): Agents (who needs you, who works, tap one to open it), Needs you, a one-line strip and Plan limits, in light and dark. They stay current while the app is closed when notifications are on.
+- **Screen corners** (phone): Settings → Appearance lets you set the corner radius of the screen-edge light, Auto or your own value.
+- **Notify me about** (phone): Settings → Notifications chooses which agents may notify you: the ones you prompted on the phone (default), all, or none.
+
+### Improved
+- Switching between tabs and workspaces you used keeps every pane exactly as it was: no light pours in again, "Bypass permissions" no longer pops, and the switch is quicker.
+- A chat that opens while Claude works shows its light and settings at once, without the send animation.
+- The window stays smooth while agents work: it no longer redraws for every status tick of every agent.
+- Working agents send far fewer updates to the app and your phone (about 4x less).
+- Your phone stays quiet while you work at the computer, and still notifies with sound when the app is closed.
+- The screen-edge light on the phone follows the real corners of your screen.
+
+### Fixed
+- A Claude agent stays "needs you" while its question is open, even while a background agent keeps working.
+- A Claude agent that waited a minute for your next prompt shows as ready, not "needs you" or working.
+- An MCP server asking for input shows as "needs you".
+
 ## [0.7.0] - 2026-12-11
 
 A new design from top to bottom, on the computer and the phone. Neural, Autopilot and History are no longer part of the app (their routines and connectors no longer run; dictation stays under Voice).
