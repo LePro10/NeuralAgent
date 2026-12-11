@@ -19,6 +19,7 @@ import type { HudCallState } from "./lib/platform";
 import { useUpdateWatch } from "./lib/updates";
 import { useUsageNotice } from "./lib/usageNotice";
 import { startTheme } from "./lib/theme";
+import "./lib/menuFit";
 
 startTheme();
 

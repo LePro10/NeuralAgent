@@ -1,0 +1,14 @@
+/* Menus, selects, popovers and context menus (Fluid Goo's `.fg-list`).
+   R6: the gliding highlight overshoots the last row by a pixel or two on its spring and made the
+   list scroll for ~200 ms. `lib/menuFit.ts` marks lists whose rows fit; those clip instead.
+   A really long list has no `data-fit` and keeps its scrollbar. */
+.fg-list[data-fit] {
+  overflow-y: clip;
+}
+
+/* R11: the command palette keeps one size while typing. The library morphs the glass to the
+   content on every result-count change (radius and size swipe in and out per key press), so the
+   results area is fixed at its maximum and the list scrolls inside it. Only open/close move it. */
+.fg-command__results {
+  height: max(180px, min(460px, calc(var(--fg-vv-h, 100dvh) * 0.62)));
+}
