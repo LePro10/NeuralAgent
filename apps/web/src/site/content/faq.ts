@@ -58,5 +58,8 @@ export const FAQ: Faq[] = [
   },
 ];
 
+/** The six on the landing page and in its JSON-LD (cost, account, code, relay, notarization, platforms); the rest stays here for a page of its own. */
+export const LANDING_FAQ: Faq[] = [2, 4, 0, 5, 7, 8].map((i) => FAQ[i]!);
+
 /** Plain text for JSON-LD: markup removed. */
 export const plain = (s: string) => s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/`/g, "");

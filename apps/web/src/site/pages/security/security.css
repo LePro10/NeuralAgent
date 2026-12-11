@@ -28,7 +28,7 @@
 }
 .sc-cap { margin: 0; font-size: var(--fg-text-footnote); color: var(--fg-label-tertiary); }
 .sc-plain { margin: 0; font-family: var(--fg-font-display); font-size: clamp(1.5rem, 1rem + 2cqi, 2.25rem); font-weight: var(--fg-weight-semibold); letter-spacing: -0.03em; }
-.sc-meta { margin: 0; font-size: var(--fg-text-subhead); color: var(--fg-label-secondary); line-height: 1.45; }
+.sc-meta { margin: 0; font-size: var(--fg-text-body); color: var(--fg-label-secondary); line-height: 1.45; }
 .sc-mono, .sc-hex { font-family: var(--fg-font-mono); }
 .sc-hex { margin: 0; font-size: clamp(0.8125rem, 0.7rem + 0.5cqi, 1rem); line-height: 1.6; overflow-wrap: anywhere; word-spacing: 0.25em; }
 .sc-hex--dim { color: var(--fg-label-secondary); word-spacing: 0; }
@@ -36,7 +36,7 @@
 .sc-env { margin: 0; display: grid; }
 .sc-env div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 12px; padding-block: 10px; border-top: 1px solid var(--fg-separator); }
 .sc-env div:first-child { border-top: 0; padding-top: 0; }
-.sc-env dt { color: var(--fg-label-tertiary); font-size: var(--fg-text-subhead); }
+.sc-env dt { color: var(--fg-label-tertiary); font-size: var(--fg-text-body); }
 .sc-env dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .sc-btns { display: flex; gap: var(--fg-space-3); margin-top: var(--fg-space-2); }
 .sc-btns span { flex: 1; text-align: center; padding: 12px; border-radius: var(--fg-radius-full); background: var(--fg-fill-tertiary); font-weight: var(--fg-weight-medium); }
@@ -66,7 +66,7 @@
 .sc-fact { display: grid; gap: 4px; padding-block: 16px; border-top: 1px solid var(--fg-separator); }
 .sc-fact:first-child { border-top: 0; padding-top: 0; }
 .sc-fact dt { font-weight: var(--fg-weight-medium); font-size: var(--fg-text-body); }
-.sc-fact dd { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-callout); line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
+.sc-fact dd { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-body); line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
 .sc-fact dd a { color: var(--fg-accent); }
 @container fg-site (min-width: 760px) {
   .sc-fact { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 32px; padding-block: 18px; }

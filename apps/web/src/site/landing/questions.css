@@ -1,5 +1,5 @@
 .qs { display: grid; gap: clamp(24px, 4cqi, 48px); }
 .qs__list { width: 100%; max-width: 46rem; margin-inline: auto; }
-.qs__a { margin: 0; color: var(--fg-label-secondary); line-height: 1.5; text-wrap: pretty; }
+.qs__a { margin: 0; font-size: var(--fg-text-body); color: var(--fg-label-secondary); line-height: 1.5; text-wrap: pretty; }
 .qs__a a { color: var(--fg-accent); }
 .qs__a code { font-family: var(--fg-font-mono); font-size: 0.92em; }

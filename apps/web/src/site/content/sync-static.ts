@@ -4,7 +4,7 @@
 // The same functions are used by static.test.ts, so the test and the script cannot disagree.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { FAQ, plain } from "./faq.ts";
+import { LANDING_FAQ as FAQ, plain } from "./faq.ts";
 
 export const INDEX = fileURLToPath(new URL("../../../index.html", import.meta.url));
 

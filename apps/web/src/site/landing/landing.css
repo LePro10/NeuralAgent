@@ -16,7 +16,7 @@
   color: var(--fg-label-secondary);
   text-wrap: pretty;
 }
-.lp-fine { margin: 0; font-size: var(--fg-text-footnote); color: var(--fg-label-tertiary); }
+.lp-fine { margin: 0; font-size: 0.875rem; color: var(--fg-label-tertiary); }
 .lp-block {
   max-width: var(--fg-site-max);
   margin-inline: auto;

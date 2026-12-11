@@ -42,7 +42,7 @@ export type DemoScene =
 export const SCENES: readonly DemoScene[] = ["grid", "permission", "phone", "neural", "files", "agents", "idle"];
 
 /** The version the simulated computer and its app report (the site ships with this release). */
-export const DEMO_VERSION = "0.4.0";
+export const DEMO_VERSION = typeof __NA_WEB__ !== "undefined" ? __NA_WEB__.version : "0.7.0"; // the workspace version, set at build time (vite.config.ts)
 
 export type DemoView = "desk" | "phone";
 

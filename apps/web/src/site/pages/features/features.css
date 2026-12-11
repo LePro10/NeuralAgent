@@ -10,13 +10,17 @@
 .ft-gt {
   margin: 0;
   font-family: var(--fg-font-display);
-  font-size: clamp(1.625rem, 0.9rem + 2.6cqi, 2.75rem);
+  font-size: clamp(2rem, 1rem + 3.4cqi, 3.5rem);
   font-weight: var(--fg-weight-semibold);
   line-height: 1.08;
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
+.ft-body { display: grid; gap: clamp(24px, 4cqi, 48px); min-width: 0; align-content: start; }
 .ft-list { margin: 0; display: grid; }
+.ft-shot { margin: 0; border-radius: var(--fg-radius-xl); overflow: hidden; box-shadow: 0 0 0 1px var(--fg-surface-edge); background: var(--fg-surface-raised); }
+.ft-shot img { display: block; width: 100%; height: auto; }
+.ft-shot--phone { justify-self: start; width: min(15rem, 70%); border-radius: var(--fg-radius-2xl); }
 .ft-row {
   display: grid;
   gap: 4px;
@@ -24,8 +28,8 @@
   border-top: 1px solid var(--fg-separator);
 }
 .ft-row:first-child { border-top: 0; padding-top: 0; }
-.ft-row dt { font-weight: var(--fg-weight-medium); font-size: var(--fg-text-body); }
-.ft-row dd { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-callout); line-height: 1.5; text-wrap: pretty; }
+.ft-row dt { font-weight: var(--fg-weight-medium); font-size: clamp(1.1875rem, 1.05rem + 0.4cqi, 1.4375rem); line-height: 1.25; }
+.ft-row dd { margin: 0; color: var(--fg-label-secondary); font-size: clamp(1.0625rem, 1rem + 0.25cqi, 1.25rem); line-height: 1.5; text-wrap: pretty; }
 
 @container fg-site (min-width: 760px) {
   .ft-group { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 6cqi, 96px); }
@@ -55,15 +59,15 @@
   border-top: 1px solid var(--fg-separator);
 }
 .ft-glyph { grid-row: 1 / 3; color: var(--fg-label-secondary); }
-.ft-an { font-weight: var(--fg-weight-medium); line-height: 1.25; overflow-wrap: anywhere; }
-.ft-av { font-size: var(--fg-text-subhead); color: var(--fg-label-secondary); line-height: 1.25; }
+.ft-an { font-size: 1.1875rem; font-weight: var(--fg-weight-medium); line-height: 1.25; overflow-wrap: anywhere; }
+.ft-av { font-size: var(--fg-text-body); color: var(--fg-label-secondary); line-height: 1.25; }
 @container fg-site (min-width: 640px) { .ft-agents { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--fg-space-8); } }
 @container fg-site (min-width: 1000px) { .ft-agents { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 .ft-byo { margin: clamp(40px, 6cqi, 72px) 0 0; display: grid; gap: var(--fg-space-6); }
 .ft-byo div { border-top: 1px solid var(--fg-separator); padding-top: 16px; }
 .ft-byo dt { font-weight: var(--fg-weight-medium); margin-bottom: 4px; }
-.ft-byo dd { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-callout); line-height: 1.5; text-wrap: pretty; }
+.ft-byo dd { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-body); line-height: 1.5; text-wrap: pretty; }
 @container fg-site (min-width: 760px) { .ft-byo { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--fg-space-8); } }
 
 /* One calm motion: a group eases in as it arrives. Only where scroll timelines exist; the resting state is the finished one. */

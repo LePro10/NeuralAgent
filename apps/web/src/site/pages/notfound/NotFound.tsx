@@ -1,5 +1,4 @@
-// 404 on the Fluid Goo frame: a quiet "command not found" moment. The path you asked for is echoed as a command, the
-// closest known page is guessed, a few real links follow. Calm, large type; nothing animates.
+// 404 on the Fluid Goo frame: calm and large. The closest known page is guessed, a few real links follow. Nothing animates.
 import "./notfound.css";
 import { useMemo } from "react";
 import { ButtonLink } from "fluid-goo";
@@ -68,10 +67,6 @@ export function NotFound() {
   return (
     <SiteFrame current="/404">
       <main className="nf">
-        <p className="nf-cmd" aria-hidden>
-          <span>$ open {path}</span>
-          <span>open: no such page (exit 127)</span>
-        </p>
         <h1 className="nf-title">Page not found</h1>
         <p className="nf-lead">
           {near ? (

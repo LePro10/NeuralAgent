@@ -2,6 +2,7 @@
 // as a roster. Data: site/content/spec.ts and agents.ts. Nothing here moves except a group easing in as it arrives.
 import "./features.css";
 import { Fragment } from "react";
+import { useFluidTheme } from "fluid-goo";
 import { SiteFrame } from "../../frame/SiteFrame";
 import { AGENT_INFO, BYO } from "../../content/agents";
 import { SPEC } from "../../content/spec";
@@ -18,12 +19,28 @@ function Line({ text }: { text: string }) {
   );
 }
 
+/** The poster of the matching view at the head of a group (public/demo/{desk,phone}-*-{light,dark}.webp, by scheme). */
+const POSTER: Record<string, { name: string; phone?: boolean; alt: string }> = {
+  agents: { name: "desk-grid", alt: "NeuralAgent: several agents working side by side in a grid of panes" },
+  claude: { name: "desk-permission", alt: "Claude Code as a chat, asking whether it may run a command" },
+  files: { name: "desk-files", alt: "A project's files and changes next to the agents" },
+  phone: { name: "phone-permission", phone: true, alt: "The phone remote asking Allow or Deny" },
+};
+
 function Groups() {
+  const { resolvedTheme } = useFluidTheme();
+  const scheme = resolvedTheme === "light" ? "light" : "dark";
   return (
     <Column className="ft-groups" aria-label="Everything NeuralAgent does">
       {SPEC.map((g) => (
         <section key={g.id} id={g.id} className="ft-group" aria-labelledby={`ft-${g.id}`}>
           <h2 id={`ft-${g.id}`} className="ft-gt">{g.label}</h2>
+          <div className="ft-body">
+          {POSTER[g.id] && (
+            <figure className={`ft-shot${POSTER[g.id]!.phone ? " ft-shot--phone" : ""}`}>
+              <img src={`/demo/${POSTER[g.id]!.name}-${scheme}.webp`} alt={POSTER[g.id]!.alt} width={POSTER[g.id]!.phone ? 780 : 2560} height={POSTER[g.id]!.phone ? 1688 : 1600} loading="lazy" decoding="async" />
+            </figure>
+          )}
           <dl className="ft-list">
             {g.items.map((it) => (
               <div key={it.term} className="ft-row">
@@ -32,6 +49,7 @@ function Groups() {
               </div>
             ))}
           </dl>
+          </div>
         </section>
       ))}
     </Column>

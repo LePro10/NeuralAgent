@@ -2,25 +2,14 @@
 // (ScrollLayers): what you see, the sealed envelope, what the relay sees. Facts: site/content/security.ts, D28.
 import { ButtonLink, LockFillIcon, ScrollLayers, ScrollTone } from "fluid-goo";
 import { CIPHER_HEX, PLAIN, group4 } from "../content/security";
-import { Glyph } from "./lib";
+import { posterSrc } from "../stage/world";
 import "./remote.css";
 
+/** What you see: the real phone app, the question waiting in the inbox (always the dark poster: this stretch is ink). */
 function Question() {
   return (
     <div className="rm-layer rm-layer--base">
-      <div className="rm-ask">
-        <span className="rm-ask__app"><Glyph engine="claude" size={20} /></span>
-        <span className="rm-ask__who">
-          <b>Claude Code</b>
-          <span>billing-api</span>
-        </span>
-        <span className="rm-ask__tag">Needs you</span>
-      </div>
-      <p className="rm-ask__q">{PLAIN}</p>
-      <div className="rm-ask__btns" aria-hidden>
-        <span>Deny</span>
-        <span className="rm-ask__go">Allow</span>
-      </div>
+      <img className="rm-phone" src={posterSrc("phone", "hero", "dark")} width={390} height={844} alt={`The phone app: ${PLAIN} Allow or Deny.`} loading="lazy" decoding="async" />
     </div>
   );
 }
@@ -66,6 +55,7 @@ export function Remote() {
           </div>
         </div>
         <ScrollLayers
+          length={1.3}
           className="rm-layers"
           label="A push, layer by layer"
           layers={[

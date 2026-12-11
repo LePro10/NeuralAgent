@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { INDEX, synced } from "./sync-static.ts";
-import { FAQ, plain } from "./faq.ts";
+import { LANDING_FAQ as FAQ, plain } from "./faq.ts";
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 const html = readFileSync(INDEX, "utf8");

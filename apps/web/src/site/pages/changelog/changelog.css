@@ -1,5 +1,35 @@
-/* /changelog/. The kit draws the rail; this only sets the column. */
+/* /changelog/. Release rows on hairlines; the newest open, in readable type. Tokens only. */
 .cl { padding-bottom: clamp(48px, 8cqi, 112px); }
-.cl-list { max-width: min(var(--fg-site-max), 54rem); margin-inline: 0; margin-left: max(0px, calc((100% - var(--fg-site-max)) / 2)); }
-.cl-latest { align-self: center; }
 .cl-latest a { color: var(--fg-accent); text-underline-offset: 0.2em; }
+.cl-list ol { list-style: none; margin: 0; padding: 0; max-width: 52rem; border-bottom: 1px solid var(--fg-separator); }
+.cl-rel { border-top: 1px solid var(--fg-separator); }
+.cl-rel > details > summary {
+  list-style: none; cursor: pointer; min-height: 44px; padding-block: 22px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 16px; row-gap: 6px; align-items: baseline;
+}
+.cl-rel > details > summary::-webkit-details-marker { display: none; }
+.cl-ver { font-family: var(--fg-font-display); font-size: clamp(1.75rem, 1.2rem + 1.8cqi, 2.5rem); font-weight: var(--fg-weight-semibold); letter-spacing: -0.03em; line-height: 1.1; }
+.cl-date { display: inline-flex; gap: 10px; align-items: baseline; color: var(--fg-label-secondary); font-size: var(--fg-text-body); }
+.cl-date em { font-style: normal; font-size: var(--fg-text-footnote); font-weight: var(--fg-weight-medium); color: var(--fg-accent); padding: 2px 10px; border-radius: var(--fg-radius-full); background: color-mix(in srgb, var(--fg-accent) 14%, transparent); }
+.cl-count { color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); position: relative; padding-right: 22px; }
+.cl-count::after { content: ""; position: absolute; right: 4px; top: 50%; width: 8px; height: 8px; border: solid var(--fg-label-tertiary); border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); transition: transform 0.25s; }
+.cl-rel details[open] > summary .cl-count::after { transform: translateY(-30%) rotate(-135deg); }
+.cl-sum { grid-column: 1 / -1; color: var(--fg-label-secondary); font-size: var(--fg-text-body); line-height: 1.5; text-wrap: pretty; max-width: 40rem; }
+.cl-rel[data-latest] .cl-sum { color: var(--fg-label-primary); font-size: clamp(1.1875rem, 1rem + 0.5cqi, 1.4375rem); }
+.cl-sum b { font-weight: var(--fg-weight-medium); }
+
+.cl-groups { display: grid; gap: clamp(24px, 4cqi, 40px); padding-bottom: clamp(24px, 4cqi, 40px); }
+.cl-group h3 { margin: 0 0 10px; display: flex; gap: 10px; align-items: baseline; font-size: var(--fg-text-body); font-weight: var(--fg-weight-semibold); }
+.cl-group h3 span { color: var(--fg-label-tertiary); font-weight: var(--fg-weight-regular); font-size: var(--fg-text-footnote); }
+.cl-group ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.cl-group li { position: relative; padding-left: 18px; font-size: var(--fg-text-body); line-height: 1.5; color: var(--fg-label-secondary); text-wrap: pretty; overflow-wrap: anywhere; max-width: 42rem; }
+.cl-group li::before { content: ""; position: absolute; left: 2px; top: 0.7em; width: 5px; height: 5px; border-radius: 50%; background: var(--fg-label-quaternary); }
+.cl-group li b { color: var(--fg-label-primary); font-weight: var(--fg-weight-medium); }
+.cl-group a { color: var(--fg-accent); }
+.cl-path { color: var(--fg-label-tertiary); white-space: normal; }
+.cl-more { margin-top: 12px; }
+.cl-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--fg-accent); font-weight: var(--fg-weight-medium); list-style: none; }
+.cl-more summary::-webkit-details-marker { display: none; }
+.cl-more[open] summary { display: none; }
+.cl-more ul { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .cl-count::after { transition: none; } }

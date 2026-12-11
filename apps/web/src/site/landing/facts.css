@@ -1,21 +1,20 @@
-.lp-facts { display: grid; gap: clamp(24px, 4cqi, 48px); }
+.lp-facts { display: grid; gap: clamp(28px, 4.5cqi, 56px); }
 .lp-facts__grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: auto;
   gap: clamp(10px, 1.4cqi, 16px);
 }
 .lp-tile {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  min-height: clamp(180px, 20cqi, 240px);
-  padding: clamp(20px, 2.4cqi, 30px);
+  padding: clamp(22px, 2.6cqi, 34px);
   border-radius: var(--fg-radius-xl);
   background: var(--fg-surface);
   box-shadow: inset 0 0 0 0.5px var(--fg-separator);
 }
-.lp-tile__sym { flex: none; width: 28px; height: 28px; margin-bottom: auto; padding-bottom: 18px; box-sizing: content-box; color: var(--fg-accent); }
 .lp-tile__word, .lp-tile__big {
   margin: 0;
   font-family: var(--fg-font-display);
@@ -24,28 +23,47 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.lp-tile__word { font-size: clamp(1.75rem, 1.2rem + 1.7cqi, 2.75rem); }
-.lp-tile__line { margin: 0; font-size: var(--fg-text-subhead); line-height: 1.4; color: var(--fg-label-secondary); text-wrap: pretty; }
+.lp-tile__word { font-size: clamp(1.875rem, 1.2rem + 1.9cqi, 3rem); }
+.lp-tile__line { margin: 0; max-width: 28em; font-size: var(--fg-text-body); line-height: 1.4; color: var(--fg-label-secondary); text-wrap: pretty; }
 .lp-tile__line b { color: var(--fg-label); font-weight: var(--fg-weight-semibold); }
 
-.lp-tile--agents { grid-column: span 2; grid-row: span 2; gap: 10px; }
-.lp-tile--agents .lp-tile__sym { margin-bottom: 0; padding-bottom: 0; }
-.lp-tile__big { margin-top: auto; font-size: clamp(5rem, 2.4rem + 11cqi, 11rem); letter-spacing: -0.06em; }
-.lp-tile--agents .lp-tile__line { max-width: 30em; font-size: clamp(1rem, 0.95rem + 0.3cqi, 1.1875rem); }
-.lp-tile__glyphs { display: flex; flex-wrap: wrap; gap: 14px 16px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--fg-label-tertiary); }
+/* The count: glyphs first, the number, the line */
+.lp-tile--agents { grid-column: 1 / span 2; grid-row: 1 / span 2; justify-content: space-between; gap: 18px; }
+.lp-tile__glyphs { display: flex; flex-wrap: wrap; gap: 16px 20px; margin: 0; padding: 0; list-style: none; color: var(--fg-label-tertiary); }
 .lp-tile__glyphs li { display: grid; }
+.lp-tile__big { font-size: clamp(6rem, 3rem + 11cqi, 12rem); letter-spacing: -0.06em; }
 
-.lp-tile--accent { background: var(--fg-accent); box-shadow: none; color: var(--fg-on-accent); }
-.lp-tile--accent :is(.lp-tile__sym, .lp-tile__line) { color: inherit; }
-.lp-tile--accent .lp-tile__line { opacity: 0.86; }
+/* Keeps going: wide, with the thing it does */
+.lp-tile--keeps { grid-column: 3 / span 2; }
+.lp-tile__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; font-size: var(--fg-text-subhead); }
+.lp-tile__chips span { padding: 6px 14px; border-radius: var(--fg-radius-full); background: var(--fg-fill, var(--fg-separator)); color: var(--fg-label-secondary); }
+.lp-tile__chips .lp-tile__chip--on { background: color-mix(in oklab, var(--fg-system-green) 18%, transparent); color: var(--fg-label); }
+
+.lp-tile--accent { grid-column: 3; justify-content: flex-end; background: var(--fg-accent); box-shadow: none; color: var(--fg-on-accent); }
+.lp-tile--accent .lp-tile__line { color: inherit; opacity: 0.88; }
+
+/* Sealed: a dark tile with the envelope's own bytes */
+.lp-tile--seal { grid-column: 4; justify-content: flex-end; background: var(--fg-site-ink); color-scheme: dark; color: var(--fg-label); box-shadow: none; }
+.lp-tile--seal .lp-tile__line { color: color-mix(in srgb, currentColor 70%, transparent); }
+.lp-tile__hex { margin: 6px 0 0; font-family: var(--fg-font-mono); font-size: var(--fg-text-footnote); line-height: 1.5; color: var(--fg-accent); word-spacing: 0.2em; overflow: hidden; white-space: nowrap; text-overflow: clip; }
+
+/* Real diffs: text left, the diff itself right, across the whole row */
+.lp-tile--diff { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; gap: clamp(20px, 4cqi, 56px); }
+.lp-tile__text { display: grid; gap: 8px; min-width: 0; }
+.lp-diff { display: grid; margin: 0; min-width: 0; max-width: 100%; padding: 14px 0; border-radius: var(--fg-radius-lg); background: var(--fg-fill, var(--fg-separator)); font-family: var(--fg-font-mono); font-size: var(--fg-text-footnote); line-height: 1.6; overflow: hidden; }
+.lp-diff span { display: block; padding-inline: 16px; white-space: pre; overflow: hidden; text-overflow: ellipsis; color: var(--fg-label-secondary); }
+.lp-diff__add { background: color-mix(in oklab, var(--fg-system-green) 20%, transparent); color: var(--fg-label) !important; }
+.lp-diff__del { background: color-mix(in oklab, var(--fg-system-red) 18%, transparent); color: var(--fg-label) !important; }
 
 @container fg-site (max-width: 900px) {
   .lp-facts__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lp-tile--agents { grid-column: span 2; grid-row: auto; }
+  .lp-tile--agents { grid-column: 1 / -1; grid-row: auto; }
+  .lp-tile--keeps { grid-column: 1 / -1; }
+  .lp-tile--accent, .lp-tile--seal { grid-column: auto; }
+  .lp-tile--diff { flex-direction: column; align-items: stretch; }
   .lp-tile__big { font-size: clamp(5rem, 28cqi, 9rem); }
 }
 @container fg-site (max-width: 520px) {
   .lp-facts__grid { grid-template-columns: minmax(0, 1fr); }
-  .lp-tile { min-height: 0; }
-  .lp-tile--agents { grid-column: auto; }
+  .lp-tile--accent, .lp-tile--seal { grid-column: 1; }
 }

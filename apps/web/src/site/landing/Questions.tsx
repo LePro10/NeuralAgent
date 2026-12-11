@@ -1,7 +1,7 @@
 // The questions, from the one source (content/faq.ts) that also feeds the static JSON-LD in index.html.
 import type { ReactNode } from "react";
 import { Accordion } from "fluid-goo";
-import { FAQ } from "../content/faq";
+import { LANDING_FAQ as FAQ } from "../content/faq";
 import "./questions.css";
 
 /** `code` and [text](href) in an answer. */

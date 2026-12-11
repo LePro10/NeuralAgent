@@ -65,11 +65,11 @@ function App({ i, src, shown }: { i: number; src: string | null; shown: { curren
   const played = useRef<DemoScene>(CHAPTERS[shown.current]!.scene);
   useEffect(() => {
     shown.current = i;
-    if (!src || played.current === c.scene) return;
+    if (!src || c.scene === "files" || played.current === c.scene) return;
     played.current = c.scene;
     void hostWorld().then((w) => w?.play(c.scene));
   }, [i, src, c.scene, shown]);
-  return <LiveFrame view="desk" iw={1280} ih={800} src={src} poster={posterSrc("desk", c.poster, scheme)} posterAlt={c.alt} title="NeuralAgent, live demo" />;
+  return <LiveFrame view="desk" iw={1280} ih={800} src={c.scene === "files" ? null : src} poster={posterSrc("desk", c.poster, scheme)} posterAlt={c.alt} title="NeuralAgent, live demo" />;
 }
 
 export function Live() {
@@ -79,23 +79,24 @@ export function Live() {
   const [src, setSrc] = useState<string | null>(null);
   const shown = useRef(0);
 
-  // Load the app once the page has settled (a few seconds after load, when the browser is idle): the work of booting the
-  // simulated computer then happens while the visitor reads the hero, not while a scene is scrubbing. Never on a phone or a
-  // metered connection; until then (and always on a phone) the posters stand in.
+  // Load the app when the section is about a screen and a half away (and the browser is idle): the work of booting the simulated
+  // computer then happens before it is on screen, never while a scene is scrubbing. Never on a phone or a metered connection;
+  // until it has signalled ready (and always on a phone) the posters stand in.
   useEffect(() => {
-    if (narrow || saveData()) return;
+    const el = root.current;
+    if (narrow || saveData() || !el || typeof IntersectionObserver === "undefined") return;
     let cancel = () => {};
-    let timer = 0;
-    const start = () => {
-      timer = window.setTimeout(() => {
-        cancel = whenIdle(() => void hostWorld().then((w) => w && setSrc(frameSrc("desk", CHAPTERS[shown.current]!.scene, pageScheme()))), 4000);
-      }, 2500);
-    };
-    if (document.readyState === "complete") start();
-    else window.addEventListener("load", start, { once: true });
+    const io = new IntersectionObserver(
+      (e) => {
+        if (!e.some((x) => x.isIntersecting)) return;
+        io.disconnect();
+        cancel = whenIdle(() => void hostWorld().then((w) => w && setSrc(frameSrc("desk", CHAPTERS[shown.current]!.scene, pageScheme()))), 3000);
+      },
+      { rootMargin: "150% 0px" },
+    );
+    io.observe(el);
     return () => {
-      window.removeEventListener("load", start);
-      clearTimeout(timer);
+      io.disconnect();
       cancel();
     };
   }, [narrow]);
@@ -129,7 +130,7 @@ export function Live() {
       <LiveDemo
         label="NeuralAgent, live"
         device={narrow ? "phone" : "window"}
-        chapters={CHAPTERS.map((c) => ({ label: c.label, title: c.title, description: c.description, hint: narrow ? <>Open the live demo to try it.</> : c.hint }))}
+        chapters={CHAPTERS.map((c) => ({ label: c.label, title: c.title, description: c.description, hint: narrow ? undefined : c.hint }))}
       >
         {(i) => {
           if (narrow) return <img className="lp-live__poster" src={posterSrc("phone", CHAPTERS[i]!.poster, scheme)} width={390} height={844} alt={CHAPTERS[i]!.alt} loading="lazy" decoding="async" />;

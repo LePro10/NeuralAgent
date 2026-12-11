@@ -1,35 +1,69 @@
-// /changelog/: every release in plain words, from CHANGELOG.md (virtual:changelog). The kit's Changelog on its rail: the newest
-// release open, older ones folded, an anchor per release (#v0.7.0; the older #0.7.0, #v0-7-0 and #next still work).
+// /changelog/: every release in plain words, from CHANGELOG.md (virtual:changelog). The newest release is open and digestible
+// (each group shows its first few lines, "Show all N" for the rest); older releases are rows that open in place.
+// Anchors: #v0.7.0 (the older #0.7.0, #v0-7-0 and #next still work).
 import "./changelog.css";
-import { useEffect, useMemo, useState } from "react";
-import { ButtonLink, Changelog as Releases, type ChangelogRelease } from "fluid-goo";
+import { useEffect, useState } from "react";
+import { ButtonLink } from "fluid-goo";
 import { SiteFrame } from "../../frame/SiteFrame";
 import { shortDate, useRelease } from "../../ui/release";
 import { Column, PageHead } from "../shared/PageHead";
 import { Inline } from "./Inline";
-import { fromHash, idOf, latest, list, next, type Release } from "./model";
+import { autoTitle, count, fromHash, groupMeta, idOf, latest, list, next, type Release } from "./model";
 
-const KIND: Record<string, string> = { New: "new", Improved: "improved", Fixed: "fixed" };
+const PREVIEW = 3;
 
-function toRelease(r: Release): ChangelogRelease {
+function Groups({ r }: { r: Release }) {
   const id = idOf(r);
-  return {
-    id,
-    version: r.unreleased ? "Next" : r.version,
-    date: r.unreleased ? undefined : r.date ?? undefined,
-    status: r.unreleased ? "upcoming" : "released",
-    title: r.unreleased ? "In the works" : undefined,
-    summary: r.summary ? <Inline text={r.summary} /> : undefined,
-    changes: r.groups.flatMap((g) => g.items.map((text) => ({ kind: KIND[g.title] ?? "improved", text: <Inline text={text} /> }))),
-  };
+  return (
+    <div className="cl-groups">
+      {r.groups.filter((g) => g.items.length).map((g) => {
+        const rest = g.items.slice(PREVIEW);
+        return (
+          <section key={g.title} className="cl-group" aria-labelledby={`${id}-${g.title}`}>
+            <h3 id={`${id}-${g.title}`}>{groupMeta(g.title).label}<span>{g.items.length}</span></h3>
+            <ul>
+              {g.items.slice(0, PREVIEW).map((t) => <li key={t}><Inline text={t} /></li>)}
+            </ul>
+            {rest.length > 0 && (
+              <details className="cl-more">
+                <summary>Show all {g.items.length}</summary>
+                <ul>{rest.map((t) => <li key={t}><Inline text={t} /></li>)}</ul>
+              </details>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function Entry({ r, open, onToggle }: { r: Release; open: boolean; onToggle: (open: boolean) => void }) {
+  const id = idOf(r);
+  return (
+    <li id={id} className="cl-rel" data-latest={r === latest ? "" : undefined}>
+      <details open={open} onToggle={(e) => onToggle((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary>
+          <span className="cl-ver">{r.unreleased ? "Next" : r.version}</span>
+          <span className="cl-date">
+            {r.unreleased ? "In the works" : r.date ? <time dateTime={r.date}>{shortDate(r.date)}</time> : null}
+            {r === latest && <em>Latest</em>}
+          </span>
+          <span className="cl-sum">{r.summary ? <Inline text={r.summary} /> : autoTitle(r)}</span>
+          <span className="cl-count">{count(r)} changes</span>
+        </summary>
+        <Groups r={r} />
+      </details>
+    </li>
+  );
 }
 
 export function Changelog() {
   const { cta, phone, status } = useRelease();
-  const releases = useMemo(() => list.map(toRelease), []);
-  const [open, setOpen] = useState<string[]>(() => {
+  const [open, setOpen] = useState<Set<string>>(() => {
+    const s = new Set<string>(latest ? [idOf(latest)] : []);
     const hit = fromHash(location.hash);
-    return [...new Set([latest ? idOf(latest) : "", hit ?? ""].filter(Boolean))];
+    if (hit) s.add(hit);
+    return s;
   });
 
   // A hash (also the older forms) opens its release and scrolls there once the page is in.
@@ -37,7 +71,7 @@ export function Changelog() {
     const go = () => {
       const hit = fromHash(location.hash);
       if (!hit) return;
-      setOpen((o) => (o.includes(hit) ? o : [...o, hit]));
+      setOpen((o) => (o.has(hit) ? o : new Set(o).add(hit)));
       const reveal = () => document.getElementById(hit)?.scrollIntoView({ block: "start", behavior: "auto" });
       requestAnimationFrame(() => {
         reveal();
@@ -48,6 +82,15 @@ export function Changelog() {
     addEventListener("hashchange", go);
     return () => removeEventListener("hashchange", go);
   }, []);
+
+  const toggle = (id: string) => (o: boolean) =>
+    setOpen((s) => {
+      if (s.has(id) === o) return s;
+      const n = new Set(s);
+      if (o) n.add(id);
+      else n.delete(id);
+      return n;
+    });
 
   return (
     <SiteFrame current="/changelog/">
@@ -69,15 +112,11 @@ export function Changelog() {
           )}
         </PageHead>
         <Column className="cl-list">
-          <Releases
-            releases={releases}
-            collapsible
-            expanded={open}
-            onExpandedChange={setOpen}
-            anchors={(r) => r.id}
-            headingLevel={2}
-            aria-label="Release notes"
-          />
+          <ol aria-label="Release notes">
+            {list.map((r) => (
+              <Entry key={idOf(r)} r={r} open={open.has(idOf(r))} onToggle={toggle(idOf(r))} />
+            ))}
+          </ol>
         </Column>
       </main>
     </SiteFrame>

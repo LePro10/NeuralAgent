@@ -2,3 +2,16 @@
 .lp-live__head { padding-top: 0; padding-bottom: clamp(24px, 4cqi, 56px); }
 .lp-live__poster { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .lp-live__more { display: flex; justify-content: center; padding: clamp(20px, 3cqi, 40px) var(--fg-site-gutter) 0; }
+
+/* The app is the picture: wider than the text column, a narrow rail of chapters beside it, a short stretch per chapter */
+.lp-live .fg-live-demo { max-width: min(1640px, 100%); }
+.lp-live .fg-live-demo--wide { grid-template-columns: minmax(220px, 0.26fr) minmax(0, 1fr); column-gap: clamp(24px, 3.5cqi, 56px); }
+.lp-live .fg-live-demo--wide .fg-live-demo__chapters { padding-block: 8svh 14svh; }
+.lp-live .fg-live-demo--wide .fg-live-demo__chapter { min-height: 46svh; }
+.lp-live .fg-live-demo__description { font-size: var(--fg-text-body); }
+.lp-live .fg-live-demo__hint { font-size: var(--fg-text-subhead); }
+/* The phone frame has an island on top: the poster starts under it */
+.lp-live .fg-product-shot--phone .lp-live__poster { margin-top: 34px; height: calc(100% - 34px); }
+@container fg-site (max-width: 700px) {
+  .lp-live .fg-live-demo__description { font-size: var(--fg-text-callout); }
+}

@@ -9,7 +9,7 @@
 .dl-state { margin: 0; font-family: var(--fg-font-display); font-size: var(--fg-text-title2); font-weight: var(--fg-weight-semibold); letter-spacing: -0.02em; }
 .dl-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--fg-space-2); }
 .dl-chips a { display: inline-flex; gap: 6px; align-items: baseline; min-height: 44px; align-items: center; padding: 0 16px; border-radius: var(--fg-radius-full); background: var(--fg-fill-tertiary); color: inherit; text-decoration: none; font-weight: var(--fg-weight-medium); }
-.dl-chips a span { color: var(--fg-label-secondary); font-weight: var(--fg-weight-regular); font-size: var(--fg-text-subhead); }
+.dl-chips a span { color: var(--fg-label-secondary); font-weight: var(--fg-weight-regular); font-size: var(--fg-text-body); }
 .dl-field { width: min(100%, 26rem); min-height: 44px; padding: 0 14px; border-radius: var(--fg-radius-md); border: 1px solid var(--fg-separator); background: var(--fg-fill-quaternary); color: inherit; font: inherit; }
 
 .dl-block { padding-block: clamp(48px, 8cqi, 112px); border-top: 1px solid var(--fg-separator); }
@@ -35,7 +35,7 @@
   font-style: normal; font-size: var(--fg-text-footnote); font-weight: var(--fg-weight-medium); color: var(--fg-accent);
   padding: 2px 10px; border-radius: var(--fg-radius-full); background: color-mix(in srgb, var(--fg-accent) 14%, transparent);
 }
-.dl-row__detail { grid-area: detail; color: var(--fg-label-secondary); font-size: var(--fg-text-callout); }
+.dl-row__detail { grid-area: detail; color: var(--fg-label-secondary); font-size: var(--fg-text-body); }
 .dl-row__file { grid-area: file; margin-top: 4px; font-family: var(--fg-font-mono); font-size: var(--fg-text-footnote); color: var(--fg-label-tertiary); overflow-wrap: anywhere; }
 .dl-row__go { grid-area: go; align-self: center; color: var(--fg-accent); font-weight: var(--fg-weight-medium); }
 @media (hover: hover) { .dl-row:hover .dl-row__name { color: var(--fg-accent); } }
@@ -51,7 +51,7 @@
 .dl-first { margin-top: clamp(28px, 4cqi, 56px); display: grid; }
 .dl-sys { display: grid; gap: var(--fg-space-3); padding-block: clamp(20px, 3cqi, 32px); border-top: 1px solid var(--fg-separator); }
 .dl-sys h3 { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-family: var(--fg-font-display); font-size: clamp(1.25rem, 1rem + 1cqi, 1.75rem); font-weight: var(--fg-weight-semibold); letter-spacing: -0.02em; }
-.dl-sys ol, .dl-ol { margin: 0; padding-left: 1.25em; display: grid; gap: 10px; color: var(--fg-label-secondary); font-size: var(--fg-text-callout); line-height: 1.5; text-wrap: pretty; }
+.dl-sys ol, .dl-ol { margin: 0; padding-left: 1.25em; display: grid; gap: 10px; color: var(--fg-label-secondary); font-size: var(--fg-text-body); line-height: 1.5; text-wrap: pretty; }
 .dl-sys ol li::marker, .dl-ol li::marker { color: var(--fg-label-tertiary); }
 .dl-sys a, .dl-ol a, .dl-note a { color: var(--fg-accent); text-underline-offset: 0.2em; }
 .dl-ol { margin-top: clamp(24px, 4cqi, 40px); max-width: 40rem; }
@@ -64,13 +64,13 @@
 .dl-list { margin: clamp(28px, 4cqi, 56px) 0 0; display: grid; }
 .dl-list > div { display: grid; gap: 4px; padding-block: 16px; border-top: 1px solid var(--fg-separator); }
 .dl-list dt { font-weight: var(--fg-weight-medium); font-size: var(--fg-text-body); }
-.dl-list dd { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-callout); line-height: 1.5; text-wrap: pretty; }
+.dl-list dd { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-body); line-height: 1.5; text-wrap: pretty; }
 @container fg-site (min-width: 760px) { .dl-list > div { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 32px; } }
 
 /* More */
 .dl-more { display: grid; padding-block: clamp(32px, 5cqi, 56px) 0; }
 .dl-more a { display: grid; gap: 2px; padding-block: 16px; min-height: 44px; border-top: 1px solid var(--fg-separator); color: inherit; text-decoration: none; }
 .dl-more b { font-weight: var(--fg-weight-medium); }
-.dl-more span { color: var(--fg-label-secondary); font-size: var(--fg-text-subhead); overflow-wrap: anywhere; }
+.dl-more span { color: var(--fg-label-secondary); font-size: var(--fg-text-body); overflow-wrap: anywhere; }
 @media (hover: hover) { .dl-more a:hover b { color: var(--fg-accent); } }
 @container fg-site (min-width: 760px) { .dl-more { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--fg-space-8); } }

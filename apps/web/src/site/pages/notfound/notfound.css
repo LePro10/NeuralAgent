@@ -6,15 +6,6 @@
   display: grid;
   justify-items: start;
 }
-.nf-cmd {
-  margin: 0 0 clamp(20px, 3cqi, 32px);
-  display: grid;
-  gap: 2px;
-  font-family: var(--fg-font-mono);
-  font-size: var(--fg-text-footnote);
-  color: var(--fg-label-tertiary);
-  overflow-wrap: anywhere;
-}
 .nf-title {
   margin: 0;
   font-family: var(--fg-font-display);
@@ -27,7 +18,7 @@
 .nf-lead {
   margin: clamp(16px, 2.4cqi, 28px) 0 0;
   max-width: 34rem;
-  font-size: clamp(1.0625rem, 0.98rem + 0.5cqi, 1.375rem);
+  font-size: clamp(1.1875rem, 1rem + 0.7cqi, 1.5rem);
   line-height: 1.45;
   color: var(--fg-label-secondary);
   text-wrap: pretty;
@@ -52,6 +43,6 @@
   text-decoration: none;
   border-bottom: 1px solid var(--fg-separator);
 }
-.nf-links b { font-weight: var(--fg-weight-medium); }
-.nf-links span { font-size: var(--fg-text-subhead); color: var(--fg-label-secondary); }
+.nf-links b { font-weight: var(--fg-weight-medium); font-size: 1.25rem; }
+.nf-links span { font-size: var(--fg-text-body); color: var(--fg-label-secondary); }
 @media (hover: hover) { .nf-links a:hover b { color: var(--fg-accent); } }

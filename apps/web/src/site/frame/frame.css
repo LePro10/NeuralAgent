@@ -2,6 +2,8 @@
 
 /* The page sits on the window surface of the kit and never scrolls sideways. */
 html { -webkit-text-size-adjust: 100%; }
+/* The kit's text tokens are in rem and the kit sets the root to 15 px (.fg-root); the site reads from 16 px: body 17, footnote 13, caption 12. */
+html.fg-root { font-size: 16px; }
 body { margin: 0; background: var(--fg-window, Canvas); }
 #root { min-height: 100svh; }
 

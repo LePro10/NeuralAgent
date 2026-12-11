@@ -5,11 +5,11 @@
 .gt__actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .gt__cmd { display: grid; gap: 8px; width: 100%; margin-top: 8px; }
 .gt__list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--fg-separator); }
-.gt__list li { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--fg-separator); font-size: var(--fg-text-subhead); }
+.gt__list li { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--fg-separator); font-size: var(--fg-text-body); }
 .gt__name { font-weight: var(--fg-weight-semibold); }
 .gt__detail { color: var(--fg-label-secondary); }
-.gt__links { display: flex; gap: 14px; justify-content: end; }
-.gt__links a { color: var(--fg-accent); text-decoration: none; }
+.gt__links { display: flex; gap: 8px; justify-content: end; }
+.gt__links a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; margin-block: -12px; color: var(--fg-accent); text-decoration: none; }
 .gt__links a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .gt__list li.is-you .gt__name::after { content: " · yours"; font-weight: var(--fg-weight-regular); color: var(--fg-label-tertiary); }
 @container fg-site (max-width: 860px) {
