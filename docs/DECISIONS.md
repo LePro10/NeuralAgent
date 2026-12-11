@@ -1287,7 +1287,7 @@ them) settled these lasting choices:
   SVG, nominative use); same-name profiles show their command.
 - **Every Claude pane keeps its composer** (this reverses D96's "only the focused pane has one");
   an unfocused one rests without light or blur. The composer takes the Intelligence look only
-  with the light set to "Always" (owner may want it back by default: open question).
+  with the light set to "Always" (superseded by D100: the library default is back).
 - **Settings build their section after the dialog has grown** (the section's mount cost moved
   out of the opening animation).
 - **Alert sounds are made in code** (Web Audio, three sets: Glass default, Drop, Bell); the
@@ -1302,3 +1302,36 @@ them) settled these lasting choices:
   may run next to the installed one: it refuses to start without its own home and never touches
   autostart, the installed service, hotkeys or the updater (`test_instance.rs`,
   `scripts/dev/test-app.sh`). Test homes keep Discord presence off.
+
+## D100 — The owner's fix round of 2026-12-11
+Second look of the owner (list: `research-local/round-2026-12-11/issues.md` R1–R12, lane reports
+`A`–`D` beside it). Lasting choices:
+- **AI light = the library default** (supersedes D99's composer-light rule): Fluid Goo's
+  `DEFAULT_INTELLIGENCE`. The prompt bar and the run bar wear the light while Claude works, a pane's
+  edge lights only for needs you (orange) and failed (red); "Always" adds every working pane,
+  "Never" switches it off. In a wall only the focused pane's composer and bar are lit. Alternative
+  kept from D99 (lit only with "Always"): the owner read it as broken; lighting every composer:
+  16 lights in a wall.
+- **Run bar in chat panes** (`claude/RunBar.tsx`, `runPhrase.ts`): the example's bar (state, step,
+  one clock, Stop); the pane header's status steps aside while it shows; the running turn shows one
+  "Thinking…" line. The phone island shows the same step.
+- **New tab is a small dialog** (`workspace/NewTab.tsx`: agents 1–9, Files, Preview, Empty tab);
+  the empty pane (launcher) says folder, branch and the keys that grow a wall. An agent still starts
+  at once (D99). Alternative: the full-window launcher the owner disliked.
+- **Kept tabs**: the last 4 visited tabs (at most 12 terminals, the WebGL limit) stay mounted,
+  hidden with `content-visibility` and `inert`, same box so nothing refits. Alternatives: React
+  `<Activity>` (re-runs effects, terminals rebuilt), remount (150–300 ms). Pane size is measured
+  before the first paint and the header capsule waits for it (no wobble).
+- **Add workspace lists folders in the dialog**: macOS's NSOpenPanel costs 1–1.6 s to appear, the
+  daemon 1–7 ms. "Choose in Finder…" stays one button away.
+- **Menus clip a fitting list** (`lib/menuFit.ts` + `styles/menus.css`): the gliding highlight
+  overshot the list by 1 px and flashed a scrollbar; lists whose rows fit get `overflow-y: clip`,
+  long ones still scroll. **The palette has a fixed result height** (no resize morph per keystroke).
+- **Settings glyphs are monochrome** (bare symbol, no tile; a grey tile was tried and read as a
+  checkbox). **Pages are centred** (`margin-inline: auto` on the page body; the toolbar title stays
+  left). **Wallpapers are optional** (nine, own store `neuralagent.wallpaper`, a fixed layer under
+  the glass; off by default).
+- **Scrollbars hide while the shell animates**: `.na-desk` clips (the sliding column overshot the
+  window), and `desktop/settling.ts` sets `data-na-settling` for 450–800 ms on sidebar, resize, tab
+  switch, split and zoom. Sidebar and header text is `user-select: none`; the tab menu hangs under
+  its tab.

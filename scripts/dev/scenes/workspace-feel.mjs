@@ -217,7 +217,11 @@ export default async ({ p, shot, sleep, phone, home, args }) => {
       }));
       await sleep(300);
     };
-    await measure("new tab", () => p.getByRole("button", { name: "New tab" }).first().click());
+    // "New tab" opens a dialog (workspace/NewTab.tsx); "Empty tab" gives the launcher pane.
+    await measure("new tab", async () => {
+      await p.getByRole("button", { name: "New tab" }).first().click();
+      await p.getByRole("button", { name: "Empty tab" }).click();
+    });
     await shot("w6-launcher");
     await measure("switch tab", () => p.locator("[role=tab]").first().click());
     await measure("switch back", () => p.locator("[role=tab]").last().click());

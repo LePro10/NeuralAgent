@@ -5,6 +5,30 @@ Current state for a fresh session. Start with [../AGENTS.md](../AGENTS.md) (rule
 plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoffs:
 [archive/HANDOFF-2026-10-30.md](archive/HANDOFF-2026-10-30.md) and git history of this file.
 
+## Owner's fix round, 2026-12-11 (done, nothing pushed, released or deployed)
+Material (git-ignored): `research-local/round-2026-12-11/` (`issues.md` R1–R12, lane reports
+`A`–`D`, shots, `B/calm.mjs` measurement scene). Decisions: D100. Commits `8e9e680..HEAD`.
+- **Done**: R1/R2 AI light = library default, run bar and thinking line in chat panes, phone island
+  shows the step; R3 calm tab/workspace switch (kept tabs: 4 tabs / 12 terminals); R4 New tab dialog
+  and richer empty pane; R5 no text selection on right-click, menu under the tab; R6 no scrollbar
+  flash in menus (menuFit); R7 centred pages; R8 Add workspace lists folders in the dialog; R9 nine
+  optional wallpapers; R10 monochrome Settings glyphs; R11 palette keeps its size; R12 no scrollbars
+  while the shell animates.
+- **Checked**: browser only (headless WebKit, Vite dev build), not the real Tauri window:
+  `pnpm typecheck`, `pnpm test`, `lint:tokens` green; scenes `workspace-flow`, `workspace-feel`
+  (new-tab step now picks "Empty tab"), `claude-states`; frame numbers in `B-report.md`.
+- **Open**: real WKWebView (overlay bars may flash once when `data-na-settling` ends: then use
+  opacity only), NSOpenPanel button, real Claude turn and "Done" end of a run, phone, a wall of
+  working panes, Windows. A workspace switch still remounts its view (100–140 ms; keep the last
+  workspace mounted is the next step). Run bar on error has no Retry. `AddWorkspace.tsx` and
+  `NeuralPage.tsx` still use coloured icon tiles. Two web tests ("only N events in 40 s") are
+  timing-flaky under load.
+- **Fluid Goo gaps** (fix upstream, no release without the owner): AppShell frame does not clip
+  the sliding column; Tabs/NavList/AppShell labels are selectable; `.fg-list__drop` adds scroll
+  overflow; CommandPalette's SourceMorph resize should be optional; GlassGroup animates buttons
+  removed before the first paint; no `AgentRunBanner` export; `AgentMessage` has no empty
+  thinking mode; FluidApp has no background prop (wallpaper is a layer).
+
 ## Owner's fix round, 2026-12-10/11 (done, nothing pushed, released or deployed)
 The owner tried the redesign and dictated 21 screenshots of problems; an auditor found 35 more.
 Everything is in `research-local/round-2026-12-10/` (git-ignored): `issues.md` (owner's IDs W1–W11,
@@ -28,7 +52,6 @@ C1–C5, S1–S6, P1–P5), `audit.md` (A1–A35), lane reports `W`, `C`, `S`, `
   reproduced, mitigated. While offline, the palette's "Add workspace…" and ⌘N still offer.
   Phone push stays generic (bodies are not sealed; sealing needs relay + both clients).
 - **Owner decisions pending**: pick a sound set (Glass default, Drop, Bell; WAVs in `S/sounds/`);
-  whether the composer glows by default again (now only with the light on "Always", D99);
   W10 traffic lights (`trafficLightPosition {x:21, y:30}`) must be checked in the real window.
 - **Not seen**: a real phone, the PWA, Android WebView, a macOS notification banner, the sounds.
 - **Caution**: lane C's `/advisor` test rewrote the owner's `~/.claude/settings.json` (model,
