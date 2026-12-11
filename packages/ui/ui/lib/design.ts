@@ -22,9 +22,10 @@ export const fluidAccentColor = (accent: FluidAccent) => `var(--fg-system-${acce
 
 /**
  * When the AI light shows (Fluid Goo's light around the composer, a pane's or the window's edge
- * and the run bar). `alerts`: a pane lights only when its agent needs you (orange) or failed
- * (red). With many panes open, a light that is on whenever something works says nothing.
- * `always`: also while agents work. `off`: never.
+ * and the run bar). `alerts` is the library's default (`DEFAULT_INTELLIGENCE`, as in its Claude
+ * Code example): the prompt bar and the run bar wear the light while Claude works, and a pane's
+ * edge lights only when its agent needs you (orange) or failed (red), so a wall of panes stays
+ * calm. `always`: every working agent's pane edge glows too. `off`: never.
  */
 export const AI_LIGHTS = ['alerts', 'always', 'off'] as const;
 export type AiLight = (typeof AI_LIGHTS)[number];
@@ -48,7 +49,8 @@ export function aiLightSettings(light: AiLight): Required<IntelligenceSettings> 
     case 'off':
       return { composer: false, window: 'off', runBar: 'plain', pull: false, palette: 'spectrum' };
     default:
-      return { composer: true, window: 'alerts', runBar: 'alerts', pull: true, palette: 'spectrum' };
+      // = fluid-goo's DEFAULT_INTELLIGENCE (spelled out: this module is also loaded by plain Node tests)
+      return { composer: true, window: 'alerts', runBar: 'lit', pull: true, palette: 'spectrum' };
   }
 }
 

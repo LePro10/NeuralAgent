@@ -9,9 +9,9 @@ test('saved look preferences are made safe', () => {
   assert.deepEqual(prefsOf({ accent: 'violet', light: 'rainbow', ...{ design: 'neural', background: 'aurora', glass: true } }), FLUID_DEFAULTS);
 });
 
-test('the AI light is alerts-only unless asked otherwise', () => {
+test('the AI light is the library default (prompt bar + alerts) unless asked otherwise', () => {
   assert.equal(FLUID_DEFAULTS.light, 'alerts');
-  assert.deepEqual(aiLightSettings('alerts'), { composer: true, window: 'alerts', runBar: 'alerts', pull: true, palette: 'spectrum' });
+  assert.deepEqual(aiLightSettings('alerts'), { composer: true, window: 'alerts', runBar: 'lit', pull: true, palette: 'spectrum' });
   assert.equal(aiLightSettings('always').window, 'always');
   const off = aiLightSettings('off');
   assert.deepEqual([off.composer, off.window, off.runBar], [false, 'off', 'plain']);

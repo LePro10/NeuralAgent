@@ -28,8 +28,8 @@ const CLARITY = [
 const clarityOf = (t: number) => CLARITY.reduce((best, o) => (Math.abs(Number(o.value) - t) < Math.abs(Number(best.value) - t) ? o : best)).value;
 
 const LIGHTS: Record<AiLight, { label: string; description: string }> = {
-  alerts: { label: "When an agent needs you", description: "Orange when it asks, red when it failed" },
-  always: { label: "Also while agents work", description: "Every working agent glows" },
+  alerts: { label: "Message field and alerts", description: "The field glows while Claude works; a pane turns orange when it asks, red when it failed" },
+  always: { label: "Also every working pane", description: "The edge of each working agent's pane glows too" },
   off: { label: "Never", description: "No light at all" },
 };
 const LIGHT_OPTIONS = AI_LIGHTS.map((value) => ({ value, ...LIGHTS[value] }));
@@ -107,7 +107,7 @@ export function AppearancePanel() {
         <SelectRow stack
           anchor="light"
           label="Show the light"
-          keywords={["glow", "edge", "border", "needs you", "alerts"]}
+          keywords={["glow", "edge", "border", "needs you", "alerts", "rgb", "message field", "run bar"]}
           value={light}
           options={LIGHT_OPTIONS}
           onChange={(v) => setFluidPrefs({ light: v })}
