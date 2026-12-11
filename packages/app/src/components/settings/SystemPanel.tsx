@@ -116,7 +116,7 @@ export function SystemPanel({ hostName }: { hostName?: string }) {
             data-setting="service"
             label="Background service"
             description="Keeps your agents running when the window is closed"
-            detail={`Running since ${ago(info.started_at)}`}
+            detail="Running"
             keywords={["daemon", "restart", "service"]}
             onClick={() => nav.push("service", "Background service", <ServiceDetail hostName={hostName} />)}
           />

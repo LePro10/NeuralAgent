@@ -8,7 +8,6 @@ import {
   Banner,
   Button,
   DocTextIcon,
-  GlobeIcon,
   MapIcon,
   Progress,
   SettingRow,
@@ -84,9 +83,10 @@ export function AboutPanel({ hostName }: { hostName: string | null }) {
           onClick={requestTour}
         />
       </SettingsGroup>
+      {/* Plain links, no tiles (a tile marks a place in the app); the privacy policy lives in
+          Privacy and support, next to what it explains. */}
       <SettingsGroup>
-        <SettingRow icon={<GlobeIcon />} iconColor="blue" label="Website" detail="agent.neuralhub.dev" onClick={() => platform.openExternal(SITE)} />
-        <SettingRow label="Privacy policy" onClick={() => platform.openExternal(`${SITE}/privacy`)} />
+        <SettingRow label="Website" detail="agent.neuralhub.dev" onClick={() => platform.openExternal(SITE)} />
         <SettingRow label="Terms" onClick={() => platform.openExternal(`${SITE}/terms`)} />
         <SettingRow label="Imprint" onClick={() => platform.openExternal(`${SITE}/imprint`)} />
       </SettingsGroup>

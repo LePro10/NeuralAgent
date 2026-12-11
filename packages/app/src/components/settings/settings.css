@@ -89,6 +89,26 @@
   scrollbar-width: none;
 }
 
+/* A section's coloured tile in the list (kit.tsx Tile): the phone's Settings rows draw the same
+   (the library's SettingRow tile: a quarter of its edge as the radius, the symbol at 0.6). */
+.na-set-tile {
+  --na-tile: 20px;
+
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--na-tile);
+  height: var(--na-tile);
+  border-radius: calc(var(--na-tile) * 0.25);
+  box-shadow: inset 0 0 0 0.5px var(--fg-material-edge);
+  color: var(--fg-on-solid);
+  font-size: calc(var(--na-tile) * 0.6);
+}
+
+.na-settings__nav .fg-nav__icon:has(> .na-set-tile) {
+  width: 20px;
+}
+
 .na-settings__main {
   display: flex;
   flex-direction: column;
@@ -214,6 +234,12 @@
 .na-set-mono {
   font-size: var(--fg-text-caption1);
   overflow-wrap: anywhere;
+}
+
+/* A path (kit.tsx Path) breaks after a "/" or a space; inside a name only when the name alone is
+   longer than the row. */
+.na-set-path {
+  overflow-wrap: break-word;
 }
 
 .na-set-slider {

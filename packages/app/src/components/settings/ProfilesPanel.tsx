@@ -7,7 +7,7 @@ import { joinArgs, splitArgs } from "../../lib/profiles";
 import { useClient, useDaemon } from "../../lib/store";
 import { useTypeFirst } from "../../lib/typeFirst";
 import { AgentGlyph } from "../AgentGlyph";
-import { Actions, Block, Stack, fail, useConfirm } from "./kit";
+import { Actions, Block, Path, Stack, fail, useConfirm } from "./kit";
 import { useSettingsNav } from "./nav";
 import type { Detail } from "./sections";
 
@@ -51,7 +51,7 @@ export function ProfilesPanel() {
             icon={<AgentGlyph engine={p.engine} size={16} />}
             iconColor="gray"
             label={p.name}
-            description={<span className="na-set-mono">{[p.command, joinArgs(p.args)].filter(Boolean).join(" ")}</span>}
+            description={<Path>{[p.command, joinArgs(p.args)].filter(Boolean).join(" ")}</Path>}
             onClick={() => open(p)}
           />
         ))}

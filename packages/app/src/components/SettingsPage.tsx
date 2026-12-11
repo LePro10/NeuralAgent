@@ -46,6 +46,7 @@ import { phoneRouter, usePhoneNav } from "../lib/phoneRoute";
 import { closeSettings, resolveSection, takeSettingsAnchor, takeSettingsSection, useSettingsRoute, type SectionId } from "../lib/settingsRoute";
 import { useDaemon, usePlatform } from "../lib/store";
 import { openUpdateDialog, useUpdates } from "../lib/updates";
+import { Tile } from "./settings/kit";
 import { SettingsNavCtx, type SettingsNav } from "./settings/nav";
 import { searchSettings, type IndexRow } from "./settings/searchIndex";
 import { useSections, type Detail, type SectionDef, type SectionGroup } from "./settings/sections";
@@ -281,7 +282,7 @@ function DialogBody() {
   const item = (s: SectionDef) => ({
     value: s.id,
     label: s.title,
-    icon: s.icon,
+    icon: <Tile color={s.color}>{s.icon}</Tile>,
     badge: s.attention ? <Badge tone="warning" variant="solid" dot aria-label="Needs you" /> : undefined,
   });
   const sections: NavSection[] = found

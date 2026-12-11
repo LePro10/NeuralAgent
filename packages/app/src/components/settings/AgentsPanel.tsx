@@ -9,8 +9,8 @@ import { builderAgents } from "../../lib/autopilot";
 import { phoneRouter } from "../../lib/phoneRoute";
 import { closeSettings } from "../../lib/settingsRoute";
 import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
-import { AgentGlyph } from "../AgentGlyph";
-import { Controls, STACK, SelectRow, Stack, Value, fail, useSettings } from "./kit";
+import { AgentLogo } from "../AgentLogo";
+import { Controls, Path, STACK, SelectRow, Stack, Value, fail, useSettings } from "./kit";
 
 /** The workspace an install runs in: the one Settings → Agents was opened from, else the first. */
 let installTarget: string | null = null;
@@ -109,10 +109,10 @@ export function AgentsPanel() {
           {installed.map((a) => (
             <SettingRow
               key={a.id}
-              icon={<AgentGlyph engine={a.id} size={16} />}
+              icon={<AgentLogo engine={a.id} size={18} />}
               iconColor="gray"
               label={a.name}
-              description={<span className="na-set-mono">{a.path}</span>}
+              description={<Path>{a.path}</Path>}
               control={
                 <Controls>
                   {a.version && <Value>{a.version}</Value>}
@@ -134,10 +134,10 @@ export function AgentsPanel() {
           {available.map((a) => (
             <SettingRow
               key={a.id}
-              icon={<AgentGlyph engine={a.id} size={16} />}
+              icon={<AgentLogo engine={a.id} size={18} />}
               iconColor="gray"
               label={a.name}
-              description={a.install_note ?? <span className="na-set-mono">{a.install}</span>}
+              description={a.install_note ?? <Path>{a.install}</Path>}
               control={
                 <Controls>
                   {docs(a)}

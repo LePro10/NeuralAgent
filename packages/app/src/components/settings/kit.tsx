@@ -3,7 +3,7 @@
 // library's SettingsGroup / SettingRow. Styles: settings.css.
 import type { Settings } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
-import { Dialog, Select, SettingRow, Switch, type SelectOption, type SettingRowProps } from "fluid-goo";
+import { Dialog, Select, SettingRow, Switch, type SelectOption, type SettingRowProps, type SystemColor } from "fluid-goo";
 import { useCallback, useId, useState, type ReactNode } from "react";
 import { useClient, useDaemon } from "../../lib/store";
 
@@ -66,6 +66,37 @@ export function useConfirm(): [(a: Ask) => void, ReactNode] {
 /** A value at the end of a row that is only read ("0.9.2", "3 days ago"). */
 export function Value({ children, mono }: { children: ReactNode; mono?: boolean }) {
   return <span className={mono ? "na-set-value na-set-value--mono" : "na-set-value"}>{children}</span>;
+}
+
+/**
+ * A path or a command line in a row's description: the home folder as "~", and lines that break
+ * after a "/" or a space, never inside a folder's name (only a name longer than the row breaks).
+ */
+export function Path({ children }: { children: string }) {
+  const short = children.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
+  const parts = short.split(/(?<=[/ ])/);
+  return (
+    <span className="na-set-mono na-set-path" title={children}>
+      {parts.map((p, i) => (
+        <span key={i}>
+          {p}
+          {i < parts.length - 1 && <wbr />}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * A section's symbol on its coloured tile, as the rows of the phone's Settings list draw it (the
+ * library's SettingRow tile): the desktop dialog's section list speaks the same language.
+ */
+export function Tile({ color, children }: { color: SystemColor | "accent"; children: ReactNode }) {
+  return (
+    <span className="na-set-tile" style={{ background: color === "accent" ? "var(--fg-accent)" : `var(--fg-system-${color}-solid)` }} aria-hidden>
+      {children}
+    </span>
+  );
 }
 
 /** Several controls at the end of one row. */

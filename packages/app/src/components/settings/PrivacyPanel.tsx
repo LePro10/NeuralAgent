@@ -52,6 +52,7 @@ export function PrivacyPanel() {
           }
         />
         {shown && <Code text={shown} />}
+        <SettingRow label="Privacy policy" onClick={() => platform.openExternal(`${SITE}/privacy`)} />
       </SettingsGroup>
       <SettingsGroup title="Support" footer="Without an account nothing leaves this computer except the usage ping above and update checks.">
         <SettingRow
@@ -63,7 +64,6 @@ export function PrivacyPanel() {
           keywords={["bug", "feedback", "support", "help", "diagnostics", "log"]}
           onClick={() => nav.push("report", "Report a problem", <ReportForm />)}
         />
-        <SettingRow label="Privacy policy" onClick={() => platform.openExternal(`${SITE}/privacy`)} />
       </SettingsGroup>
       <YourReports />
     </Stack>

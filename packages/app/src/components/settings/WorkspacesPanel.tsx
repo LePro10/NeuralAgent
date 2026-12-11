@@ -3,7 +3,7 @@
 import { Button, EmptyState, FolderIcon, SettingRow, SettingsGroup, TextField } from "fluid-goo";
 import { useEffect, useState } from "react";
 import { useClient, useDaemon } from "../../lib/store";
-import { Actions, Block, Stack, SwitchRow, Value, fail, useConfirm } from "./kit";
+import { Actions, Block, Path, Stack, SwitchRow, Value, fail, useConfirm } from "./kit";
 import { useSettingsNav } from "./nav";
 
 export function WorkspacesPanel() {
@@ -23,7 +23,7 @@ export function WorkspacesPanel() {
               icon={<FolderIcon />}
               iconColor={w.approved ? "blue" : "gray"}
               label={w.name}
-              description={<span className="na-set-mono">{w.path}</span>}
+              description={<Path>{w.path}</Path>}
               detail={running ? `${running} running` : w.approved ? "Approved" : undefined}
               onClick={() => nav.push(`ws-${w.id}`, w.name, <WorkspaceDetail id={w.id} />)}
             />
@@ -59,7 +59,7 @@ export function WorkspaceDetail({ id }: { id: string }) {
       </SettingsGroup>
       <SettingsGroup>
         <SwitchRow label="Approved" description="Phones, browsers and Neural may start and control agents here without asking" checked={w.approved} onChange={(approved) => void update({ approved })} />
-        <SettingRow label="Folder" description={<span className="na-set-mono">{w.path}</span>} />
+        <SettingRow label="Folder" description={<Path>{w.path}</Path>} />
         {w.git && <SettingRow label="Branch" control={<Value mono>{w.git.branch}</Value>} />}
       </SettingsGroup>
       <Actions>
