@@ -6,7 +6,7 @@ export interface Faq { q: string; a: string }
 export const FAQ: Faq[] = [
   {
     q: "Does NeuralAgent upload my code?",
-    a: "No. Agents, terminals and files stay on your computer, in a background service that keeps running when you close the window, and NeuralAgent keeps no cloud copy. The agents you run still talk to their own providers, as they do in any terminal, and Neural sends its conversation to the model provider you choose. Remote access goes through a relay that only passes end-to-end encrypted messages between your own devices.",
+    a: "No. Agents, terminals and files stay on your computer, in a background service that keeps running when you close the window, and NeuralAgent keeps no cloud copy. The agents you run still talk to their own providers, as they do in any terminal. Remote access goes through a relay that only passes end-to-end encrypted messages between your own devices.",
   },
   {
     q: "Which agents does it run?",
@@ -14,7 +14,7 @@ export const FAQ: Faq[] = [
   },
   {
     q: "What does it cost?",
-    a: "NeuralAgent is free and open source under the AGPL-3.0. The agent CLIs and Neural's model provider bill you separately, through your own subscriptions or keys.",
+    a: "NeuralAgent is free and open source under the AGPL-3.0. The agent CLIs bill you separately, through your own subscriptions or keys.",
   },
   {
     q: "Can I try it without installing?",
@@ -26,11 +26,7 @@ export const FAQ: Faq[] = [
   },
   {
     q: "What can the relay see?",
-    a: "The relay sees who is connected and when: your account, device names and public keys, connection times and how much data moves. It never sees what your agents show or do, that is ciphertext. A push notification also tells Google, Apple or Mozilla that an event happened, such as an agent needing you. Two limits are worth knowing: a phone added by signing in trusts the relay's key directory the first time (QR pairing avoids that), and the relay also serves the web app, so encryption does not help against a compromised server shipping malicious web code. [The details are above.](#security)",
-  },
-  {
-    q: "How does Neural work, and what does it need?",
-    a: "Neural is the voice orchestrator. Wake word, dictation and speech output run on your computer after a one-time download of about 630 MB; the local speech models are verified on macOS only. The thinking is done by a model provider you choose and pay for, for example NeuralHub, Anthropic, an OpenAI-compatible API or a local Ollama. The key stays in your system keychain.",
+    a: "The relay sees who is connected and when: your account, device names and public keys, connection times and how much data moves. It never sees what your agents show or do, that is ciphertext. A push notification also tells Google, Apple or Mozilla that an event happened, such as an agent needing you. Two limits are worth knowing: a phone added by signing in trusts the relay's key directory the first time (QR pairing avoids that), and the relay also serves the web app, so encryption does not help against a compromised server shipping malicious web code. [The details are on the security page.](/security/)",
   },
   {
     q: "What happens when I update the app?",

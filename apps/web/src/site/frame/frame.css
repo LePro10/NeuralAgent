@@ -1,0 +1,17 @@
+/* The frame's own CSS (SiteFrame.tsx). Tokens only; the kit does the rest. */
+
+/* The page sits on the window surface of the kit and never scrolls sideways. */
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--fg-window, Canvas); }
+#root { min-height: 100svh; }
+
+/* The mark (the pane N): panes in ink, the accent pane in the accent. The kit sizes it. */
+.na-frame-mark rect { fill: var(--fg-label-primary); }
+.na-frame-mark rect.na-frame-mark__accent { fill: var(--fg-accent); }
+
+/* Footer fine print: the licence link reads as part of the line, not as a call to action. */
+.na-frame-legal a { color: inherit; text-decoration: underline; text-decoration-color: var(--fg-separator); text-underline-offset: 0.2em; }
+.na-frame-legal a:hover { text-decoration-color: currentColor; }
+
+/* A page of the frame that is a calm document (legal, 404): a column in the page's own gutters. */
+.na-frame-page { padding-block: clamp(72px, 12vw, 128px) clamp(56px, 8vw, 96px); }

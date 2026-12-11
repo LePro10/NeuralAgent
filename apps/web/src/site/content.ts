@@ -97,3 +97,56 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
     ],
   },
 ];
+
+// ── The new frame (site/frame/SiteFrame.tsx) ──────────────────────────────────────────────────────────────────
+// Header links and footer columns of the Fluid Goo site. No shelved features (Neural, Autopilot, History; D98).
+// The old NAV_LINKS / FOOTER_COLUMNS above stay for the pages still on the old foundation until the cleanup.
+
+/** Header links; `match` is the path prefix that marks the page as current. */
+export const FRAME_NAV = [
+  { label: "Overview", href: "/", match: "/" },
+  { label: "Features", href: "/features/", match: "/features/" },
+  { label: "Security", href: "/security/", match: "/security/" },
+  { label: "Changelog", href: "/changelog/", match: "/changelog/" },
+] as const;
+
+/** Footer link columns. Hash links point at the landing page (`/#faq`) so they work from every page. */
+export const FRAME_FOOTER: FooterColumn[] = [
+  {
+    title: "Product",
+    links: [
+      { label: "Overview", href: "/" },
+      { label: "Features", href: "/features/" },
+      { label: "Live demo", href: "/demo/" },
+      { label: "Security", href: "/security/" },
+      { label: "FAQ", href: "/#faq" },
+    ],
+  },
+  {
+    title: "Get it",
+    links: [
+      { label: "Download", href: "/download/" },
+      { label: "Web remote", href: "/app/" },
+      { label: "Changelog", href: "/changelog/" },
+    ],
+  },
+  {
+    title: "Open source",
+    links: [
+      { label: "GitHub", href: GITHUB, external: true },
+      { label: "AGPL-3.0 licence", href: `${GITHUB}/blob/main/LICENSE`, external: true },
+      { label: "Contact", href: `mailto:${MAIL}` },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { label: "Imprint", href: "/imprint/" },
+      { label: "Privacy", href: "/privacy/" },
+      { label: "Terms", href: "/terms/" },
+    ],
+  },
+];
+
+/** Platforms line of the footer. */
+export const FRAME_PLATFORMS = "macOS, Windows, Linux, Android and web remote";
