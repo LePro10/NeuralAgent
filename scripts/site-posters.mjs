@@ -1,17 +1,24 @@
 #!/usr/bin/env node
-// Posters of the live demo: still WebP images of the scenes, shown on the site while the real demo
-// loads (and wherever a still is enough). Starts nothing: pass the URL of a running Vite dev server
-// (or a static server of the built site) that serves /demo/.
+// Posters of the live demo: still WebP images of the real app, shown on the landing page while the live demo loads
+// (and always on phones). Starts nothing: pass the URL of a running Vite dev server (or a static server of the
+// built site) that serves /demo/. The pages pick the file of the visitor's colour scheme.
 //
-//   node scripts/dev/site-posters.mjs http://localhost:5194
-//   node scripts/dev/site-posters.mjs http://localhost:5194 --only desk-grid,phone-grid --max-kb 100
+//   node scripts/site-posters.mjs http://localhost:5394
+//   node scripts/site-posters.mjs http://localhost:5394 --only desk-hero-dark,phone-grid-light
 //
-// Output: apps/web/public/demo/{desk,phone}-{grid,permission,neural,files,agents}.webp plus
-// desk-hero.webp and phone-hero.webp. Desk = 1280x800 css px, phone = 390x844, both at 2x.
-// The browser clock is fixed and the world is seeded, so the same checkout gives the same posters.
+// Output: apps/web/public/demo/{desk,phone}-<name>-{light,dark}.webp for the names in SHOTS below:
+//   hero        desk: Claude as a chat beside two terminals, one question waiting (scene permission);
+//               phone: the inbox with "Needs you" (scene phone)         -> hero / ScrollZoom
+//   grid        four agents in a project (scene grid)                   -> LiveDemo "Panes"
+//   permission  Claude chat with a diff and the Allow card               -> LiveDemo "Chat"
+//   agents      every agent across the projects                         -> LiveDemo "Waits"
+//   files       changed files and the diff                              -> LiveDemo "Diffs"
+// Desk = 1280x800 css px, phone = 390x844, both at 2x; a file over its budget (--max-kb desk, --max-kb-phone) is
+// re-encoded smaller. The scenes are seeded and the browser clock fixed, so one checkout gives the same posters.
+// The demo is only used through its URL (demo/** is read-only here): view, scene, seed, appearance, traffic.
 //
-// Needs playwright-core with Chromium (pnpm exec playwright-core install chromium). Uses `cwebp`
-// when it is installed, else Chromium's own WebP encoder.
+// Needs playwright-core with Chromium. Uses `cwebp` when installed (brew install webp), else Chromium's encoder.
+// Keep the disk in mind: screenshots stay in memory, nothing is written but the WebP files.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -20,7 +27,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(here, "../..");
+const root = resolve(here, "..");
 
 const args = process.argv.slice(2);
 const flag = (name, dflt) => {
@@ -29,34 +36,32 @@ const flag = (name, dflt) => {
 };
 const base = args.find((a, i) => !a.startsWith("--") && !(args[i - 1] ?? "").startsWith("--"));
 if (!base) {
-  console.error("usage: node scripts/dev/site-posters.mjs <vite-url> [--out dir] [--only a,b] [--max-kb 120] [--seed 7]");
+  console.error("usage: node scripts/site-posters.mjs <vite-url> [--out dir] [--only a,b] [--max-kb 130] [--max-kb-phone 70] [--seed 7]");
   process.exit(2);
 }
 const out = resolve(flag("out", join(root, "apps/web/public/demo")));
 const only = flag("only", "")
   .split(",")
   .filter(Boolean);
-const maxKb = Number(flag("max-kb", "120"));
+const maxKbDesk = Number(flag("max-kb", "130"));
+const maxKbPhone = Number(flag("max-kb-phone", "70"));
 const seed = flag("seed", "7");
 const NOW = new Date("2026-10-31T10:24:00+01:00");
 
 /** name -> what to shoot. `wait` is a text that must be visible (best effort), `ms` the extra settle time. */
-const SHOTS = [
-  { name: "desk-hero", view: "desk", scene: "grid", ms: 9000 },
-  { name: "phone-hero", view: "phone", scene: "grid", ms: 9000 },
-  { name: "desk-grid", view: "desk", scene: "grid", ms: 4500 },
-  { name: "phone-grid", view: "phone", scene: "grid", ms: 4500 },
-  { name: "desk-permission", view: "desk", scene: "permission", wait: /Do you want to proceed|Allow/i, ms: 2500 },
-  { name: "phone-permission", view: "phone", scene: "permission", wait: /Do you want to proceed|Allow/i, ms: 2500 },
-  { name: "desk-neural", view: "desk", scene: "neural", ms: 3500 },
-  { name: "phone-neural", view: "phone", scene: "neural", ms: 3500 },
-  { name: "desk-team", view: "desk", scene: "team", ms: 3500 },
-  { name: "phone-team", view: "phone", scene: "team", ms: 3500 },
-  { name: "desk-files", view: "desk", scene: "files", ms: 3500 },
-  { name: "phone-files", view: "phone", scene: "files", ms: 3500 },
+const BASE = [
+  { name: "desk-hero", view: "desk", scene: "permission", wait: /Do you want to proceed|Allow/i, ms: 3500 },
+  { name: "phone-hero", view: "phone", scene: "phone", ms: 3500 },
+  { name: "desk-grid", view: "desk", scene: "grid", ms: 6000 },
+  { name: "phone-grid", view: "phone", scene: "grid", ms: 6000 },
+  { name: "desk-permission", view: "desk", scene: "permission", wait: /Do you want to proceed|Allow/i, ms: 3500 },
+  { name: "phone-permission", view: "phone", scene: "permission", wait: /Do you want to proceed|Allow/i, ms: 3500 },
   { name: "desk-agents", view: "desk", scene: "agents", ms: 3500 },
   { name: "phone-agents", view: "phone", scene: "agents", ms: 3500 },
+  { name: "desk-files", view: "desk", scene: "files", ms: 3500 },
+  { name: "phone-files", view: "phone", scene: "files", ms: 3500 },
 ];
+const SHOTS = BASE.flatMap((b) => ["light", "dark"].map((scheme) => ({ ...b, scheme, name: `${b.name}-${scheme}` })));
 
 const VIEW = { desk: { width: 1280, height: 800, touch: false }, phone: { width: 390, height: 844, touch: true } };
 
@@ -71,7 +76,7 @@ try {
 const hasCwebp = spawnSync("cwebp", ["-version"], { encoding: "utf8" }).status === 0;
 
 /** Encode PNG bytes to WebP below `maxKb`: lower the quality, then the size, until it fits. */
-async function encode(png, page) {
+async function encode(png, page, maxKb) {
   const tmp = join(tmpdir(), `na-poster-${process.pid}`);
   mkdirSync(tmp, { recursive: true });
   const src = join(tmp, "in.png");
@@ -132,7 +137,7 @@ try {
       deviceScaleFactor: 2,
       isMobile: v.touch,
       hasTouch: v.touch,
-      colorScheme: "dark",
+      colorScheme: shot.scheme,
       reducedMotion: "reduce",
     });
     const page = await ctx.newPage();
@@ -153,14 +158,15 @@ try {
         };
       });
       await page.clock.setFixedTime(NOW);
-      const url = `${base.replace(/\/$/, "")}/demo/?embed=1&view=${shot.view}&scene=${shot.scene}&seed=${seed}&traffic=0`;
+      const url = `${base.replace(/\/$/, "")}/demo/?embed=1&view=${shot.view}&scene=${shot.scene}&seed=${seed}&traffic=0&appearance=${shot.scheme}`;
       await page.goto(url, { waitUntil: "load" });
       await page.evaluate(() => window.__naDemoFrame?.ready);
       if (shot.wait) await page.getByText(shot.wait).first().waitFor({ timeout: 20000 }).catch(() => {});
       await page.waitForTimeout(shot.ms ?? 3000);
       await page.evaluate(() => document.fonts?.ready);
       const png = await page.screenshot({ type: "png" });
-      const enc = await encode(png, page);
+      const maxKb = shot.view === "desk" ? maxKbDesk : maxKbPhone;
+      const enc = await encode(png, page, maxKb);
       const file = join(out, `${shot.name}.webp`);
       writeFileSync(file, enc.data);
       const kb = (enc.data.length / 1024).toFixed(1);

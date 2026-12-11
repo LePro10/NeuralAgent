@@ -36,7 +36,7 @@ start() {
   if up; then
     say "vite already on :$PORT"
   else
-    (cd "$ROOT/apps/desktop" && nohup node_modules/.bin/vite --port "$PORT" --strictPort --host 127.0.0.1 \
+    (cd "$ROOT/apps/desktop" && node_modules/.bin/vite --port "$PORT" --strictPort --host 127.0.0.1 </dev/null \
       >"$HOME_DIR/phone-vite.log" 2>&1 & echo $! >"$HOME_DIR/phone-vite.pid")
     for _ in $(seq 1 50); do up && break; sleep 0.2; done
     up || die "vite did not come up; see $HOME_DIR/phone-vite.log"
