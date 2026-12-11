@@ -238,6 +238,7 @@ pub fn router(relay: Arc<Relay>) -> Router {
         .route("/me/reports", get(apikeys::mine))
         .route("/me/device", put(auth::update_device))
         .route("/me/push", put(auth::set_push))
+        .route("/me/notify", put(auth::set_notify))
         .route("/devices", get(auth::devices))
         .route("/devices/{id}", delete(auth::delete_device))
         .route("/devices/signout-all", post(auth::sign_out_all))

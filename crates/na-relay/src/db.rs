@@ -177,7 +177,8 @@ impl Db {
         c.execute_batch(SCHEMA)?;
         // Columns added after the first release (fails harmlessly when present).
         let _ = c.execute("ALTER TABLE devices ADD COLUMN push TEXT", []);
-        for col in ["version", "os", "country"] {
+        // `notify`: which agents wake this device (push::Scope); NULL is the default, "mine".
+        for col in ["version", "os", "country", "notify"] {
             let _ = c.execute(&format!("ALTER TABLE devices ADD COLUMN {col} TEXT"), []);
         }
         c.execute_batch(crate::insights::SCHEMA)?;
@@ -364,13 +365,29 @@ impl Db {
         Ok(())
     }
 
-    /// Active client devices of an account that can be woken.
-    pub fn push_targets(&self, user_id: &str) -> Result<Vec<(String, crate::push::Target)>> {
+    /// Active client devices of an account that can be woken, with which agents they want.
+    pub fn push_targets(&self, user_id: &str) -> Result<Vec<(String, crate::push::Target, crate::push::Scope)>> {
         let c = self.0.lock();
-        let mut st =
-            c.prepare("SELECT id, push FROM devices WHERE user_id = ?1 AND revoked_at IS NULL AND kind = 'client' AND push IS NOT NULL")?;
-        let rows = st.query_map([user_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
-        Ok(rows.filter_map(|r| r.ok()).filter_map(|(id, v)| Some((id, serde_json::from_str(&v).ok()?))).collect())
+        let mut st = c.prepare(
+            "SELECT id, push, notify FROM devices WHERE user_id = ?1 AND revoked_at IS NULL AND kind = 'client' AND push IS NOT NULL",
+        )?;
+        let rows = st.query_map([user_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?)))?;
+        Ok(rows
+            .filter_map(|r| r.ok())
+            .filter_map(|(id, v, n)| Some((id, serde_json::from_str(&v).ok()?, crate::push::Scope::parse(n.as_deref()))))
+            .collect())
+    }
+
+    /// Which agents wake this device (Settings → Notifications on the phone).
+    pub fn notify_scope(&self, id: &str) -> Result<crate::push::Scope> {
+        let v: Option<Option<String>> =
+            self.0.lock().query_row("SELECT notify FROM devices WHERE id = ?1", [id], |r| r.get(0)).optional()?;
+        Ok(crate::push::Scope::parse(v.flatten().as_deref()))
+    }
+
+    pub fn set_notify_scope(&self, id: &str, scope: crate::push::Scope) -> Result<()> {
+        self.0.lock().execute("UPDATE devices SET notify = ?2 WHERE id = ?1", params![id, scope.as_str()])?;
+        Ok(())
     }
 
     pub fn kv_get(&self, key: &str) -> Result<Option<String>> {

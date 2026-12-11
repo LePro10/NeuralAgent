@@ -1,7 +1,8 @@
 //! Push to phones and browsers when an agent needs attention: FCM (Android app) and Web Push
 //! (installed web remote, e.g. on iPhone). A computer only says "this session needs you";
 //! the relay forwards that minimum — kind, computer id, session id — and the device writes
-//! the text. Targets are the account's other devices that are not on screen right now.
+//! the text. Targets are the account's other devices that are not on screen right now and
+//! want it: by default a phone hears only about the agents it drove itself ([`wants`], R24).
 use crate::{Relay, util::now};
 use aes_gcm::{Aes128Gcm, KeyInit, aead::Aead};
 use anyhow::{Context, Result, anyhow, bail};
@@ -160,7 +161,7 @@ impl Push {
         if !self.allow(user) {
             bail!("push budget used up");
         }
-        self.deliver(r, user, &data.fields(), true).await
+        self.deliver(r, user, &data.fields(), Some(data)).await
     }
 
     /// Tells every admin's phones and browsers about an access request or a problem report
@@ -171,7 +172,7 @@ impl Push {
             if !self.allow(&admin.id) {
                 continue;
             }
-            if let Err(e) = self.deliver(r, &admin.id, &fields, false).await {
+            if let Err(e) = self.deliver(r, &admin.id, &fields, None).await {
                 tracing::warn!("admin push failed: {e:#}");
             }
         }
@@ -184,15 +185,19 @@ impl Push {
             return;
         }
         let fields = json!({ "t": "report", "id": report, "title": "Answer to your report", "body": body });
-        if let Err(e) = self.deliver(r, user, &fields, false).await {
+        if let Err(e) = self.deliver(r, user, &fields, None).await {
             tracing::warn!("report answer push failed: {e:#}");
         }
     }
 
-    async fn deliver(&self, r: &Relay, user: &str, fields: &Value, skip_on_screen: bool) -> Result<usize> {
+    /// `notice`: an agent's attention (skipped on screen and filtered by each device's
+    /// [`Scope`]); `None` for admin notes and report answers, which every device gets.
+    async fn deliver(&self, r: &Relay, user: &str, fields: &Value, notice: Option<&Notice>) -> Result<usize> {
         let mut sent = 0;
-        for (device, target) in r.db.push_targets(user)? {
-            if skip_on_screen && r.hub.on_screen(&device) {
+        for (device, target, scope) in r.db.push_targets(user)? {
+            if let Some(n) = notice
+                && (r.hub.on_screen(&device) || !wants(scope, n.origin(), &device, &n.kind))
+            {
                 continue;
             }
             let res = match &target {
@@ -266,21 +271,89 @@ impl Push {
     }
 }
 
-/// What a computer may say about a session: nothing but which one and why.
+/// Which agents a phone or browser is woken for (Settings → Notifications, per device).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Scope {
+    /// Agents this device drove: it sent the prompt or answer, or started them (the default).
+    #[default]
+    Mine,
+    /// Every agent of the account, also those driven at the computer.
+    All,
+    /// No agent pushes (admin notes and report answers still come).
+    None,
+}
+
+impl Scope {
+    /// Stored and sent as `mine` / `all` / `none`; anything else (and no value) is [`Scope::Mine`].
+    pub fn parse(s: Option<&str>) -> Scope {
+        match s {
+            Some("all") => Scope::All,
+            Some("none") => Scope::None,
+            _ => Scope::Mine,
+        }
+    }
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Scope::Mine => "mine",
+            Scope::All => "all",
+            Scope::None => "none",
+        }
+    }
+}
+
+/// Who drove the turn a notice is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin<'a> {
+    /// This device of the account (relay device id).
+    Device(&'a str),
+    /// The computer itself: its desktop app, Neural or Autopilot.
+    Host,
+    /// A computer from before 0.7.1 that does not say: treated as before (everyone).
+    Unknown,
+}
+
+/// Whether `device` (with its `scope`) gets a push of `kind` about an agent driven by `origin`.
+/// Agent events (`done`, `waiting`, `error`) follow the scope; other kinds (admin notes, report
+/// answers) are not about agents and always go.
+pub fn wants(scope: Scope, origin: Origin, device: &str, kind: &str) -> bool {
+    if !matches!(kind, "done" | "waiting" | "error") {
+        return true;
+    }
+    match (scope, origin) {
+        (Scope::None, _) => false,
+        (Scope::All, _) => true,
+        (Scope::Mine, Origin::Device(d)) => d == device,
+        (Scope::Mine, Origin::Host) => false,
+        (Scope::Mine, Origin::Unknown) => true,
+    }
+}
+
+/// What a computer may say about a session: nothing but which one, why, and who drove it.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Notice {
     pub kind: String,
     pub sid: String,
+    /// The device that drove the turn, or `host`; absent from computers before 0.7.1.
+    #[serde(default)]
+    pub by: Option<String>,
     #[serde(skip)]
     pub host: String,
 }
 
+fn id_like(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
 impl Notice {
     pub fn valid(&self) -> bool {
-        matches!(self.kind.as_str(), "waiting" | "done" | "error")
-            && !self.sid.is_empty()
-            && self.sid.len() <= 64
-            && self.sid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        matches!(self.kind.as_str(), "waiting" | "done" | "error") && id_like(&self.sid) && self.by.as_deref().is_none_or(id_like)
+    }
+    pub fn origin(&self) -> Origin<'_> {
+        match self.by.as_deref() {
+            None => Origin::Unknown,
+            Some("host") => Origin::Host,
+            Some(d) => Origin::Device(d),
+        }
     }
     fn fields(&self) -> Value {
         json!({ "t": "attention", "kind": self.kind, "host": self.host, "sid": self.sid })
@@ -368,9 +441,55 @@ mod tests {
         assert!(web("https://fcm.googleapis.com/fcm/send/abc").check().is_ok());
         assert!(web("https://evil.example/abc").check().is_err());
         assert!(web("http://fcm.googleapis.com/abc").check().is_err());
-        let n = |kind: &str, sid: &str| Notice { kind: kind.into(), sid: sid.into(), host: String::new() };
+        let n = |kind: &str, sid: &str| Notice { kind: kind.into(), sid: sid.into(), by: None, host: String::new() };
         assert!(n("waiting", "s-1").valid());
         assert!(!n("hello", "s-1").valid());
         assert!(!n("done", "../x").valid());
+        let by = |by: &str| Notice { by: Some(by.into()), ..n("done", "s-1") };
+        assert!(by("host").valid() && by("dev-1").valid());
+        assert!(!by("../x").valid() && !by("").valid());
+        assert_eq!(by("host").origin(), Origin::Host);
+        assert_eq!(by("dev-1").origin(), Origin::Device("dev-1"));
+        assert_eq!(n("done", "s-1").origin(), Origin::Unknown);
+        let old: Notice = serde_json::from_str(r#"{"t":"notify","kind":"done","sid":"s-1"}"#).unwrap();
+        assert_eq!(old.by, None);
+    }
+
+    /// Origins × events × setting (R24): a phone hears about its own turns by default, never
+    /// about the computer's unless it asked for all, and nothing with "none".
+    #[test]
+    fn who_gets_an_agent_push() {
+        use Origin::*;
+        let me = "phone";
+        for kind in ["done", "waiting", "error"] {
+            // (scope, origin, expected)
+            let table = [
+                (Scope::Mine, Device(me), true),
+                (Scope::Mine, Device("other-phone"), false),
+                (Scope::Mine, Host, false),
+                (Scope::Mine, Unknown, true),
+                (Scope::All, Device(me), true),
+                (Scope::All, Device("other-phone"), true),
+                (Scope::All, Host, true),
+                (Scope::All, Unknown, true),
+                (Scope::None, Device(me), false),
+                (Scope::None, Device("other-phone"), false),
+                (Scope::None, Host, false),
+                (Scope::None, Unknown, false),
+            ];
+            for (scope, origin, want) in table {
+                assert_eq!(wants(scope, origin, me, kind), want, "{kind} {scope:?} {origin:?}");
+            }
+        }
+        // Not about agents: always.
+        for scope in [Scope::Mine, Scope::All, Scope::None] {
+            assert!(wants(scope, Host, me, "admin"));
+            assert!(wants(scope, Host, me, "report"));
+        }
+        assert_eq!(Scope::parse(None), Scope::Mine);
+        assert_eq!(Scope::parse(Some("bogus")), Scope::Mine);
+        for s in [Scope::Mine, Scope::All, Scope::None] {
+            assert_eq!(Scope::parse(Some(s.as_str())), s);
+        }
     }
 }

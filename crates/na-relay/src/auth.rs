@@ -415,8 +415,9 @@ pub async fn logout(State(r): State<Arc<Relay>>, a: Authed) -> ApiResult<Json<Va
     Ok(Json(json!({ "ok": true })))
 }
 
-pub async fn me(a: Authed) -> Json<Value> {
-    Json(json!({ "user": a.user, "device": a.device }))
+pub async fn me(State(r): State<Arc<Relay>>, a: Authed) -> ApiResult<Json<Value>> {
+    let notify = r.db.notify_scope(&a.device.id)?.as_str();
+    Ok(Json(json!({ "user": a.user, "device": a.device, "notify": notify })))
 }
 
 #[derive(Deserialize)]
@@ -445,6 +446,24 @@ pub async fn set_push(State(r): State<Arc<Relay>>, a: Authed, Json(t): Json<Opti
     }
     r.db.set_push(&a.device.id, t.as_ref())?;
     Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+pub struct NotifyScope {
+    scope: String,
+}
+
+/// Which agents wake this phone or browser (`mine`: the ones it drove, `all`, `none`).
+pub async fn set_notify(State(r): State<Arc<Relay>>, a: Authed, Json(b): Json<NotifyScope>) -> ApiResult<Json<Value>> {
+    if a.device.kind != "client" {
+        return Err(ApiError::bad("only phones and browsers get push"));
+    }
+    if !matches!(b.scope.as_str(), "mine" | "all" | "none") {
+        return Err(ApiError::bad("scope is mine, all or none"));
+    }
+    let scope = crate::push::Scope::parse(Some(&b.scope));
+    r.db.set_notify_scope(&a.device.id, scope)?;
+    Ok(Json(json!({ "ok": true, "notify": scope.as_str() })))
 }
 
 pub async fn devices(State(r): State<Arc<Relay>>, a: Authed) -> ApiResult<Json<Value>> {

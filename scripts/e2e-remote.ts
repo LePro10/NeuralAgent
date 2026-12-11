@@ -14,7 +14,7 @@ import { DaemonClient } from "../packages/protocol/src/client.ts";
 import { memoryKeyStore, memoryStore, parsePairLink, RelayLink, RemoteAccount } from "../packages/remote/src/index.ts";
 
 const root = new URL("..", import.meta.url).pathname;
-const RELAY_PORT = 8090;
+const RELAY_PORT = Number(process.env.RELAY_PORT ?? 8090);
 const RELAY = `http://127.0.0.1:${RELAY_PORT}`;
 const tmp = mkdtempSync(join(tmpdir(), "na-e2e-"));
 const wsDir = join(tmp, "workspace");
@@ -317,7 +317,7 @@ ok(true, "browser types into the shell and sees the output");
 detach();
 
 // Workspaces from a remote: browse the host's folders, make one, add it, rename, approve, remove.
-const roots = await web.req({ m: "fs_roots" } as any);
+const roots = await web.req({ m: "fs_roots", p: {} } as any);
 ok(typeof roots.home === "string" && Array.isArray(roots.projects), "remote gets folder browser start points");
 const made = await web.req({ m: "fs_mkdir", p: { path: "~", name: "from-phone" } } as any).catch((e) => e);
 ok(made.name === "from-phone", "remote makes a folder in the host's home");
@@ -439,6 +439,45 @@ ok(
 const note = await openPush(got.body);
 ok(note.t === "attention" && note.kind === "error" && note.host === host.id && note.sid === failed, "push decrypts to kind, computer and session");
 ok(Object.keys(note).sort().join() === "host,kind,sid,t", "push carries nothing else (no terminal text)");
+
+// R24: a phone hears only about the agents it drove, unless it chose "all" (or "none").
+const atts: any[] = [];
+web.onEvent((ev: any) => ev.e === "attention" && atts.push(ev));
+const failingAtDesk = async () => {
+  const x = await desk.req("session_start", { workspace_id: ws.id, profile_id: "shell", cols: 80, rows: 24 });
+  await sleep(800);
+  await desk.req("term_write", { sid: x.id, data: "exit 5\r" });
+  return x.id as string;
+};
+ok((await webAcc.api("GET", "/api/me")).notify === "mine", "a device starts with \"agents I prompted here\"");
+const own = await failing();
+const ownAtt = await until(() => atts.find((e) => e.session_id === own), "attention for the browser's agent");
+ok(ownAtt.by === webAcc.deviceId, "attention says the browser drove its agent");
+await sleep(800);
+let n0 = pushes.length;
+const deskSid = await failingAtDesk();
+const deskAtt = await until(() => atts.find((e) => e.session_id === deskSid), "attention for the desk's agent");
+ok(deskAtt.by === undefined, "attention of an agent driven at the computer has no device");
+await sleep(1500);
+ok(pushes.length === n0, "no push for an agent driven at the computer (default)");
+await webAcc.api("PUT", "/api/me/notify", { scope: "bogus" }).then(
+  () => ok(false, "a scope that does not exist"),
+  () => ok(true, "relay refuses an unknown scope"),
+);
+ok((await webAcc.api("PUT", "/api/me/notify", { scope: "all" })).notify === "all", "browser chooses all agents");
+ok((await webAcc.api("GET", "/api/me")).notify === "all", "the relay keeps the choice");
+await failingAtDesk();
+await until(() => pushes.length > n0, "push for the desk's agent with \"all\"");
+ok(true, "with \"all\" an agent driven at the computer pushes too");
+await webAcc.api("PUT", "/api/me/notify", { scope: "none" });
+n0 = pushes.length;
+await failing();
+await sleep(1500);
+ok(pushes.length === n0, "with \"none\" not even its own agents push");
+await webAcc.api("PUT", "/api/me/notify", { scope: "mine" });
+await failing();
+await until(() => pushes.length > n0, "push for its own agent again");
+ok(true, "back to \"mine\": its own agent pushes again");
 await webAcc.api("PUT", "/api/me/push", null);
 const before = pushes.length;
 await failing();
