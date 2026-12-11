@@ -131,3 +131,13 @@ test("a line swapped at the end clamps the view up: still pinned, and it follows
   assert.equal(n.scroll(at(1269, 2106, 702), 1000), false);
   assert.equal(n.pinned, false);
 });
+
+test("a long smooth scroll down to the end is not cut short by a follow", () => {
+  const m = new StickModel();
+  m.scroll(at(0, 5000, 500), 0);
+  m.pin();
+  m.programmatic(10, true);
+  // Past the ignore window the glide still moves down: no snap.
+  assert.equal(m.scroll(at(2600, 5000, 500), 600), false);
+  assert.equal(m.pinned, true);
+});

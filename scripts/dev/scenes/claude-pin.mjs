@@ -84,7 +84,8 @@ export default async function scene({ p, shot, sleep, args, home }) {
   const n = Number(o.n ?? 5);
   await openChat({ p, sleep, home, wsName: o.ws });
   if (o.focus) {
-    await p.locator(".cc-view .cc-scroll").nth(Number(o.focus)).click({ position: { x: 60, y: 60 } });
+    // The pane's field (ended panes have none, and a layer may cover the conversation).
+    await p.locator(".cc-view").nth(Number(o.focus)).locator("textarea").first().click();
     await sleep(600);
   }
   // Start at the end.

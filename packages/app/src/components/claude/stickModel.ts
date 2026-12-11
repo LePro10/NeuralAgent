@@ -102,7 +102,8 @@ export class StickModel {
       this.pin();
       return false;
     }
-    return this.pinned && !user && !this.held;
+    // Only a move up (a clamp) is followed back: a long smooth scroll to the end runs on by itself.
+    return this.pinned && !user && !this.held && moved < 0;
   }
 
   /** Should we write `scrollTop = end` now (content or viewport changed)? */
