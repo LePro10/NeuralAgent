@@ -1,6 +1,6 @@
 // Platforms and download. Download kinds are the keys of /api/releases/latest -> downloads (never re-parse file names):
 // mac, mac-intel, windows, linux, linux-deb, android. Facts: site-audit.md A4 + B11.
-import type { Os } from "../ui";
+import type { Os } from "../ui/release";
 import { Apple, Laptop, Monitor, Smartphone, type LucideIcon } from "./icons";
 
 export interface PlatformLink { kind: string; label: string }

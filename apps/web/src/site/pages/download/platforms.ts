@@ -2,25 +2,23 @@
 // crates/na-relay/src/releases.rs) and the logic that picks the visitor's primary one. The page keys off the manifest's
 // own keys; it never parses file names for logic (a file name is only shown).
 import { useEffect, useState } from "react";
-import type { Os } from "../../ui";
-import { Apple, Globe, Monitor, Package, Smartphone, Terminal, type LucideIcon } from "../icons";
+import type { Os } from "../../ui/release";
 
 export interface Kind {
   /** Key in `downloads`. */
   kind: string;
   os: Os;
-  Icon: LucideIcon;
   name: string;
   detail: string;
 }
 
 export const KINDS: Kind[] = [
-  { kind: "mac", os: "mac", Icon: Apple, name: "macOS", detail: "Apple silicon · .dmg" },
-  { kind: "mac-intel", os: "mac", Icon: Apple, name: "macOS", detail: "Intel · .dmg" },
-  { kind: "windows", os: "windows", Icon: Monitor, name: "Windows", detail: "64-bit installer · .exe" },
-  { kind: "linux", os: "linux", Icon: Terminal, name: "Linux", detail: "x86_64 · AppImage" },
-  { kind: "linux-deb", os: "linux", Icon: Terminal, name: "Linux", detail: "Debian, Ubuntu · .deb" },
-  { kind: "android", os: "android", Icon: Smartphone, name: "Android", detail: "APK, Android 7.0 or later" },
+  { kind: "mac", os: "mac", name: "macOS", detail: "Apple silicon · .dmg" },
+  { kind: "mac-intel", os: "mac", name: "macOS", detail: "Intel · .dmg" },
+  { kind: "windows", os: "windows", name: "Windows", detail: "64-bit installer · .exe" },
+  { kind: "linux", os: "linux", name: "Linux", detail: "x86_64 · AppImage" },
+  { kind: "linux-deb", os: "linux", name: "Linux", detail: "Debian, Ubuntu · .deb" },
+  { kind: "android", os: "android", name: "Android", detail: "APK, Android 7.0 or later" },
 ];
 
 /** Every build in the manifest: the known kinds first (in table order), then any kind this page does not know yet. */
@@ -28,7 +26,7 @@ export function listKinds(downloads: Record<string, string>): Kind[] {
   const known = KINDS.filter((k) => downloads[k.kind]);
   const extra = Object.keys(downloads)
     .filter((k) => downloads[k] && !KINDS.some((x) => x.kind === k))
-    .map<Kind>((k) => ({ kind: k, os: "other", Icon: Package, name: k, detail: "Download" }));
+    .map<Kind>((k) => ({ kind: k, os: "other", name: k, detail: "Download" }));
   return [...known, ...extra];
 }
 
@@ -73,4 +71,4 @@ export function fileName(url: string): string {
   }
 }
 
-export const WEB_REMOTE = { href: "/app/", Icon: Globe, name: "iPhone and any browser", detail: "Web remote · no install" };
+export const WEB_REMOTE = { href: "/app/", name: "iPhone and any browser", detail: "Web remote · no install" };
