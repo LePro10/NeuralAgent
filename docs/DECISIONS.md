@@ -1269,3 +1269,36 @@ their panels stay in the code). Not touched: Voice with dictation, and the "Hey 
 reaches Neural through the orchestrator, but Neural no longer follows what the agents do (the
 watcher is off); this was not tried after the change. To bring a feature back, flip its entry in both places.
 
+
+## D99 — The owner's fix round after the redesign (2026-12-10)
+The owner's first look at the redesign found it "the old app with new components put in". The
+fixes (list: `research-local/round-2026-12-10/issues.md`, audit `audit.md`, lane reports beside
+them) settled these lasting choices:
+- **Panes are sidebar tiles**: the sidebar's radius, glass fill and hairline rim, no backdrop blur
+  and no resting shadow (they cost frames in a 16-pane wall). The focused pane lifts with a shadow
+  and a full top rim, never a blue frame. Every pane header holds 30 px controls in one glass
+  capsule 5 px from the edge, concentric with the corner; a preview's address row and the files'
+  path row are the pane header. Lights, rims and overlays read the corner radius
+  (`--fg-ai-radius`).
+- **Focus**: never a ring after a pointer or touch; a round ring for keyboard use only.
+  Right-clicked rows and tabs get a fill, not an outline.
+- **New agent starts at once**: no prompt field in the launcher (desktop and phone); the agent's
+  own composer takes the first message. Agents carry their real marks (`AgentLogo.tsx`, inline
+  SVG, nominative use); same-name profiles show their command.
+- **Every Claude pane keeps its composer** (this reverses D96's "only the focused pane has one");
+  an unfocused one rests without light or blur. The composer takes the Intelligence look only
+  with the light set to "Always" (owner may want it back by default: open question).
+- **Settings build their section after the dialog has grown** (the section's mount cost moved
+  out of the opening animation).
+- **Alert sounds are made in code** (Web Audio, three sets: Glass default, Drop, Bell); the
+  notification text is the agent's name plus its last message or what it wants (`ask.rs` writes
+  the permission line). Phone push stays generic: its body is not sealed end to end.
+- **Uploads travel in pieces** (512 KiB, paced, resumable, cancel deletes the part file), files and
+  chat attachments, up to 1 GB.
+- **Phone**: menus open as popovers at their button, New agent is a centred dialog; agent rows
+  light faintly while working, orange for needs you, steady red for failed; the terminal keeps a
+  prompt field and a short key row.
+- **A second, real test app** ("NeuralAgent Test", identifier `dev.neuralhub.neuralagent.test`)
+  may run next to the installed one: it refuses to start without its own home and never touches
+  autostart, the installed service, hotkeys or the updater (`test_instance.rs`,
+  `scripts/dev/test-app.sh`). Test homes keep Discord presence off.

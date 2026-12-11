@@ -27,15 +27,22 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ### Fixed
 - **"Working" is now true.** An agent you stopped with Esc no longer stays "working" for days (which also kept the computer awake and inflated the count in Discord), and an agent that picks up work by itself, for example when a background task reports back, shows as working again. A permission question you closed with Esc no longer stays "needs you".
 - Codex agents show as working in every turn, not only the first, also when you type the prompt in the terminal.
+- No more blue or square marks after a click or tap; the keyboard ring is round. The orange "needs you" light follows the pane's rounded corners.
+- A dark box under the header of a terminal agent's screen on the phone, a blue box around the phone's file editor, and a failed pane that said "Failed" three times and pulsed again on every tab switch.
+- A stopped upload no longer leaves a hidden file behind, and a failed update is announced once.
 
 ### Improved
 - **Panes look like the sidebar**: rounder corners, the same glass, no blue frame around the pane you work in, and the pane's buttons in one glass capsule. New tabs and panes grow in smoothly; menus no longer flash a scrollbar.
 - **New agent starts at once**: pick an agent and it opens, no extra prompt field. The agents carry their real logos (Claude, Codex, Gemini, OpenCode), and two profiles with the same name show what sets them apart.
-- **The Claude chat answers right away**: your message shows the moment you send it, and if nothing comes back the chat says why and offers the terminal. Every Claude pane keeps its message field, also when several are open.
-- **Notifications say what happened**: the agent's last message when it finishes, and what it wants to run or edit when it asks you. Three new sounds to choose from, with a preview, in Settings → Notifications.
+- **The Claude chat answers right away**: your message shows the moment you send it and the chat stays at the bottom while Claude answers. If nothing comes back, or the agent fails at start, the chat says why. Every Claude pane keeps its message field, also when several are open, and a question from Claude sits with the message field as one card.
+- **More of Claude Code in the chat**: advisor notes, Ultracode, `/loop` and workflows in the background tasks, Ctrl+B, Ctrl+T and `/rename`. Attach files up to 1 GB, with progress; removing one stops the upload.
+- **Notifications say what happened**: the agent's last message when it finishes, and what it wants to run or edit when it asks you. Three new sound sets to choose from (Glass, Drop, Bell), with a preview, in Settings → Notifications.
 - The Discord preview in Settings looks like Discord's own activity card, in a small and a full-profile size.
-- Settings open smoothly and have clean round corners; Usage loads without grey placeholder bars.
-- **Phone**: agents that work or need you glow in the list, menus open at the button, New agent is a centred dialog with the agents' logos, the terminal has a message field that is always there and a shorter key row, and large files upload in pieces with progress and resume.
+- Settings open smoothly, have clean round corners and the agents' real logos; Usage loads without grey placeholder bars.
+- Alerts no longer cover buttons, menus or dialogs. Terminals show the pane's glass, long tab names are cut short and tabs have a close button, scrollbars stay thin and quiet, and on macOS the window buttons sit inside the sidebar's corner.
+- The Agents page and list stay calm with many agents at work (a faint light for working, orange for needs you, red for failed) and show each agent's logo.
+- When the computer does not answer, a calm note with "Try again" instead of buttons that cannot work.
+- **Phone**: menus open at the button, New agent is a centred dialog with the agents' logos, the terminal has a message field that is always there and a shorter key row, agents' names get more room, and files upload in pieces up to 1 GB with progress, Stop and resume.
 - Admin API keys can now read the usage statistics (new permission "Read statistics"), so a scheduled agent can report on visits, downloads and installs.
 
 ## [0.6.0] - 2026-11-13

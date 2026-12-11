@@ -61,10 +61,10 @@ Edge light per pane only for needs-you (orange, breathing) and failure (red puls
 Measured in a wall of 6, 9 and 16 chat panes (2026-12-09, `research-local/redesign/ref/spike-wall-*.png`,
 source `spike-pane-wall.tsx.txt`): the library carries it, with two rules. **The pane tile is a
 plain surface** (`--fg-surface`, hairline), never `Card variant="material"`: that has a backdrop
-filter and the composer's glass would sit inside it. **Only the focused pane, and a pane that
-asks, mounts the composer** (16 glass composers halve the frame rate in Chromium and eat half of
-every small tile); the others end in the transcript, and a click focuses the pane and brings its
-composer. One composer on screen also says where the keys go.
+filter and the composer's glass would sit inside it. **Every Claude pane keeps its composer**
+(changed 2026-12-10, D99: the owner read a pane without one as broken); an unfocused composer
+rests without light, blur or the pill row in tiles under 300 px, so a wall of 16 stays as fast
+as before, and a click on it focuses the pane and takes the keys.
 
 **Claude chat** (`components/claude/`): the kit's `ClaudeCodeComposer` (modes, model/effort/fast,
 commands, mentions, context gauge, activity tray, rewind, queue, attachments, dictation) with the

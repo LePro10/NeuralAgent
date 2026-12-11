@@ -5,37 +5,47 @@ Current state for a fresh session. Start with [../AGENTS.md](../AGENTS.md) (rule
 plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoffs:
 [archive/HANDOFF-2026-10-30.md](archive/HANDOFF-2026-10-30.md) and git history of this file.
 
-## Owner's fix round, 2026-12-10 (in progress)
-The owner tried the redesign (demo env `/tmp/na-demo` on :1470) and dictated 18 screenshots of
-problems. Numbered list (the source of truth for this round):
-`research-local/round-2026-12-10/issues.md` (IDs W1–W9 workspace, C1–C3 Claude chat, S1–S6
-settings/alerts/usage, P1–P5 phone, G, T). Six Opus agents in the same tree with fixed path
-ownership (see the list's lanes): W, C, S, P, T (a second real test app, guarded, NOT launched
-until its audit is reviewed) and an auditor (`research-local/round-2026-12-10/audit.md`). Lane
-reports: `research-local/round-2026-12-10/<lane>-report.md`. Only the orchestrator writes
-CHANGELOG, HANDOFF, DECISIONS. Owner's live test env with real agents (clean env, no seed):
-`/tmp/na-live`, Vite :1490 (opened in the owner's browser). Demo fakes explain the double
-"Claude Code" chip and `zsh:` previews (`fclaude` runs `scripts/dev/fake-cli.sh`).
-**Interim state at 23:00** (lane statuses, not final reports): W1–W3, W5–W9 done, W4 keyboard
-ring still open; C1, C2 done with the real CLI (haiku), C3 (kit parity: advisor, ultracode, loops,
-workflows, Ctrl+B/T) in work, then chat uploads in pieces (protocol change, P1 follow-up); S1–S3,
-S5 (desktop), S6 done, S4 three sound sets built (owner must listen and pick); push bodies are
-NOT sealed (relay sees kind/host/sid) so phone push stays generic; P2–P5 done, P1 Files upload
-done (300 MB checked, paced, resumes), chat attachments still 8 MB. Test daemons default to
-Discord presence "General" and post to the owner's real Discord if it runs. The test app
-(lane T, `scripts/dev/test-app.sh start|stop|build|status`, guards in
-`apps/desktop/src-tauri/src/test_instance.rs`) runs as "NeuralAgent Test" from
-`/tmp/na-testapp`; rebuilt at 22:50 with the interim state. Auditor resumed after an API 503.
-**00:50:** lanes W, S, P, T and the auditor finished (reports in the round folder; the owner added
-W10, W11, C4, C5 from the real test app). Audit: 35 findings A1–A35 in `audit.md`. Wave 2: a
-desktop agent (D2: A1–A3, A9–A11, A13–A16, A18, A24, A29–A31, A34, A35 + W leftovers; report
-`D2-report.md`) and a phone/settings agent (P2: A4, A5, A12 phone, A17, A20–A22, A25–A28, A32,
-A33; `P2-report.md`). Lane C still runs: C5 (stick to bottom), A6–A8, A11, A12, A19, C3, chat
-uploads in pieces + cancel. Lane C's `/advisor` test rewrote the owner's `~/.claude/settings.json`
-(model, advisorModel; restored to "opus"/"fable" from reads, no earlier copy). Owner wants at the
-end: test app rebuilt and opened, and how to test on the phone (plan: USB + `adb reverse` of the
-Vite and daemon ports, open `http://127.0.0.1:<vite>/dev.html#…` on the phone via `adb shell am
-start`, so the token never shows).
+## Owner's fix round, 2026-12-10/11 (done, nothing pushed, released or deployed)
+The owner tried the redesign and dictated 21 screenshots of problems; an auditor found 35 more.
+Everything is in `research-local/round-2026-12-10/` (git-ignored): `issues.md` (owner's IDs W1–W11,
+C1–C5, S1–S6, P1–P5), `audit.md` (A1–A35), lane reports `W`, `C`, `S`, `P`, `T`, `D2`, `P2`
+`-report.md` with before/after shots. Decisions: D99. About 75 local commits since `725f318`.
+- **Done and looked at**: panes as sidebar tiles (no blue frame, glass capsule controls, concentric
+  lights), launcher without prompt field and with real logos (`components/AgentLogo.tsx`), no
+  pointer focus rings, menus without scrollbars, toasts that never cover controls, Settings
+  corners and opening lag, Usage loading, Discord card, Agents list light, phone popovers and
+  dialogs, phone terminal prompt field + short key row, the phone's black box, the chat: sent
+  message at once, stays pinned to the bottom, every pane has its composer, question card with
+  the composer as one piece, failures say why. Uploads in pieces up to 1 GB (files and chat
+  attachments, cancel deletes the part file), checked with 300 MB.
+- **Partly / open**: C3 kit parity: advisor, ultracode, Ctrl+B/T, `/rename`, `/loop` and workflows
+  in the tray are wired (loops/workflows checked with recorded transcript shapes only; tray Stop
+  only shows a message); not wired: `/resume` picker, `/btw`, Changes panel, kit settings panel
+  (would write the global Claude config). A12: the kit's mode/model pickers stay bottom sheets on
+  touch (no prop). Tab switch still has one ~75 ms frame (WorkspaceView mounts the chat of the
+  tab); going back to a 9-pane workspace 139–164 ms. A22 (blank terminal on the phone) not
+  reproduced, mitigated. While offline, the palette's "Add workspace…" and ⌘N still offer.
+  Phone push stays generic (bodies are not sealed; sealing needs relay + both clients).
+- **Owner decisions pending**: pick a sound set (Glass default, Drop, Bell; WAVs in `S/sounds/`);
+  whether the composer glows by default again (now only with the light on "Always", D99);
+  W10 traffic lights (`trafficLightPosition {x:21, y:30}`) must be checked in the real window.
+- **Not seen**: a real phone, the PWA, Android WebView, a macOS notification banner, the sounds.
+- **Caution**: lane C's `/advisor` test rewrote the owner's `~/.claude/settings.json` (model,
+  advisorModel; restored to "opus"/"fable" from reads, no earlier copy). Real-CLI tests must never
+  run config-writing commands and must diff that file before/after. Test daemons used to post to
+  the owner's real Discord (now off in seeds and the owner's test homes).
+- **Test instances**: the test app "NeuralAgent Test" (`scripts/dev/test-app.sh
+  build|start|stop|status`, home `/tmp/na-testapp`, guards in `test_instance.rs`; stopping it ends
+  its agents); browser env `/tmp/na-live` on :1490 (clean env, real agents); the owner's demo
+  env `/tmp/na-demo` on :1470. Phone over USB: `scripts/dev/phone-usb.sh start` (Vite :1420 +
+  `adb reverse`, page opened on the phone; no relay). Phone fixes reach real phones only with a
+  website deploy; the daemon parts with an app release (ask the owner for the version).
+- **Flaky**: `apps/desktop/src-tauri/src/service.rs` `app_host_ends_on_stop` failed once in four
+  full runs (not touched this round).
+- Fluid Goo gaps found (fix on the library branch, release only with the owner's go): Dialog
+  clips at 34 px under 20 px glass, desktop menus capped at 360 px, square right-click ring, the
+  light cannot read a `min()` radius, pickers forced to sheets on touch, tray rows without Stop,
+  code editor ring on any focus, SessionList blocks Esc in row menus, error pulse replays on mount.
 
 ## Redesign on Fluid Goo (D96), in progress (started 2026-12-09)
 The owner's order: autonomous, no time limit, across usage limits; keep this section current and
