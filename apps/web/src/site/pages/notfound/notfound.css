@@ -33,7 +33,7 @@
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
-.nf-lead b { font-weight: var(--fg-weight-medium); color: var(--fg-label-primary); }
+.nf-lead b { font-weight: var(--fg-weight-medium); color: var(--fg-label); }
 .nf-lead a { color: var(--fg-accent); text-underline-offset: 0.2em; }
 .nf-actions { margin-top: clamp(28px, 4cqi, 44px); display: flex; flex-wrap: wrap; gap: var(--fg-space-3); }
 .nf-links {
