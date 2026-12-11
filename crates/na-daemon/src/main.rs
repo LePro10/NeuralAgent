@@ -25,6 +25,7 @@ mod env;
 mod files;
 mod fsbrowse;
 mod git;
+mod glance;
 mod history;
 mod hooks;
 mod host;

@@ -3,6 +3,7 @@
 //!
 //! Client → relay: `{"t":"auth","token"}` (first frame), `{"t":"route","to","env"}`,
 //! `{"t":"visible","v"}` (clients), `{"t":"notify","kind","sid"}` (computers, see push.rs),
+//! `{"t":"glance","a","l","at"}` (computers, see glance.rs),
 //! `{"t":"ping"}` (heartbeat: answered with `pong`, so a client notices a dead socket quickly).
 //! Relay → client: `ready`, `presence`, `route{from,env}`, `undeliverable{to}`, `account{user}`,
 //! `revoked{reason}`, `pong`.
@@ -172,6 +173,8 @@ enum In {
     },
     /// Host: a session needs attention; the relay wakes the account's other devices.
     Notify(crate::push::Notice),
+    /// Host: a summary for the phones' home-screen widgets (glance.rs).
+    Glance(crate::glance::Glance),
     /// Heartbeat: answered with `pong` right away.
     Ping,
 }
@@ -312,6 +315,14 @@ async fn serve(r: Arc<Relay>, socket: WebSocket) {
                             tracing::warn!("push: {e:#}");
                         }
                     });
+                }
+                continue;
+            }
+            Ok(In::Glance(g)) => {
+                let routable = r.hub.peers.lock().get(&device).is_some_and(|p| p.conn == conn && p.routable);
+                if a.device.kind == "host" && routable && g.valid() && crate::glance::allow(&device) {
+                    let (r, user, host) = (r.clone(), user.clone(), device.clone());
+                    tokio::spawn(async move { crate::glance::forward(&r, &user, &host, &g).await });
                 }
                 continue;
             }

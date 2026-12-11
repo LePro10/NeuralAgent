@@ -221,11 +221,16 @@ impl Push {
 
     /// Ok(false): the token no longer exists.
     async fn send_fcm(&self, r: &Relay, token: &str, fields: &Value) -> Result<bool> {
+        // Data only: the app builds the notification, so a tap can open the agent.
+        self.send_fcm_as(r, token, fields, json!({ "priority": "high", "ttl": "900s" })).await
+    }
+
+    /// One FCM data message with its own Android options (`glance.rs` sends silent widget
+    /// refreshes at normal priority). Ok(false): the token no longer exists.
+    pub(crate) async fn send_fcm_as(&self, r: &Relay, token: &str, fields: &Value, android: Value) -> Result<bool> {
         let (sa, _) = self.fcm.as_ref().ok_or_else(|| anyhow!("FCM not configured"))?;
         let access = self.fcm_access(r).await?;
-        // Data only: the app builds the notification, so a tap can open the agent.
-        let body = json!({ "message": { "token": token, "data": fields,
-            "android": { "priority": "high", "ttl": "900s" } } });
+        let body = json!({ "message": { "token": token, "data": fields, "android": android } });
         let res = r
             .http
             .post(format!("https://fcm.googleapis.com/v1/projects/{}/messages:send", sa.project_id))

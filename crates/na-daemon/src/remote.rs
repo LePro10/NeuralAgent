@@ -599,6 +599,10 @@ async fn connect(core: &Arc<Core>, c: &Creds, mut wake: std::pin::Pin<&mut tokio
     let mut sessions: HashMap<String, Sess> = HashMap::new();
     let mut ping = tokio::time::interval(Duration::from_secs(30));
     let mut events = core.subscribe(None).rx;
+    // Home-screen widgets (glance.rs): a silent summary when the agents changed, at most once a minute.
+    let mut glance_dirty = true;
+    let mut glance_tick = tokio::time::interval(crate::glance::TICK);
+    glance_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let end = loop {
         tokio::select! {
             _ = &mut wake => break End::Wake,
@@ -615,7 +619,13 @@ async fn connect(core: &Arc<Core>, c: &Creds, mut wake: std::pin::Pin<&mut tokio
                     let _ = out_tx.try_send(json!({ "t": "notify", "kind": kind, "sid": session_id, "by": by.as_deref().unwrap_or("host") }).to_string());
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break End::Park,
+                Ok((_, ev)) if crate::glance::touches(&ev) => glance_dirty = true,
                 _ => {}
+            },
+            _ = glance_tick.tick(), if glance_dirty => match crate::glance::poll(&core) {
+                crate::glance::Poll::Send(frame) => glance_dirty = out_tx.try_send(frame).is_err(),
+                crate::glance::Poll::Same => glance_dirty = false,
+                crate::glance::Poll::Wait => {}
             },
             _ = ping.tick() => if !sent(sink.send(Message::Ping(Default::default()))).await { break End::Retry("connection lost".into()) },
             Some(text) = out_rx.recv() => if !sent(sink.send(Message::Text(text.into()))).await { break End::Retry("connection lost".into()) },
