@@ -9,6 +9,7 @@ import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
 import { useCatalogSheet, useDaemon } from "../../lib/store";
 import { useAutopilotSupported } from "../autopilot/hooks";
 import { AgentList } from "./AgentList";
+import { useOffline } from "./ConnectionBanner";
 import { NewSheet } from "./NewSheet";
 import { PhonePageFrame } from "./PhonePageFrame";
 import { useHasState, Waiting } from "./Waiting";
@@ -38,6 +39,7 @@ export function AgentsInbox() {
   const [adding, setAdding] = useState(false);
   const autopilot = useAutopilotSupported();
   const attention = useDaemon((c) => attentionCount(c.state?.autopilot));
+  const offline = useOffline();
   return (
     <>
       <PhonePageFrame
@@ -53,16 +55,23 @@ export function AgentsInbox() {
             <EmptyState
               illustration="agents"
               title="No agents yet"
-              description="Start one in a project. It keeps working on your computer when you put the phone away."
+              description={
+                offline
+                  ? "You can start one once your computer answers again."
+                  : "Start one in a project. It keeps working on your computer when you put the phone away."
+              }
               actions={
-                <>
-                  <Button variant="primary" leadingIcon={<PlusIcon />} onClick={() => setAdding(true)}>
-                    New agent
-                  </Button>
-                  <Button variant="plain" onClick={() => openCatalog(true)}>
-                    Install agents
-                  </Button>
-                </>
+                // Out of reach, nothing here could start (the notice over the tabs says why).
+                !offline && (
+                  <>
+                    <Button variant="primary" leadingIcon={<PlusIcon />} onClick={() => setAdding(true)}>
+                      New agent
+                    </Button>
+                    <Button variant="plain" onClick={() => openCatalog(true)}>
+                      Install agents
+                    </Button>
+                  </>
+                )
               }
             />
           </div>

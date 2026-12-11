@@ -3,7 +3,7 @@
 // phone waking up) never show it: App.tsx decides when. Over the tabs it is the tab bar's
 // accessory (PhoneApp); on an agent's screen it stands on the composer.
 import { ArrowClockwiseIcon, Banner, Button } from "fluid-goo";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { useClient, useDaemon } from "../../lib/store";
 
 function useOnline() {
@@ -31,7 +31,10 @@ export function useConnectionWords(): { title: string; detail: string } {
   return { title: `Can't reach ${host}`, detail: "Your agents keep working on it." };
 }
 
-/** The notice as a banner (the agent screen's dock). */
+/**
+ * The notice as a banner (the agent screen's dock): the same words and "Try again" as over the
+ * tabs, and as calm. Not orange: orange says an agent needs you, and nothing here is about one.
+ */
 export function ConnectionNotice() {
   const client = useClient();
   const { title } = useConnectionWords();
@@ -39,14 +42,19 @@ export function ConnectionNotice() {
     <Banner
       size="sm"
       variant="material"
-      tone="warning"
+      tone="neutral"
       layout="inline"
+      icon={false}
       title={title}
       actions={
         <Button size="sm" variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={() => client.poke()}>
-          Retry
+          Try again
         </Button>
       }
     />
   );
 }
+
+/** The computer is out of reach (App.tsx decides when, after a few seconds): pages offer nothing that needs it. */
+export const OfflineContext = createContext(false);
+export const useOffline = () => useContext(OfflineContext);

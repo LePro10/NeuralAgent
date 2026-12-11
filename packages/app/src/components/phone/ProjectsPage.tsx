@@ -35,6 +35,7 @@ import { NewSheet } from "./NewSheet";
 import { useBackCloses } from "./overlay";
 import { PhonePageFrame } from "./PhonePageFrame";
 import { useHasState, Waiting } from "./Waiting";
+import { useOffline } from "./ConnectionBanner";
 
 function useWorkspaces(): Workspace[] {
   const all = useDaemon((c) => c.state?.workspaces);
@@ -59,6 +60,7 @@ export function ProjectsPage() {
   const retap = usePhoneNav((s) => (s.tab === "projects" ? s.retap : 0));
   const add = useAddProject();
   const loaded = useHasState();
+  const offline = useOffline();
   const platform = usePlatform();
   // The home folder, once it is allowed on the computer (Settings → Files).
   const home = useDaemon((c) => c.has("files") && c.state?.settings.remote_files_home === true) && platform.kind !== "desktop";
@@ -76,11 +78,18 @@ export function ProjectsPage() {
           <EmptyState
             illustration="files"
             title="Add a project"
-            description="A project is a folder on your computer. Agents you start there keep working when you put the phone away."
+            description={
+              offline
+                ? "You can add one once your computer answers again."
+                : "A project is a folder on your computer. Agents you start there keep working when you put the phone away."
+            }
             actions={
-              <Button variant="primary" leadingIcon={<FolderBadgePlusIcon />} onClick={() => void add()}>
-                Add project folder
-              </Button>
+              // Out of reach, adding cannot work (the notice over the tabs says why).
+              !offline && (
+                <Button variant="primary" leadingIcon={<FolderBadgePlusIcon />} onClick={() => void add()}>
+                  Add project folder
+                </Button>
+              )
             }
           />
         </div>

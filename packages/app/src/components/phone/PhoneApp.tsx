@@ -34,7 +34,7 @@ import { PhoneSettingsRoot, PhoneSettingsSection } from "../SettingsPage";
 import { UsagePage } from "../UsagePage";
 import { AgentScreen, type AgentBody } from "./AgentScreen";
 import { AgentsInbox, useInbox } from "./AgentsInbox";
-import { useConnectionWords } from "./ConnectionBanner";
+import { OfflineContext, useConnectionWords } from "./ConnectionBanner";
 import { PhonePageFrame } from "./PhonePageFrame";
 import { ProjectPage, ProjectsPage } from "./ProjectsPage";
 
@@ -215,56 +215,58 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
 
   return (
     <div className="na-phone-root" data-mode="phone">
-      <MotionConfig reducedMotion="user">
-        <Surface portal={layer} mode="phone">
-          <PageFrameContext.Provider value={PhonePageFrame}>
-            {sid ? (
-              <MobileShell
-                mode="page"
-                className="na-phone"
-                data-space="agent"
-                data-body={body}
-                light={light}
-                status={session ? sessionStateOf(session.status, session.alive) : undefined}
-                dock={<div ref={setDock} className="na-dock" />}
-              >
-                <ShellSlotsProvider dock={dock}>
-                  <AgentScreen key={sid} sid={sid} backLabel={under} backMark={others} disconnected={disconnected} onBody={setBody} />
-                </ShellSlotsProvider>
-              </MobileShell>
-            ) : (
-              <MobileShell
-                mode="page"
-                className="na-phone"
-                data-space="tabs"
-                light={light}
-                tabBar={
-                  <TabBar
-                    data-tour="tabs"
-                    aria-label="Sections"
-                    items={items}
-                    value={tab}
-                    onValueChange={(t) => phoneRouter().tab(t)}
-                    renderLink={tabLink}
-                    bottomAccessoryLabel="Connection"
-                    bottomAccessory={disconnected ? <ConnectionAccessory /> : undefined}
-                  />
-                }
-              >
-                <PaneStack key={tab} panes={panes} onPanesChange={onPanes}>
-                  <PaneScope id={rootKey(tab)}>
-                    <TabRoot tab={tab} />
-                  </PaneScope>
-                </PaneStack>
-              </MobileShell>
-            )}
-            {/* Sheets and screens both shells share, and the overlays of pages that are not rebuilt yet. */}
-            <div ref={layer} className="na-phone-layer">
-              {children}
-            </div>
-          </PageFrameContext.Provider>
-        </Surface>
-      </MotionConfig>
+      <OfflineContext.Provider value={disconnected}>
+        <MotionConfig reducedMotion="user">
+          <Surface portal={layer} mode="phone">
+            <PageFrameContext.Provider value={PhonePageFrame}>
+              {sid ? (
+                <MobileShell
+                  mode="page"
+                  className="na-phone"
+                  data-space="agent"
+                  data-body={body}
+                  light={light}
+                  status={session ? sessionStateOf(session.status, session.alive) : undefined}
+                  dock={<div ref={setDock} className="na-dock" />}
+                >
+                  <ShellSlotsProvider dock={dock}>
+                    <AgentScreen key={sid} sid={sid} backLabel={under} backMark={others} disconnected={disconnected} onBody={setBody} />
+                  </ShellSlotsProvider>
+                </MobileShell>
+              ) : (
+                <MobileShell
+                  mode="page"
+                  className="na-phone"
+                  data-space="tabs"
+                  light={light}
+                  tabBar={
+                    <TabBar
+                      data-tour="tabs"
+                      aria-label="Sections"
+                      items={items}
+                      value={tab}
+                      onValueChange={(t) => phoneRouter().tab(t)}
+                      renderLink={tabLink}
+                      bottomAccessoryLabel="Connection"
+                      bottomAccessory={disconnected ? <ConnectionAccessory /> : undefined}
+                    />
+                  }
+                >
+                  <PaneStack key={tab} panes={panes} onPanesChange={onPanes}>
+                    <PaneScope id={rootKey(tab)}>
+                      <TabRoot tab={tab} />
+                    </PaneScope>
+                  </PaneStack>
+                </MobileShell>
+              )}
+              {/* Sheets and screens both shells share, and the overlays of pages that are not rebuilt yet. */}
+              <div ref={layer} className="na-phone-layer">
+                {children}
+              </div>
+            </PageFrameContext.Provider>
+          </Surface>
+        </MotionConfig>
+      </OfflineContext.Provider>
     </div>
   );
 }
