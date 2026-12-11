@@ -111,12 +111,25 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
     if (list.some((s) => s.status === "error")) return "failed";
     return null;
   };
+  // A long name is cut with an ellipsis (the whole name in its tooltip). With more than one tab, the
+  // tab in front and the one under the pointer show a close button (Chrome's and Safari's way);
+  // keyboard and screen readers close a tab from its menu (Shift+F10) or the Layout menu.
+  const closable = layout.tabs.length > 1;
   const items = layout.tabs.map((t) => {
     const mark = t.id === tab.id ? null : urgent(t);
     return {
       value: t.id,
-      label: t.title,
+      label: (
+        <span className="na-wsbar__label" title={t.title}>
+          {t.title}
+        </span>
+      ),
       icon: mark ? <AgentStatusSymbol status={mark} size="small" label={mark === "needs" ? "An agent here needs you" : "An agent here failed"} /> : undefined,
+      badge: closable ? (
+        <span className="na-wsbar__close" data-close={t.id} aria-hidden title={`Close ${t.title}`}>
+          <XmarkIcon size={11} />
+        </span>
+      ) : undefined,
     };
   });
 
@@ -175,8 +188,19 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
           marked.current?.setAttribute("data-na-context", "");
         }}
         onDoubleClick={(e) => {
+          if ((e.target as Element).closest("[data-close]")) return;
           const t = layout.tabs.find((x) => x.id === tabIdOf(e.target as Element));
           if (t) ops.renameTab(t);
+        }}
+        // A tab's close button lives inside the tab: its press must not pick the tab.
+        onPointerDownCapture={(e) => (e.target as Element).closest("[data-close]") && e.stopPropagation()}
+        onClickCapture={(e) => {
+          const id = (e.target as Element).closest<HTMLElement>("[data-close]")?.dataset.close;
+          const t = id ? layout.tabs.find((x) => x.id === id) : undefined;
+          if (!t) return;
+          e.preventDefault();
+          e.stopPropagation();
+          ops.closeTab(t);
         }}
       >
         <Tabs

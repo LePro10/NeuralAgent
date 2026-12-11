@@ -18,6 +18,8 @@ export interface TreeCtx {
   webgl: boolean;
   /** Pane ids in reading order (⌘1 … ⌘9). */
   order: string[];
+  /** The number a pane's header adds when another pane's agent has the same name (twins.ts). */
+  twins: ReadonlyMap<string, number>;
   actions: (paneId: string) => PaneActions;
   onSizes: (splitId: string, sizes: number[]) => void;
 }
@@ -57,6 +59,7 @@ export function PaneTree({ node, ctx }: { node: LayoutNode; ctx: TreeCtx }) {
           zoomed={zoomed}
           webgl={ctx.webgl}
           index={ctx.order.indexOf(node.id)}
+          twin={ctx.twins.get(node.id)}
           actions={ctx.actions(node.id)}
         />
       </div>

@@ -166,6 +166,8 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
   }
 
   if (want("corners")) {
+    // Scrollback for the terminal's scrollbar (A11).
+    await req("term_write", { sid: S.api, data: 'for i in $(seq 1 300); do echo "line $i of the long output"; done\r' });
     await openWorkspace(p, W["api-server"], sleep);
     await sys();
     const pane = p.locator(".na-pane").first();
@@ -198,7 +200,11 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
   }
 
   if (want("failed")) {
+    // `crash`: the failed agent's process ends too (the pane's banner with Restart).
+    if (args.includes("crash")) await req("session_stop", { id: S.portal2 }).catch(() => {});
     await openWorkspace(p, W["customer-portal-redesign-2026"], sleep);
+    await p.locator("[role=tab]").first().click();
+    await sleep(1200);
     const failed = p.locator('.na-pane[data-attention="failed"]').first();
     const fb = await failed.boundingBox().catch(() => null);
     if (fb) {
@@ -259,24 +265,34 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
     await tab.hover();
     await sleep(300);
     await shot("a29-03-long-hover", { clip: bar });
-    log("a29 tab", await tab.evaluate((el) => ({ w: Math.round(el.getBoundingClientRect().width), close: !!el.parentElement?.querySelector("[aria-label^='Close']") })));
-    await tab.click({ button: "right" });
-    await sleep(400);
-    await p.getByRole("menuitem", { name: "Close tab" }).click().catch(() => {});
+    log("a29 tab", await tab.evaluate((el) => ({ w: Math.round(el.getBoundingClientRect().width), close: !!el.querySelector("[data-close]") })));
+    // A14: two agents nobody named, side by side (both are called "Gemini").
+    await p.getByRole("button", { name: "Start Gemini" }).first().click().catch((e) => log("a14", e.message.split("\n")[0]));
+    await sleep(1500);
+    await p.keyboard.press("Meta+d");
+    await sleep(900);
+    await p.getByRole("button", { name: "Start Gemini" }).first().click().catch((e) => log("a14", e.message.split("\n")[0]));
+    await sleep(2000);
+    log("a14 titles", await p.evaluate(() => [...document.querySelectorAll(".na-pane__head")].map((h) => h.textContent?.replace(/\s+/g, " ").trim().slice(0, 40))));
+    await shot("a14-01-twins", { clip: { x: 260, y: 50, width: 1180, height: 120 } });
+    // Close it by its close button (the tab in front shows one).
+    await tab.locator("[data-close]").click().catch((e) => log("a29 close", e.message.split("\n")[0]));
     await sleep(500);
-    const confirm = p.getByRole("button", { name: "Stop and close" });
+    const confirm = p.getByRole("dialog").getByRole("button", { name: "Stop and close" });
     if (await confirm.count()) await confirm.click();
-    await sleep(500);
+    await sleep(600);
+    log("a29 tabs left", await p.locator("[role=tab]").count());
   }
 
   if (want("stall")) {
-    // A second tab with a chat (a Claude agent opens as a chat), then switch between the two.
-    await openWorkspace(p, W["product-docs"], sleep);
+    // The portal's first tab holds a terminal and a chat; a second tab holds a launcher. Switching to
+    // the first mounts both (the long task of W5); `stall chat` adds a chat to the second tab.
+    await openWorkspace(p, W["customer-portal-redesign-2026"], sleep);
     const tabs = p.locator("[role=tab]");
     if ((await tabs.count()) < 2) {
       await p.getByRole("button", { name: "New tab" }).first().click();
       await sleep(900);
-      await p.getByRole("button", { name: /^Start Claude Code/ }).first().click();
+      if (args.includes("chat")) await p.getByRole("button", { name: /^Start Claude Code/ }).first().click();
       await sleep(2500);
     }
     const runs = { to: [], back: [] };

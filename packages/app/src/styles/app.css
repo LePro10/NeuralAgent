@@ -100,6 +100,15 @@ body,
   height: 100%;
 }
 
+/* xterm 6 draws VS Code's scrollbar: a 14 px bar with a square thumb, shown while you scroll or
+   point at it. Here a slim rounded thumb at the bar's trailing side (TerminalView keeps the bar off
+   the pane's rim and out of its rounded corner). */
+.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  left: 6px !important;
+  width: 5px !important;
+  border-radius: var(--fg-radius-full);
+}
+
 /* The listening pill window (desktop): only the pill is painted. */
 html.hud,
 html.hud body,

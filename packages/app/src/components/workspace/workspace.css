@@ -308,6 +308,16 @@
   text-overflow: ellipsis;
 }
 
+/* "Gemini 2": the number of a second agent with the same name, quieter than the name. */
+.na-pane__twin {
+  flex: none;
+  margin-inline-start: -4px;
+  color: var(--fg-label-tertiary);
+  font-size: var(--fg-text-footnote);
+  font-weight: var(--fg-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
 .na-pane__status {
   flex: none;
 }
@@ -539,6 +549,50 @@ body[data-pane-drag] * {
 .na-wsbar__tabs [role='tab'][data-na-context] {
   border-radius: var(--fg-radius-full);
   background-color: var(--fg-fill-quaternary);
+}
+
+/* A tab's name is cut with an ellipsis (the whole name is in its tooltip). */
+.na-wsbar__label {
+  display: block;
+  max-width: 168px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A tab's close button (in the library's badge slot, without the badge's pill): on the tab in
+   front and on the one under the pointer, a small round hit like the window's other symbols. */
+.na-wsbar__tabs .fg-tabs__badge:has(> .na-wsbar__close) {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: none;
+}
+
+.na-wsbar__close {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-inline: -1px -5px;
+  border-radius: var(--fg-radius-full);
+  color: var(--fg-label-secondary);
+  opacity: 0;
+  transition: opacity var(--fg-duration-fast) var(--fg-ease-out), background-color var(--fg-duration-fast) var(--fg-ease-out);
+}
+
+.na-wsbar__tabs [role='tab'][aria-selected='true'] .na-wsbar__close {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .na-wsbar__tabs [role='tab']:hover .na-wsbar__close {
+    opacity: 1;
+  }
+
+  .na-wsbar__close:hover {
+    background-color: var(--fg-fill-tertiary);
+    color: var(--fg-label);
+  }
 }
 
 .na-wsbar__add,

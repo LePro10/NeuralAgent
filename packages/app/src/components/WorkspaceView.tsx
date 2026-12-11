@@ -9,7 +9,7 @@
 //   ⌘1…9 pane · ⌘[ ⌘] tabs
 import { Button, Dialog, EmptyState, PlusIcon, PromptDialog, getTabPanelProps } from "fluid-goo";
 import { useEffect, useMemo, useRef } from "react";
-import { order as orderOf } from "../lib/layout";
+import { order as orderOf, panes } from "../lib/layout";
 import { InToolbar } from "../lib/shellSlots";
 import { visibleSessions } from "./desktop/attention";
 import { useAgentChoices } from "./EmptyPane";
@@ -17,6 +17,7 @@ import { PaneTree, type TreeCtx } from "./PaneTree";
 import { isAppShortcut } from "./TerminalView";
 import { DragGhost } from "./workspace/PaneDrag";
 import { useSeen } from "./workspace/useSeen";
+import { twinNumbers } from "./workspace/twins";
 import { sessionsOf, useWorkspace, type Ask } from "./workspace/useWorkspace";
 import { TAB_PREFIX, WorkspaceBar } from "./workspace/WorkspaceBar";
 
@@ -32,11 +33,19 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const inView = useMemo(() => visibleSessions(layout), [layout]);
   useSeen(client, sessions, inView);
 
+  // Two agents with the same name: their headers number them (as a string first, so a status
+  // change of an agent does not hand the wall a new context).
+  const names = useMemo(() => {
+    if (!tab) return "";
+    const title = new Map(panes(tab.root).map((p) => [p.id, p.content.kind === "terminal" ? sessions?.[p.content.session]?.title : undefined]));
+    return JSON.stringify([...twinNumbers(orderOf(tab), (id) => title.get(id))]);
+  }, [tab, sessions]);
   const ctx = useMemo<TreeCtx | null>(() => {
     if (!tab) return null;
     const terminals = tab.zoomed ? 1 : sessionsOf(tab).length;
-    return { workspaceId, focused: tab.focused, zoomed: tab.zoomed, webgl: terminals <= WEBGL_MAX, order: orderOf(tab), actions: actionsFor, onSizes };
-  }, [tab, workspaceId, actionsFor, onSizes]);
+    const twins = new Map<string, number>(JSON.parse(names || "[]"));
+    return { workspaceId, focused: tab.focused, zoomed: tab.zoomed, webgl: terminals <= WEBGL_MAX, order: orderOf(tab), twins, actions: actionsFor, onSizes };
+  }, [tab, workspaceId, actionsFor, onSizes, names]);
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {

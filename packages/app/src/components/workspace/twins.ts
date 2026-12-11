@@ -1,0 +1,17 @@
+// Panes whose agents share a name (two agents nobody named: both are called "Gemini", A14 of the
+// 2026-12-10 audit): in reading order the first keeps the name, the second shows "2", the third "3".
+// Only the pane headers number them; the name itself stays as it is everywhere else.
+
+/** Pane id → its number among the panes with the same title (only for the second and later). */
+export function twinNumbers(order: readonly string[], titleOf: (paneId: string) => string | undefined): Map<string, number> {
+  const seen = new Map<string, number>();
+  const out = new Map<string, number>();
+  for (const id of order) {
+    const t = titleOf(id)?.trim().toLowerCase();
+    if (!t) continue;
+    const n = (seen.get(t) ?? 0) + 1;
+    seen.set(t, n);
+    if (n > 1) out.set(id, n);
+  }
+  return out;
+}

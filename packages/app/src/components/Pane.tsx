@@ -35,6 +35,7 @@ import {
   useLightPhase,
 } from "fluid-goo";
 import { memo, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { humanError } from "../lib/agentReason";
 import { sessionStateOf } from "../lib/status";
 import { useChanges, useClient } from "../lib/store";
 import { AgentLogo } from "./AgentLogo";
@@ -82,6 +83,8 @@ export interface PaneProps {
   webgl: boolean;
   /** Place in reading order (⌘1 … ⌘9), -1 when unknown. */
   index: number;
+  /** Another pane's agent has the same name: this one's number (2, 3…), said after the title. */
+  twin?: number;
   actions: PaneActions;
 }
 
@@ -93,7 +96,7 @@ function sameContent(a: PaneContent, b: PaneContent) {
   return true;
 }
 
-export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, zoomed, webgl, index, actions }: PaneProps) {
+export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, zoomed, webgl, index, twin, actions }: PaneProps) {
   const client = useClient();
   const showChanges = useChanges((c) => c.show);
   const { sid, session, profile, isClaude, claudeView } = usePaneSession(content);
@@ -206,6 +209,11 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
               <span className="na-pane__title-text">{title}</span>
             )}
           </span>
+          {twin && (
+            <span className="na-pane__twin" aria-label={`number ${twin}`}>
+              {twin}
+            </span>
+          )}
           {session && SAYS.has(session.status) && (session.alive || session.status === "error") && (
             <AgentStatus className="na-pane__status" status={session.status} alive={session.alive} since={session.status_since} variant={size === "s" ? "dot" : "pill"} />
           )}
@@ -239,7 +247,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       {dropEdge && <div className="na-pane__drop" data-edge={dropEdge} aria-hidden />}
     </div>
   );
-}, (a, b) => a.paneId === b.paneId && a.focused === b.focused && a.zoomed === b.zoomed && a.webgl === b.webgl && a.index === b.index && a.actions === b.actions && a.workspaceId === b.workspaceId && sameContent(a.content, b.content));
+}, (a, b) => a.paneId === b.paneId && a.focused === b.focused && a.zoomed === b.zoomed && a.webgl === b.webgl && a.index === b.index && a.twin === b.twin && a.actions === b.actions && a.workspaceId === b.workspaceId && sameContent(a.content, b.content));
 
 function PaneLabel({ symbol, title }: { symbol: ReactNode; title: string }) {
   return (
@@ -283,7 +291,7 @@ function Body({ workspaceId, paneId, content, session, sid, claudeView, focused,
   chrome?: PaneChrome;
 }) {
   if (sid && session && claudeView) return <ClaudeView key={session.id} session={session} webgl={webgl} focused={focused} onFocus={actions.focus} />;
-  if (sid && session) return <TerminalView key={session.id} sid={sid} focused={focused} startedAt={session.started_at} webgl={webgl} onFocus={actions.focus} />;
+  if (sid && session) return <TerminalView key={session.id} sid={sid} focused={focused} startedAt={session.started_at} webgl={webgl} glass onFocus={actions.focus} />;
   if (content.kind === "browser") return <BrowserPane url={content.url} chrome={chrome} onFocus={actions.focus} onNavigate={(url) => actions.setContent({ kind: "browser", url })} />;
   if (content.kind === "files")
     return (
@@ -310,7 +318,16 @@ function Waiting({ children }: { children: ReactNode }) {
   );
 }
 
-/** The process is gone: stopped (asked for, or it ended by itself) or crashed. Said once, with Restart. */
+/** Why a crashed agent stopped, in a few words, when its last words say more than "it failed". */
+function crashReason(session: Session): string | null {
+  const why = humanError(session.last_message ?? session.last_line);
+  return why.text === humanError("").text ? null : why.text;
+}
+
+/**
+ * The process is gone: stopped (asked for, or it ended by itself) or crashed, with Restart. A crash
+ * is already said by the header's "Failed" and the red rim: the banner adds only why, or how on.
+ */
 function Ended({ session, onRestart }: { session: Session; onRestart: () => void }) {
   const crashed = session.status === "error";
   return (
@@ -318,10 +335,10 @@ function Ended({ session, onRestart }: { session: Session; onRestart: () => void
       <Banner
         size="sm"
         variant="material"
-        tone={crashed ? "danger" : "neutral"}
+        tone="neutral"
         layout="inline"
-        icon={crashed ? undefined : false}
-        title={crashed ? "The agent crashed" : "The agent has stopped"}
+        icon={false}
+        title={crashed ? (crashReason(session) ?? "Restart it to go on") : "The agent has stopped"}
         actions={
           <Button size="sm" variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={onRestart}>
             Restart

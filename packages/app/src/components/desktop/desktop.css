@@ -143,6 +143,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* "2 need you  ⊗ 3 failed": the second part keeps a word's space from the first. */
+.na-needs__more {
+  margin-inline-start: 10px;
+}
+
 /* Tight toolbar: the sidebar is open beside the page (860 px and up) in a narrow window. */
 @media (min-width: 860px) and (max-width: 999.98px) {
   .na-desk:not(.is-sidebar-collapsed) .na-needs__words {
@@ -236,14 +241,20 @@
   gap: 2px;
 }
 
+/* The account row sits in the sidebar's bottom corner, 8 px (the foot's padding) from both rims:
+   its corner (and its hover and pressed fill) is the sidebar's less those 8 px, drawn the way the
+   sidebar draws its own (scaled where corner-shape makes a superellipse). */
 .na-account {
+  --na-side-r: max(6px, calc(var(--fg-shell-window-radius, calc(var(--fg-shell-radius, var(--fg-radius-lg)) + var(--fg-shell-inset, 8px))) - var(--fg-shell-inset, 8px)));
+
   display: flex;
   align-items: center;
   gap: 9px;
   width: 100%;
   padding: 6px 8px;
   border: 0;
-  border-radius: var(--fg-radius-md);
+  border-radius: min(calc((var(--na-side-r) - 8px) * var(--fg-corner-scale, 1)), 50%);
+  corner-shape: var(--fg-corner-shape);
   background: none;
   color: var(--fg-label);
   font: inherit;
@@ -343,6 +354,16 @@
   height: 100%;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  /* No bar at rest (Chromium on Windows draws a 15 px one): a thin one, clear until the pointer is
+     on the page (macOS shows its own overlay bar while you scroll). */
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+@media (hover: hover) {
+  .na-page:hover {
+    scrollbar-color: var(--fg-fill-strong) transparent;
+  }
 }
 
 /* The content starts on the toolbar's leading edge (the shell's 24 px), at every window width. */
