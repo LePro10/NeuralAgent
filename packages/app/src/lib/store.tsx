@@ -3,6 +3,7 @@ import { createContext, useContext, useSyncExternalStore, type ReactNode } from 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { setClipboardPlatform } from "./clipboard";
+import { frameBatched } from "./frameBatch";
 import type { Platform } from "./platform";
 
 interface Ctx {
@@ -29,10 +30,18 @@ export function usePlatform(): Platform {
   return c.platform;
 }
 
+// One batched subscription per client: a burst of daemon events is one render (lib/frameBatch.ts).
+const batched = new WeakMap<DaemonClient, ReturnType<typeof frameBatched>>();
+function subscribeOf(client: DaemonClient) {
+  let sub = batched.get(client);
+  if (!sub) batched.set(client, (sub = frameBatched(client.subscribe)));
+  return sub;
+}
+
 /** Selects from the synced daemon state. Selectors must return stable references. */
 export function useDaemon<T>(sel: (c: DaemonClient) => T): T {
   const client = useClient();
-  return useSyncExternalStore(client.subscribe, () => sel(client), () => sel(client));
+  return useSyncExternalStore(subscribeOf(client), () => sel(client), () => sel(client));
 }
 
 /** Per-device UI state (which workspace is open, …), remembered across restarts. */
