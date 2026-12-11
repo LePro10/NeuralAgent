@@ -5,7 +5,17 @@ Current state for a fresh session. Start with [../AGENTS.md](../AGENTS.md) (rule
 plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoffs:
 [archive/HANDOFF-2026-10-30.md](archive/HANDOFF-2026-10-30.md) and git history of this file.
 
-## Owner's fix round, 2026-12-11 (done, nothing pushed, released or deployed)
+## Released 0.7.0 (2026-12-11)
+Both fix rounds below and the whole Fluid Goo redesign shipped as **0.7.0**: tag `v0.7.0`, release run
+48859898980 green on all platforms, `/api/releases/latest` = 0.7.0; relay + website deployed from a clean
+v0.7.0 worktree (build `0.7.0+mxje0nob`, rollback tag `neuralagent-relay:prev` = 0.6.0). Pre-release review
+(`research-local/round-2026-12-11/release-review.md`): ship; low items left: `SessionSeen` has no policy rule,
+two writers on one upload part file, same-millisecond attachment rename overwrites, abandoned uploads not
+audited. Not done: a real `/loop` run. Fluid Goo branch `neuralagent-redesign-fixes` (17 commits) not merged or
+published (owner: later, the app runs on npm 0.19.0). Left uncommitted on purpose (not ours, owner said
+leave them): `.github/workflows/ci.yml`, `scripts/dev/phone-usb.sh`.
+
+## Owner's fix round, 2026-12-11 (done, released in 0.7.0)
 Material (git-ignored): `research-local/round-2026-12-11/` (`issues.md` R1–R17, lane reports
 `A`–`F`, shots, `B/calm.mjs` measurement scene). Decisions: D100. Commits `8e9e680..HEAD`.
 - **Done**: R1/R2 AI light = library default, run bar and thinking line in chat panes, phone island
@@ -40,7 +50,7 @@ Material (git-ignored): `research-local/round-2026-12-11/` (`issues.md` R1–R17
   removed before the first paint; no `AgentRunBanner` export; `AgentMessage` has no empty
   thinking mode; FluidApp has no background prop (wallpaper is a layer).
 
-## Owner's fix round, 2026-12-10/11 (done, nothing pushed, released or deployed)
+## Owner's fix round, 2026-12-10/11 (done, released in 0.7.0)
 The owner tried the redesign and dictated 21 screenshots of problems; an auditor found 35 more.
 Everything is in `research-local/round-2026-12-10/` (git-ignored): `issues.md` (owner's IDs W1–W11,
 C1–C5, S1–S6, P1–P5), `audit.md` (A1–A35), lane reports `W`, `C`, `S`, `P`, `T`, `D2`, `P2`
