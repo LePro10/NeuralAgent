@@ -70,6 +70,8 @@ struct Live {
     /// Subagents started and not yet stopped, and when the last hook came.
     subagents: u32,
     last_hook: Option<Instant>,
+    /// When the last update that only carried a new `last_line` went out (`line_due`).
+    line_sent: Option<Instant>,
 }
 
 struct Inner {
@@ -1048,6 +1050,7 @@ impl Core {
                 watch: crate::status_watch::Watch::new(Instant::now()),
                 subagents: 0,
                 last_hook: None,
+                line_sent: None,
             },
         );
         self.emit(Event::SessionUpsert { session: session.clone() });
@@ -1237,13 +1240,13 @@ impl Core {
     /// Output-based status for sessions without hooks, plus `last_line` refresh. Runs ~3×/s.
     /// (The Claude view's tick runs on its own thread: it reads files.)
     pub fn tick(&self) {
-        let ids: Vec<(Id, Option<Instant>, bool, Arc<Pty>)> = self
+        let ids: Vec<(Id, Option<Instant>, bool, Arc<Pty>, Option<Instant>)> = self
             .live
             .lock()
             .iter()
-            .map(|(id, l)| (id.clone(), l.last_output, l.prompted || typed_prompt(l.entered, l.last_output), l.pty.clone()))
+            .map(|(id, l)| (id.clone(), l.last_output, l.prompted || typed_prompt(l.entered, l.last_output), l.pty.clone(), l.line_sent))
             .collect();
-        for (id, last_output, prompted, pty) in ids {
+        for (id, last_output, prompted, pty, line_sent) in ids {
             let Some(s) = self.read(|st| st.sessions.get(&id).cloned()) else { continue };
             let line = pty.last_line();
             if s.status_source == StatusSource::Hooks
@@ -1282,8 +1285,11 @@ impl Core {
             };
             if next != s.status {
                 self.transition(&id, next, line.clone(), |x| x.last_line = line.clone());
-            } else if line != s.last_line {
+            } else if line != s.last_line && line_due(line_sent, Instant::now()) {
                 self.update_session(&id, |x| x.last_line = line.clone());
+                if let Some(l) = self.live.lock().get_mut(&id) {
+                    l.line_sent = Some(Instant::now());
+                }
             }
         }
     }
@@ -1436,6 +1442,16 @@ impl Core {
     }
 }
 
+/// How often a working agent's changing screen line alone (a CLI's spinner, its seconds and token
+/// counters) may go out as a session update. The tick runs ~3×/s and such a line changes on
+/// every tick: each update is a full session for every client, and the desktop re-rendered per
+/// event (R20). Status changes are not held back; the latest line follows within this time.
+const LINE_EVERY: Duration = Duration::from_millis(1500);
+
+fn line_due(sent: Option<Instant>, now: Instant) -> bool {
+    sent.is_none_or(|t| now.saturating_duration_since(t) >= LINE_EVERY)
+}
+
 /// Enter typed in the terminal counts as a prompt when the output is still going two seconds
 /// later (an agent without hooks answering), not for the echo of an empty Enter. Only for a
 /// short while after the key: later output has nothing to do with it.
@@ -1580,6 +1596,15 @@ fn slug(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_changing_screen_line_goes_out_at_most_every_line_every() {
+        use std::time::{Duration, Instant};
+        let now = Instant::now();
+        assert!(super::line_due(None, now));
+        assert!(!super::line_due(Some(now), now + Duration::from_millis(400)));
+        assert!(super::line_due(Some(now), now + super::LINE_EVERY));
+    }
+
     #[test]
     fn host_names_fit_the_relay() {
         assert_eq!(super::host_name("Leas-MacBook.local"), "Leas-MacBook");
