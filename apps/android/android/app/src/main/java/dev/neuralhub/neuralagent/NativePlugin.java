@@ -289,6 +289,23 @@ public class NativePlugin extends Plugin {
         });
     }
 
+    /** The screen's real corner radius in CSS px (Android 12+), so the web edge light can follow it. */
+    @PluginMethod
+    public void screenCorner(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("available", false);
+        r.put("radius", 0);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && getActivity() != null) {
+            android.view.WindowInsets insets = getActivity().getWindow().getDecorView().getRootWindowInsets();
+            android.view.RoundedCorner c = insets == null ? null : insets.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT);
+            if (insets != null) {
+                r.put("available", true);
+                r.put("radius", c == null ? 0 : Math.round(c.getRadius() / getContext().getResources().getDisplayMetrics().density));
+            }
+        }
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void dropToken(PluginCall call) {
         if (firebase()) FirebaseMessaging.getInstance().deleteToken();

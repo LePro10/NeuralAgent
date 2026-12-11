@@ -771,3 +771,11 @@
 .na-settings__nav .is-active .na-set-tile {
   color: var(--fg-on-accent);
 }
+
+/* Screen corners: while the radius slider moves, the real edge light shows around the whole screen. */
+.na-set-corners {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+}

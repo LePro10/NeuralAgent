@@ -8,6 +8,7 @@ import { usePlatform } from "../../lib/store";
 import { useTheme, type Appearance } from "../../lib/theme";
 import { useZoom, ZOOM_STEPS } from "../../lib/zoom";
 import { LightPreview } from "./LightPreview";
+import { ScreenCorners, hasScreenCorners } from "./ScreenCorners";
 import { WallpaperPicker } from "./WallpaperPicker";
 import { SelectRow, Stack, SwitchRow, Value } from "./kit";
 
@@ -139,6 +140,8 @@ export function AppearancePanel() {
         />
         <LightPreview light={light} />
       </SettingsGroup>
+
+      {hasScreenCorners() && <ScreenCorners />}
 
       <SettingsGroup title="Motion">
         <SettingRow

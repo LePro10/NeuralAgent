@@ -37,13 +37,18 @@ import { AgentsInbox, useInbox } from "./AgentsInbox";
 import { OfflineContext, useConnectionWords } from "./ConnectionBanner";
 import { PhonePageFrame } from "./PhonePageFrame";
 import { ProjectPage, ProjectsPage } from "./ProjectsPage";
+import { startScreenCorners } from "./screenCorners";
 
 /** Starts the router for as long as the phone layout is shown. */
 function useRouter() {
   useEffect(() => {
     const r = phoneRouter(openLayerCount);
     r.start();
-    return () => r.stop();
+    const corners = startScreenCorners();
+    return () => {
+      r.stop();
+      corners();
+    };
   }, []);
 }
 

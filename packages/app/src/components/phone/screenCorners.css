@@ -1,0 +1,13 @@
+/* The phone's edge light follows the screen's real corners in every mode: browser tab, installed
+   app and the Android WebView (Fluid Goo only does it in `display-mode: standalone`).
+   `screenCorners.ts` sets --na-screen-radius. */
+:root .na-phone.fg-mobile-shell--page {
+  --fg-ai-radius: var(--na-screen-radius, 0px);
+}
+
+/* Only the shell's own light is the screen's edge. Everything inside (rows, bars, the composer)
+   keeps following its own corners instead of inheriting the screen's radius. Zero specificity, so
+   any rule that sets a radius for itself still wins. */
+:where(.na-phone.fg-mobile-shell--page) * {
+  --fg-ai-radius: initial;
+}

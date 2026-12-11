@@ -20,6 +20,8 @@ interface NeuralAgentPlugin {
   callRoute(o: { route: string }): Promise<{ output: string }>;
   /** APKs before the call hold reject: the caller treats that as "not resumed". */
   callResume(): Promise<{ resumed: boolean }>;
+  /** APKs before this reject; Android 11 and older say `available: false`. */
+  screenCorner(): Promise<{ available: boolean; radius: number }>;
   launchTheme(o: { appearance: string }): Promise<void>;
   addListener(event: "dial", cb: (o: { start: boolean }) => void): Promise<PluginListenerHandle>;
   addListener(event: "callHold", cb: (o: { held: boolean; phone: boolean }) => void): Promise<PluginListenerHandle>;
@@ -146,3 +148,22 @@ function syncSystemBars() {
   new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ["data-appearance"] });
 }
 syncSystemBars();
+
+/**
+ * The screen's real corner radius for the phone's edge light (`data-na-corner` on <html>, read by
+ * `components/phone/screenCorners.ts`). Insets arrive after the first frame, so ask again briefly.
+ */
+function reportCorner(tries = 5) {
+  plugin
+    .screenCorner()
+    .then((c) => {
+      if (!c.available) {
+        if (tries > 1) setTimeout(() => reportCorner(tries - 1), 600);
+        return;
+      }
+      document.documentElement.dataset.naCorner = String(c.radius);
+      window.dispatchEvent(new Event("na-native-corner"));
+    })
+    .catch(() => {}); // an APK without the call: the app uses Fluid Goo's guess
+}
+reportCorner();
