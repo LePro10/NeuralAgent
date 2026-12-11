@@ -1,11 +1,7 @@
-// The spec sheet: everything the product does, grouped. Facts only (research-local/site-overhaul/site-audit.md Part B).
+// The spec sheet: everything the product does, grouped. Facts only. Neural, Autopilot and History are shelved (D98): not here.
 // One plain line each. No version badges here: the page ships together with the release that has all of it.
 import {
-  Activity, ArrowDownToLine, AudioLines, Bell, BellRing, BrainCircuit, Command, Coins, Download, Ear, FileCode, FileDiff, FilePen,
-  FolderLock, FolderTree, GitBranch, GitCompare, Globe, Gauge, History, Image, Inbox, KeyRound, Keyboard, LayoutGrid, ListChecks,
-  ListPlus, ListTodo, LogIn, MessageCircle, MessageSquare, MessageSquareMore, Mic, MonitorSmartphone, Navigation, PanelTop, Palette,
-  PhoneCall, Plug, Plus, Power, QrCode, Radio, RefreshCw, Scale, Server, Settings2, ShieldAlert, ShieldCheck, Slash, Smartphone,
-  Plane, Terminal, Upload, Users, Volume1, Volume2, HardDrive, ZoomIn, Monitor, type LucideIcon,
+  Activity, ArrowDownToLine, AudioLines, Bell, BellRing, Command, Coins, Download, FileCode, FileDiff, FilePen, FolderLock, FolderTree, GitBranch, GitCompare, Globe, Gauge, Image, Inbox, Keyboard, LayoutGrid, ListChecks, ListPlus, LogIn, MessageSquare, MessageSquareMore, Mic, MonitorSmartphone, Navigation, PanelTop, Palette, Plug, Plus, Power, QrCode, Radio, RefreshCw, Scale, Server, Settings2, ShieldCheck, Slash, Smartphone, Terminal, Upload, Users, Volume1, ZoomIn, Monitor, type LucideIcon,
 } from "./icons";
 
 export interface SpecItem { icon: LucideIcon; term: string; line: string }
@@ -14,17 +10,17 @@ export interface SpecGroup { id: string; label: string; icon: LucideIcon; items:
 export const SPEC: SpecGroup[] = [
   {
     id: "agents",
-    label: "Agents and grid",
+    label: "Agents and the grid",
     icon: LayoutGrid,
     items: [
       { icon: LayoutGrid, term: "Split-grid panes", line: "Panes split into a grid, with tabs. The layout is saved per workspace and comes back when you reopen." },
       { icon: FolderTree, term: "Workspaces", line: "In the sidebar. Rename in place, pin, drag to reorder, copy the folder path." },
-      { icon: Radio, term: "Live status", line: "Working, waiting for you, done or failed. A light runs round the icon while an agent works." },
-      { icon: Activity, term: "Exact status for two agents", line: "Claude Code and Codex report exact status per process, without editing your own config. The rest is read from output and prompts." },
-      { icon: ListChecks, term: "Agents dashboard", line: "Every agent across all workspaces in one list, with its status." },
+      { icon: Radio, term: "Calm until it is about you", line: "An agent that is just working stays quiet: a shimmering Working word, nothing glowing. One that needs you or failed stands out, and a capsule in the toolbar jumps to it." },
+      { icon: Activity, term: "Live status", line: "Working, needs you, done or failed, said the same way everywhere." },
+      { icon: Gauge, term: "Exact status for two agents", line: "Claude Code and Codex report exact status per process, without editing your own config. The rest is read from output and prompts." },
+      { icon: ListChecks, term: "Agents dashboard", line: "Every agent across all workspaces in one list, with its status. It is the home page." },
       { icon: Server, term: "Background service", line: "One service owns every agent process, so closing or updating the app never stops one." },
       { icon: Terminal, term: "Terminal restore", line: "Reattach to a formatted snapshot with scrollback, then live output." },
-      { icon: History, term: "Session search", line: "Find and resume past conversations, including ones started outside NeuralAgent." },
       { icon: Command, term: "Command palette", line: "Cmd-K for workspaces, pages and actions. Cmd-1 to 9 switch workspace." },
       { icon: ZoomIn, term: "Interface size", line: "80 to 150 percent, with keys, scroll wheel or pinch." },
       { icon: Download, term: "Detect and install", line: "Finds the CLIs already on your computer. A missing one installs into a pane in one click." },
@@ -32,7 +28,7 @@ export const SPEC: SpecGroup[] = [
   },
   {
     id: "claude",
-    label: "Claude view",
+    label: "Claude Code as a chat",
     icon: MessageSquare,
     items: [
       { icon: MessageSquare, term: "Readable chat", line: "Claude Code as a conversation. Tool steps fold into one line, like Ran 6 commands, read 3 files." },
@@ -48,38 +44,8 @@ export const SPEC: SpecGroup[] = [
     ],
   },
   {
-    id: "neural",
-    label: "Neural and voice",
-    icon: Mic,
-    items: [
-      { icon: BrainCircuit, term: "Orchestrator", line: "Talk or type. Neural starts agents in a folder with a prompt, answers their prompts and reports back." },
-      { icon: KeyRound, term: "Your model", line: "Thinking runs on a provider you choose and pay for: NeuralHub, Anthropic, an OpenAI-compatible API or local Ollama. The key stays in your system keychain." },
-      { icon: AudioLines, term: "Local speech to text", line: "Parakeet TDT 0.6B v3 runs on your computer." },
-      { icon: Ear, term: "Hey Neural", line: "A local keyword spotter wakes it. Silero VAD hears when you speak." },
-      { icon: Volume2, term: "Local speech output", line: "Supertonic 3 speaks in 31 languages, on your computer." },
-      { icon: Mic, term: "Dictation anywhere", line: "Push to talk types into any app. The listening pill follows your voice level." },
-      { icon: PhoneCall, term: "Calls", line: "Talk with Neural live, with barge-in and echo cancellation. On Android also from the lock screen." },
-      { icon: ListTodo, term: "Thinks along", line: "Keeps a task list, runs tests when an agent finishes, notices stuck agents. Proactivity: Active, Quiet or Off." },
-      { icon: ShieldAlert, term: "Asks first", line: "Allow or Deny before risky steps: deleting files, force pushing, publishing. It also sees commands hidden behind quotes or semicolons." },
-      { icon: History, term: "Catch me up", line: "A summary of what happened while you were away." },
-      { icon: Volume1, term: "Other audio ducks", line: "Music drops to a quiet level while you dictate, say Hey Neural or call." },
-      { icon: HardDrive, term: "About 630 MB", line: "The voice models download once, on demand." },
-      { icon: Monitor, term: "Voice platforms", line: "Verified on macOS only. The local speech models are not yet tested by hand on Windows or Linux." },
-    ],
-  },
-  {
-    id: "autopilot",
-    label: "Autopilot",
-    icon: Plane,
-    items: [
-      { icon: Inbox, term: "An inbox for the project", line: "The autopilot reads Discord, GitHub, mail and feeds you connect, and sorts what needs you." },
-      { icon: ShieldCheck, term: "You decide what it may do", line: "Reading is automatic. Anything that changes something waits for your Allow." },
-      { icon: MessageCircle, term: "Drafts, not sends", line: "Replies are drafted for you to edit and send." },
-    ],
-  },
-  {
     id: "files",
-    label: "Files, git, browser",
+    label: "Files, git and browser",
     icon: FolderTree,
     items: [
       { icon: FolderTree, term: "Files", line: "Browse a project: sort, search, hidden files and git changes." },
@@ -100,11 +66,12 @@ export const SPEC: SpecGroup[] = [
       { icon: MonitorSmartphone, term: "One app, three places", line: "The same app runs on the desktop, in a browser at /app and as an Android app." },
       { icon: LogIn, term: "Sign in", line: "With Google or GitHub. Access is approved on request." },
       { icon: QrCode, term: "Pair by QR", line: "The code also pins your computer's key fingerprint." },
-      { icon: LayoutGrid, term: "Four tabs", line: "Agents, Neural, Projects, Settings. Every screen has its own address, so Back always goes one step." },
+      { icon: LayoutGrid, term: "Three tabs", line: "Agents, Projects, Settings. Every screen has its own address, so Back always goes one step." },
       { icon: Navigation, term: "Floating bar", line: "One floating bar on the agent screen. Tap it for project, other agents and actions; swipe it for the next agent." },
-      { icon: Plus, term: "New agent sheet", line: "Pick project, agent and first prompt. Optionally give it its own worktree, ." },
+      { icon: Plus, term: "New agent sheet", line: "Pick project, agent and first prompt. Optionally give it its own worktree." },
       { icon: Inbox, term: "Inbox", line: "Needs you, Working, Done." },
       { icon: Keyboard, term: "Phone terminals", line: "One compact key row above the keyboard." },
+      { icon: ShieldCheck, term: "Allow or Deny", line: "An agent asks, the phone buzzes, you answer from the lock screen or the app." },
       { icon: Bell, term: "Push", line: "Web Push in the browser (on iPhone after Add to Home Screen), FCM on Android. Tap a notification to open that agent." },
       { icon: BellRing, term: "Alerts per device", line: "Sound, banner, both or none. No sound while you look at that agent." },
       { icon: Smartphone, term: "Android extras", line: "Home-screen widget, quick-settings tile and lock-screen calls." },
@@ -112,17 +79,28 @@ export const SPEC: SpecGroup[] = [
     ],
   },
   {
+    id: "voice",
+    label: "Dictation",
+    icon: Mic,
+    items: [
+      { icon: Mic, term: "Dictation anywhere", line: "Push to talk types into any app. The listening pill follows your voice level." },
+      { icon: AudioLines, term: "Local speech to text", line: "The speech model runs on your computer and is downloaded once, when you turn dictation on." },
+      { icon: Volume1, term: "Other audio ducks", line: "Music drops to a quiet level while you dictate." },
+      { icon: Monitor, term: "Platforms", line: "Verified on macOS only. The local speech model is not yet tested by hand on Windows or Linux." },
+    ],
+  },
+  {
     id: "system",
     label: "System",
     icon: Settings2,
     items: [
-      { icon: RefreshCw, term: "Auto-update", line: "Offers the update with an accent pill and shows what is new. Running agents keep going." },
+      { icon: RefreshCw, term: "Auto-update", line: "Offers the update and shows what is new. Running agents keep going." },
       { icon: Power, term: "Starts with the computer", line: "Start the service at login or at boot. It restarts itself if it stops, and one click sets up all permissions." },
       { icon: PanelTop, term: "Tray and keep awake", line: "Lives in the tray or menu bar, with an option to keep the computer awake." },
       { icon: Plug, term: "MCP servers", line: "Add and edit servers in Settings, per agent." },
       { icon: Coins, term: "Usage and cost", line: "Tokens and estimated cost at API list prices, including conversations started outside NeuralAgent." },
       { icon: MessageSquareMore, term: "Discord presence", line: "Rich Presence with a designable card: presets or your own lines, with a live preview." },
-      { icon: Palette, term: "Appearance", line: "System, Light or Dark. Six colour schemes and six accents." },
+      { icon: Palette, term: "Appearance", line: "System, light or dark, your accent, glass clarity and tint, an optional picture behind the window." },
       { icon: Gauge, term: "Light on memory", line: "Idle memory on a Mac fell from about 1.3 GB to well under 100 MB. The dictation model is freed five minutes after its last use." },
       { icon: Scale, term: "Open source", line: "AGPL-3.0, public on GitHub." },
     ],

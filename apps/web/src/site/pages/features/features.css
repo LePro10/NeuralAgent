@@ -1,0 +1,75 @@
+/* /features/. Tokens only; sizes by the page's own width (container fg-site). */
+.ft { padding-bottom: clamp(32px, 6cqi, 72px); }
+.ft-groups { display: grid; }
+.ft-group {
+  display: grid;
+  gap: clamp(20px, 3cqi, 32px);
+  padding-block: clamp(40px, 7cqi, 88px);
+  border-top: 1px solid var(--fg-separator);
+}
+.ft-gt {
+  margin: 0;
+  font-family: var(--fg-font-display);
+  font-size: clamp(1.625rem, 0.9rem + 2.6cqi, 2.75rem);
+  font-weight: var(--fg-weight-semibold);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.ft-list { margin: 0; display: grid; }
+.ft-row {
+  display: grid;
+  gap: 4px;
+  padding-block: 14px;
+  border-top: 1px solid var(--fg-separator);
+}
+.ft-row:first-child { border-top: 0; padding-top: 0; }
+.ft-row dt { font-weight: var(--fg-weight-medium); font-size: var(--fg-text-body); }
+.ft-row dd { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-callout); line-height: 1.5; text-wrap: pretty; }
+
+@container fg-site (min-width: 760px) {
+  .ft-group { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 6cqi, 96px); }
+  .ft-gt { position: sticky; top: calc(var(--fg-site-bar-inset, 0px) + 96px); align-self: start; max-width: 11ch; }
+  .ft-row { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 24px; padding-block: 16px; }
+  .ft-row:first-child { padding-top: 0; }
+}
+
+/* Roster */
+.ft-roster { padding-block: clamp(48px, 8cqi, 112px) clamp(40px, 6cqi, 80px); border-top: 1px solid var(--fg-separator); }
+.ft-rlead { margin-bottom: clamp(32px, 5cqi, 64px); }
+.ft-agents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--fg-space-5);
+}
+.ft-agents li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-items: center;
+  padding-block: 16px;
+  border-top: 1px solid var(--fg-separator);
+}
+.ft-glyph { grid-row: 1 / 3; color: var(--fg-label-secondary); }
+.ft-an { font-weight: var(--fg-weight-medium); line-height: 1.25; overflow-wrap: anywhere; }
+.ft-av { font-size: var(--fg-text-subhead); color: var(--fg-label-secondary); line-height: 1.25; }
+@container fg-site (min-width: 640px) { .ft-agents { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--fg-space-8); } }
+@container fg-site (min-width: 1000px) { .ft-agents { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.ft-byo { margin: clamp(40px, 6cqi, 72px) 0 0; display: grid; gap: var(--fg-space-6); }
+.ft-byo div { border-top: 1px solid var(--fg-separator); padding-top: 16px; }
+.ft-byo dt { font-weight: var(--fg-weight-medium); margin-bottom: 4px; }
+.ft-byo dd { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-callout); line-height: 1.5; text-wrap: pretty; }
+@container fg-site (min-width: 760px) { .ft-byo { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--fg-space-8); } }
+
+/* One calm motion: a group eases in as it arrives. Only where scroll timelines exist; the resting state is the finished one. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .ft-group, .ft-agents { animation: ft-in linear both; animation-timeline: view(); animation-range: entry 0% entry 30%; }
+  }
+}
+@keyframes ft-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
