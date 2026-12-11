@@ -8,7 +8,7 @@ export const PLAIN = "Allow npm test?";
  * nonce = 96-bit counter 1, no associated data. Reproduce with WebCrypto: subtle.encrypt({ name: "AES-GCM", iv }, key, "Allow npm test?").
  */
 export const CIPHER_HEX = "e1b2a579cfb9860848f637d8aa4b8abc13a9c4a3ece4af994e17f612da4766";
-export const NONCE_HEX = "000000000001";
+export const NONCE_HEX = "000000000000000000000001";
 
 /** "e1b2 a579 …" in groups of four. */
 export const group4 = (hex: string) => hex.replace(/(.{4})(?=.)/g, "$1 ");
@@ -47,7 +47,6 @@ export const LIMITS = [
 /** What leaves your computer, and where it goes: one honest table (the privacy page has the full list). */
 export const LEAVES: { what: string; where: string }[] = [
   { what: "Your code, files and terminals", where: "Stay on your computer. NeuralAgent itself never uploads them. The agents you run talk to their own providers, as in any terminal." },
-  { what: "What you say to Neural", where: "Goes to the model provider you choose, with your own key. The key stays in your system keychain." },
   { what: "Messages to your phone", where: "Cross the relay as ciphertext, between your own devices only." },
   { what: "Account and device data", where: "Kept by the relay when you use remote access: account, device names, public keys, last seen, traffic volume. Listed in the privacy policy." },
   { what: "Update check", where: "The desktop app asks agent.neuralhub.dev for new versions and sends your system, architecture and app version." },

@@ -1,21 +1,16 @@
 <!doctype html>
-<html lang="en" data-accent="ice">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>try{var t=localStorage.getItem("fg-theme"),d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),h=document.documentElement;h.dataset.fgTheme=d?"dark":"light";h.style.colorScheme=d?"dark":"light"}catch(e){}</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <!-- Link previews (Discord) read the first theme-color: the brand accent. Browsers run the script and keep the dark one(s) below. -->
-    <meta name="theme-color" content="#b9d3ff" id="embed-color" />
-    <script>document.getElementById("embed-color").remove()</script>
-    <meta name="theme-color" content="#080909" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <title>Security · NeuralAgent</title>
     <meta name="description" content="How NeuralAgent seals every prompt between your computer and your phone: X25519, AES-256-GCM, a relay that only sees the envelope, and the honest limits." />
     <link rel="canonical" href="https://agent.neuralhub.dev/security/" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" href="/src/site/fonts/dm-sans-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/src/site/fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="NeuralAgent" />
     <meta property="og:locale" content="en_US" />
@@ -36,8 +31,8 @@
   <body data-page="security">
     <div id="root"></div>
     <noscript>
-      <div style="padding:24px;color:#eef1ee;font-family:system-ui;line-height:1.6">
-        <p>This page needs JavaScript. <a style="color:#b9d3ff" href="/download/">Download NeuralAgent</a> · <a style="color:#b9d3ff" href="/">Back to the start</a></p>
+      <div style="padding:24px;font-family:system-ui;line-height:1.6">
+        <p>This page needs JavaScript. <a href="/download/">Download NeuralAgent</a> · <a href="/">Back to the start</a></p>
       </div>
     </noscript>
     <script type="module" src="/src/security.tsx"></script>

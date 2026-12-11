@@ -1,0 +1,77 @@
+/* /security/. Tokens only; sizes by the page's own width (container fg-site). */
+.sc { padding-bottom: clamp(32px, 6cqi, 72px); }
+.sc-journey { padding-bottom: clamp(48px, 8cqi, 112px); }
+.sc-steps { list-style: none; margin: clamp(32px, 5cqi, 64px) 0 0; padding: 0; display: grid; }
+.sc-step {
+  display: grid;
+  gap: var(--fg-space-5);
+  padding-block: clamp(28px, 4.5cqi, 56px);
+  border-top: 1px solid var(--fg-separator);
+  align-content: start;
+}
+.sc-step h3 { margin: 0 0 8px; font-family: var(--fg-font-display); font-size: clamp(1.375rem, 1rem + 1.6cqi, 2rem); font-weight: var(--fg-weight-semibold); letter-spacing: -0.025em; line-height: 1.15; }
+.sc-step p { margin: 0; max-width: 30rem; color: var(--fg-label-secondary); font-size: var(--fg-text-body); line-height: 1.5; text-wrap: pretty; }
+@container fg-site (min-width: 820px) {
+  .sc-step { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6cqi, 96px); align-items: center; min-height: 18rem; }
+}
+
+/* The figure: what is on the wire at this step, on standard material. */
+.sc-fig {
+  margin: 0;
+  padding: clamp(20px, 3cqi, 32px);
+  border-radius: var(--fg-radius-xl);
+  background: var(--fg-surface-raised);
+  box-shadow: 0 0 0 1px var(--fg-surface-edge);
+  display: grid;
+  gap: var(--fg-space-3);
+  min-width: 0;
+}
+.sc-cap { margin: 0; font-size: var(--fg-text-footnote); color: var(--fg-label-tertiary); }
+.sc-plain { margin: 0; font-family: var(--fg-font-display); font-size: clamp(1.5rem, 1rem + 2cqi, 2.25rem); font-weight: var(--fg-weight-semibold); letter-spacing: -0.03em; }
+.sc-meta { margin: 0; font-size: var(--fg-text-subhead); color: var(--fg-label-secondary); line-height: 1.45; }
+.sc-mono, .sc-hex { font-family: var(--fg-font-mono); }
+.sc-hex { margin: 0; font-size: clamp(0.8125rem, 0.7rem + 0.5cqi, 1rem); line-height: 1.6; overflow-wrap: anywhere; word-spacing: 0.25em; }
+.sc-hex--dim { color: var(--fg-label-secondary); word-spacing: 0; }
+.sc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sc-env { margin: 0; display: grid; }
+.sc-env div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 12px; padding-block: 10px; border-top: 1px solid var(--fg-separator); }
+.sc-env div:first-child { border-top: 0; padding-top: 0; }
+.sc-env dt { color: var(--fg-label-tertiary); font-size: var(--fg-text-subhead); }
+.sc-env dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sc-btns { display: flex; gap: var(--fg-space-3); margin-top: var(--fg-space-2); }
+.sc-btns span { flex: 1; text-align: center; padding: 12px; border-radius: var(--fg-radius-full); background: var(--fg-fill-tertiary); font-weight: var(--fg-weight-medium); }
+.sc-btns .sc-allow { background: var(--fg-accent); color: var(--fg-on-accent); }
+
+/* Step two: the prompt turns into its sealed form as the figure crosses the screen. Both stay in the DOM; the finished state is sealed. */
+.sc-swap { display: grid; }
+.sc-swap > * { grid-area: 1 / 1; }
+.sc-swap__plain { opacity: 0; pointer-events: none; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .sc-swap__plain { animation: sc-out linear both; animation-timeline: view(); animation-range: entry 20% cover 45%; }
+    .sc-swap__hex { animation: sc-in linear both; animation-timeline: view(); animation-range: entry 20% cover 45%; }
+  }
+}
+@keyframes sc-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-6px); } }
+@keyframes sc-in { from { opacity: 0; } to { opacity: 1; } }
+
+.sc-repro { margin-top: clamp(16px, 3cqi, 32px); border-top: 1px solid var(--fg-separator); padding-top: var(--fg-space-4); display: grid; gap: var(--fg-space-3); }
+.sc-repro summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: var(--fg-weight-medium); color: var(--fg-accent); }
+.sc-repro[open] summary { margin-bottom: var(--fg-space-1); }
+
+.sc-block { padding-block: clamp(48px, 8cqi, 112px); border-top: 1px solid var(--fg-separator); }
+.sc-llead { margin-bottom: 0; }
+.sc-llead a { color: var(--fg-accent); }
+.sc-facts { margin: clamp(28px, 4cqi, 56px) 0 0; display: grid; }
+.sc-fact { display: grid; gap: 4px; padding-block: 16px; border-top: 1px solid var(--fg-separator); }
+.sc-fact:first-child { border-top: 0; padding-top: 0; }
+.sc-fact dt { font-weight: var(--fg-weight-medium); font-size: var(--fg-text-body); }
+.sc-fact dd { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-callout); line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
+.sc-fact dd a { color: var(--fg-accent); }
+@container fg-site (min-width: 760px) {
+  .sc-fact { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 32px; padding-block: 18px; }
+}
+.sc-limits { margin-top: clamp(28px, 4cqi, 56px); display: grid; gap: clamp(28px, 4cqi, 48px); }
+.sc-limits h3 { margin: 0 0 8px; font-family: var(--fg-font-display); font-size: clamp(1.25rem, 1rem + 1cqi, 1.75rem); font-weight: var(--fg-weight-semibold); letter-spacing: -0.02em; line-height: 1.2; }
+.sc-limits p { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-body); line-height: 1.5; max-width: 34rem; text-wrap: pretty; }
+@container fg-site (min-width: 760px) { .sc-limits { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--fg-space-12); } }
