@@ -6,6 +6,7 @@ import { toast } from "@neuralagent/ui";
 import { Dialog, Select, SettingRow, Switch, type SelectOption, type SettingRowProps, type SystemColor } from "fluid-goo";
 import { useCallback, useId, useState, type ReactNode } from "react";
 import { useClient, useDaemon } from "../../lib/store";
+import { pathPieces, tildePath } from "./path";
 
 export const fail = (e: unknown) => toast((e as Error).message ?? String(e), { tone: "danger" });
 
@@ -70,12 +71,12 @@ export function Value({ children, mono }: { children: ReactNode; mono?: boolean 
 
 /**
  * A path or a command line in a row's description: the home folder as "~", and lines that break
- * after a "/" or a space, never inside a folder's name (only a name longer than the row breaks).
+ * after a "/", "\" or a space, never inside a folder's name (only a name longer than the row
+ * breaks). Helpers: path.ts.
  */
 export function Path({ children }: { children?: string | null }) {
   if (!children) return null;
-  const short = children.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
-  const parts = short.split(/(?<=[/ ])/);
+  const parts = pathPieces(tildePath(children));
   return (
     <span className="na-set-mono na-set-path" title={children}>
       {parts.map((p, i) => (
