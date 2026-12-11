@@ -13,8 +13,8 @@
 
 /* The range switch sits in the card's top corner concentric with it: as far from the top as from
    the side, the card's radius less its own (28 − 15 = 13 px), where the padding put it 15 px down
-   and 20 px in. Moved, not laid out anew: the title keeps its place. */
-.na-usage__card .fg-card__actions > .fg-segmented {
+   and 20 px in. Moved, not laid out anew: the title keeps its place. Desktop only (seen there). */
+.na-desk .na-usage__card .fg-card__actions > .fg-segmented {
   --na-seg-h: 30px;
   --na-inset: calc(var(--fg-glass-radius) - var(--na-seg-h) / 2);
 
