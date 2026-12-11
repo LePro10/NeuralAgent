@@ -139,14 +139,14 @@ function PieceView({ p, e, running, streaming, copy }: { p: Piece; e: Turn; runn
 
 const ADVISOR_STATUS: ReadonlySet<string> = new Set(["advising", "reviewed", "declined", "unavailable"]);
 
-function TurnPieces({ e, running, live }: { e: Turn; running: ReadonlySet<string>; live: boolean }) {
+function TurnPieces({ e, running, live, copyable }: { e: Turn; running: ReadonlySet<string>; live: boolean; copyable: boolean }) {
   const end = e.pieces.length - 1;
   let lastText = -1;
   e.pieces.forEach((p, i) => p.t === "text" && (lastText = i));
   return (
     <>
       {e.pieces.map((p, i) => (
-        <PieceView key={p.key} p={p} e={e} running={running} streaming={live && i === end} copy={!live && i === lastText} />
+        <PieceView key={p.key} p={p} e={e} running={running} streaming={live && i === end} copy={copyable && !live && i === lastText} />
       ))}
     </>
   );
@@ -265,11 +265,13 @@ const TurnView = memo(function TurnView({ t, tail, running, working, waiting, ac
 }) {
   const state = turnState(t, tail, working, waiting);
   const lastTurn = [...t.body].reverse().find((e): e is Turn => e.t === "turn");
+  // With a mouse Copy shows on hover; on touch it stands there, so only under the answer's end.
+  const { hover } = useContext(ViewContext);
   const body = (
     <>
       {t.user && <PromptRows m={t.user.m} />}
       {t.body.map((e) =>
-        e.t === "system" ? <SystemEntry key={e.key} m={e.m} /> : <TurnPieces key={e.key} e={e} running={e === lastTurn && tail ? running : NONE} live={tail && working && e === lastTurn} />,
+        e.t === "system" ? <SystemEntry key={e.key} m={e.m} /> : <TurnPieces key={e.key} e={e} running={e === lastTurn && tail ? running : NONE} live={tail && working && e === lastTurn} copyable={hover || e === lastTurn} />,
       )}
       {tail && activity && <AgentActivity className="cc-activity" state={activity.state} label={activity.label} startedAt={activity.startedAt} display="minimal" />}
     </>

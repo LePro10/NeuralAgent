@@ -40,6 +40,14 @@
   @container cc-view (max-width: 340px) {
     .cc-body > *, .cc-layer > * { --cc-inset: var(--fg-space-3); }
   }
+  /* Narrow: a subagent's row keeps its task readable; the "Background" tag goes (its ring and time
+     say it still runs). */
+  @container cc-view (max-width: 560px) {
+    .cc-body .fg-cc-subagent__tag { display: none; }
+  }
+  /* A file name in a table cell stays whole ("src/form.ts", not "src/form.t / s"): the other
+     column wraps, and a table too wide scrolls sideways. */
+  .cc-view .fg-md :is(td, th) code { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 
   /* ── the conversation's scroller (panes, the old phone frame) ── */
   .cc-scroll-box { position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
