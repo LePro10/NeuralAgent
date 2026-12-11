@@ -7,7 +7,7 @@ phone. Free and open source, for macOS, Windows, Linux and Android.
 **[Download](https://agent.neuralhub.dev/download/)** · **[Try the live demo](https://agent.neuralhub.dev/)** ·
 [Changelog](https://agent.neuralhub.dev/changelog)
 
-[![The NeuralAgent desktop app: four coding agents working side by side in a grid of terminal panes](apps/web/public/demo/desk-grid.webp)](https://agent.neuralhub.dev/)
+[![The NeuralAgent desktop app: four coding agents working side by side in a grid of terminal panes](apps/web/public/demo/desk-grid-dark.webp)](https://agent.neuralhub.dev/)
 
 ## What it does
 - **Side by side.** Every agent gets its own persistent terminal pane. Layouts are saved per
