@@ -13,7 +13,7 @@ import { whenIdle } from "./world";
 /**
  * Internal viewports of the two apps (CSS px). The desk app needs >= 900 wide to keep its desktop layout; 960 x 600 is
  * the smallest size that still shows a full grid, so the docked window is scaled by about 0.97 and the app's text reads
- * at its real size. The desk posters (scripts/dev/site-posters.mjs) are shot at this size too.
+ * at its real size. The desk posters (scripts/site-posters.mjs) are shot at this size too.
  */
 export const DESK = { w: 960, h: 600 } as const;
 export const PHONE = { w: 390, h: 844 } as const;

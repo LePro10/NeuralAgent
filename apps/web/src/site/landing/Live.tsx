@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { ButtonLink, LiveDemo } from "fluid-goo";
 import type { DemoScene } from "../../demo/api";
 import { LiveFrame } from "../stage/LiveFrame";
-import { demoHref, frameSrc, hostWorld, posterSrc, saveData, whenIdle } from "../stage/world";
-import { useNarrow } from "./lib";
+import { demoHref, frameSrc, hostWorld, pageScheme, posterSrc, saveData, whenIdle } from "../stage/world";
+import { useNarrow, useScheme } from "./lib";
 import "./live.css";
 
 interface Chapter {
@@ -61,6 +61,7 @@ const CHAPTERS: Chapter[] = [
 /** The live frame of the desktop; a new chapter plays its scene in the shared world (the frame follows by itself). */
 function App({ i, src, shown }: { i: number; src: string | null; shown: { current: number } }) {
   const c = CHAPTERS[i]!;
+  const scheme = useScheme();
   const played = useRef<DemoScene>(CHAPTERS[shown.current]!.scene);
   useEffect(() => {
     shown.current = i;
@@ -68,11 +69,12 @@ function App({ i, src, shown }: { i: number; src: string | null; shown: { curren
     played.current = c.scene;
     void hostWorld().then((w) => w?.play(c.scene));
   }, [i, src, c.scene, shown]);
-  return <LiveFrame view="desk" iw={1280} ih={800} src={src} poster={posterSrc("desk", c.poster)} posterAlt={c.alt} title="NeuralAgent, live demo" />;
+  return <LiveFrame view="desk" iw={1280} ih={800} src={src} poster={posterSrc("desk", c.poster, scheme)} posterAlt={c.alt} title="NeuralAgent, live demo" />;
 }
 
 export function Live() {
   const narrow = useNarrow();
+  const scheme = useScheme();
   const root = useRef<HTMLDivElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   const shown = useRef(0);
@@ -86,7 +88,7 @@ export function Live() {
     let timer = 0;
     const start = () => {
       timer = window.setTimeout(() => {
-        cancel = whenIdle(() => void hostWorld().then((w) => w && setSrc(frameSrc("desk", CHAPTERS[shown.current]!.scene))), 4000);
+        cancel = whenIdle(() => void hostWorld().then((w) => w && setSrc(frameSrc("desk", CHAPTERS[shown.current]!.scene, pageScheme()))), 4000);
       }, 2500);
     };
     if (document.readyState === "complete") start();
@@ -130,7 +132,7 @@ export function Live() {
         chapters={CHAPTERS.map((c) => ({ label: c.label, title: c.title, description: c.description, hint: narrow ? <>Open the live demo to try it.</> : c.hint }))}
       >
         {(i) => {
-          if (narrow) return <img className="lp-live__poster" src={posterSrc("phone", CHAPTERS[i]!.poster)} width={390} height={844} alt={CHAPTERS[i]!.alt} loading="lazy" decoding="async" />;
+          if (narrow) return <img className="lp-live__poster" src={posterSrc("phone", CHAPTERS[i]!.poster, scheme)} width={390} height={844} alt={CHAPTERS[i]!.alt} loading="lazy" decoding="async" />;
           return <App i={i} src={src} shown={shown} />;
         }}
       </LiveDemo>

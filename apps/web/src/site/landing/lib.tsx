@@ -1,6 +1,20 @@
 // Small shared pieces of the landing: a media query hook, the agent glyphs, the orange of "needs you".
 import { Atom, Bot, Braces, Code, Gem, Hexagon, MousePointer2, Orbit, Plane, Rocket, Sparkles, SquareTerminal, Wand2, Waves, Zap, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { pageScheme } from "../stage/world";
+
+/** The page's colour scheme as state: follows the kit's theme switch (data-fg-theme), so posters swap with it. */
+export function useScheme(): "light" | "dark" {
+  return useSyncExternalStore(
+    (cb) => {
+      const mo = new MutationObserver(cb);
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-fg-theme"] });
+      return () => mo.disconnect();
+    },
+    pageScheme,
+    () => "dark",
+  );
+}
 
 /** `matchMedia` as state (the landing renders on the client only). */
 export function useMedia(query: string): boolean {
