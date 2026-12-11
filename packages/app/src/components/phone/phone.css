@@ -178,6 +178,24 @@
     background: var(--fg-terminal-bg, var(--fg-background-secondary));
   }
 
+  /* The agent's bar: its name gets the room. Back is the chevron alone; when another agent needs
+     you an orange dot sits on it (AgentScreen), and the name's capsule keeps a slimmer inset. */
+  .na-agent__nav--mark .fg-navbar__back::after {
+    content: '';
+    position: absolute;
+    top: 9px;
+    inset-inline-end: 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--fg-radius-full);
+    background: var(--fg-system-orange);
+    pointer-events: none;
+  }
+
+  .na-agent__nav .fg-navbar__pill {
+    padding-inline: var(--fg-space-3);
+  }
+
   /* "Opening the terminal" until it has drawn itself (AgentScreen TerminalRoom): it fades in after
      a moment, so a terminal that is there at once never shows it. */
   .na-agent__term-wait {

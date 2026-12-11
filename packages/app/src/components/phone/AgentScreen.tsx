@@ -46,7 +46,6 @@ import { useChanges, useClient, useDaemon } from "../../lib/store";
 import { useSeen } from "../workspace/useSeen";
 import { ClaudeView } from "../claude/ClaudeView";
 import { KeyBar } from "../KeyBar";
-import { AgentStatus } from "../status/AgentStatus";
 import { showTerminalText } from "../TerminalText";
 import { TerminalView } from "../TerminalView";
 import { setAgentChat, useAgentChat } from "../workspace/ClaudeViewSwitch";
@@ -186,13 +185,14 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
   return (
     <>
       <NavigationBar
-        className="na-agent__nav"
+        // The agent's name needs the room: Back is the chevron alone, and when another agent needs
+        // you an orange dot sits on it (phone.css), not a mark beside it that widens the button.
+        className={backMark && !layer ? "na-agent__nav na-agent__nav--mark" : "na-agent__nav"}
         titleDisplay="inline"
         title={title}
         onBack={layer ? layer.onBack : back}
-        backLabel={`Back to ${layer ? layer.backLabel : backLabel}`}
-        // The agent's name needs the room: Back is the chevron, and a mark when another agent needs you.
-        backTitle={layer ? layer.backLabel : backMark ? <AgentStatus status="waiting" variant="dot" label="Another agent needs you" /> : NO_WORDS}
+        backLabel={layer ? `Back to ${layer.backLabel}` : `Back to ${backLabel}${backMark ? " (another agent needs you)" : ""}`}
+        backTitle={layer ? layer.backLabel : NO_WORDS}
         trailing={session && !layer ? <NavigationBarButton ref={more} icon={<EllipsisIcon />} aria-label={`More for ${session.title}`} onClick={() => setMenu(true)} /> : undefined}
       />
       <div className="na-agent__run" data-on={shown ? "" : undefined}>
