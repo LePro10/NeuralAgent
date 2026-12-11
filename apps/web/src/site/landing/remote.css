@@ -1,0 +1,43 @@
+.rm-ink { margin-top: var(--fg-site-space); }
+.rm { padding-block: var(--fg-site-space); }
+.rm__head { display: grid; gap: clamp(14px, 2cqi, 22px); justify-items: start; max-width: var(--fg-site-max); margin-inline: auto; padding-inline: var(--fg-site-gutter); }
+.rm__links { margin-top: 6px; }
+.rm-layers { margin-top: clamp(16px, 3cqi, 40px); }
+
+.rm-layer { position: relative; box-sizing: border-box; width: min(100%, 860px); height: 380px; margin-inline: auto; border-radius: var(--fg-radius-xl); }
+.rm-layer--base {
+  padding: 24px 26px;
+  background: var(--fg-surface);
+  box-shadow: inset 0 0 0 0.5px var(--fg-separator), 0 18px 40px -24px var(--fg-shadow-color);
+  display: grid; align-content: start; gap: 14px;
+}
+.rm-ask { display: flex; align-items: center; gap: 12px; }
+.rm-ask__app { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--fg-accent-soft); color: var(--fg-accent); }
+.rm-ask__who { display: grid; line-height: 1.25; font-size: var(--fg-text-subhead); }
+.rm-ask__who b { font-weight: var(--fg-weight-semibold); }
+.rm-ask__who span { color: var(--fg-label-secondary); font-size: var(--fg-text-footnote); }
+.rm-ask__tag { margin-inline-start: auto; padding: 4px 12px; border-radius: var(--fg-radius-full); background: color-mix(in oklab, var(--fg-system-orange) 18%, transparent); color: var(--fg-system-orange); font-size: var(--fg-text-footnote); font-weight: var(--fg-weight-semibold); }
+.rm-ask__q { margin: 0; font-family: var(--fg-font-display); font-size: clamp(1.75rem, 1.2rem + 2cqi, 2.5rem); font-weight: var(--fg-weight-semibold); letter-spacing: -0.03em; }
+.rm-ask__btns { display: flex; gap: 10px; }
+.rm-ask__btns span { padding: 9px 22px; border-radius: var(--fg-radius-full); background: var(--fg-fill, var(--fg-separator)); font-size: var(--fg-text-subhead); font-weight: var(--fg-weight-medium); }
+.rm-ask__btns .rm-ask__go { background: var(--fg-accent); color: var(--fg-on-accent); }
+
+/* The sealed sheet: a clear sheet in the accent with the envelope on it, in the lower part of the card */
+.rm-layer--sealed { display: grid; align-content: end; padding: 0 20px 94px; background: color-mix(in oklab, var(--fg-accent) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fg-accent) 32%, transparent); }
+.rm-seal { display: grid; gap: 8px; padding: 14px 18px; border-radius: var(--fg-radius-lg); background: color-mix(in oklab, var(--fg-accent) 14%, var(--fg-surface)); box-shadow: inset 0 0 0 1.5px var(--fg-accent); }
+.rm-seal__label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fg-text-footnote); font-weight: var(--fg-weight-semibold); color: var(--fg-accent); }
+.rm-seal__label svg { width: 14px; height: 14px; }
+.rm-seal__hex { margin: 0; font-family: var(--fg-font-mono); font-size: 0.8125rem; line-height: 1.5; color: var(--fg-label-secondary); word-spacing: 0.25em; overflow-wrap: anywhere; }
+
+.rm-layer--relay { display: grid; align-content: end; padding: 0 20px 18px; box-shadow: inset 0 0 0 1px var(--fg-separator); }
+.rm-relay { display: grid; gap: 2px; padding: 12px 18px; border-radius: var(--fg-radius-lg); background: var(--fg-surface-raised, var(--fg-surface)); box-shadow: inset 0 0 0 0.5px var(--fg-separator); }
+.rm-relay__label { margin: 0; font-size: var(--fg-text-caption1); color: var(--fg-label-tertiary); }
+.rm-relay__line { margin: 0; font-size: var(--fg-text-subhead); font-weight: var(--fg-weight-medium); }
+
+@container fg-site (max-width: 700px) {
+  .rm-layer { height: 380px; }
+  .rm-layer--base { padding: 18px; }
+  .rm-layer--sealed { padding-inline: 14px; padding-bottom: 92px; background: color-mix(in oklab, var(--fg-accent) 6%, var(--fg-surface)); }
+  .rm-layer--relay { padding-inline: 14px; background: var(--fg-surface); }
+  .rm-seal__hex { font-size: 0.6875rem; }
+}

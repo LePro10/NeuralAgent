@@ -1,0 +1,27 @@
+.lp-hero {
+  display: grid;
+  justify-items: center;
+  gap: clamp(18px, 2.4cqi, 28px);
+  max-width: var(--fg-site-max);
+  margin-inline: auto;
+  padding: clamp(56px, 10cqi, 136px) var(--fg-site-gutter) 0;
+  text-align: center;
+}
+.lp-hero__title {
+  margin: 0;
+  font-family: var(--fg-font-display);
+  font-size: clamp(2.875rem, 1rem + 8.6cqi, 8rem);
+  font-weight: var(--fg-weight-semibold);
+  line-height: 0.96;
+  letter-spacing: -0.048em;
+  text-wrap: balance;
+}
+.lp-hero__lead { max-width: 28em; margin-inline: auto; }
+.lp-hero__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
+
+/* The app starts right under the hero's text (the pinned stage reaches up behind it) */
+.lp-zoom { margin-top: calc(var(--fg-scene-top, 72px) * -1 + clamp(32px, 6cqi, 88px)); }
+.lp-shot { width: min(1180px, calc(100cqi - 2 * var(--fg-site-gutter))); margin-inline: auto; }
+.lp-shot__img { display: block; width: 100%; height: auto; }
+.fg-product-shot--phone .lp-shot__img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.fg-product-shot--phone .lp-shot__img { margin-top: 34px; height: calc(100% - 34px); }

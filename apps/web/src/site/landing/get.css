@@ -1,0 +1,21 @@
+.gt { display: grid; gap: clamp(28px, 5cqi, 64px); }
+.gt__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4cqi, 64px); align-items: start; }
+.gt__main { display: grid; gap: 16px; justify-items: start; padding: clamp(24px, 3.4cqi, 44px); border-radius: var(--fg-radius-xl); background: var(--fg-surface); box-shadow: inset 0 0 0 0.5px var(--fg-separator); }
+.gt__os { margin: 0; font-family: var(--fg-font-display); font-size: clamp(1.75rem, 1.2rem + 1.8cqi, 2.75rem); font-weight: var(--fg-weight-semibold); letter-spacing: -0.035em; line-height: 1; }
+.gt__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.gt__cmd { display: grid; gap: 8px; width: 100%; margin-top: 8px; }
+.gt__list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--fg-separator); }
+.gt__list li { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--fg-separator); font-size: var(--fg-text-subhead); }
+.gt__name { font-weight: var(--fg-weight-semibold); }
+.gt__detail { color: var(--fg-label-secondary); }
+.gt__links { display: flex; gap: 14px; justify-content: end; }
+.gt__links a { color: var(--fg-accent); text-decoration: none; }
+.gt__links a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.gt__list li.is-you .gt__name::after { content: " · yours"; font-weight: var(--fg-weight-regular); color: var(--fg-label-tertiary); }
+@container fg-site (max-width: 860px) {
+  .gt__grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container fg-site (max-width: 520px) {
+  .gt__list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .gt__detail { grid-column: 1 / -1; grid-row: 2; }
+}

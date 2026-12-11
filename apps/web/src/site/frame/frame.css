@@ -6,7 +6,7 @@ body { margin: 0; background: var(--fg-window, Canvas); }
 #root { min-height: 100svh; }
 
 /* The mark (the pane N): panes in ink, the accent pane in the accent. The kit sizes it. */
-.na-frame-mark rect { fill: var(--fg-label-primary); }
+.na-frame-mark rect { fill: var(--fg-label); }
 .na-frame-mark rect.na-frame-mark__accent { fill: var(--fg-accent); }
 
 /* Footer fine print: the licence link reads as part of the line, not as a call to action. */

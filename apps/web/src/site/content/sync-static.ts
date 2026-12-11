@@ -32,15 +32,15 @@ export function faqJsonLd(): string {
   })}\n    </script>`;
 }
 
-// The noscript page has no stylesheet, so it carries the dark ground's colours inline.
-const INK = "#eef1ee", TEXT = "#c6c9c6", LINK = "#b9d3ff"; // token-ok: static page without CSS tokens
+// The noscript page has no stylesheet: system colours follow the visitor's light or dark scheme (index.html: color-scheme light dark).
+const INK = "CanvasText", TEXT = "CanvasText", LINK = "LinkText";
 
 export function noscriptBlock(): string {
   const qa = FAQ.map((f) => `        <h3 style="margin:24px 0 4px;font-size:18px;color:${INK}">${esc(f.q)}</h3>\n        <p style="margin:0">${richHtml(f.a)}</p>`).join("\n");
   return `<noscript>
       <main style="max-width:46rem;margin:0 auto;padding:40px 24px 64px;color:${TEXT};font:17px/1.6 system-ui,sans-serif">
-        <h1 style="margin:0 0 12px;font-size:34px;line-height:1.15;color:${INK}">Thirteen coding agents. One calm place.</h1>
-        <p style="margin:0 0 16px">NeuralAgent runs Claude Code, Codex and eleven more coding agents side by side on your own computer. Talk to Neural, hand work to an autopilot, and answer your agents from your phone, end-to-end encrypted. Open source, for macOS, Windows, Linux and Android.</p>
+        <h1 style="margin:0 0 12px;font-size:34px;line-height:1.15;color:${INK}">Many agents. One calm place.</h1>
+        <p style="margin:0 0 16px">NeuralAgent runs Claude Code, Codex and eleven more coding agents side by side on your own computer, keeps them going, and speaks up only when one needs you. Answer from your phone, end-to-end encrypted. Free and open source, for macOS, Windows, Linux and Android.</p>
         <p style="margin:0 0 32px"><a href="/download/" style="color:${LINK}">Download</a> · <a href="/demo/" style="color:${LINK}">Live demo</a> · <a href="/changelog/" style="color:${LINK}">Changelog</a> · <a href="/privacy/" style="color:${LINK}">Privacy</a> · <a href="https://github.com/LePro10/NeuralAgent" style="color:${LINK}">GitHub</a></p>
         <h2 style="margin:0;font-size:24px;color:${INK}">Questions</h2>
 ${qa}

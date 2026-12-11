@@ -1,0 +1,27 @@
+/* Shared type and rhythm of the landing. Sizes follow the page (container fg-site). Tokens only. */
+.lp-h2 {
+  margin: 0;
+  font-family: var(--fg-font-display);
+  font-size: clamp(2.25rem, 1.1rem + 4.4cqi, 4.5rem);
+  font-weight: var(--fg-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.lp-lead {
+  margin: 0;
+  max-width: 30em;
+  font-size: clamp(1.0625rem, 1rem + 0.45cqi, 1.375rem);
+  line-height: 1.42;
+  color: var(--fg-label-secondary);
+  text-wrap: pretty;
+}
+.lp-fine { margin: 0; font-size: var(--fg-text-footnote); color: var(--fg-label-tertiary); }
+.lp-block {
+  max-width: var(--fg-site-max);
+  margin-inline: auto;
+  padding: var(--fg-site-space) var(--fg-site-gutter) 0;
+}
+.lp-head { display: grid; gap: clamp(14px, 2cqi, 22px); justify-items: start; }
+.lp-head--center { justify-items: center; text-align: center; margin-inline: auto; }
+.lp-head--center .lp-lead { margin-inline: auto; }

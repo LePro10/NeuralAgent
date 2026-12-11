@@ -1,0 +1,4 @@
+.lp-live { padding-top: var(--fg-site-space); }
+.lp-live__head { padding-top: 0; padding-bottom: clamp(24px, 4cqi, 56px); }
+.lp-live__poster { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.lp-live__more { display: flex; justify-content: center; padding: clamp(20px, 3cqi, 40px) var(--fg-site-gutter) 0; }
