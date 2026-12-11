@@ -10,7 +10,8 @@ The owner tried the redesign and dictated 21 screenshots of problems; an auditor
 Everything is in `research-local/round-2026-12-10/` (git-ignored): `issues.md` (owner's IDs W1–W11,
 C1–C5, S1–S6, P1–P5), `audit.md` (A1–A35), lane reports `W`, `C`, `S`, `P`, `T`, `D2`, `P2`
 `-report.md` with before/after shots. Decisions: D99. About 75 local commits since `725f318`.
-- **Done and looked at**: panes as sidebar tiles (no blue frame, glass capsule controls, concentric
+- **Done** (the orchestrator looked at after-shots of W1–W3, W6, W11, A1, A2, C4, S6, P2, P3,
+  P5; the rest per the lane reports): panes as sidebar tiles (no blue frame, glass capsule controls, concentric
   lights), launcher without prompt field and with real logos (`components/AgentLogo.tsx`), no
   pointer focus rings, menus without scrollbars, toasts that never cover controls, Settings
   corners and opening lag, Usage loading, Discord card, Agents list light, phone popovers and
@@ -40,6 +41,22 @@ C1–C5, S1–S6, P1–P5), `audit.md` (A1–A35), lane reports `W`, `C`, `S`, `
   env `/tmp/na-demo` on :1470. Phone over USB: `scripts/dev/phone-usb.sh start` (Vite :1420 +
   `adb reverse`, page opened on the phone; no relay). Phone fixes reach real phones only with a
   website deploy; the daemon parts with an app release (ask the owner for the version).
+- **Phone pinning**: checked at 390 px with a real CLI (7 sends, no jump button; a send from
+  higher up brings the view down). Each send starts about 155 px above the end and glides down.
+- **Before a deploy or release**: review lane C's edits outside its lane (`core.rs`, `policy.rs`,
+  `audit.rs`) and the chat upload path (any file type up to 1 GB from a remote device; how the
+  upload id becomes a file name); run the web build and `pnpm --filter @neuralagent/web test`;
+  run a real `/loop` (the changelog promises it, only recorded shapes were checked).
+- **Requests nobody picked up**: ClaudeView's terminal mode should pass `glass={!phone}` to
+  TerminalView; `lib/agentReason.ts` `isNoiseLine` lets wrapped hook calls through
+  ("o/Documents/…/neuralagentd h"); `launch.mjs`, `web-remote.mjs`, `web-push.mjs`,
+  `conn-repro.mts` should start daemons with `cleanEnv`; the phone should use TerminalView's new
+  `onReady` instead of its DOM watcher; move `installFocusRings()` from `StartMoments.tsx` into
+  `App.tsx` or `lib/`; keep a failed agent's hook error on the session (without Neural nothing
+  says why it failed).
+- **Test app note**: its service copy lives in `~/Library/Caches/dev.neuralhub.neuralagent.test/`
+  (in `~/Documents` macOS asked for Documents access after every rebuild and the service hung in
+  dyld's `open()` until someone clicked).
 - **Flaky**: `apps/desktop/src-tauri/src/service.rs` `app_host_ends_on_stop` failed once in four
   full runs (not touched this round).
 - Fluid Goo gaps found (fix on the library branch, release only with the owner's go): Dialog

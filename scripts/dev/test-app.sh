@@ -19,7 +19,10 @@ TEST_ID="dev.neuralhub.neuralagent.test"
 PRODUCT="NeuralAgent Test"
 WORK="$REPO/target/na-testapp"
 BUNDLE="$REPO/target/debug/bundle/macos/$PRODUCT.app"
-DAEMON="$WORK/neuralagentd"
+# Outside ~/Documents: macOS asks "NeuralAgent Test wants to access Documents" when the host starts
+# a binary in there, and after each rebuild (ad-hoc signature) it asks again; unanswered, the
+# service hangs in dyld's open() and never comes up (seen 2026-12-11).
+DAEMON="$HOME/Library/Caches/$TEST_ID/neuralagentd"
 TEST_HOME="${NA_TESTAPP_HOME:-/tmp/na-testapp}"
 REAL_HOME="$HOME/Library/Application Support/dev.neuralhub.neuralagent"
 RELAY="${NA_TESTAPP_RELAY:-http://127.0.0.1:9}"
@@ -102,6 +105,7 @@ cmd_build() {
     || { tail -30 "$WORK/build-daemon.log"; die "service build failed"; }
   # A private copy: other lanes rebuild target/debug/neuralagentd, and `stop` recognises the
   # service by this exact path.
+  mkdir -p "$(dirname "$DAEMON")"
   cp "$REPO/target/debug/neuralagentd" "$DAEMON.partial"
   mv -f "$DAEMON.partial" "$DAEMON"
   # Frontend into a private folder (not apps/desktop/dist), identifier and name of the test app.
