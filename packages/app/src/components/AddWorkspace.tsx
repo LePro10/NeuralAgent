@@ -1,9 +1,14 @@
 // "Add workspace": a library Dialog that asks where the project is and lets you pick its folder.
 //
-//   where    this computer (the system's folder dialog when the app has one) or another computer
-//            over SSH (the hosts used before, then the ones from ~/.ssh/config, or a new one)
-//   browse   the folders of that computer through the daemon (a browser, a phone, an SSH host):
-//            quick places (home, recent workspaces, the usual project folders) and the folder tree
+//   where    this computer or another computer over SSH (the hosts used before, then the ones
+//            from ~/.ssh/config, or a new one)
+//   browse   the folders of that computer through the daemon, in this dialog: quick places
+//            (where your projects are, home, recent workspaces, the usual project folders) and
+//            the folder tree. On this computer the app's system dialog is one button away.
+//
+// R8: "This computer" used to open the system's folder dialog at once. macOS's open panel takes
+// 0.7-1.6 s to build and slide in (measured with a bare AppKit probe, research-local/round-
+// 2026-12-11/B-report.md), so the click felt stuck; the daemon lists a folder in 2-7 ms.
 //
 // `addWorkspaceFlow` keeps its contract for every caller: resolves with the new workspace or null.
 import type { FsEntry, FsRoots, SshHost, SshKnown, Workspace } from "@neuralagent/protocol";
@@ -99,6 +104,9 @@ export function AddWorkspaceSheet() {
     setText("");
     setForm(false);
     client.req<SshKnown[]>({ m: "ssh_hosts" }).then(setKnown, () => setKnown([]));
+    // This computer's places, ahead of the click that shows them.
+    localRoots = client.req<FsRoots>({ m: "fs_roots", p: {} });
+    localRoots.catch(() => (localRoots = null));
   }, [open, client]);
 
   // Hosts used before come first, then the ones from ~/.ssh/config.
@@ -146,8 +154,8 @@ export function AddWorkspaceSheet() {
               icon={<FolderIcon />}
               iconColor="blue"
               label="This computer"
-              description={platform.pickFolder ? "Choose a folder" : "Browse its folders"}
-              onClick={() => (platform.pickFolder ? done({ kind: "native" }) : setStep({ kind: "browse" }))}
+              description="Browse its folders"
+              onClick={() => setStep({ kind: "browse" })}
             />
           </SettingsGroup>
           <SettingsGroup
@@ -186,7 +194,12 @@ export function AddWorkspaceSheet() {
           </SettingsGroup>
         </div>
       ) : (
-        <Browse ssh={step.ssh} onBack={() => setStep({ kind: "where" })} onPick={(path) => done({ kind: "path", path, ssh: step.ssh })} />
+        <Browse
+          ssh={step.ssh}
+          onBack={() => setStep({ kind: "where" })}
+          onPick={(path) => done({ kind: "path", path, ssh: step.ssh })}
+          system={!step.ssh && platform.pickFolder ? { label: platform.trafficLights ? "Choose in Finder…" : "Choose in a window…", pick: () => done({ kind: "native" }) } : undefined}
+        />
       )}
     </Dialog>
   );
@@ -201,9 +214,13 @@ interface Listing {
 
 const NEEDS_FDA = "Needs Full Disk Access on the Mac";
 const lastPart = (p: string) => p.replace(/\/+$/, "").split("/").pop() || p;
+const parentOf = (p: string) => p.replace(/\/+$/, "").replace(/\/[^/]*$/, "") || "/";
+
+/** This computer's `fs_roots`, asked for when the dialog opens. */
+let localRoots: Promise<FsRoots> | null = null;
 
 /** The folders of a computer through the daemon: quick places, then the tree under the chosen place. */
-function Browse({ ssh, onBack, onPick }: { ssh?: SshHost; onBack: () => void; onPick: (path: string) => void }) {
+function Browse({ ssh, onBack, onPick, system }: { ssh?: SshHost; onBack: () => void; onPick: (path: string) => void; system?: { label: string; pick: () => void } }) {
   const client = useClient();
   const workspaces = useDaemon((c) => c.state?.workspaces);
   const [roots, setRoots] = useState<FsRoots | null>(null);
@@ -226,11 +243,19 @@ function Browse({ ssh, onBack, onPick }: { ssh?: SshHost; onBack: () => void; on
       }));
   const list = (path: string) => client.req<Listing>({ m: "fs_list", p: { path, ...on } });
 
+  // Recent: the folders of the newest workspaces on this computer.
+  const recent = useMemo(
+    () => [...(workspaces ?? [])].filter((w) => (ssh ? sameHost(w.ssh, ssh) : !w.ssh)).sort((a, b) => b.created_at - a.created_at).slice(0, 3),
+    [workspaces, ssh],
+  );
+  // Where the newest workspace lies is where the next project most likely is too.
+  const usual = recent[0] && parentOf(recent[0].path);
+
   useEffect(() => {
-    client.req<FsRoots>({ m: "fs_roots", p: on }).then(
+    (!ssh && localRoots ? localRoots : client.req<FsRoots>({ m: "fs_roots", p: on })).then(
       (r) => {
         setRoots(r);
-        setPlace(r.home);
+        setPlace(usual && usual !== r.home && usual.startsWith(r.home) ? usual : r.home);
       },
       (e: Error) => setFailed(e.message),
     );
@@ -243,18 +268,20 @@ function Browse({ ssh, onBack, onPick }: { ssh?: SshHost; onBack: () => void; on
     setPicked(null);
     list(place).then(
       (l) => setTree(nodesOf(l)),
-      (e: Error) => (e.message.startsWith(NEEDS_FDA) ? (toast(`${NEEDS_FDA}. Turn it on once at the Mac: Settings → System.`), setTree([])) : setFailed(e.message)),
+      (e: Error) =>
+        // The usual place may be closed to the computer's NeuralAgent: home instead, quietly.
+        place !== roots?.home && place === usual && roots
+          ? setPlace(roots.home)
+          : e.message.startsWith(NEEDS_FDA)
+            ? (toast(`${NEEDS_FDA}. Turn it on once at the Mac: Settings → System.`), setTree([]))
+            : setFailed(e.message),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place]);
 
-  // Recent: the folders of the newest workspaces on this computer.
-  const recent = useMemo(
-    () => [...(workspaces ?? [])].filter((w) => (ssh ? sameHost(w.ssh, ssh) : !w.ssh)).sort((a, b) => b.created_at - a.created_at).slice(0, 3),
-    [workspaces, ssh],
-  );
   const places = roots
     ? [
+        ...(usual && usual !== roots.home && usual.startsWith(roots.home) ? [{ value: usual, label: lastPart(usual), icon: <FolderIcon /> }] : []),
         { value: roots.home, label: "Home", icon: <HouseIcon /> },
         ...recent.map((w) => ({ value: w.path, label: w.name, icon: <ClockIcon /> })),
         ...roots.projects.filter((p) => !p.needs_fda).map((p) => ({ value: p.path, label: p.name, icon: <FolderIcon /> })),
@@ -313,6 +340,11 @@ function Browse({ ssh, onBack, onPick }: { ssh?: SshHost; onBack: () => void; on
         <Button variant="soft" onClick={onBack}>
           Back
         </Button>
+        {system && (
+          <Button variant="plain" onClick={system.pick}>
+            {system.label}
+          </Button>
+        )}
         <span className="na-add__space" />
         <Button disabled={!target} onClick={() => target && onPick(target)}>
           Add “{target ? lastPart(target) : "…"}”
