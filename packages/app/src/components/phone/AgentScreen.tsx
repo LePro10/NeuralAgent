@@ -45,6 +45,7 @@ import { Docked, useShellSlots } from "../../lib/shellSlots";
 import { useChanges, useClient, useDaemon } from "../../lib/store";
 import { useSeen } from "../workspace/useSeen";
 import { ClaudeView } from "../claude/ClaudeView";
+import { useRunStep } from "../claude/useRunStep";
 import { KeyBar } from "../KeyBar";
 import { showTerminalText } from "../TerminalText";
 import { TerminalView } from "../TerminalView";
@@ -88,6 +89,8 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
 }) {
   const client = useClient();
   const session = useDaemon((c) => c.state?.sessions[sid]);
+  // What the chat is doing now ("Running npm test"), for the run capsule (useRunStep.ts).
+  const step = useRunStep(sid);
   // "Done" means not looked at yet (D97): this screen showing a finished agent tells the computer so.
   const shownSessions = useMemo(() => (session ? { [sid]: session } : undefined), [sid, session]);
   const shownIds = useMemo(() => new Set([sid]), [sid]);
@@ -203,6 +206,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
               open={shown}
               state={run ?? last.current}
               startedAt={session?.status_since}
+              step={step}
               reason={failed}
               onRetry={run === "error" ? restart : undefined}
               labels={{ states: { running: session?.status === "starting" ? "Starting" : "Working", paused: "Needs you" }, retry: "Restart", bar: "What the agent is doing" }}
