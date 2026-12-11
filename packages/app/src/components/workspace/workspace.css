@@ -530,14 +530,15 @@ body[data-pane-drag] * {
 }
 
 /* fluid-goo gap: a context menu rings the element it opened on with a square outline; here that
-   is the whole strip. The ring goes to the tab the menu is about instead, rounded like the tab. */
+   is the whole strip. The tab the menu is about wears a quiet fill instead, rounded like the tab
+   (a right-click is a pointer: never a blue line). */
 .na-wsbar__tabs .fg-tabs[data-fg-context-open] {
   outline: none;
 }
 
 .na-wsbar__tabs [role='tab'][data-na-context] {
   border-radius: var(--fg-radius-full);
-  box-shadow: inset 0 0 0 2px var(--fg-focus-ring-color);
+  background-color: var(--fg-fill-quaternary);
 }
 
 .na-wsbar__add,

@@ -70,6 +70,26 @@ body,
   background: var(--color-bg);
 }
 
+/*
+ * Focus rings are for the keyboard (components/tour/focusRings.ts sets `data-na-rings="pointer"`
+ * after a click or a tap, and before any key). Fluid Goo draws every ring in --fg-focus-ring-color,
+ * our own leftovers too (ui fluid.css), so that colour goes clear; the old base outline with it.
+ */
+:root[data-na-rings='pointer'] {
+  --fg-focus-ring-color: transparent;
+}
+
+:root[data-na-rings='pointer'] :focus-visible {
+  outline-color: transparent;
+}
+
+/* fluid-goo gap: a context menu outlines what it opened on in the accent colour (square on a
+ * strip). A right-click is a pointer: the row or tab it is about wears a quiet fill instead
+ * (desktop.css, workspace.css), never a blue line. */
+[data-fg-context-open] {
+  outline: none;
+}
+
 /* xterm: no own padding/scrollbar chrome; the pane owns the frame. */
 .xterm .xterm-viewport {
   background-color: transparent !important;

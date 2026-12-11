@@ -19,9 +19,14 @@ import { markFirstRun, markTourSeen, markVersionSeen, needsNotes, readSeen, sett
 import type { ChangelogEntry } from "../../lib/platform";
 import { ReleaseNotes } from "../ReleaseNotes";
 import { AppTour, type TourEnd } from "./AppTour";
+import { installFocusRings } from "./focusRings";
 import { useStartMoment } from "./moments";
 import { NotesSheet } from "./NotesSheet";
 import { modalUp, onScreen } from "./screen";
+
+// Rings only after keyboard use, in both shells (this overlay is mounted once for both): the tour's
+// "Next" and anything focused by itself after a click or a tap stay without one.
+installFocusRings();
 
 /** How often a waiting moment looks whether its time has come. */
 const POLL_MS = 500;

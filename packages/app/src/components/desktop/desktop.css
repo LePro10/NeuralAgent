@@ -225,6 +225,12 @@
   cursor: text;
 }
 
+/* A right-clicked workspace wears the row's pressed fill while its menu is open (no accent line:
+   app.css drops the library's outline). */
+.na-side__nav .fg-nav__item[data-fg-context-open] {
+  background-color: var(--fg-fill-quaternary);
+}
+
 .na-side__foot {
   display: grid;
   gap: 2px;
