@@ -8,8 +8,8 @@ export function Inline({ text }: { text: string }) {
   for (const m of text.matchAll(re)) {
     out.push(text.slice(last, m.index));
     if (m[1]) out.push(<b key={m.index}>{m[1]}</b>);
-    else if (m[2]) out.push(<code key={m.index} className="na-code">{m[2]}</code>);
-    else out.push(<a key={m.index} className="na-link" href={m[4]} target="_blank" rel="noopener noreferrer">{m[3]}</a>);
+    else if (m[2]) out.push(<code key={m.index} className="pg-code">{m[2]}</code>);
+    else out.push(<a key={m.index} href={m[4]} target="_blank" rel="noopener noreferrer">{m[3]}</a>);
     last = m.index + m[0].length;
   }
   out.push(text.slice(last));
