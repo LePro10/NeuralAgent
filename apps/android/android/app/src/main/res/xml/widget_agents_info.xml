@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Agents: the list (4x2, taller shows more). Updates come from the app and the computer's glances (WidgetData); the hourly
+     update only redraws what is stored, so old data can say "as of". -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:initialLayout="@layout/widget_agents"
-    android:previewLayout="@layout/widget_agents"
     android:description="@string/widget_description"
-    android:minWidth="180dp"
-    android:minHeight="90dp"
-    android:targetCellWidth="3"
+    android:initialLayout="@layout/widget_loading"
+    android:previewLayout="@layout/widget_list_preview"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="110dp"
+    android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
-    android:updatePeriodMillis="1800000"
+    android:updatePeriodMillis="3600000"
     android:widgetCategory="home_screen" />

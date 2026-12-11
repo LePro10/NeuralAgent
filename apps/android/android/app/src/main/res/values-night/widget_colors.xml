@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widgets, dark (see values/widget_colors.xml). -->
+<resources>
+    <color name="wg_bg">#0e0e10</color>
+    <color name="wg_card">#1c1c1f</color>
+    <color name="wg_edge">#12ffffff</color>
+    <color name="wg_label">#f5ffffff</color>
+    <color name="wg_label2">#99ebebf5</color>
+    <color name="wg_label3">#57ebebf5</color>
+    <color name="wg_fill">#3d767680</color>
+    <color name="wg_orange">#ff9230</color>
+    <color name="wg_orange_soft">#33ff9230</color>
+    <color name="wg_red">#ff4245</color>
+    <color name="wg_red_soft">#30ff4245</color>
+    <color name="wg_green">#30d158</color>
+    <color name="wg_ai1">#5aa9fc</color>
+    <color name="wg_ai2">#c977ff</color>
+    <color name="wg_ai3">#ff69a4</color>
+    <color name="wg_ai4">#ffa040</color>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An agent that needs you: the card with an orange wash. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/wg_card" />
+            <stroke android:width="1dp" android:color="@color/wg_edge" />
+            <corners android:radius="@dimen/wg_inner_radius" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/wg_orange_soft" />
+            <corners android:radius="@dimen/wg_inner_radius" />
+        </shape>
+    </item>
+</layer-list>

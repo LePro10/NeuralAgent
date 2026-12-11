@@ -1,7 +1,6 @@
 package dev.neuralhub.neuralagent;
 
 import android.app.PendingIntent;
-import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -10,9 +9,10 @@ import android.service.quicksettings.TileService;
 import org.json.JSONObject;
 
 /**
- * What the app last knew about the agents, for the widget, the tile and notification titles.
- * The web remote writes it while it is open; a push only marks "needs you". Nothing here is
- * secret: counts, the computer's name and agent titles.
+ * What the app last knew about the agents, for the widgets, the tile and notification titles.
+ * The web remote writes it while it is open; a push marks "needs you", a glance refreshes the
+ * statuses ({@link WidgetData}). Nothing here is secret: counts, the computer's name and agent
+ * titles.
  */
 final class Status {
     static final String EXTRA_HOST = "na_host";
@@ -33,6 +33,8 @@ final class Status {
                 .putInt("waiting", waiting)
                 .putLong("at", System.currentTimeMillis())
                 .putBoolean("attention", false)
+                // A page from before the widget redesign: only counts, no list (WidgetData).
+                .remove(WidgetData.KEY)
                 .apply();
         refresh(c);
     }
@@ -83,9 +85,7 @@ final class Status {
     }
 
     static void refresh(Context c) {
-        AppWidgetManager m = AppWidgetManager.getInstance(c);
-        int[] ids = m.getAppWidgetIds(new ComponentName(c, AgentWidget.class));
-        if (ids.length > 0) AgentWidget.update(c, m, ids);
+        Widgets.refreshAll(c);
         TileService.requestListeningState(c, new ComponentName(c, AgentTile.class));
     }
 }

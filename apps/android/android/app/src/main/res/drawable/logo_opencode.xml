@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OpenCode: a tall frame, its lower half in a quieter tone (scaled 1.3 like the app) (packages/app/src/components/AgentLogo.tsx). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:pivotX="12" android:pivotY="12" android:scaleX="1.3" android:scaleY="1.3">
+        <path android:fillColor="@color/wg_label" android:fillAlpha="0.4" android:pathData="M15 10.5v6H9v-6Z" />
+        <path android:fillColor="@color/wg_label" android:fillType="evenOdd" android:pathData="M18 19.5H6v-15h12ZM15 7.5H9v9h6Z" />
+    </group>
+</vector>

@@ -1,27 +1,24 @@
 package dev.neuralhub.neuralagent;
 
-import android.appwidget.AppWidgetManager;
-import android.appwidget.AppWidgetProvider;
 import android.content.Context;
-import android.text.format.DateUtils;
+import android.util.SizeF;
 import android.widget.RemoteViews;
 
-/** Home-screen widget: the computer, what its agents were doing when last seen, tap to open. */
-public class AgentWidget extends AppWidgetProvider {
+/** Home-screen widget "Agents" (4x2 and taller): the most relevant agents; a tap opens one. */
+public class AgentWidget extends Widgets.Provider {
     @Override
-    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-        update(c, m, ids);
+    RemoteViews draw(Context c, WidgetData d, float wDp, float hDp) {
+        return Widgets.list(c, d, wDp, hDp);
     }
 
-    static void update(Context c, AppWidgetManager m, int[] ids) {
-        long at = Status.prefs(c).getLong("at", 0);
-        for (int id : ids) {
-            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_agents);
-            v.setTextViewText(R.id.widget_computer, Status.computer(c));
-            v.setTextViewText(R.id.widget_summary, Status.summary(c));
-            v.setTextViewText(R.id.widget_seen, at == 0 ? "" : "Updated " + DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS));
-            v.setOnClickPendingIntent(R.id.widget_root, Status.openApp(c, null, null, 2));
-            m.updateAppWidget(id, v);
+    @Override
+    SizeF[] sizes() {
+        // One layout per row count: a row needs 54dp after 48dp of header and padding.
+        SizeF[] s = new SizeF[14];
+        for (int k = 1; k <= 7; k++) {
+            s[k - 1] = new SizeF(180, 48 + 54 * k);
+            s[k + 6] = new SizeF(250, 48 + 54 * k);
         }
+        return s;
     }
 }

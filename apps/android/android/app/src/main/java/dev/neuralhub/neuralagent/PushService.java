@@ -12,7 +12,8 @@ import com.google.firebase.messaging.RemoteMessage;
 import java.util.Map;
 
 /** Builds the notification from the relay's data message {t, kind, host, sid}; a tap opens that agent.
- *  Admin messages {t: admin, kind, title, body} open the admin area. */
+ *  Admin messages {t: admin, kind, title, body} open the admin area. Glances {t: glance, host, a, l, at}
+ *  only refresh the home-screen widgets. */
 public class PushService extends FirebaseMessagingService {
     static final String CHANNEL = "agents";
     static final String ADMIN_CHANNEL = "admin";
@@ -27,6 +28,11 @@ public class PushService extends FirebaseMessagingService {
         }
         if ("report".equals(d.get("t"))) {
             report(d);
+            return;
+        }
+        // The computer's silent widget refresh (WidgetData): no notification.
+        if ("glance".equals(d.get("t"))) {
+            WidgetData.glance(this, d);
             return;
         }
         if (!"attention".equals(d.get("t"))) return;
@@ -48,6 +54,7 @@ public class PushService extends FirebaseMessagingService {
                 .setCategory("waiting".equals(kind) ? NotificationCompat.CATEGORY_REMINDER : NotificationCompat.CATEGORY_STATUS)
                 .setAutoCancel(true)
                 .setContentIntent(Status.openApp(this, host, sid, sid.hashCode()));
+        WidgetData.mark(this, host, sid, kind);
         if ("waiting".equals(kind) || "error".equals(kind)) Status.attention(this);
         try {
             NotificationManagerCompat.from(this).notify(sid.hashCode(), n.build());

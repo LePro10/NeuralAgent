@@ -318,6 +318,13 @@ public class NativePlugin extends Plugin {
         call.resolve();
     }
 
+    /** Home-screen widgets: the page's snapshot of the agents (apps/web/src/remote/widgets.ts). */
+    @PluginMethod
+    public void setSnapshot(PluginCall call) {
+        WidgetData.saveSnapshot(getContext(), call.getString("json", "{}"));
+        call.resolve();
+    }
+
     /** Asks the launcher to place the agents widget; false when it cannot. */
     @PluginMethod
     public void pinWidget(PluginCall call) {

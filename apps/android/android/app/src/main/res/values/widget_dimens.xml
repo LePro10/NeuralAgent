@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launcher's own widget radius on Android 12+ (values-v31), Material-like before. -->
+    <dimen name="wg_radius">24dp</dimen>
+    <dimen name="wg_inner_radius">14dp</dimen>
+    <dimen name="wg_pad">14dp</dimen>
+</resources>

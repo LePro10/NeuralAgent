@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Working: an open ring in the Intelligence colours (Fluid Goo fg-ai-p1 to p4). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="16dp" android:height="16dp" android:viewportWidth="16" android:viewportHeight="16">
+    <path android:pathData="M8,2.5 A5.5,5.5 0 1 1 2.5,8" android:strokeWidth="2" android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="sweep" android:centerX="8" android:centerY="8">
+                <item android:offset="0" android:color="@color/wg_ai1" />
+                <item android:offset="0.33" android:color="@color/wg_ai2" />
+                <item android:offset="0.66" android:color="@color/wg_ai3" />
+                <item android:offset="1" android:color="@color/wg_ai4" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

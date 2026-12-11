@@ -4,5 +4,17 @@
     <string name="title_activity_main">NeuralAgent</string>
     <string name="package_name">dev.neuralhub.neuralagent</string>
     <string name="custom_url_scheme">neuralagent</string>
-    <string name="widget_description">What your agents are doing</string>
+    <string name="widget_description">Your agents: who needs you, who is working. Tap one to open it.</string>
+    <string name="wg_app">NeuralAgent</string>
+    <string name="wg_need_you">need you</string>
+    <string name="wg_needs_you">Needs you</string>
+    <string name="wg_failed">Failed</string>
+    <string name="wg_limits">Plan limits</string>
+    <string name="wg_label_list">Agents</string>
+    <string name="wg_label_needs">Needs you</string>
+    <string name="wg_desc_needs">How many agents wait for you, at a glance</string>
+    <string name="wg_label_strip">Agents at a glance</string>
+    <string name="wg_desc_strip">One line: who needs you, who is working</string>
+    <string name="wg_label_usage">Plan limits</string>
+    <string name="wg_desc_usage">How much of Claude\'s and Codex\'s plan windows is used</string>
 </resources>
