@@ -31,12 +31,12 @@
 .sg-pane__body { height: 100%; box-sizing: border-box; padding: clamp(10px, 1.6cqi, 18px); display: grid; align-content: start; gap: clamp(10px, 1.8cqi, 20px); opacity: 0.58; }
 .sg-pane--needs .sg-pane__body { opacity: 1; }
 /* The AI light, cheap: a static conic rim in the library's spectrum (--fg-ai-p1..4) plus a soft static halo. Only opacity moves. */
-.sg-light { position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; }
+.sg-light { will-change: opacity; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; }
 .sg-light::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
   background: conic-gradient(from 210deg, var(--fg-ai-p1), var(--fg-ai-p2), var(--fg-ai-p3), var(--fg-ai-p4), var(--fg-ai-p1));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
 }
 .sg-light::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 18px 1px color-mix(in oklab, var(--fg-ai-p2) 26%, transparent), 0 0 0 4px color-mix(in oklab, var(--fg-ai-p3) 8%, transparent); }
 .sg__bottom { display: grid; justify-items: center; gap: 10px; }

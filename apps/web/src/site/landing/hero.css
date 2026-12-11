@@ -1,16 +1,16 @@
 .lp-hero {
   display: grid;
   justify-items: center;
-  gap: clamp(18px, 2.4cqi, 28px);
+  gap: clamp(14px, 1.8cqi, 24px);
   max-width: var(--fg-site-max);
   margin-inline: auto;
-  padding: clamp(56px, 10cqi, 136px) var(--fg-site-gutter) 0;
+  padding: clamp(40px, 6cqi, 88px) var(--fg-site-gutter) 0;
   text-align: center;
 }
 .lp-hero__title {
   margin: 0;
   font-family: var(--fg-font-display);
-  font-size: clamp(2.875rem, 1rem + 8.6cqi, 8rem);
+  font-size: clamp(2.875rem, 1rem + 7cqi, 6.75rem);
   font-weight: var(--fg-weight-semibold);
   line-height: 0.96;
   letter-spacing: -0.048em;
