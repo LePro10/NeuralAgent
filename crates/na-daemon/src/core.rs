@@ -106,6 +106,8 @@ pub struct Core {
     pub telemetry: crate::telemetry::Telemetry,
     pub autopilot: crate::autopilot::Runtime,
     pub connectors: crate::connectors::Hub,
+    /// Who drove each agent's current turn (attention `by`, R24).
+    pub drivers: crate::drivers::Drivers,
 }
 
 pub struct Subscription {
@@ -177,6 +179,7 @@ impl Core {
             telemetry: Default::default(),
             autopilot: crate::autopilot::Runtime::with_extra(ap_extra),
             connectors: Default::default(),
+            drivers: Default::default(),
         })
     }
 
@@ -291,12 +294,18 @@ impl Core {
     // ───────────── requests ─────────────
 
     pub async fn handle(self: &Arc<Self>, client: &ClientInfo, req: Request) -> ApiResult {
-        if client.kind == ClientKind::Desktop {
-            return self.handle_checked(client, req).await;
+        let drive = crate::drivers::drive_of(&req);
+        let r = if client.kind == ClientKind::Desktop {
+            self.handle_checked(client, req).await
+        } else {
+            let logged = req.clone();
+            let r = self.handle_checked(client, req).await;
+            self.audit.record(self, client, &logged, r.as_ref().map(|_| ()));
+            r
+        };
+        if let Ok(answer) = &r {
+            self.drivers.note(client, drive, answer);
         }
-        let logged = req.clone();
-        let r = self.handle_checked(client, req).await;
-        self.audit.record(self, client, &logged, r.as_ref().map(|_| ()));
         r
     }
 
@@ -1173,6 +1182,7 @@ impl Core {
                         session_id: sid.clone(),
                         kind: AttentionKind::Error,
                         text: format!("exited with code {}", code.unwrap_or(-1)),
+                        by: self.drivers.by(sid),
                     });
                 }
             }
@@ -1220,7 +1230,7 @@ impl Core {
             _ => None,
         };
         if let (Some(kind), true) = (kind, next != cur) {
-            self.emit(Event::Attention { session_id: id.clone(), kind, text: attention.unwrap_or_default() });
+            self.emit(Event::Attention { session_id: id.clone(), kind, text: attention.unwrap_or_default(), by: self.drivers.by(id) });
         }
     }
 

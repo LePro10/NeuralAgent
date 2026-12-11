@@ -603,14 +603,16 @@ async fn connect(core: &Arc<Core>, c: &Creds, mut wake: std::pin::Pin<&mut tokio
         tokio::select! {
             _ = &mut wake => break End::Wake,
             ev = events.recv() => match ev {
-                // The relay turns this into a push for the user's phones that are not looking.
-                Ok((_, Event::Attention { session_id, kind, .. })) => {
+                // The relay turns this into a push for the user's phones that are not looking
+                // and want it: by default only the phone that drove this turn (`by`; "host":
+                // this computer, R24).
+                Ok((_, Event::Attention { session_id, kind, by, .. })) => {
                     let kind = match kind {
                         AttentionKind::Done => "done",
                         AttentionKind::Waiting => "waiting",
                         AttentionKind::Error => "error",
                     };
-                    let _ = out_tx.try_send(json!({ "t": "notify", "kind": kind, "sid": session_id }).to_string());
+                    let _ = out_tx.try_send(json!({ "t": "notify", "kind": kind, "sid": session_id, "by": by.as_deref().unwrap_or("host") }).to_string());
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break End::Park,
                 _ => {}

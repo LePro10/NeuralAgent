@@ -37,7 +37,7 @@ pub async fn run(core: Arc<Core>) {
                 None => events = None,
             },
             msg = bus.recv() => match msg {
-                Ok((_, Event::Attention { session_id, kind, text })) => agent_wake(&core, session_id, kind, text),
+                Ok((_, Event::Attention { session_id, kind, text, .. })) => agent_wake(&core, session_id, kind, text),
                 Ok(_) => {}
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
                 Err(_) => return,

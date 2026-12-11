@@ -114,7 +114,7 @@ impl Core {
     pub fn neural_attention(&self, sid: &Id, kind: AttentionKind, text: &str) {
         // Keyed by agent and text: a real event of the same agent is never mistaken for it.
         self.orch.neural.own.lock().insert((sid.clone(), text.to_string()));
-        self.emit(Event::Attention { session_id: sid.clone(), kind, text: text.into() });
+        self.emit(Event::Attention { session_id: sid.clone(), kind, text: text.into(), by: self.drivers.by(sid) });
     }
 
     /// Records an observation and queues a wake-up when it matters.
@@ -369,7 +369,7 @@ pub async fn watch(core: Arc<Core>) {
     loop {
         tokio::select! {
             ev = rx.recv() => match ev {
-                Ok((_, Event::Attention { session_id, kind, text })) => {
+                Ok((_, Event::Attention { session_id, kind, text, .. })) => {
                     if core.orch.neural.own.lock().remove(&(session_id.clone(), text.clone())) {
                         continue;
                     }

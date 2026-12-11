@@ -36,6 +36,7 @@ pub const DAEMON_FEATURES: &[&str] = &[
     "reports_mine",
     "connector_recover",
     "upload_pieces",
+    "attention_by",
 ];
 
 /// Shelved features (D98): Neural's watcher and the autopilot do not run and are not advertised;
@@ -1156,6 +1157,12 @@ pub enum Event {
         session_id: Id,
         kind: AttentionKind,
         text: String,
+        /// Who drove the agent's current turn (sent the prompt or answer, or started it): the
+        /// remote device's relay id. `None`: this computer (desktop app, Neural, Autopilot).
+        /// Phones notify only for their own turns unless set otherwise (R24, feature "attention_by").
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        by: Option<String>,
     },
     /// Live information about the host that is not part of the state (voice model
     /// downloads, update progress, voice activity). Topics: `models`, `voice`, `update`.

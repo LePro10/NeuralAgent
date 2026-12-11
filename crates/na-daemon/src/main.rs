@@ -20,6 +20,7 @@ mod cv_parse;
 mod cv_screen;
 mod cv_tasks;
 mod discord;
+mod drivers;
 mod env;
 mod files;
 mod fsbrowse;
