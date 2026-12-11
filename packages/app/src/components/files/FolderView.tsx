@@ -10,7 +10,6 @@ import {
   Button,
   CheckmarkIcon,
   CloudArrowUpIcon,
-  EllipsisCircleIcon,
   EllipsisIcon,
   EmptyState,
   EyeIcon,
@@ -154,7 +153,8 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
         <Menu
           aria-label="View options"
           items={options}
-          trigger={<Button variant="glass" size="md" leadingIcon={<EllipsisCircleIcon />} aria-label="View options" title="View options" />}
+          // Three dots on the round glass, as the desktop's capsule: a circled "…" read as "⊖" here.
+          trigger={<Button variant="glass" size="md" leadingIcon={<EllipsisIcon />} aria-label="View options" title="View options" />}
         />
       ) : (
         // The pane headers' capsule family: one glass group, the field's height.

@@ -78,3 +78,13 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* On touch nothing hovers, so the front toast shows its close button at once (a swipe up also
+   dismisses it). fluid-goo shows it there only once the stack is expanded. */
+@media (hover: none) {
+  .fg-toast:not(.is-behind, .is-hidden) .fg-toast__close {
+    opacity: 1;
+    scale: 1;
+    pointer-events: auto;
+  }
+}

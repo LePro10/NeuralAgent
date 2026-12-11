@@ -109,14 +109,17 @@ export function isAppShortcut(e: KeyboardEvent): boolean {
 }
 
 /** `touch`: phones type through the pane's input line; the terminal only shows output. `glass`: in a
- * desktop pane, without a background of its own (the pane's glass fill shows through). */
-export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = false, onFocus }: { sid: string; focused: boolean; startedAt: number; webgl: boolean; touch?: boolean; glass?: boolean; onFocus: () => void }) {
+ * desktop pane, without a background of its own (the pane's glass fill shows through). `onReady`:
+ * once, when its first screen is painted (font and the computer's snapshot both here). */
+export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = false, onFocus, onReady }: { sid: string; focused: boolean; startedAt: number; webgl: boolean; touch?: boolean; glass?: boolean; onFocus: () => void; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const client = useClient();
   const platform = usePlatform();
   const onFocusRef = useRef(onFocus);
   onFocusRef.current = onFocus;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
   const focusedRef = useRef(focused);
   focusedRef.current = focused;
   // The shared PTY's size as the daemon reports it (another client may have set it).
@@ -270,6 +273,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
 
     let detach = () => {};
     let glCanvas: HTMLCanvasElement | undefined;
+    let ready = false;
     void loadFont().then(() => {
       if (disposed) return;
       t.open(el);
@@ -298,7 +302,12 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
           // Draw the snapshot at the size it was taken at.
           adopt(cols, rows, true);
           replaying = true;
-          t.write(snapshot, () => (replaying = false));
+          t.write(snapshot, () => {
+            replaying = false;
+            if (ready) return;
+            ready = true;
+            requestAnimationFrame(() => !disposed && onReadyRef.current?.());
+          });
           refit();
         },
         data(bytes) {
