@@ -1,6 +1,6 @@
 // Web Push for the web remote: the service worker, the subscription the relay pushes to, and
 // "open this agent" requests from notification taps.
-import type { PushState } from "@neuralagent/app";
+import type { NotifyScope, PushState } from "@neuralagent/app";
 import { account, ios, native } from "./session";
 
 const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
@@ -169,4 +169,15 @@ export function setPushSilent(silent: boolean) {
     .open("na-remote")
     .then((c) => c.put("/app/__alerts", new Response(JSON.stringify({ silent }), { headers: { "content-type": "application/json" } })))
     .catch(() => {});
+}
+
+/** Which agents wake this device (R24): kept on the relay, which decides every push with it. */
+export async function getNotifyScope(): Promise<NotifyScope> {
+  const me = await account.api("GET", "/api/me");
+  return me.notify === "all" || me.notify === "none" ? me.notify : "mine";
+}
+
+export async function setNotifyScope(scope: NotifyScope): Promise<NotifyScope> {
+  const r = await account.api("PUT", "/api/me/notify", { scope });
+  return r.notify ?? scope;
 }

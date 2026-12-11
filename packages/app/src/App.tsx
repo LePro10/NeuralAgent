@@ -14,6 +14,7 @@ import { endCall, holdCall, startCall, useCall } from "./lib/call";
 import { openAgentOnDesktop } from "./lib/openAgent";
 import { phoneRouter, usePhoneNav } from "./lib/phoneRoute";
 import { ALERT_TEXT, alertNotice, chime, useAlerts, wantsNotify, wantsSound } from "./lib/alerts";
+import { alertsFor, storedScope } from "./lib/notifyScope";
 import { useClient, useDaemon, usePlatform, useUi } from "./lib/store";
 import type { HudCallState } from "./lib/platform";
 import { useUpdateWatch } from "./lib/updates";
@@ -164,6 +165,8 @@ export function App() {
       const s = client.state?.sessions[ev.session_id];
       const looking = platform.focused ? platform.focused() : document.visibilityState === "visible";
       if (mode === "off") return;
+      // Phones and browsers: only agents this device drove, unless it chose otherwise (R24).
+      if (platform.push && !alertsFor(storedScope(), ev.by, platform.push.device?.() ?? null, client.has("attention_by"))) return;
       if (phoneRef.current && looking) {
         const nav = usePhoneNav.getState();
         const top = nav.stack.at(-1);

@@ -1,11 +1,14 @@
 // Settings → Notifications: when an agent finishes, needs you or fails, this device plays a
 // chime, shows a notification, both or nothing (`lib/alerts.ts`). On phones and in browsers a
 // notification is a push from the relay, so choosing one turns push on or off. Which sound: three
-// sets (`lib/sounds.ts`), each tried with its own buttons before choosing.
+// sets (`lib/sounds.ts`), each tried with its own buttons before choosing. Phones and browsers also
+// choose which agents they hear about (`lib/notifyScope.ts`, kept on the relay): by default only the
+// ones prompted on this device.
 import { toast } from "@neuralagent/ui";
 import { Banner, Button, PlayFillIcon, SettingRow, SettingsGroup } from "fluid-goo";
 import { useEffect, useState } from "react";
 import { ALERT_TEXT, chime, setAlertMode, setAlertSound, useAlerts, wantsNotify, wantsSound, type AlertKind, type AlertMode } from "../../lib/alerts";
+import { NOTIFY_SCOPES, rememberScope, storedScope, type NotifyScope } from "../../lib/notifyScope";
 import { SOUNDS } from "../../lib/sounds";
 import type { PushState } from "../../lib/platform";
 import { usePlatform } from "../../lib/store";
@@ -36,6 +39,7 @@ export function NotificationsPanel() {
   const push = platform.push;
   const [pushState, setPushState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [scope, setScope] = useState<NotifyScope>(storedScope);
   const closed = platform.kind === "android" ? "the app is closed" : "this page is closed";
   useEffect(() => {
     if (!push) return;
@@ -46,6 +50,28 @@ export function NotificationsPanel() {
     });
   }, [push, chosen]);
   useEffect(() => push?.silent?.(!wantsSound(mode)), [push, mode]);
+  useEffect(() => {
+    void push?.scope
+      ?.get()
+      .then((s) => {
+        setScope(s);
+        rememberScope(s);
+      })
+      .catch(() => {});
+  }, [push]);
+  const pickScope = async (s: NotifyScope) => {
+    if (!push?.scope) return;
+    const before = scope;
+    setScope(s);
+    try {
+      const saved = await push.scope.set(s);
+      setScope(saved);
+      rememberScope(saved);
+    } catch (e) {
+      setScope(before);
+      fail(e);
+    }
+  };
 
   const pick = async (m: AlertMode) => {
     if (busy) return;
@@ -102,6 +128,18 @@ export function NotificationsPanel() {
           disabled={busy}
           onChange={(m) => void pick(m)}
         />
+        {push?.scope && (
+          <SelectRow
+            stack
+            anchor="notify-scope"
+            label="Notify me about"
+            keywords={["which agents", "phone", "prompted", "only mine", "all agents"]}
+            value={scope}
+            options={NOTIFY_SCOPES}
+            disabled={mode === "off"}
+            onChange={(s) => void pickScope(s)}
+          />
+        )}
         <SettingRow
           data-setting="test"
           label="Test alert"

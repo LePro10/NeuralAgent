@@ -2,6 +2,7 @@ import type { Connect } from "@neuralagent/protocol";
 import type { ReactNode } from "react";
 import type { CallAudioApi } from "./callaudio";
 import type { CallHold } from "./callState";
+import type { NotifyScope } from "./notifyScope";
 import type { VoiceApi } from "./voice";
 
 /** What the desktop's listening pill shows during a "Hey Neural" call. */
@@ -41,6 +42,10 @@ export interface Platform {
     enable: () => Promise<PushState>;
     disable: () => Promise<PushState>;
     silent?: (on: boolean) => void;
+    /** Which agents wake this device, kept on the relay so a closed app gets it right (R24). */
+    scope?: { get: () => Promise<NotifyScope>; set: (s: NotifyScope) => Promise<NotifyScope> };
+    /** This device's relay id: attention events say which device drove the agent (`by`). */
+    device?: () => string | null;
   };
   /** A notification was tapped: show this agent. Requests may arrive before the state has loaded. */
   onOpenSession?: (cb: (sid: string) => void) => () => void;

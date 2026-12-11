@@ -25,7 +25,20 @@ import {
 } from "fluid-goo";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BrandMark } from "../brand";
-import { disablePush, doneOpening, enablePush, onOpenRequest, pushState, rememberNames, setPushSilent, startWorker, syncPush, takeLaunchRequest } from "./push";
+import {
+  disablePush,
+  doneOpening,
+  enablePush,
+  getNotifyScope,
+  onOpenRequest,
+  pushState,
+  rememberNames,
+  setNotifyScope,
+  setPushSilent,
+  startWorker,
+  syncPush,
+  takeLaunchRequest,
+} from "./push";
 import { account, deviceName, lastHost, link, native, REDIRECT, useLink } from "./session";
 import { webUpdate } from "./webUpdate";
 
@@ -461,7 +474,14 @@ function Connected({ host, onSwitch }: { host: RelayDevice; onSwitch: () => void
       shareFile: native ? (f) => native!.shareFile(f) : undefined,
       focused: () => document.visibilityState === "visible" && document.hasFocus(),
       // Notifications come as pushes from the relay (also while the page is closed).
-      push: { state: pushState, enable: enablePush, disable: disablePush, silent: setPushSilent },
+      push: {
+        state: pushState,
+        enable: enablePush,
+        disable: disablePush,
+        silent: setPushSilent,
+        scope: { get: getNotifyScope, set: setNotifyScope },
+        device: () => account.deviceId,
+      },
       call: native
         ? {
             active: (on) => void native?.plugin.callActive({ on }).catch(() => {}),
