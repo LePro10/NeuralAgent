@@ -15,6 +15,23 @@
   overflow: hidden;
 }
 
+/* ------------------------------------------------------------------ chrome is not text
+ * The sidebar and the window's header row (the toolbar) are controls, as in a Mac app: a
+ * right-click (WebKit selects the word under it), a double-click or a drag across them never
+ * selects their words (R5). Fields in them (search, renaming a workspace or a tab) stay editable.
+ * fluid-goo gap: AppShell, NavList and Tabs leave their labels selectable. */
+.na-desk .fg-shell__sidebar,
+.na-desk .fg-shell__header {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.na-desk .fg-shell__sidebar :is(input, textarea, [contenteditable]),
+.na-desk .fg-shell__header :is(input, textarea, [contenteditable]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .na-desk__page {
   position: relative;
   flex: 1;
