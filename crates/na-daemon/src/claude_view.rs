@@ -2037,9 +2037,7 @@ mod tests {
                 json!({"type":"user","uuid":format!("r{id}"),"timestamp":ts,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":format!("tu{id}"),"content":"Next wakeup scheduled for 09:13:00 (in 1833s)."}]},"toolUseResult":{"scheduledFor":1795767180000i64 + if noop { 60_000 } else { 0 },"clampedDelaySeconds":1800,"wasClamped":false}}),
             ]
         };
-        let fire = |id: &str| {
-            json!({"type":"system","uuid":format!("f{id}"),"timestamp":"2026-11-27T09:13:00Z","subtype":"scheduled_task_fire","content":"Claude resuming /loop wakeup (Nov 27 9:13am)","isMeta":false,"taskId":id,"cron":"13 9 * * *","prompt":"Check the deploy and continue.","taskKind":"loop","cronKind":"loop"})
-        };
+        let fire = |id: &str| json!({"type":"system","uuid":format!("f{id}"),"timestamp":"2026-11-27T09:13:00Z","subtype":"scheduled_task_fire","content":"Claude resuming /loop wakeup (Nov 27 9:13am)","isMeta":false,"taskId":id,"cron":"13 9 * * *","prompt":"Check the deploy and continue.","taskKind":"loop","cronKind":"loop"});
         let end = |id: &str| json!({"type":"system","uuid":format!("e{id}"),"subtype":"turn_duration","durationMs":1000,"isMeta":false});
         // Booked (a noop booking books too), fired twice with a new task id each time, booked again.
         let mut lines = wake("1", "2026-11-27T08:42:00Z", false);

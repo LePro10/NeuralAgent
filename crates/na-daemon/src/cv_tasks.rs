@@ -274,7 +274,8 @@ impl Tasks {
             let workflow = p.kind == "workflow";
             self.upsert(&task_id, Some(tool_use_id), |t| {
                 t.kind = p.kind.into();
-                t.description = if workflow { s(&r["workflowName"]).or_else(|| s(&r["summary"])).unwrap_or_default() } else { p.description };
+                t.description =
+                    if workflow { s(&r["workflowName"]).or_else(|| s(&r["summary"])).unwrap_or_default() } else { p.description };
                 if workflow {
                     t.summary = s(&r["summary"]).map(|x| clip(&x, 600));
                     if let Some(st) = s(&r["status"]) {

@@ -25,8 +25,18 @@ pub const PROTOCOL_VERSION: u32 = 1;
 /// newer messages and requests only to daemons that list them: over the relay an older daemon
 /// closes the session on a message it cannot parse. Add a name with every new client message or
 /// request a new web remote might send to an older computer.
-pub const DAEMON_FEATURES: &[&str] =
-    &["call_warm", "files", "neural", "host_system", "cv_stop_task", "neural_cleanup", "autopilot", "reports_mine", "connector_recover", "upload_pieces"];
+pub const DAEMON_FEATURES: &[&str] = &[
+    "call_warm",
+    "files",
+    "neural",
+    "host_system",
+    "cv_stop_task",
+    "neural_cleanup",
+    "autopilot",
+    "reports_mine",
+    "connector_recover",
+    "upload_pieces",
+];
 
 /// Shelved features (D98): Neural's watcher and the autopilot do not run and are not advertised;
 /// their code and their saved data stay. The app has the same switch (`packages/app/src/lib/archive.ts`).
