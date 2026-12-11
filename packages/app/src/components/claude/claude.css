@@ -131,6 +131,9 @@
   @container cc-view (max-width: 300px) {
     .cc-composer--rest .fg-composer__footer { display: none; }
   }
+  /* The context gauge: a partial ring at rest reads as something loading; the number says it.
+     The ring comes in once the context fills up (orange, then red), as a warning. */
+  .cc-composer .fg-cc-context-gauge:not(.is-warning, .is-danger) .fg-cc-context-gauge__ring { display: none; }
 
   /* ── layers over the conversation: a subagent's transcript, the terminal ── */
   .cc-layer { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 0; background: var(--fg-window); }

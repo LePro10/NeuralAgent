@@ -77,8 +77,10 @@ export interface ComposerProps {
 }
 
 export function Composer({ session, meta, chat, entries, tasks, busy, phone, focused, empty, gate, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
-  // The AI light as chosen in Settings → Appearance: around the field only while this pane is focused.
-  const composerLight = useAiLight().composer;
+  // The AI light as chosen in Settings → Appearance. Only "Always" lights the field while Claude
+  // works and gives it the Intelligence look (violet focus, spectrum send ring); with "When an
+  // agent needs you" the pane's rim says that, and the field stays plain, as with "Off".
+  const composerLight = useAiLight().window === "always";
   const sid = session.id;
   const client = useClient();
   const platform = usePlatform();
@@ -356,6 +358,7 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
         keepKeyboard={phone}
         autoFocus={focused && !phone && !asking}
         light={focused && composerLight}
+        look={composerLight ? "intelligence" : "accent"}
         placeholder={placeholder}
         compactPlaceholder={gate.placeholder ?? "Reply"}
         banner={banner}
