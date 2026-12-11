@@ -6,6 +6,17 @@ plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoff
 [archive/HANDOFF-2026-10-30.md](archive/HANDOFF-2026-10-30.md) and git history of this file.
 
 ## After 0.7.0, 2026-12-11 night (done locally, not pushed/released)
+**Next release: 0.7.1 (owner's choice). Release AND deploy only together, once every session is done
+(owner: "alles später, absprechen, wenn alle fertig sind").** Blocker: the website-rebuild session
+("Nural Agent Landingpage im Fluid-Goo-Stil") has apps/web on fluid-goo 0.20 (TEMP override in
+pnpm-workspace.yaml/pnpm-lock.yaml, uncommitted; never commit them); it publishes 0.20.0 to npm and commits the
+lockfile at the end of its round, and the new site must not go live before the owner has seen it. Before 0.7.1:
+ask that session (SendMessage) whether it is done; then release from main and deploy. If the site is still not
+approved, build the deploy from a worktree with `git checkout 3e0cda2 -- apps/web`, but first re-apply this
+round's apps/web changes (`git log 3e0cda2..main -- apps/web/src/remote apps/web/app`, e.g. 3c3b548 widgets
+snapshot in Remote.tsx). The app packages were checked on npm 0.19.0 in a clean worktree (typecheck, 347 tests,
+tokens) and the test app was built from it.
+
 Items R18–R24 of `research-local/round-2026-12-11/issues.md`, lane reports `G`–`L`, decisions D101,
 commits `445f9c9..HEAD`. Checked in the browser, the test app and the Android emulator only (Pixel
 launcher, API 36): not in the owner's real window, not on a real phone.
