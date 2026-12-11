@@ -228,7 +228,10 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
               />
             )}
           </div>
-        ) : !dock ? null : chat ? (
+        ) : !dock ? (
+          // The dock comes one render later (its element): a terminal's room and hint are there at once.
+          chat ? null : <TerminalRoom />
+        ) : chat ? (
           <ChatGuard key={`${sid}|${session.started_at}`} onTerminal={() => setAgentChat(sid, false)}>
             <div className={body === "fill" ? "na-agent__fill" : "na-agent__flow"}>
               <ClaudeView session={session} webgl onFocus={noop} />
@@ -294,9 +297,9 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
 function TerminalBody({ session }: { session: Session }) {
   return (
     <>
-      <div className="na-agent__fill na-agent__term">
+      <TerminalRoom>
         <TerminalView sid={session.id} focused startedAt={session.started_at} webgl touch onFocus={noop} />
-      </div>
+      </TerminalRoom>
       {session.alive && (
         <Docked>
           <div data-na-dock="keys">
@@ -305,6 +308,35 @@ function TerminalBody({ session }: { session: Session }) {
         </Docked>
       )}
     </>
+  );
+}
+
+/**
+ * The terminal's room, with a calm hint until the terminal has drawn itself (its font may still be
+ * on its way to the phone, its screen on its way from the computer). The hint waits a moment, so a
+ * terminal that is there at once never shows it.
+ */
+function TerminalRoom({ children }: { children?: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [drawn, setDrawn] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => !!el.querySelector(".xterm-screen") && (setDrawn(true), true);
+    if (check()) return;
+    const seen = new MutationObserver(() => check() && seen.disconnect());
+    seen.observe(el, { childList: true, subtree: true });
+    return () => seen.disconnect();
+  }, []);
+  return (
+    <div ref={box} className="na-agent__fill na-agent__term">
+      {children}
+      {!drawn && (
+        <div className="na-agent__term-wait">
+          <Waiting>Opening the terminal</Waiting>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -87,6 +87,19 @@ function useKeyboardVar() {
   }, []);
 }
 
+/**
+ * The terminal's font, fetched while the phone shows a list: the first terminal agent opened then
+ * draws at once instead of waiting for it (TerminalView opens only once the font is in).
+ */
+function useTerminalFont() {
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      for (const f of ['13px "IBM Plex Mono"', 'bold 13px "IBM Plex Mono"']) void document.fonts?.load(f).catch(() => {});
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, []);
+}
+
 // ───────────── scroll memory ─────────────
 // Every page keeps its place: a tab switch (the stack is remounted), a visit to an agent and a
 // page covered by another all come back where they were left.
@@ -138,6 +151,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   useSectionRequests();
   useKeyboardVar();
   useScrollMemory();
+  useTerminalFont();
   const tab = usePhoneNav((s) => s.tab);
   const stack = usePhoneNav((s) => s.stack);
   const inbox = useInbox();

@@ -178,6 +178,23 @@
     background: var(--fg-terminal-bg, var(--fg-background-secondary));
   }
 
+  /* "Opening the terminal" until it has drawn itself (AgentScreen TerminalRoom): it fades in after
+     a moment, so a terminal that is there at once never shows it. */
+  .na-agent__term-wait {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    animation: na-term-wait var(--fg-duration-standard) var(--fg-ease-out) 350ms both;
+  }
+
+  @keyframes na-term-wait {
+    from {
+      opacity: 0;
+    }
+  }
+
   .na-agent__state {
     display: grid;
     flex: 1 0 auto;
