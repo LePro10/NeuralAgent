@@ -22,7 +22,7 @@ import { NeuralPage } from "../NeuralPage";
 import { AutopilotPage } from "../autopilot/AutopilotPage";
 import { useAutopilotSupported, usePilotUi } from "../autopilot/hooks";
 import { attentionCount } from "../../lib/autopilot";
-import { WorkspaceView } from "../WorkspaceView";
+import { KeptWorkspaces } from "../workspace/KeptWorkspaces";
 import { OfflineContext, useConnectionWords } from "../phone/ConnectionBanner";
 import { ZoomControl } from "../ZoomControl";
 import { HOME, LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
@@ -199,9 +199,9 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
     <HistoryPage />
   ) : page === PAGE.usage ? (
     <UsagePage />
-  ) : current ? (
-    <WorkspaceView key={current.id} workspaceId={current.id} />
   ) : null;
+  // Workspaces stay mounted like tabs (R19): the one on screen and the ones visited last behind it.
+  const wsFront = state && current && page === current.id ? current.id : null;
 
   const markOf = (w: Workspace) => {
     const mark = rowMark(Object.values(state?.sessions ?? {}).filter((s) => s.workspace_id === w.id), w.id === current?.id);
@@ -247,7 +247,10 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               )}
               {/* Out of reach, pages offer nothing that needs the computer (New agent, Add workspace). */}
               <OfflineContext.Provider value={disconnected}>
-                <div ref={pageBox} className="na-desk__page">{body}</div>
+                <div ref={pageBox} className="na-desk__page">
+                  {state && <KeptWorkspaces front={wsFront} workspaces={workspaces} />}
+                  {body}
+                </div>
               </OfflineContext.Provider>
             </AppShell>
             <Palette

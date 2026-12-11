@@ -40,6 +40,16 @@
   min-height: 0;
 }
 
+/* A workspace kept behind the one in front (workspace/KeptWorkspaces.tsx, R19): the same box, so
+   nothing in it refits, neither drawn nor laid out until it comes back, exactly as it was. */
+.na-ws[data-ws-behind] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
+}
+
 /* The walls of the tabs kept mounted (WorkspaceView `TabWall`): the one in front fills the room,
    the others lie exactly under it (same box, so nothing in them refits) and are neither drawn nor
    laid out again until their tab comes back. */
@@ -65,6 +75,12 @@
   visibility: hidden;
   content-visibility: hidden;
   pointer-events: none;
+}
+
+/* A wall that just came back (WorkspaceView `TabWall`, R19): the focused field takes the keyboard
+   again, but its focus glow and the pane's focus ring are simply there, not faded in. */
+.na-ws__wall[data-back] :is(.fg-composer__focus, .na-pane) {
+  transition: none !important;
 }
 
 .na-ws__none {

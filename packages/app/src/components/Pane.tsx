@@ -53,6 +53,7 @@ import { HEAD_CONTROLS, type PaneChrome } from "./workspace/paneChrome";
 import { startPaneDrag } from "./workspace/PaneDrag";
 import { RowsIcon, paneMenu, paneTitle, usePaneSession } from "./workspace/paneMenu";
 import type { PaneActions } from "./workspace/useWorkspace";
+import { useWallShown } from "./workspace/wallShown";
 import { useWindowState } from "./workspace/windowState";
 import { useWsUi } from "./workspace/wsUi";
 
@@ -134,16 +135,25 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const dragging = useWsUi((s) => s.drag?.from === paneId);
   const dropEdge = useWsUi((s) => (s.drag?.over?.pane === paneId ? s.drag.over.edge : null));
   const { enter, ready } = usePaneEntrance(paneId, index);
+  // A kept wall behind the one in front keeps its focused pane (it looks the same when it comes
+  // back); only the keyboard goes with the wall on screen (R19).
+  const shown = useWallShown();
+  const keys = focused && shown;
 
   // The one loud thing: the edge light for an agent that needs you (orange) or failed (red pulse).
-  const shown = session ? sessionStateOf(session.status, session.alive) : undefined;
-  const plan = planLight(useAiLight(), useLightPhase(shown));
+  const state = session ? sessionStateOf(session.status, session.alive) : undefined;
+  const plan = planLight(useAiLight(), useLightPhase(state));
   const win = useWindowState();
   const failure = session?.status === "error" ? `${session.id}:${session.status_since}` : null;
   const [shownBefore] = useState(() => (failure && pulsed.has(failure) ? failure : null));
   const lit = plan.window && win.visible && !(failure && failure === shownBefore);
   // A big wall: a resting working pane holds its lights still, lit (claude/lightBudget.ts).
-  const still = useCrowdedLights(plan.phase.on && plan.phase.tone === "run") && !focused;
+  // Only panes on screen count (a kept wall behind holds its drift anyway: it is not drawn).
+  const still = useCrowdedLights(plan.phase.on && plan.phase.tone === "run" && shown) && !focused;
+  // A light already on when the pane mounts (a tab or workspace built again, a split) glows up in
+  // place; only a light that comes on later (work starts) pours in (R19).
+  const litAtMount = useRef(lit);
+  if (!lit) litAtMount.current = false;
   useEffect(() => {
     if (!failure || !lit) return;
     if (pulsed.size > 500) pulsed.clear();
@@ -270,7 +280,8 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
             claudeView={claudeView}
             // While the title is edited the keyboard is the title's: the terminal or the composer
             // takes it back when the name is saved.
-            focused={focused && !renaming}
+            focused={focused}
+            keys={keys && !renaming}
             webgl={webgl}
             pending={pending}
             actions={actions}
@@ -281,7 +292,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
           {enter && <div className="na-pane__veil" aria-hidden />}
         </div>
       </section>
-      <IntelligenceLight active={lit} variant="edge" tone={plan.phase.tone} palette={plan.settings.palette} />
+      <IntelligenceLight active={lit} variant="edge" tone={plan.phase.tone} palette={plan.settings.palette} entrance={litAtMount.current ? "glow" : "pour"} />
       {dragging && <div className="na-pane__lifted" aria-hidden />}
       {dropEdge && <div className="na-pane__drop" data-edge={dropEdge} aria-hidden />}
     </div>
@@ -315,22 +326,26 @@ function HeadButton({ label, keys, icon, onClick }: { label: string; keys?: stri
   );
 }
 
-function Body({ workspaceId, paneId, content, session, sid, claudeView, focused, webgl, pending, actions, chrome }: {
+/** Memoised: a pane that re-renders for its header or its wall (R19) does not rebuild its chat. */
+const Body = memo(function Body({ workspaceId, paneId, content, session, sid, claudeView, focused, keys, webgl, pending, actions, chrome }: {
   workspaceId: string;
   paneId: string;
   content: PaneContent;
   session: Session | undefined;
   sid: string | null;
   claudeView: boolean;
+  /** The pane is the focused one of its wall (how it looks). */
   focused: boolean;
+  /** …and has the keyboard (its wall is on screen, its title is not being edited). */
+  keys: boolean;
   webgl: boolean;
   pending: string | undefined;
   actions: PaneActions;
   /** The pane's controls and header gestures, for content whose own toolbar is the header. */
   chrome?: PaneChrome;
 }) {
-  if (sid && session && claudeView) return <ClaudeView key={session.id} session={session} webgl={webgl} focused={focused} onFocus={actions.focus} />;
-  if (sid && session) return <TerminalView key={session.id} sid={sid} focused={focused} startedAt={session.started_at} webgl={webgl} glass onFocus={actions.focus} />;
+  if (sid && session && claudeView) return <ClaudeView key={session.id} session={session} webgl={webgl} focused={focused} keys={keys} onFocus={actions.focus} />;
+  if (sid && session) return <TerminalView key={session.id} sid={sid} focused={keys} startedAt={session.started_at} webgl={webgl} glass onFocus={actions.focus} />;
   if (content.kind === "browser") return <BrowserPane url={content.url} chrome={chrome} onFocus={actions.focus} onNavigate={(url) => actions.setContent({ kind: "browser", url })} />;
   if (content.kind === "files")
     return (
@@ -345,8 +360,8 @@ function Body({ workspaceId, paneId, content, session, sid, claudeView, focused,
     );
   // Starting: the launcher's choice is on its way, or the layout knows the agent before the state does.
   if (pending || sid) return <Waiting>{pending ? `Starting ${pending}` : "Connecting"}</Waiting>;
-  return <EmptyPane workspaceId={workspaceId} paneId={paneId} focused={focused} actions={actions} />;
-}
+  return <EmptyPane workspaceId={workspaceId} paneId={paneId} focused={keys} actions={actions} />;
+});
 
 function Waiting({ children }: { children: ReactNode }) {
   return (

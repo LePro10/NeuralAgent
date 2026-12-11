@@ -54,8 +54,10 @@ export interface ComposerProps {
   tasks: CvTask[];
   busy: boolean;
   phone: boolean;
-  /** This view has the keyboard: the field takes focus (the light does not depend on it). */
+  /** The focused pane of its wall: the composer does not rest (the light does not depend on it). */
   focused: boolean;
+  /** …and it has the keyboard: the field takes focus (false while its wall is kept behind, R19). */
+  keys: boolean;
   /** Nothing said yet: the greeting placeholder. */
   empty: boolean;
   /** What Claude asks right now. */
@@ -76,7 +78,7 @@ export interface ComposerProps {
   onActivityOpenChange: (open: boolean) => void;
 }
 
-export function Composer({ session, meta, chat, entries, tasks, busy, phone, focused, empty, gate, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
+export function Composer({ session, meta, chat, entries, tasks, busy, phone, focused, keys, empty, gate, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
   // The AI light as in Fluid Goo's Claude Code example: the field wears the Intelligence look and,
   // while Claude works, the light poured from the send button. The chat's (or the phone shell's)
   // `IntelligenceContext` decides the rest from Settings → Appearance (design.ts). It never
@@ -318,17 +320,18 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
   // Focus comes back to the field when an ask is answered, and when this pane takes the keyboard.
   const wasAsking = useRef(asking);
   useEffect(() => {
-    if (wasAsking.current && !asking && focused && !phone) field.current?.focus();
+    if (wasAsking.current && !asking && keys && !phone) field.current?.focus();
     wasAsking.current = asking;
-  }, [asking, focused, phone]);
-  // Every pane keeps its composer: the keys follow the pane that takes the keyboard.
-  const wasFocused = useRef(focused);
+  }, [asking, keys, phone]);
+  // Every pane keeps its composer: the keys follow the pane that takes the keyboard (and come
+  // back to it with its tab or workspace).
+  const wasKeys = useRef(keys);
   useEffect(() => {
     const field_ = field.current;
-    if (focused && !wasFocused.current && !phone && !asking && field_ && !field_.contains(document.activeElement)) field_.focus({ preventScroll: true });
-    if (!focused && field_ && document.activeElement === field_) field_.blur();
-    wasFocused.current = focused;
-  }, [focused, phone, asking]);
+    if (keys && !wasKeys.current && !phone && !asking && field_ && !field_.contains(document.activeElement)) field_.focus({ preventScroll: true });
+    if (!keys && field_ && document.activeElement === field_) field_.blur();
+    wasKeys.current = keys;
+  }, [keys, phone, asking]);
 
   const queue = chat.queued.map((q, i) => (
     <span key={q.id} className="cc-queued">
@@ -364,7 +367,7 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
         onInterrupt={stop}
         gate={gate.node}
         keepKeyboard={phone}
-        autoFocus={focused && !phone && !asking}
+        autoFocus={keys && !phone && !asking}
         light
         look={composerLight ? "intelligence" : "accent"}
         placeholder={placeholder}

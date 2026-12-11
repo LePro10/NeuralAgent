@@ -9,7 +9,7 @@
 //   ⌘1…9 pane · ⌘[ ⌘] tabs
 import { Button, Dialog, EmptyState, PlusIcon, PromptDialog, getTabPanelProps } from "fluid-goo";
 import type { LayoutNode, Session, Tab } from "@neuralagent/protocol";
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { order as orderOf, panes } from "../lib/layout";
 import { InToolbar } from "../lib/shellSlots";
 import { useSettling } from "./desktop/settling";
@@ -17,49 +17,57 @@ import { visibleSessions } from "./desktop/attention";
 import { useAgentChoices } from "./EmptyPane";
 import { PaneTree, type TreeCtx } from "./PaneTree";
 import { isAppShortcut } from "./TerminalView";
-import { keptTabs, visit } from "./workspace/keptTabs";
 import { NewTabDialog } from "./workspace/NewTab";
 import { DragGhost } from "./workspace/PaneDrag";
 import { useSeen } from "./workspace/useSeen";
 import { twinNumbers } from "./workspace/twins";
+import { WallFlag, WallShownContext } from "./workspace/wallShown";
 import { sessionsOf, useWorkspace, type Ask } from "./workspace/useWorkspace";
 import { TAB_PREFIX, WorkspaceBar } from "./workspace/WorkspaceBar";
 
 /** WebGL contexts are limited per page; above this many mounted terminals they draw with the DOM renderer. */
-const WEBGL_MAX = 12;
-/** Tabs kept mounted (the one in front included), so switching back to one shows it at once. */
-const KEEP_TABS = 4;
+export const WEBGL_MAX = 12;
+/** How long a wall that came back keeps its transitions off (workspace.css `[data-back]`). */
+const BACK_MS = 250;
 
-export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
+/**
+ * One workspace. `front`: it is the one on screen (a kept workspace behind it stays mounted,
+ * unseen, without its bar, keys or dialogs: workspace/KeptWorkspaces.tsx). `keep`: the tabs kept
+ * mounted besides the one it shows (workspace/keptTabs.ts decides across workspaces); `shared`:
+ * other tabs are mounted too, so every terminal fits the WebGL budget.
+ */
+export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = true, keep = "", shared = false }: {
+  workspaceId: string;
+  front?: boolean;
+  /** Tab ids, space-separated (a string, so the memo holds). */
+  keep?: string;
+  shared?: boolean;
+}) {
   const wall = useRef<HTMLDivElement>(null);
   const api = useWorkspace(workspaceId, wall);
   const { client, layout, tab, sessions, ops, actionsFor, onSizes } = api;
 
-  // "Done" turns to "Ready" once a finished agent was on screen for a moment (D97).
-  const inView = useMemo(() => visibleSessions(layout), [layout]);
+  // "Done" turns to "Ready" once a finished agent was on screen for a moment (D97); a workspace
+  // kept behind the one in front is not on screen.
+  const inView = useMemo(() => (front ? visibleSessions(layout) : new Set<string>()), [layout, front]);
   useSeen(client, sessions, inView);
 
   // The tabs visited last stay mounted behind the one in front (R3): switching back to one shows
   // it as it was, without building its chats and terminals again (that cost 150-300 ms frames).
-  // Newest first, as many as fit WEBGL_MAX terminals together, at most KEEP_TABS.
-  const recent = useRef<string[]>([]);
+  // In the strip's order, so a switch never moves a wall in the DOM.
   const kept = useMemo(() => {
-    if (!layout || !tab) return [];
-    const ids = layout.tabs.map((t) => t.id);
-    recent.current = visit(recent.current, tab.id, ids);
-    const byId = new Map(layout.tabs.map((t) => [t.id, t]));
-    const keep = keptTabs(ids, tab.id, recent.current, (id) => (byId.get(id) ? sessionsOf(byId.get(id)!).length : 0), WEBGL_MAX, KEEP_TABS);
-    return layout.tabs.filter((t) => keep.includes(t.id));
-  }, [layout, tab]);
+    const ids = new Set(keep.split(" "));
+    return layout && tab ? layout.tabs.filter((t) => t.id === tab.id || ids.has(t.id)) : [];
+  }, [layout, tab, keep]);
   // One tab alone may have more terminals than WebGL allows (a zoomed tab shows one).
-  const webglFor = (t: Tab) => kept.length > 1 || (t.zoomed ? 1 : sessionsOf(t).length) <= WEBGL_MAX;
+  const webglFor = (t: Tab) => shared || kept.length > 1 || (t.zoomed ? 1 : sessionsOf(t).length) <= WEBGL_MAX;
   const order = useMemo(() => (tab ? orderOf(tab) : []), [tab]);
   // A tab switch, a split, a zoom or new sizes resize the panes' scrollers: no scrollbar flashes (R12).
   useSettling(null, tab ? `${tab.id}|${tab.zoomed ?? ""}|${shapeOf(tab.root)}` : "");
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
-    if (!tab || !isAppShortcut(e)) return;
+    if (!front || !tab || !isAppShortcut(e)) return;
     const a = actionsFor(tab.focused);
     const run: Record<string, () => void> = {
       KeyN: ops.newAgentPane,
@@ -92,17 +100,19 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const close = () => api.setAsk(null);
 
   return (
-    <div className="na-ws">
-      <InToolbar>
-        <WorkspaceBar workspaceId={workspaceId} api={api} />
-      </InToolbar>
+    <div className="na-ws" data-ws-behind={!front || undefined} inert={!front}>
+      {front && (
+        <InToolbar>
+          <WorkspaceBar workspaceId={workspaceId} api={api} />
+        </InToolbar>
+      )}
       {layout && tab ? (
         <div className="na-ws__walls">
           {kept.map((t) => (
             <TabWall
               key={t.id}
               tab={t}
-              front={t.id === tab.id}
+              front={front && t.id === tab.id}
               wall={t.id === tab.id ? wall : undefined}
               workspaceId={workspaceId}
               sessions={sessions}
@@ -143,11 +153,12 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
       />
     </div>
   );
-}
+});
 
 /**
  * The wall of one tab. Behind the tab in front it stays mounted, unseen and unfocusable
- * (workspace.css `.na-ws__wall[data-behind]`), with no pane focused (no terminal takes the keys).
+ * (workspace.css `.na-ws__wall[data-behind]`), exactly as it was: its focused pane stays the
+ * focused one and only loses the keyboard (wallShown.ts), so nothing in it changes on a switch.
  */
 function TabWall({ tab, front, wall, workspaceId, sessions, webgl, actionsFor, onSizes }: {
   tab: Tab;
@@ -167,11 +178,36 @@ function TabWall({ tab, front, wall, workspaceId, sessions, webgl, actionsFor, o
   }, [tab, sessions]);
   const ctx = useMemo<TreeCtx>(() => {
     const twins = new Map<string, number>(JSON.parse(names || "[]"));
-    return { workspaceId, focused: front ? tab.focused : "", zoomed: tab.zoomed, webgl, order: orderOf(tab), twins, actions: actionsFor, onSizes };
-  }, [tab, front, workspaceId, webgl, actionsFor, onSizes, names]);
+    return { workspaceId, focused: tab.focused, zoomed: tab.zoomed, webgl, order: orderOf(tab), twins, actions: actionsFor, onSizes };
+  }, [tab, workspaceId, webgl, actionsFor, onSizes, names]);
+  // Set before paint, so the pane that gets the keyboard has it in the frame the wall shows.
+  const [shown] = useState(() => new WallFlag(front));
+  const box = useRef<HTMLDivElement | null>(null);
+  const wasFront = useRef(front);
+  useLayoutEffect(() => {
+    shown.set(front);
+    const back = front && !wasFront.current;
+    wasFront.current = front;
+    // Coming back: the focused field takes the keyboard again; its focus glow is simply there
+    // (workspace.css `[data-back]`), it does not fade in as if just clicked.
+    const el = box.current;
+    if (!back || !el) return;
+    el.setAttribute("data-back", "");
+    const t = setTimeout(() => el.removeAttribute("data-back"), BACK_MS);
+    return () => {
+      clearTimeout(t);
+      el.removeAttribute("data-back");
+    };
+  }, [shown, front]);
+  const ref = (el: HTMLDivElement | null) => {
+    box.current = el;
+    if (wall) wall.current = el;
+  };
   return (
-    <div ref={wall} className="na-ws__wall" data-behind={!front || undefined} inert={!front} {...getTabPanelProps(TAB_PREFIX, tab.id)} tabIndex={-1}>
-      <PaneTree node={tab.root} ctx={ctx} />
+    <div ref={ref} className="na-ws__wall" data-behind={!front || undefined} inert={!front} {...getTabPanelProps(TAB_PREFIX, tab.id)} tabIndex={-1}>
+      <WallShownContext.Provider value={shown}>
+        <PaneTree node={tab.root} ctx={ctx} />
+      </WallShownContext.Provider>
     </div>
   );
 }

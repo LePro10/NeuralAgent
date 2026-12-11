@@ -295,4 +295,16 @@
   .cc-viewer__failed { display: flex; flex-direction: column; align-items: center; gap: var(--fg-space-3); color: var(--fg-label-secondary); font-size: var(--fg-text-subhead); }
   .cc-viewer__loading { max-width: 90%; border-radius: var(--fg-radius-md); }
   .cc-viewer__nav { position: relative; display: flex; justify-content: center; gap: var(--fg-space-6); padding-top: var(--fg-space-1); }
+
+  /* A chat built while Claude already works (claude/fresh.ts, R19: a tab or workspace mounted
+     again, a split, the phone opening an agent): its lights are there at once, without the pour's
+     growing disc, its milky bloom or the field's squish, and the composer's pills take their state
+     without a fade or a pop. Ends after a moment, or when work starts here: a real send pours. */
+  .cc-view[data-fresh] .fg-ai-light:not(.is-full) .fg-ai-light__pour {
+    -webkit-mask: none !important;
+    mask: none !important;
+  }
+  .cc-view[data-fresh] .fg-ai-light__veil { visibility: hidden !important; }
+  .cc-view[data-fresh] .fg-composer__field { scale: none !important; }
+  .cc-view[data-fresh] :is(.fg-cc-pill, .fg-chat-action > svg) { transition: none !important; animation: none !important; }
 }

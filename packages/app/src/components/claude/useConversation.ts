@@ -4,6 +4,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useClient } from "../../lib/store";
 
 /**
+ * The last conversation seen per session (newest last): a chat built again (a tab or workspace
+ * mounted again, the phone opening an agent again) starts from it instead of from nothing, so its
+ * transcript, model and mode ("Bypass permissions") do not pop in once the daemon answers (R19).
+ * The daemon's reset replaces it a moment later.
+ */
+const lastSeen = new Map<string, Conversation>();
+const LAST_SEEN_MAX = 24;
+function remember(key: string, conv: Conversation) {
+  lastSeen.delete(key);
+  lastSeen.set(key, conv);
+  if (lastSeen.size > LAST_SEEN_MAX) lastSeen.delete(lastSeen.keys().next().value!);
+}
+
+/**
  * The conversation of a Claude session, live from the daemon (reconnects included). With
  * `agent`, one subagent's own transcript instead (`CvTask.id`); an older daemon simply answers
  * with nothing for it. `skip`: attach nothing yet (a subagent whose id is not known yet).
@@ -12,13 +26,15 @@ export function useConversation(sid: string, startedAt: number, opts?: { agent?:
   const client = useClient();
   const agent = opts?.agent;
   const skip = !!opts?.skip;
-  const [conv, setConv] = useState<Conversation>(emptyConversation);
+  const key = `${sid}|${startedAt}|${agent ?? ""}`;
+  const [conv, setConv] = useState<Conversation>(() => (!skip && lastSeen.get(key)) || emptyConversation());
   const [loadingOlder, setLoadingOlder] = useState(false);
   const convRef = useRef(conv);
   convRef.current = conv;
 
   useEffect(() => {
-    setConv(emptyConversation());
+    // The same object as the first state on a mount, so React skips this render.
+    setConv((!skip && lastSeen.get(key)) || emptyConversation());
     if (skip) return;
     return client.attachCv(
       sid,
@@ -28,7 +44,10 @@ export function useConversation(sid: string, startedAt: number, opts?: { agent?:
       },
       agent ? { agent } : undefined,
     );
-  }, [client, sid, startedAt, agent, skip]);
+  }, [client, sid, startedAt, agent, skip, key]);
+  useEffect(() => {
+    if (!skip && conv.ready) remember(key, conv);
+  }, [key, skip, conv]);
 
   const loadOlder = useCallback(async () => {
     const c = convRef.current;

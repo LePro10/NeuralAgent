@@ -36,6 +36,7 @@ import { usePendingPrompt } from "./pending";
 import { TasksContext, type AgentRef } from "./Subagents";
 import { SubagentView } from "./SubagentView";
 import { activityWord, lastError } from "./transcriptData";
+import { useFresh } from "./fresh";
 import { useEntries, type Activity } from "./Transcript";
 import { flash, useChatSession } from "./useChatSession";
 import { useConversation, useTaskList } from "./useConversation";
@@ -52,8 +53,10 @@ export interface ClaudeViewProps {
   session: Session;
   webgl: boolean;
   onFocus: () => void;
-  /** This view has the keyboard (a desktop pane that is not the focused one passes false). */
+  /** This view is the focused pane of its wall (a desktop pane that is not passes false). */
   focused?: boolean;
+  /** …and has the keyboard (default: `focused`; false while its wall is kept behind another, R19). */
+  keys?: boolean;
 }
 
 export function ClaudeView(props: ClaudeViewProps) {
@@ -68,7 +71,7 @@ export function ClaudeView(props: ClaudeViewProps) {
 
 const NO_IDS: ReadonlySet<string> = new Set();
 
-function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
+function Chat({ session, webgl, onFocus, focused = true, keys = focused }: ClaudeViewProps) {
   const sid = session.id;
   const client = useClient();
   const phone = useLayoutMode() === "phone";
@@ -101,6 +104,7 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
   const busy = session.alive && (conv.meta.busy ?? (session.status === "working" || !!conv.meta.activity));
   // On its way to the CLI: working until it is taken, or until the chat says why it is not.
   const working = useHeld(busy || (!!sent.pending && !sent.stall), 400);
+  const fresh = useFresh(working);
   const prompt = session.alive ? conv.prompt : null;
 
   // Calls without a result: running now, or waiting for an answer in the Gate.
@@ -163,7 +167,7 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
 
   // ── what outlives the composer, and what Claude asks ──
   const chat = useChatSession({ sid, meta: conv.meta, busy: working, phone, entries, area: root });
-  const gate = useGate({ sid, prompt, pending: open, cwd: session.cwd, phone, focused, meta: conv.meta });
+  const gate = useGate({ sid, prompt, pending: open, cwd: session.cwd, phone, focused: keys, meta: conv.meta });
   const asking = gate.node !== undefined;
   // Every live pane keeps its composer (an unfocused one rests without its blur, its light stays); a click there takes the keyboard.
   const showComposer = session.alive;
@@ -182,17 +186,16 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
   const lightStatus = asking ? "waiting" : working ? "working" : sessionStateOf(session.status, session.alive);
   const lightPlan = useLightPlan(light, lightStatus);
   const failed = useMemo(() => !working && lastError(entries) !== null, [entries, working]);
-  const runInput: RunInput = {
-    working,
-    asking: asking ? (prompt?.kind ?? "permission") : null,
-    pending: open,
-    writing: lastPiece?.t === "text",
-    word: activityWord(conv.meta.activity),
-    failed,
-  };
+  const askingKind = asking ? (prompt?.kind ?? "permission") : null;
+  const writing = lastPiece?.t === "text";
+  const word = activityWord(conv.meta.activity);
+  // One object per change of what the run bar says (RunBar is memoised on it).
+  const runInput: RunInput = useMemo(() => ({ working, asking: askingKind, pending: open, writing, word, failed }), [working, askingKind, open, writing, word, failed]);
   // The phone's island says the same phrase (`useRunStep`).
   usePublishRunStep(sid, session.alive ? runStep(runInput) : undefined);
-  const stopRun = () => void act(client, sid, live, { k: "interrupt" }, [{ write: "\x1b" }]).catch((e: Error) => flash(e.message));
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const stopRun = useCallback(() => void act(client, sid, liveRef.current, { k: "interrupt" }, [{ write: "\x1b" }]).catch((e: Error) => flash(e.message)), [client, sid]);
 
   // The newest todo list opens with the CLI's Ctrl+T.
   const [todosOpen, setTodosOpen] = useState(false);
@@ -241,6 +244,7 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
       busy={working}
       phone={phone}
       focused={focused}
+      keys={keys}
       empty={empty}
       gate={gate}
       onTerminal={(why) => setTerminal(why || "menu")}
@@ -261,6 +265,7 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
           ref={root}
           className={docked ? "cc-view cc-view--shell" : "cc-view"}
           data-focused={focused || undefined}
+          data-fresh={fresh || undefined}
           onMouseDown={onFocus}
           onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
           onDrop={(e) => {
