@@ -387,6 +387,26 @@
   margin-bottom: 20px;
 }
 
+/* ------------------------------------------------------------------ the Agents board */
+/* Its section titles scroll with their rows: pinned, a title band cut across the card (square
+   inside its round corners, rows half under it) and outlived its own rows. fluid-goo gap:
+   SessionList has no switch for that. */
+.na-board .fg-session-list__heading {
+  position: static;
+}
+
+/* Side by side, the two cards end on one line (a short list beside a long one read lopsided); the
+   short card's rows stay at its top with "Show 23 more" right under them. */
+@container (min-width: 1060px) {
+  .na-board.na-board--two {
+    align-items: stretch;
+  }
+}
+
+.na-board--two .na-board__card .fg-card__footer {
+  margin-top: 0;
+}
+
 /* ------------------------------------------------------------------ welcome */
 .na-welcome {
   display: grid;

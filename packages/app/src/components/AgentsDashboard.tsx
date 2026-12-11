@@ -132,8 +132,8 @@ export function AgentsDashboard() {
           />
         </div>
       ) : (
-        // Opaque cards (the surface, like a pane tile): the lists' sticky section titles wear the
-        // same surface, so rows slide under them; and sixty rows carry no backdrop filter.
+        // Opaque cards (the surface, like a pane tile): sixty rows carry no backdrop filter. The
+        // section titles scroll with their rows (desktop.css).
         // What goes on now (needs you, working) and what is over (finished, the others): one column,
         // or side by side on a wide window when both have rows, read in the same order.
         <GlassScope glass={false}>

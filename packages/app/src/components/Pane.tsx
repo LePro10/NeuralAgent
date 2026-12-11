@@ -35,9 +35,8 @@ import {
   useLightPhase,
 } from "fluid-goo";
 import { memo, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import { humanError, isNoiseLine } from "../lib/agentReason";
 import { sessionStateOf } from "../lib/status";
-import { useChanges, useClient } from "../lib/store";
+import { useChanges, useClient, useDaemon } from "../lib/store";
 import { AgentLogo } from "./AgentLogo";
 import { BrowserPane } from "./BrowserPane";
 import { EmptyPane } from "./EmptyPane";
@@ -46,6 +45,7 @@ import { ClaudeView } from "./claude/ClaudeView";
 import { AgentStatus } from "./status/AgentStatus";
 import { TerminalView } from "./TerminalView";
 import { ClaudeViewSwitch } from "./workspace/ClaudeViewSwitch";
+import { crashReason } from "./workspace/crashReason";
 import { combo, KEYS } from "./workspace/keys";
 import { usePaneEntrance } from "./workspace/entrance";
 import { HEAD_CONTROLS, type PaneChrome } from "./workspace/paneChrome";
@@ -333,22 +333,13 @@ function Waiting({ children }: { children: ReactNode }) {
   );
 }
 
-/** Why a crashed agent stopped, in a few words, when its last words say more than "it failed". */
-function crashReason(session: Session): string | null {
-  // Its own last words only: a terminal's last line is mostly shell plumbing (the wrapped tail of a
-  // hook call) and the terminal shows it right above anyway.
-  const said = session.last_message;
-  if (!said || isNoiseLine(said) || /neuralagentd/.test(said)) return null;
-  const why = humanError(said);
-  return why.text === humanError("").text ? null : why.text;
-}
-
 /**
  * The process is gone: stopped (asked for, or it ended by itself) or crashed, with Restart. A crash
  * is already said by the header's "Failed" and the red rim: the banner adds only why, or how on.
  */
 function Ended({ session, onRestart }: { session: Session; onRestart: () => void }) {
   const crashed = session.status === "error";
+  const notices = useDaemon((c) => c.state?.orchestrator?.messages);
   return (
     <div className="na-pane__ended">
       <Banner
@@ -357,7 +348,7 @@ function Ended({ session, onRestart }: { session: Session; onRestart: () => void
         tone="neutral"
         layout="inline"
         icon={false}
-        title={crashed ? (crashReason(session) ?? "Restart it to go on") : "The agent has stopped"}
+        title={crashed ? (crashReason(session, notices) ?? "Restart it to go on") : "The agent has stopped"}
         actions={
           <Button size="sm" variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={onRestart}>
             Restart

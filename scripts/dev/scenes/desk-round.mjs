@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { daemonBin } from "../lib.mjs";
-import { frames, openWorkspace } from "./workspace-wall.mjs";
+import { frames, makeWall, openWorkspace } from "./workspace-wall.mjs";
 
 /** What a visible toast covers: the controls under five points of it (none is right). */
 const underToast = (p) =>
@@ -214,6 +214,8 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
   }
 
   if (want("pages")) {
+    // `wall`: nine more agents (a wall workspace), so the board is long enough to scroll (A16, A31).
+    if (args.includes("wall")) await makeWall(home, 9);
     await p.locator('nav [aria-label="Agents"], nav :text-is("Agents")').first().click();
     await sleep(1400);
     await shot("p-01-agents");
@@ -223,6 +225,10 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
     await p.mouse.wheel(0, 420);
     await sleep(500);
     await shot("p-02-agents-scrolled");
+    log("a16 section headings", await p.evaluate(() => [...document.querySelectorAll(".na-board .fg-session-list__heading")].map((h) => { const r = h.getBoundingClientRect(); const c = h.closest(".fg-card").getBoundingClientRect(); return [h.textContent, getComputedStyle(h).position, Math.round(r.y), Math.round(c.y)]; })));
+    await p.mouse.wheel(0, 4000);
+    await sleep(500);
+    await shot("p-02b-agents-end");
     await p.mouse.wheel(0, -2000);
     await sleep(400);
     const more = p.locator(".na-page").getByRole("button", { name: /more|…/i }).first();
