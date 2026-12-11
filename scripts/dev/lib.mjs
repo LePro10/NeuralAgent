@@ -190,7 +190,9 @@ export async function launchBrowser(engine, extraArgs = []) {
     throw new Error("playwright-core missing: run `pnpm install` at the repo root (see scripts/dev/README.md)");
   });
   const args = engine === "chromium" ? extraArgs : [];
-  return pw[engine].launch({ args });
+  // Headless Chromium hides scrollbars; NA_SCROLLBARS=1 shows the real (Windows-like) ones.
+  const ignoreDefaultArgs = engine === "chromium" && process.env.NA_SCROLLBARS ? ["--hide-scrollbars"] : [];
+  return pw[engine].launch({ args, ignoreDefaultArgs });
 }
 
 /** A new context + page at a device size and colour scheme, logging page errors. */

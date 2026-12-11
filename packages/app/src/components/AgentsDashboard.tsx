@@ -34,7 +34,7 @@ import {
   type SessionListItem,
   type SessionListSection,
 } from "fluid-goo";
-import { useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { builderAgents } from "../lib/autopilot";
 import { shortAgo, useNow } from "../lib/agentui";
 import { buildInbox } from "../lib/inbox";
@@ -204,8 +204,15 @@ function BoardList({ label, sessions, sections, actions, open, now }: { label: s
     const id = sessions.find((it) => row.id.endsWith(`-${it.id}`))?.id;
     if (id) open(id);
   };
+  // fluid-goo gap: SessionList wraps a row's menu in an element that stops every key there, so the
+  // menu's own Escape listener (on the document) never hears it and the menu stays open. Escape
+  // pressed inside that menu is passed on to the document once.
+  const onKeyDownCapture = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || !(e.target instanceof Element) || !e.target.closest("[role=menu]")) return;
+    document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+  };
   return (
-    <div onPointerDownCapture={onPointerDown} onClick={onClick}>
+    <div onPointerDownCapture={onPointerDown} onClick={onClick} onKeyDownCapture={onKeyDownCapture}>
       <SessionList
         ref={list}
         aria-label={label}

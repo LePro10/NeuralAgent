@@ -36,6 +36,7 @@ import { Palette } from "./Palette";
 import { SidebarFoot, SidebarHead, SidebarNav, useAddWorkspace } from "./Sidebar";
 import { useWindowKeys } from "./shortcuts";
 import { useSidebarState } from "./sidebarState";
+import { useToastPlace } from "./toastPlace";
 
 const SIDEBAR_WIDTH = 248;
 /** Old spacing variables some pages still read: the window has no floating bars over a page any more. */
@@ -93,6 +94,8 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
 
   // ── the sidebar ──
   const side = useSidebarState();
+  // Toasts land where nothing is to press (the sidebar's empty foot first).
+  useToastPlace();
   const addWorkspaceFlow = useAddWorkspace();
   const addWorkspace = useCallback(async () => {
     const id = await addWorkspaceFlow();

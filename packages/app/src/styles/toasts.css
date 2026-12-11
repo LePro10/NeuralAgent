@@ -1,8 +1,9 @@
 /*
  * Where the one toast stack sits (DesignRoot mounts Fluid Goo's Toaster at the top centre).
- * Desktop window: the top trailing corner, under the toolbar row, like a macOS notification: it
- * never covers the toolbar's buttons or a pane's composer (only, for a moment, the end of the top
- * right pane's header, whose controls show on hover).
+ * Desktop window: components/desktop/toastPlace.ts picks a free place as a toast arrives and sets
+ * `data-na-toast` with the `--na-toast-*` box: the sidebar's empty lower part above its foot (as a
+ * card, one at a time), else the top trailing corner under the toolbar and under the header of the
+ * pane there, else (a dialog in the middle) above, below or beside the dialog. Never on a control.
  * Phone shell: under the navigation bar's inline height, never on the bar's buttons.
  * Elsewhere (web remote sign-in, admin): the library's top centre.
  * The one-time usage notice (lib/usageNotice.ts) must never cover a control; on the desktop it
@@ -19,6 +20,30 @@
     inset-inline-end: 16px;
     translate: none;
   }
+
+  :root[data-na-toast='trail']:not([data-na-notice]) .fg-toaster.fg-toaster--top {
+    top: var(--na-toast-top);
+  }
+
+  :root[data-na-toast='beside']:not([data-na-notice]) .fg-toaster.fg-toaster--top {
+    top: var(--na-toast-top);
+    width: var(--na-toast-width);
+  }
+
+  :root:is([data-na-toast='above'], [data-na-toast='below']):not([data-na-notice]) .fg-toaster.fg-toaster--top {
+    top: var(--na-toast-top);
+    left: 50%;
+    inset-inline-end: auto;
+    translate: -50% 0;
+  }
+
+  :root[data-na-toast='sidebar']:not([data-na-notice]) .fg-toaster.fg-toaster--top {
+    top: auto;
+    bottom: var(--na-toast-bottom);
+    left: var(--na-toast-left);
+    inset-inline-end: auto;
+    width: var(--na-toast-width);
+  }
 }
 
 :root:has([data-mode="phone"]) .fg-toaster.fg-toaster--top {
@@ -34,16 +59,22 @@
   translate: none;
 }
 /* In the narrow sidebar a one-line toast becomes a small card: the words, then the button. */
-:root[data-na-notice] .fg-toaster.fg-toaster--top .fg-toast--compact {
+:root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast--compact {
   width: 100%;
   border-radius: var(--fg-radius-lg);
 }
-:root[data-na-notice] .fg-toaster.fg-toaster--top .fg-toast--compact .fg-toast__content {
+:root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast--compact .fg-toast__content {
   width: 100%;
   max-width: none;
   flex-wrap: wrap;
   padding: var(--fg-space-3) var(--fg-space-3) var(--fg-space-3) var(--fg-space-4);
 }
-:root[data-na-notice] .fg-toaster.fg-toaster--top .fg-toast__text {
+:root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast__text {
   flex-basis: 100%;
+}
+/* One card at a time in the sidebar: the ones behind it (the library's peeking stack) wait out of
+   sight and fan out above it while the pointer is on the stack. */
+:root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top:not(.is-expanded) .fg-toast.is-behind {
+  opacity: 0;
+  pointer-events: none;
 }
