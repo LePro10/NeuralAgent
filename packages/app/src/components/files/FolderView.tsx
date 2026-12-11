@@ -11,11 +11,14 @@ import {
   CheckmarkIcon,
   CloudArrowUpIcon,
   EllipsisCircleIcon,
+  EllipsisIcon,
   EmptyState,
   EyeIcon,
   EyeSlashIcon,
   FileList,
   FileListItem,
+  GlassGroup,
+  GlassGroupButton,
   LinkIcon,
   LockFillIcon,
   Menu,
@@ -147,11 +150,18 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
         wrapperClassName="na-files__search"
       />
       {uploading && <Spinner size="sm" aria-label="Uploading" />}
-      <Menu
-        aria-label="View options"
-        items={options}
-        trigger={<Button variant={phone ? "glass" : "ghost"} size={phone ? "md" : "sm"} leadingIcon={<EllipsisCircleIcon />} aria-label="View options" title="View options" />}
-      />
+      {phone ? (
+        <Menu
+          aria-label="View options"
+          items={options}
+          trigger={<Button variant="glass" size="md" leadingIcon={<EllipsisCircleIcon />} aria-label="View options" title="View options" />}
+        />
+      ) : (
+        // The pane headers' capsule family: one glass group, the field's height.
+        <GlassGroup size="sm" className="na-files__tool">
+          <Menu aria-label="View options" placement="bottom-end" items={options} trigger={<GlassGroupButton icon={<EllipsisIcon />} aria-label="View options" title="View options" />} />
+        </GlassGroup>
+      )}
       <input ref={upload} type="file" multiple hidden onChange={(e) => void addFiles(e.target.files)} />
     </div>
   );

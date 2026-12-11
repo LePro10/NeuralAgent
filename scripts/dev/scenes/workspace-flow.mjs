@@ -54,10 +54,8 @@ export default async ({ p, shot, sleep, phone, home }) => {
   check("launcher shown", (await launcher.count()) === 1);
   await shot("02-launcher");
 
-  // Start the fake "Gemini" there with a prompt.
-  await launcher.getByRole("radio", { name: "Gemini", exact: true }).click();
-  await launcher.locator("textarea").fill("Say hi");
-  await launcher.locator("textarea").press("Enter");
+  // Start the fake "Gemini" there: a press on an agent starts it at once (no prompt field).
+  await launcher.getByRole("button", { name: "Start Gemini" }).click();
   await sleep(1800);
   check("launcher starts the agent", (await launcher.count()) === 0 && (await count()) === 3, (await titles()).join(" | "));
   await shot("03-started");
@@ -203,7 +201,8 @@ export default async ({ p, shot, sleep, phone, home }) => {
   d.close();
   await sleep(1500);
   const crashed = await byTitle("Migrate the checkout form").locator(".na-pane__ended").textContent().catch(() => "");
-  check("crash says so", /The agent crashed/.test(crashed) && /Restart/.test(crashed), crashed);
+  // The header's "Failed" and the red rim say it; the banner adds only why (or how on) and Restart.
+  check("crash offers restart once", /Restart/.test(crashed) && !/crashed|neuralagentd|\//.test(crashed), crashed);
   await shot("13-crashed");
 
   // The "Add workspace" dialog.
