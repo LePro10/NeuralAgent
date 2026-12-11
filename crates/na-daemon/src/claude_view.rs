@@ -1109,6 +1109,20 @@ pub fn detect_activity(screen: &str) -> Option<String> {
     cv_screen::spinner(screen)
 }
 
+/// What of a spinner line the clients show: the word ("Pondering" of "✻ Pondering… (12s · ↓ 1.2k
+/// tokens)"), like `activityWord` in packages/app/src/components/claude/transcriptData.ts.
+fn activity_key(line: Option<&str>) -> Option<String> {
+    let t = line?.trim_start_matches(|c: char| !c.is_alphanumeric()).trim();
+    if !t.contains('…') && t.contains("esc to interrupt") {
+        return Some(String::new());
+    }
+    let t = match (t.ends_with(')'), t.find(" (").or_else(|| t.find('('))) {
+        (true, Some(i)) => &t[..i],
+        _ => t,
+    };
+    Some(t.trim_end().trim_end_matches(['…', '.']).trim().to_string())
+}
+
 /// The permission mode shown in the CLI's footer ("⏸ plan mode on", "⏵⏵ accept edits on", …).
 pub fn detect_mode(screen: &str) -> Option<&'static str> {
     let tail: Vec<&str> = screen.lines().rev().take(8).collect();
@@ -1410,8 +1424,13 @@ impl Core {
             meta_changed = true;
         }
         if st.meta.activity != activity {
+            // The spinner's glyph, seconds and token counters change on every tick; clients show
+            // only the word (`activityWord` in the app). A new word is news, counters ride along
+            // with the next meta event (R20: one event per tick and chat re-rendered every pane).
+            if activity_key(st.meta.activity.as_deref()) != activity_key(activity.as_deref()) {
+                meta_changed = true;
+            }
             st.meta.activity = activity;
-            meta_changed = true;
         }
         if st.meta.busy != busy {
             st.meta.busy = busy;
@@ -1976,6 +1995,16 @@ fn store_upload(root_dir: &std::path::Path, sid: &str, name: &str, data: &str) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_new_activity_word_is_news() {
+        let k = |s: &str| activity_key(Some(s));
+        assert_eq!(k("✻ Pondering… (12s · ↓ 1.2k tokens · esc to interrupt)"), Some("Pondering".into()));
+        assert_eq!(k("✶ Pondering… (13s · ↓ 1.3k tokens · esc to interrupt)"), k("✻ Pondering… (12s · ↓ 1.2k tokens)"));
+        assert_ne!(k("✻ Pondering… (12s)"), k("✻ Reading files… (12s)"));
+        assert_eq!(k("auto mode on (shift+tab to cycle) · esc to interrupt"), Some(String::new()));
+        assert_eq!(activity_key(None), None);
+    }
 
     fn feed(lines: &[Value]) -> (TailState, Vec<CvEvent>) {
         let mut data = String::new();
