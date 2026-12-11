@@ -192,7 +192,15 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
       </TranscriptNotice>
     ) : null;
   const folder = session.cwd.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
-  const greeting = (
+  // Ended before a word was said: what happened, not a greeting (the CLI failed to start, say).
+  const endedEarly = !session.alive && empty;
+  const greeting = endedEarly ? (
+    <div className="cc-empty">
+      <TranscriptNotice kind={failedOf(session) ? "error" : "info"} detail={endedWhy(session)} action={{ label: "Open the terminal", onClick: openTerminal }}>
+        {failedOf(session) ? "The agent stopped with an error before the conversation began" : "This session ended before the conversation began"}
+      </TranscriptNotice>
+    </div>
+  ) : (
     <div className="cc-empty">
       <ChatGreeting title={greetingWord()} description={[conv.meta.model && modelName(conv.meta.model), folder].filter(Boolean).join(" · ") || undefined} suggestions={[]} />
     </div>
@@ -258,7 +266,7 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
               shell={docked}
               onFollow={follow}
               // On the phone the shell says it (its stopped banner sits in the dock).
-              bottom={!session.alive && !docked ? <p className="cc-ended">This session has ended.</p> : stalled}
+              bottom={!session.alive && !docked ? endedEarly ? null : <p className="cc-ended">This session has ended.</p> : stalled}
             />
 
             {docked ? (
@@ -306,6 +314,14 @@ function useHeld(value: boolean, ms: number): boolean {
     return () => clearTimeout(t);
   }, [value, ms]);
   return value || held;
+}
+
+const failedOf = (s: Session) => s.status === "error" || (s.exit_code !== undefined && s.exit_code !== 0);
+
+/** The agent's last line of output and its exit code, when there are any. */
+function endedWhy(s: Session): string | undefined {
+  const code = s.exit_code !== undefined && s.exit_code !== 0 ? `Exit code ${s.exit_code}` : "";
+  return [s.last_line?.trim(), code].filter(Boolean).join(" · ") || undefined;
 }
 
 function greetingWord(): string {

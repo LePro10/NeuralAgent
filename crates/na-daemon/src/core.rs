@@ -1150,9 +1150,14 @@ impl Core {
                     return; // closed or restarted on purpose
                 };
                 let failed = code.unwrap_or(0) != 0 && !live.stopped;
+                // Its last words (a CLI that fails at once dies before the status tick reads them).
+                let last = live.pty.last_line();
                 self.update_session(sid, |s| {
                     s.alive = false;
                     s.exit_code = code;
+                    if last.is_some() {
+                        s.last_line = last;
+                    }
                     s.status = if failed { AgentStatus::Error } else { AgentStatus::Exited };
                     s.status_since = now_ms();
                 });
