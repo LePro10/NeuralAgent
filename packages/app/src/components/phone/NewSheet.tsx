@@ -42,6 +42,9 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** Up to this many projects the chips wrap onto more lines (none cut at the dialog's edge). */
+const WRAP_PROJECTS = 8;
+
 /** What tells two agents of the same name apart: their command line ("claude --model haiku"). */
 const commandLine = (p: Profile) => [p.command.split("/").pop() ?? p.command, ...p.args].join(" ").trim();
 
@@ -118,7 +121,9 @@ export function NewSheet({ open, onClose, workspaceId }: { open: boolean; onClos
                 Add a project folder
               </Button>
             ) : (
-              <ChipGroup type="single" aria-label="Project" value={project} onValueChange={(v) => v && setProject(v)} options={workspaces.map((w) => ({ value: w.id, label: w.name }))} />
+              // All projects in view, on as many lines as they need; a long list stays one row
+              // that scrolls sideways (its edges fade) so the agents stay in reach.
+              <ChipGroup type="single" aria-label="Project" wrap={workspaces.length <= WRAP_PROJECTS} value={project} onValueChange={(v) => v && setProject(v)} options={workspaces.map((w) => ({ value: w.id, label: w.name }))} />
             )}
           </Field>
         )}
