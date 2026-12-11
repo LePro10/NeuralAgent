@@ -111,6 +111,10 @@ node scripts/dev/env.mjs down --home /tmp/na-neural
   for Neural/calls).
 - `wv.mjs '<expr>' [waitMs]`: evaluate JS in the app's WebView over CDP after
   `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
+- `phone-usb.sh start|stop [home]`: the phone UI of a test instance (default the test app,
+  `/tmp/na-testapp`) on a real phone over USB: Vite on :1420 and the daemon port through
+  `adb reverse`, the page opened on the phone with `adb shell am start` (the token is never
+  printed). No relay, no encryption, no push.
 
 ## macOS input helpers (voice / hotkey tests)
 `scripts/dev/macos/build.sh` compiles `hold <s>` (holds ⌥Space), `holdf5`, `sink <out> [s]`
