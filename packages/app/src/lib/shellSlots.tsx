@@ -3,7 +3,7 @@
 //  - toolbar: the desktop window's toolbar row (the workspace puts its tabs and actions there).
 //  - dock: the phone shell's dock under the conversation (the chat puts its composer there, so
 //    the shell can keep the transcript glued to it while the keyboard moves).
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export interface ShellSlots {
@@ -17,7 +17,12 @@ const Ctx = createContext<ShellSlots>(none);
 /** A shell provides the elements it wants filled (state from a ref callback, so a late mount re-renders). */
 export function ShellSlotsProvider({ toolbar = null, dock = null, children }: Partial<ShellSlots> & { children: ReactNode }) {
   const outer = useContext(Ctx);
-  return <Ctx.Provider value={{ toolbar: toolbar ?? outer.toolbar, dock: dock ?? outer.dock }}>{children}</Ctx.Provider>;
+  const t = toolbar ?? outer.toolbar;
+  const d = dock ?? outer.dock;
+  // One value per pair of elements: a new object on every render of the shell re-rendered every
+  // chat and composer under it on each daemon event (16 working panes: most of the main thread).
+  const value = useMemo(() => ({ toolbar: t, dock: d }), [t, d]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export const useShellSlots = () => useContext(Ctx);
