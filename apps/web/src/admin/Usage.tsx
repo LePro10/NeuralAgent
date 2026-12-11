@@ -1,8 +1,10 @@
-import { Callout, Stat } from "@neuralagent/ui";
+import { Banner, SettingRow, SettingsGroup, Stat } from "fluid-goo";
 import type { Stats } from "./api";
-import { BarList, Bars, Section, prefixed } from "./charts";
+import { CountList, DayChart } from "./charts";
 import { countryLabel } from "./countries";
 import type { Period } from "./Dashboard";
+import type { Polled } from "./hooks";
+import { ErrorBanner, StatSkeletons, prefixed } from "./ui";
 
 const LABELS: Record<string, string> = {
   agents_started: "Agents started",
@@ -13,61 +15,53 @@ const LABELS: Record<string, string> = {
   remote_sessions: "Remote sessions",
 };
 
-export function Usage({ stats, days }: { stats: Stats; days: Period }) {
-  const i = stats.installs;
-  const t = stats.totals ?? {};
-  if (!i) return <Callout tone="warning" title="No install data">The relay did not return install statistics.</Callout>;
+export function Usage({ stats, days }: { stats: Polled<Stats>; days: Period }) {
+  const s = stats.data;
+  if (!s) {
+    if (stats.error) return <ErrorBanner title="Could not load stats" message={stats.error} onRetry={() => void stats.reload()} />;
+    return <StatSkeletons n={5} />;
+  }
+  const i = s.installs;
+  const t = s.totals ?? {};
+  if (!i) return <Banner tone="warning" title="No install data">The relay did not return install statistics.</Banner>;
   const features = prefixed(t, "use:").filter((r) => !r.key.startsWith("agent."));
   const clis = prefixed(t, "use:agent.");
   const versions = prefixed(t, "update_from:");
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <Stat value={i.total} label="Known installs" />
-        <Stat value={i.active.d1} label="Active (1 d)" />
-        <Stat value={i.active.d7} label="Active (7 d)" />
-        <Stat value={i.active.d30} label="Active (30 d)" />
-        <Stat value={i.new} label={`New (${days} d)`} />
+    <div className="na-admin__stack">
+      <div className="na-admin__stats">
+        <Stat compact value={i.total} label="Known installs" />
+        <Stat compact value={i.active.d1} label="Active (1 d)" />
+        <Stat compact value={i.active.d7} label="Active (7 d)" />
+        <Stat compact value={i.active.d30} label="Active (30 d)" />
+        <Stat compact value={i.new} label={`New (${days} d)`} />
       </div>
-      <Bars label="Daily active installs" values={i.daily.map((d) => d.n)} days={i.daily.map((d) => d.day)} />
+      <DayChart title="Daily active installs" days={i.daily.map((d) => d.day)} values={i.daily.map((d) => d.n)} line level />
 
-      <Section title="Active installs, last 30 days">
-        <div className="grid items-start gap-2 md:grid-cols-2 lg:grid-cols-3">
-          <BarList title="App" rows={i.by_app} />
-          <BarList title="Operating system" rows={i.by_os} />
-          <BarList title="OS version" rows={i.by_os_version} />
-          <BarList title="App version" rows={i.by_version} />
-          <BarList title="Country" rows={i.by_country} format={countryLabel} />
-          <BarList title="Architecture" rows={i.by_arch} />
-          <BarList title="Language" rows={i.by_language} />
-        </div>
-        {!stats.geoip && <p className="px-1 text-detail text-faint">Countries need the GeoIP table, see ADMIN-HANDBUCH.</p>}
-      </Section>
+      <h2 className="na-admin__h2">Active installs, last 30 days</h2>
+      <div className="na-admin__grid">
+        <CountList title="App" rows={i.by_app} />
+        <CountList title="Operating system" rows={i.by_os} />
+        <CountList title="OS version" rows={i.by_os_version} />
+        <CountList title="App version" rows={i.by_version} />
+        <CountList title="Country" rows={i.by_country} format={countryLabel} />
+        <CountList title="Architecture" rows={i.by_arch} />
+        <CountList title="Language" rows={i.by_language} />
+      </div>
+      {!s.geoip && <p className="na-admin__note">Countries need the GeoIP table, see ADMIN-HANDBUCH.</p>}
 
-      <Section title={`Feature use, last ${days} days`}>
-        <div className="grid items-start gap-2 md:grid-cols-2">
-          <div className="card !rounded-list p-4">
-            <h3 className="text-body text-bright">Features</h3>
-            {features.length === 0 ? (
-              <p className="mt-2 text-detail text-dim">No data yet.</p>
-            ) : (
-              <table className="mt-2 w-full text-detail">
-                <tbody>
-                  {features.map((r) => (
-                    <tr key={r.key} className="border-t border-line first:border-0">
-                      <td className="py-1.5 text-ink">{LABELS[r.key] ?? r.key}</td>
-                      <td className="tabular py-1.5 text-right text-bright">{r.n}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-          <BarList title="Agent starts per CLI" rows={clis} />
-          <BarList title="Installed versions (from update checks)" rows={versions} />
-        </div>
-      </Section>
-      <p className="px-1 text-detail text-faint">Anonymous: installs are a random id, no IP, no account. Users can turn this off in Settings → Privacy.</p>
+      <h2 className="na-admin__h2">Feature use, last {days} days</h2>
+      <div className="na-admin__grid">
+        <SettingsGroup title="Features">
+          {features.length === 0 && <SettingRow label={<span className="na-admin__dim">No data yet</span>} />}
+          {features.map((r) => (
+            <SettingRow key={r.key} label={LABELS[r.key] ?? r.key} control={<span className="na-admin__num">{r.n}</span>} />
+          ))}
+        </SettingsGroup>
+        <CountList title="Agent starts per CLI" rows={clis} />
+        <CountList title="Installed versions (from update checks)" rows={versions} />
+      </div>
+      <p className="na-admin__note">Anonymous: installs are a random id, no IP, no account. Users can turn this off in Settings → Privacy.</p>
     </div>
   );
 }

@@ -1,24 +1,43 @@
-import { Avatar, Button, Callout, Check, ConfirmButton, Empty, Field, List, Pill, Row, SearchField, Segmented, Spinner, TextArea, toast } from "@neuralagent/ui";
-import { ArrowLeft, LifeBuoy, Mail } from "lucide-react";
+import {
+  Avatar,
+  Button,
+  ButtonLink,
+  Checkbox,
+  ChevronLeftIcon,
+  EmptyState,
+  ExclamationmarkTriangleFillIcon,
+  SearchField,
+  SegmentedControl,
+  SettingRow,
+  SettingsGroup,
+  Table,
+  Tag,
+  TextArea,
+  TrashIcon,
+  toast,
+  type TableColumn,
+} from "fluid-goo";
 import { useEffect, useRef, useState } from "react";
 import { api, type Report, type ReportDetail, type ReportStatus } from "./api";
 import { countryTag } from "./countries";
-import type { Tab } from "./Dashboard";
+import type { Go } from "./Dashboard";
 import { Diagnostics } from "./Diagnostics";
 import { ago, date } from "./format";
 import type { Polled } from "./hooks";
 import { Devices } from "./Users";
+import { ErrorBanner, ListSkeleton, fail, useConfirm, useNarrow } from "./ui";
 
 const tone = (s: ReportStatus) => (s === "open" ? "danger" : s === "seen" ? "warning" : "success");
 type Filter = "all" | ReportStatus;
 
-function Detail({ id, reload, go }: { id: string; reload: () => Promise<void>; go: (t: Tab, sub?: string) => void }) {
+function Detail({ id, reload, go }: { id: string; reload: () => Promise<void>; go: Go }) {
   const [d, setD] = useState<ReportDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState("");
   const [solve, setSolve] = useState(true);
+  const [ask, confirm] = useConfirm();
   const marked = useRef<string | null>(null);
 
   useEffect(() => {
@@ -60,7 +79,7 @@ function Detail({ id, reload, go }: { id: string; reload: () => Promise<void>; g
       toast(done);
       await reload();
     } catch (e) {
-      toast((e as Error).message, { tone: "danger" });
+      fail(e);
     } finally {
       setBusy(false);
     }
@@ -76,142 +95,178 @@ function Detail({ id, reload, go }: { id: string; reload: () => Promise<void>; g
       toast("Answer sent to the reporter");
       await reload();
     } catch (e) {
-      toast((e as Error).message, { tone: "danger" });
+      fail(e);
     } finally {
       setBusy(false);
     }
   };
 
-  const back = <Button size="sm" variant="glass" Icon={ArrowLeft} onClick={() => go("reports")}>All reports</Button>;
-  if (error) return <div className="flex flex-col gap-3">{back}<Callout tone="danger" title="Could not load the report">{error}</Callout></div>;
-  if (!d) return <div className="flex flex-col gap-3">{back}<div className="flex justify-center py-10"><Spinner label="Loading report" /></div></div>;
+  const back = <div><Button size="sm" variant="glass" leadingIcon={<ChevronLeftIcon />} onClick={() => go("reports")}>All reports</Button></div>;
+  if (error) return <div className="na-admin__stack">{back}<ErrorBanner title="Could not load the report" message={error} /></div>;
+  if (!d) return <div className="na-admin__stack">{back}<ListSkeleton rows={3} label="Loading report" /></div>;
   const r = d.report;
   const subject = encodeURIComponent(`Re: ${r.id}`);
-  const meta: [string, string][] = [
-    ["App", r.app || "—"],
-    ["Version", r.version || "—"],
-    ["OS", r.os || "—"],
-    ["Country", countryTag(r.country)],
-    ["Sent", date(r.created_at)],
-    ["Updated", ago(r.updated_at)],
-  ];
   return (
-    <div className="flex flex-col gap-4">
-      <div>{back}</div>
-      <div className="card !rounded-list p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-detail text-dim">{r.id}</span>
-          <Pill size="sm" tone={tone(r.status)}>{r.status}</Pill>
-        </div>
-        <h2 className="mt-2 break-words text-headline text-bright">{r.summary || "(no summary)"}</h2>
-        {r.details && <p className="mt-2 whitespace-pre-wrap break-words text-body text-ink">{r.details}</p>}
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-detail sm:grid-cols-3">
-          {meta.map(([k, v]) => (
-            <div key={k}><dt className="text-dim">{k}</dt><dd className="break-words text-ink">{v}</dd></div>
-          ))}
-        </dl>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {r.email ? <Button size="sm" Icon={Mail} href={`mailto:${r.email}?subject=${subject}`}>Reply to {r.email}</Button> : <span className="text-detail text-dim">Anonymous, no contact address.</span>}
-        </div>
+    <div className="na-admin__stack">
+      {back}
+      <div>
+        <p className="na-admin__tags"><code>{r.id}</code><Tag size="sm" tone={tone(r.status)}>{r.status}</Tag></p>
+        <h2 className="na-admin__title">{r.summary || "(no summary)"}</h2>
+        {r.details && <p className="na-admin__details">{r.details}</p>}
       </div>
 
-      <div className="card !rounded-list flex flex-col gap-3 p-4">
-        <h3 className="text-footnote uppercase tracking-wide text-dim">Answers</h3>
+      <SettingsGroup title="Report">
+        <SettingRow label="App" control={r.app || "—"} />
+        <SettingRow label="Version" control={r.version || "—"} />
+        <SettingRow label="OS" control={r.os || "—"} />
+        <SettingRow label="Country" control={countryTag(r.country)} />
+        <SettingRow label="Sent" control={date(r.created_at)} />
+        <SettingRow label="Updated" control={ago(r.updated_at)} />
+        <SettingRow
+          label="Reporter"
+          description={r.email ? undefined : "Anonymous, no contact address."}
+          control={r.email ? <ButtonLink size="sm" href={`mailto:${r.email}?subject=${subject}`}>Reply to {r.email}</ButtonLink> : undefined}
+        />
+      </SettingsGroup>
+
+      <SettingsGroup title="Answers">
         {d.answers.map((a) => (
-          <div key={`${a.at}-${a.text.slice(0, 12)}`} className="well rounded-field px-3 py-2">
-            <p className="whitespace-pre-wrap break-words text-body text-ink">{a.text}</p>
-            <p className="mt-1 text-footnote text-dim">{a.author ?? "admin"} · {ago(a.at)}</p>
-          </div>
+          <SettingRow key={`${a.at}-${a.text.slice(0, 12)}`} label={<span className="na-admin__details">{a.text}</span>} description={`${a.author ?? "admin"} · ${ago(a.at)}`} />
         ))}
         {r.user_id ? (
-          <>
-            <Field label="Answer to the reporter (shown in their app, with a push)">
-              <TextArea value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="What should they know?" />
-            </Field>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button size="sm" busy={busy} disabled={!answer.trim()} onClick={() => void sendAnswer()}>Send answer</Button>
-              <Check checked={solve} onChange={setSolve} label="Mark as solved" />
-              <span className="text-detail text-dim">Mark as solved</span>
-            </div>
-          </>
+          <div className="na-admin__block na-admin__form">
+            <TextArea
+              label="Answer to the reporter"
+              description="Shown in their app, with a push."
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              placeholder="What should they know?"
+            />
+            <Checkbox checked={solve} onCheckedChange={setSolve} label="Mark as solved" />
+            <div><Button loading={busy} disabled={!answer.trim()} onClick={() => void sendAnswer()}>Send answer</Button></div>
+          </div>
         ) : (
-          <p className="text-detail text-dim">Sent without signing in: it cannot be answered in the app.</p>
+          <SettingRow label={<span className="na-admin__dim">Sent without signing in: it cannot be answered in the app.</span>} />
         )}
-      </div>
+      </SettingsGroup>
 
-      <div className="card !rounded-list flex flex-col gap-3 p-4">
-        <Segmented label="Status" value={r.status} onChange={(s) => void update({ status: s }, `Marked ${s}`)} options={[{ value: "open", label: "Open" }, { value: "seen", label: "Seen" }, { value: "solved", label: "Solved" }]} />
-        <Field label="Admin note (private)">
-          <TextArea value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did you find, what did you answer?" />
-        </Field>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" busy={busy} disabled={note === (r.note ?? "")} onClick={() => void update({ note }, "Note saved")}>Save note</Button>
-          <ConfirmButton
-            size="sm"
-            label="Delete report"
-            doneLabel="Deleted"
-            onConfirm={async () => {
-              try {
-                await api.deleteReport(r.id);
-                await reload();
-                go("reports");
-              } catch (e) {
-                toast((e as Error).message, { tone: "danger" });
-              }
-            }}
+      <SettingsGroup title="Status and note">
+        <div className="na-admin__block na-admin__form">
+          <SegmentedControl
+            aria-label="Status"
+            fullWidth
+            value={r.status}
+            onValueChange={(s) => void update({ status: s }, `Marked ${s}`)}
+            options={[{ value: "open", label: "Open" }, { value: "seen", label: "Seen" }, { value: "solved", label: "Solved" }]}
           />
+          <TextArea label="Admin note (private)" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did you find, what did you answer?" />
+          <div className="na-admin__actions">
+            <Button loading={busy} disabled={note === (r.note ?? "")} onClick={() => void update({ note }, "Note saved")}>Save note</Button>
+            <Button
+              variant="danger"
+              leadingIcon={<TrashIcon />}
+              onClick={() =>
+                ask({
+                  title: `Delete ${r.id}?`,
+                  message: "The report, its answers and diagnostics are removed. This cannot be undone.",
+                  label: "Delete",
+                  run: async () => {
+                    await api.deleteReport(r.id);
+                    toast("Deleted");
+                    await reload();
+                    go("reports");
+                  },
+                })
+              }
+            >
+              Delete report
+            </Button>
+          </div>
         </div>
-      </div>
+      </SettingsGroup>
 
       {d.account && (
-        <div className="card !rounded-list overflow-hidden">
-          <Row wrap leading={<Avatar name={d.account.user.name || d.account.user.email} src={d.account.user.avatar ?? undefined} size={32} />} title={d.account.user.name || d.account.user.email} detail={`${d.account.user.email} · ${d.account.user.status} · ${d.account.devices.length} devices`} />
+        <>
+          <SettingsGroup title="Account">
+            <SettingRow
+              label={<span className="na-admin__who"><Avatar name={d.account.user.name || d.account.user.email} src={d.account.user.avatar ?? undefined} size="sm" />{d.account.user.name || d.account.user.email}</span>}
+              description={`${d.account.user.email} · ${d.account.user.status} · ${d.account.devices.length} devices`}
+              onClick={() => go("users", d.account!.user.id)}
+            />
+          </SettingsGroup>
           <Devices userId={d.account.user.id} />
-        </div>
+        </>
       )}
 
-      <div>
-        <h3 className="mb-2 px-1 text-footnote uppercase tracking-wide text-dim">Diagnostics</h3>
-        <Diagnostics data={r.diagnostics} name={r.id} />
-      </div>
+      <Diagnostics data={r.diagnostics} name={r.id} />
+      {confirm}
     </div>
   );
 }
 
-export function Reports({ list, sub, go }: { list: Polled<Report[]>; sub: string; go: (t: Tab, sub?: string) => void }) {
+export function Reports({ list, sub, go }: { list: Polled<Report[]>; sub: string; go: Go }) {
   const [filter, setFilter] = useState<Filter>("open");
   const [q, setQ] = useState("");
+  const narrow = useNarrow();
   if (sub) return <Detail id={sub} reload={list.reload} go={go} />;
-  if (list.error && !list.data) return <Callout tone="danger" title="Could not load reports">{list.error}</Callout>;
-  if (!list.data) return <div className="flex justify-center py-10"><Spinner label="Loading reports" /></div>;
+  if (list.error && !list.data) return <ErrorBanner title="Could not load reports" message={list.error} onRetry={() => void list.reload()} />;
+  if (!list.data) return <ListSkeleton label="Loading reports" />;
   const needle = q.trim().toLowerCase();
   const rows = list.data.filter(
     (r) => (filter === "all" || r.status === filter) && (!needle || [r.id, r.summary, r.details, r.email, r.app, r.version, r.os].some((s) => s?.toLowerCase().includes(needle))),
   );
+  const meta = (r: Report) => `${r.id} · ${r.email || "anonymous"} · ${r.app ?? "app"} ${r.version ?? ""} · ${r.os ?? ""} · ${countryTag(r.country)} · ${ago(r.created_at)}`;
+  const columns: TableColumn<Report>[] = narrow
+    ? [
+        {
+          key: "report",
+          header: "Report",
+          sortValue: (r) => r.created_at,
+          render: (r) => (
+            <span className="na-admin__cell">
+              <span className="na-admin__cell-title">{r.summary || "(no summary)"} <Tag size="sm" tone={tone(r.status)}>{r.status}</Tag></span>
+              <span className="na-admin__cell-sub">{meta(r)}</span>
+            </span>
+          ),
+        },
+      ]
+    : [
+        { key: "summary", header: "Summary", render: (r) => <span className="na-admin__cell-title">{r.summary || "(no summary)"}</span>, sortValue: (r) => r.summary },
+        { key: "status", header: "Status", render: (r) => <Tag size="sm" tone={tone(r.status)}>{r.status}</Tag>, sortValue: (r) => r.status },
+        { key: "from", header: "From", muted: true, render: (r) => r.email || "anonymous" },
+        { key: "app", header: "App", muted: true, render: (r) => `${r.app ?? "app"} ${r.version ?? ""}`.trim(), sortValue: (r) => r.version ?? "" },
+        { key: "os", header: "OS", muted: true, render: (r) => r.os ?? "—" },
+        { key: "country", header: "Country", muted: true, render: (r) => countryTag(r.country) },
+        { key: "at", header: "Sent", align: "end", muted: true, sortValue: (r) => r.created_at, render: (r) => ago(r.created_at) },
+      ];
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <SearchField className="flex-1" value={q} onChange={setQ} placeholder="Search reports" />
-        <div className="min-w-0 overflow-x-auto">
-          <Segmented scroll size="sm" label="Status" value={filter} onChange={setFilter} options={[{ value: "open", label: "Open" }, { value: "seen", label: "Seen" }, { value: "solved", label: "Solved" }, { value: "all", label: "All" }]} />
-        </div>
+    <div className="na-admin__stack">
+      <div className="na-admin__toolbar">
+        <SearchField value={q} onChange={(e) => setQ(e.target.value)} onClear={() => setQ("")} placeholder="Search reports" aria-label="Search reports" wrapperClassName="na-admin__grow" />
+        <SegmentedControl
+          size="sm"
+          aria-label="Status"
+          value={filter}
+          onValueChange={setFilter}
+          options={[{ value: "open", label: "Open" }, { value: "seen", label: "Seen" }, { value: "solved", label: "Solved" }, { value: "all", label: "All" }]}
+        />
       </div>
-      {rows.length === 0 ? (
-        <Empty Icon={LifeBuoy} title="No reports" detail={filter === "open" ? "Nothing open. Reports sent from the app show up here." : "No reports match."} />
-      ) : (
-        <List label={`${rows.length} reports`}>
-          {rows.map((r) => (
-            <Row
-              key={r.id}
-              wrap
-              chevron
-              onClick={() => go("reports", r.id)}
-              title={<span className="flex flex-wrap items-center gap-1.5"><span className="truncate">{r.summary || "(no summary)"}</span><Pill size="sm" tone={tone(r.status)}>{r.status}</Pill></span>}
-              detail={`${r.id} · ${r.email || "anonymous"} · ${r.app ?? "app"} ${r.version ?? ""} · ${r.os ?? ""} · ${countryTag(r.country)} · ${ago(r.created_at)}`}
-            />
-          ))}
-        </List>
-      )}
+      <Table
+        aria-label="Reports"
+        columns={columns}
+        data={rows}
+        rowKey={(r) => r.id}
+        defaultSort={{ key: narrow ? "report" : "at", direction: "desc" }}
+        onRowClick={(r) => go("reports", r.id)}
+        empty={
+          <EmptyState
+            size="sm"
+            icon={<ExclamationmarkTriangleFillIcon />}
+            title="No reports"
+            description={filter === "open" ? "Nothing open. Reports sent from the app show up here." : "No reports match."}
+          />
+        }
+      />
     </div>
   );
 }

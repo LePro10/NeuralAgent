@@ -1,7 +1,6 @@
-import { Button, Callout, Spinner } from "@neuralagent/ui";
-import { LogOut } from "lucide-react";
+import { Button, EmptyState, Skeleton, SignOutIcon, NosignIcon, ExclamationmarkTriangleFillIcon } from "fluid-goo";
 import { useCallback, useEffect, useState } from "react";
-import { Brand } from "../brand";
+import { BrandMark } from "../brand";
 import { ApiError, api, finishSignIn, hasStoredSession, onSignedOut, restore, signOut, type Session } from "./api";
 import { Dashboard } from "./Dashboard";
 import { SignIn } from "./SignIn";
@@ -13,12 +12,17 @@ type State =
   | { at: "ready"; session: Session }
   | { at: "failed"; message: string };
 
-/** Centered card used by every pre-dashboard screen. */
+/** Centered column used by every pre-dashboard screen. */
 export function Screen({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-6 px-4 py-10">
-      <Brand />
-      {children}
+    <main className="na-admin-gate">
+      <div className="na-admin-gate__column">
+        <a href="/" className="na-admin-gate__brand" aria-label="NeuralAgent">
+          <BrandMark size={28} />
+          <span>NeuralAgent</span>
+        </a>
+        {children}
+      </div>
     </main>
   );
 }
@@ -59,8 +63,10 @@ export function App() {
     case "loading":
       return (
         <Screen>
-          <div className="flex items-center gap-3 text-meta text-dim">
-            <Spinner /> Loading…
+          <div className="na-admin__skeleton" role="status" aria-label="Loading">
+            <Skeleton height={34} width="60%" shape="block" />
+            <Skeleton height={20} shape="block" />
+            <Skeleton height={48} shape="block" />
           </div>
         </Screen>
       );
@@ -73,20 +79,30 @@ export function App() {
     case "denied":
       return (
         <Screen>
-          <Callout tone="danger" title="This account is not an admin">
-            You are signed in, but this account has no access to the admin area.
-          </Callout>
-          <Button variant="glass" Icon={LogOut} onClick={out}>Sign out</Button>
+          <EmptyState
+            tone="error"
+            icon={<NosignIcon />}
+            title="This account is not an admin"
+            description="You are signed in, but this account has no access to the admin area."
+            actions={<Button variant="glass" leadingIcon={<SignOutIcon />} onClick={out}>Sign out</Button>}
+          />
         </Screen>
       );
     case "failed":
       return (
         <Screen>
-          <Callout tone="danger" title="Could not load the admin area">{state.message}</Callout>
-          <div className="flex gap-2">
-            <Button onClick={() => void check()}>Retry</Button>
-            <Button variant="glass" onClick={out}>Sign out</Button>
-          </div>
+          <EmptyState
+            tone="error"
+            icon={<ExclamationmarkTriangleFillIcon />}
+            title="Could not load the admin area"
+            description={state.message}
+            actions={
+              <>
+                <Button onClick={() => void check()}>Retry</Button>
+                <Button variant="glass" onClick={out}>Sign out</Button>
+              </>
+            }
+          />
         </Screen>
       );
     case "ready":

@@ -1,3 +1,298 @@
-/* The admin pages render `@neuralagent/ui` components, which are drawn with Fluid Goo (D96).
-   The layer order is declared in ../styles.css. */
-@import "@neuralagent/ui/styles/fluid-goo.css";
+/*
+ * The operator admin (/admin/): Fluid Goo's AppShell, Page, Settings groups, Table, Stat and Charts.
+ * This file only lays them out (the gate, the stacks and grids, a few cell shapes); colours, radii,
+ * type and motion are the library's --fg-* tokens. The stylesheet is imported in main.tsx.
+ */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.na-admin {
+  height: 100dvh;
+}
+
+/* ------------------------------------------------------------------ sidebar */
+.na-admin__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fg-space-2);
+  padding: var(--fg-space-2) var(--fg-space-3);
+  color: var(--fg-label);
+  font: var(--fg-weight-headline, 600) var(--fg-text-headline, 17px) / 1.2 inherit;
+  text-decoration: none;
+}
+.na-admin__account {
+  display: flex;
+  align-items: center;
+  gap: var(--fg-space-2);
+  padding: var(--fg-space-2) var(--fg-space-3);
+  min-width: 0;
+}
+.na-admin__account-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fg-text-subhead);
+}
+
+/* ------------------------------------------------------------------ page */
+.na-admin__page {
+  max-width: 1100px;
+  margin-inline: auto;
+  width: 100%;
+  padding-bottom: calc(var(--fg-space-8, 32px) + env(safe-area-inset-bottom, 0px));
+}
+.na-admin__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-5, 20px);
+  min-width: 0;
+}
+.na-admin__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 124px), 1fr));
+  gap: var(--fg-space-3);
+}
+.na-admin__charts,
+.na-admin__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--fg-space-4, 16px);
+  align-items: start;
+}
+.na-admin__charts > *,
+.na-admin__grid > * {
+  min-width: 0;
+}
+.na-admin__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-3);
+}
+.na-admin__h2 {
+  margin: var(--fg-space-3) 0 calc(var(--fg-space-2) * -1);
+  padding-inline: var(--fg-space-1);
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  font-weight: 600;
+  letter-spacing: var(--fg-tracking-footnote);
+  text-transform: uppercase;
+}
+.na-admin__note,
+.na-admin__dim {
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+}
+.na-admin__note {
+  margin: 0;
+  padding-inline: var(--fg-space-1);
+}
+.na-admin__num {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-label-secondary);
+}
+.na-admin__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fg-space-2);
+}
+.na-admin__grow {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.na-admin__toolbar > [role="radiogroup"] {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.na-admin__actions,
+.na-admin__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fg-space-2);
+  margin: 0;
+}
+
+/* ------------------------------------------------------------------ cells and rows */
+.na-admin__who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fg-space-3);
+  min-width: 0;
+}
+.na-admin__cell {
+  white-space: normal;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.na-admin__cell-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fg-space-2);
+  color: var(--fg-label);
+}
+.na-admin__cell-sub {
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  overflow-wrap: anywhere;
+}
+.na-admin__wrap,
+.na-admin__details {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.na-admin__details {
+  margin: var(--fg-space-2) 0 0;
+}
+.na-admin__quote {
+  display: block;
+  margin-top: var(--fg-space-1);
+  color: var(--fg-label);
+  quotes: "\201C" "\201D";
+}
+.na-admin__title {
+  margin: var(--fg-space-1) 0 0;
+  font-size: var(--fg-text-title-3, 20px);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.na-admin__headline {
+  display: flex;
+  align-items: center;
+  gap: var(--fg-space-3);
+}
+.na-admin__headline .na-admin__title {
+  margin: 0;
+}
+.na-admin__block {
+  padding: var(--fg-space-3) var(--fg-setting-px, 16px);
+}
+.na-admin__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-4, 16px);
+}
+.na-admin__secret,
+.na-admin__pre {
+  display: block;
+  margin-top: var(--fg-space-2);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: var(--fg-text-footnote);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.na-admin__pre {
+  max-height: 18rem;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.na-admin__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fg-text-footnote);
+  overflow-wrap: anywhere;
+}
+.na-admin__kv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-1);
+  margin: 0;
+  font-size: var(--fg-text-footnote);
+}
+.na-admin__kv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--fg-space-3);
+}
+.na-admin__kv dt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-label-secondary);
+}
+.na-admin__kv dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.na-admin__block p {
+  margin: 0;
+}
+
+/* Request rows: the answer buttons go under the text on a phone. */
+@media (max-width: 560px) {
+  .na-admin__request {
+    flex-wrap: wrap;
+  }
+  .na-admin__request .na-admin__actions {
+    justify-content: flex-end;
+  }
+}
+
+/* ------------------------------------------------------------------ sign-in and error screens */
+.na-admin-gate {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100dvh;
+  padding: var(--fg-space-6, 24px) 16px;
+  box-sizing: border-box;
+}
+.na-admin-gate__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-5, 20px);
+  width: min(100%, 26rem);
+}
+.na-admin-gate__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fg-space-2);
+  align-self: flex-start;
+  color: var(--fg-label);
+  font-weight: 600;
+  text-decoration: none;
+}
+.na-admin-gate__head h1 {
+  margin: 0;
+  font-size: var(--fg-text-large-title, 34px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.na-admin-gate__head p {
+  margin: var(--fg-space-2) 0 0;
+  color: var(--fg-label-secondary);
+}
+.na-admin-gate__actions,
+.na-admin-gate__test {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-3);
+}
+
+.na-admin__period {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--fg-space-4, 16px);
+}
+
+@media (min-width: 700px) {
+  .na-admin__stats {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  }
+}

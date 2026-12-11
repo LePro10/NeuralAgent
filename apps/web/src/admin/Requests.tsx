@@ -1,63 +1,41 @@
-import { Avatar, Button, Callout, Empty, List, Pill, Row, Spinner, toast } from "@neuralagent/ui";
-import { Check, Inbox, X } from "lucide-react";
-import { useState } from "react";
+import { Avatar, Button, CheckmarkIcon, EmptyState, SettingRow, SettingsGroup, Tag, TrayIcon, XmarkIcon } from "fluid-goo";
 import { api, type User } from "./api";
 import { ago } from "./format";
 import type { Polled } from "./hooks";
-
-/** Runs a user action, reloads the list and reports errors as a toast. */
-export function useAction(reload: () => Promise<void>) {
-  const [busy, setBusy] = useState<string | null>(null);
-  return {
-    busy,
-    run: async (key: string, fn: () => Promise<unknown>, done?: string) => {
-      setBusy(key);
-      try {
-        await fn();
-        if (done) toast(done);
-        await reload();
-      } catch (e) {
-        toast((e as Error).message, { tone: "danger" });
-      } finally {
-        setBusy(null);
-      }
-    },
-  };
-}
+import { ErrorBanner, ListSkeleton, useAction } from "./ui";
 
 export function Requests({ users }: { users: Polled<User[]> }) {
   const { busy, run } = useAction(users.reload);
-  if (users.error && !users.data) return <Callout tone="danger" title="Could not load requests">{users.error}</Callout>;
-  if (!users.data) return <div className="flex justify-center py-10"><Spinner label="Loading requests" /></div>;
+  if (users.error && !users.data) return <ErrorBanner title="Could not load requests" message={users.error} onRetry={() => void users.reload()} />;
+  if (!users.data) return <ListSkeleton label="Loading requests" />;
   const pending = users.data.filter((u) => u.status === "pending").sort((a, b) => a.created_at - b.created_at);
-  if (pending.length === 0) return <Empty Icon={Inbox} title="No open requests" detail="New access requests show up here." />;
+  if (pending.length === 0) return <EmptyState icon={<TrayIcon />} title="No open requests" description="New access requests show up here." />;
 
   return (
-    <List label={`Access requests · ${pending.length}`}>
+    <SettingsGroup title={`Access requests · ${pending.length}`}>
       {pending.map((u) => (
-        <Row
+        <SettingRow
           key={u.id}
-          wrap
-          leading={<Avatar name={u.name || u.email} src={u.avatar ?? undefined} size={32} />}
-          title={u.name || u.email}
-          detail={
-            <span className="flex flex-col gap-1">
-              <span>{u.email} · {u.provider} · requested {ago(u.created_at)}</span>
-              {u.message && <span className="text-ink">&ldquo;{u.message}&rdquo;</span>}
-            </span>
+          className="na-admin__request"
+          label={<span className="na-admin__who"><Avatar name={u.name || u.email} src={u.avatar ?? undefined} size="sm" />{u.name || u.email}</span>}
+          description={
+            <>
+              {u.email} · {u.provider} · requested {ago(u.created_at)}
+              {u.message && <q className="na-admin__quote">{u.message}</q>}
+            </>
           }
-          trailing={
-            <span className="flex gap-1.5">
-              <Button size="sm" variant="danger" Icon={X} busy={busy === `deny${u.id}`} onClick={() => void run(`deny${u.id}`, () => api.userAction(u.id, "deny"), "Denied")}>Deny</Button>
-              <Button size="sm" Icon={Check} busy={busy === `approve${u.id}`} onClick={() => void run(`approve${u.id}`, () => api.userAction(u.id, "approve"), "Approved")}>Approve</Button>
+          control={
+            <span className="na-admin__actions">
+              <Button size="sm" variant="danger" leadingIcon={<XmarkIcon />} loading={busy === `deny${u.id}`} onClick={() => void run(`deny${u.id}`, () => api.userAction(u.id, "deny"), "Denied")}>Deny</Button>
+              <Button size="sm" leadingIcon={<CheckmarkIcon />} loading={busy === `approve${u.id}`} onClick={() => void run(`approve${u.id}`, () => api.userAction(u.id, "approve"), "Approved")}>Approve</Button>
             </span>
           }
         />
       ))}
-    </List>
+    </SettingsGroup>
   );
 }
 
-export const statusPill = (s: User["status"]) => (
-  <Pill size="sm" tone={s === "approved" ? "success" : s === "pending" ? "warning" : "danger"}>{s}</Pill>
+export const statusTag = (s: User["status"]) => (
+  <Tag size="sm" tone={s === "approved" ? "success" : s === "pending" ? "warning" : "danger"}>{s}</Tag>
 );

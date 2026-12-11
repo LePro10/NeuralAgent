@@ -1,5 +1,4 @@
-import { Button, toast } from "@neuralagent/ui";
-import { Copy, Download } from "lucide-react";
+import { Button, CopyIcon, DownloadIcon, SettingRow, SettingsGroup, toast } from "fluid-goo";
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -17,11 +16,11 @@ function scalar(v: unknown): string {
 
 function Rows({ obj }: { obj: Record<string, unknown> }) {
   return (
-    <dl className="grid grid-cols-3 gap-x-3 gap-y-1 text-detail">
+    <dl className="na-admin__kv">
       {Object.entries(obj).map(([k, v]) => (
-        <div key={k} className="contents">
-          <dt className="col-span-1 truncate text-dim" title={k}>{k}</dt>
-          <dd className="col-span-2 min-w-0 break-words text-ink">{isObj(v) ? <Rows obj={v} /> : scalar(v)}</dd>
+        <div key={k} className="na-admin__kv-row">
+          <dt title={k}>{k}</dt>
+          <dd>{isObj(v) ? <Rows obj={v} /> : scalar(v)}</dd>
         </div>
       ))}
     </dl>
@@ -30,29 +29,21 @@ function Rows({ obj }: { obj: Record<string, unknown> }) {
 
 function Value({ v }: { v: unknown }) {
   if (Array.isArray(v)) {
-    if (v.length === 0) return <p className="text-detail text-faint">Empty.</p>;
-    if (v.every((x) => typeof x === "string")) {
-      return <pre className="max-h-72 overflow-auto rounded-field bg-fill-2 p-3 font-mono text-tiny text-ink">{(v as string[]).join("\n")}</pre>;
-    }
+    if (v.length === 0) return <p className="na-admin__dim">Empty.</p>;
+    if (v.every((x) => typeof x === "string")) return <pre className="na-admin__pre">{(v as string[]).join("\n")}</pre>;
     return (
-      <ul className="flex flex-col gap-1">
+      <ul className="na-admin__items">
         {v.map((x, i) => (
-          <li key={i} className="rounded-field bg-fill-2 px-2.5 py-1.5 text-detail text-ink">
-            {isObj(x) ? (
-              <span className="break-words">{Object.entries(x).map(([k, val]) => `${k}: ${scalar(val)}`).join(" · ")}</span>
-            ) : (
-              scalar(x)
-            )}
-          </li>
+          <li key={i}>{isObj(x) ? Object.entries(x).map(([k, val]) => `${k}: ${scalar(val)}`).join(" · ") : scalar(x)}</li>
         ))}
       </ul>
     );
   }
-  if (isObj(v)) return Object.keys(v).length ? <Rows obj={v} /> : <p className="text-detail text-faint">Empty.</p>;
-  return <p className="text-detail text-ink">{scalar(v)}</p>;
+  if (isObj(v)) return Object.keys(v).length ? <Rows obj={v} /> : <p className="na-admin__dim">Empty.</p>;
+  return <p>{scalar(v)}</p>;
 }
 
-/** Generic viewer: one section per top-level key, plus copy and download. */
+/** Generic viewer: one group per top-level key, plus copy and download. */
 export function Diagnostics({ data, name }: { data: unknown; name: string }) {
   const json = (() => {
     try {
@@ -66,7 +57,7 @@ export function Diagnostics({ data, name }: { data: unknown; name: string }) {
       await navigator.clipboard.writeText(json);
       toast("Copied");
     } catch {
-      toast("Copy failed", { tone: "danger" });
+      toast.danger("Copy failed");
     }
   };
   const download = () => {
@@ -77,19 +68,24 @@ export function Diagnostics({ data, name }: { data: unknown; name: string }) {
     a.click();
     URL.revokeObjectURL(url);
   };
-  if (data === null || data === undefined) return <p className="text-detail text-dim">No diagnostics attached.</p>;
+  if (data === null || data === undefined) {
+    return (
+      <SettingsGroup title="Diagnostics">
+        <SettingRow label={<span className="na-admin__dim">No diagnostics attached.</span>} />
+      </SettingsGroup>
+    );
+  }
   const sections = isObj(data) ? Object.entries(data) : [["data", data] as [string, unknown]];
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex gap-2">
-        <Button size="sm" variant="glass" Icon={Copy} onClick={() => void copy()}>Copy JSON</Button>
-        <Button size="sm" variant="glass" Icon={Download} onClick={download}>Download JSON</Button>
+    <div className="na-admin__stack">
+      <div className="na-admin__actions">
+        <Button size="sm" variant="glass" leadingIcon={<CopyIcon />} onClick={() => void copy()}>Copy JSON</Button>
+        <Button size="sm" variant="glass" leadingIcon={<DownloadIcon />} onClick={download}>Download JSON</Button>
       </div>
       {sections.map(([k, v]) => (
-        <section key={k} className="card !rounded-list p-4">
-          <h4 className="mb-2 text-footnote uppercase tracking-wide text-dim">{k}</h4>
-          <Value v={v} />
-        </section>
+        <SettingsGroup key={k} title={k}>
+          <div className="na-admin__block"><Value v={v} /></div>
+        </SettingsGroup>
       ))}
     </div>
   );

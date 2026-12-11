@@ -1,36 +1,52 @@
-import { Callout, Empty, Pill, SearchField, Spinner } from "@neuralagent/ui";
-import { ScrollText } from "lucide-react";
+import { ClockArrowCirclepathIcon, EmptyState, SearchField, Table, Tag, type TableColumn } from "fluid-goo";
 import { useState } from "react";
-import { api } from "./api";
+import { api, type AuditEntry } from "./api";
 import { ago, date } from "./format";
 import { usePolled } from "./hooks";
+import { ErrorBanner, ListSkeleton, useNarrow } from "./ui";
+
+const what = (a: AuditEntry) => [a.target, a.detail].filter(Boolean).join(" · ") || "—";
 
 export function Activity() {
-  const { data, error } = usePolled(() => api.audit(), 30_000);
+  const log = usePolled(() => api.audit(), 30_000);
   const [q, setQ] = useState("");
-  if (error && !data) return <Callout tone="danger" title="Could not load the activity log">{error}</Callout>;
-  if (!data) return <div className="flex justify-center py-10"><Spinner label="Loading activity" /></div>;
+  const narrow = useNarrow();
+  if (log.error && !log.data) return <ErrorBanner title="Could not load the activity log" message={log.error} onRetry={() => void log.reload()} />;
+  if (!log.data) return <ListSkeleton label="Loading activity" />;
   const needle = q.trim().toLowerCase();
-  const rows = needle ? data.filter((a) => [a.actor, a.action, a.target, a.detail].some((s) => s?.toLowerCase().includes(needle))) : data;
+  const rows = needle ? log.data.filter((a) => [a.actor, a.action, a.target, a.detail].some((s) => s?.toLowerCase().includes(needle))) : log.data;
+
+  const columns: TableColumn<AuditEntry>[] = narrow
+    ? [
+        {
+          key: "entry",
+          header: "Entry",
+          render: (a) => (
+            <span className="na-admin__cell">
+              <span className="na-admin__cell-title"><Tag size="sm">{a.action}</Tag> <span className="na-admin__dim">{a.actor}</span></span>
+              <span className="na-admin__cell-sub">{what(a)}</span>
+              <span className="na-admin__cell-sub">{ago(a.at)}</span>
+            </span>
+          ),
+        },
+      ]
+    : [
+        { key: "at", header: "When", muted: true, sortValue: (a) => a.at, render: (a) => <span title={date(a.at)}>{ago(a.at)} · {date(a.at)}</span> },
+        { key: "action", header: "Action", render: (a) => <Tag size="sm">{a.action}</Tag> },
+        { key: "actor", header: "By", muted: true },
+        { key: "what", header: "What", render: (a) => <span className="na-admin__wrap">{what(a)}</span> },
+      ];
+
   return (
-    <div className="flex flex-col gap-3">
-      <SearchField value={q} onChange={setQ} placeholder="Filter activity" />
-      {rows.length === 0 ? (
-        <Empty Icon={ScrollText} title="Nothing here" detail="Admin actions are logged here." />
-      ) : (
-        <div className="surface list-rows overflow-hidden rounded-list">
-          {rows.map((a, i) => (
-            <div key={`${a.at}-${i}`} className="flex flex-col gap-1 px-3.5 py-3 sm:grid sm:grid-cols-4 sm:items-baseline sm:gap-4">
-              <span className="text-detail text-dim" title={date(a.at)}>{ago(a.at)} · {date(a.at)}</span>
-              <span className="flex flex-wrap items-center gap-1.5 text-detail">
-                <Pill size="sm">{a.action}</Pill>
-                <span className="truncate text-dim">{a.actor}</span>
-              </span>
-              <span className="min-w-0 break-words text-detail text-ink sm:col-span-2">{[a.target, a.detail].filter(Boolean).join(" · ") || "—"}</span>
-            </div>
-          ))}
-        </div>
-      )}
+    <div className="na-admin__stack">
+      <SearchField value={q} onChange={(e) => setQ(e.target.value)} onClear={() => setQ("")} placeholder="Filter activity" aria-label="Filter activity" />
+      <Table
+        aria-label="Activity log"
+        columns={columns}
+        data={rows}
+        rowKey={(a) => `${a.at}-${a.actor}-${a.action}-${a.target ?? ""}`}
+        empty={<EmptyState size="sm" icon={<ClockArrowCirclepathIcon />} title="Nothing here" description="Admin actions are logged here." />}
+      />
     </div>
   );
 }
