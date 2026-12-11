@@ -734,3 +734,24 @@
     width: 132px;
   }
 }
+
+/* R10: Settings icons are monochrome, like SF Symbols in System Settings' sidebar and iOS lists:
+   no coloured tiles. The library's tile colour is set inline, hence !important. One glyph style
+   for the section list, the phone's rows and the rows inside a section.
+   The bare symbol in the secondary label colour. (A neutral grey tile was tried too: the symbol
+   gets too small inside it, so the bare glyph won.) */
+:is(.na-settings, .na-set-root, .na-set-page) :is(.na-set-tile, .fg-setting__icon) {
+  background: none !important;
+  box-shadow: none;
+  color: var(--fg-label-secondary);
+  font-size: 18px;
+}
+
+:is(.na-settings, .na-set-root, .na-set-page) .fg-setting.is-disabled .fg-setting__icon {
+  color: var(--fg-disabled-label);
+}
+
+/* The selected section row is accent-filled: its symbol turns white with the text. */
+.na-settings__nav .is-active .na-set-tile {
+  color: var(--fg-on-accent);
+}
