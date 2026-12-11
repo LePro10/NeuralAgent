@@ -12,6 +12,8 @@ interface NeuralAgentPlugin {
   dropToken(): Promise<void>;
   setStatus(o: { computer: string; running: number; working: number; waiting: number }): Promise<void>;
   setNames(o: { json: string }): Promise<void>;
+  /** Home-screen widgets (remote/widgets.ts); APKs before the widget redesign reject. */
+  setSnapshot(o: { json: string }): Promise<void>;
   pinWidget(): Promise<{ ok: boolean }>;
   readClipboardImage(): Promise<{ type?: string; data?: string }>;
   copyText(o: { text: string }): Promise<void>;

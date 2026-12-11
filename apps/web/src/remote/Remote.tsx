@@ -41,6 +41,7 @@ import {
 } from "./push";
 import { account, deviceName, lastHost, link, native, REDIRECT, useLink } from "./session";
 import { webUpdate } from "./webUpdate";
+import { widgetSnapshot, widgetSync } from "./widgets";
 
 startWorker();
 const launch = takeLaunchRequest();
@@ -445,22 +446,19 @@ function Connected({ host, onSwitch }: { host: RelayDevice; onSwitch: () => void
   // Agent names for notification titles, kept on this device only.
   useEffect(() => {
     let last = "";
-    let counts = "";
+    // The Android widgets and tile: a snapshot of the agents whenever it changes (widgets.ts).
+    const sync = native ? widgetSync((json) => native!.plugin.setSnapshot({ json }), (computer, c) => native!.plugin.setStatus({ computer, ...c })) : null;
     const off = client.subscribe(() => {
       const st = client.state;
       const names = JSON.stringify(Object.fromEntries(Object.values(st?.sessions ?? {}).map((s) => [s.id, s.title])));
       if (names !== last) rememberNames((last = names));
-      // The Android widget and tile show what the agents were doing when the app last looked.
-      if (!native || !st) return;
-      const engine = (id: string) => st.profiles.find((p) => p.id === id)?.engine ?? "shell";
-      const agents = Object.values(st.sessions).filter((s) => s.alive && engine(s.profile_id) !== "shell" && !s.profile_id.startsWith("install:"));
-      const next = [agents.length, agents.filter((s) => s.status === "working").length, agents.filter((s) => s.status === "waiting").length];
-      if (next.join() === counts) return;
-      counts = next.join();
-      void native.plugin.setStatus({ computer: host.name, running: next[0]!, working: next[1]!, waiting: next[2]! }).catch(() => {});
+      if (sync && st) sync.update(widgetSnapshot(st, { id: host.id, name: host.name }));
     });
-    return () => void off();
-  }, [client, host.name]);
+    return () => {
+      off();
+      sync?.stop();
+    };
+  }, [client, host.id, host.name]);
 
   const platform = useMemo<Platform>(
     () => ({
