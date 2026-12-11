@@ -263,6 +263,20 @@
   box-shadow: inset 0 0 0 1px var(--fg-glass-edge), inset 0 1px 0 0 var(--fg-glass-rim);
 }
 
+/* A working pane whose edge wears the AI light (R15): its header's spinning ring takes the light's
+   colours too (a chat pane's run bar does the same in claude.css). */
+.na-pane:has(> .fg-ai-light.is-on[data-tone='run']) .na-pane__head .fg-agent-sym__light {
+  background: conic-gradient(from 0turn, transparent 0turn, transparent 0.4turn, var(--fg-ai-p1) 0.6turn, var(--fg-ai-p2) 0.75turn, var(--fg-ai-p3) 0.9turn, var(--fg-ai-p4) 1turn);
+}
+
+/* A big wall of working panes: a resting pane keeps every light on but holds its drift still
+   (claude/lightBudget.ts, measured). Only the working tone: orange breathing and the red pulse stay. */
+.na-pane[data-light-still] .fg-ai-light[data-tone='run'] *,
+.na-pane[data-light-still] .fg-ai-light[data-tone='run'] *::before,
+.na-pane[data-light-still] .fg-ai-light[data-tone='run'] *::after {
+  animation-play-state: paused;
+}
+
 /* ------------------------------------------------------------------ the header */
 .na-pane__head {
   display: flex;

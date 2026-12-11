@@ -320,6 +320,11 @@
   width: 62%;
 }
 
+/* The sample pane's run bar (the real RunStatusBar): as wide as the pane's lines. */
+.na-set-light__bar {
+  align-self: stretch;
+}
+
 /* The sample pane's message field: it wears the prompt bar's light. */
 .na-set-light__field {
   position: relative;

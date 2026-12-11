@@ -1,26 +1,39 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AI_LIGHTS, FLUID_DEFAULTS, aiLightSettings, fluidPrefs, prefsOf, setFluidPrefs } from './design.ts';
+import { AI_LIGHT_DEFAULT, AI_LIGHT_OFF, FLUID_DEFAULTS, aiLightOf, aiLightSettings, fluidPrefs, prefsOf, setAiLight, setFluidPrefs } from './design.ts';
 
 test('saved look preferences are made safe', () => {
   assert.deepEqual(prefsOf({}), FLUID_DEFAULTS);
-  assert.deepEqual(prefsOf({ accent: 'teal', translucency: 2, tint: -1, light: 'always' }), { accent: 'teal', translucency: 1, tint: 0, light: 'always' });
+  assert.deepEqual(prefsOf({ accent: 'teal', translucency: 2, tint: -1, light: { runBar: 'alerts', composer: false, window: 'off' } }), { accent: 'teal', translucency: 1, tint: 0, light: { runBar: 'alerts', composer: false, window: 'off' } });
   // Values of older versions (a design, a background, glass everywhere) are dropped.
   assert.deepEqual(prefsOf({ accent: 'violet', light: 'rainbow', ...{ design: 'neural', background: 'aurora', glass: true } }), FLUID_DEFAULTS);
 });
 
-test('the AI light is the library default (prompt bar + alerts) unless asked otherwise', () => {
-  assert.equal(FLUID_DEFAULTS.light, 'alerts');
-  assert.deepEqual(aiLightSettings('alerts'), { composer: true, window: 'alerts', runBar: 'lit', pull: true, palette: 'spectrum' });
-  assert.equal(aiLightSettings('always').window, 'always');
-  const off = aiLightSettings('off');
+test('the AI light: all on by default, every place on its own', () => {
+  assert.deepEqual(FLUID_DEFAULTS.light, { runBar: 'lit', composer: true, window: 'always' });
+  assert.deepEqual(aiLightSettings(AI_LIGHT_DEFAULT), { composer: true, window: 'always', runBar: 'lit', pull: true, palette: 'spectrum' });
+  const off = aiLightSettings(AI_LIGHT_OFF);
   assert.deepEqual([off.composer, off.window, off.runBar], [false, 'off', 'plain']);
-  for (const l of AI_LIGHTS) assert.ok(aiLightSettings(l));
+  assert.deepEqual(aiLightSettings({ runBar: 'alerts', composer: true, window: 'off' }).runBar, 'alerts');
+});
+
+test('a saved light of an older version carries over', () => {
+  // One word until 2026-12-11: "alerts" was the default (no choice), "always" more light, "off" none.
+  assert.deepEqual(aiLightOf('alerts'), AI_LIGHT_DEFAULT);
+  assert.deepEqual(aiLightOf('always'), AI_LIGHT_DEFAULT);
+  assert.deepEqual(aiLightOf('off'), AI_LIGHT_OFF);
+  assert.deepEqual(aiLightOf(undefined), AI_LIGHT_DEFAULT);
+  assert.deepEqual(aiLightOf('rainbow'), AI_LIGHT_DEFAULT);
+  // A part that is missing or unknown takes the default, the rest is kept.
+  assert.deepEqual(aiLightOf({ runBar: 'hidden', composer: 'yes', window: 'alerts' }), { runBar: 'lit', composer: true, window: 'alerts' });
+  assert.deepEqual(prefsOf({ light: 'off' }).light, AI_LIGHT_OFF);
 });
 
 test('a change of one preference keeps the others', () => {
-  setFluidPrefs({ light: 'off' });
+  setFluidPrefs({ light: AI_LIGHT_OFF });
   setFluidPrefs({ accent: 'orange' });
-  assert.deepEqual(fluidPrefs(), { ...FLUID_DEFAULTS, light: 'off', accent: 'orange' });
+  assert.deepEqual(fluidPrefs(), { ...FLUID_DEFAULTS, light: AI_LIGHT_OFF, accent: 'orange' });
+  setAiLight({ composer: true });
+  assert.deepEqual(fluidPrefs().light, { ...AI_LIGHT_OFF, composer: true });
   setFluidPrefs(FLUID_DEFAULTS);
 });

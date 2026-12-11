@@ -203,7 +203,8 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
     badge: id === "agents" && inbox.counts.needs ? inbox.counts.needs : undefined,
   }));
 
-  // The AI light as chosen in Settings → Appearance (default: only when the agent needs you or failed).
+  // The AI light as chosen in Settings → Appearance, place by place (design.ts; default: all on):
+  // the island = the run bar, the composer, the screen edge = a pane's edge.
   const light = useAiLight();
 
   // Back in the bar and the swipe: the page leaves at once, the history follows.

@@ -11,6 +11,7 @@
 // switch it off).
 import type { PaneContent, Session } from "@neuralagent/protocol";
 import { useAiLight } from "@neuralagent/ui";
+import { useCrowdedLights } from "./claude/lightBudget";
 import {
   ArrowClockwiseIcon,
   ArrowsCompressIcon,
@@ -141,6 +142,8 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const failure = session?.status === "error" ? `${session.id}:${session.status_since}` : null;
   const [shownBefore] = useState(() => (failure && pulsed.has(failure) ? failure : null));
   const lit = plan.window && win.visible && !(failure && failure === shownBefore);
+  // A big wall: a resting working pane holds its lights still, lit (claude/lightBudget.ts).
+  const still = useCrowdedLights(plan.phase.on && plan.phase.tone === "run") && !focused;
   useEffect(() => {
     if (!failure || !lit) return;
     if (pulsed.size > 500) pulsed.clear();
@@ -213,6 +216,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       data-tour={index === 0 ? "pane" : undefined}
       data-focused={focused || undefined}
       data-attention={attention}
+      data-light-still={still || undefined}
       data-size={size}
       data-enter={enter || undefined}
       data-ready={ready || undefined}

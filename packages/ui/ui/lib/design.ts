@@ -21,14 +21,43 @@ export type FluidAccent = (typeof FLUID_ACCENTS)[number];
 export const fluidAccentColor = (accent: FluidAccent) => `var(--fg-system-${accent})`;
 
 /**
- * When the AI light shows (Fluid Goo's light around the composer, a pane's or the window's edge
- * and the run bar). `alerts` is the library's default (`DEFAULT_INTELLIGENCE`, as in its Claude
- * Code example): the prompt bar and the run bar wear the light while Claude works, and a pane's
- * edge lights only when its agent needs you (orange) or failed (red), so a wall of panes stays
- * calm. `always`: every working agent's pane edge glows too. `off`: never.
+ * Where the AI light shows (Fluid Goo's light around the composer, a pane's or the window's edge
+ * and the run bar), each place on its own (owner, 2026-12-11: "make everything configurable").
+ * The light depends only on the agent's state and these choices, never on which pane has the
+ * keyboard: if it glows, it keeps glowing when you click elsewhere.
+ * - `runBar` (the run bar over a chat, the phone's island): `lit` while it works and when it
+ *   failed, `alerts` only for needs you / failed, `plain` no light (the bar still says the step).
+ * - `composer`: the message field's rim while Claude works, poured from the send button.
+ * - `window` (a pane's edge, the phone's screen edge): `always` while it works (Intelligence
+ *   colours), orange when it needs you, red when it failed; `alerts` only orange / red; `off`.
+ * Default: all of it on.
  */
-export const AI_LIGHTS = ['alerts', 'always', 'off'] as const;
-export type AiLight = (typeof AI_LIGHTS)[number];
+export type RunBarLight = 'lit' | 'alerts' | 'plain';
+export type EdgeLight = 'always' | 'alerts' | 'off';
+export interface AiLight {
+  runBar: RunBarLight;
+  composer: boolean;
+  window: EdgeLight;
+}
+export const RUN_BAR_LIGHTS = ['lit', 'alerts', 'plain'] as const satisfies readonly RunBarLight[];
+export const EDGE_LIGHTS = ['always', 'alerts', 'off'] as const satisfies readonly EdgeLight[];
+export const AI_LIGHT_DEFAULT: AiLight = { runBar: 'lit', composer: true, window: 'always' };
+export const AI_LIGHT_OFF: AiLight = { runBar: 'plain', composer: false, window: 'off' };
+
+/**
+ * A saved light made safe. Versions up to 2026-12-11 saved one word: `alerts` (then the default,
+ * so it says nothing about a choice) and `always` become the new default, `off` stays off.
+ */
+export function aiLightOf(saved: unknown): AiLight {
+  if (saved === 'off') return { ...AI_LIGHT_OFF };
+  if (!saved || typeof saved !== 'object') return { ...AI_LIGHT_DEFAULT };
+  const v = saved as Partial<Record<keyof AiLight, unknown>>;
+  return {
+    runBar: RUN_BAR_LIGHTS.includes(v.runBar as RunBarLight) ? (v.runBar as RunBarLight) : AI_LIGHT_DEFAULT.runBar,
+    composer: typeof v.composer === 'boolean' ? v.composer : AI_LIGHT_DEFAULT.composer,
+    window: EDGE_LIGHTS.includes(v.window as EdgeLight) ? (v.window as EdgeLight) : AI_LIGHT_DEFAULT.window,
+  };
+}
 
 export interface FluidPrefs {
   accent: FluidAccent | null;
@@ -39,19 +68,13 @@ export interface FluidPrefs {
   light: AiLight;
 }
 
-export const FLUID_DEFAULTS: FluidPrefs = { accent: null, translucency: 0.5, tint: 0.4, light: 'alerts' };
+export const FLUID_DEFAULTS: FluidPrefs = { accent: null, translucency: 0.5, tint: 0.4, light: AI_LIGHT_DEFAULT };
 
 /** The choice as Fluid Goo's settings: pass it as `light` to `AgentShell` / `MobileShell`, or read a part of it. */
 export function aiLightSettings(light: AiLight): Required<IntelligenceSettings> {
-  switch (light) {
-    case 'always':
-      return { composer: true, window: 'always', runBar: 'lit', pull: true, palette: 'spectrum' };
-    case 'off':
-      return { composer: false, window: 'off', runBar: 'plain', pull: false, palette: 'spectrum' };
-    default:
-      // = fluid-goo's DEFAULT_INTELLIGENCE (spelled out: this module is also loaded by plain Node tests)
-      return { composer: true, window: 'alerts', runBar: 'lit', pull: true, palette: 'spectrum' };
-  }
+  // `pull` (the content's push wave) and `palette` are the library's defaults (DEFAULT_INTELLIGENCE;
+  // spelled out: this module is also loaded by plain Node tests).
+  return { composer: light.composer, window: light.window, runBar: light.runBar, pull: true, palette: 'spectrum' };
 }
 
 /** Kept from the time of two designs, so saved accents and translucency carry over. */
@@ -77,7 +100,7 @@ export function prefsOf(saved: Saved): FluidPrefs {
     accent: FLUID_ACCENTS.includes(saved.accent as FluidAccent) ? (saved.accent as FluidAccent) : null,
     translucency: unit(saved.translucency, FLUID_DEFAULTS.translucency),
     tint: unit(saved.tint, FLUID_DEFAULTS.tint),
-    light: AI_LIGHTS.includes(saved.light as AiLight) ? (saved.light as AiLight) : FLUID_DEFAULTS.light,
+    light: aiLightOf(saved.light),
   };
 }
 
@@ -102,8 +125,16 @@ const emit = () => listeners.forEach((fn) => fn());
 export const fluidPrefs = () => prefs;
 export const useFluidPrefs = (): FluidPrefs => useSyncExternalStore(subscribe, fluidPrefs, fluidPrefs);
 
-/** The AI light as Fluid Goo's settings, live: every shell and composer reads the same choice. */
-export const useAiLight = (): Required<IntelligenceSettings> => aiLightSettings(useFluidPrefs().light);
+let lastLight: { of: AiLight; settings: Required<IntelligenceSettings> } | null = null;
+/** The AI light as Fluid Goo's settings, live: every shell and composer reads the same choice (one object per choice). */
+export const useAiLight = (): Required<IntelligenceSettings> => {
+  const light = useFluidPrefs().light;
+  if (lastLight?.of !== light) lastLight = { of: light, settings: aiLightSettings(light) };
+  return lastLight.settings;
+};
+
+/** Change one place of the AI light, keep the others. */
+export const setAiLight = (patch: Partial<AiLight>) => setFluidPrefs({ light: { ...prefs.light, ...patch } });
 
 export function setFluidPrefs(patch: Partial<FluidPrefs>) {
   prefs = prefsOf({ ...prefs, ...patch });

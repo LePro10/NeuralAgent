@@ -54,7 +54,7 @@ export interface ComposerProps {
   tasks: CvTask[];
   busy: boolean;
   phone: boolean;
-  /** This view has the keyboard: the composer's light runs and the field takes focus. */
+  /** This view has the keyboard: the field takes focus (the light does not depend on it). */
   focused: boolean;
   /** Nothing said yet: the greeting placeholder. */
   empty: boolean;
@@ -79,9 +79,8 @@ export interface ComposerProps {
 export function Composer({ session, meta, chat, entries, tasks, busy, phone, focused, empty, gate, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
   // The AI light as in Fluid Goo's Claude Code example: the field wears the Intelligence look and,
   // while Claude works, the light poured from the send button. The chat's (or the phone shell's)
-  // `IntelligenceContext` decides the rest from Settings → Appearance: with the default the field
-  // lets go while the pane's edge says "needs you" or "failed"; "Never" switches it off. A resting
-  // pane in a wall stays dark (the chat passes it no composer light).
+  // `IntelligenceContext` decides the rest from Settings → Appearance (design.ts). It never
+  // depends on focus: a resting pane's field keeps its light (only its blur rests).
   const composerLight = useAiLight().composer;
   const sid = session.id;
   const client = useClient();
@@ -366,7 +365,7 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
         gate={gate.node}
         keepKeyboard={phone}
         autoFocus={focused && !phone && !asking}
-        light={focused}
+        light
         look={composerLight ? "intelligence" : "accent"}
         placeholder={placeholder}
         compactPlaceholder={gate.placeholder ?? "Reply"}

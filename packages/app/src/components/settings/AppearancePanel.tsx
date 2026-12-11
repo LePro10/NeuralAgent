@@ -2,14 +2,14 @@
 // accent tints the window, when the AI light shows, and (desktop app) the interface size. All of
 // it is saved on this device: the look in `packages/ui/ui/lib/design.ts`, light/dark in
 // `lib/theme.ts`, the size in `lib/zoom.ts`.
-import { AI_LIGHTS, FLUID_ACCENTS, fluidAccentColor, haptic, setFluidPrefs, useFluidPrefs, type AiLight } from "@neuralagent/ui";
+import { EDGE_LIGHTS, FLUID_ACCENTS, RUN_BAR_LIGHTS, fluidAccentColor, haptic, setAiLight, setFluidPrefs, useFluidPrefs, type EdgeLight, type RunBarLight } from "@neuralagent/ui";
 import { Button, CircleLefthalfFilledIcon, ColorPicker, MoonIcon, SegmentedControl, SettingRow, SettingsGroup, Slider, SunIcon, prefersReducedMotion } from "fluid-goo";
 import { usePlatform } from "../../lib/store";
 import { useTheme, type Appearance } from "../../lib/theme";
 import { useZoom, ZOOM_STEPS } from "../../lib/zoom";
 import { LightPreview } from "./LightPreview";
 import { WallpaperPicker } from "./WallpaperPicker";
-import { SelectRow, Stack, Value } from "./kit";
+import { SelectRow, Stack, SwitchRow, Value } from "./kit";
 
 const MODES: { value: Appearance; label: string; icon: React.ReactNode }[] = [
   { value: "system", label: "System", icon: <CircleLefthalfFilledIcon /> },
@@ -27,12 +27,19 @@ const CLARITY = [
 /** The clarity step nearest to a saved value (older versions saved any percentage). */
 const clarityOf = (t: number) => CLARITY.reduce((best, o) => (Math.abs(Number(o.value) - t) < Math.abs(Number(best.value) - t) ? o : best)).value;
 
-const LIGHTS: Record<AiLight, { label: string; description: string }> = {
-  alerts: { label: "Message field and alerts", description: "The field glows while Claude works; a pane turns orange when it asks, red when it failed" },
-  always: { label: "Also every working pane", description: "The edge of each working agent's pane glows too" },
-  off: { label: "Never", description: "No light at all" },
+// The AI light, place by place (design.ts). It never depends on which pane has the keyboard.
+const RUN_BAR: Record<RunBarLight, { label: string; description: string }> = {
+  lit: { label: "Always", description: "While Claude works, and red when it failed" },
+  alerts: { label: "Only alerts", description: "Orange when it needs you, red when it failed" },
+  plain: { label: "Off", description: "The bar still says what Claude is doing" },
 };
-const LIGHT_OPTIONS = AI_LIGHTS.map((value) => ({ value, ...LIGHTS[value] }));
+const EDGE: Record<EdgeLight, { label: string; description: string }> = {
+  always: { label: "Always", description: "While the agent works; orange when it needs you, red when it failed" },
+  alerts: { label: "Only alerts", description: "Orange when it needs you, red when it failed" },
+  off: { label: "Off", description: "No light on the edge" },
+};
+const RUN_BAR_OPTIONS = RUN_BAR_LIGHTS.map((value) => ({ value, ...RUN_BAR[value] }));
+const EDGE_OPTIONS = EDGE_LIGHTS.map((value) => ({ value, ...EDGE[value] }));
 
 export const modeLabel = (a: Appearance | undefined) => MODES.find((m) => m.value === (a ?? "system"))?.label ?? "System";
 
@@ -103,14 +110,32 @@ export function AppearancePanel() {
         <WallpaperPicker />
       </SettingsGroup>
 
-      <SettingsGroup title="AI light" footer="The light around the message field, the run bar and a pane. With many agents open, a pane's edge says the most when it only lights for the one that needs you.">
+      <SettingsGroup title="AI light" footer="The Apple Intelligence light: it shows what an agent is doing and stays on wherever you click. With many agents open, an edge that only lights for alerts points at the one that needs you.">
         <SelectRow stack
           anchor="light"
-          label="Show the light"
-          keywords={["glow", "edge", "border", "needs you", "alerts", "rgb", "message field", "run bar"]}
-          value={light}
-          options={LIGHT_OPTIONS}
-          onChange={(v) => setFluidPrefs({ light: v })}
+          label="Run bar"
+          description="The capsule over a chat, the island on the phone"
+          keywords={["glow", "light", "island", "status", "rgb", "apple intelligence"]}
+          value={light.runBar}
+          options={RUN_BAR_OPTIONS}
+          onChange={(runBar) => setAiLight({ runBar })}
+        />
+        <SwitchRow
+          anchor="light-composer"
+          label="Message field"
+          description="Glows while Claude works"
+          keywords={["glow", "light", "prompt", "composer", "rgb", "apple intelligence"]}
+          checked={light.composer}
+          onChange={(composer) => setAiLight({ composer })}
+        />
+        <SelectRow stack
+          anchor="light-edge"
+          label="Pane edge"
+          description="The edge of an agent's pane, the screen's edge on the phone"
+          keywords={["glow", "light", "edge", "border", "window", "needs you", "alerts", "rgb", "apple intelligence"]}
+          value={light.window}
+          options={EDGE_OPTIONS}
+          onChange={(window) => setAiLight({ window })}
         />
         <LightPreview light={light} />
       </SettingsGroup>

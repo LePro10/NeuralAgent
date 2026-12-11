@@ -11,7 +11,7 @@
  */
 import type { CvTask, Session } from "@neuralagent/protocol";
 import { useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
-import { Button, ChatGreeting, Dialog, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell, type IntelligenceSettings } from "fluid-goo";
+import { Button, ChatGreeting, Dialog, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePhoneNav } from "../../lib/phoneRoute";
@@ -165,7 +165,7 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
   const chat = useChatSession({ sid, meta: conv.meta, busy: working, phone, entries, area: root });
   const gate = useGate({ sid, prompt, pending: open, cwd: session.cwd, phone, focused, meta: conv.meta });
   const asking = gate.node !== undefined;
-  // Every live pane keeps its composer (an unfocused one rests: no light, no blur); a click there takes the keyboard.
+  // Every live pane keeps its composer (an unfocused one rests without its blur, its light stays); a click there takes the keyboard.
   const showComposer = session.alive;
 
   // ── what Claude does right now: the last line of the running turn ──
@@ -175,15 +175,10 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
     working && !prompt ? { state: openIds.size ? "working" : lastPiece?.t === "text" ? "writing" : "thinking", label: activityWord(conv.meta.activity) || undefined, startedAt: turnStart || undefined } : null;
 
   // ── the AI light and the run bar, as in Fluid Goo's Claude Code example ──
-  // The light's settings come from Settings → Appearance (default: the library's, prompt bar +
-  // alerts). The pane that has the keyboard wears the run light on its prompt bar and run bar; a
-  // resting pane in a wall only says what is about you (orange, red), so a wall stays calm.
-  // The phone shell sets its own (`MobileShell light`).
-  const aiLight = useAiLight();
-  const light = useMemo<IntelligenceSettings>(
-    () => (focused ? aiLight : { ...aiLight, composer: false, runBar: aiLight.runBar === "lit" ? "alerts" : aiLight.runBar }),
-    [aiLight, focused],
-  );
+  // Where it shows comes from Settings → Appearance (design.ts, default: everywhere). It depends
+  // only on this session's state, never on focus: a pane that glows keeps glowing when you click
+  // another one (owner, 2026-12-11). The phone shell sets its own (`MobileShell light`).
+  const light = useAiLight();
   const lightStatus = asking ? "waiting" : working ? "working" : sessionStateOf(session.status, session.alive);
   const lightPlan = useLightPlan(light, lightStatus);
   const failed = useMemo(() => !working && lastError(entries) !== null, [entries, working]);

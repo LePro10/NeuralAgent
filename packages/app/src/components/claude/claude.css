@@ -87,7 +87,18 @@
   /* The run bar over the conversation, as in Fluid Goo's Claude Code example (AgentShell's banner:
      the capsule centred, at most 560 px). It says the session's state, so the pane's header does
      not say it again (said once). */
-  .cc-runbar { display: flex; flex: none; justify-content: center; min-width: 0; padding: var(--fg-space-3) var(--cc-inset) 0; }
+  /* Its own row, never over the transcript (R16): room under the capsule for its light's haze, and
+     the conversation fades in under that row instead of being cut by a glowing edge. The fade is a
+     static mask on the box around the scroller (scrolling stays composited). */
+  .cc-runbar { display: flex; flex: none; justify-content: center; min-width: 0; padding: var(--fg-space-3) var(--cc-inset) var(--fg-space-2); }
+  .cc-body:has(> .cc-runbar) > .cc-scroll-box {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--fg-space-4));
+    mask-image: linear-gradient(to bottom, transparent, black var(--fg-space-4));
+  }
+  /* The run bar's spinning ring in the light's colours while the bar wears the light (R15). */
+  .fg-run-bar.is-running:has(.fg-ai-light.is-on) .fg-agent-sym__light {
+    background: conic-gradient(from 0turn, transparent 0turn, transparent 0.4turn, var(--fg-ai-p1) 0.6turn, var(--fg-ai-p2) 0.75turn, var(--fg-ai-p3) 0.9turn, var(--fg-ai-p4) 1turn);
+  }
   .cc-runbar > .fg-run-bar { width: min(100%, 560px); }
   .na-pane:has(.cc-runbar) .na-pane__status { display: none; }
   .cc-ended { padding-block: var(--fg-space-4) 0; color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); text-align: center; }
