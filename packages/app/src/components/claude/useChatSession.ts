@@ -26,6 +26,8 @@ export interface Chip {
   /** Kept for a retry. */
   file: File;
   state: "queued" | "uploading" | "done" | "error";
+  /** 0–1 while it uploads (a big file goes in pieces). */
+  progress?: number;
   path?: string;
   error?: string;
 }
@@ -91,6 +93,8 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
   last.current = text;
   /** Uploads go one after another: seven photos at once only made all seven slow (and time out together). */
   const uploads = useRef<Promise<void>>(Promise.resolve());
+  /** The running uploads' Stop: removing a chip stops its upload (and the computer drops the part). */
+  const stops = useRef(new Map<string, AbortController>());
 
   const setText = useCallback(
     (next: string) => {
@@ -141,17 +145,31 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
     (chip: Chip) => {
       const run = async () => {
         if (!shown.current.some((x) => x.id === chip.id)) return;
-        setChips((c) => c.map((x) => (x.id === chip.id ? { ...x, state: "uploading", error: undefined } : x)));
+        setChips((c) => c.map((x) => (x.id === chip.id ? { ...x, state: "uploading", progress: 0, error: undefined } : x)));
+        const stop = new AbortController();
+        stops.current.set(chip.id, stop);
+        let shownAt = 0;
+        const onProgress = (done: number, total: number) => {
+          // A few updates a second are enough for the chip's fill.
+          const t = Date.now();
+          if (done < total && t - shownAt < 150) return;
+          shownAt = t;
+          setChips((c) => c.map((x) => (x.id === chip.id ? { ...x, progress: total ? done / total : 1 } : x)));
+        };
         try {
-          const path = await uploadFile(client, sid, chip.file, phone);
+          const path = await uploadFile(client, sid, chip.file, phone, onProgress, stop.signal);
           // Removed (or sent) while uploading: no stray path in the text.
           if (!shown.current.some((x) => x.id === chip.id)) return;
           setChips((c) => c.map((x) => (x.id === chip.id ? { ...x, path, state: "done", error: undefined } : x)));
           setText(joined(last.current, pathToken(path)));
         } catch (e) {
+          // Removed while uploading: stopped on purpose, nothing to say.
+          if (stop.signal.aborted || !shown.current.some((x) => x.id === chip.id)) return;
           const msg = (e as Error).message || "Upload failed";
           setChips((c) => c.map((x) => (x.id === chip.id ? { ...x, state: "error", error: msg } : x)));
           flash(`${chip.name}: ${msg}`);
+        } finally {
+          stops.current.delete(chip.id);
         }
       };
       const next = uploads.current.then(run);
@@ -183,7 +201,9 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
     (id: string) => {
       const c = shown.current.find((x) => x.id === id);
       if (!c) return;
+      stops.current.get(id)?.abort();
       setChips((all) => all.filter((x) => x.id !== id));
+      shown.current = shown.current.filter((x) => x.id !== id);
       if (c.url) URL.revokeObjectURL(c.url);
       if (c.path) setText(last.current.replace(pathToken(c.path), "").replace(/ {2,}/g, " "));
     },

@@ -285,7 +285,14 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
     ...(phone ? [] : [{ id: "shell", label: "Shell command", icon: <ChevronLeftForwardslashChevronRightIcon />, onSelect: () => (chat.setText("!"), field.current?.focus()) }]),
     { id: "terminal", label: "Open the terminal", icon: <MacwindowIcon />, onSelect: () => onTerminal("") },
   ];
-  const attachments = chat.chips.map((c) => ({ id: c.id, name: c.name, size: c.size, url: c.url || undefined, status: c.state === "done" ? ("done" as const) : c.state === "error" ? ("error" as const) : ("uploading" as const) }));
+  const attachments = chat.chips.map((c) => ({
+    id: c.id,
+    name: c.name,
+    size: c.size,
+    url: c.url || undefined,
+    status: c.state === "done" ? ("done" as const) : c.state === "error" ? ("error" as const) : ("uploading" as const),
+    ...(c.state === "uploading" && c.progress !== undefined ? { progress: Math.min(0.99, c.progress) } : {}),
+  }));
 
   // ── the banner: dictation, a limit that blocks the next message, or what the draft is ──
   // (Any other error is the turn's own line in the transcript: said once.)
