@@ -5,7 +5,7 @@
 // frame, one pane after the other, so the frame's motion starts at once and no single task builds a
 // whole wall.
 import { prefersReducedMotion } from "fluid-goo";
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { entersWithMotion } from "./enterRule";
 
 /** When each pane last left the screen. */
@@ -21,8 +21,9 @@ export function usePaneEntrance(paneId: string, index: number): { enter: boolean
   const [ready, setReady] = useState(!enter);
   useEffect(() => {
     if (ready) return;
-    // After the frame has painted; the panes of a wall one by one (reading order).
-    const t = setTimeout(() => setReady(true), 32 + Math.max(0, index) * 24);
+    // After the frame has painted; the panes of a wall one by one (reading order). As a transition,
+    // so React builds a big body (a chat with its transcript) in slices between frames.
+    const t = setTimeout(() => startTransition(() => setReady(true)), 32 + Math.max(0, index) * 24);
     return () => clearTimeout(t);
   }, [ready, index]);
   useEffect(
