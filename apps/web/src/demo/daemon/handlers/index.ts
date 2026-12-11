@@ -176,6 +176,10 @@ function dispatch(sim: Sim, conn: Conn, req: Request): unknown {
       return F.fileSave(sim, req.p);
     case "file_upload":
       return F.fileUpload(sim, req.p);
+    // The demo takes uploads whole (no `upload_pieces`): nothing unfinished to remove.
+    case "upload_cancel":
+    case "file_upload_cancel":
+      return null;
     case "file_search":
       return F.fileSearch(sim, req.p);
     case "git_changes":
