@@ -1,14 +1,18 @@
-// Files explorer: the git mark after a name ("M", "A", …; a dot on a folder with changes inside).
-// Symbols for files and folders are Fluid Goo's (`FileListItem`, `fileSymbolFor`).
+// Files explorer: the git mark after a name, in words ("Modified", "New"; on a folder, what changed
+// inside it). Symbols for files and folders are Fluid Goo's (`FileListItem`, `fileSymbolFor`).
 import type { GitFileStatus } from "@neuralagent/protocol";
-import { GIT_LABEL, GIT_LETTER } from "./model";
+import { GIT_LABEL } from "./model";
 
-/** The letter says it, the colour only echoes it (files.css). */
+/**
+ * The word says it, the colour only echoes it (files.css). Words, not git's letters or a bare dot:
+ * a mark nobody explains is a riddle on a phone.
+ */
 export function GitMark({ status, dir }: { status: GitFileStatus; dir?: boolean }) {
-  const label = dir ? `${GIT_LABEL[status]} inside` : GIT_LABEL[status];
+  const word = GIT_LABEL[status];
   return (
-    <span className="na-git-mark" data-git={status} title={label} aria-label={label} role="img">
-      {dir ? "●" : GIT_LETTER[status]}
+    <span className="na-git-mark" data-git={status} title={dir ? `${word} inside` : word}>
+      {word}
+      {dir && <span className="fg-visually-hidden"> inside</span>}
     </span>
   );
 }

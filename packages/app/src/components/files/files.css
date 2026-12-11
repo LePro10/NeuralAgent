@@ -135,12 +135,13 @@
   gap: var(--fg-space-3);
 }
 
-/* The git mark after a name: the letter says it, the colour echoes it (never orange: that is
+/* The git mark after a name: the word says it, the colour echoes it (never orange: that is
    "needs you"). */
 .na-git-mark {
-  font-family: var(--fg-font-mono);
   font-size: var(--fg-text-caption1);
+  font-weight: var(--fg-weight-medium);
   line-height: 1;
+  white-space: nowrap;
   color: var(--fg-label-secondary);
 }
 .na-git-mark[data-git="modified"] { color: var(--fg-system-blue); }
@@ -220,6 +221,13 @@
 }
 .na-file-page .na-file__editor {
   margin: 0;
+}
+/* The caret and the lit current line say where you type. On touch the library's focus ring (a
+   text field always counts as "focus-visible") drew a blue box around the whole file. */
+@media (pointer: coarse) {
+  .na-file__editor.fg-code-editor:has(.fg-code-editor__input:focus-visible) {
+    outline: none;
+  }
 }
 .na-file__media {
   display: grid;
