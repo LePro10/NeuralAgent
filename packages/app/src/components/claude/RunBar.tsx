@@ -6,7 +6,7 @@
  * in the navigation bar (`phone/AgentScreen.tsx`), so this is for panes.
  */
 import { RunStatusBar } from "fluid-goo";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { runState, runStep, type RunInput } from "./runPhrase";
 
 /**
@@ -24,7 +24,11 @@ function useRunClock(busy: boolean, turnStart: number | undefined) {
   return { on: seen !== null, startedAt: seen?.start, elapsed: seen?.end != null ? seen.end - seen.start : undefined };
 }
 
-export function RunBar({ input, turnStart, onStop }: { input: RunInput; turnStart?: number; onStop?: () => void }) {
+/** Its words, once (a new object per render re-rendered the bar on every render of the chat). */
+const LABELS = { states: { paused: "Needs you" }, bar: "What Claude is doing" };
+
+/** Memoised on what it says: the chat re-renders for many things the bar does not show. */
+export const RunBar = memo(function RunBar({ input, turnStart, onStop }: { input: RunInput; turnStart?: number; onStop?: () => void }) {
   const busy = input.working || !!input.asking;
   const clock = useRunClock(busy, turnStart);
   if (!clock.on) return null;
@@ -36,9 +40,9 @@ export function RunBar({ input, turnStart, onStop }: { input: RunInput; turnStar
         step={runStep(input)}
         startedAt={clock.startedAt}
         elapsed={busy ? undefined : clock.elapsed}
-        labels={{ states: { paused: "Needs you" }, bar: "What Claude is doing" }}
+        labels={LABELS}
         onStop={busy ? onStop : undefined}
       />
     </div>
   );
-}
+});

@@ -24,6 +24,7 @@ import {
 } from "../../lib/layout";
 import { useClient, useDaemon } from "../../lib/store";
 import { useWorktreeStart } from "../../lib/worktree";
+import { pickSessions, type Sessions } from "./wsSessions";
 import { useWsUi } from "./wsUi";
 
 export interface PaneActions {
@@ -53,10 +54,16 @@ export type TabStart = { profile: Profile } | { content: PaneContent } | null;
 
 export const sessionsOf = (t: Tab): string[] => panes(t.root).flatMap((p) => (p.content.kind === "terminal" ? [p.content.session] : []));
 
+/** The sessions of one workspace; a new object only when one of them changes (wsSessions.ts). */
+export function useWorkspaceSessions(workspaceId: string): Sessions | undefined {
+  const last = useRef<Sessions | undefined>(undefined);
+  return useDaemon((c) => (last.current = pickSessions(c.state?.sessions, workspaceId, last.current)));
+}
+
 export function useWorkspace(workspaceId: string, box: { current: HTMLElement | null }) {
   const client = useClient();
   const layout = useDaemon((c) => c.state?.layouts[workspaceId]);
-  const sessions = useDaemon((c) => c.state?.sessions);
+  const sessions = useWorkspaceSessions(workspaceId);
   const wsPath = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.path);
   const worktree = useWorktreeStart(workspaceId);
   const tab = layout ? activeTab(layout) : undefined;

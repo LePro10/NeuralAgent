@@ -40,7 +40,7 @@ import { useFilesSupported } from "../files/support";
 import { useOffline } from "../phone/ConnectionBanner";
 import { combo, KEYS, shortcut } from "./keys";
 import { RowsIcon } from "./paneMenu";
-import { sessionsOf, type WorkspaceApi } from "./useWorkspace";
+import { sessionsOf, useWorkspaceSessions, type WorkspaceApi } from "./useWorkspace";
 
 /** Grid presets of the layout menu (one pane needs none: closing panes gets there). */
 const PRESETS = [2, 4, 6, 9, 16];
@@ -54,7 +54,7 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
   const bar = useRef<HTMLDivElement>(null);
   const width = useElementWidth(bar);
   const git = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.git);
-  const sessions = useDaemon((c) => c.state?.sessions);
+  const sessions = useWorkspaceSessions(workspaceId);
   const showChanges = useChanges((c) => c.show);
   const offline = useOffline();
   const openCatalog = useCatalogSheet((c) => c.setOpen);
