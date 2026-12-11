@@ -82,7 +82,14 @@
   .cc-older { margin-block-end: var(--fg-space-3); }
   .cc-transcript { flex: 1 0 auto; }
   .cc-lead { padding-block-end: var(--fg-space-5); }
-  .cc-activity { margin-block-start: var(--fg-space-3); }
+  .cc-activity, .cc-thinking { margin-block-start: var(--fg-space-3); }
+
+  /* The run bar over the conversation, as in Fluid Goo's Claude Code example (AgentShell's banner:
+     the capsule centred, at most 560 px). It says the session's state, so the pane's header does
+     not say it again (said once). */
+  .cc-runbar { display: flex; flex: none; justify-content: center; min-width: 0; padding: var(--fg-space-3) var(--cc-inset) 0; }
+  .cc-runbar > .fg-run-bar { width: min(100%, 560px); }
+  .na-pane:has(.cc-runbar) .na-pane__status { display: none; }
   .cc-ended { padding-block: var(--fg-space-4) 0; color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); text-align: center; }
 
   .cc-jump { position: absolute; right: var(--cc-inset); bottom: var(--fg-space-3); z-index: 3; }

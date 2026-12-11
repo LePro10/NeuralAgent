@@ -10,11 +10,12 @@
  * composer in place). The view sizes itself from its own width, never the viewport.
  */
 import type { CvTask, Session } from "@neuralagent/protocol";
-import { useKeyboard, useLayoutMode } from "@neuralagent/ui";
-import { Button, ChatGreeting, Dialog, TerminalIcon, TerminalOutput, useMobileShell } from "fluid-goo";
+import { useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
+import { Button, ChatGreeting, Dialog, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell, type IntelligenceSettings } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePhoneNav } from "../../lib/phoneRoute";
+import { sessionStateOf } from "../../lib/status";
 import { Docked, useShellSlots } from "../../lib/shellSlots";
 import { useClient } from "../../lib/store";
 import { KeyBar } from "../KeyBar";
@@ -28,10 +29,13 @@ import { filesOf } from "./files";
 import { useGate } from "./Gate";
 import { ImageSidContext } from "./Images";
 import { modelName } from "./models";
+import { RunBar } from "./RunBar";
+import { runStep, type RunInput } from "./runPhrase";
+import { usePublishRunStep } from "./useRunStep";
 import { usePendingPrompt } from "./pending";
 import { TasksContext, type AgentRef } from "./Subagents";
 import { SubagentView } from "./SubagentView";
-import { activityWord } from "./transcriptData";
+import { activityWord, lastError } from "./transcriptData";
 import { useEntries, type Activity } from "./Transcript";
 import { flash, useChatSession } from "./useChatSession";
 import { useConversation, useTaskList } from "./useConversation";
@@ -170,6 +174,31 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
   const activity: Activity | null =
     working && !prompt ? { state: openIds.size ? "working" : lastPiece?.t === "text" ? "writing" : "thinking", label: activityWord(conv.meta.activity) || undefined, startedAt: turnStart || undefined } : null;
 
+  // ── the AI light and the run bar, as in Fluid Goo's Claude Code example ──
+  // The light's settings come from Settings → Appearance (default: the library's, prompt bar +
+  // alerts). The pane that has the keyboard wears the run light on its prompt bar and run bar; a
+  // resting pane in a wall only says what is about you (orange, red), so a wall stays calm.
+  // The phone shell sets its own (`MobileShell light`).
+  const aiLight = useAiLight();
+  const light = useMemo<IntelligenceSettings>(
+    () => (focused ? aiLight : { ...aiLight, composer: false, runBar: aiLight.runBar === "lit" ? "alerts" : aiLight.runBar }),
+    [aiLight, focused],
+  );
+  const lightStatus = asking ? "waiting" : working ? "working" : sessionStateOf(session.status, session.alive);
+  const lightPlan = useLightPlan(light, lightStatus);
+  const failed = useMemo(() => !working && lastError(entries) !== null, [entries, working]);
+  const runInput: RunInput = {
+    working,
+    asking: asking ? (prompt?.kind ?? "permission") : null,
+    pending: open,
+    writing: lastPiece?.t === "text",
+    word: activityWord(conv.meta.activity),
+    failed,
+  };
+  // The phone's island says the same phrase (`useRunStep`).
+  usePublishRunStep(sid, session.alive ? runStep(runInput) : undefined);
+  const stopRun = () => void act(client, sid, live, { k: "interrupt" }, [{ write: "\x1b" }]).catch((e: Error) => flash(e.message));
+
   // The newest todo list opens with the CLI's Ctrl+T.
   const [todosOpen, setTodosOpen] = useState(false);
   const hasTodos = useMemo(() => latestTodo(entries) !== null, [entries]);
@@ -230,7 +259,7 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
     />
   ) : null;
 
-  return (
+  const view = (
     <NarrowContext.Provider value={narrow}>
       <TasksContext.Provider value={tasksApi}>
         <div
@@ -248,6 +277,7 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
           }}
         >
           <div className="cc-body">
+            {!docked && session.alive && <RunBar key={`${sid}|${session.started_at}`} input={runInput} turnStart={turnStart} onStop={stopRun} />}
             <ChatScroll
               ref={scroll}
               entries={entries}
@@ -259,6 +289,8 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
               working={working}
               waiting={asking}
               activity={activity}
+              // A pane's run bar or the phone's island says the state: the turn keeps only its thinking line.
+              runBar
               empty={conv.ready ? greeting : null}
               todosOpen={hasTodos ? todosOpen : undefined}
               onTodosOpen={setTodosOpen}
@@ -304,6 +336,8 @@ function Chat({ session, webgl, onFocus, focused = true }: ClaudeViewProps) {
       </TasksContext.Provider>
     </NarrowContext.Provider>
   );
+  // The phone shell's own plan reaches the composer and its run island; a pane sets this view's.
+  return docked ? view : <IntelligenceContext.Provider value={lightPlan}>{view}</IntelligenceContext.Provider>;
 }
 
 /** `value`, but a `true` lasts at least `ms` (the activity line does not blink between steps). */

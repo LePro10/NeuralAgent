@@ -34,6 +34,8 @@ export interface ChatScrollProps {
   working: boolean;
   waiting: boolean;
   activity?: Activity | null;
+  /** A run bar over the conversation says what Claude does: the turn shows only its thinking line. */
+  runBar?: boolean;
   /** Shown while the conversation has never had a turn. */
   empty?: ReactNode;
   todosOpen?: boolean;
@@ -57,7 +59,7 @@ function Column(p: ChatScrollProps & { sentinel: (el: HTMLDivElement | null) => 
           {p.loadingOlder ? "Loading earlier messages" : "Earlier messages"}
         </TranscriptNotice>
       )}
-      <Transcript entries={p.entries} running={p.running} working={p.working} waiting={p.waiting} activity={p.activity} empty={p.empty} todosOpen={p.todosOpen} onTodosOpen={p.onTodosOpen} onRewind={p.onRewind} hover={p.hover} />
+      <Transcript entries={p.entries} running={p.running} working={p.working} waiting={p.waiting} activity={p.activity} runBar={p.runBar} empty={p.empty} todosOpen={p.todosOpen} onTodosOpen={p.onTodosOpen} onRewind={p.onRewind} hover={p.hover} />
       {p.bottom}
     </>
   );

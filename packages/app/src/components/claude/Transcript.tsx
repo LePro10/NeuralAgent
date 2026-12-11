@@ -254,7 +254,24 @@ export interface Activity {
   startedAt?: number;
 }
 
-const TurnView = memo(function TurnView({ t, tail, running, working, waiting, activity }: {
+/**
+ * What Claude does right now, as the last line of the running turn. With a run bar (a pane's,
+ * or the phone's island) the bar says it, as in Fluid Goo's Claude Code example: the turn keeps
+ * only the shimmering thinking line ("Pondering…", then "Thought for 3s" once the transcript has
+ * it); a running step and streaming text speak for themselves. Without one the library's
+ * activity line stays.
+ */
+function LiveLine({ activity, runBar }: { activity: Activity; runBar: boolean }) {
+  if (!runBar) return <AgentActivity className="cc-activity" state={activity.state} label={activity.label} startedAt={activity.startedAt} display="minimal" />;
+  if (activity.state !== "thinking") return null;
+  return (
+    <AgentMessage className="cc-thinking" thinking="Claude's reasoning shows here once it is written down." thinkingLabel={`${activity.label || "Thinking"}…`} streaming>
+      {null}
+    </AgentMessage>
+  );
+}
+
+const TurnView = memo(function TurnView({ t, tail, running, working, waiting, activity, runBar }: {
   t: PromptTurn;
   /** The newest prompt's turn: it carries the live state. */
   tail: boolean;
@@ -262,6 +279,7 @@ const TurnView = memo(function TurnView({ t, tail, running, working, waiting, ac
   working: boolean;
   waiting: boolean;
   activity: Activity | null;
+  runBar: boolean;
 }) {
   const state = turnState(t, tail, working, waiting);
   const lastTurn = [...t.body].reverse().find((e): e is Turn => e.t === "turn");
@@ -273,7 +291,7 @@ const TurnView = memo(function TurnView({ t, tail, running, working, waiting, ac
       {t.body.map((e) =>
         e.t === "system" ? <SystemEntry key={e.key} m={e.m} /> : <TurnPieces key={e.key} e={e} running={e === lastTurn && tail ? running : NONE} live={tail && working && e === lastTurn} copyable={hover || e === lastTurn} />,
       )}
-      {tail && activity && <AgentActivity className="cc-activity" state={activity.state} label={activity.label} startedAt={activity.startedAt} display="minimal" />}
+      {tail && activity && <LiveLine activity={activity} runBar={runBar} />}
     </>
   );
   // History that starts in the middle of a turn hangs on no prompt.
@@ -295,7 +313,7 @@ const TurnView = memo(function TurnView({ t, tail, running, working, waiting, ac
 
 // ───────────── the list ─────────────
 
-export function Transcript({ entries, running, working, waiting, activity, empty, todosOpen, onTodosOpen, onRewind, hover = true }: {
+export function Transcript({ entries, running, working, waiting, activity, runBar = false, empty, todosOpen, onTodosOpen, onRewind, hover = true }: {
   entries: Entry[];
   /** Calls of the newest turn without a result (running, or waiting for an answer in the Gate). */
   running: ReadonlySet<string>;
@@ -304,6 +322,8 @@ export function Transcript({ entries, running, working, waiting, activity, empty
   waiting: boolean;
   /** What Claude does right now: the last line of the running turn. */
   activity?: Activity | null;
+  /** A run bar over the conversation says what Claude does (`LiveLine`). */
+  runBar?: boolean;
   /** Shown while the conversation has never had a turn. */
   empty?: ReactNode;
   /** The newest checklist is open (the composer's Ctrl+T folds it). */
@@ -334,10 +354,10 @@ export function Transcript({ entries, running, working, waiting, activity, empty
           <AgentTranscript empty={empty} className="cc-transcript">
             {turns.map((t, i) => [
               t.user?.sep != null ? <Divider key={`${t.key}:sep`} label={sepLabel(t.user.sep)} spacing={2} /> : null,
-              <TurnView key={t.key} t={t} tail={i === last} running={i === last ? running : NONE} working={i === last && working} waiting={i === last && waiting} activity={i === last ? (activity ?? null) : null} />,
+              <TurnView key={t.key} t={t} tail={i === last} running={i === last ? running : NONE} working={i === last && working} waiting={i === last && waiting} activity={i === last ? (activity ?? null) : null} runBar={runBar} />,
             ])}
             {/* Working before anything was said in this view (a resumed session): the line still shows. */}
-            {turns.length === 0 && activity && <AgentActivity className="cc-activity" state={activity.state} label={activity.label} startedAt={activity.startedAt} display="minimal" />}
+            {turns.length === 0 && activity && <LiveLine activity={activity} runBar={runBar} />}
           </AgentTranscript>
         </ToolRegister>
         {start >= 0 && <Viewer pics={viewerPics} start={start} onClose={() => setAt(null)} />}
