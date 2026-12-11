@@ -88,7 +88,7 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
     t
       ? [
           { label: "Rename tab…", icon: <PencilIcon />, onSelect: () => ops.renameTab(t) },
-          { label: "New tab", icon: <PlusIcon />, shortcut: shortcut("newTab"), onSelect: ops.addTab },
+          { label: "New tab…", icon: <PlusIcon />, shortcut: shortcut("newTab"), onSelect: ops.addTab },
           { separator: true },
           { label: "Close tab", icon: <XmarkIcon />, danger: true, onSelect: () => ops.closeTab(t) },
         ]
@@ -213,7 +213,15 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
           items={items}
           value={tab.id}
           onValueChange={ops.selectTab}
-          onContextMenu={context.getTriggerProps(null).onContextMenu}
+          onContextMenu={(e) => {
+            // The menu hangs under the tab it is about (like a pop-up button's), not at the
+            // pointer over the tab's own name (R5); Shift+F10 keeps the library's place.
+            const tabEl = (e.target as Element).closest("[role=tab]");
+            const r = tabEl?.getBoundingClientRect();
+            const open = context.getTriggerProps(null).onContextMenu;
+            if (!r || (e.clientX === 0 && e.clientY === 0)) return open(e);
+            open(Object.assign(Object.create(e), { clientX: r.left + 6, clientY: r.bottom + 4, currentTarget: e.currentTarget, preventDefault: () => e.preventDefault() }));
+          }}
         />
       </div>
       {context.menu}

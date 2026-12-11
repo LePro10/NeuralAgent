@@ -40,6 +40,16 @@
   min-height: 0;
 }
 
+/* The walls of the tabs kept mounted (WorkspaceView `TabWall`): the one in front fills the room,
+   the others lie exactly under it (same box, so nothing in them refits) and are neither drawn nor
+   laid out again until their tab comes back. */
+.na-ws__walls {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .na-ws__wall {
   position: relative;
   display: flex;
@@ -47,6 +57,14 @@
   min-height: 0;
   padding: 0 var(--na-wall-x) var(--na-wall-bottom);
   outline: none;
+}
+
+.na-ws__wall[data-behind] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
 }
 
 .na-ws__none {
@@ -165,12 +183,9 @@
   --fg-ai-radius: var(--na-pane-r);
 }
 
-/* Arriving (entrance.ts): a new pane, or the panes of a tab switched to, grow in from a little
-   smaller (transform only: the composer's glass inside never sits under a fading ancestor); the
-   content mounts a moment later and fades in from under the veil. */
-.na-pane[data-enter] {
-  animation: na-pane-in var(--fg-duration-standard) var(--fg-ease-panel) both;
-}
+/* Arriving (entrance.ts): the frame of a new pane, or of the panes of a tab switched to, stands
+   where it belongs at once (no scale: a growing frame moved every header control on every tab
+   switch, R3); only its content, mounted a moment later, fades in from under the veil. */
 
 .na-pane__veil {
   position: absolute;
@@ -184,12 +199,6 @@
   animation: na-veil-out var(--fg-duration-small) var(--fg-ease-out) forwards;
 }
 
-@keyframes na-pane-in {
-  from {
-    scale: 0.97;
-  }
-}
-
 @keyframes na-veil-out {
   to {
     opacity: 0;
@@ -198,10 +207,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .na-pane[data-enter] {
-    animation: none;
-  }
-
   .na-pane__veil {
     display: none;
   }
@@ -660,6 +665,14 @@ body[data-pane-drag] * {
   margin: auto;
 }
 
+.na-launch__head {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .na-launch__title {
   margin: 0;
   color: var(--fg-label);
@@ -668,6 +681,39 @@ body[data-pane-drag] * {
   font-weight: var(--fg-weight-semibold);
   line-height: var(--fg-leading-title3);
   letter-spacing: var(--fg-tracking-title3);
+}
+
+/* Where the agent will work: the project folder and its branch, quiet. */
+.na-launch__where {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+}
+
+.na-launch__where-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.na-launch__where-part svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+.na-launch__where-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The agents: tiles of standard material, the mark over the name. */
@@ -679,6 +725,7 @@ body[data-pane-drag] * {
 }
 
 .na-launch__agent {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -726,11 +773,50 @@ body[data-pane-drag] * {
   line-height: var(--fg-leading-caption1);
 }
 
+/* The number that starts the agent (1…9), in the tile's corner. */
+.na-launch__key {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  opacity: 0.7;
+}
+
 .na-launch__extras {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 2px;
+}
+
+/* The keys that grow a wall from here: only where a pane has room to spare (a new tab's). */
+.na-launch__keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin: 8px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--fg-separator);
+  color: var(--fg-label-tertiary);
+  font-size: var(--fg-text-caption1);
+  line-height: var(--fg-leading-caption1);
+}
+
+.na-launch__keys-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.na-launch__keys dt,
+.na-launch__keys dd {
+  margin: 0;
+}
+
+@container (max-width: 520px) or (max-height: 460px) {
+  .na-launch__keys {
+    display: none;
+  }
 }
 
 /* A tile of a full wall: the agents turn into rows, the title steps back; in the smallest tiles
@@ -751,7 +837,9 @@ body[data-pane-drag] * {
     gap: 8px;
   }
 
-  .na-launch__title {
+  .na-launch__title,
+  .na-launch__where,
+  .na-launch__key {
     display: none;
   }
 
@@ -777,6 +865,103 @@ body[data-pane-drag] * {
     width: 18px;
     height: 18px;
   }
+}
+
+/* ------------------------------------------------------------------ new tab (NewTab.tsx) */
+/* The agents as one grouped list on standard material (the library's solid settings group:
+   nothing behind the dialog shows through the names), then the other starts. */
+.na-newtab {
+  display: grid;
+  gap: 14px;
+}
+
+.na-newtab__list {
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--fg-radius-lg);
+  corner-shape: var(--fg-corner-shape);
+  background: var(--fg-surface);
+  box-shadow: inset 0 0 0 0.5px var(--fg-material-edge);
+}
+
+.na-newtab__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-label);
+  text-align: start;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color var(--fg-duration-fast) var(--fg-ease-out);
+}
+
+.na-newtab__row + .na-newtab__row {
+  box-shadow: inset 0 1px 0 0 var(--fg-separator);
+}
+
+@media (hover: hover) {
+  .na-newtab__row:hover {
+    background: var(--fg-fill-tertiary);
+  }
+}
+
+.na-newtab__row:active {
+  background: var(--fg-fill-secondary);
+}
+
+.na-newtab__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+
+.na-newtab__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.na-newtab__name,
+.na-newtab__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-newtab__name {
+  font-size: var(--fg-text-subhead);
+  font-weight: var(--fg-weight-medium);
+  line-height: var(--fg-leading-subhead);
+  letter-spacing: var(--fg-tracking-subhead);
+}
+
+.na-newtab__detail {
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-caption1);
+  line-height: var(--fg-leading-caption1);
+}
+
+.na-newtab__other {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.na-newtab__foot {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.na-newtab__space {
+  flex: 1;
 }
 
 /* ------------------------------------------------------------------ add a workspace */

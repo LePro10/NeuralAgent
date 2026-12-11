@@ -41,11 +41,15 @@ export interface PaneActions {
   start: (profile: Profile, prompt?: string) => Promise<void>;
 }
 
-/** What waits for an answer in a dialog: closing a pane or a tab with running agents, renaming a tab. */
+/** What waits for an answer in a dialog: closing a pane or a tab with running agents, renaming a tab, what a new tab starts with. */
 export type Ask =
+  | { kind: "new-tab" }
   | { kind: "close-pane"; tabId: string; paneId: string; title: string }
   | { kind: "close-tab"; tab: Tab; live: number }
   | { kind: "rename-tab"; tab: Tab };
+
+/** What a new tab starts with: an agent (started at once, D99), a pane's content (files, a preview), or the launcher. */
+export type TabStart = { profile: Profile } | { content: PaneContent } | null;
 
 export const sessionsOf = (t: Tab): string[] => panes(t.root).flatMap((p) => (p.content.kind === "terminal" ? [p.content.session] : []));
 
@@ -185,11 +189,18 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
         const i = l.tabs.findIndex((t) => t.id === l.active_tab);
         void save({ ...l, active_tab: l.tabs[(i + by + l.tabs.length) % l.tabs.length]!.id });
       },
-      addTab: () => {
+      /** ⌘T, "+": asks what the new tab starts with (NewTab.tsx). */
+      addTab: () => setAsk({ kind: "new-tab" }),
+      /** A new tab in front, named after what it starts with; an agent starts in it at once. */
+      openTab: async (start: TabStart) => {
         const l = now.current.layout;
         if (!l) return;
-        const t = newTab(`Tab ${l.tabs.length + 1}`);
-        void save({ tabs: [...l.tabs, t], active_tab: t.id });
+        const title = start && "profile" in start ? start.profile.name : start?.content.kind === "files" ? "Files" : start?.content.kind === "browser" ? "Preview" : `Tab ${l.tabs.length + 1}`;
+        const base = newTab(title);
+        const t = start && "content" in start && base.root.type === "pane" ? { ...base, root: { ...base.root, content: start.content } } : base;
+        if (start && "profile" in start) useWsUi.getState().setPending(t.focused, start.profile.name);
+        await save({ tabs: [...l.tabs, t], active_tab: t.id });
+        if (start && "profile" in start) await startIn(t.focused, start.profile);
       },
       closeTab: (t: Tab) => {
         const live = sessionsOf(t).filter((s) => now.current.sessions?.[s]?.alive).length;

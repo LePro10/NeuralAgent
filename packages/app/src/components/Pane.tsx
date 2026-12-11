@@ -34,7 +34,7 @@ import {
   planLight,
   useLightPhase,
 } from "fluid-goo";
-import { memo, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { sessionStateOf } from "../lib/status";
 import { useChanges, useClient, useDaemon } from "../lib/store";
 import { AgentLogo } from "./AgentLogo";
@@ -59,15 +59,32 @@ import { useWsUi } from "./workspace/wsUi";
 type Size = "l" | "m" | "s";
 const sizeOf = (w: number): Size => (w >= 720 ? "l" : w >= 340 ? "m" : "s");
 
-function usePaneSize(ref: { current: HTMLElement | null }): Size {
-  const [size, setSize] = useState<Size>("l");
-  useEffect(() => {
+/** The size each pane had when it was last on screen: a pane mounted again (its tab switched back to) starts there. */
+const lastSize = new Map<string, Size>();
+
+/**
+ * The header's size, measured before the first paint (a layout effect); `null` until then, and
+ * the capsule waits for it: built with the wide set of controls first, its glass group poured the
+ * extra buttons out with motion on every tab switch (R3, the wobble).
+ */
+function usePaneSize(ref: { current: HTMLElement | null }, paneId: string): Size | null {
+  const [size, setSize] = useState<Size | null>(() => lastSize.get(paneId) ?? null);
+  useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([e]) => e && setSize(sizeOf(e.contentRect.width)));
+    if (!el) return;
+    const set = (w: number) => {
+      if (w <= 0) return;
+      const s = sizeOf(w);
+      if (lastSize.size > 500) lastSize.clear();
+      lastSize.set(paneId, s);
+      setSize(s);
+    };
+    set(el.offsetWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => e && set(e.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ref]);
+  }, [ref, paneId]);
   return size;
 }
 
@@ -108,7 +125,8 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const showChanges = useChanges((c) => c.show);
   const { sid, session, profile, isClaude, claudeView } = usePaneSession(content);
   const wrap = useRef<HTMLDivElement>(null);
-  const size = usePaneSize(wrap);
+  const measured = usePaneSize(wrap, paneId);
+  const size = measured ?? "l";
   const renaming = useWsUi((s) => s.renaming === paneId);
   const setRenaming = useWsUi((s) => s.setRenaming);
   const pending = useWsUi((s) => s.pending[paneId]);
@@ -169,7 +187,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   // The pane's controls: one glass capsule, the toolbar's kind (a button that comes or goes as the
   // pane narrows pours in or out of it). "More" only when it holds something the capsule does not
   // (a hosted toolbar has a "…" of its own; splitting stays in the window's Layout menu and keys).
-  const controls = (
+  const controls = measured && (
     <div className="na-pane__actions" role="toolbar" aria-label={`${title}: pane`}>
       {isClaude && sid && size !== "s" && <ClaudeViewSwitch sid={sid} labels={size === "l"} />}
       {/* The same size in every header (a preview's address row sizes its own buttons to it). */}
@@ -229,7 +247,9 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
               {twin}
             </span>
           )}
-          {session && SAYS.has(session.status) && (session.alive || session.status === "error") && (
+          {/* A chat's run bar says the status itself (claude.css hides this one then): until the
+              chat is built the header waits, or the title would jump as the status leaves. */}
+          {session && SAYS.has(session.status) && (session.alive || session.status === "error") && (ready || !(isClaude && claudeView)) && (
             <AgentStatus className="na-pane__status" status={session.status} alive={session.alive} since={session.status_since} variant={size === "s" ? "dot" : "pill"} />
           )}
           <span className="na-pane__fill" />

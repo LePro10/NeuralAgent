@@ -1,5 +1,5 @@
-// How a pane arrives (W5): a new pane, and the panes of a tab switched to, grow in from a little
-// smaller while their content fades in over them (workspace.css `.na-pane[data-enter]`); a pane
+// How a pane arrives (W5, R3): a new pane, and the panes of a tab switched to, stand in place at
+// once while their content fades in from under a veil (workspace.css `.na-pane__veil`); a pane
 // that only moved in the tree (a split wraps it, so React mounts it again) and the window's first
 // wall just stand there (enterRule.ts). The content (a terminal, a chat) mounts a moment after the
 // frame, one pane after the other, so the frame's motion starts at once and no single task builds a
