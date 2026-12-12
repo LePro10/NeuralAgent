@@ -5,6 +5,16 @@ Current state for a fresh session. Start with [../AGENTS.md](../AGENTS.md) (rule
 plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoffs:
 [archive/HANDOFF-2026-10-30.md](archive/HANDOFF-2026-10-30.md) and git history of this file.
 
+## Website rebuild on Fluid Goo 0.20 (2026-12-12)
+Done (local commits, **not pushed, not deployed**): landing, features, security, download, changelog,
+legal, 404 and the admin rebuilt on the site kit (D102, [notes/website.md](notes/website.md)); the old
+site foundation is deleted. Waiting for the owner's look before it goes live.
+- fluid-goo 0.20.0 release is in progress. Until it is on npm, a TEMP override in `pnpm-workspace.yaml`
+  (and the lockfile) points at a local tarball: never commit it.
+- Open: the running live frame does not restyle when the theme is switched after boot (reload needed);
+  the admin was only tested with `/admin/?mock`, not against a real relay; the Features posters are small
+  on desktop; "Neural" remains in the changelog history and the privacy wording by design.
+
 ## After 0.7.0, 2026-12-11 night (done locally, not pushed/released)
 **Next release: 0.7.1 (owner's choice). Release AND deploy only together, once every session is done
 (owner: "alles später, absprechen, wenn alle fertig sind").** Blocker: the website-rebuild session

@@ -1378,3 +1378,20 @@ Owner's night round (`research-local/round-2026-12-11/issues.md` R18–R24, lane
 - **Needs you is tied to the asking agent and tool** (L): an ask ends only with that thread's next tool,
   the asked call's result, a prompt/stop, or the subagent ending; a 60 s idle reminder ends a stale one.
   Why: a background agent's tool calls cleared real open asks. Elicitation counts as needs you.
+
+## D102 — The website is built from the Fluid Goo site kit (2026-12-12)
+- **Why**: the old site stood on its own foundation (`base.css`, `foundation.css`, its own UI kit) with a
+  "terminal aesthetic" that read as AI-made, and ran many scroll effects at once. The app moved to Fluid
+  Goo in D96; the site should look like the app it shows.
+- **What**: one frame, `site/frame/SiteFrame.tsx` (FluidApp + SitePage + SiteHeader bar + SiteFooter, accent
+  system blue like the app); every entry (`landing.tsx`, `features.tsx`, ...) renders its page inside it,
+  pages live in `site/pages/*`, the landing in `site/landing/*`. One scrubbed motion per section. The
+  signature scene shows the app's real default AI light (D100): working panes lit, done ones still,
+  needs-you orange. Facts only; shelved features (D98) are never shown. Posters are generated from the
+  live demo by `scripts/site-posters.mjs`, share cards by `scripts/site-og.mjs`. fluid-goo 0.20 got the
+  site-kit additions upstream (no local copies). The admin was rebuilt on the same kit. The old
+  foundation was deleted once nothing imported it.
+- **Alternatives rejected**: keep the old foundation and restyle it (the structure was the problem);
+  iframes of the live demo for the calm wall (heavy, not reproducible; panes are drawn from the app's
+  own look instead, with posters for phones); a calmer demo light than the app's default (it would
+  show something the app does not do).

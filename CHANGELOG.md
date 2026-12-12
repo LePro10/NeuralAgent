@@ -23,6 +23,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - Working agents send far fewer updates to the app and your phone (about 4x less).
 - Your phone stays quiet while you work at the computer, and still notifies with sound when the app is closed.
 - The screen-edge light on the phone follows the real corners of your screen.
+- New website: a calmer landing page that shows the real app, with one scroll scene per idea; every page (features, security, download, changelog, legal) is rebuilt in the app's design.
+- The admin page is rebuilt in the app's design.
 
 ### Fixed
 - A Claude agent stays "needs you" while its question is open, even while a background agent keeps working.

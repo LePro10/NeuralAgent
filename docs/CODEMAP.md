@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-11 by `node scripts/codemap.mjs` (939 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-12 by `node scripts/codemap.mjs` (904 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -79,7 +79,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **sw.js** (86) — Web remote service worker: shows "an agent needs you" pushes and opens that agent on tap.
 
 ## apps/web/src/
-- **brand.tsx** (45) — The NeuralAgent mark: an N built from terminal panes (same shape as BrandMark in the app). · `BrandMark(), Brand(), Footer()`
+- **brand.tsx** (17) — The NeuralAgent mark: an N built from terminal panes (same shape as BrandMark in the app). · `BrandMark()`
 - **changelog.tsx** (12) — /changelog entry on the Fluid Goo frame. Page: src/site/pages/changelog/. Data: virtual:changelog (CHANGELOG.…
 - **download.tsx** (12) — /download entry on the Fluid Goo frame. Page: src/site/pages/download/.
 - **features.tsx** (12) — /features entry: the spec sheet on the Fluid Goo frame (src/site/frame/SiteFrame.tsx). Page: src/site/pages/f…
@@ -102,7 +102,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **Usage.tsx** (68) — `Usage()`
 - **Users.tsx** (262) — `Devices(), Users()`
 - **api.ts** (358) — Typed client for the relay's JSON API (same origin). The access token lives in memory only; · `interface User, interface Device, type DayStats, interface Count, interface Installs, interface Stats, type ReportStatus, interface Report, interface ReportAnswer, interface ReportDetail, type KeyScope, interface ApiKey, interface AuditEntry, interface Session` +12
-- **charts.tsx** (51) — Counter views on Fluid Goo's Charts and Settings rows. · `DayChart(), DayKeyChart(), CountList()`
+- **charts.tsx** (53) — Counter views on Fluid Goo's Charts and Settings rows. · `DayChart(), DayKeyChart(), CountList()`
 - **countries.ts** (39) — Country helpers: flag emoji from a 2-letter code and a display name. · `flag(), countryName(), countryTag, countryLabel`
 - **format.ts** (23) — `bytes(), ago(), date`
 - **hooks.ts** (38) — `interface Polled, usePolled()`
@@ -169,16 +169,16 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **widgets.ts** (111) — Home-screen widgets (Android app): a compact snapshot of the agents, handed to the native side · `interface WidgetAgent, interface WidgetLimit, interface WidgetSnapshot, widgetSnapshot(), widgetCounts(), widgetSync()`
 
 ## apps/web/src/site/
-- **content.ts** (153) — Shared facts and links for the marketing pages. Only things the product really does · `SITE, MAIL, GITHUB, INSTALL_CMD, AGENTS, SECTIONS, interface NavLink, NAV_LINKS, interface FooterColumn, FOOTER_COLUMNS, FRAME_NAV, FRAME_FOOTER, FRAME_PLATFORMS`
+- **content.ts** (80) — Shared facts and links for the marketing pages. Only things the product really does · `SITE, MAIL, GITHUB, INSTALL_CMD, AGENTS, interface FooterColumn, FRAME_NAV, FRAME_FOOTER, FRAME_PLATFORMS`
 
 ## apps/web/src/site/content/
 - **agents.ts** (42) — The 13 agent CLIs exactly as crates/na-daemon/src/catalog.rs names them (order, names, vendors, commands, ins… · `interface AgentInfo, AGENT_INFO, BYO`
-- **faq.ts** (63) — FAQ data. The accordion AND the FAQPage JSON-LD (static, in index.html) come from this one array. After editi… · `interface Faq, FAQ, plain`
+- **faq.ts** (66) — FAQ data. The accordion AND the FAQPage JSON-LD (static, in index.html) come from this one array. After editi… · `interface Faq, FAQ, LANDING_FAQ, plain`
 - **icons.ts** (12) — Extra lucide icons for the landing sections Spec, Security, Agents, Platforms, Faq, Final.
 - **platforms.ts** (62) — Platforms and download. Download kinds are the keys of /api/releases/latest -> downloads (never re-parse file… · `interface PlatformLink, interface Platform, PLATFORMS`
 - **security.ts** (54) — Security section copy and facts (site-audit.md Part B7, DECISIONS D28). Exact algorithms, honest limits. · `PLAIN, CIPHER_HEX, NONCE_HEX, group4, SEAL_STEPS, FACTS, LIMITS, LEAVES`
 - **spec.ts** (109) — The spec sheet: everything the product does, grouped. Facts only. Neural, Autopilot and History are shelved (… · `interface SpecItem, interface SpecGroup, SPEC`
-- **static.test.ts** (72) — Run: node --experimental-strip-types --test apps/web/src/site/content/static.test.ts
+- **static.test.ts** (63) — Run: node --experimental-strip-types --test apps/web/src/site/content/static.test.ts
 - **sync-static.ts** (81) — Keeps the static parts of apps/web/index.html in step with content/faq.ts: the FAQPage JSON-LD and the no-JS … · `INDEX, richHtml(), faqJsonLd(), noscriptBlock(), synced()`
 
 ## apps/web/src/site/frame/
@@ -186,19 +186,19 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **boot.ts** (29) — First import of every entry on the Fluid Goo frame (see SiteFrame.tsx for the contract).
 
 ## apps/web/src/site/landing/
-- **Calm.tsx** (108) — The signature scene: "one look, you know who needs you". Nine agents at work, each pane's edge wearing the AI… · `Calm()`
-- **Facts.tsx** (55) — A few real facts, as tiles (not identical cards): the big one counts the agents, the solid one is the colour. · `Facts()`
+- **Calm.tsx** (110) — The signature scene: "one look, you know who needs you". Nine panes like the app's own (glyph, name, status w… · `Calm()`
+- **Facts.tsx** (68) — A few real facts, as tiles of different shapes (not identical cards): the big one counts the agents, each of … · `Facts()`
 - **Get.tsx** (62) — Download: free on every computer, the visitor's own system first. No motion: this is the part that is read an… · `Get()`
 - **Hero.tsx** (53) — The first screen: the promise, one action for the visitor's own system, one quiet second, one line of small p… · `Hero()`
 - **Landing.tsx** (60) — The landing page, one calm story: hero → the app arrives → a few facts → calm until it is about you → the rea… · `Landing()`
-- **Live.tsx** (147) — The real app, told in four chapters (kit LiveDemo). Desktop: one live frame joins the shared demo world and e… · `Live()`
+- **Live.tsx** (148) — The real app, told in four chapters (kit LiveDemo). Desktop: one live frame joins the shared demo world and e… · `Live()`
 - **Questions.tsx** (38) — The questions, from the one source (content/faq.ts) that also feeds the static JSON-LD in index.html. · `Questions()`
-- **Remote.tsx** (81) — The phone remote and why it is private. The page turns to ink (ScrollTone); inside, the push is taken apart b… · `Remote()`
+- **Remote.tsx** (71) — The phone remote and why it is private. The page turns to ink (ScrollTone); inside, the push is taken apart b… · `Remote()`
 - **lib.tsx** (46) — Small shared pieces of the landing: a media query hook, the agent glyphs, the orange of "needs you". · `useScheme(), useMedia(), useNarrow, Glyph()`
 
 ## apps/web/src/site/pages/changelog/
-- **Changelog.tsx** (86) — /changelog/: every release in plain words, from CHANGELOG.md (virtual:changelog). The kit's Changelog on its … · `Changelog()`
-- **Inline.tsx** (18) — `**bold**`, `` `code` `` and `[text](https://…)` inside an entry; everything else is plain text (never HTML). · `Inline()`
+- **Changelog.tsx** (125) — /changelog/: every release in plain words, from CHANGELOG.md (virtual:changelog). The newest release is open … · `Changelog()`
+- **Inline.tsx** (19) — `**bold**`, `` `code` `` and `[text](https://…)` inside an entry; everything else is plain text (never HTML). · `Inline()`
 - **model.ts** (56) — The changelog as the page needs it: ids, anchors, titles. Data: `virtual:changelog` (CHANGELOG.md parsed at b… · `type Release, hasItems, released, next, list, latest, idOf, ids, count, fromHash(), interface GroupMeta, GROUP, groupMeta, autoTitle()`
 
 ## apps/web/src/site/pages/download/
@@ -208,14 +208,14 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 
 ## apps/web/src/site/pages/features/
 - **AgentGlyph.tsx** (16) — Mirror of packages/app/src/components/AgentGlyph.tsx (not importable: the app barrel is heavy). Same glyph pe… · `AgentGlyph()`
-- **Features.tsx** (89) — /features/: the spec sheet. A calm head, then everything the product does in groups on hairlines, then the 13… · `Features()`
+- **Features.tsx** (107) — /features/: the spec sheet. A calm head, then everything the product does in groups on hairlines, then the 13… · `Features()`
 
 ## apps/web/src/site/pages/legal/
 - **Legal.tsx** (84) — /imprint/, /privacy/, /terms/: a calm, well-set document. The wording is in content.tsx and stays as it is. · `Legal()`
 - **content.tsx** (128) — The legal texts. The wording is the legal text of the site: change it only when the owner asks. · `UPDATED, interface Section, interface Doc, DOCS, ORDER, slugOf`
 
 ## apps/web/src/site/pages/notfound/
-- **NotFound.tsx** (105) — 404 on the Fluid Goo frame: a quiet "command not found" moment. The path you asked for is echoed as a command… · `NotFound()`
+- **NotFound.tsx** (100) — 404 on the Fluid Goo frame: calm and large. The closest known page is guessed, a few real links follow. Nothi… · `NotFound()`
 
 ## apps/web/src/site/pages/security/
 - **Security.tsx** (173) — /security/: the sealed-in-transit walkthrough with every exact fact, the honest limits, what leaves your comp… · `Security()`
@@ -224,49 +224,12 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **PageHead.tsx** (23) — The head every sub-page starts with: a large title, a lead, optional actions. Calm, left-aligned, generous ai… · `PageHead(), Column()`
 - **close.tsx** (23) — The close above the footer, shared by the sub-pages: the visitor's own download and the live demo. · `useClose()`
 
-## apps/web/src/site/sections/
-- **Agents.tsx** (179) — Agents: the 13 CLIs as a roster beside a live terminal line. Hover, focus or tap a row: the pane shows the co… · `Agents()`
-- **Faq.tsx** (85) — FAQ: an accessible accordion (buttons with aria-expanded, regions), two columns on desktop. The same array re… · `Faq()`
-- **Final.tsx** (66) — Final call to action: the brand mark assembles from five panes as the section scrolls into view (BRIEF 2.5d),… · `Final()`
-- **Hero.tsx** (110) — Hero: the first half of the signature sequence. One centred promise over a soft aura, the OS-aware actions, t… · `Hero()`
-- **Highlights.tsx** (117) — Highlights: five things that set NeuralAgent apart, as a bento of small living panes (the full list moved to … · `Highlights()`
-- **Platforms.tsx** (69) — Download, compact: one tile per system, the visitor's own lit and first in line for the click. Links come from · `Platforms()`
-- **Security.tsx** (272) — Security: "sealed in transit". One real prompt (Allow npm test?) is sealed on the computer, crosses the relay… · `Security()`
-- **Spec.tsx** (132) — /features/ page head and the spec sheet: everything the product does, grouped. Desktop: a category switch (ve… · `Spec()`
-- **Stage.tsx** (26) — Signature sequence, second half: the live window docks and becomes a sticky stage; six chapters scroll beside… · `Stage()`
-- **StageChapter.tsx** (56) — The copy of one chapter, shared by the sticky stage (beside the live window) and the stacked layout (above a … · `ChapterBody()`
-- **StageStack.tsx** (80) — Phones and tablets: no sticky stage and no inline iframe (it would fight the page for the touch). Each chapte… · `StageStack()`
-- **StageSticky.tsx** (243) — The sticky stage (>= 900 px, mouse): one live desktop window and the phone stay pinned while six chapters scr… · `StageSticky()`
-
 ## apps/web/src/site/stage/
-- **Devices.tsx** (177) — The devices of the stage: the desktop window (the site's own chrome around the live app), the phone, and the · `DESK, PHONE, LiveWindow, PhoneDevice, PosterDevice(), PosterLoop()`
 - **LiveFrame.tsx** (237) — One live frame of the demo: a poster that shows instantly, an iframe that joins the shared world behind it, a… · `interface LiveFrameHandle, LiveFrame`
-- **chapters.ts** (112) — The six chapters of the story. Copy uses only facts from research-local/site-overhaul/site-audit.md Part B. · `interface Chapter, CHAPTERS`
-- **mode.ts** (5) — One definition of "the page may run the sticky live stage": room (a 1280 px window cannot be worked with a th… · `STICKY`
-- **signals.ts** (90) — World signals turned into short readout lines for the active chapter ("● Claude Code in billing-api needs you… · `interface Line, clip, statusKind, type Label, agentLabels(), describe(), WATCH`
-- **useStageScroll.ts** (255) — The stage's one scroll loop. It caches where every chapter sits (on resize only), so a scroll frame reads not… · `interface St, presence, TOOLS, interface Geo, arrange(), useStageScroll()`
 - **world.ts** (74) — The landing hosts the shared demo world. The daemon chunk loads lazily (loadWorld is a dynamic import in · `hostWorld(), whenIdle(), saveData(), waitForFrame(), startRoute, frameSrc(), demoHref, pageScheme, posterSrc`
 
 ## apps/web/src/site/ui/
-- **ActivityMark.tsx** (22) — `type ActivityKind, ACTIVITY_LABEL, ActivityMark()`
-- **AgentGlyph.tsx** (16) — Mirror of packages/app/src/components/AgentGlyph.tsx (not importable: the app barrel is heavy). Same glyph pe… · `AgentGlyph()`
-- **Button.tsx** (56) — `Button(), LinkButton()`
-- **CopyCommand.tsx** (26) — A shell command with a copy button: `$ curl … | sh`. The text is selectable, the button announces "Copied". · `CopyCommand()`
-- **Fold.tsx** (26) — A heading with its content. On phones the content folds into a closed <details> so long reference lists do no… · `Fold()`
-- **Footer.tsx** (65) — Footer for every marketing page: columns (Product, Download, Resources, Legal), GitHub, mail, the licence · `Footer()`
-- **Icon.tsx** (32) — Icon sizes on the site, in px. One stroke width (1.6) everywhere, like the app. · `ICON_SIZE, type IconSize, Icon(), GitHubIcon()`
-- **Kbd.tsx** (7) — A keycap. `<Kbd>⌘</Kbd><Kbd>K</Kbd>`. · `Kbd()`
-- **Nav.tsx** (156) — `Nav()`
-- **PaneField.tsx** (270) — The hero background graphic (BRIEF 2.5b): a dim field of tiny panes, tiled like a window manager would · `PaneField()`
-- **PaneTitle.tsx** (25) — Pane title bar: a status mark and a short path-like label in mono, e.g. `agents/side-by-side` · `PaneTitle()`
-- **Reveal.tsx** (81) — `type RevealKind, Reveal(), SlotLines()`
-- **Section.tsx** (59) — Faint column guides (hairlines at 25 / 50 / 75 %). Put inside a `.na-frame`. Desktop only. · `Guides(), Section()`
-- **SendToComputer.tsx** (57) — The canonical download address (with the slash: the bare form costs the receiving computer a redirect). · `SendToComputer()`
 - **hit.ts** (51) — Cookieless visit counting (docs/notes/insights.md): one anonymous beacon per page view to the · `downloadKind(), countVisits()`
-- **hooks.ts** (235) — Small hooks for the marketing pages. No dependencies: IntersectionObserver, matchMedia and ONE shared · `prefersReducedMotion(), useMedia(), useReducedMotion, useIsPhone, useFinePointer, useInView(), usePageVisible(), startScrollLoop(), useScrollProgress(), useActiveSection(), useCopy(), useMoreToRight()`
-- **icons.ts** (9) — The lucide icons the marketing pages use, in one place (one import line for every agent; tree-shaken by name).
-- **index.ts** (21) — Barrel for the marketing foundation. Import from "../ui" (sections) or "./site/ui" (pages). · `ActivityMark, ACTIVITY_LABEL, AgentGlyph, Button, LinkButton, CopyCommand, Fold, Footer, GitHubIcon, Icon, ICON_SIZE, Kbd, Nav, PaneField` +13
-- **page.ts** (54) — Call once, before React renders, from every marketing page entry: · `initPage(), scrollToHash()`
 - **release.ts** (84) — OS detection and the latest release (shared by Nav, Hero, Footer, download page). One fetch per page load. · `interface Latest, type Os, detectOs(), OS_LABEL, isMobileOs, type ReleaseStatus, interface ReleaseState, interface Cta, useRelease(), shortDate()`
 
 ## connectors/

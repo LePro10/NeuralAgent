@@ -40,3 +40,4 @@ Start with [`../AGENTS.md`](../AGENTS.md) (entry point, per-change routine, rule
 | [`notes/autopilot.md`](notes/autopilot.md) | Autopilot: a project agent per workspace with playbook, inbox and chat; connectors (manifest + MCP, generated UI, built-ins, agent-built ones), the Chrome extension, report answers; Teams removed (D87-D89, D91). |
 | [`notes/redesign.md`](notes/redesign.md) | The redesign on Fluid Goo (D96): principles, target structure per surface, build rules, how to check, stages. The brief for every agent that builds UI. |
 | [`notes/fluid-design.md`](notes/fluid-design.md) | The second design (Fluid Goo): the switch, `byDesign` and `X.fluid.tsx`, the token bridge, the rules for fluid twins and screens (D94). |
+| [`notes/website.md`](notes/website.md) | The website: structure (entries, pages, frame), adding a page, scroll-scene rules, posters and share cards, how to view and check it (D102). |
