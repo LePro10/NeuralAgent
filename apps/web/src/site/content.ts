@@ -25,82 +25,9 @@ export const AGENTS = [
   { id: "aider", name: "Aider", cmd: "aider" },
 ] as const;
 
-/**
- * Landing sections in page order. `id` is the anchor and the <Section id>; `path` is the pane title label
- * (`agents/side-by-side`); `nav` is the label when it appears in the nav or the menu.
- */
-export const SECTIONS = [
-  { id: "top", path: "neuralagent/overview", nav: "" },
-  { id: "product", path: "product/walkthrough", nav: "Product" },
-  { id: "highlights", path: "product/highlights", nav: "" },
-  { id: "security", path: "security/sealed-in-transit", nav: "Security" },
-  { id: "download", path: "download/platforms", nav: "Download" },
-  { id: "faq", path: "faq/questions", nav: "" },
-  { id: "start", path: "start/now", nav: "" },
-] as const;
-
-/** Nav and menu entries. `href` starting with "#" scrolls on the landing and links to "/#id" elsewhere. */
-export interface NavLink {
-  label: string;
-  href: string;
-  id?: string;
-  /** Hide the text link between 880 and 1199 px, where the download button next to it says the same word. */
-  hideMid?: boolean;
-}
-export const NAV_LINKS: NavLink[] = [
-  { label: "Features", href: "/features/" },
-  { label: "Live demo", href: "/demo/" },
-  { label: "Security", href: "/security/" },
-  { label: "Download", href: "#download", id: "download", hideMid: true },
-  { label: "Changelog", href: "/changelog/" },
-];
-
 export interface FooterColumn { title: string; links: { label: string; href: string; external?: boolean }[] }
-export const FOOTER_COLUMNS: FooterColumn[] = [
-  {
-    title: "Product",
-    links: [
-      { label: "Overview", href: "/#product" },
-      { label: "Features", href: "/features/" },
-      { label: "Live demo", href: "/demo/" },
-      { label: "Security", href: "/security/" },
-      { label: "Agents", href: "/features/#agents" },
-      { label: "FAQ", href: "/#faq" },
-    ],
-  },
-  {
-    title: "Download",
-    links: [
-      { label: "macOS", href: "/download/" },
-      { label: "Windows", href: "/download/" },
-      { label: "Linux", href: "/download/" },
-      { label: "Android", href: "/download/" },
-      { label: "iPhone (web remote)", href: "/app/" },
-    ],
-  },
-  {
-    title: "Resources",
-    links: [
-      { label: "Changelog", href: "/changelog/" },
-      { label: "GitHub", href: GITHUB, external: true },
-      { label: "Web remote", href: "/app/" },
-      { label: "Contact", href: `mailto:${MAIL}` },
-    ],
-  },
-  {
-    title: "Legal",
-    links: [
-      { label: "Imprint", href: "/imprint/" },
-      { label: "Privacy", href: "/privacy/" },
-      { label: "Terms", href: "/terms/" },
-      { label: "AGPL-3.0 licence", href: `${GITHUB}/blob/main/LICENSE`, external: true },
-    ],
-  },
-];
-
 // ── The new frame (site/frame/SiteFrame.tsx) ──────────────────────────────────────────────────────────────────
 // Header links and footer columns of the Fluid Goo site. No shelved features (Neural, Autopilot, History; D98).
-// The old NAV_LINKS / FOOTER_COLUMNS above stay for the pages still on the old foundation until the cleanup.
 
 /** Header links; `match` is the path prefix that marks the page as current. */
 export const FRAME_NAV = [

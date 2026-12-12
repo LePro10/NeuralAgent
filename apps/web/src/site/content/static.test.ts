@@ -60,12 +60,3 @@ test("internal page links use the trailing-slash form (the relay answers the bar
   }
   assert.deepEqual(bad, []);
 });
-
-test("every aria-labelledby of a Section points at a heading id that exists in the sections", () => {
-  const dir = SITE + "sections/";
-  const src = readdirSync(dir).filter((n) => n.endsWith(".tsx")).map((n) => readFileSync(dir + n, "utf8")).join("\n");
-  const ids = new Set([...src.matchAll(/\bid="([a-z0-9-]+-h)"/g)].map((m) => m[1]));
-  // Section.tsx gives the first h1/h2 the id at runtime when a call site forgot it (the hero headline), so no region is unnamed.
-  const fallback = /querySelector\("h1, h2"\)/.test(readFileSync(SITE + "ui/Section.tsx", "utf8"));
-  for (const m of src.matchAll(/labelledBy="([a-z0-9-]+)"/g)) assert.ok(ids.has(m[1]!) || fallback, `labelledBy="${m[1]}" has no heading with that id`);
-});
