@@ -60,12 +60,12 @@ export function Overview({ stats, days, users, reports, go }: { stats: Polled<St
   return (
     <div className="na-admin__stack">
       <div className="na-admin__stats">
-        <Stat compact value={ins?.active.d7 ?? 0} label="Active installs (7 d)" />
-        <Stat compact value={ins?.active.d30 ?? 0} label="Active installs (30 d)" />
+        <Stat compact value={ins?.active.d7 ?? 0} label="Active (7 d)" />
+        <Stat compact value={ins?.active.d30 ?? 0} label="Active (30 d)" />
         <Stat compact value={s.users} label="Approved users" />
         <Stat compact value={s.pending} label="Pending requests" />
         <Stat compact value={s.open_reports} label="Open reports" />
-        <Stat compact value={s.online} label="Online connections" />
+        <Stat compact value={s.online} label="Online now" />
         <Stat compact value={sumPrefix(t, "dl:")} label={`Downloads (${days} d)`} />
         <Stat compact value={sumPrefix(t, "page:")} label={`Page views (${days} d)`} />
       </div>

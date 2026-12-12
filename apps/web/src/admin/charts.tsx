@@ -4,10 +4,12 @@ import type { ReactNode } from "react";
 import type { Count, DayStats } from "./api";
 
 const label = (day: string) => day.slice(5);
+/** Short x labels for the line chart ("12/2"): the library places a few of them and long ones touch at the right edge on a phone. */
+const shortLabel = (day: string) => `${+day.slice(5, 7)}/${+day.slice(8, 10)}`;
 
 /** A daily series: bars up to a month, a line beyond (90 labels do not fit under bars). */
 export function DayChart({ title, days, values, line, level }: { title: string; days: string[]; values: number[]; line?: boolean; level?: boolean }) {
-  const data = days.map((d, i) => ({ label: label(d), value: values[i] ?? 0 }));
+  const data = days.map((d, i) => ({ label: line ? shortLabel(d) : label(d), value: values[i] ?? 0 }));
   const total = values.reduce((a, b) => a + b, 0);
   const many = data.length > 14;
   return (
