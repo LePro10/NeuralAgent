@@ -11,6 +11,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-12
+
 ### New
 - **Phone widgets** (Android): Agents (who needs you, who works, tap one to open it), Needs you, a one-line strip and Plan limits, in light and dark. They stay current while the app is closed when notifications are on.
 - **Screen corners** (phone): Settings → Appearance lets you set the corner radius of the screen-edge light, Auto or your own value.
@@ -27,6 +29,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - The admin page is rebuilt in the app's design.
 
 ### Fixed
+- "Needs you" ends as soon as you answer, also when you answer in the terminal and the command then runs for a while.
 - A Claude agent stays "needs you" while its question is open, even while a background agent keeps working.
 - A Claude agent that waited a minute for your next prompt shows as ready, not "needs you" or working.
 - An MCP server asking for input shows as "needs you".
