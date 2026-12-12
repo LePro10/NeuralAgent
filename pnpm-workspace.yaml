@@ -2,4 +2,4 @@ packages:
   - apps/*
   - packages/*
 minimumReleaseAgeExclude:
-  - fluid-goo@0.19.0
+  - fluid-goo@0.20.0
