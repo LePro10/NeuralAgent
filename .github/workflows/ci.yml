@@ -12,7 +12,7 @@ concurrency:
 jobs:
   checks:
     name: Checks (types, tokens, protocol, secrets)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, neuralhub]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,7 +51,7 @@ jobs:
 
   android:
     name: Android app
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, neuralhub]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -83,7 +83,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && fromJSON('["self-hosted","neuralhub"]') || matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Linux webview deps

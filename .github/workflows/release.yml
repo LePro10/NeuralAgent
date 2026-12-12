@@ -14,7 +14,7 @@ concurrency:
 jobs:
   version:
     name: Version matches the tag
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, neuralhub]
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -108,7 +108,7 @@ jobs:
     name: Android APK
     needs: version
     environment: release
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, neuralhub]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -150,7 +150,7 @@ jobs:
     # A platform that failed to build is left out rather than holding back the others.
     if: ${{ !cancelled() && needs.android.result == 'success' }}
     environment: release
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, neuralhub]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
