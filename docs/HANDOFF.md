@@ -8,24 +8,17 @@ plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoff
 ## Website rebuild on Fluid Goo 0.20 (2026-12-12)
 Done (committed on main): landing, features, security, download, changelog, legal, 404 and the admin
 rebuilt on the site kit (D102, [notes/website.md](notes/website.md)); the old site foundation is deleted.
-**The owner approved the new site (2026-12-12): deploy it with the joint 0.7.1 release + deploy.**
+**Live since the joint 0.7.1 release + deploy (2026-12-12).**
 - fluid-goo 0.20.0 is published on npm (2026-12-12); `apps/web`, `packages/app`, `packages/ui` depend on it,
   the lockfile is committed, the TEMP tarball override is gone (`apps/web` builds from a clean checkout).
 - Open: the running live frame does not restyle when the theme is switched after boot (reload needed);
   the admin was only tested with `/admin/?mock`, not against a real relay; the Features posters are small
   on desktop; "Neural" remains in the changelog history and the privacy wording by design.
 
-## After 0.7.0, 2026-12-11 night (done locally, not pushed/released)
-**Next release: 0.7.1 (owner's choice). Release AND deploy only together, once every session is done
-(owner: "alles später, absprechen, wenn alle fertig sind").** Blocker: the website-rebuild session
-("Nural Agent Landingpage im Fluid-Goo-Stil") has apps/web on fluid-goo 0.20 (TEMP override in
-pnpm-workspace.yaml/pnpm-lock.yaml, uncommitted; never commit them); it publishes 0.20.0 to npm and commits the
-lockfile at the end of its round, and the new site must not go live before the owner has seen it. Before 0.7.1:
-ask that session (SendMessage) whether it is done; then release from main and deploy. If the site is still not
-approved, build the deploy from a worktree with `git checkout 3e0cda2 -- apps/web`, but first re-apply this
-round's apps/web changes (`git log 3e0cda2..main -- apps/web/src/remote apps/web/app`, e.g. 3c3b548 widgets
-snapshot in Remote.tsx). The app packages were checked on npm 0.19.0 in a clean worktree (typecheck, 347 tests,
-tokens) and the test app was built from it.
+## After 0.7.0, 2026-12-11 night (released as 0.7.1)
+**Released and deployed as 0.7.1 on 2026-12-12** together with the website rebuild (tag `v0.7.1`; relay +
+website live, build `0.7.1+mxjrwvzh`, rollback tag `neuralagent-relay:prev` = 0.7.0). Checks before: typecheck,
+tests, tokens, docs, full cargo suite (`app_host_ends_on_stop` flaked once again, then 3/3 green), web build.
 
 Items R18–R24 of `research-local/round-2026-12-11/issues.md`, lane reports `G`–`L`, decisions D101,
 commits `445f9c9..HEAD`. Checked in the browser, the test app and the Android emulator only (Pixel
@@ -53,8 +46,6 @@ Open:
 - Library asks (fluid-goo): `useGooUnion` forces layout every render; a light already on at mount should
   not pour; re-measure when `--fg-ai-radius` changes; WebView counted as standalone.
 - Suggestion: show "service is older than the app" with a restart button.
-- WARNING: another session (landing round) has an uncommitted TEMP override in `pnpm-workspace.yaml` and
-  `pnpm-lock.yaml` to a local fluid-goo 0.20 tgz. Never commit those two files (nor `ci.yml`).
 
 ## Released 0.7.0 (2026-12-11)
 Both fix rounds below and the whole Fluid Goo redesign shipped as **0.7.0**: tag `v0.7.0`, release run
