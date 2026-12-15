@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-12 by `node scripts/codemap.mjs` (904 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-15 by `node scripts/codemap.mjs` (905 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -791,9 +791,9 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 ## packages/ui/ui/components/effects/
 - **Ambient.fluid.tsx** (12) — Ambient in the fluid design (D94): nothing. The place light at the top of a page is a neural · `FluidAmbient()`
 - **Ambient.tsx** (86) — Ambient light at the top of a page: soft, two- or three-coloured light that · `type AmbientMotion, interface AmbientProps, Ambient`
-- **Logo.fluid.tsx** (82) — The NeuralAgent mark in the fluid design (D94). It stays our brand mark (same geometry, same · `FluidMarkDefs(), FluidLogoMark()`
-- **Logo.tsx** (125) — NeuralHub mark "n.": one monoline stroke and a dot. The right leg stops · `N_PATH, N_DOT, Wordmark(), MarkDefs, LogoMark`
-- **LogoLoader.tsx** (32) — The mark at work: a short light runs along the "n" while the dot breathes. · `LogoLoader()`
+- **Logo.fluid.tsx** (6) — The NeuralAgent logo in the fluid design: the same Impuls logo as Logo.tsx. The logo system · `FluidLogoMark, FluidMarkDefs`
+- **Logo.tsx** (72) — The NeuralAgent logo from the Neural logo system "Impuls" (~/Documents/neuralmarke, frame · `markeStufe, markeSvg(), MarkDefs(), LogoMark(), Wordmark()`
+- **LogoLoader.tsx** (27) — The NeuralAgent logo at work (logo system "Impuls", state `arbeitet`): the blue impulse runs · `LogoLoader()`
 - **RevealText.tsx** (51) — Lines that rise out of a mask, as if set: for page titles and the one · `RevealText()`
 - **Shimmer.tsx** (17) — "Working…" label with a light sweeping across it (see `.shimmer` in · `Shimmer()`
 - **VoiceOrb.tsx** (74) — Voice orb: a small glass sphere with light swirling inside. Small, it is a · `interface VoiceOrbProps, VoiceOrb()`
@@ -844,6 +844,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **layers.ts** (105) — Overlay stack for sheets, menus, context menus, search, lightboxes. · `configureLayers(), closedOnTop(), isTopLayer, openLayerCount, useLayer()`
 - **motion.ts** (91) — Motion vocabulary. The dashboard grew 14 hand-typed spring pairs; they all · `SPRING, squashFor(), type SpringName, EASE, rise(), prefersReducedMotion(), TICK, springPoints(), pointAt()`
 - **navigation.tsx** (132) — Phone navigation: where "back" goes, and how pages move. · `interface NavBack, NavBackProvider, useNavBack(), PUSH, NavPage()`
+- **neuralmarke.ts** (140) — Kopie des Zeichners aus ~/Documents/neuralmarke (src/marke.mjs, Logo-System „Impuls“), nur mit Typen. · `FARBEN, ZUSTAENDE, type Zustand, type Stufe, type Geruest, type SvgOpt, STUFEN, stufeFuer, geometrie(), zeitplan(), CSS, svg(), HUB, AGENT`
 - **surface.tsx** (118) — Surface: where overlays portal to and which layout mode applies. · `type LayoutMode, Surface(), useLayoutMode(), usePortalTarget(), surfaceHeight(), useSurfaceHeight(), useKeyboardInset(), ShellProvider, useShell(), useWidthMode()`
 - **tokens.ts** (103) — JS side of the tokens, for canvases, SVG and inline styles that cannot use · `color, GLOW, TAG_COLORS, SERIES, AMBIENT, type AmbientName, AMBIENT_POSE, SIGNALS, type Signal, PLACES, type Place, ACCENTS, type Accent, GLASS_LEVELS` +6
 - **wallpaper.test.ts** (16)
