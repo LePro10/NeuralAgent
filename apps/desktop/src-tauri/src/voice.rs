@@ -6,11 +6,11 @@
 //! in this window (`call_active`, reported with `duck_call`) the spotter rests; afterwards it
 //! starts again on fresh audio.
 
+use base64::Engine as _;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use base64::Engine as _;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
