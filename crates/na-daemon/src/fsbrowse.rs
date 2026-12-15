@@ -146,6 +146,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
+    #[cfg(unix)]
     #[test]
     fn guarded_folders_stay_shut_for_a_phone_without_full_disk_access() {
         let home = std::env::temp_dir().join(format!("na-fsg-{}", std::process::id()));

@@ -344,6 +344,7 @@ fn probe_fda(home: &Path) -> bool {
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
     #[test]
     fn guarded_folders() {
         let home = Path::new("/Users/me");
@@ -368,6 +369,7 @@ mod tests {
         h
     }
 
+    #[cfg(unix)]
     #[test]
     fn other_spellings_and_links_are_caught() {
         let h = fake_home("spell");
@@ -407,6 +409,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&h);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_gate_shuts_guarded_folders_for_remotes_without_full_disk_access() {
         let h = fake_home("gate");

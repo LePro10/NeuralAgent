@@ -380,7 +380,7 @@ mod tests {
         assert!(m.contains("Unexpected end of input"));
         assert!(syntax_message("index.mjs", "weird").starts_with("index.mjs is incomplete or has a syntax error."));
     }
-
+    #[cfg(unix)]
     #[tokio::test]
     async fn node_check_finds_a_half_written_file() {
         if std::process::Command::new("node").arg("--version").output().is_err() {
