@@ -1092,18 +1092,20 @@ mod tests {
         #[cfg(unix)]
         assert_eq!(upload(&w, &r, "/tmp", "x", "u3", 0, "", true, None).unwrap_err().code, ErrorCode::Forbidden);
         // A file that would fill the disk is refused before anything is written.
-        let free = free_space(&w).expect("statvfs works here");
-        let big = upload(&w, &r, &d, "big.bin", "u4", 0, &b64.encode(b"x"), false, Some(free.min(MAX_UPLOAD)));
-        if free < MAX_UPLOAD + MIN_FREE {
-            assert!(big.unwrap_err().message.starts_with("Not enough space on the computer"));
+        if let Some(free) = free_space(&w) {
+            let big = upload(&w, &r, &d, "big.bin", "u4", 0, &b64.encode(b"x"), false, Some(free.min(MAX_UPLOAD)));
+            if free < MAX_UPLOAD + MIN_FREE {
+                assert!(big.unwrap_err().message.starts_with("Not enough space on the computer"));
+            }
+            assert!(!w.join(".na-upload-u4.part").exists() || free >= MAX_UPLOAD + MIN_FREE);
         }
-        assert!(!w.join(".na-upload-u4.part").exists() || free >= MAX_UPLOAD + MIN_FREE);
         assert!(no_space(3 << 29, 1 << 30).contains("1.5 GB free, this file needs 1.0 GB"));
         // Stopped half way: the cancel removes the part; outside the roots it is refused.
         upload(&w, &r, &d, "half.bin", "u5", 0, &b64.encode(b"half"), false, None).unwrap();
         assert!(w.join(".na-upload-u5.part").exists());
         upload_cancel(&w, &r, &d, "u5").unwrap();
         assert!(!w.join(".na-upload-u5.part").exists());
+        #[cfg(unix)]
         assert_eq!(upload_cancel(&w, &r, "/tmp", "u5").unwrap_err().code, ErrorCode::Forbidden);
         let _ = std::fs::remove_dir_all(&w);
     }
