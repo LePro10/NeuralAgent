@@ -119,7 +119,7 @@ node scripts/dev/env.mjs down --home /tmp/na-neural
 ## macOS input helpers (voice / hotkey tests)
 `scripts/dev/macos/build.sh` compiles `hold <s>` (holds ⌥Space), `holdf5`, `sink <out> [s]`
 (focused text window that saves what was typed), `click x y`, `move x y`, `winid <owner>` into
-`scripts/dev/macos/bin/` (git-ignored). Window screenshot of the real app (read-only):
+its `bin/` folder (git-ignored). Window screenshot of the real app (read-only):
 `screencapture -x -o -l $(scripts/dev/macos/bin/winid neuralagent | head -1) shot.png`.
 Voice E2E without speakers: a dev build with `NEURALAGENT_TEST_MIC=a.wav:b.wav`.
 

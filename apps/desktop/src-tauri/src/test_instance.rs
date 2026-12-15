@@ -217,6 +217,7 @@ mod tests {
         assert_eq!(check_home(Some(&os(&own)), inst).unwrap(), own);
         std::fs::create_dir_all(&own).unwrap();
         assert_eq!(check_home(Some(&os(&own)), inst).unwrap(), own);
+        #[cfg(unix)]
         assert!(check_home(Some(OsStr::new("/tmp/na-testapp")), inst).is_ok());
         std::fs::remove_dir_all(&root).unwrap();
     }
