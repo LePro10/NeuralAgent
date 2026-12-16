@@ -49,6 +49,8 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The action zips results.sarif relative to $HOME; on the runner the workspace is outside /root.
+          HOME: ${{ github.workspace }}
 
   android:
     name: Android app
