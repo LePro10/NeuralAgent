@@ -13,6 +13,7 @@ jobs:
   checks:
     name: Checks (types, tokens, protocol, secrets)
     runs-on: [self-hosted, neuralhub]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
