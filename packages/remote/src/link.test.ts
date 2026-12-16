@@ -46,6 +46,15 @@ const flush = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
 };
 
+/** Polls until `ok()` holds. The sealed handshake awaits WebCrypto on the thread pool, which a fixed number of event-loop turns does not cover on a busy or slow host. */
+async function until(ok: () => boolean, what: string, ms = 5000) {
+  const end = Date.now() + ms;
+  while (!ok()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for: ${what}`);
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
+
 async function setup() {
   FakeWs.all = [];
   (globalThis as any).WebSocket = FakeWs;
@@ -66,25 +75,28 @@ async function setup() {
 
 test("a session opened while the relay socket is down waits for the next socket", async () => {
   const { link, online } = await setup();
-  link.start();
-  await flush();
-  await online(FakeWs.all[0]!);
-  assert.equal(link.status, "online");
-  FakeWs.all[0]!.close();
-  assert.equal(link.status, "offline");
-  // Before the fix this routed the handshake into the closed socket and hung for 15 s.
-  const pending = link.transport("mac")();
-  pending.catch(() => {});
-  await flush();
-  assert.equal(FakeWs.all[0]!.routed("hs1").length, 0);
-  link.wake();
-  await flush();
-  const ws2 = FakeWs.all[1]!;
-  assert.ok(ws2, "wake reconnects at once");
-  await online(ws2);
-  await flush();
-  assert.equal(ws2.routed("hs1").length, 1, "the handshake goes out on the new socket");
-  link.stop();
+  try {
+    link.start();
+    await flush();
+    await online(FakeWs.all[0]!);
+    assert.equal(link.status, "online");
+    FakeWs.all[0]!.close();
+    assert.equal(link.status, "offline");
+    // Before the fix this routed the handshake into the closed socket and hung for 15 s.
+    const pending = link.transport("mac")();
+    pending.catch(() => {});
+    await flush();
+    assert.equal(FakeWs.all[0]!.routed("hs1").length, 0);
+    link.wake();
+    await flush();
+    const ws2 = FakeWs.all[1]!;
+    assert.ok(ws2, "wake reconnects at once");
+    await online(ws2);
+    await until(() => ws2.routed("hs1").length > 0, "the handshake on the new socket");
+    assert.equal(ws2.routed("hs1").length, 1, "the handshake goes out on the new socket");
+  } finally {
+    link.stop();
+  }
 });
 
 test("heartbeat: a relay that answers pings is judged by them", async () => {

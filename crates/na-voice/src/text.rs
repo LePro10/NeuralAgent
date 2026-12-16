@@ -61,9 +61,9 @@ pub fn unfinished(text: &str) -> bool {
         return true;
     }
     const OPEN: &[&str] = &[
-        "und", "oder", "aber", "also", "dann", "weil", "dass", "wenn", "ob", "mit", "für", "zu", "von", "der", "die", "das", "den", "dem", "ein",
-        "eine", "einen", "äh", "ähm", "öhm", "ehm", "hm", "and", "or", "but", "so", "because", "that", "the", "a", "an", "to", "with", "for",
-        "of", "um", "uh", "uhm", "erm",
+        "und", "oder", "aber", "also", "dann", "weil", "dass", "wenn", "ob", "mit", "für", "zu", "von", "der", "die", "das", "den", "dem",
+        "ein", "eine", "einen", "äh", "ähm", "öhm", "ehm", "hm", "and", "or", "but", "so", "because", "that", "the", "a", "an", "to",
+        "with", "for", "of", "um", "uh", "uhm", "erm",
     ];
     normalize(t).rsplit(' ').next().is_some_and(|w| OPEN.contains(&w))
 }

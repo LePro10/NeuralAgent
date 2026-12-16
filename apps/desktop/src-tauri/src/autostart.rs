@@ -736,6 +736,7 @@ mod tests {
     const LOGIN: Autostart = Autostart { service: ServiceStart::Login, window: false };
     const BOOT: Autostart = Autostart { service: ServiceStart::Boot, window: true };
 
+    #[cfg(unix)]
     #[test]
     fn mac_round_trip() {
         let r = root("mac");

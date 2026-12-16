@@ -20,7 +20,8 @@ fn main() -> Result<()> {
     let tsv = std::fs::read_to_string(corpus.join("sentences.tsv")).context("sentences.tsv")?;
     let env = |k: &str, d: f32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
     let base = WakeConfig::default();
-    let mut config = WakeConfig { threshold: env("THRESHOLD", base.threshold), score: env("SCORE", base.score), loose: env("LOOSE", 1.0) > 0.0, ..base };
+    let mut config =
+        WakeConfig { threshold: env("THRESHOLD", base.threshold), score: env("SCORE", base.score), loose: env("LOOSE", 1.0) > 0.0, ..base };
     if let Ok(file) = std::env::var("KEYWORDS") {
         config.keywords = std::fs::read_to_string(file)?.trim().to_string();
     }

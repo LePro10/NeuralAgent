@@ -2489,6 +2489,7 @@ mod tests {
         std::fs::write(out.join("id_rsa"), "key").unwrap();
         let link = sess.join("escape.output");
         let _ = std::fs::remove_file(&link);
+        #[cfg(unix)]
         std::os::unix::fs::symlink(out.join("id_rsa"), &link).unwrap();
         let r = ReadRoots { dirs: vec![base.join("claude/projects")], temps: vec![], project: Some(proj.clone()) };
         assert_eq!(confined(&sess.join("t.output"), &r), Some(sess.join("t.output")));
