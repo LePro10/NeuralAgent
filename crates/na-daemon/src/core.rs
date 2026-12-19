@@ -108,8 +108,6 @@ pub struct Core {
     pub cv: crate::claude_view::ClaudeView,
     pub host_ctl: crate::host::Host,
     pub telemetry: crate::telemetry::Telemetry,
-    pub autopilot: crate::autopilot::Runtime,
-    pub connectors: crate::connectors::Hub,
     /// Who drove each agent's current turn (attention `by`, R24).
     pub drivers: crate::drivers::Drivers,
 }
@@ -122,7 +120,6 @@ pub struct Subscription {
 
 impl Core {
     pub fn load(paths: Paths, env: LoginEnv) -> Arc<Core> {
-        let (ap_state, ap_extra) = crate::autopilot::load(&paths.root);
         let persisted: Persisted = std::fs::read_to_string(paths.state())
             .ok()
             .and_then(|s| serde_json::from_str(&s).map_err(|e| tracing::error!("state.json unreadable: {e}")).ok())
@@ -140,7 +137,6 @@ impl Core {
             orchestrator: OrchState { messages: persisted.orchestrator, ..Default::default() },
             // Their agents stopped with the previous daemon.
             neural: crate::neural::load(&paths.root),
-            autopilot: ap_state,
         };
         state.profiles.extend(persisted.profiles.into_iter().filter(|p| !p.builtin));
         // Processes from a previous daemon run are gone (reboot / crash).
@@ -181,8 +177,6 @@ impl Core {
             cv: Default::default(),
             host_ctl: Default::default(),
             telemetry: Default::default(),
-            autopilot: crate::autopilot::Runtime::with_extra(ap_extra),
-            connectors: Default::default(),
             drivers: Default::default(),
         })
     }
@@ -328,7 +322,10 @@ impl Core {
             | Request::NeuralNoteRemove { .. }
             | Request::NeuralConfirm { .. }) => Box::pin(self.neural_handle(r)).await,
             Request::ReportsMine => crate::telemetry::reports_mine(self).await,
-            Request::Autopilot { op } => Box::pin(crate::autopilot::ops::handle(self, client, op)).await,
+            Request::CoreQuery { op } => match crate::neuralcore::Config::load(&self.paths.root) {
+                Some(cfg) => cfg.query(op).await,
+                None => Err(err(ErrorCode::Unavailable, "no NeuralCore is set up")),
+            },
             Request::OrchClear => {
                 self.orch_clear();
                 Ok(json!(null))
@@ -355,9 +352,7 @@ impl Core {
                 let wait = std::time::Duration::from_secs(if op == "update.install" { 1800 } else { 130 });
                 self.host_ctl.call(&op, args, wait).await
             }
-            Request::HostNotice { topic, .. } if topic == "neural" || topic == "autopilot" => {
-                Err(err(ErrorCode::BadRequest, "reserved topic"))
-            }
+            Request::HostNotice { topic, .. } if topic == "neural" => Err(err(ErrorCode::BadRequest, "reserved topic")),
             Request::HostNotice { topic, data } => {
                 self.emit(Event::HostNotice { topic, data });
                 Ok(Value::Null)
@@ -1487,8 +1482,6 @@ impl Core {
     pub fn shutdown(&self) {
         // Save first, while sessions still count as running, then stop them.
         let _ = self.save_if_dirty();
-        self.autopilot_save();
-        self.connectors.stop_all();
         self.closing.store(true, std::sync::atomic::Ordering::SeqCst);
         for (_, l) in self.live.lock().drain() {
             l.pty.kill();
@@ -1586,11 +1579,6 @@ pub fn apply(s: &mut State, ev: &Event) {
         Event::HostNotice { topic, data } if topic == "neural" => {
             if let Ok(n) = serde_json::from_value(data.clone()) {
                 s.neural = n;
-            }
-        }
-        Event::HostNotice { topic, data } if topic == "autopilot" => {
-            if let Ok(a) = serde_json::from_value(data.clone()) {
-                s.autopilot = a;
             }
         }
         Event::Attention { .. } | Event::HostNotice { .. } => {}

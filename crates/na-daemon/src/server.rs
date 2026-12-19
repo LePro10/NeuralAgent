@@ -96,7 +96,7 @@ async fn serve_socket(core: Arc<Core>, socket: WebSocket) {
             v: PROTOCOL_VERSION,
             daemon_version: env!("CARGO_PKG_VERSION").into(),
             host: core.host.clone(),
-            features: na_protocol::daemon_features(),
+            features: crate::neuralcore::features(&core.paths.root),
         })
         .await;
     run_client(core, client, out, &mut stream).await;

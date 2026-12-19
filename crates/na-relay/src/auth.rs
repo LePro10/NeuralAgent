@@ -118,6 +118,23 @@ pub async fn start(
                 ],
             )
         }
+        "neural" => {
+            let p = r.cfg.neural.as_ref().ok_or_else(|| ApiError::bad("Neural sign-in is not set up"))?;
+            let ep = oidc_endpoints(&r, &p.issuer).await.map_err(|_| ApiError::bad("Neural sign-in is not reachable"))?;
+            url::Url::parse_with_params(
+                &ep.authorization,
+                &[
+                    ("client_id", p.client_id.as_str()),
+                    ("redirect_uri", &callback),
+                    ("response_type", "code"),
+                    ("scope", "openid email profile"),
+                    ("state", &state),
+                    ("nonce", &flow.nonce),
+                    ("code_challenge", &s256(&verifier)),
+                    ("code_challenge_method", "S256"),
+                ],
+            )
+        }
         "test" if r.cfg.test_login => {
             let email = q.email.as_deref().ok_or_else(|| ApiError::bad("email required"))?;
             let id = Identity { provider: "test", subject: email, email, name: q.name.as_deref().unwrap_or(email), avatar: None };
@@ -156,6 +173,7 @@ pub async fn callback(
     let id = match provider.as_str() {
         "github" => github_identity(&r, &code, &flow).await,
         "google" => google_identity(&r, &code, &flow).await,
+        "neural" => neural_identity(&r, &code, &flow).await,
         _ => Err(anyhow::anyhow!("unknown provider")),
     };
     match id {
@@ -264,6 +282,66 @@ async fn google_identity(r: &Relay, code: &str, flow: &Flow) -> anyhow::Result<P
         .and_then(|b| serde_json::from_slice(&b).ok())
         .ok_or_else(|| anyhow::anyhow!("bad id_token"))?;
     google_claims(&claims, &p.client_id, &flow.nonce)
+}
+
+struct OidcEndpoints {
+    authorization: String,
+    token: String,
+}
+
+/// The issuer's discovery document (OpenID Connect Discovery 1.0).
+async fn oidc_endpoints(r: &Relay, issuer: &str) -> anyhow::Result<OidcEndpoints> {
+    let d: Value = r.http.get(format!("{issuer}/.well-known/openid-configuration")).send().await?.error_for_status()?.json().await?;
+    anyhow::ensure!(d["issuer"].as_str().map(|i| i.trim_end_matches('/')) == Some(issuer), "issuer mismatch");
+    let get = |k: &str| d[k].as_str().filter(|u| u.starts_with("https://")).map(str::to_string).ok_or_else(|| anyhow::anyhow!("no {k}"));
+    Ok(OidcEndpoints { authorization: get("authorization_endpoint")?, token: get("token_endpoint")? })
+}
+
+async fn neural_identity(r: &Relay, code: &str, flow: &Flow) -> anyhow::Result<ProviderUser> {
+    let p = r.cfg.neural.as_ref().ok_or_else(|| anyhow::anyhow!("not set up"))?;
+    let ep = oidc_endpoints(r, &p.issuer).await?;
+    let callback = format!("{}/auth/neural/callback", r.cfg.public_url);
+    let tok: Value = r
+        .http
+        .post(&ep.token)
+        .form(&[
+            ("client_id", p.client_id.as_str()),
+            ("client_secret", &p.client_secret),
+            ("code", code),
+            ("redirect_uri", &callback),
+            ("grant_type", "authorization_code"),
+            ("code_verifier", &flow.verifier),
+        ])
+        .send()
+        .await?
+        .json()
+        .await?;
+    let id_token = tok["id_token"].as_str().ok_or_else(|| anyhow::anyhow!("no id_token: {}", tok["error"]))?;
+    // Same trust as for Google: straight from the issuer's token endpoint over TLS.
+    let claims: Value = id_token
+        .split('.')
+        .nth(1)
+        .and_then(unb64u)
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .ok_or_else(|| anyhow::anyhow!("bad id_token"))?;
+    neural_claims(&claims, &p.issuer, &p.client_id, &flow.nonce)
+}
+
+fn neural_claims(c: &Value, issuer: &str, client_id: &str, nonce: &str) -> anyhow::Result<ProviderUser> {
+    anyhow::ensure!(c["iss"].as_str().map(|i| i.trim_end_matches('/')) == Some(issuer), "issuer");
+    let aud_ok =
+        c["aud"].as_str() == Some(client_id) || c["aud"].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(client_id)));
+    anyhow::ensure!(aud_ok, "audience");
+    anyhow::ensure!(c["exp"].as_i64().unwrap_or(0) > now(), "expired");
+    anyhow::ensure!(c["nonce"].as_str().is_some_and(|n| ct_eq(n.as_bytes(), nonce.as_bytes())), "nonce");
+    anyhow::ensure!(c["email_verified"].as_bool() == Some(true), "email not verified");
+    let email = c["email"].as_str().ok_or_else(|| anyhow::anyhow!("email"))?;
+    Ok(ProviderUser {
+        subject: c["sub"].as_str().ok_or_else(|| anyhow::anyhow!("sub"))?.to_string(),
+        email: email.to_string(),
+        name: c["name"].as_str().or(c["preferred_username"].as_str()).unwrap_or(email).to_string(),
+        avatar: c["picture"].as_str().map(str::to_string),
+    })
 }
 
 fn google_claims(c: &Value, client_id: &str, nonce: &str) -> anyhow::Result<ProviderUser> {
@@ -555,6 +633,33 @@ mod tests {
             bad[k] = v;
             assert!(google_claims(&bad, "cid", "n1").is_err(), "{k}");
         }
+    }
+
+    #[test]
+    fn neural_claims_are_checked() {
+        let iss = "https://login.example.org";
+        let ok = json!({"iss":"https://login.example.org/","aud":["cid"],"exp":now()+60,"nonce":"n1","email_verified":true,"sub":"1","email":"a@b.c","preferred_username":"a"});
+        assert_eq!(neural_claims(&ok, iss, "cid", "n1").unwrap().name, "a");
+        for (k, v) in [
+            ("aud", json!(["other"])),
+            ("nonce", json!("n2")),
+            ("email_verified", json!(false)),
+            ("exp", json!(now() - 1)),
+            ("iss", json!("https://evil.example")),
+        ] {
+            let mut bad = ok.clone();
+            bad[k] = v;
+            assert!(neural_claims(&bad, iss, "cid", "n1").is_err(), "{k}");
+        }
+    }
+
+    #[test]
+    fn neural_sign_in_is_hidden_unless_configured() {
+        let mut c = crate::config::Config::local("https://agent.example");
+        assert!(!c.providers().contains(&"neural"));
+        c.neural =
+            Some(crate::config::Oidc { issuer: "https://login.example.org".into(), client_id: "c".into(), client_secret: "s".into() });
+        assert!(c.providers().contains(&"neural"));
     }
 
     #[test]

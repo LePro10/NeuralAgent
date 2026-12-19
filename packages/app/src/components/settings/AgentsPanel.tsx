@@ -5,7 +5,7 @@ import type { CatalogEntry, Profile, Session } from "@neuralagent/protocol";
 import { useLayoutMode } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, ArrowUpRightIcon, Banner, Button, SegmentedControl, SettingRow, SettingsGroup, Skeleton } from "fluid-goo";
 import { useState } from "react";
-import { builderAgents } from "../../lib/autopilot";
+import { builderAgents } from "../../lib/profiles";
 import { phoneRouter } from "../../lib/phoneRoute";
 import { closeSettings } from "../../lib/settingsRoute";
 import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
@@ -68,7 +68,7 @@ export function AgentsPanel() {
     }
   };
 
-  // Agents NeuralAgent may start on its own (autopilot, connector builds, Neural), default first.
+  // Agents NeuralAgent may start on its own (Neural), default first.
   const agents = builderAgents(profiles, catalog, settings?.default_profile);
   const installed = (catalog ?? []).filter((a) => a.installed);
   const available = (catalog ?? []).filter((a) => !a.installed);
@@ -91,8 +91,8 @@ export function AgentsPanel() {
           <SelectRow stack
             anchor="default-agent"
             label="Default agent"
-            description="Started by the autopilot, connector builds and Neural"
-            keywords={["autopilot", "connector", "neural"]}
+            description="Started by Neural"
+            keywords={["neural"]}
             value={agents.find((a) => a.id === settings?.default_profile) ? settings!.default_profile! : agents[0]!.id}
             options={agents.map((a) => ({ value: a.id, label: twinName(a, agents) }))}
             onChange={(default_profile) => void set({ default_profile })}

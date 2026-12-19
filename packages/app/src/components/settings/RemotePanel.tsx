@@ -31,7 +31,18 @@ function SignIn({ remote }: { remote: RemoteState }) {
   const platform = usePlatform();
   const [message, setMessage] = useState("");
   const [waiting, setWaiting] = useState(false);
-  const start = async (provider: "google" | "github") => {
+  // "Continue with Neural" shows only when this relay has it set up (its sign-in options say so).
+  const [neural, setNeural] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch(`${remote.relay}/api/config`)
+      .then((r) => r.json())
+      .then((c: { providers?: string[] }) => live && setNeural(!!c.providers?.includes("neural")), () => {});
+    return () => {
+      live = false;
+    };
+  }, [remote.relay]);
+  const start = async (provider: "google" | "github" | "neural") => {
     const r = await act<{ url: string }>({ m: "remote_sign_in", p: { provider, message: message.trim() || undefined } });
     if (!r) return;
     platform.openExternal(r.url);
@@ -57,6 +68,11 @@ function SignIn({ remote }: { remote: RemoteState }) {
             <Button variant="soft" onClick={() => void start("github")}>
               Continue with GitHub
             </Button>
+            {neural && (
+              <Button variant="soft" onClick={() => void start("neural")}>
+                Continue with Neural
+              </Button>
+            )}
           </Actions>
         </Block>
       </SettingsGroup>

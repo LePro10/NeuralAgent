@@ -410,7 +410,7 @@ html[data-design="fluid"] .na-keys textarea:focus-visible {
 }
 
 /* A page that is not rebuilt yet may wrap its <Page> in a box of its own (`relative h-full`: Usage,
-   Autopilot). The pane's scroller takes that box as its content: no top margin (the bar's spacer is
+   History). The pane's scroller takes that box as its content: no top margin (the bar's spacer is
    inside it) and as tall as what it holds, so the room for the tab bar comes after the content.
    Unlayered: the box's height is a utility class. */
 .na-phone .fg-pane__scroller > :first-child:has(> .fg-navbar-spacer) {

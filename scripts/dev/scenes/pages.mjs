@@ -1,7 +1,7 @@
 // Tour of the main pages. Seed first (env.mjs up --seed [--llm]).
-// Usage: node scripts/dev/shot.mjs pages [neural agents workspaces autopilot history usage mcp settings]
+// Usage: node scripts/dev/shot.mjs pages [neural agents workspaces history usage mcp settings]
 // Phones have three tabs (Agents, Projects, Settings); `more` finds the rest (shot.mjs).
-// Neural, Autopilot and History are shelved (lib/archive.ts) and have no step here.
+// Neural and History are shelved (lib/archive.ts) and have no step here.
 //
 // Usage shows plan limits only once a CLI reported them: the step feeds Claude Code's statusline
 // input (`rate_limits`: one window under 80 %, one over, one at 100 %) through the seed's stand-in

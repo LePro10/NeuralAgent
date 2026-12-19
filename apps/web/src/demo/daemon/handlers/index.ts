@@ -278,8 +278,8 @@ function dispatch(sim: Sim, conn: Conn, req: Request): unknown {
       throw new ApiErr("bad_request", "The live demo does not send reports. Install NeuralAgent to report a problem.");
     case "reports_mine":
       return [];
-    case "autopilot":
-      return null; // the demo shows a small fixed autopilot; requests change nothing
+    case "core_query":
+      throw new ApiErr("unavailable", "The live demo has no NeuralCore.");
   }
   const never: never = req;
   throw new ApiErr("bad_request", `Unknown request ${(never as { m?: string }).m ?? ""}`);

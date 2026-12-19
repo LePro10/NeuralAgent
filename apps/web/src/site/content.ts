@@ -27,7 +27,7 @@ export const AGENTS = [
 
 export interface FooterColumn { title: string; links: { label: string; href: string; external?: boolean }[] }
 // ── The new frame (site/frame/SiteFrame.tsx) ──────────────────────────────────────────────────────────────────
-// Header links and footer columns of the Fluid Goo site. No shelved features (Neural, Autopilot, History; D98).
+// Header links and footer columns of the Fluid Goo site. No shelved features (Neural, History; D98).
 
 /** Header links; `match` is the path prefix that marks the page as current. */
 export const FRAME_NAV = [

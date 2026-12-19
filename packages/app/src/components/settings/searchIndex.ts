@@ -58,7 +58,7 @@ export const ROWS: IndexRow[] = [
   { section: "notifications", anchor: "alerts", label: "When an agent finishes, needs you or fails", keywords: ["sound", "chime", "push", "notification"] },
   { section: "notifications", anchor: "test", label: "Send a test alert", keywords: ["try", "sound", "chime"] },
   { section: "notifications", anchor: "sound", label: "Alert sound", keywords: ["sound", "chime", "tone", "finished", "glass", "drop", "bell"] },
-  { section: "agents", anchor: "default-agent", label: "Default agent", keywords: ["autopilot", "connector", "neural starts"] },
+  { section: "agents", anchor: "default-agent", label: "Default agent", keywords: ["neural starts"] },
   { section: "agents", anchor: "claude-view", label: "Open Claude agents as", keywords: ["chat", "terminal", "default view"] },
   { section: "agents", anchor: "available", label: "Install an agent", keywords: ["claude code", "codex", "gemini", "opencode", "cli", "available"] },
   { section: "agents", anchor: "refresh", label: "Look for agents again", keywords: ["refresh", "detect", "installed"] },

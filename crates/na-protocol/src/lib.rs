@@ -12,12 +12,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
-mod autopilot;
 mod claude;
 mod neural;
-pub use autopilot::*;
+mod neuralcore;
 pub use claude::*;
 pub use neural::*;
+pub use neuralcore::*;
 
 pub const PROTOCOL_VERSION: u32 = 1;
 
@@ -25,24 +25,13 @@ pub const PROTOCOL_VERSION: u32 = 1;
 /// newer messages and requests only to daemons that list them: over the relay an older daemon
 /// closes the session on a message it cannot parse. Add a name with every new client message or
 /// request a new web remote might send to an older computer.
-pub const DAEMON_FEATURES: &[&str] = &[
-    "call_warm",
-    "files",
-    "neural",
-    "host_system",
-    "cv_stop_task",
-    "neural_cleanup",
-    "autopilot",
-    "reports_mine",
-    "connector_recover",
-    "upload_pieces",
-    "attention_by",
-];
+pub const DAEMON_FEATURES: &[&str] =
+    &["call_warm", "files", "neural", "host_system", "cv_stop_task", "neural_cleanup", "reports_mine", "upload_pieces", "attention_by"];
 
-/// Shelved features (D98): Neural's watcher and the autopilot do not run and are not advertised;
+/// Shelved features (D98): Neural's watcher does not run and are not advertised;
 /// their code and their saved data stay. The app has the same switch (`packages/app/src/lib/archive.ts`).
 /// To bring one back, take its name out here and there.
-pub const ARCHIVED: &[&str] = &["neural", "autopilot"];
+pub const ARCHIVED: &[&str] = &["neural"];
 
 /// Is this feature shelved?
 pub fn archived(feature: &str) -> bool {
@@ -317,10 +306,6 @@ pub struct State {
     #[serde(default)]
     #[ts(as = "Option<NeuralState>", optional)]
     pub neural: NeuralState,
-    /// Autopilot: project agents, their inboxes and connectors (absent from older daemons).
-    #[serde(default)]
-    #[ts(as = "Option<AutopilotState>", optional)]
-    pub autopilot: AutopilotState,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
@@ -1623,12 +1608,12 @@ pub enum Request {
         #[ts(type = "unknown")]
         data: Value,
     },
-    /// Autopilot (D87): every operation of project agents and connectors. Feature "autopilot".
-    Autopilot {
-        op: AutopilotOp,
-    },
     /// The problem reports this device sent, with their status (feature "reports_mine").
     ReportsMine,
+    /// Ask the user's NeuralCore (optional; feature "neuralcore", only where a Core is configured).
+    CoreQuery {
+        op: CoreOp,
+    },
     // Neural's own state (D61-D64)
     /// How much Neural speaks on its own.
     NeuralMode {

@@ -11,6 +11,13 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ## [Unreleased]
 
+### New
+- **Connect your own NeuralCore (optional).** If you run NeuralCore, add its address and an access token and "Ask NeuralCore…" appears in the command palette: search your notes or mail, open a hit. Without it nothing changes and nothing shows.
+- **"Continue with Neural" at sign-in**, shown only on relays that have a Neural sign-in server set up.
+
+### Improved
+- **Autopilot and its connectors are removed for good.** They were already switched off since 0.7.0; the code, the saved autopilot data handling and the Chrome extension are gone.
+
 ## [0.7.1] - 2026-12-12
 
 ### New

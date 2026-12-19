@@ -34,3 +34,9 @@ export function splitArgs(line: string): string[] {
 export function joinArgs(args: string[]): string {
   return args.map((a) => (a === "" || /[\s'"]/.test(a) ? `"${a.replace(/"/g, "'")}"` : a)).join(" ");
 }
+
+/** The coding agents NeuralAgent may start on its own (new agent in a project): installed ones, not the plain terminal, the default first. */
+export function builderAgents(profiles: Profile[] | undefined, catalog: CatalogEntry[] | undefined, defaultId: string | undefined): Profile[] {
+  const list = launchable(profiles, catalog).filter((p) => p.engine !== "shell");
+  return [...list.filter((p) => p.id === defaultId), ...list.filter((p) => p.id !== defaultId)];
+}

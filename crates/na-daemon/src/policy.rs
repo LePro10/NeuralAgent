@@ -100,6 +100,8 @@ pub fn check(core: &Core, client: &ClientInfo, req: &Request) -> Result<(), ApiE
         {
             Err(err(ErrorCode::Forbidden, "only the user can do this"))
         }
+        // The user's Core holds private notes and mail: Neural does not read it through this path.
+        Request::CoreQuery { .. } if client.kind == ClientKind::Orchestrator => Err(err(ErrorCode::Forbidden, "only the user can do this")),
         // Neural does not talk to itself.
         Request::OrchSend { .. } | Request::OrchClear | Request::LlmTest if client.kind == ClientKind::Orchestrator => {
             Err(err(ErrorCode::BadRequest, "not available to the orchestrator"))
@@ -107,21 +109,6 @@ pub fn check(core: &Core, client: &ClientInfo, req: &Request) -> Result<(), ApiE
         // Only a person answers Neural's confirmations or changes how it works (D63).
         Request::NeuralConfirm { .. } | Request::NeuralMode { .. } if client.kind == ClientKind::Orchestrator => {
             Err(err(ErrorCode::Forbidden, "only the user can do this"))
-        }
-        // Neural never drives the autopilot; phones answer and decide, but setup stays on the desktop.
-        Request::Autopilot { .. } if client.kind == ClientKind::Orchestrator => Err(err(ErrorCode::Forbidden, "only the user can do this")),
-        Request::Autopilot { op } => {
-            use na_protocol::AutopilotOp as Op;
-            match op {
-                Op::PilotSend { .. }
-                | Op::PilotRun { .. }
-                | Op::PilotStop { .. }
-                | Op::ItemUpdate { .. }
-                | Op::ItemSend { .. }
-                | Op::Confirm { .. }
-                | Op::SuggestionDecide { .. } => Ok(()),
-                _ => needs("setting up the autopilot or its connectors"),
-            }
         }
         Request::CatalogRefresh => Ok(()),
         _ => Ok(()),

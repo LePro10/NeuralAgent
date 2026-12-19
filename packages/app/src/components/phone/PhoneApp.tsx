@@ -26,7 +26,6 @@ import { takeSettingsSection, useSettingsRoute } from "../../lib/settingsRoute";
 import { ShellSlotsProvider } from "../../lib/shellSlots";
 import { sessionStateOf } from "../../lib/status";
 import { useClient, useDaemon } from "../../lib/store";
-import { AutopilotPage, PhoneConnector, PhoneConnectors } from "../autopilot/AutopilotPage";
 import { FilePage, FilesFolderPage } from "../files/PhoneFiles";
 import { HistoryPage } from "../HistoryPage";
 import { NeuralPage } from "../NeuralPage";
@@ -166,7 +165,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
 
   const top = stack.at(-1);
   // A shelved page (lib/archive.ts) that a link or the last visit still names: Agents stands in.
-  const shelved = (tab === "neural" && isArchived("neural")) || stack.some((r) => (r.k === "history" && isArchived("history")) || ((r.k === "autopilot" || r.k === "connectors" || r.k === "connector") && isArchived("autopilot")));
+  const shelved = (tab === "neural" && isArchived("neural")) || stack.some((r) => (r.k === "history" && isArchived("history")));
   useEffect(() => {
     if (shelved) phoneRouter().go({ tab: "agents", stack: [] });
   }, [shelved]);
@@ -315,10 +314,9 @@ function ConnectionAccessory() {
 
 type DaemonState = NonNullable<ReturnType<typeof useClient>["state"]>;
 
-/** A page's title from the computer's state (a project's or a connector's name). */
+/** A page's title from the computer's state (a project's name). */
 function liveTitle(state: DaemonState | null | undefined, r: Route): string | undefined {
   if (r.k === "project") return state?.workspaces.find((w) => w.id === r.id)?.name;
-  if (r.k === "connector") return state?.autopilot?.connectors.find((x) => x.id === r.id)?.manifest.name;
   if (r.k === "agent") return state?.sessions[r.sid]?.title;
   return undefined;
 }
@@ -330,12 +328,6 @@ function titleOf(r: Route): string {
       return cachedAgent(r.sid)?.title ?? "Agent";
     case "project":
       return "Project";
-    case "autopilot":
-      return "Autopilot";
-    case "connectors":
-      return "Connectors";
-    case "connector":
-      return "Connector";
     case "history":
       return r.project ? "Past conversations" : "History";
     case "usage":
@@ -373,12 +365,6 @@ function RoutePage({ route }: { route: Route }) {
       return null;
     case "project":
       return <ProjectPage id={route.id} />;
-    case "autopilot":
-      return <AutopilotPage />;
-    case "connectors":
-      return <PhoneConnectors />;
-    case "connector":
-      return <PhoneConnector id={route.id} />;
     case "history":
       return <HistoryPage project={route.project} />;
     case "usage":

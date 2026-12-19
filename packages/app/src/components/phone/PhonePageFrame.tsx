@@ -14,7 +14,7 @@ export function PhonePageFrame({ title, eyebrow, actions, header, children, head
   const scroller = useMobileShell()?.scroller ?? null;
   const root = !pane || pane.index === 0;
 
-  // A page that scrolls itself (Autopilot's chat) gets the pane's scroller.
+  // A page that scrolls itself (History) gets the pane's scroller.
   useLayoutEffect(() => {
     if (!scrollRef) return;
     (scrollRef as RefObject<HTMLElement | null>).current = scroller;

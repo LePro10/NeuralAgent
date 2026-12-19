@@ -20,8 +20,9 @@ phone. Free and open source, for macOS, Windows, Linux and Android.
   through an end-to-end encrypted relay. A push says who is waiting.
 - **Say "Hey Neural".** An orchestrator starts agents, answers their prompts and reports back.
   Wake word, speech to text and the voice all run on your computer.
-- **Autopilot.** It reads your Discord, GitHub and mail through connectors, sorts what comes in
-  and drafts the answers. You decide what it may do.
+- **Works alone, and with NeuralCore.** Everything above needs no account and no server of ours.
+  If you run your own [NeuralCore](docs/notes/neuralcore.md), you can connect it and search your
+  notes and mail from the command palette. Off and invisible until you set it up.
 - **Files, changes, history.** Git status and the diff of what an agent changed, a readable chat
   for Claude Code, searchable past conversations.
 

@@ -1,13 +1,10 @@
 // Phones: the Agents tab, the app's home. Every agent across all projects, sorted by what it needs
-// from you (AgentList), "+" for a new one, and Autopilot where the computer has it.
-import { Button, EmptyState, NavigationBarButton, PlusIcon, SettingRow, SettingsGroup } from "fluid-goo";
+// from you (AgentList), "+" for a new one.
+import { Button, EmptyState, NavigationBarButton, PlusIcon } from "fluid-goo";
 import { useMemo, useState } from "react";
-import { attentionCount } from "../../lib/autopilot";
 import { buildInbox, type Inbox } from "../../lib/inbox";
-import { ALL_PAGES } from "../../lib/nav";
-import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
+import { usePhoneNav } from "../../lib/phoneRoute";
 import { useCatalogSheet, useDaemon } from "../../lib/store";
-import { useAutopilotSupported } from "../autopilot/hooks";
 import { AgentList } from "./AgentList";
 import { useOffline } from "./ConnectionBanner";
 import { NewSheet } from "./NewSheet";
@@ -29,16 +26,12 @@ export function inboxLine(i: Inbox): string | undefined {
   return [plural(i.counts.all, "agent"), i.counts.needs ? `${i.counts.needs} need${i.counts.needs === 1 ? "s" : ""} you` : i.counts.working ? `${i.counts.working} working` : ""].filter(Boolean).join(" · ");
 }
 
-const AUTOPILOT = ALL_PAGES.find((p) => p.optional === "autopilot")!;
-
 export function AgentsInbox() {
   const inbox = useInbox();
   const loaded = useHasState();
   const retap = usePhoneNav((s) => (s.tab === "agents" ? s.retap : 0));
   const openCatalog = useCatalogSheet((c) => c.setOpen);
   const [adding, setAdding] = useState(false);
-  const autopilot = useAutopilotSupported();
-  const attention = useDaemon((c) => attentionCount(c.state?.autopilot));
   const offline = useOffline();
   return (
     <>
@@ -77,18 +70,6 @@ export function AgentsInbox() {
           </div>
         ) : (
           <AgentList inbox={inbox} label="Agents" />
-        )}
-        {loaded && autopilot && (
-          <SettingsGroup>
-            <SettingRow
-              icon={<AUTOPILOT.Icon />}
-              iconColor="gray"
-              label="Autopilot"
-              description="A project agent with its own inbox"
-              detail={attention > 0 ? String(attention) : undefined}
-              onClick={() => phoneRouter().push({ k: "autopilot" })}
-            />
-          </SettingsGroup>
         )}
       </PhonePageFrame>
       <NewSheet open={adding} onClose={() => setAdding(false)} />

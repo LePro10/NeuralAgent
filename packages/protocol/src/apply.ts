@@ -1,4 +1,4 @@
-import type { AutopilotState, Event, NeuralState, State } from "./gen/index.ts";
+import type { Event, NeuralState, State } from "./gen/index.ts";
 
 /** Messages kept in the conversation with Neural (`KEEP` in crates/na-daemon/src/orch.rs). */
 const ORCH_KEEP = 100;
@@ -53,8 +53,6 @@ export function apply(s: State, ev: Event): State {
     case "host_notice":
       // Neural's own state (tasks, memory, observations) travels as a host notice (D64).
       if (ev.topic === "neural" && ev.data && typeof ev.data === "object") return { ...s, neural: ev.data as NeuralState };
-      // Autopilot: the full state (pilots, inbox, chat, connectors) replaces the old one (D87).
-      if (ev.topic === "autopilot" && ev.data && typeof ev.data === "object") return { ...s, autopilot: ev.data as AutopilotState };
       return s;
     case "attention":
       return s;

@@ -1133,7 +1133,7 @@ built-in rate limits: the user sets routines or asks in the chat. The playbook l
 home, not the project folder, so a coding agent working in the project cannot edit its own
 instructions. Alternatives: a mode of Neural (mixes projects, too much reach), GPT-style
 assistant templates (the owner wants exact per-project instructions plus a setup interview).
-Notes: `docs/notes/autopilot.md`.
+Notes: removed with D103 (see git history before the `core` branch).
 
 ## D88 — Teams and swarms are removed (2026-11-03)
 Race, build + review (`NeuralTeam*`, `start_team`), the classic swarm (`swarm.rs`, `Swarm*`) and
@@ -1395,3 +1395,14 @@ Owner's night round (`research-local/round-2026-12-11/issues.md` R18–R24, lane
   iframes of the live demo for the calm wall (heavy, not reproducible; panes are drawn from the app's
   own look instead, with posters for phones); a calmer demo light than the app's default (it would
   show something the app does not do).
+
+## D103 — Autopilot removed; NeuralCore is an optional link (2026-12-19)
+NeuralAgent is a public app that must work for anyone alone. The shelved Autopilot (D87, D98) and its
+own connectors (Discord, GitHub, mail, web API, browser, the Chrome extension) were deleted instead of
+kept: code, protocol (`Request::Autopilot`, `State.autopilot`), phone routes, demo data. Old saved
+`autopilot.json` is simply ignored. Context from outside now comes from the user's NeuralCore, if they
+have one: `crates/na-daemon/src/neuralcore.rs`, off unless URL and token are configured, invisible
+otherwise (`docs/notes/neuralcore.md`). Sign-in: "Continue with Neural" is a generic OIDC provider in
+the relay, shown only when configured. Alternatives rejected: keep Autopilot shelved (dead weight in a public
+repo); a settings form for the Core token (it would make the feature visible to everyone).
+

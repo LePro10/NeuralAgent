@@ -234,7 +234,7 @@ export function Remote() {
   return <Hosts hosts={hosts} onPick={choose} />;
 }
 
-const LABEL: Record<string, string> = { google: "Continue with Google", github: "Continue with GitHub" };
+const LABEL: Record<string, string> = { google: "Continue with Google", github: "Continue with GitHub", neural: "Continue with Neural" };
 
 function SignIn({ error }: { error: string | null }) {
   const [providers, setProviders] = useState<string[] | null>(null);

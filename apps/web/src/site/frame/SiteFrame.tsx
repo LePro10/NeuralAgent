@@ -33,7 +33,7 @@
  *     (the old foundation); import only `site/ui/release` (the `useRelease` hook) and `site/ui/hit` from the old tree.
  *   - render its own header, footer, theme switch, `FluidApp` or `SitePage`, or set `html`/`body` styles or `scroll-padding`.
  *   - hard-code colours (raw hex); use `--fg-*` tokens, or `light-dark()` pairs handed to kit props.
- *   - mention shelved features (Neural, Autopilot, History; D98).
+ *   - mention shelved features (Neural, History; D98).
  * Page CSS: import it from the page component, after the frame (boot) has loaded; prefix classes with the page's own
  * name (`nf-`, `ft-`, …) and never restyle `.fg-*` or `.na-frame-*` classes.
  */

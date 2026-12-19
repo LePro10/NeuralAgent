@@ -35,7 +35,7 @@ import {
   type SessionListSection,
 } from "fluid-goo";
 import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { builderAgents } from "../lib/autopilot";
+import { builderAgents } from "../lib/profiles";
 import { shortAgo, useNow } from "../lib/agentui";
 import { buildInbox } from "../lib/inbox";
 import { openAgentOnDesktop } from "../lib/openAgent";

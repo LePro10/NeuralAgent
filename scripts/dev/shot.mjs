@@ -103,12 +103,11 @@ for (const dev of devices) {
     // Settings sections that used to be pages of their own.
     const IN_SETTINGS = ["MCP servers", "Remote access"];
     // Phones (four tabs: Agents, Neural, Projects, Settings): everything else is a row on the
-    // Agents page (Autopilot) or on Settings (History, Usage, MCP servers, Remote access, …).
-    const ON_AGENTS = ["Autopilot"];
+    // Settings (History, Usage, MCP servers, Remote access, …).
     const more = async (name) => {
       const section = IN_SETTINGS.includes(name);
       if (phone) {
-        await go(ON_AGENTS.includes(name) ? "Agents" : "Settings");
+        await go("Settings");
         if (name !== "Settings") {
           const row = p.getByRole("button", { name: new RegExp(`^${name}`) }).first();
           // Centre it: at the bottom edge it sits under the Dock. A re-tapped tab scrolls to the top first.

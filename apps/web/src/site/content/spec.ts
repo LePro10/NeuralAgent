@@ -1,4 +1,4 @@
-// The spec sheet: everything the product does, grouped. Facts only. Neural, Autopilot and History are shelved (D98): not here.
+// The spec sheet: everything the product does, grouped. Facts only. Neural and History are shelved (D98): not here.
 // One plain line each. No version badges here: the page ships together with the release that has all of it.
 import {
   Activity, ArrowDownToLine, AudioLines, Bell, BellRing, Command, Coins, Download, FileCode, FileDiff, FilePen, FolderLock, FolderTree, GitBranch, GitCompare, Globe, Gauge, Image, Inbox, Keyboard, LayoutGrid, ListChecks, ListPlus, LogIn, MessageSquare, MessageSquareMore, Mic, MonitorSmartphone, Navigation, PanelTop, Palette, Plug, Plus, Power, QrCode, Radio, RefreshCw, Scale, Server, Settings2, ShieldCheck, Slash, Smartphone, Terminal, Upload, Users, Volume1, ZoomIn, Monitor, type LucideIcon,

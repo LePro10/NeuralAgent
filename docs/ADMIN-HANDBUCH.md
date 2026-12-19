@@ -227,7 +227,7 @@ Hinweis zu Begriffen, die mehrfach vorkommen: **Workspace** = ein Projektordner 
 - Du fragst während der Autofahrt "Ist Japan Map fertig?" und bekommst eine kurze gesprochene Antwort.
 
 ### 2.24 Swarms (entfernt)
-Swarm und Teams wurden entfernt, siehe D88; Autopilot ersetzt sie (`docs/notes/autopilot.md`).
+Swarm und Teams wurden entfernt, siehe D88; der Autopilot, der sie ersetzte, ist inzwischen auch entfernt (D103).
 
 ### 2.25 Themes
 **Was:** Sechs Farbschemata plus Akzentfarbe, **pro Gerät** gespeichert (Handy schwarz, Desktop graphit möglich). Das Terminal und das Sprach-Fenster folgen live (D38). Einstellungen → Themes.

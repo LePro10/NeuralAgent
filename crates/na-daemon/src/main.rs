@@ -6,12 +6,10 @@
 
 mod ask;
 mod audit;
-mod autopilot;
 mod awake;
 mod call;
 mod catalog;
 mod claude_view;
-mod connectors;
 mod core;
 mod cv_action;
 mod cv_commands;
@@ -33,6 +31,7 @@ mod layout;
 mod llm;
 mod mcp;
 mod neural;
+mod neuralcore;
 mod orch;
 mod paths;
 mod permissions;
@@ -119,9 +118,6 @@ fn serve() -> Result<()> {
         // Shelved (D98): nothing watches the agents for Neural, no pilot runs its routines.
         if !na_protocol::archived("neural") {
             tokio::spawn(neural::watch(core.clone()));
-        }
-        if !na_protocol::archived("autopilot") {
-            autopilot::start(&core);
         }
         {
             let core = core.clone();

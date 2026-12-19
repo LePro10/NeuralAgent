@@ -2,7 +2,6 @@
 // Neural's memory and its conversation. Identical for the same seed.
 
 import type { CatalogEntry, NeuralState, OrchMessage, Profile, Settings, State, UsageLimit, Workspace } from "@neuralagent/protocol";
-import { autopilotSeed } from "./autopilot.ts";
 import { CODE, HOME, HOME_FILES, PROJECTS } from "./content.ts";
 import type { Sim } from "./sim.ts";
 import { join } from "./vfs.ts";
@@ -193,6 +192,5 @@ export function freshState(sim: Sim, ws: Workspace[]): State {
     },
     orchestrator: { ready: true, keys: ["neuralhub"], busy: false, messages: [] },
     neural: { mode: "active", tasks: [], notes: [], observations: [], pending: [], summary_upto: 0 },
-    autopilot: autopilotSeed(ws.find((w) => w.name === "web-shop")?.id ?? ws[0]?.id ?? "", now),
   };
 }

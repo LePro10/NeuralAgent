@@ -2,7 +2,8 @@
 // open a Settings section directly, or start something. The Claude view has its own, separate
 // palette for slash commands (components/claude).
 import type { Workspace } from "@neuralagent/protocol";
-import { ArrowUpCircleIcon, CommandPalette, FolderBadgePlusIcon, FolderIcon, GearIcon, InternaldriveIcon, IphoneIcon, PaintbrushIcon, PlusIcon, PuzzlepieceExtensionIcon, SidebarLeftIcon, type CommandItem } from "fluid-goo";
+import { useCoreAvailable, openCoreDialog } from "../CoreDialog";
+import { ArrowUpCircleIcon, CommandPalette, FolderBadgePlusIcon, FolderIcon, GearIcon, InternaldriveIcon, IphoneIcon, PaintbrushIcon, PuzzlepieceExtensionIcon, SidebarLeftIcon, type CommandItem } from "fluid-goo";
 import { useMemo } from "react";
 import { type PageDef } from "../../lib/nav";
 
@@ -24,13 +25,12 @@ export interface PaletteProps {
   onGo: (id: string) => void;
   onSettings: (section?: string) => void;
   onAddWorkspace: () => void;
-  /** Present when this computer has Autopilot. */
-  onNewConnector?: () => void;
   sidebarShown: boolean;
   onToggleSidebar: () => void;
 }
 
-export function Palette({ open, onOpenChange, pages, workspaces, markOf, onGo, onSettings, onAddWorkspace, onNewConnector, sidebarShown, onToggleSidebar }: PaletteProps) {
+export function Palette({ open, onOpenChange, pages, workspaces, markOf, onGo, onSettings, onAddWorkspace, sidebarShown, onToggleSidebar }: PaletteProps) {
+  const core = useCoreAvailable();
   const items = useMemo<CommandItem[]>(
     () => [
       ...workspaces.map((w) => ({
@@ -46,12 +46,12 @@ export function Palette({ open, onOpenChange, pages, workspaces, markOf, onGo, o
       { id: "settings", group: "Go to", label: "Settings", keywords: ["preferences", "account"], icon: <GearIcon />, shortcut: "mod+,", onSelect: () => onSettings() },
       ...SETTINGS_SHORTCUTS.map(({ section, ...s }) => ({ ...s, group: "Go to", onSelect: () => onSettings(section) })),
       { id: "add-workspace", group: "Actions", label: "Add workspace…", keywords: ["folder", "project", "open", "new"], icon: <FolderBadgePlusIcon />, onSelect: onAddWorkspace },
-      ...(onNewConnector ? [{ id: "new-connector", group: "Actions", label: "New connector…", keywords: ["autopilot", "connect", "discord", "github", "email"], icon: <PlusIcon />, onSelect: onNewConnector }] : []),
+      ...(core ? [{ id: "ask-core", group: "Actions", label: "Ask NeuralCore…", keywords: ["search", "notes", "mail", "core"], icon: <InternaldriveIcon />, onSelect: openCoreDialog }] : []),
       { id: "toggle-sidebar", group: "Actions", label: sidebarShown ? "Hide sidebar" : "Show sidebar", keywords: ["navigation", "sidebar"], icon: <SidebarLeftIcon />, shortcut: "mod+b", onSelect: onToggleSidebar },
     ],
     // The callbacks are recreated each render and do the same thing: the data decides.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [workspaces, pages, sidebarShown, !!onNewConnector, workspaces.map(markOf).join("|")],
+    [workspaces, pages, sidebarShown, core, workspaces.map(markOf).join("|")],
   );
   // The window's own key handler opens it (shortcuts.ts: a focused terminal keeps plain Ctrl+K).
   return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} hotkey={false} placeholder="Jump to a workspace or page…" aria-label="Command palette" />;

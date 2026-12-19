@@ -837,7 +837,7 @@ async fn serve_session(
                     v: PROTOCOL_VERSION,
                     daemon_version: env!("CARGO_PKG_VERSION").into(),
                     host: core.host.clone(),
-                    features: na_protocol::daemon_features(),
+                    features: crate::neuralcore::features(&core.paths.root),
                 })
                 .await;
             crate::server::run_channel(core, client, out, &mut rx).await;

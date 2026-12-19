@@ -101,8 +101,8 @@ export interface SidebarNavProps {
   value: string;
   /** The workspace on screen (its finished agents count as looked at). */
   shown: string | undefined;
-  /** Agents that want you (the Agents row) and Autopilot items that do. */
-  counts: { agents: number; autopilot: number };
+  /** Agents that want you (the Agents row). */
+  counts: { agents: number };
   onChange: (id: string) => void;
   /** Missing while the computer is out of reach: adding cannot work then. */
   onAdd?: () => void;
@@ -165,7 +165,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
           value: p.id,
           label: p.label,
           icon: <p.Icon />,
-          badge: p.id === PAGE.agents ? count(counts.agents, counts.agents === 1 ? "agent needs you" : "agents need you") : p.id === PAGE.autopilot ? count(counts.autopilot, "to look at") : undefined,
+          badge: p.id === PAGE.agents ? count(counts.agents, counts.agents === 1 ? "agent needs you" : "agents need you") : undefined,
         })),
       },
       {
@@ -187,7 +187,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     ];
     // `update` and the setters are stable enough: rows are rebuilt when their data changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pages, workspaces, sessions, shown, counts.agents, counts.autopilot, renaming]);
+  }, [pages, workspaces, sessions, shown, counts.agents, renaming]);
 
   // fluid-goo gap: a NavSection takes no attributes, so the tour's target is set on the section's element.
   const root = useRef<HTMLDivElement>(null);

@@ -5,6 +5,14 @@ Current state for a fresh session. Start with [../AGENTS.md](../AGENTS.md) (rule
 plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoffs:
 [archive/HANDOFF-2026-10-30.md](archive/HANDOFF-2026-10-30.md) and git history of this file.
 
+## NeuralCore link, Autopilot removed (2026-12-19, branch `core`)
+Done: Autopilot, connectors (Discord/GitHub/feed/web-api/browser) and the Chrome extension deleted (D103);
+optional NeuralCore link in the daemon (`neuralcore.rs`, request `core_query`, feature `neuralcore`, palette
+"Ask NeuralCore…", `components/CoreDialog.tsx`); relay provider "Continue with Neural" (generic OIDC, env
+`NEURAL_OIDC_*`), buttons only where the sign-in list names it. Docs: [notes/neuralcore.md](notes/neuralcore.md).
+Not done: phone UI for the Core dialog; "Continue with Neural" never run against a real issuer; the daemon on the
+owner's Mac has no Core configured yet (needs `neuralcore.json` or env, then a daemon restart).
+
 ## Website rebuild on Fluid Goo 0.20 (2026-12-12)
 Done (committed on main): landing, features, security, download, changelog, legal, 404 and the admin
 rebuilt on the site kit (D102, [notes/website.md](notes/website.md)); the old site foundation is deleted.
@@ -437,16 +445,12 @@ Deploy note: rsync `git ls-files --cached --others --exclude-standard` filtered 
 (new files are untracked; a deleted tracked file makes rsync skip files). Desktop/Android get
 Autopilot and SSH only with the next release (ask the owner for the version number).
 Working copy on `mobile-overhaul` (another session's SSH workspaces, D90, is in the same copy).
-Spec: [notes/autopilot.md](notes/autopilot.md); decisions D87 (autopilot per project, separate from
+Spec: removed with D103 (git history); decisions D87 (autopilot per project, separate from
 Neural), D88 (Teams/swarms removed), D89 (connectors = MCP + manifest, generated UI, Chrome
-extension), D91 (report answers, scoped admin API keys). Code: `crates/na-protocol/src/autopilot.rs`,
-`crates/na-daemon/src/{autopilot,connectors}/`, `connectors/` (built-ins discord/github/feed/web-api,
-`_lib`, `_template`, `examples/neuralagent-admin`), `apps/browser-extension/`,
-`packages/app/src/components/autopilot/`, relay `apikeys.rs` + reply/`/api/me/reports`, admin
+extension), D91 (report answers, scoped admin API keys). Code (all deleted in D103): autopilot and connectors in protocol, daemon and app, the Chrome extension; still here: relay `apikeys.rs` + reply/`/api/me/reports`, admin
 `ApiKeys.tsx`, Settings → Your reports, push type `report` (sw.js, Android `PushService`).
 Verified: cargo test (workspace), typecheck, pnpm test, lint:tokens, check:docs, `pnpm
-test:connectors` (33), extension tests (6); UI against a real test daemon in light/dark, phone/desk
-(`scripts/dev/scenes/autopilot.mjs`, montages `research-local/ap-final/`).
+test:connectors` (33), extension tests (6); UI against a real test daemon in light/dark, phone/desk.
 **Not tried yet:** a real model turn (no key in test daemons: setup interview, triage, tools,
 suggestions), Discord/GitHub with real tokens, the extension in a real Chrome, a connector built by
 an agent, relay changes deployed (`cargo test -p na-relay --features test-login` for integration

@@ -1,10 +1,10 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-15 by `node scripts/codemap.mjs` (905 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-19 by `node scripts/codemap.mjs` (814 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
-Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-protocol` via `cargo test`).
+Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-protocol` via `cargo test`).
 
 ## apps/android/
 - **capacitor.config.ts** (20) — The app is the web remote served by the relay (`/app`), wrapped with native push, sign-in
@@ -28,13 +28,6 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **WidgetData.java** (239) — `class WidgetData, class Agent, class Limit`
 - **Widgets.java** (303) — `class Widgets, class Provider, onUpdate(), onAppWidgetOptionsChanged()`
 
-## apps/browser-extension/
-- **background.js** (322) — NeuralAgent Browser: the service worker. Keeps one WebSocket to the app on this computer
-- **pagescripts.js** (92) — Functions injected into pages with chrome.scripting.executeScript. Each one must be fully · `readPage(), listLinks(), clickElement(), typeInto(), scrollPage()`
-- **popup.js** (53)
-- **protocol.js** (52) — Pure helpers shared by the service worker and the tests (no chrome.* here). · `parsePairCode(), MAX_TEXT, COMMAND_TIMEOUT_MS, clipText(), backoff(), browserLabel(), class KeyedQueue, withTimeout()`
-- **protocol.test.mjs** (47)
-
 ## apps/desktop/
 - **vite.config.ts** (21) — Tauri expects a fixed port and must see Rust-side errors in the terminal.
 
@@ -47,7 +40,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **build.rs** (4)
 
 ## apps/desktop/src-tauri/src/
-- **autostart.rs** (890) — Starting NeuralAgent without anyone at the computer (D60): Settings → System → "Start · `const LOGIN_LABEL, const BOOT_LABEL, const WINDOW_LABEL, enum ServiceStart, struct Autostart, enum Os, struct Ctx, enum Step, status(), plan(), refresh(), installable(), set(), login_host_installed()` +1
+- **autostart.rs** (891) — Starting NeuralAgent without anyone at the computer (D60): Settings → System → "Start · `const LOGIN_LABEL, const BOOT_LABEL, const WINDOW_LABEL, enum ServiceStart, struct Autostart, enum Os, struct Ctx, enum Step, status(), plan(), refresh(), installable(), set(), login_host_installed()` +1
 - **daemon.rs** (291) — Finds or starts `neuralagentd`. · `const APP_ID, const PROTOCOL, struct DaemonInfo, data_dir(), running_daemon(), ensure(), install_binary(), lean(), detach(), wait_gone(), stop(), keep_service_on_exit(), on_app_exit(), restart_newest()`
 - **dictations.rs** (140) — The last dictations, kept on this computer so a text is not lost when the app it was typed · `const KEEP, struct Dictation, struct Dictations`
 - **duck.rs** (987) — Lowers other audio while the user talks to the computer (D73, `docs/notes/ducking.md`): while · `const DEFAULT_LEVEL, enum Reason, enum Route, struct Target, trait Backend, impl Backend for Box, struct Duck, struct Ducking, voice(), configure(), duck_call(), struct DuckApp, duck_apps(), duck_allow_apps()`
@@ -59,7 +52,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **permissions.rs** (353) — Settings → System → Permissions (D58): what macOS lets NeuralAgent do, checked live without · `enum State, struct Permission, list(), pane(), request(), open(), repair(), lost_since_last_run()`
 - **service.rs** (581) — `neuralagent --service [--mode app|login|boot]`: the host that keeps `neuralagentd` running · `const LOCK, const STOP, const RESTART, const HANDOVER, enum Mode, parse_mode(), installed_app(), running(), active_mode(), app_program(), start_from_app(), main()`
 - **system.rs** (89) — Tauri commands for Settings → System (permissions, autostart) and the check after start that · `struct SystemStatus, system_status(), system_request(), system_open(), system_repair(), system_autostart(), self_check()`
-- **test_instance.rs** (245) — A test app: a second NeuralAgent next to the installed one, to try a build with real agents · `const MARKER, decide(), init(), active(), name(), installed_data_dir(), check_home(), home(), check_start(), refuse(), write_marker(), may_signal(), may_stop()`
+- **test_instance.rs** (246) — A test app: a second NeuralAgent next to the installed one, to try a build with real agents · `const MARKER, decide(), init(), active(), name(), installed_data_dir(), check_home(), home(), check_start(), refuse(), write_marker(), may_signal(), may_stop()`
 - **tray.rs** (156) — Menu bar / tray icon: shows how many agents need you, opens the window, and quits either just · `create(), update(), show_main()`
 - **update.rs** (212) — App updates from agent.neuralhub.dev (Tauri updater, signed with the release key). Installing · `struct UpdateInfo, update_server(), update_check(), update_install()`
 - **voice.rs** (555) — Voice on the desktop: hold a hotkey to dictate into any app, and the "Hey Neural" wake word. · `struct VoiceConfig, impl Default for VoiceConfig, enum Activity, struct VoiceStatus, struct Voice, impl Drop for WakeLoop, on_shortcut()`
@@ -121,7 +114,6 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 
 ## apps/web/src/demo/daemon/
 - **ansi.ts** (121) — ANSI helpers for the fake terminals: colours, boxes and wrapping. The scripted output only uses · `RESET, BOLD, DIM, ITALIC, UNDERLINE, INVERSE, ERASE_LINE, HIDE_CURSOR, SHOW_CURSOR, SNAPSHOT_HEAD, fg, bg, rgb, bgRgb` +15
-- **autopilot.ts** (67) — A small, static Autopilot for the demo (D87): one pilot on web-shop, two connectors, a few inbox items. · `autopilotSeed()`
 - **clock.ts** (253) — The world's clock: a priority queue of timers on a virtual timeline that can be paused, sped up · `interface ClockOptions, type Cancel, class Cancelled, interface Scope, makeScope(), interface Clock, makeClock()`
 - **content.ts** (513) — The files on the simulated disk: three small, believable projects plus a few ordinary folders. · `type Files, HOME, CODE, BILLING, BILLING_WORKING, BILLING_UNTRACKED, SHOP, SHOP_WORKING, DOCS, DOCS_WORKING, HOME_FILES, interface ProjectSeed, PROJECTS`
 - **diff.ts** (98) — Line diffs for the fake git: a classic LCS table (files in the demo are small), unified output · `interface DiffLine, interface Hunk, diffLines(), hunks(), counts(), unified()`
@@ -132,7 +124,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **neural.ts** (473) — Neural, the orchestrator: the conversation (streamed word by word), what it noticed, its notes, · `class Neural`
 - **rng.ts** (49) — A small seeded random generator (mulberry32). Everything the fake daemon invents comes from here, · `interface Rng, hash(), makeRng()`
 - **scenes.ts** (337) — Building a world: the disk and the projects, a believable past (an agent that finished in · `advanceUntil(), buildScene(), startDirector()`
-- **seed.ts** (199) — The starting point of the world: the disk, workspaces, profiles, the CLI catalog, settings, · `catalog, profiles, settings, limits, seedDisk(), workspaces(), neuralHistory(), freshState()`
+- **seed.ts** (197) — The starting point of the world: the disk, workspaces, profiles, the CLI catalog, settings, · `catalog, profiles, settings, limits, seedDisk(), workspaces(), neuralHistory(), freshState()`
 - **server.ts** (212) — One connection of the protocol, as the daemon sees it: handshake, subscription (snapshot + events), · `class ApiErr, interface CvAttach, class Conn`
 - **shell.ts** (621) — A small zsh-like shell on the fake disk: line editing, history, tab completion, pipes and enough · `class Shell`
 - **sim.ts** (299) — The simulated computer: one object that holds the protocol state, the virtual clock, the disk and · `HOST, DAEMON_VERSION, FEATURES, type Listener, class Sim`
@@ -177,7 +169,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **icons.ts** (12) — Extra lucide icons for the landing sections Spec, Security, Agents, Platforms, Faq, Final.
 - **platforms.ts** (62) — Platforms and download. Download kinds are the keys of /api/releases/latest -> downloads (never re-parse file… · `interface PlatformLink, interface Platform, PLATFORMS`
 - **security.ts** (54) — Security section copy and facts (site-audit.md Part B7, DECISIONS D28). Exact algorithms, honest limits. · `PLAIN, CIPHER_HEX, NONCE_HEX, group4, SEAL_STEPS, FACTS, LIMITS, LEAVES`
-- **spec.ts** (109) — The spec sheet: everything the product does, grouped. Facts only. Neural, Autopilot and History are shelved (… · `interface SpecItem, interface SpecGroup, SPEC`
+- **spec.ts** (109) — The spec sheet: everything the product does, grouped. Facts only. Neural and History are shelved (D98): not h… · `interface SpecItem, interface SpecGroup, SPEC`
 - **static.test.ts** (63) — Run: node --experimental-strip-types --test apps/web/src/site/content/static.test.ts
 - **sync-static.ts** (81) — Keeps the static parts of apps/web/index.html in step with content/faq.ts: the FAQPage JSON-LD and the no-JS … · `INDEX, richHtml(), faqJsonLd(), noscriptBlock(), synced()`
 
@@ -232,42 +224,6 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **hit.ts** (51) — Cookieless visit counting (docs/notes/insights.md): one anonymous beacon per page view to the · `downloadKind(), countVisits()`
 - **release.ts** (84) — OS detection and the latest release (shared by Nav, Hero, Footer, download page). One fetch per page load. · `interface Latest, type Os, detectOs(), OS_LABEL, isMobileOs, type ReleaseStatus, interface ReleaseState, interface Cta, useRelease(), shortDate()`
 
-## connectors/
-- **manifests.test.mjs** (52) — Every connector.json must fit the daemon's ConnectorManifest (crates/na-protocol/src/autopilot.rs).
-
-## connectors/_lib/
-- **connector.mjs** (270) — NeuralAgent connector helper: a zero-dependency MCP stdio server for Node 22+. · `EVENT_METHOD, config(), secret(), log(), class ConnectorError, getState(), setState(), fetchJson(), clip(), fixSchemaTypes(), createServer(), options`
-
-## connectors/_template/
-- **connector.test.mjs** (52) — Run with: node --test (no network: fetch is mocked)
-- **index.mjs** (47) — Starting point for a NeuralAgent connector. Replace the example tools below; keep the shape. · `build()`
-
-## connectors/_template/lib/
-- **connector.mjs** (270) — NeuralAgent connector helper: a zero-dependency MCP stdio server for Node 22+. · `EVENT_METHOD, config(), secret(), log(), class ConnectorError, getState(), setState(), fetchJson(), clip(), fixSchemaTypes(), createServer(), options`
-
-## connectors/discord/
-- **connector.test.mjs** (265)
-- **index.mjs** (397) — Discord connector: Gateway WebSocket (events) + REST (tools). No npm packages. · `INTENTS, INTENT_MEMBERS, INVITE_PERMISSIONS, EVENT_KINDS, build()`
-
-## connectors/examples/neuralagent-admin/
-- **connector.test.mjs** (48)
-- **index.mjs** (93) — NeuralAgent admin example connector: problem reports through the relay admin API with a · `build()`
-
-## connectors/examples/neuralagent-admin/lib/
-- **connector.mjs** (270) — NeuralAgent connector helper: a zero-dependency MCP stdio server for Node 22+. · `EVENT_METHOD, config(), secret(), log(), class ConnectorError, getState(), setState(), fetchJson(), clip(), fixSchemaTypes(), createServer(), options`
-
-## connectors/feed/
-- **connector.test.mjs** (53)
-- **index.mjs** (113) — Feed connector: RSS 2.0, Atom and JSON Feed, polled for new entries. No npm packages. · `parseFeed(), build()`
-
-## connectors/github/
-- **connector.test.mjs** (63)
-- **index.mjs** (154) — GitHub connector: REST API with a personal access token, polling for new issues, · `build()`
-
-## connectors/web-api/
-- **connector.test.mjs** (39)
-- **index.mjs** (76) — Web API connector: GET and write calls to one base URL with an optional auth header. · `resolveUnder(), build()`
-
 ## crates/na-crypto/src/
 - **lib.rs** (170) — NeuralAgent E2E encryption v1. The TS twin lives in `packages/crypto`. · `enum Error, type Result, b64(), unb64(), fingerprint(), struct StaticKey, struct ClientHandshake, host_accept(), host_accept_with(), struct Session`
 
@@ -281,8 +237,8 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **awake.rs** (109) — Keeps the computer from sleeping while agents work (setting `keep_awake`). The display may · `struct Awake`
 - **call.rs** (759) — Voice calls with Neural. The client streams echo-cancelled microphone audio; everything · `const OUT_RATE, struct Engines, struct Calls, struct CallHandle, impl Drop for CallHandle, lang_of()`
 - **catalog.rs** (315) — Known agent CLIs: how to find, install, start and resume them, and how we get their status. · `enum PromptMode, enum Hooks, struct Agent, const AGENTS, agent(), detect(), parse_version()`
-- **claude_view.rs** (2609) — Claude view: reads the transcript of a Claude Code session (JSONL in `~/.claude/projects`) · `struct ClaudeView, struct Parsed, const EFFORTS, effort_from_output(), advisor_from_output(), settings_advisor(), detect_effort(), settings_effort(), parse_line(), parse_line_in(), detect_prompt(), detect_activity(), detect_mode(), claude_dir()` +2
-- **core.rs** (1684) — The daemon's state and everything that changes it. · `now_ms(), err(), struct Core, struct Subscription, apply()`
+- **claude_view.rs** (2610) — Claude view: reads the transcript of a Claude Code session (JSONL in `~/.claude/projects`) · `struct ClaudeView, struct Parsed, const EFFORTS, effort_from_output(), advisor_from_output(), settings_advisor(), detect_effort(), settings_effort(), parse_line(), parse_line_in(), detect_prompt(), detect_activity(), detect_mode(), claude_dir()` +2
+- **core.rs** (1674) — The daemon's state and everything that changes it. · `now_ms(), err(), struct Core, struct Subscription, apply()`
 - **cv_action.rs** (618) — Claude view: actions the phone asks for (`Request::CvAction`), done by typing the CLI's own · `menu_now()`
 - **cv_commands.rs** (369) — Claude view: the slash commands of Claude Code (table for CLI 2.1.316) plus the user's, · `builtin(), front_matter(), read_small(), collect_commands(), collect_skills(), collect_plugins()`
 - **cv_image.rs** (290) — Images in a Claude transcript (a `Read` of a picture, pasted images, screenshots from MCP · `const MAX_SEND, images_in(), index_of(), image_ref(), image_url(), dims(), serve(), fit()`
@@ -292,8 +248,8 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **discord.rs** (1043) — Discord Rich Presence (Settings → Discord, D72). `discord_presence` is a privacy preset (Off, · `struct Extra, gather(), resolve(), presence(), card(), compact(), duration(), model_label(), streak(), preview(), struct Discord, impl Ipc for DiscordIpcClient`
 - **drivers.rs** (117) — Who drove each agent's current turn (R24): the remote device (phone, browser) that last · `enum Drive, drive_of(), struct Drivers`
 - **env.rs** (225) — The environment agents run in. · `const STRIP, struct LoginEnv, default_shell()`
-- **files.rs** (1188) — Files explorer (D67): list a folder, read a file in pieces, save a text file, upload into a · `const MAX_CHUNK, const DEFAULT_CHUNK, const MAX_SAVE, const MAX_UPLOAD, const MIN_FREE, struct Root, roots(), handle(), resolve(), list(), mime_of(), looks_text(), read(), save()` +8
-- **fsbrowse.rs** (181) — Read-only folder browsing for picking workspaces (also from the phone). · `expand(), expand_lexical(), list(), roots(), mkdir()`
+- **files.rs** (1192) — Files explorer (D67): list a folder, read a file in pieces, save a text file, upload into a · `const MAX_CHUNK, const DEFAULT_CHUNK, const MAX_SAVE, const MAX_UPLOAD, const MIN_FREE, struct Root, roots(), handle(), resolve(), list(), mime_of(), looks_text(), read(), save()` +8
+- **fsbrowse.rs** (182) — Read-only folder browsing for picking workspaces (also from the phone). · `expand(), expand_lexical(), list(), roots(), mkdir()`
 - **git.rs** (337) — Git through the `git` CLI: a summary per workspace, the changed files and their diff, and one · `const WORKTREE_DIR, is_repo(), summary(), parse_summary(), changes(), diff(), worktree_create(), worktree_dirty(), worktree_merge(), worktree_remove()`
 - **glance.rs** (193) — Widget glance: a tiny summary of the agents for the phone's home-screen widgets while the app · `const MIN_GAP, const TICK, touches(), compose(), enum Poll, struct Throttle, poll()`
 - **history.rs** (279) — Search over past agent conversations on this computer, so they can be resumed: Claude Code · `struct History`
@@ -301,12 +257,13 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **host.rs** (284) — The host as seen from remote devices (D42): voice models and update checks live in the · `struct Host`
 - **layout.rs** (229) — Split-tree helpers. Clients edit layouts freely (drag, resize, close); the daemon only needs · `const MAX_PANES, new_id(), new_tab(), default_layout(), count_panes(), place_session(), clear_session(), sessions_in()`
 - **llm.rs** (366) — Chat with tool calls against the user's own model provider (BYOK): NeuralHub and other · `enum Msg, struct Call, struct Tool, struct Turn, struct Llm, impl Default for Llm, default_url(), needs_key(), struct Ask`
-- **main.rs** (261) — neuralagentd — the NeuralAgent host daemon. · `tls_init()`
+- **main.rs** (257) — neuralagentd — the NeuralAgent host daemon. · `tls_init()`
 - **mcp.rs** (289) — MCP servers managed in one place and handed to every agent at launch. · `type Secrets, secrets_path(), load_secrets(), save_secrets(), valid_id(), struct Extra, for_engine(), import()`
+- **neuralcore.rs** (177) — Optional connection to the user's NeuralCore (docs/notes/neuralcore.md). · `struct Config, features()`
 - **orch.rs** (763) — Neural, the orchestrator: a conversation with the user's own model that starts, prompts, · `struct Orch, type Speech, enum Trigger, me(), last_part(), system_prompt(), trim()`
 - **paths.rs** (79) — Where the daemon keeps its files. · `const APP_ID, struct Paths, struct DaemonInfo, write_private()`
-- **permissions.rs** (433) — macOS privacy (TCC) from the service's side (D58). · `const NEEDS_FDA, struct Guards, guarded_root(), struct Gate, check(), full_disk_access()`
-- **policy.rs** (130) — What a client may do without asking. · `check()`
+- **permissions.rs** (436) — macOS privacy (TCC) from the service's side (D58). · `const NEEDS_FDA, struct Guards, guarded_root(), struct Gate, check(), full_disk_access()`
+- **policy.rs** (117) — What a client may do without asking. · `check()`
 - **preview.rs** (92) — Finds the address a dev server prints ("Local: http://localhost:5173/") in terminal output, · `find_url()`
 - **profiles.rs** (168) — Built-in launch profiles and how a profile becomes a command line. · `const INSTALL_PREFIX, builtin(), install_profile(), struct Launch, launch(), const CLAUDE_EVENTS, claude_settings()`
 - **pty.rs** (393) — One process in a pseudo terminal, mirrored by a headless VT emulator. · `struct Chunk, struct Spawn, enum PtyNote, struct Pty`
@@ -320,31 +277,6 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **telemetry.rs** (410) — Anonymous usage stats and problem reports (Settings → Privacy, docs/notes/insights.md). · `struct Telemetry, enabled(), os_version(), os_label(), ping_body(), start(), redact(), diagnostics(), send_report(), reports_mine()`
 - **usage.rs** (642) — Token use and cost from the CLIs' own transcripts, so it covers every conversation on this · `struct Price, price(), struct Usage, claude_limits(), since_day(), today()`
 
-## crates/na-daemon/src/autopilot/
-- **mod.rs** (364) — Autopilot (D87, docs/notes/autopilot.md): one project agent per workspace. This module keeps · `mod ops, mod perm, mod prompt, mod run, mod sched, mod tools, mod turn, const KEEP, struct Extra, struct PRt, struct Runtime, impl Default for Runtime, load(), start()`
-- **ops.rs** (312) — `Request::Autopilot { op }`: every operation of the pilots and the connectors. · `handle()`
-- **perm.rs** (87) — What the pilot may do on its own: tool classes and the playbook's rules. · `builtin_class(), resolve(), explicit_auto()`
-- **prompt.rs** (539) — What the model reads: the system prompt (rules + the user's playbook), the setup interview, · `system(), playbook_text(), schedule_text(), setup_system(), interview_notes(), kind_word(), item_line(), status_words(), world(), events_message(), struct Triage, const TRIAGE_SYSTEM, triage_message(), parse_triage()` +1
-- **run.rs** (289) — The background loop: connector events into the inbox (with triage), polling, routines, · `run()`
-- **sched.rs** (127) — Routine schedules: when is a routine next due, and does a run missed during sleep happen once. · `const MIN_MINUTES, parse_at(), validate(), next_after(), next_due(), due()`
-- **tools.rs** (635) — The pilot's tools: its own (inbox, agents, notes, playbook proposals) and the tools of the · `enum Target, struct Offer, offer(), step_text(), item_status(), call(), run(), parse_playbook(), validate_playbook(), send_draft(), target_of()`
-- **turn.rs** (326) — One turn of a pilot: build the prompt, let the model call tools until it answers, post the · `enum Trigger, run()`
-
-## crates/na-daemon/src/connectors/
-- **browser.rs** (393) — The bridge to the NeuralAgent browser extension (docs/notes/autopilot.md → Browser). · `const DEFAULT_PORT, const PAIR_VALID, struct Pairing, struct Bridge, start()`
-- **builder.rs** (526) — Building connectors: "New connector" (template + a coding agent), "Change with an agent", and · `build_prompt(), create(), change(), retry(), restore(), reset(), mark_working(), struct Verdict, stopped_message(), struct ImportCmd, split_command(), parse_command(), mcp_manifest(), import()`
-- **check.rs** (434) — Testing a connector: the user's "Test connection" (does it start, list tools, pass its own · `test(), looks_secret(), scan_secrets(), tool_gaps(), syntax_message(), conformance(), schema_problems(), failure_message()`
-- **embedded.rs** (140) — The connectors that ship with NeuralAgent. The JS ones are embedded (`include_str!`, no build · `struct Builtin, const JS, const LIB, const TEMPLATE, const VIRTUAL, install(), write_template()`
-- **log.rs** (78) — The last log lines of a connector (its stderr), with every known secret value masked. · `const LINES, struct Log`
-- **manifest.rs** (138) — `connector.json`: parsing, validation and what is still missing to run a connector. · `parse(), validate(), class_of(), missing(), secret_var()`
-- **mcp_client.rs** (278) — A minimal MCP client over newline-delimited JSON-RPC 2.0 (stdio). Generic over the byte · `const EVENT_METHOD, struct McpClient, struct ToolOutput, struct ToolInfo, mod tests`
-- **mod.rs** (630) — Connectors (D87, docs/notes/autopilot.md): registry of built-in and user connectors, the · `mod browser, mod builder, mod check, mod embedded, mod log, mod manifest, mod mcp_client, mod recover, mod schema, mod store, mod supervisor, mod virt, struct ConnEvent, struct Rt` +4
-- **recover.rs** (212) — Recovering a connector whose build did not finish (D92): the last working version is kept · `backup_dir(), discarded_dir(), has_backup(), copy_dir(), snapshot(), restore(), reset(), fingerprint()`
-- **schema.rs** (272) — Tool input schemas of connectors. Connector authors (often a coding agent) write them by hand · `empty(), normalize()`
-- **store.rs** (117) — What is saved about connectors: `<home>/connectors.json` (enabled, setup values, the agent · `struct Saved, type SavedMap, type Secrets, saved_path(), secrets_path(), load_saved(), save_saved(), load_secrets(), save_secrets(), valid_id(), slug()`
-- **supervisor.rs** (311) — Starting connector processes and keeping them alive: restart with backoff (1 s up to 5 min), · `const FAILURES, const FAILURE_WINDOW, const MAX_BACKOFF, struct LaunchSpec, struct Launched, base_env(), environment(), command_of(), launch(), tools_with_classes(), supervise()`
-- **virt.rs** (291) — The two built-in connectors that live inside the daemon: `browser` (the extension bridge as · `call(), schema(), struct Post, parse_posts()`
-
 ## crates/na-daemon/src/neural/
 - **guard.rs** (397) — What Neural may do on its own, and what needs the user's OK (docs/notes/neural-v2.md → Safety). · `destructive(), destructive_command(), safe_command(), safe_permission()`
 - **history.rs** (151) — The conversation as the model sees it: only user ↔ Neural. What Neural did in a turn is one · `const COMPACT_AT, const KEEP_VERBATIM, build(), compaction(), compaction_prompt()`
@@ -352,20 +284,20 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **observe.rs** (210) — Observations: what Neural noticed about agents, kept apart from the conversation. Coalescing, · `const KEEP, const STUCK_MS, push(), label(), workspace_name(), describe_prompt(), agent_text(), clip(), struct Stuck`
 - **pulse.rs** (129) — When Neural speaks on its own: which observations wake it, batching and throttling. · `const BATCH_MS, const GAP_MS, const PER_HOUR, wakes(), struct Pulse`
 - **tasks.rs** (127) — Neural's tasks: linking agents and status changes on agent events. Pure. · `next_id(), create(), of_agent(), get_mut(), link(), on_agent(), interrupted()`
-- **tools.rs** (596) — Neural's tools: what the model can do, and the guarded code that does it. Requests go · `struct Outcome, list(), tail()`
+- **tools.rs** (582) — Neural's tools: what the model can do, and the guarded code that does it. Requests go · `struct Outcome, list(), tail()`
 - **world.rs** (326) — The world state: a compact picture of everything Neural should know, rendered fresh for every · `struct Ctx, short(), render()`
 
 ## crates/na-protocol/src/
-- **autopilot.rs** (702) — Autopilot (D87, docs/notes/autopilot.md): one project agent per workspace that looks after the · `struct AutopilotState, struct Pilot, enum PilotStatus, struct Playbook, struct Routine, enum Schedule, struct SourceUse, struct ToolRule, enum Allow, enum NotifyLevel, struct InboxItem, enum ItemKind, enum ItemStatus, struct ItemStep` +20
 - **claude.rs** (886) — Claude view: the structured conversation of a Claude Code session, read from its transcript · `enum CvRole, enum CvBlock, struct CvToolMeta, struct CvHunk, struct CvTask, struct CvTodo, struct CvPr, struct CvWorktree, struct CvQueued, struct CvImage, struct CvImageData, struct CvMessage, struct CvMeta, struct CvOption` +14
-- **lib.rs** (1970) — Wire types shared by every NeuralAgent component. · `const PROTOCOL_VERSION, const DAEMON_FEATURES, const ARCHIVED, archived(), daemon_features(), type Id, type Millis, enum ClientMsg, enum ServerMsg, enum CallEvent, enum CallState, struct ClientInfo, enum ClientKind, struct HostInfo` +71
+- **lib.rs** (1964) — Wire types shared by every NeuralAgent component. · `const PROTOCOL_VERSION, const DAEMON_FEATURES, const ARCHIVED, archived(), daemon_features(), type Id, type Millis, enum ClientMsg, enum ServerMsg, enum CallEvent, enum CallState, struct ClientInfo, enum ClientKind, struct HostInfo` +71
 - **neural.rs** (177) — Neural's own working state (D61–D64, docs/notes/neural-v2.md): the tasks it follows up, · `struct NeuralState, enum NeuralMode, struct NeuralTask, enum NeuralTaskStatus, struct NeuralNote, struct NeuralObs, enum ObsKind, struct NeuralPending`
+- **neuralcore.rs** (35) — The optional NeuralCore connection (docs/notes/neuralcore.md). A request carries one question for · `enum CoreOp`
 
 ## crates/na-relay/src/
 - **admin.rs** (206) — Admin API (`/api/admin`): accounts whose email is in `ADMIN_EMAILS`. · `router(), struct Admin`
 - **apikeys.rs** (250) — Scoped admin API keys and answers to problem reports (docs/notes/autopilot.md, D91). · `const SCHEMA, const SCOPES, struct ApiKeyRow, struct Answer, struct Reporter, struct Scoped, struct NewKey, list_keys(), create_key(), revoke_key(), struct ReplyBody, reply(), mine()`
-- **auth.rs** (572) — Sign-in (Google OIDC / GitHub OAuth, both with state + PKCE), one-time code exchange, rotating · `config(), struct StartQuery, start(), struct CallbackQuery, callback(), struct NewDevice, struct Tokens, struct Exchange, exchange(), struct RefreshBody, refresh(), logout(), me(), struct DeviceUpdate` +11
-- **config.rs** (127) — Configuration from the environment (the env file on the server; never in the repository). · `struct Provider, struct Smtp, struct Config`
+- **auth.rs** (675) — Sign-in (Google OIDC / GitHub OAuth, both with state + PKCE), one-time code exchange, rotating · `config(), struct StartQuery, start(), struct CallbackQuery, callback(), struct NewDevice, struct Tokens, struct Exchange, exchange(), struct RefreshBody, refresh(), logout(), me(), struct DeviceUpdate` +11
+- **config.rs** (147) — Configuration from the environment (the env file on the server; never in the repository). · `struct Provider, struct Oidc, struct Smtp, struct Config`
 - **db.rs** (508) — SQLite storage: accounts, provider identities, devices and anonymous stats. · `const MAX_DEVICES, enum Status, struct User, struct Device, struct Identity, enum Refresh, struct Db`
 - **geo.rs** (118) — Country of a request, for the admin statistics. Only the two-letter country code is ever · `struct Geo, const UNKNOWN, valid()`
 - **glance.rs** (107) — Widget glances: a computer's tiny summary of its agents, forwarded to the account's Android · `struct Glance, allow(), forward()`
@@ -384,7 +316,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 ## crates/na-voice/examples/
 - **stt_bench.rs** (69) — STT benchmark: word error rate, real-time factor and latency per model on a corpus.
 - **tts_bench.rs** (88) — Text-to-speech benchmark: speed, time to first audio, and intelligibility (the speech is
-- **wake_vad.rs** (101) — Checks the wake word and the VAD against a corpus (see `stt_bench`).
+- **wake_vad.rs** (102) — Checks the wake word and the VAD against a corpus (see `stt_bench`).
 
 ## crates/na-voice/src/
 - **download.rs** (180) — Voice models: what exists, what is installed, and a checked download into `<data>/models`. · `struct Spec, const PARAKEET, const WAKE, const VAD, const SUPERTONIC, const SPECS, struct ModelStatus, spec(), path(), download()`
@@ -419,10 +351,11 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **CallAudioToggle.tsx** (26) — Earpiece / speaker switch among the call controls. Hidden where the browser cannot choose. · `CallAudioToggle()`
 - **CallScreen.tsx** (61) — The in-call surface for Neural: orb, running time, what was heard and said, mute / speaker / end. · `CallScreen()`
 - **ChangesSheet.tsx** (196) — What changed in a workspace, or in one agent's worktree (with merge / discard for the latter). · `ChangesSheet()`
+- **CoreDialog.tsx** (107) — "Ask NeuralCore": the optional link to the user's own NeuralCore (docs/notes/neuralcore.md). · `openCoreDialog, useCoreAvailable, hitsOf(), CoreDialog()`
 - **EmptyPane.tsx** (157) — An empty pane is a launcher: the installed agents as tiles with their marks (the last used one · `useAgentChoices(), EmptyPane()`
 - **EngineTile.tsx** (58) — `QuietTile(), EngineTile(), tileGlyph`
 - **FolderBrowser.tsx** (201) — Folder picker for clients without a native one (phones, browsers): browses the folders of the · `pickHostFolder(), sshLabel, sameHost, FolderBrowserSheet()`
-- **Glow.tsx** (34) — Colour pairs for a page's light: [left, right, centre] as colour tokens. · `Glow()`
+- **Glow.tsx** (33) — Colour pairs for a page's light: [left, right, centre] as colour tokens. · `Glow()`
 - **HistoryPage.tsx** (140) — The workspace whose folder holds `cwd` (the deepest one). · `HistoryPage()`
 - **HostWatcher.tsx** (68) — `HostUpdateWatcher()`
 - **KeyBar.tsx** (264) — `KeyBar()`
@@ -447,22 +380,6 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **rows.tsx** (203) — Agents as rows of Fluid Goo's SessionList, the same on the phone (phone/AgentList.tsx) and on the · `useAgentRows(), useSwipeTap()`
 - **said.test.ts** (21)
 - **said.ts** (16) — What an agent's row says under its title (agents/rows.tsx, the phone's agent screen). Pure, so · `saidLine()`
-
-## packages/app/src/components/autopilot/
-- **AgentPicker.tsx** (30) — Which installed agent builds a connector (the same agents the app starts in a pane). Renders · `useBuilderAgents(), AgentPicker()`
-- **AutopilotPage.tsx** (295) — Autopilot (D87): one project agent per workspace. Empty state with a project picker, then the · `AutopilotPage(), PhoneConnectors(), PhoneConnector()`
-- **BrowserPair.tsx** (88) — The Browser connector: pair the Chrome extension. The app shows a one-time code, the user · `BrowserPair()`
-- **Chat.tsx** (188) — Autopilot → Chat: the conversation with the pilot. Right after creation it is the setup · `Chat(), ChatComposer()`
-- **ConnectorDetail.tsx** (456) — Autopilot → a connector: the guide, the setup form drawn from its manifest, a test with a · `ConnectorDetail(), Guide(), useConnectorForm(), ConnectionForm(), StoppedCard(), TestChecklist(), ChangeSheet()`
-- **ConnectorsPage.tsx** (202) — Autopilot → Connectors: a grid of what the autopilots can read and do. Built-in ones first, then · `ConnectorsPage()`
-- **ErrorNotice.tsx** (38) — Autopilot: a pilot error in words. The raw daemon text hides behind "Details"; when a connector · `ErrorNotice()`
-- **FieldInput.tsx** (214) — One setup field of a connector, drawn from its manifest (all FieldKinds). Used by the connector · `useFieldOptions(), FieldInput()`
-- **Inbox.tsx** (271) — Autopilot → Inbox: what needs you first (OKs, drafts), then what is open or done. An item opens · `Inbox()`
-- **Instructions.tsx** (342) — Autopilot → Instructions: the playbook as a form. Mission, how to work, tone, routines, sources · `Instructions()`
-- **LiveConnector.tsx** (174) — Autopilot → Chat: a live card under a message that is about a connector (the pilot started · `LiveConnector()`
-- **SuggestionCard.tsx** (54) — A change to the playbook the autopilot proposes (or the whole playbook after the setup · `SuggestionCard()`
-- **bits.tsx** (55) — Small pieces the autopilot screens share: connector icons and status dots, external links. · `connectorIcon(), StatusMark(), useOpenLink(), ConnectorWarnings()`
-- **hooks.ts** (77) — Autopilot (D87): the state, the requests and the little UI state the screens share. · `useAutopilot(), useAutopilotSupported(), type PilotTab, usePilotUi, useShownPilot(), useApRequest(), useApDo(), useConnector(), useConnectorName()`
 
 ## packages/app/src/components/claude/
 - **ChatScroll.tsx** (168) — Where a conversation scrolls (main chat or a subagent's). · `interface ChatScrollHandle, interface ChatScrollProps, ChatScroll`
@@ -511,7 +428,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **work.ts** (263) — Background work of a conversation in one shape for every surface (pure, no React; tested in · `type WorkStatus, type WorkKind, KEEP_MS, BATCH_MS, GROUP_MIN, QUIET_MS, LOOP_LATE_MS, isLive, statusOf(), STATUS_WORD, kindOf(), loopLapsed(), isToolId, agentIdOf()` +16
 
 ## packages/app/src/components/desktop/
-- **DesktopApp.tsx** (309) — The desktop window (D96): Fluid Goo's `AppShell` with a floating glass sidebar (Sidebar.tsx), · `useShownWorkspace(), DesktopApp()`
+- **DesktopApp.tsx** (298) — The desktop window (D96): Fluid Goo's `AppShell` with a floating glass sidebar (Sidebar.tsx), · `useShownWorkspace(), DesktopApp()`
 - **NeedsYou.tsx** (37) — The "needs you" capsule in the window's toolbar (D96, "calm until it is about you"). It is · `NeedsYouCapsule()`
 - **PageFrame.tsx** (114) — How a page sits in the desktop window (D96). Pages call `<Page title actions …>` (from · `interface FrameHost, FrameHostContext, ToolbarTitle(), DesktopPageFrame()`
 - **Palette.tsx** (59) — The command palette (⌘K), on Fluid Goo's `CommandPalette`: jump to a workspace or a page, · `interface PaletteProps, Palette()`
@@ -548,10 +465,10 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 ## packages/app/src/components/phone/
 - **AgentList.tsx** (80) — Phones: agents as a list (the Agents tab and a project's page), sorted by what they need from · `saidLine, AgentList()`
 - **AgentScreen.tsx** (371) — Phones: one agent, full screen (D96). Written as "a bar, then content" inside the shell: · `type AgentBody, AgentScreen()`
-- **AgentsInbox.tsx** (98) — Phones: the Agents tab, the app's home. Every agent across all projects, sorted by what it needs · `useInbox(), inboxLine(), AgentsInbox()`
+- **AgentsInbox.tsx** (79) — Phones: the Agents tab, the app's home. Every agent across all projects, sorted by what it needs · `useInbox(), inboxLine(), AgentsInbox()`
 - **ConnectionBanner.tsx** (61) — Phones: when the computer has been out of reach for a few seconds, one calm notice says why · `useConnectionWords(), ConnectionNotice(), OfflineContext, useOffline`
 - **NewSheet.tsx** (161) — Phones: "+" on Agents, in a project or on an agent's screen. A dialog that grows out of the "+" · `NewSheet()`
-- **PhoneApp.tsx** (394) — Phones (D96): Fluid Goo's MobileShell with two spaces, chosen by the phone router's route · `PhoneApp()`
+- **PhoneApp.tsx** (380) — Phones (D96): Fluid Goo's MobileShell with two spaces, chosen by the phone router's route · `PhoneApp()`
 - **PhonePageFrame.tsx** (55) — The phone's page frame (D96): what `<Page>` from @neuralagent/ui becomes on a phone. One title · `PhonePageFrame()`
 - **ProjectsPage.tsx** (204) — Phones: the Projects tab (every project folder on the computer, its state at a glance) and one · `ProjectsPage(), ProjectPage()`
 - **Waiting.tsx** (18) — Phones: before the computer's state is in (cold start, reconnect, "Continue anyway" on the launch · `useHasState, Waiting()`
@@ -572,7 +489,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **NotificationsPanel.tsx** (187) — Settings → Notifications: when an agent finishes, needs you or fails, this device plays a · `alertsSummary(), NotificationsPanel()`
 - **PrivacyPanel.tsx** (180) — Settings → Privacy and support (docs/notes/insights.md): the anonymous usage ping (on unless · `PrivacyPanel(), ReportForm()`
 - **ProfilesPanel.tsx** (160) — Settings → Profiles: your own launch profiles (an agent CLI with extra arguments, for example · `profileDetail(), profileKey, ProfilesPanel()`
-- **RemotePanel.tsx** (320) — Settings → Remote access (on the computer): invite-only sign-in, then the switch, "Add phone", · `RemotePanel()`
+- **RemotePanel.tsx** (336) — Settings → Remote access (on the computer): invite-only sign-in, then the switch, "Add phone", · `RemotePanel()`
 - **ScreenCorners.tsx** (92) — Settings → Appearance → Screen corners (phones only): the radius of the screen-edge light. Auto · `hasScreenCorners, ScreenCorners()`
 - **SystemPanel.tsx** (463) — Settings → System (D58-D60): the computer's permissions, how NeuralAgent starts, whether the · `toSetUp, systemSummary(), SystemPanel(), ServiceDetail()`
 - **VoicePanel.tsx** (284) — Settings → Voice: dictation, the wake word and the voice models of the computer. On the · `VoicePanel()`
@@ -642,9 +559,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **alertText.test.ts** (36)
 - **alertText.ts** (53) — What a system notification about an agent says (lib/alerts.ts, App.tsx): the agent's name as the · `type AlertKind, ALERT_TEXT, BODY_MAX, clipText(), interface AlertSession, alertNotice()`
 - **alerts.ts** (80) — How this device tells you that an agent finished, needs your input or stopped with an error: · `ALERT_TEXT, alertNotice, type AlertMode, useAlerts, setAlertSound(), setAlertMode(), wantsSound, wantsNotify, chime()`
-- **archive.ts** (15) — Shelved features (D98, the owner's call on 2026-12-09): Neural (the orchestrator's page), · `ARCHIVED, type ArchivedFeature, isArchived`
-- **autopilot.test.ts** (177)
-- **autopilot.ts** (516) — Autopilot (D87): the pure logic behind its screens: grouping and filtering the inbox, schedule · `EMPTY_AUTOPILOT, type ItemFilter, interface InboxView, needsUser, inboxView(), attentionCount(), pilotAttention(), anyWorking, KIND_LABEL, URGENCY_LABEL, DAY_OPTIONS, whenLabel(), agoLabel(), statusLine()` +53
+- **archive.ts** (14) — Shelved features (D98, the owner's call on 2026-12-09): Neural (the orchestrator's page), · `ARCHIVED, type ArchivedFeature, isArchived`
 - **call.ts** (531) — A call with Neural. The daemon does the listening and the speaking (local speech models); · `useCall, callLevel, interface CallStart, startCall(), endCall(), muteCall(), holdCall(), resumeCall(), interruptCall(), useCallWarm(), playPreview()`
 - **callState.test.ts** (44)
 - **callState.ts** (80) — Pure rules of a call with Neural (no DOM; tested in `callState.test.ts`): what the call screen · `ANSWER_TIMEOUT_MS, READY_TIMEOUT_MS, OFFLINE_TIMEOUT_MS, AUDIO_START_MS, WAKE_IDLE_MS, wakeIdle, type CallNotice, type CallHold, callSubtitle(), runningTime(), micErrorText(), noAnswerText(), SLOW_START_TEXT`
@@ -676,7 +591,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **layout.ts** (302) — Pure layout-tree edits. The client changes the tree and sends `layout_set`; the daemon only · `MAX_PANES, newId, newTab(), panes(), activeTab(), updateTab(), splitPane(), removePane(), setContent(), setSizes(), swapPanes(), order(), gridOf(), frontTabFor()` +12
 - **menuFit.ts** (55) — Menus, selects and popovers from Fluid Goo are `overflow-y: auto` lists with an absolutely · `startMenuFit()`
 - **mic-worklet.js** (39) — Microphone for calls with Neural: mono, downsampled to 16 kHz, 40 ms PCM16 frames,
-- **nav.tsx** (70) — The app's pages, once (D96): the desktop sidebar, the command palette and the phone's tabs all · `PAGE, type PageId, HOME, LEGACY_HOME, type PhoneTab, interface PageDef, ALL_PAGES, PAGES, PHONE_TABS, pageOf`
+- **nav.tsx** (62) — The app's pages, once (D96): the desktop sidebar, the command palette and the phone's tabs all · `PAGE, type PageId, HOME, LEGACY_HOME, type PhoneTab, interface PageDef, ALL_PAGES, PAGES, PHONE_TABS, pageOf`
 - **neural.test.ts** (43)
 - **neural.ts** (155) — What an older daemon (no Neural v2) sends: nothing. · `EMPTY_NEURAL, neuralOf(), neuralNotices(), neuralNoticesMemo(), TASK_WORD, taskWord(), taskActivity(), OBS_WORD, obsActivity(), obsDetail(), type Away, awayOf(), awayLine(), talkOf()`
 - **notifyScope.test.ts** (25)
@@ -686,10 +601,10 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **osc52.ts** (34) — OSC 52: a program in the terminal puts text on the clipboard (`ESC ] 52 ; c ; <base64> BEL`). · `OSC52_MAX, parseOsc52()`
 - **phoneAnswer.test.ts** (34)
 - **phoneRoute.test.ts** (378) — A browser history in memory: pushState/replaceState are instant, go/back land later (as in browsers).
-- **phoneRoute.ts** (537) — Phone navigation: four tabs (Agents, Neural, Projects, Settings), a stack of pages per tab, all · `type Tab, TABS, HOME, type Route, interface Nav, routeKey(), navKey, sameNav, hashOf(), parseHash(), entriesOf(), validNav(), interface PhoneNavState, usePhoneNav` +5
+- **phoneRoute.ts** (519) — Phone navigation: four tabs (Agents, Neural, Projects, Settings), a stack of pages per tab, all · `type Tab, TABS, HOME, type Route, interface Nav, routeKey(), navKey, sameNav, hashOf(), parseHash(), entriesOf(), validNav(), interface PhoneNavState, usePhoneNav` +5
 - **platform.ts** (205) — What the desktop's listening pill shows during a "Hey Neural" call. · `type HudCallState, type PushState, interface Platform, type PermissionState, interface SystemPermission, type ServiceStart, interface SystemAutostart, interface SystemStatus, interface SystemApi, interface UpdateInfo, interface UpdateApi, interface ChangelogEntry, interface ServiceSwitch, interface ServiceSwitchApi` +1
 - **profiles.test.ts** (9)
-- **profiles.ts** (37) — What can start right now: the terminal, custom profiles, and built-in agents whose CLI is installed. · `launchable(), splitArgs(), joinArgs()`
+- **profiles.ts** (43) — What can start right now: the terminal, custom profiles, and built-in agents whose CLI is installed. · `launchable(), splitArgs(), joinArgs(), builderAgents()`
 - **reports.ts** (35) — "Your reports" (D91): the signed-in account's own problem reports with the answers they got. · `interface ReportAnswer, interface MyReport, reportsSupported, reportsMine(), reportDate()`
 - **settingsRoute.test.ts** (83)
 - **settingsRoute.ts** (126) — Which Settings section to show next, and (desktop) whether Settings is open. Anything can open · `SETTINGS_PAGE, MOVED_TO_SETTINGS, SECTION_IDS, type SectionId, interface SettingsTarget, SECTION_MOVED, resolveSection(), useSettingsRoute, requestSettingsSection(), takeSettingsSection(), takeSettingsAnchor(), openSettings(), closeSettings(), matchesQuery()` +2
@@ -726,8 +641,8 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **index.ts** (222) — NeuralAgent E2E encryption v1 (WebCrypto only). Twin of crates/na-crypto. · `b64(), unb64(), toHex(), fingerprint(), generateStaticKey(), exportPublic(), importPrivateRaw(), interface DerivedKeys, deriveKeys(), class Session, interface ClientHello, clientStart(), hostAccept()`
 
 ## packages/protocol/src/
-- **apply.test.ts** (47)
-- **apply.ts** (63) — Messages kept in the conversation with Neural (`KEEP` in crates/na-daemon/src/orch.rs). · `apply()`
+- **apply.test.ts** (41)
+- **apply.ts** (61) — Messages kept in the conversation with Neural (`KEEP` in crates/na-daemon/src/orch.rs). · `apply()`
 - **client.test.ts** (137) — A transport the test plays the daemon on.
 - **client.ts** (632) — `PROTOCOL_VERSION, CV_FEATURES, interface Transport, type Connect, type ConnStatus, PING_EVERY, PING_TIMEOUT, WAKE_TIMEOUT, SEND_STALL, SLOW_UPLINK, drainedBy, REQUEST_WAIT, class RequestError, interface TermSink` +4
 - **cv.test.ts** (35)
@@ -736,7 +651,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 
 ## packages/remote/src/
 - **index.ts** (753) — Remote client for phones and browsers: the account at the relay, pairing, the relay · `interface Store, interface KeyStore, memoryStore(), localStore(), memoryKeyStore(), webKeyStore(), type AccountStatus, interface RelayUser, interface RelayDevice, class RemoteError, interface AccountOptions, class RemoteAccount, type LinkStatus, RELAY_PING_EVERY` +5
-- **link.test.ts** (120) — Stands in for the browser's WebSocket; the test plays the relay.
+- **link.test.ts** (132) — Stands in for the browser's WebSocket; the test plays the relay.
 
 ## packages/ui/ui/
 - **index.ts** (24) — Everything, for projects that install the whole library. Copy-in projects · `useWallpaperUrl`
@@ -886,7 +801,7 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 - **phone-usb.sh** (77) — The phone UI of a test instance on a real Android phone over USB, without the relay: the phone's · `say(), die(), json(), up(), start(), stop()`
 - **prod.mjs** (40) — The desktop production build (dev.html entry) served with the app's own CSP header, so the
 - **seed.mjs** (109) — Demo data for screenshots in a test daemon: four workspaces, stand-in Claude/Codex/Gemini · `SPINNER, seed()`
-- **shot.mjs** (152) — Screenshot driver for the desktop UI (dev.html) against a test daemon, at standard sizes in
+- **shot.mjs** (151) — Screenshot driver for the desktop UI (dev.html) against a test daemon, at standard sizes in
 - **subagent-fixture.mjs** (153) — Fake Claude Code conversation with background work, for the subagent screens (D65): a main · `IDS, writeFixture(), live()`
 - **test-app.sh** (198) — A second, real NeuralAgent next to the installed one: "NeuralAgent Test" (identifier · `die(), say(), json(), comm_of(), alive(), protected(), app_exe(), verify(), term(), app_pid(), cmd_build(), cmd_start(), cmd_stop(), show()` +1
 - **web-push.mjs** (132) — Web Push in Chromium: the web remote (/app) against a local relay (test sign-in) + daemon, with
@@ -904,7 +819,6 @@ Generated, not listed: `packages/protocol/src/gen/` (146 files, from `crates/na-
 
 ## scripts/dev/scenes/
 - **alerts.mjs** (26) — Settings → Notifications: sound, notification, both or nothing for this device.
-- **autopilot.mjs** (83) — Autopilot against a real test daemon: empty state, setup chat (no model key), Instructions,
 - **browser.mjs** (58) — The browser pane (BrowserPane.tsx, Fluid Goo's BrowserFrame): an empty pane's "Preview", then a
 - **call.mjs** (22) — Call Neural in the browser with a fake microphone and log the call states.
 - **changes.mjs** (68) — The changes sheet (components/ChangesSheet.tsx): a workspace's git changes in the kit's

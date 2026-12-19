@@ -2,7 +2,7 @@ import { Banner, Button, GlobeIcon, KeyIcon, Skeleton, TextField } from "fluid-g
 import { useEffect, useState } from "react";
 import { config, startSignIn } from "./api";
 
-const LABEL: Record<string, string> = { google: "Continue with Google", github: "Continue with GitHub", test: "Test sign-in" };
+const LABEL: Record<string, string> = { google: "Continue with Google", github: "Continue with GitHub", neural: "Continue with Neural", test: "Test sign-in" };
 
 export function SignIn({ error }: { error?: string }) {
   const [providers, setProviders] = useState<string[] | null>(null);

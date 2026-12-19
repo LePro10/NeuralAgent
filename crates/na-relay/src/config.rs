@@ -9,6 +9,15 @@ pub struct Provider {
     pub client_secret: String,
 }
 
+/// "Continue with Neural": any OpenID Connect issuer the operator names (their own sign-in server).
+/// Off unless issuer, client id and secret are all set; nothing about it shows otherwise.
+#[derive(Clone, Debug)]
+pub struct Oidc {
+    pub issuer: String,
+    pub client_id: String,
+    pub client_secret: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct Smtp {
     pub host: String,
@@ -27,6 +36,7 @@ pub struct Config {
     pub web: Option<PathBuf>,
     pub github: Option<Provider>,
     pub google: Option<Provider>,
+    pub neural: Option<Oidc>,
     pub smtp: Option<Smtp>,
     pub mail_from: String,
     pub admins: Vec<String>,
@@ -69,6 +79,12 @@ impl Config {
             web: var("NA_RELAY_WEB").map(PathBuf::from),
             github: provider("GITHUB"),
             google: provider("GOOGLE"),
+            neural: match (var("NEURAL_OIDC_ISSUER"), var("NEURAL_OIDC_CLIENT_ID"), var("NEURAL_OIDC_CLIENT_SECRET")) {
+                (Some(issuer), Some(client_id), Some(client_secret)) if issuer.starts_with("https://") => {
+                    Some(Oidc { issuer: issuer.trim_end_matches('/').to_string(), client_id, client_secret })
+                }
+                _ => None,
+            },
             smtp,
             mail_from: var("MAIL_FROM").unwrap_or_else(|| "agent@neuralhub.dev".into()),
             admins: var("ADMIN_EMAILS")
@@ -98,6 +114,7 @@ impl Config {
             web: None,
             github: None,
             google: None,
+            neural: None,
             smtp: None,
             mail_from: "agent@neuralhub.dev".into(),
             admins: vec![],
@@ -117,6 +134,9 @@ impl Config {
         }
         if self.google.is_some() {
             v.push("google");
+        }
+        if self.neural.is_some() {
+            v.push("neural");
         }
         if self.test_login {
             v.push("test");

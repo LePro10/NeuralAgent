@@ -38,9 +38,3 @@ test("neural state arrives as a host notice; other topics change nothing", () =>
   assert.equal(s.neural?.notes[0]!.text, "uses pnpm");
   assert.equal(apply(s, { e: "host_notice", topic: "other", data: { x: 1 } }), s);
 });
-
-test("the autopilot host notice replaces the autopilot state", () => {
-  const data = { pilots: [], items: [], messages: [], pending: [], suggestions: [], connectors: [], browser: { connected: true } };
-  const s = apply(empty, { e: "host_notice", topic: "autopilot", data });
-  assert.equal(s.autopilot?.browser.connected, true);
-});

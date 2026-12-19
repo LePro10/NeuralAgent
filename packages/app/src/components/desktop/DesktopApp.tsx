@@ -9,6 +9,7 @@
 //             (a workspace, Neural)
 //
 // Layout notes: docs/notes/redesign.md; styles: desktop.css.
+import { CoreDialog, useCoreAvailable } from "../CoreDialog";
 import type { Workspace } from "@neuralagent/protocol";
 import { PageFrameContext } from "@neuralagent/ui";
 import { AGENT_STATUS_LABEL, AppShell, ArrowClockwiseIcon, Banner, Button, EmptyState, FolderBadgePlusIcon, SidebarToggle } from "fluid-goo";
@@ -19,9 +20,6 @@ import { HistoryPage } from "../HistoryPage";
 import { UsagePage } from "../UsagePage";
 import { SettingsDialog } from "../SettingsPage";
 import { NeuralPage } from "../NeuralPage";
-import { AutopilotPage } from "../autopilot/AutopilotPage";
-import { useAutopilotSupported, usePilotUi } from "../autopilot/hooks";
-import { attentionCount } from "../../lib/autopilot";
 import { KeptWorkspaces } from "../workspace/KeptWorkspaces";
 import { OfflineContext, useConnectionWords } from "../phone/ConnectionBanner";
 import { ZoomControl } from "../ZoomControl";
@@ -63,8 +61,8 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const state = useDaemon((c) => c.state);
   const { workspace, setWorkspace } = useUi();
   const workspaces = useMemo(() => sortWorkspaces(state?.workspaces), [state?.workspaces]);
-  const autopilotOn = useAutopilotSupported();
-  const pages = useMemo(() => PAGES.filter((p) => p.id !== PAGE.settings && (p.optional !== "autopilot" || autopilotOn)), [autopilotOn]);
+  const coreOn = useCoreAvailable();
+  const pages = useMemo(() => PAGES.filter((p) => p.id !== PAGE.settings), []);
 
   // ── which page ──
   // Settings is a dialog over the page (SettingsDialog), not a page. `PAGE.settings` and the pages
@@ -189,8 +187,6 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
         }
       />
     </div>
-  ) : page === PAGE.autopilot ? (
-    <AutopilotPage />
   ) : page === PAGE.neural ? (
     <NeuralPage onSettings={() => openSettings()} />
   ) : page === PAGE.agents ? (
@@ -224,7 +220,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               sidebarCollapsed={side.collapsed}
               onSidebarCollapsedChange={side.setCollapsed}
               sidebarHeader={<SidebarHead onSearch={() => setPalette(true)} />}
-              sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={{ agents: wants.all.length, autopilot: attentionCount(state?.autopilot) }} onChange={go} onAdd={disconnected ? undefined : () => void addWorkspace()} />}
+              sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={{ agents: wants.all.length }} onChange={go} onAdd={disconnected ? undefined : () => void addWorkspace()} />}
               sidebarFooter={<SidebarFoot settingsOpen={settingsOpen} onSettings={() => openSettings()} />}
               header={
                 <>
@@ -262,18 +258,11 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               onGo={go}
               onSettings={openSettings}
               onAddWorkspace={() => void addWorkspace()}
-              onNewConnector={
-                autopilotOn
-                  ? () => {
-                      setWorkspace(PAGE.autopilot);
-                      usePilotUi.getState().askConnectors(true);
-                    }
-                  : undefined
-              }
               sidebarShown={!side.collapsed}
               onToggleSidebar={side.toggle}
             />
             <SettingsDialog />
+            {coreOn && <CoreDialog />}
             {shared}
             <ZoomControl />
           </MotionConfig>

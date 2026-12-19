@@ -451,20 +451,6 @@ impl Core {
         self.read(|st| st.sessions.get(sid).map(|s| s.worktree.as_ref().map(|w| w.path.clone()).unwrap_or_else(|| s.cwd.clone())))
     }
 
-    /// The agent's final answer: from its transcript when there is one, else its last message.
-    pub(crate) fn agent_final_text(&self, sid: &Id) -> String {
-        if let Ok(h) = self.cv_history(sid, u64::MAX, None)
-            && let Some(t) = h.messages.iter().rev().filter(|m| m.role == CvRole::Assistant).find_map(|m| {
-                let t: Vec<&str> =
-                    m.blocks.iter().filter_map(|b| if let CvBlock::Text { text } = b { Some(text.as_str()) } else { None }).collect();
-                (!t.is_empty()).then(|| t.join("\n"))
-            })
-        {
-            return t;
-        }
-        self.read(|st| st.sessions.get(sid).and_then(|s| s.last_message.clone())).unwrap_or_default()
-    }
-
     /// What the agent did and said, compact (inspect_agent).
     pub(crate) fn agent_report(&self, sid: &Id) -> Value {
         let (status, prompt_first) =

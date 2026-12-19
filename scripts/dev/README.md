@@ -37,7 +37,7 @@ node scripts/dev/env.mjs down                  # stops exactly what `up` started
   `small` 360×780, `kb` 390×450 (keyboard open), `tablet` 820×1180, `laptop` 1280×800,
   `desk` 1440×900. Phones run in Chromium with touch and a simulated 28 px Android status bar
   inset; desktop sizes in WebKit (like the macOS app). Default DPR 1 keeps images small.
-- Scenes (`scenes/*.mjs`): `home` (start page), `pages` (Neural, Agents, Projects, Autopilot,
+- Scenes (`scenes/*.mjs`): `home` (start page), `pages` (Neural, Agents, Projects,
   History, Usage, MCP, Settings; pass names to limit), `phone` (phone walkthrough: inbox, agent,
   palette, subagent, back chain), `call` (Call Neural with a fake mic),
   `claude-images` (pictures in the Claude view and the viewer; daemon and
