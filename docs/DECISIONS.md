@@ -1406,3 +1406,24 @@ otherwise (`docs/notes/neuralcore.md`). Sign-in: "Continue with Neural" is a gen
 the relay, shown only when configured. Alternatives rejected: keep Autopilot shelved (dead weight in a public
 repo); a settings form for the Core token (it would make the feature visible to everyone).
 
+## D104 — Terminal: input order, history on narrow screens, honest status (2026-12-22)
+**Input order.** The daemon ran every request in its own task, so keys sent together could swap. Now
+`Conn` (`crates/na-daemon/src/server.rs`) does terminal input itself, in order (a writer thread per
+terminal takes it, so a program that does not read blocks nobody), and requests whose order counts
+share a *lane* (sizes, prompts and chat actions, layout, settings, one file, one upload). The client
+(`DaemonClient.type`) numbers its input (`term_write.typist` + `n`, feature `typed_once`): what was on
+its way when a connection dropped is sent again and taken once. After 20 s without a connection it is
+dropped and the app says so: an Enter meant for a question that is long gone is worse than nothing.
+Older daemons get one message after the other; older clients send no numbers and still get the order.
+
+**Narrow screens.** `vt100` cuts rows when it gets narrower. `crates/na-daemon/src/reflow.rs` replays
+the content into a screen of the new size instead (wraps like a real terminal, 15–55 ms for 5,000
+lines, sizes that are already outdated are skipped). A program that redraws in place (an agent's CLI)
+counts its rows, so its visible rows are cut as before, but their ends are remembered and come back
+once the row fits again or has scrolled into the history: no ghost rows, nothing lost. Alternatives
+rejected: always wrap (ghosts in agents' screens, measured), keep the raw output and replay it (4 MB
+per terminal, replays old resizes wrongly).
+
+**Status.** A terminal works while a command has it (the terminal's foreground process group), not
+while something is printed. Editors, pagers and servers (a command that printed a local address)
+count only while they print by themselves. Windows and SSH terminals do not tell: output decides there.

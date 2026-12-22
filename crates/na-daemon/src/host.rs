@@ -240,20 +240,13 @@ mod core_tests {
     use super::*;
     use na_protocol::{ClientInfo, ClientKind, Request};
 
-    fn core() -> Arc<Core> {
-        let root = std::env::temp_dir().join(format!("na-host-test-{}-{}", std::process::id(), rand::random::<u32>()));
-        std::fs::create_dir_all(&root).unwrap();
-        let env = crate::env::LoginEnv { vars: Default::default(), shell: "/bin/sh".into(), home: root.clone() };
-        Core::load(crate::paths::Paths { root }, env)
-    }
-
     fn client(kind: ClientKind) -> ClientInfo {
         ClientInfo { kind, name: "t".into(), device_id: None }
     }
 
     #[tokio::test]
     async fn owner_devices_manage_models_and_neural_may_not() {
-        let core = core();
+        let core = crate::core::test_core();
         let list = core.handle(&client(ClientKind::Web), Request::HostModels).await.unwrap();
         assert_eq!(list.as_array().unwrap().len(), download::SPECS.len());
         assert!(list.as_array().unwrap().iter().all(|m| m["installed"] == false));

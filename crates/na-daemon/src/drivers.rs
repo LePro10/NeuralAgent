@@ -26,7 +26,7 @@ pub fn drive_of(req: &Request) -> Drive {
     match req {
         Request::SessionStart(_) => Drive::Started,
         Request::SessionPrompt { id, .. } | Request::SessionRestart { id } => Drive::Session(id.clone()),
-        Request::TermWrite { sid, data } if data.contains('\r') => Drive::Session(sid.clone()),
+        Request::TermWrite { sid, data, .. } if data.contains('\r') => Drive::Session(sid.clone()),
         Request::CvAction {
             sid,
             action:
@@ -87,8 +87,8 @@ mod tests {
         let s = || "s1".to_string();
         assert_eq!(drive_of(&Request::SessionPrompt { id: s(), text: "hi".into() }), Drive::Session(s()));
         assert_eq!(drive_of(&Request::SessionRestart { id: s() }), Drive::Session(s()));
-        assert_eq!(drive_of(&Request::TermWrite { sid: s(), data: "yes\r".into() }), Drive::Session(s()));
-        assert_eq!(drive_of(&Request::TermWrite { sid: s(), data: "ye".into() }), Drive::None);
+        assert_eq!(drive_of(&Request::TermWrite { sid: s(), data: "yes\r".into(), typist: None, n: None }), Drive::Session(s()));
+        assert_eq!(drive_of(&Request::TermWrite { sid: s(), data: "ye".into(), typist: None, n: None }), Drive::None);
         let answer = CvAction::Answer { n: "1".into(), nav: None, text: None, prompt_id: None };
         assert_eq!(drive_of(&Request::CvAction { sid: s(), action: answer }), Drive::Session(s()));
         assert_eq!(drive_of(&Request::CvAction { sid: s(), action: CvAction::Interrupt }), Drive::None);

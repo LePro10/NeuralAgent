@@ -89,6 +89,8 @@ export function App() {
   useUpdateWatch(); // version label, Update button and dialog (lib/updates.ts)
   useUsageNotice(); // once: anonymous usage stats are on (lib/usageNotice.ts)
   useWindowDrag();
+  // Typed while the computer was away for long: it is not typed later, so say so.
+  useEffect(() => client.onLostInput(() => toast("What you typed while disconnected was not sent", { tone: "danger" })), [client]);
   // Phones get their own shell and router; the effects below serve both.
   const phone = useLayoutMode() === "phone";
   const phoneRef = useRef(phone);

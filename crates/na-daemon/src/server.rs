@@ -143,6 +143,7 @@ pub async fn run_client(
         attached: Arc::new(Mutex::new(HashMap::new())),
         cv: Arc::new(Mutex::new(HashMap::new())),
         call: None,
+        lanes: HashMap::new(),
         id: next_conn_id(),
     };
     while let Some(msg) = next_msg(stream, &conn.out).await {
@@ -166,6 +167,7 @@ pub async fn run_channel(core: Arc<Core>, client: ClientInfo, out: mpsc::Sender<
         attached: Arc::new(Mutex::new(HashMap::new())),
         cv: Arc::new(Mutex::new(HashMap::new())),
         call: None,
+        lanes: HashMap::new(),
         id: next_conn_id(),
     };
     while let Some(msg) = rx.recv().await {
@@ -186,7 +188,40 @@ pub struct Conn {
     /// Claude view streams by (session, subagent).
     cv: Arc<Mutex<CvStreams>>,
     call: Option<crate::call::CallHandle>,
+    /// The last request of each lane still running (see `lane`).
+    lanes: HashMap<String, JoinHandle<()>>,
     id: u64,
+}
+
+/// Requests that must not overtake each other share a lane: each waits for the one before it.
+/// Everything else runs side by side. Terminal input is not here: it never waits, so the client
+/// loop does it itself (`at_once`).
+fn lane(req: &Request) -> Option<String> {
+    use Request::*;
+    Some(match req {
+        // A prompt sent right after a switch of mode or model belongs after it.
+        SessionPrompt { id, .. } | CvAction { sid: id, .. } => format!("agent {id}"),
+        TermResize { sid, .. } => format!("size {sid}"),
+        SessionStop { id } | SessionRestart { id } | SessionClose { id } => format!("life {id}"),
+        CvAttach { sid, agent, .. } | CvDetach { sid, agent } => format!("chat {sid} {}", agent.as_deref().unwrap_or_default()),
+        Upload { id: Some(id), .. } | UploadCancel { id, .. } | FileUpload { id, .. } | FileUploadCancel { id, .. } => {
+            format!("upload {id}")
+        }
+        FileSave { path, .. } => format!("file {path}"),
+        WorkspaceUpdate { id, .. } | WorkspaceRemove { id } => format!("workspace {id}"),
+        LayoutSet { workspace_id, .. } => format!("layout {workspace_id}"),
+        SettingsSet { .. } | ProfileSave { .. } | ProfileDelete { .. } | McpSave { .. } | McpDelete { .. } => "settings".into(),
+        RemoteEnable { .. } => "remote".into(),
+        OrchSend { .. } | OrchStop | OrchClear => "neural".into(),
+        _ => return None,
+    })
+}
+
+fn answer(id: u64, r: Result<serde_json::Value, ApiError>) -> ServerMsg {
+    match r {
+        Ok(r) => ServerMsg::Res { id, ok: true, r: Some(r), err: None },
+        Err(e) => ServerMsg::Res { id, ok: false, r: None, err: Some(e) },
+    }
 }
 
 fn next_conn_id() -> u64 {
@@ -277,51 +312,92 @@ impl Conn {
                     };
                     let _ = self.out.send(ServerMsg::Res { id, ok: false, r: None, err: Some(res) }).await;
                 }
-                Request::CvAttach { sid, agent, features } => {
-                    // Reading the transcript is file IO: off the async workers.
-                    let attached = {
-                        let (core, sid, agent) = (self.core.clone(), sid.clone(), agent.clone());
-                        tokio::task::spawn_blocking(move || core.cv_attach(&sid, agent.as_deref())).await
-                    };
-                    let attached = attached.unwrap_or_else(|e| Err(crate::core::err(ErrorCode::Internal, e.to_string())));
-                    let msg = match attached {
-                        Ok((res, rx)) => {
-                            let tasks = features.iter().any(|f| f == "tasks");
-                            let task = tokio::spawn(forward_cv(self.core.clone(), sid.clone(), agent.clone(), rx, self.out.clone(), tasks));
-                            if let Some(old) = self.cv.lock().insert((sid, agent), task) {
-                                old.abort();
-                            }
-                            ServerMsg::Res { id, ok: true, r: Some(json!(res)), err: None }
-                        }
-                        Err(e) => ServerMsg::Res { id, ok: false, r: None, err: Some(e) },
-                    };
-                    let _ = self.out.send(msg).await;
-                }
-                Request::CvDetach { sid, agent } => {
-                    if let Some(t) = self.cv.lock().remove(&(sid, agent)) {
-                        t.abort();
-                    }
-                    let _ = self.out.send(ServerMsg::Res { id, ok: true, r: None, err: None }).await;
-                }
                 Request::TermDetach { sid } => {
                     if let Some(t) = self.attached.lock().remove(&sid) {
                         t.abort();
                     }
                     let _ = self.out.send(ServerMsg::Res { id, ok: true, r: None, err: None }).await;
                 }
+                req if self.at_once(&req) => {
+                    let msg = answer(id, self.core.handle(&self.client, req).await);
+                    // A slow reader of the output must not hold up the next key.
+                    if let Err(mpsc::error::TrySendError::Full(msg)) = self.out.try_send(msg) {
+                        let out = self.out.clone();
+                        tokio::spawn(async move { out.send(msg).await });
+                    }
+                }
                 req => {
-                    let core = self.core.clone();
-                    let client = self.client.clone();
-                    let out = self.out.clone();
-                    tokio::spawn(async move {
-                        let msg = match core.handle(&client, req).await {
-                            Ok(r) => ServerMsg::Res { id, ok: true, r: Some(r), err: None },
-                            Err(e) => ServerMsg::Res { id, ok: false, r: None, err: Some(e) },
-                        };
-                        let _ = out.send(msg).await;
+                    if let Request::TermResize { sid, cols, rows } = &req
+                        && let Ok(pty) = self.core.pty(sid)
+                    {
+                        pty.want_size(*cols, *rows);
+                    }
+                    let lane = lane(&req);
+                    let before = lane.as_ref().and_then(|l| self.lanes.remove(l));
+                    let run = self.run(id, req);
+                    let task = tokio::spawn(async move {
+                        if let Some(b) = before {
+                            let _ = b.await;
+                        }
+                        run.await;
                     });
+                    if let Some(l) = lane {
+                        self.lanes.retain(|_, t| !t.is_finished());
+                        self.lanes.insert(l, task);
+                    }
                 }
             },
+        }
+    }
+
+    /// Done in the client loop, one after the other: quick, never waiting, and in order.
+    fn at_once(&self, req: &Request) -> bool {
+        match req {
+            Request::TermWrite { .. } | Request::SessionRename { .. } | Request::SessionSeen { .. } => true,
+            // So that keys sent after a prompt (Esc to stop it) stay after it. While the agent's
+            // keys are being pressed for something else, the prompt waits in its lane.
+            Request::SessionPrompt { id, .. } => {
+                lane(req).and_then(|l| self.lanes.get(&l)).is_none_or(|t| t.is_finished()) && self.core.acting(id).try_lock().is_ok()
+            }
+            _ => false,
+        }
+    }
+
+    /// Does one request and answers it.
+    fn run(&self, id: u64, req: Request) -> impl Future<Output = ()> + Send + 'static {
+        let (core, client, out, cv) = (self.core.clone(), self.client.clone(), self.out.clone(), self.cv.clone());
+        async move {
+            let msg = match req {
+                Request::CvAttach { sid, agent, features } => {
+                    // Reading the transcript is file IO: off the async workers.
+                    let attached = {
+                        let (core, sid, agent) = (core.clone(), sid.clone(), agent.clone());
+                        tokio::task::spawn_blocking(move || core.cv_attach(&sid, agent.as_deref())).await
+                    };
+                    match attached.unwrap_or_else(|e| Err(crate::core::err(ErrorCode::Internal, e.to_string()))) {
+                        Ok((res, rx)) => {
+                            let key = (sid.clone(), agent.clone());
+                            if let Some(old) = cv.lock().remove(&key) {
+                                old.abort();
+                            }
+                            // The answer goes first: the events that follow build on it.
+                            let _ = out.send(answer(id, Ok(json!(res)))).await;
+                            let tasks = features.iter().any(|f| f == "tasks");
+                            cv.lock().insert(key, tokio::spawn(forward_cv(core, sid, agent, rx, out, tasks)));
+                            return;
+                        }
+                        Err(e) => answer(id, Err(e)),
+                    }
+                }
+                Request::CvDetach { sid, agent } => {
+                    if let Some(t) = cv.lock().remove(&(sid, agent)) {
+                        t.abort();
+                    }
+                    ServerMsg::Res { id, ok: true, r: None, err: None }
+                }
+                req => answer(id, core.handle(&client, req).await),
+            };
+            let _ = out.send(msg).await;
         }
     }
 
@@ -479,5 +555,208 @@ mod tests {
         assert_eq!(not_understood(r#"{"t":"term_in","sid":"x","data":"hunter2"}"#), ("term_in".into(), None));
         assert_eq!(not_understood("not json at all"), ("?".into(), None));
         assert_eq!(not_understood(r#"{"t":"a\"b c<d>"}"#).0, "abcd", "only plain characters");
+    }
+
+    /// A connected client with a workspace; what it receives is collected in the background.
+    #[cfg(unix)]
+    struct Client {
+        conn: Conn,
+        got: Arc<Mutex<Vec<ServerMsg>>>,
+        ws: String,
+        id: u64,
+    }
+
+    #[cfg(unix)]
+    impl Client {
+        async fn new(core: &Arc<Core>) -> Self {
+            let (out, mut rx) = mpsc::channel(512);
+            let got = Arc::new(Mutex::new(vec![]));
+            let sink = got.clone();
+            tokio::spawn(async move {
+                while let Some(m) = rx.recv().await {
+                    sink.lock().push(m);
+                }
+            });
+            let conn = Conn {
+                core: core.clone(),
+                client: ClientInfo { kind: ClientKind::Desktop, name: "t".into(), device_id: None },
+                out,
+                state_task: None,
+                attached: Default::default(),
+                cv: Default::default(),
+                call: None,
+                lanes: HashMap::new(),
+                id: next_conn_id(),
+            };
+            let mut c = Client { conn, got, ws: String::new(), id: 0 };
+            let path = core.paths.root.to_string_lossy().into_owned();
+            c.ws = c.ask(Request::WorkspaceAdd { path, name: None, ssh: None, unchecked: None }).await["id"].as_str().unwrap().into();
+            c
+        }
+
+        async fn send(&mut self, req: Request) -> u64 {
+            self.id += 1;
+            self.conn.on_msg(ClientMsg::Req { id: self.id, req }).await;
+            self.id
+        }
+
+        async fn answer(&self, want: u64) -> serde_json::Value {
+            for _ in 0..500 {
+                for m in self.got.lock().iter() {
+                    if let ServerMsg::Res { id, ok, r, err } = m
+                        && *id == want
+                    {
+                        assert!(ok, "{err:?}");
+                        return r.clone().unwrap_or_default();
+                    }
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            panic!("no answer to request {want}");
+        }
+
+        async fn ask(&mut self, req: Request) -> serde_json::Value {
+            let id = self.send(req).await;
+            self.answer(id).await
+        }
+
+        async fn terminal(&mut self) -> String {
+            let start = serde_json::from_value(json!({ "workspace_id": self.ws, "profile_id": "shell", "cols": 100, "rows": 30 })).unwrap();
+            let s = self.ask(Request::SessionStart(start)).await;
+            s["id"].as_str().unwrap().into()
+        }
+
+        fn write(sid: &str, data: &str) -> Request {
+            Request::TermWrite { sid: sid.into(), data: data.into(), typist: None, n: None }
+        }
+    }
+
+    #[cfg(unix)]
+    async fn until(what: &str, mut f: impl FnMut() -> bool) {
+        for _ in 0..500 {
+            if f() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("timeout: {what}");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn keys_arrive_in_order_and_resent_ones_once() {
+        let core = crate::core::test_core();
+        let mut c = Client::new(&core).await;
+        let sid = c.terminal().await;
+        let file = core.paths.root.join("typed.txt");
+        c.ask(Client::write(&sid, &format!("stty -echo; cat > '{}'; echo over\r", file.display()))).await;
+        until("cat runs", || file.exists()).await;
+        let keys: String = (0..200u8).map(|i| char::from(b'a' + i % 26)).collect();
+        for (i, k) in keys.chars().enumerate() {
+            let typed =
+                |n: usize| Request::TermWrite { sid: sid.clone(), data: k.into(), typist: Some("one".into()), n: Some(n as u64 + 1) };
+            c.send(typed(i)).await;
+            // As after a lost connection, on another one: some of it again.
+            if i % 7 == 0 {
+                Client::new(&core).await.send(typed(i)).await;
+            }
+        }
+        c.send(Client::write(&sid, "\r")).await;
+        c.send(Client::write(&sid, "\x04")).await;
+        until("the typed text", || std::fs::read_to_string(&file).is_ok_and(|t| t.trim_end() == keys)).await;
+        c.ask(Request::SessionClose { id: sid }).await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_program_that_reads_nothing_holds_up_nobody() {
+        let core = crate::core::test_core();
+        let mut c = Client::new(&core).await;
+        let stuck: Vec<String> = [c.terminal().await, c.terminal().await, c.terminal().await].into();
+        let sid = c.terminal().await;
+        for s in &stuck {
+            c.ask(Client::write(s, "stty raw -echo; sleep 60\r")).await;
+        }
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        let file = core.paths.root.join("typed.txt");
+        let work = async {
+            for s in &stuck {
+                c.send(Client::write(s, &"x".repeat(300_000))).await;
+            }
+            c.ask(Client::write(&sid, &format!("echo hi > '{}'\r", file.display()))).await;
+            until("the other terminal works", || file.exists()).await;
+        };
+        tokio::time::timeout(Duration::from_secs(8), work).await.expect("keys wait for a program that does not read");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn the_last_size_layout_and_setting_win() {
+        let core = crate::core::test_core();
+        let mut c = Client::new(&core).await;
+        let sid = c.terminal().await;
+        for round in 0..20u16 {
+            for cols in 40..60 {
+                c.send(Request::TermResize { sid: sid.clone(), cols: cols + round, rows: 30 }).await;
+            }
+            let mut settings = core.read(|s| s.settings.clone());
+            let sized = c.id;
+            let mut last = 0;
+            for i in 0..20 {
+                settings.resume_on_start = i % 2 == 0;
+                c.send(Request::SettingsSet { settings: settings.clone() }).await;
+                last = c
+                    .send(Request::WorkspaceUpdate {
+                        id: c.ws.clone(),
+                        name: Some(format!("w{i}")),
+                        approved: None,
+                        pinned: None,
+                        order: None,
+                        path: None,
+                    })
+                    .await;
+            }
+            c.answer(last).await;
+            c.answer(last - 1).await;
+            c.answer(sized).await;
+            assert_eq!(core.pty(&sid).unwrap().size().0, 59 + round);
+            assert_eq!(core.read(|s| s.workspaces[0].name.clone()), "w19");
+            assert!(!core.read(|s| s.settings.resume_on_start));
+        }
+        c.ask(Request::SessionClose { id: sid }).await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_terminal_says_what_it_does() {
+        let core = crate::core::test_core();
+        let mut c = Client::new(&core).await;
+        let sid = c.terminal().await;
+        let status = || core.read(|s| s.sessions[&sid].status);
+        let watch = |ms: u64| {
+            let core = core.clone();
+            let sid = sid.clone();
+            async move {
+                let mut seen = vec![];
+                for _ in 0..ms / 100 {
+                    core.tick();
+                    seen.push(core.read(|s| s.sessions[&sid].status));
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+                seen
+            }
+        };
+        watch(2500).await;
+        assert_eq!(status(), AgentStatus::Idle, "a fresh terminal");
+        // Opening it on another screen makes the shell draw its prompt again.
+        c.ask(Request::TermResize { sid: sid.clone(), cols: 60, rows: 20 }).await;
+        assert!(!watch(2000).await.contains(&AgentStatus::Working), "a new size is not work");
+        // Something that runs without printing is.
+        c.ask(Client::write(&sid, "sleep 4\r")).await;
+        watch(1000).await;
+        assert!(watch(2000).await.iter().all(|s| *s == AgentStatus::Working), "a silent command works");
+        watch(2500).await;
+        assert_eq!(status(), AgentStatus::Idle, "and then it is over");
+        c.ask(Request::SessionClose { id: sid.clone() }).await;
     }
 }

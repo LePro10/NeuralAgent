@@ -74,6 +74,8 @@ struct Live {
     line_sent: Option<Instant>,
     /// The ask that makes a Claude session "needs you", from its hooks (`status_watch::ask_step`).
     ask: Option<crate::status_watch::Ask>,
+    /// What runs in a terminal (`status_watch::ShellWork`).
+    shell: crate::status_watch::ShellWork,
 }
 
 struct Inner {
@@ -368,7 +370,7 @@ impl Core {
             Request::WorkspaceUpdate { id, name, approved, pinned, order, path } => {
                 let mut ws = self
                     .read(|s| s.workspaces.iter().find(|w| w.id == id).cloned())
-                    .ok_or_else(|| err(ErrorCode::NotFound, "no such workspace"))?;
+                    .ok_or_else(|| err(ErrorCode::NotFound, "no such project"))?;
                 if let Some(v) = name {
                     ws.name = v;
                 }
@@ -397,7 +399,7 @@ impl Core {
             }
             Request::LayoutSet { workspace_id, layout } => {
                 if !self.read(|s| s.workspaces.iter().any(|w| w.id == workspace_id)) {
-                    return Err(err(ErrorCode::NotFound, "no such workspace"));
+                    return Err(err(ErrorCode::NotFound, "no such project"));
                 }
                 self.emit(Event::LayoutSet { workspace_id, layout });
                 Ok(Value::Null)
@@ -438,6 +440,10 @@ impl Core {
                 Ok(Value::Null)
             }
             Request::SessionPrompt { id, text } => {
+                self.session(&id)?;
+                // Not into the middle of a menu another request is stepping through.
+                let lock = self.acting(&id);
+                let _one_at_a_time = lock.lock().await;
                 // In a Claude session the prompt ends with Enter, which would accept whatever an
                 // open dialog has highlighted (often "Yes").
                 if self.cv.has_tail(&id) && self.pty(&id).is_ok_and(|p| crate::cv_action::menu_now(&p.screen_text()).is_some()) {
@@ -446,8 +452,13 @@ impl Core {
                 self.send_prompt(&id, &text)?;
                 Ok(Value::Null)
             }
-            Request::TermWrite { sid, data } => {
-                self.pty(&sid)?.write(data.as_bytes()).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+            Request::TermWrite { sid, data, typist, n } => {
+                let pty = self.pty(&sid)?;
+                match (typist, n) {
+                    (Some(who), Some(n)) => pty.type_in(data.as_bytes(), &who, n),
+                    _ => pty.write(data.as_bytes()),
+                }
+                .map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
                 if data.contains('\r')
                     && let Some(l) = self.live.lock().get_mut(&sid)
                 {
@@ -457,8 +468,11 @@ impl Core {
             }
             Request::TermResize { sid, cols, rows } => {
                 let pty = self.pty(&sid)?;
-                pty.resize(cols, rows).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
-                let (c, r) = pty.size();
+                let (c, r) = blocking(move || {
+                    pty.resize(cols, rows).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+                    Ok(pty.size())
+                })
+                .await?;
                 self.update_session(&sid, |s| {
                     s.cols = c;
                     s.rows = r;
@@ -684,7 +698,7 @@ impl Core {
             Some(sid) => {
                 let s = self.session(sid)?;
                 if &s.workspace_id != ws {
-                    return Err(err(ErrorCode::BadRequest, "that agent is in another workspace"));
+                    return Err(err(ErrorCode::BadRequest, "that agent is in another project"));
                 }
                 match s.worktree {
                     Some(wt) => Ok((wt.path, Some(wt.base))),
@@ -694,7 +708,7 @@ impl Core {
             None => {
                 let w = self
                     .read(|s| s.workspaces.iter().find(|w| &w.id == ws).cloned())
-                    .ok_or_else(|| err(ErrorCode::NotFound, "no such workspace"))?;
+                    .ok_or_else(|| err(ErrorCode::NotFound, "no such project"))?;
                 if w.ssh.is_some() {
                     return Err(err(ErrorCode::Unavailable, "Changes are not shown for folders on other computers yet"));
                 }
@@ -708,7 +722,7 @@ impl Core {
         let wt = s.worktree.clone().ok_or_else(|| err(ErrorCode::BadRequest, "this agent does not have its own worktree"))?;
         let repo = self
             .read(|st| st.workspaces.iter().find(|w| w.id == s.workspace_id && w.ssh.is_none()).map(|w| w.path.clone()))
-            .ok_or_else(|| err(ErrorCode::NotFound, "no such workspace"))?;
+            .ok_or_else(|| err(ErrorCode::NotFound, "no such project"))?;
         Ok((s, wt, repo))
     }
 
@@ -873,7 +887,7 @@ impl Core {
             }
         };
         if self.read(|s| s.workspaces.iter().any(|w| w.id != ws.id && w.path == new && w.ssh == ws.ssh)) {
-            return Err(err(ErrorCode::Conflict, "That folder is already a workspace"));
+            return Err(err(ErrorCode::Conflict, "That folder is already a project"));
         }
         ws.path = new;
         ws.git = match &ws.ssh {
@@ -905,12 +919,12 @@ impl Core {
     pub(crate) fn session_start_as(self: &Arc<Self>, start: StartSession, id: Option<Id>) -> std::result::Result<Session, ApiError> {
         let ws = self
             .read(|s| s.workspaces.iter().find(|w| w.id == start.workspace_id).cloned())
-            .ok_or_else(|| err(ErrorCode::NotFound, "no such workspace"))?;
+            .ok_or_else(|| err(ErrorCode::NotFound, "no such project"))?;
         let profile = self.profile(&start.profile_id).ok_or_else(|| err(ErrorCode::NotFound, "no such profile"))?;
         let mut cwd = match &start.cwd {
             Some(c) if ws.ssh.is_some() && Path::new(c).starts_with(&ws.path) => c.clone(),
             Some(c) if Path::new(c).starts_with(&ws.path) && Path::new(c).is_dir() => c.clone(),
-            Some(_) => return Err(err(ErrorCode::BadRequest, "that folder is not inside the workspace")),
+            Some(_) => return Err(err(ErrorCode::BadRequest, "that folder is not inside the project")),
             None => ws.path.clone(),
         };
         let id = id.unwrap_or_else(layout::new_id);
@@ -1013,6 +1027,7 @@ impl Core {
                 env_remove: STRIP.iter().map(|s| s.to_string()).filter(|k| !k.starts_with("NEURALAGENT_")).collect(),
                 cols: session.cols,
                 rows: session.rows,
+                shell: session.profile_id == "shell" && remote.is_none(),
             },
             move |note| {
                 if let Some(core) = weak.upgrade() {
@@ -1049,6 +1064,7 @@ impl Core {
                 last_hook: None,
                 line_sent: None,
                 ask: None,
+                shell: Default::default(),
             },
         );
         self.emit(Event::SessionUpsert { session: session.clone() });
@@ -1080,11 +1096,9 @@ impl Core {
     pub fn send_prompt(&self, id: &Id, text: &str) -> std::result::Result<(), ApiError> {
         let pty = self.pty(id)?;
         // Bracketed paste keeps multi-line prompts in one message; Enter is sent separately so
-        // TUIs see it as a key press.
+        // TUIs see it as a key press (the writer keeps a gap between the two).
         let body = format!("\x1b[200~{}\x1b[201~", text.replace("\x1b", ""));
-        pty.write(body.as_bytes()).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
-        std::thread::sleep(Duration::from_millis(60));
-        pty.write(b"\r").map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+        pty.write_all(&[body.as_bytes(), b"\r"]).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
         if let Some(l) = self.live.lock().get_mut(id) {
             l.prompted = true;
         }
@@ -1137,8 +1151,7 @@ impl Core {
             PtyNote::Output { bytes } => {
                 let mut live = self.live.lock();
                 if let Some(l) = live.get_mut(sid) {
-                    let echo = bytes < 64 && l.pty.last_input.lock().is_some_and(|t| t.elapsed() < Duration::from_millis(120));
-                    if !echo {
+                    if !l.pty.echoing(bytes) {
                         l.last_output = Some(Instant::now());
                     }
                 }
@@ -1151,6 +1164,9 @@ impl Core {
             }
             PtyNote::Bell => {}
             PtyNote::Url(url) => {
+                if let Some(l) = self.live.lock().get_mut(sid) {
+                    l.shell.serves(l.pty.foreground());
+                }
                 if self.read(|s| s.sessions.get(sid).is_some_and(|x| x.preview_url.as_deref() != Some(url.as_str()))) {
                     self.update_session(sid, |s| s.preview_url = Some(url));
                 }
@@ -1257,9 +1273,16 @@ impl Core {
                 self.transition(&id, next, None, |x| x.last_line = line.clone());
                 continue;
             }
-            let active = last_output.is_some_and(|t| t.elapsed() < Duration::from_millis(1200));
-            let quiet = last_output.is_some_and(|t| t.elapsed() > Duration::from_millis(2500));
+            let mut active = last_output.is_some_and(|t| t.elapsed() < Duration::from_millis(1200));
+            let mut quiet = last_output.is_some_and(|t| t.elapsed() > Duration::from_millis(2500));
             let shell = s.profile_id == "shell" || s.profile_id.starts_with(crate::profiles::INSTALL_PREFIX);
+            // A terminal works while a command runs in it, whether or not that prints something.
+            if s.profile_id == "shell"
+                && let Some(busy) =
+                    self.live.lock().get_mut(&id).and_then(|l| l.shell.look(Instant::now(), pty.foreground(), active && !pty.typing()))
+            {
+                (active, quiet) = (busy, !busy);
+            }
             let next = match s.status_source {
                 // Hooks own the status; output only ends the start phase.
                 StatusSource::Hooks => match s.status {
@@ -1634,6 +1657,15 @@ fn slug(name: &str) -> String {
     let s: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
     let s = s.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
     if s.is_empty() { "agent".into() } else { s.chars().take(24).collect() }
+}
+
+/// A daemon core with its own empty home, for tests.
+#[cfg(test)]
+pub(crate) fn test_core() -> Arc<Core> {
+    let root = std::env::temp_dir().join(format!("na-core-test-{}-{}", std::process::id(), rand::random::<u32>()));
+    std::fs::create_dir_all(&root).unwrap();
+    let env = crate::env::LoginEnv { vars: Default::default(), shell: "/bin/sh".into(), home: root.clone() };
+    Core::load(crate::paths::Paths { root }, env)
 }
 
 #[cfg(test)]

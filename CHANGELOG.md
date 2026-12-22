@@ -17,6 +17,12 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ### Improved
 - **Autopilot and its connectors are removed for good.** They were already switched off since 0.7.0; the code, the saved autopilot data handling and the Chrome extension are gone.
+- **A terminal says "working" while a command runs in it**, also one that prints nothing (`sleep`, a quiet build), and is no longer "working" just because you opened it on another screen or typed. A development server that waits for requests is not working.
+
+### Fixed
+- **Keys in a terminal always arrive in the order you typed them**, also on a slow connection. Typed while the connection drops, they arrive once it is back, none twice; if the computer was away for longer, the app says that they were not sent.
+- A program that does not read its input no longer holds up typing in other terminals.
+- **Long lines survive a narrow screen**: opening a terminal on your phone no longer cuts off its output for good.
 
 ## [0.7.1] - 2026-12-12
 
