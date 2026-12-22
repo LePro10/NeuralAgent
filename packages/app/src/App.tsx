@@ -1,3 +1,4 @@
+import type { LostInput } from "@neuralagent/protocol";
 import { toast, useLayoutMode } from "@neuralagent/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LaunchScreen } from "./components/LaunchScreen";
@@ -75,6 +76,13 @@ function useLongDisconnect(ms = 2500) {
   return long && status !== "open";
 }
 
+/** Typed, but not in the terminal. */
+const LOST_INPUT: Record<LostInput, string> = {
+  away: "What you typed while disconnected was not sent",
+  restarted: "The terminal restarted while you were typing. Type the line again.",
+  too_much: "Too much text to paste into a terminal (8 MB at most). Attach it as a file instead.",
+};
+
 /**
  * The app: what every surface shares (alerts, calls, the tray, notification taps, the sheets
  * that open from anywhere), around one of two shells: the desktop window
@@ -90,8 +98,8 @@ export function App() {
   useUpdateWatch(); // version label, Update button and dialog (lib/updates.ts)
   useUsageNotice(); // once: anonymous usage stats are on (lib/usageNotice.ts)
   useWindowDrag();
-  // Typed while the computer was away for long: it is not typed later, so say so.
-  useEffect(() => client.onLostInput(() => toast("What you typed while disconnected was not sent", { tone: "danger" })), [client]);
+  // Typed, but not in the terminal: say so, and why.
+  useEffect(() => client.onLostInput((why) => toast(LOST_INPUT[why], { tone: "danger" })), [client]);
   // Phones get their own shell and router; the effects below serve both.
   const phone = useLayoutMode() === "phone";
   const phoneRef = useRef(phone);
