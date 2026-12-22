@@ -129,6 +129,12 @@ jobs:
         run: |
           cargo build -p na-relay --features test-login --locked
           node --experimental-strip-types scripts/e2e-remote.ts
+      - name: The Linux app starts
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y xvfb xdotool dbus-x11
+          cargo build -p neuralagent-desktop --features tauri/custom-protocol --locked
+          xvfb-run -a dbus-run-session -- node scripts/desktop-start.mjs
       # The real app in a browser, phone and computer: every page opens, nothing throws, nothing is
       # wider than the screen.
       - name: UI check
