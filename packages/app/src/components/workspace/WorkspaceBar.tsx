@@ -229,7 +229,7 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
         <ToolbarButton className="na-wsbar__add" icon={<PlusIcon />} aria-label="New tab" onClick={ops.addTab} />
       </Hint>
       <span className="na-wsbar__space" />
-      <ToolbarGroup aria-label="Workspace" className="na-wsbar__group">
+      <ToolbarGroup aria-label="Project" className="na-wsbar__group">
         {git && (
           <Hint label={gitTitle ?? ""}>
             <ToolbarButton icon={<ArrowTriangleBranchIcon />} aria-label={gitTitle ?? undefined} onClick={() => showChanges(workspaceId)}>

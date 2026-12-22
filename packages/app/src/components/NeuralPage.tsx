@@ -48,7 +48,7 @@ const EDGE_Y: CSSProperties = { maskImage: "linear-gradient(180deg, transparent,
 
 const SUGGESTIONS: Suggestion[] = [
   { title: "What are my agents doing?", Icon: ActivityIcon, prompt: "What are my agents doing right now?" },
-  { title: "Start an agent", detail: "in one of your workspaces", Icon: Play, prompt: "Start an agent in " },
+  { title: "Start an agent", detail: "in one of your projects", Icon: Play, prompt: "Start an agent in " },
   { title: "Catch me up", detail: "what happened while I was away", Icon: ListChecks, prompt: "Catch me up: what happened while I was away, and what needs me?" },
 ];
 

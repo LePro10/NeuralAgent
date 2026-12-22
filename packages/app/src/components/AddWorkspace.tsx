@@ -131,10 +131,10 @@ export function AddWorkspaceSheet() {
       open={open}
       onOpenChange={(o) => !o && done(null)}
       size="md"
-      title={step.kind === "where" ? "Add a workspace" : "Choose the project folder"}
+      title={step.kind === "where" ? "Add a project" : "Choose the project folder"}
       description={
         step.kind === "where"
-          ? "A workspace is a project folder. The agents you start there run side by side in panes."
+          ? "A project is a folder on your computer. The agents you start there run side by side in panes."
           : step.ssh
             ? `On ${sshLabel(step.ssh)}`
             : "On this computer"

@@ -216,6 +216,8 @@
 /* ------------------------------------------------------------------ sidebar */
 .na-side__head {
   display: grid;
+  /* The search field shrinks with the sidebar ("Ctrl K" is wider than "⌘K"). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -371,6 +373,25 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.na-side__note {
+  margin: 0;
+  padding: 0 8px 2px;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-caption1);
+  line-height: var(--fg-leading-caption1);
+}
+
+.na-switch__cost {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-label);
+  font-size: var(--fg-text-subheadline);
+  line-height: var(--fg-leading-subheadline);
 }
 
 .na-version[data-failed] {

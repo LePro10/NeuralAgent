@@ -5,12 +5,18 @@ import type { DaemonClient, ModelInfo } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
 import { Badge, Banner, Button, DownloadIcon, Progress, SegmentedControl, SettingRow, SettingsGroup, Skeleton, TrashIcon } from "fluid-goo";
 import { useEffect, useRef, useState } from "react";
+import { isArchived } from "../../lib/archive";
 import { useHostModels, useHostVoice } from "../../lib/host";
 import { useClient, usePlatform } from "../../lib/store";
 import { DUCK_LEVELS, HOTKEYS, megabytes, type DuckApp, type VoiceApi, type VoiceConfig, type VoiceStatus } from "../../lib/voice";
 import { DictationHistory, useVoiceStatus } from "./DictationHistory";
 import { Controls, Stack, SwitchRow, fail, useConfirm } from "./kit";
 import { useSettingsNav } from "./nav";
+
+/** Neural is shelved (lib/archive.ts): no wake word, no calls, so nothing here speaks of them. */
+const shelved = isArchived("neural");
+/** Models only the wake word and calls use: offered no more, but one that is there can be deleted. */
+const CALL_MODELS = ["wake", "vad", "supertonic"];
 
 export function VoicePanel({ mac, hostName }: { mac: boolean; hostName: string | null }) {
   const client = useClient();
@@ -22,8 +28,10 @@ export function VoicePanel({ mac, hostName }: { mac: boolean; hostName: string |
   return (
     <Stack>
       {appClosed && (
-        <Banner tone="warning" title={`Dictation and the wake word need the app open${where}`}>
-          Voice models and calls work without it. Open NeuralAgent on the computer to set the shortcut and the wake word.
+        <Banner tone="warning" title={shelved ? `Dictation needs the app open${where}` : `Dictation and the wake word need the app open${where}`}>
+          {shelved
+            ? "Voice models can be downloaded without it. Open NeuralAgent on the computer to set the shortcut."
+            : "Voice models and calls work without it. Open NeuralAgent on the computer to set the shortcut and the wake word."}
         </Banner>
       )}
       {api && status && <VoiceControls api={api} status={status} models={models ?? []} mac={mac} hostName={hostName} />}
@@ -109,45 +117,47 @@ function VoiceControls({ api, status, models, mac, hostName }: { api: VoiceApi; 
         )}
       </SettingsGroup>
 
-      <SettingsGroup
-        title="Wake word"
-        footer="Say “Hey Neural” to start a call with Neural: say what you want in the same breath or after a pause, and keep talking. The call hangs up by itself after a quiet while."
-      >
-        <SwitchRow
-          anchor="wake"
-          label="Listen for “Hey Neural”"
-          description={status.activity === "awake" ? "In a call with Neural…" : !wakeReady ? "Download the voice models below first" : undefined}
-          keywords={["wake word", "hey neural"]}
-          checked={config.wake_word}
-          disabled={!wakeReady}
-          onChange={(wake_word) => {
-            void set({ wake_word });
-            if (wake_word && config.learned.length < LEARN_TAKES && !learning) void learn();
-          }}
-        />
-        <SettingRow
-          label="Learn my voice"
-          description={
-            learning
-              ? `Say “Hey Neural” into ${mic}, the way you usually would (${take} of ${LEARN_TAKES})…`
-              : config.learned.length > 0
-                ? `${config.learned.length} recordings learned. More help most: other rooms, near and far.`
-                : `Say “Hey Neural” three times so it reacts to your voice the first time (${mic}).`
-          }
-          control={
-            <Controls>
-              {config.learned.length > 0 && (
-                <Button size="sm" variant="ghost" onClick={() => void set({ learned: [] })}>
-                  Forget
+      {!shelved && (
+        <SettingsGroup
+          title="Wake word"
+          footer="Say “Hey Neural” to start a call with Neural: say what you want in the same breath or after a pause, and keep talking. The call hangs up by itself after a quiet while."
+        >
+          <SwitchRow
+            anchor="wake"
+            label="Listen for “Hey Neural”"
+            description={status.activity === "awake" ? "In a call with Neural…" : !wakeReady ? "Download the voice models below first" : undefined}
+            keywords={["wake word", "hey neural"]}
+            checked={config.wake_word}
+            disabled={!wakeReady}
+            onChange={(wake_word) => {
+              void set({ wake_word });
+              if (wake_word && config.learned.length < LEARN_TAKES && !learning) void learn();
+            }}
+          />
+          <SettingRow
+            label="Learn my voice"
+            description={
+              learning
+                ? `Say “Hey Neural” into ${mic}, the way you usually would (${take} of ${LEARN_TAKES})…`
+                : config.learned.length > 0
+                  ? `${config.learned.length} recordings learned. More help most: other rooms, near and far.`
+                  : `Say “Hey Neural” three times so it reacts to your voice the first time (${mic}).`
+            }
+            control={
+              <Controls>
+                {config.learned.length > 0 && (
+                  <Button size="sm" variant="ghost" onClick={() => void set({ learned: [] })}>
+                    Forget
+                  </Button>
+                )}
+                <Button size="sm" variant="soft" disabled={!installed("wake") || !installed("vad")} onClick={() => void learn()}>
+                  {learning ? "Stop" : "Record"}
                 </Button>
-              )}
-              <Button size="sm" variant="soft" disabled={!installed("wake") || !installed("vad")} onClick={() => void learn()}>
-                {learning ? "Stop" : "Record"}
-              </Button>
-            </Controls>
-          }
-        />
-      </SettingsGroup>
+              </Controls>
+            }
+          />
+        </SettingsGroup>
+      )}
       <OtherAudio api={api} config={config} set={set} mac={mac} />
     </>
   );
@@ -167,7 +177,9 @@ function OtherAudio({ api, config, set, mac }: { api: VoiceApi; config: VoiceCon
     <SettingsGroup
       title="Other audio"
       footer={
-        mac
+        shelved
+          ? `Music, videos${mac ? "" : " and other apps"} keep playing quietly while you dictate, and come back when you are done.`
+          : mac
           ? "Music and videos keep playing quietly while you dictate or say “Hey Neural”, and come back when you are done. In calls Neural’s voice stays loud, so only Music and Spotify are lowered, once you allow it."
           : "Music, videos and other apps keep playing quietly while you dictate, say “Hey Neural” or are in a call, and come back when you are done."
       }
@@ -179,7 +191,7 @@ function OtherAudio({ api, config, set, mac }: { api: VoiceApi; config: VoiceCon
           control={<SegmentedControl aria-label="Down to" size="sm" value={level} options={DUCK_LEVELS.map((l) => ({ value: String(l), label: `${l} %` }))} onValueChange={(v) => set({ duck_level: Number(v) })} />}
         />
       )}
-      {on && mac && api.duckApps && <CallPlayers api={api} />}
+      {on && mac && !shelved && api.duckApps && <CallPlayers api={api} />}
     </SettingsGroup>
   );
 }
@@ -241,13 +253,13 @@ function VoiceModels({ client, models, hostName }: { client: DaemonClient; model
     <SettingsGroup
       data-setting="models"
       title="Voice models"
-      footer={`Downloaded once and checked against a fixed checksum. They run on ${hostName ?? "this computer"}, for dictation and for calls with Neural.`}
+      footer={`Downloaded once and checked against a fixed checksum. They run on ${hostName ?? "this computer"}, for dictation${shelved ? "" : " and for calls with Neural"}.`}
     >
-      {models.map((m) => (
+      {(shelved ? models.filter((m) => m.installed || !CALL_MODELS.includes(m.id)) : models).map((m) => (
         <SettingRow
           key={m.id}
           label={m.name}
-          description={m.error ?? `${m.purpose} · ${megabytes(m.size)}`}
+          description={m.error ?? `${shelved && CALL_MODELS.includes(m.id) ? "Not used any more, you can delete it" : m.purpose} · ${megabytes(m.size)}`}
           control={
             m.progress != null ? (
               <Progress className="na-set-progress" size="sm" max={1} value={m.progress} aria-label={`Downloading ${m.name}`} valueLabel={`${Math.round(m.progress * 100)} %`} showValue />

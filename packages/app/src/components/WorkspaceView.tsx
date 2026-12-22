@@ -226,7 +226,7 @@ function NoPanes({ workspaceId, onStart }: { workspaceId: string; onStart: (p: R
       <EmptyState
         illustration="agents"
         title="No agents here yet"
-        description="Agents you start in this workspace run side by side in panes."
+        description="Agents you start in this project run side by side in panes."
         actions={
           first && (
             <Button leadingIcon={<PlusIcon />} onClick={() => onStart(first)}>

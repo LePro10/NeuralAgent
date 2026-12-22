@@ -98,7 +98,7 @@ export function ChangesSheet() {
   };
 
   const wt = session?.worktree;
-  const base = workspace?.git?.branch ?? "the workspace";
+  const base = workspace?.git?.branch ?? "the project";
   const merge = async () => {
     if (!session) return;
     setBusy(true);
@@ -168,7 +168,7 @@ export function ChangesSheet() {
     </div>
   ) : undefined;
 
-  const title = wt ? (session?.title ?? "Agent") : (workspace?.name ?? "Workspace");
+  const title = wt ? (session?.title ?? "Agent") : (workspace?.name ?? "Project");
   return (
     <>
       <Drawer

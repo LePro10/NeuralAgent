@@ -171,17 +171,17 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
     <div className="na-welcome">
       <EmptyState
         illustration="agents"
-        title="Add your first workspace"
+        title="Add your first project"
         description={
           disconnected
             ? `You can add one once ${platform.kind === "desktop" ? "NeuralAgent's background service" : "your computer"} answers again.`
-            : "A workspace is a project folder. Agents you start there run side by side in panes, and keep running when you close the window."
+            : "A project is a folder on your computer. Agents you start there run side by side in panes, and keep running when you close the window."
         }
         actions={
           // Out of reach, adding cannot work (the banner above says why).
           !disconnected && (
             <Button leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace()}>
-              Add workspace
+              Add project
             </Button>
           )
         }

@@ -1,10 +1,11 @@
-// Phones: "+" on Agents, in a project or on an agent's screen. A dialog that grows out of the "+"
+// Phones: "+" on Agents, in a project or on an agent's screen; the desktop's "Another agent…" on
+// Agents. A dialog that grows out of the "+"
 // (Fluid Goo's Dialog; the owner wants no sheet from below): the project (when it was not opened
 // from one), its own worktree where the project has git, then the agents. A tap on an agent starts
 // it and opens its screen. No prompt field: the agent's own composer (the chat, or the terminal's
 // prompt field) takes the first message, the same as the desktop's launcher.
 import type { Profile, Session } from "@neuralagent/protocol";
-import { haptic, toast } from "@neuralagent/ui";
+import { haptic, toast, useLayoutMode } from "@neuralagent/ui";
 import { Button, ChipGroup, Dialog, FolderBadgePlusIcon, SettingRow, SettingsGroup, Spinner, Switch } from "fluid-goo";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useOpenAgent } from "../../lib/openAgent";
@@ -56,18 +57,20 @@ export function NewSheet({ open, onClose, workspaceId }: { open: boolean; onClos
   const all = useDaemon((c) => c.state?.workspaces);
   const profiles = useDaemon((c) => c.state?.profiles);
   const catalog = useDaemon((c) => c.state?.catalog);
-  const { worktrees, setWorktrees } = useUi();
+  const def = useDaemon((c) => c.state?.settings.default_profile);
+  const { worktrees, setWorktrees, setWorkspace } = useUi();
+  const phone = useLayoutMode() === "phone";
   useBackCloses(open, onClose);
   const workspaces = useMemo(() => [...(all ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order), [all]);
-  // The last one used first, then the agents, the terminal last: this dialog is about agents.
+  // The last one used first, then the default agent, the others, the terminal last: this dialog is about agents.
   const agents = useMemo(() => {
     const list = launchable(profiles, catalog);
     const last = readLast().profile;
-    const rank = (p: Profile) => (p.id === last ? 0 : p.engine === "shell" ? 2 : 1);
+    const rank = (p: Profile) => (p.id === last ? 0 : p.id === def ? 1 : p.engine === "shell" ? 3 : 2);
     return list.map((p, i) => [p, i] as const).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).map(([p]) => p);
     // Read once per opening (the last choice changes when it is used).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profiles, catalog, open]);
+  }, [profiles, catalog, open, def]);
   const twins = useMemo(() => {
     const seen = new Map<string, number>();
     for (const p of agents) seen.set(p.name, (seen.get(p.name) ?? 0) + 1);
@@ -103,6 +106,7 @@ export function NewSheet({ open, onClose, workspaceId }: { open: boolean; onClos
       const s = (await client.req({ m: "session_start", p: { workspace_id: ws.id, profile_id: chosen.id, ...worktree(chosen.engine) } })) as Session;
       writeLast({ project: ws.id, profile: chosen.id });
       onClose();
+      if (!phone) setWorkspace(ws.id);
       openAgent(s.id);
     } catch (e) {
       toast((e as Error).message, { tone: "danger" });

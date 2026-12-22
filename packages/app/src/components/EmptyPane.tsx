@@ -16,12 +16,13 @@ import { choiceDetails, dedupeAgents, lastUsedProfile, orderAgents } from "./wor
 import { combo, KEYS } from "./workspace/keys";
 import type { PaneActions } from "./workspace/useWorkspace";
 
-/** The agents a new pane offers, the last used one first (the obvious default), each way of running listed once. Shared with the toolbar's "New agent". */
+/** The agents a new pane offers, the obvious one first (`orderAgents`), each way of running listed once. Shared with the toolbar's "New agent". */
 export function useAgentChoices(workspaceId: string): Profile[] {
   const profiles = useDaemon((c) => c.state?.profiles);
   const catalog = useDaemon((c) => c.state?.catalog);
   const last = useDaemon((c) => lastUsedProfile(c.state?.sessions, workspaceId));
-  return useMemo(() => orderAgents(dedupeAgents(launchable(profiles, catalog)), last), [profiles, catalog, last]);
+  const def = useDaemon((c) => c.state?.settings.default_profile);
+  return useMemo(() => orderAgents(dedupeAgents(launchable(profiles, catalog)), last, def), [profiles, catalog, last, def]);
 }
 
 export function EmptyPane({ workspaceId, focused, actions }: { workspaceId: string; paneId: string; focused: boolean; actions: PaneActions }) {

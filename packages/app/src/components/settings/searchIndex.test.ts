@@ -30,7 +30,9 @@ test("matching needs every word, in any case, and nothing matches an empty query
 test("search finds sections by title, keyword and group", () => {
   assert.deepEqual(searchSettings("discord").sections.map((s) => s.id), ["discord"]);
   assert.ok(searchSettings("zoom").sections.some((s) => s.id === "appearance"));
-  assert.deepEqual(searchSettings("neural and voice").sections.map((s) => s.id), ["neural", "voice", "calls"]);
+  // Neural is shelved: its group is only "Voice", and nothing leads to what is not shown.
+  assert.deepEqual(searchSettings("voice").sections.map((s) => s.id), ["voice"]);
+  for (const q of ["hey neural", "wake word", "orchestrator", "earpiece"]) assert.deepEqual(searchSettings(q), { sections: [], rows: [] }, q);
 });
 
 test("search finds rows that live inside a section", () => {

@@ -8,6 +8,10 @@ test("the agent started last in this workspace, else anywhere", () => {
   const sessions = { a: s("claude", "w1", 10), b: s("codex", "w2", 30), c: s("gemini", "w1", 20) };
   assert.equal(lastUsedProfile(sessions, "w1"), "gemini");
   assert.equal(lastUsedProfile(sessions, "w3"), "codex");
+  // A terminal somewhere else says nothing about what a new project wants; one here does.
+  const shell = { ...sessions, d: s("shell", "w2", 40) };
+  assert.equal(lastUsedProfile(shell, "w3"), "codex");
+  assert.equal(lastUsedProfile(shell, "w2"), "shell");
   assert.equal(lastUsedProfile({}, "w1"), undefined);
   assert.equal(lastUsedProfile(undefined, "w1"), undefined);
 });
@@ -18,6 +22,13 @@ test("the last used agent comes first, the others keep their order", () => {
   assert.deepEqual(orderAgents(list, "claude").map((p) => p.id), ["claude", "codex", "shell"]);
   assert.deepEqual(orderAgents(list, "gone").map((p) => p.id), ["claude", "codex", "shell"]);
   assert.deepEqual(orderAgents(list, undefined).map((p) => p.id), ["claude", "codex", "shell"]);
+});
+
+test("a new project offers the default agent first and the terminal last", () => {
+  const list = [{ id: "shell" }, { id: "claude" }, { id: "codex" }];
+  assert.deepEqual(orderAgents(list, undefined, "codex").map((p) => p.id), ["codex", "claude", "shell"]);
+  assert.deepEqual(orderAgents(list, undefined, undefined).map((p) => p.id), ["claude", "codex", "shell"]);
+  assert.deepEqual(orderAgents(list, "claude", "codex").map((p) => p.id), ["claude", "codex", "shell"]);
 });
 
 const p = (id: string, name: string, command: string, args: string[] = [], engine = "claude") => ({ id, name, engine, command, args, env: {} });

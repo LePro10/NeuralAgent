@@ -17,6 +17,7 @@ import { ALERT_TEXT, alertNotice, chime, useAlerts, wantsNotify, wantsSound } fr
 import { alertsFor, storedScope } from "./lib/notifyScope";
 import { useClient, useDaemon, usePlatform, useUi } from "./lib/store";
 import type { HudCallState } from "./lib/platform";
+import { isArchived } from "./lib/archive";
 import { useUpdateWatch } from "./lib/updates";
 import { useUsageNotice } from "./lib/usageNotice";
 import { startTheme } from "./lib/theme";
@@ -101,6 +102,7 @@ export function App() {
   // window plays the answers while it is hidden). What was said with the wake word comes first.
   useEffect(() => {
     const voice = platform.voice;
+    if (isArchived("neural")) return; // no calls while Neural is shelved
     return voice?.onWake(() => void startCall(client, { wake: true, preroll: voice.preroll }));
   }, [platform.voice, client]);
   // The listening pill shows a wake word call outside the window, with a hang-up button.
@@ -132,6 +134,8 @@ export function App() {
     () =>
       platform.call?.onDial((start) => {
         if (!start) return endCall();
+        // Shelved: an older Android app still has the tile and waits for a call over the lock screen.
+        if (isArchived("neural")) return platform.call?.active(false);
         dialled.current = true;
         // The call screen is global (it stays over any page): no need to move.
         void startCall(client);

@@ -2,14 +2,18 @@
 // a person is likely to look for by name. Pure data and matching, so it can be tested; the
 // sections' content lives in the panels, and each row here names the `data-setting` anchor of the
 // row it leads to.
+import { isArchived } from "../../lib/archive.ts";
 import type { SectionId } from "../../lib/settingsRoute.ts";
+
+/** Shelved with Neural: its settings, calls and the wake word are not shown, so nothing finds them. */
+const shelved = isArchived("neural");
 
 export type GroupId = "general" | "agents" | "neural" | "computer" | "about";
 
 export const GROUPS: { id: GroupId; title: string }[] = [
   { id: "general", title: "General" },
   { id: "agents", title: "Agents" },
-  { id: "neural", title: "Neural and voice" },
+  { id: "neural", title: shelved ? "Voice" : "Neural and voice" },
   { id: "computer", title: "This computer" },
   { id: "about", title: "About" },
 ];
@@ -28,9 +32,9 @@ export const SECTIONS: SectionMeta[] = [
   { id: "agents", group: "agents", title: "Agents", keywords: ["install", "cli", "claude", "codex", "gemini", "opencode", "catalog", "default agent", "chat", "terminal", "view"] },
   { id: "profiles", group: "agents", title: "Profiles", keywords: ["launch", "arguments", "model", "custom", "command"] },
   { id: "mcp", group: "agents", title: "MCP servers", keywords: ["tools", "servers", "mcp", "connectors", "import"] },
-  { id: "workspaces", group: "agents", title: "Workspaces", keywords: ["folders", "projects", "approve", "approved", "rename", "remove"] },
+  { id: "workspaces", group: "agents", title: "Projects", keywords: ["folders", "workspaces", "approve", "approved", "rename", "remove"] },
   { id: "neural", group: "neural", title: "Neural", keywords: ["orchestrator", "model", "llm", "api key", "provider", "anthropic", "openai", "ollama", "neuralhub"] },
-  { id: "voice", group: "neural", title: "Voice", keywords: ["dictation", "wake word", "hey neural", "speech", "microphone", "shortcut", "voice models"] },
+  { id: "voice", group: "neural", title: "Voice", keywords: ["dictation", ...(shelved ? [] : ["wake word", "hey neural"]), "speech", "microphone", "shortcut", "voice models"] },
   { id: "calls", group: "neural", title: "Calls", keywords: ["call", "voice", "pace", "speed", "speaker", "earpiece", "audio"] },
   { id: "remote", group: "computer", title: "Remote access", keywords: ["phone", "devices", "pair", "pairing", "account", "sign in", "relay", "remote", "qr", "code"] },
   { id: "system", group: "computer", title: "System", keywords: ["permissions", "full disk access", "accessibility", "microphone", "autostart", "login", "boot", "startup", "service", "restart", "keep awake", "sleep", "resume", "advanced"] },
@@ -58,14 +62,14 @@ export const ROWS: IndexRow[] = [
   { section: "notifications", anchor: "alerts", label: "When an agent finishes, needs you or fails", keywords: ["sound", "chime", "push", "notification"] },
   { section: "notifications", anchor: "test", label: "Send a test alert", keywords: ["try", "sound", "chime"] },
   { section: "notifications", anchor: "sound", label: "Alert sound", keywords: ["sound", "chime", "tone", "finished", "glass", "drop", "bell"] },
-  { section: "agents", anchor: "default-agent", label: "Default agent", keywords: ["neural starts"] },
+  { section: "agents", anchor: "default-agent", label: "Default agent", keywords: ["new agent"] },
   { section: "agents", anchor: "claude-view", label: "Open Claude agents as", keywords: ["chat", "terminal", "default view"] },
   { section: "agents", anchor: "available", label: "Install an agent", keywords: ["claude code", "codex", "gemini", "opencode", "cli", "available"] },
   { section: "agents", anchor: "refresh", label: "Look for agents again", keywords: ["refresh", "detect", "installed"] },
   { section: "profiles", anchor: "new", label: "New profile", keywords: ["add", "create", "arguments", "model"] },
   { section: "mcp", anchor: "add", label: "Add an MCP server", keywords: ["new", "tool", "github"] },
   { section: "mcp", anchor: "import", label: "Import from Claude Code and Codex", keywords: ["copy", "existing", "servers"] },
-  { section: "workspaces", anchor: "list", label: "Approved workspaces", keywords: ["approve", "phones", "without asking"] },
+  { section: "workspaces", anchor: "list", label: "Approved projects", keywords: ["approve", "phones", "without asking"] },
   { section: "neural", anchor: "provider", label: "Model provider", keywords: ["neuralhub", "anthropic", "openai", "ollama"] },
   { section: "neural", anchor: "key", label: "API key", keywords: ["secret", "token", "keychain"] },
   { section: "neural", anchor: "models", label: "Chat and call model", keywords: ["model name", "address", "base url"] },
@@ -121,9 +125,9 @@ export interface SearchResult {
  * out when its label only repeats the section that already matched by title.
  */
 export function searchSettings(query: string, available: readonly SectionId[] = SECTIONS.map((s) => s.id)): SearchResult {
-  const on = new Set(available);
+  const on = new Set(available.filter((s) => !shelved || (s !== "neural" && s !== "calls")));
   const sections = SECTIONS.filter((s) => on.has(s.id) && matches(query, s.title, s.keywords.join(" "), groupTitle(s.group)));
-  const rows = ROWS.filter((r) => on.has(r.section) && matches(query, r.label, (r.keywords ?? []).join(" ")));
+  const rows = ROWS.filter((r) => on.has(r.section) && !(shelved && r.section === "voice" && r.anchor === "wake") && matches(query, r.label, (r.keywords ?? []).join(" ")));
   return { sections, rows };
 }
 

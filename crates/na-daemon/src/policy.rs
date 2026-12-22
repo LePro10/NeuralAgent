@@ -28,11 +28,11 @@ pub fn check(core: &Core, client: &ClientInfo, req: &Request) -> Result<(), ApiE
         | Request::RemoteRevoke { .. } => needs("changing remote access"),
         Request::WorkspaceAdd { ssh: Some(_), .. } if client.kind == ClientKind::Orchestrator => needs("connecting to another computer"),
         Request::SessionStart(st) if st.profile_id.starts_with(crate::profiles::INSTALL_PREFIX) => needs("installing a CLI"),
-        Request::SessionStart(st) if !approved(&st.workspace_id) => needs("starting an agent outside an approved workspace"),
+        Request::SessionStart(st) if !approved(&st.workspace_id) => needs("starting an agent outside an approved project"),
         Request::SessionStart(st) if st.profile_id == "shell" && client.kind == ClientKind::Orchestrator => needs("opening a raw shell"),
         Request::SessionPrompt { id, .. } | Request::SessionStop { id } | Request::SessionRestart { id } => match ws_of_session(id) {
             Some((ws, _)) if approved(&ws) => Ok(()),
-            Some(_) => needs("controlling an agent outside an approved workspace"),
+            Some(_) => needs("controlling an agent outside an approved project"),
             None => Err(err(ErrorCode::NotFound, "no such session")),
         },
         Request::Upload { sid, .. }
@@ -41,26 +41,26 @@ pub fn check(core: &Core, client: &ClientInfo, req: &Request) -> Result<(), ApiE
         | Request::CvFile { sid, .. }
         | Request::CvTaskOutput { sid, .. } => match ws_of_session(sid) {
             Some((ws, _)) if approved(&ws) => Ok(()),
-            Some(_) => needs("adding files for an agent outside an approved workspace"),
+            Some(_) => needs("adding files for an agent outside an approved project"),
             None => Err(err(ErrorCode::NotFound, "no such session")),
         },
         Request::CvAction { sid, .. } => match ws_of_session(sid) {
             Some((ws, _)) if approved(&ws) => Ok(()),
-            Some(_) => needs("controlling an agent outside an approved workspace"),
+            Some(_) => needs("controlling an agent outside an approved project"),
             None => Err(err(ErrorCode::NotFound, "no such session")),
         },
         Request::TermWrite { sid, .. } => match ws_of_session(sid) {
             Some((_, profile)) if profile == "shell" && client.kind == ClientKind::Orchestrator => needs("typing into a raw shell"),
             Some((ws, _)) if approved(&ws) => Ok(()),
-            Some(_) => needs("typing into an agent outside an approved workspace"),
+            Some(_) => needs("typing into an agent outside an approved project"),
             None => Err(err(ErrorCode::NotFound, "no such session")),
         },
         Request::GitChanges { workspace_id, .. } | Request::GitDiff { workspace_id, .. } if !approved(workspace_id) => {
-            needs("looking at changes outside an approved workspace")
+            needs("looking at changes outside an approved project")
         }
         Request::WorktreeMerge { session_id } | Request::WorktreeDiscard { session_id } => match ws_of_session(session_id) {
             Some((ws, _)) if approved(&ws) => Ok(()),
-            Some(_) => needs("merging or discarding outside an approved workspace"),
+            Some(_) => needs("merging or discarding outside an approved project"),
             None => Err(err(ErrorCode::NotFound, "no such session")),
         },
         // Host settings and updates (D42): the account's own phones and browsers may do these
@@ -91,7 +91,7 @@ pub fn check(core: &Core, client: &ClientInfo, req: &Request) -> Result<(), ApiE
         | Request::SettingsSet { .. }
         | Request::ProfileSave { .. }
         | Request::ProfileDelete { .. } => needs("this change"),
-        Request::WorkspaceRemove { .. } => needs("removing a workspace"),
+        Request::WorkspaceRemove { .. } => needs("removing a project"),
         Request::McpSave { .. } | Request::McpDelete { .. } | Request::McpImport => needs("changing MCP servers"),
         Request::LlmKeySet { .. } => needs("changing model keys"),
         // Reports and what they contain are for people, not for Neural.

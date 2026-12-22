@@ -11,10 +11,10 @@ export function WorkspacesPanel() {
   const sessions = useDaemon((c) => c.state?.sessions);
   const nav = useSettingsNav();
   if (!workspaces || workspaces.length === 0)
-    return <EmptyState icon={<FolderIcon />} title="No workspaces yet" description="A workspace is a project folder. Add one from the sidebar, or from Projects on a phone." />;
+    return <EmptyState icon={<FolderIcon />} title="No projects yet" description="A project is a folder on your computer. Add one from the sidebar, or from Projects on a phone." />;
   return (
     <Stack>
-      <SettingsGroup data-setting="list" footer="Approved workspaces let phones, browsers and Neural start and control agents there without asking.">
+      <SettingsGroup data-setting="list" footer="Approved projects let phones and browsers start and control agents there without asking.">
         {workspaces.map((w) => {
           const running = Object.values(sessions ?? {}).filter((x) => x.workspace_id === w.id && x.alive).length;
           return (
@@ -42,7 +42,7 @@ export function WorkspaceDetail({ id }: { id: string }) {
   const [name, setName] = useState(w?.name ?? "");
   const [confirm, confirming] = useConfirm();
   useEffect(() => setName(w?.name ?? ""), [w?.name]);
-  if (!w) return <EmptyState icon={<FolderIcon />} title="Workspace removed" description="The folder and its files are still on the computer." />;
+  if (!w) return <EmptyState icon={<FolderIcon />} title="Project removed" description="The folder and its files are still on the computer." />;
   const update = (p: object) => client.req({ m: "workspace_update", p: { id: w.id, ...p } }).catch(fail);
   return (
     <Stack>
@@ -58,7 +58,7 @@ export function WorkspaceDetail({ id }: { id: string }) {
         </Block>
       </SettingsGroup>
       <SettingsGroup>
-        <SwitchRow label="Approved" description="Phones, browsers and Neural may start and control agents here without asking" checked={w.approved} onChange={(approved) => void update({ approved })} />
+        <SwitchRow label="Approved" description="Phones and browsers may start and control agents here without asking" checked={w.approved} onChange={(approved) => void update({ approved })} />
         <SettingRow label="Folder" description={<Path>{w.path}</Path>} />
         {w.git && <SettingRow label="Branch" control={<Value mono>{w.git.branch}</Value>} />}
       </SettingsGroup>
@@ -77,7 +77,7 @@ export function WorkspaceDetail({ id }: { id: string }) {
             })
           }
         >
-          Remove workspace
+          Remove project
         </Button>
       </Actions>
       {confirming}

@@ -313,7 +313,7 @@ const START: Record<string, { value: ServiceStart; label: string; description: s
 
 const CAVEAT: Record<string, string> = {
   macos:
-    "Before login the keychain is still locked: Claude Code (it keeps its login there) and saved Neural keys work once you have logged in, and there is no microphone. Codex and other agents work; in Documents, Desktop or Downloads only with Full Disk Access (nobody is there to answer a dialog). With FileVault on, a restarted Mac waits at the password screen; use `sudo fdesetup authrestart` for planned restarts.",
+    "Before login the keychain is still locked: Claude Code (it keeps its login there) works once you have logged in, and there is no microphone. Codex and other agents work; in Documents, Desktop or Downloads only with Full Disk Access (nobody is there to answer a dialog). With FileVault on, a restarted Mac waits at the password screen; use `sudo fdesetup authrestart` for planned restarts.",
   windows: "Before sign-in the service has no access to network drives or saved Windows credentials.",
   linux: "Before login there is no desktop session (no microphone, no keyring).",
 };

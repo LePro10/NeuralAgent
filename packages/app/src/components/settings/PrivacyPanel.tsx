@@ -6,6 +6,7 @@
 import type { Diagnostics, DiagnosticsSent } from "@neuralagent/protocol";
 import { Banner, Button, LadybugIcon, SettingRow, SettingsGroup, TextArea, TextField } from "fluid-goo";
 import { useState } from "react";
+import { isArchived } from "../../lib/archive";
 import { copyWithToast } from "../../lib/clipboard";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
 import { Actions, Block, Stack, SwitchRow, fail, useSettings } from "./kit";
@@ -163,7 +164,7 @@ export function ReportForm() {
         footer="Always attached: app and service version, operating system, settings without keys, which agent CLIs are installed, how many agents run and their states. Tokens, keys and your home folder name are removed from the log first."
       >
         <SwitchRow label="The service log" description="The last few hundred lines, cleaned" checked={logs} onChange={setLogs} />
-        <SwitchRow label="My recent Neural requests" description="Your last 20 messages to Neural, as typed or spoken" checked={prompts} onChange={setPrompts} />
+        {!isArchived("neural") && <SwitchRow label="My recent Neural requests" description="Your last 20 messages to Neural, as typed or spoken" checked={prompts} onChange={setPrompts} />}
       </SettingsGroup>
       <Actions>
         <Button variant="soft" onClick={look}>

@@ -57,7 +57,7 @@ export function SidebarHead({ onSearch }: { onSearch: () => void }) {
           size="sm"
           readOnly
           placeholder="Search"
-          aria-label="Search pages, workspaces and actions"
+          aria-label="Search pages, projects and actions"
           aria-haspopup="dialog"
           trailing={<Kbd keys="mod+k" variant="plain" size="sm" />}
           className="na-side__search"
@@ -89,7 +89,7 @@ function WorkspaceName({ w, renaming, onRename }: { w: Workspace; renaming: bool
   return (
     // The row behind is a button: keys and clicks in the field stay in the field.
     <span className="na-side__rename" onClick={stop} onPointerDown={stop} onKeyDown={stop} onKeyUp={stop}>
-      <InlineEdit defaultValue={w.name} defaultEditing required maxLength={80} aria-label="Workspace name" onValueChange={(name) => onRename(name.trim() || null)} onEditingChange={(editing) => !editing && onRename(null)} />
+      <InlineEdit defaultValue={w.name} defaultEditing required maxLength={80} aria-label="Project name" onValueChange={(name) => onRename(name.trim() || null)} onEditingChange={(editing) => !editing && onRename(null)} />
     </span>
   );
 }
@@ -132,7 +132,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     { separator: true },
     { label: "Remove…", icon: <TrashIcon />, danger: true, onSelect: () => setRemoving(w) },
   ];
-  const menu = useContextMenu<Workspace>({ items: menuFor, "aria-label": "Workspace" });
+  const menu = useContextMenu<Workspace>({ items: menuFor, "aria-label": "Project" });
 
   // fluid-goo gap: NavList rows take no handlers, so the right-click menu is found from the row
   // the event came from (`li[data-value]`) and opened on that row.
@@ -170,7 +170,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
       },
       {
         id: "workspaces",
-        label: "Workspaces",
+        label: "Projects",
         items: [
           ...workspaces.map((w) => {
             const mark = rowMark(Object.values(sessions ?? {}).filter((s) => s.workspace_id === w.id), w.id === shown);
@@ -202,7 +202,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
       {/* Not a row of the list: it is an action, and the selection must not travel to it. */}
       {onAdd && (
         <Button variant="ghost" size="sm" className="na-side__add" leadingIcon={<FolderBadgePlusIcon />} onClick={onAdd}>
-          Add workspace
+          Add project
         </Button>
       )}
       {menu.menu}

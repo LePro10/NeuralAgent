@@ -476,6 +476,7 @@ function Connected({ host, onSwitch }: { host: RelayDevice; onSwitch: () => void
         state: pushState,
         enable: enablePush,
         disable: disablePush,
+        openSettings: native ? () => native!.plugin.openNotificationSettings() : undefined,
         silent: setPushSilent,
         scope: { get: getNotifyScope, set: setNotifyScope },
         device: () => account.deviceId,

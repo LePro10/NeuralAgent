@@ -167,7 +167,7 @@ fn null_device() -> &'static str {
 /// A new branch `neuralagent/<name>` checked out in `<repo>/.neuralagent/worktrees/<name>`.
 pub fn worktree_create(repo: &Path, name: &str) -> Result<WorktreeInfo> {
     if !is_repo(repo) {
-        bail!("this workspace is not a git repository");
+        bail!("this project is not a git repository");
     }
     let base = git(repo, &["rev-parse", "--verify", "-q", "HEAD"]).map_err(|_| anyhow::anyhow!("the repository has no commits yet"))?;
     let base = base.trim().to_string();

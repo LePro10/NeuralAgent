@@ -66,7 +66,7 @@ export function DiscordPanel({ hostName }: { hostName: string | null }) {
             <SelectRow label="Second line" value={opts.state} options={STAT_OPTIONS} onChange={(state) => change({ state })} />
             <SelectRow label="Image tooltip" value={opts.hover} options={STAT_OPTIONS} onChange={(hover) => change({ hover })} />
           </SettingsGroup>
-          <SettingsGroup footer="Discord shows buttons to others, not on your own profile. Project names are workspace names; off, the card says “a project”.">
+          <SettingsGroup footer="Discord shows buttons to others, not on your own profile. With project names off, the card says “a project”.">
             <SwitchRow label="Party size" description="“(2 of 5)”: agents working of running" checked={opts.party} onChange={(party) => change({ party })} />
             <SwitchRow label="Elapsed time" description="Since the first agent started" checked={opts.timer} onChange={(timer) => change({ timer })} />
             <SwitchRow label="Get NeuralAgent button" checked={opts.button} onChange={(button) => change({ button })} />

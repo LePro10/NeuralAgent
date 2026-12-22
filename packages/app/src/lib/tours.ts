@@ -56,7 +56,7 @@ export const TOURS: readonly TourDef[] = [
         when: '[data-tour="workspaces"] li',
         before: "sidebar",
         title: "Your projects",
-        text: "Each workspace is a project folder, so its agents stay together and are one click away.",
+        text: "Each project is a folder on your computer, so its agents stay together and are one click away.",
       },
       {
         target: '[data-tour="new-agent"]',

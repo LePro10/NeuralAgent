@@ -63,7 +63,7 @@ export function promptSession(sim: Sim, id: string, prompt: string): void {
 export function createSession(sim: Sim, o: SpawnOpts): Session {
   const ws = sim.state.workspaces.find((w) => w.id === o.workspaceId);
   const profile = sim.state.profiles.find((p) => p.id === o.profileId);
-  if (!ws || !profile) throw new Error("unknown workspace or profile");
+  if (!ws || !profile) throw new Error("unknown project or profile");
   const id = o.id ?? sim.id("session");
   const cwd = o.cwd ?? ws.path;
   const now = o.startedAt ?? sim.now();

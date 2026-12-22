@@ -354,7 +354,14 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
     const sendImages = async (files: File[]) => {
       const imgs = files.filter(isImage);
       if (!imgs.length) return false;
-      const paths = await Promise.all(imgs.map((f) => uploadFile(client, sid, f).catch(() => "")));
+      const paths = await Promise.all(
+        imgs.map((f) =>
+          uploadFile(client, sid, f).catch((e: Error) => {
+            toast.error(`Could not send ${f.name || "the picture"}: ${e.message}`);
+            return "";
+          }),
+        ),
+      );
       const text = paths.filter(Boolean).map(pathToken).join(" ");
       if (text) client.write(sid, text + " ");
       return true;
