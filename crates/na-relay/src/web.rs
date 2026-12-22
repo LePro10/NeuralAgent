@@ -4,9 +4,12 @@
 //! Caching: Vite's hashed bundles under `/assets/` never change, so browsers keep them for a
 //! year. Everything else (HTML, `version.json`, `changelog.json`, `sw.js`, images) is `no-cache`:
 //! the browser revalidates (a cheap 304 via Last-Modified), so a deploy is picked up on the next
-//! load. The web remote polls `/version.json` to offer "Reload to update" (`apps/web/vite.config.ts`);
+//! load. Text files travel packed: the web build puts a `.br` and a `.gz` next to each
+//! (`packed()` in `apps/web/vite.config.ts`), a build without them is served as it is.
+//! The web remote polls `/version.json` to offer "Reload to update" (`apps/web/vite.config.ts`);
 //! the desktop app reads `/changelog.json` for its update dialog (CORS open for both).
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::Router;
@@ -30,11 +33,13 @@ pub fn router(cfg: &Config) -> Router<Arc<Relay>> {
         return Router::new().route("/", get(|| async { Html(FALLBACK) }));
     };
     // Single-page apps: unknown paths below /app and /admin load their index.html.
-    let spa = |sub: &str| ServeDir::new(dir.join(sub)).fallback(ServeFile::new(dir.join(sub).join("index.html")));
+    let files = |d: PathBuf| ServeDir::new(d).precompressed_br().precompressed_gzip();
+    let page = |f: PathBuf| ServeFile::new(f).precompressed_br().precompressed_gzip();
+    let spa = |sub: &str| files(dir.join(sub)).fallback(page(dir.join(sub).join("index.html")));
     Router::new()
         .nest_service("/app", spa("app"))
         .nest_service("/admin", spa("admin"))
-        .fallback_service(ServeDir::new(&dir).fallback(ServeFile::new(dir.join("404.html"))))
+        .fallback_service(files(dir.clone()).fallback(page(dir.join("404.html"))))
         .layer(middleware::from_fn(cache_control))
 }
 
@@ -73,6 +78,8 @@ mod tests {
             ("version.json", "{\"build\":\"b1\"}"),
             ("assets/x-1a2b.js", "js"),
             ("app/index.html", "app"),
+            ("assets/x-1a2b.js.br", "packed js"),
+            ("app/index.html.br", "packed app"),
         ] {
             std::fs::write(dir.join(f), body).unwrap();
         }
@@ -96,6 +103,17 @@ mod tests {
         assert_eq!(app.headers()["cache-control"], "no-cache");
         assert_eq!(app.text().await.unwrap(), "app");
         assert_eq!(get("/assets/missing.js").await.unwrap().headers()["cache-control"], "no-cache");
+        // Packed for whoever can read it, plain for everybody else.
+        for (path, body) in [("/assets/x-1a2b.js", "packed js"), ("/app/some/route", "packed app")] {
+            let packed = http.get(format!("{base}{path}")).header("accept-encoding", "gzip, br").send().await.unwrap();
+            assert_eq!(
+                (&packed.headers()["content-encoding"], &packed.headers()["vary"]),
+                (&"br".parse().unwrap(), &"accept-encoding".parse().unwrap())
+            );
+            let kind = packed.headers()["content-type"].to_str().unwrap().to_string();
+            assert!(kind.starts_with(if path.ends_with(".js") { "text/javascript" } else { "text/html" }), "{kind}");
+            assert_eq!(packed.text().await.unwrap(), body);
+        }
         // API answers keep their own policy.
         assert!(get("/api/health").await.unwrap().headers().get("cache-control").is_none());
         let _ = std::fs::remove_dir_all(&dir);

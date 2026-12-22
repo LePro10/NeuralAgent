@@ -23,6 +23,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - The app says "project" everywhere for a folder on your computer (some places said "workspace").
 - Settings → Voice shows only what dictation uses; the wake word and call models of the removed assistant are gone, and nothing listens for a wake word any more.
 - **Android**: without internet the app shows "No connection" with Try again instead of an error page. If notifications are blocked, Settings → Notifications opens the phone's settings for you. A notification goes away once you answered or read it on the computer.
+- The web app loads faster the first time: its files are sent compressed.
 - Android 8 or newer is needed now (the app did not work properly on Android 7).
 
 ### Fixed
