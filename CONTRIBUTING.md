@@ -22,14 +22,15 @@ Keep your fork current with **"Sync fork"** on GitHub before you start new work.
   and `cargo test --workspace` when Rust or the protocol changed.
 - For a user-visible change, add one line in plain words under `## [Unreleased]` in
   [`CHANGELOG.md`](CHANGELOG.md).
-- UI: use `@neuralagent/ui` components and tokens only (see `docs/notes/design-system.md`).
+- UI: use the `fluid-goo` library and its tokens only (see `docs/notes/redesign.md`).
+  `pnpm check:ui` opens every page at phone and desktop size and says what is broken.
 - Code, comments, commits and docs in English.
 - Never commit secrets, tokens, keystores or `.env` files.
 
 For larger changes, open an issue first so we can agree on the approach.
 
 ## Builds from a fork
-CI on a fork or pull request has no signing keys: the desktop app is ad hoc signed and the
+Pull requests from forks run on GitHub's hosted runners. CI on a fork or pull request has no signing keys: the desktop app is ad hoc signed and the
 Android APK unsigned, without push notifications. That is expected. Official builds come only
 from the owner's release tags.
 

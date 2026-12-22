@@ -41,7 +41,7 @@ export function Downloads({ stats, days }: { stats: Polled<Stats>; days: Period 
         <CountList title="Visits per country" rows={prefixed(t, "visit_cc:")} format={countryLabel} />
         <CountList title="Top referrers" rows={prefixed(t, "ref:")} />
       </div>
-      {!s.geoip && <p className="na-admin__note">Countries need the GeoIP table, see ADMIN-HANDBUCH.</p>}
+      {!s.geoip && <p className="na-admin__note">Countries need the GeoIP table, see deploy/relay/geoip.sh.</p>}
       <p className="na-admin__note">Cookieless counts; Do Not Track / GPC visitors are not counted.</p>
     </div>
   );

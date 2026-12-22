@@ -311,7 +311,7 @@ impl Scope {
 pub enum Origin<'a> {
     /// This device of the account (relay device id).
     Device(&'a str),
-    /// The computer itself: its desktop app, Neural or Autopilot.
+    /// The computer itself: its desktop app or Neural.
     Host,
     /// A computer from before 0.7.1 that does not say: treated as before (everyone).
     Unknown,

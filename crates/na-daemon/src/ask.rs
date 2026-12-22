@@ -1,6 +1,6 @@
 //! What an agent's permission question asks, in plain words: the `attention` line of a
-//! `PermissionRequest` hook, which the desktop shows as the notification's body and Neural and
-//! Autopilot read ("Wants to run: npm test", "Wants to edit src/app.ts"). Never a raw protocol
+//! `PermissionRequest` hook, which the desktop shows as the notification's body and Neural
+//! reads ("Wants to run: npm test", "Wants to edit src/app.ts"). Never a raw protocol
 //! word: the question and plan tools get their own sentence.
 use serde_json::Value;
 use std::path::Path;

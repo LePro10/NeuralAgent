@@ -1,7 +1,5 @@
 # NeuralAgent
 
-Logo: https://github.com/LePro10/neuralmarke (gerueste/agent.json)
-
 **One calm place for all your AI coding agents.** Run Claude Code, Codex, Gemini CLI, OpenCode and
 nine more side by side on your own computer, talk to them, and answer their questions from your
 phone. Free and open source, for macOS, Windows, Linux and Android.

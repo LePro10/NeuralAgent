@@ -69,7 +69,7 @@ export function ApiKeys() {
 
       <SettingsGroup title="New key">
         <div className="na-admin__block na-admin__form">
-          <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Autopilot on my Mac" maxLength={60} />
+          <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Reports on my Mac" maxLength={60} />
           {SCOPES.map((s) => (
             <Checkbox
               key={s.value}

@@ -215,7 +215,7 @@ the same input, so nothing visible changes for the user.
 ## D26 — Relay: one small Rust service, SQLite, opaque tokens
 
 `crates/na-relay` (axum) does sign-in, accounts, admin, routing and serves the web files; one
-container on .96 with a SQLite file in `/var/lib/neuralagent`. Access tokens are random strings
+container on the relay host with a SQLite file in `/var/lib/neuralagent`. Access tokens are random strings
 kept in memory for 15 minutes (a restart signs everyone in again silently via their refresh
 token); refresh tokens rotate and only their hashes are stored. Using an old refresh token
 again signs that device out (stolen-token signal). No JWT: nothing to verify offline, and
@@ -259,10 +259,10 @@ required and the signature counter must not go backwards.
 
 ## D31 — Pull deployment from GHCR with health check and rollback
 
-CI builds the relay image and pushes it to GHCR (only after the relay tests pass). On .96 a
+CI builds the relay image and pushes it to GHCR (only after the relay tests pass). On the relay host a
 systemd timer runs `update.sh` every 5 minutes: pull, start, wait for the container's health
 check, otherwise go back to the previous image. No inbound deploy access, no secrets in CI
-for the server. Until the read token is on .96, images are built on the server by hand.
+for the server. Until the read token is there, images are built on the server by hand.
 
 ## D32 — Web remote keys: IndexedDB CryptoKeys, bytes only as a fallback (2026-10-30)
 
@@ -390,12 +390,12 @@ starts `release.yml`.
 **Release storage on the relay.** CI uploads each file with a bearer token
 (`RELEASE_UPLOAD_TOKEN`, only in GitHub secrets and `relay.env`) to
 `/api/releases/<v>/files/<name>`, then publishes `manifest.json`. Unpublished uploads are
-invisible. The relay keeps the newest three published versions (the disk on .96 is small) and
+invisible. The relay keeps the newest three published versions (the disk of the relay host is small) and
 drops stale uploads. Pre-releases (`-beta.1`) reach only clients already on a pre-release and
 never the public download links.
 
 **Desktop updates.** Tauri updater with our own minisign key (private key in GitHub secrets and
-`~/.neuralagent-secrets`, password in the keychain), dynamic endpoint
+outside the repo), dynamic endpoint
 `/api/update/{target}/{arch}/{current}` (204 when up to date). The app checks 15 s after start
 and every 6 h and offers "Install" in a toast; Settings → Updates shows both versions. The
 service runs from a versioned copy (`<data>/bin/neuralagentd-<v>`), so installing replaces the
@@ -490,7 +490,7 @@ hashed assets immutable) and offer a reload. Code: `packages/app/src/lib/updates
 blindly: it shows Retry.
 
 ## D45 — iOS-grade design foundation: modes, appearance, phone navigation, activity marks (2026-10-30)
-`packages/ui` is rebuilt as the base for all screens; the guide is `docs/notes/design-system.md`.
+`packages/ui` is rebuilt as the base for all screens; the guide today is `docs/notes/redesign.md` (D96).
 Sizes follow the shell's own `data-mode` (phone/desktop), not the viewport. On phones that means
 iOS type roles (large title 34, body 17/16, inputs 16 px against zoom), 44 px tap targets, 50/62 px
 rows and 22–25 px icons. Every scheme has light and dark, chosen by an Appearance setting

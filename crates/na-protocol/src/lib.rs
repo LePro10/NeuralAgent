@@ -1153,7 +1153,7 @@ pub enum Event {
         kind: AttentionKind,
         text: String,
         /// Who drove the agent's current turn (sent the prompt or answer, or started it): the
-        /// remote device's relay id. `None`: this computer (desktop app, Neural, Autopilot).
+        /// remote device's relay id. `None`: this computer (desktop app, Neural).
         /// Phones notify only for their own turns unless set otherwise (R24, feature "attention_by").
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
