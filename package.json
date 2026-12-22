@@ -11,7 +11,8 @@
     "test": "pnpm -r --parallel test && node --test scripts/changelog.test.mjs",
     "lint:tokens": "node scripts/check-tokens.mjs",
     "changelog": "node scripts/changelog.mjs",
-    "check:docs": "node scripts/check-docs.mjs",
+    "check:ui": "node scripts/dev/ui-check.mjs",
+    "check:docs": "node scripts/check-docs.mjs && node scripts/check-public.mjs",
     "codemap": "node scripts/codemap.mjs"
   },
   "devDependencies": {

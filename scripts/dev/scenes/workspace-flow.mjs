@@ -1,6 +1,6 @@
 // The workspace, driven by hand: split, the launcher of an empty pane, zoom, a divider drag, swap
 // and edge drop by dragging a header, rename in place, the Chat/Terminal switch, closing a live
-// agent (with its confirm), "New agent" from the bar, ⌘N, the "Add workspace" dialog and a narrow
+// agent (with its confirm), "New agent" from the bar, ⌘N, the "Add project" dialog and a narrow
 // window. Prints `check <what> ok|FAIL` lines and the console's errors and warnings.
 // Each run starts from a fresh two-agent workspace ("wall-2", fake agents only).
 //   node scripts/dev/shot.mjs workspace-flow --devices desk
@@ -205,10 +205,10 @@ export default async ({ p, shot, sleep, phone, home }) => {
   check("crash offers restart once", /Restart/.test(crashed) && !/crashed|neuralagentd|\//.test(crashed), crashed);
   await shot("13-crashed");
 
-  // The "Add workspace" dialog.
-  await p.getByRole("button", { name: "Add workspace" }).first().click();
+  // The "Add project" dialog.
+  await p.getByRole("button", { name: "Add project" }).first().click();
   await sleep(700);
-  check("add workspace dialog", (await p.getByRole("dialog").count()) === 1);
+  check("add project dialog", (await p.getByRole("dialog").count()) === 1);
   await shot("14-add-workspace");
   await p.keyboard.press("Escape");
   await sleep(400);

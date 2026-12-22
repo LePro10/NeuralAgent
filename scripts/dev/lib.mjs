@@ -34,8 +34,9 @@ export function testHome(explicit) {
   return h;
 }
 
-export const daemonBin = () => process.env.NA_DAEMON_BIN ?? join(ROOT, "target/debug/neuralagentd");
-export const relayBin = () => process.env.NA_RELAY_BIN ?? join(ROOT, "target/debug/neuralagent-relay");
+const TARGET = process.env.CARGO_TARGET_DIR ?? join(ROOT, "target");
+export const daemonBin = () => process.env.NA_DAEMON_BIN ?? join(TARGET, "debug/neuralagentd");
+export const relayBin = () => process.env.NA_RELAY_BIN ?? join(TARGET, "debug/neuralagent-relay");
 
 /** `daemon.json` of a home: { port, token, … }. Never print the token. */
 export const daemonInfo = (home) => JSON.parse(readFileSync(join(home, "daemon.json"), "utf8"));
@@ -183,8 +184,20 @@ export const isPhone = (dev) => !!DEVICES[dev]?.isMobile;
 
 /**
  * Engine per device: phones in Chromium (mobile emulation), desktop sizes in WebKit (closest to
- * the Tauri webview on macOS). Override with `engine`.
+ * the Tauri webview on macOS), or in Chromium where WebKit is not installed. Override with `engine`.
+ * `NA_CHROMIUM` names a Chromium to use instead of the one playwright-core is pinned to.
  */
+export async function defaultEngine(dev) {
+  if (isPhone(dev)) return "chromium";
+  const { webkit } = await import("playwright-core");
+  if (existsSync(webkit.executablePath())) return "webkit";
+  if (!saidNoWebkit) console.log("WebKit is not installed: desktop sizes in Chromium");
+  saidNoWebkit = true;
+  return "chromium";
+}
+let saidNoWebkit = false;
+const ownBrowser = (engine) => (engine === "chromium" && process.env.NA_CHROMIUM ? { executablePath: process.env.NA_CHROMIUM } : {});
+
 export async function launchBrowser(engine, extraArgs = []) {
   const pw = await import("playwright-core").catch(() => {
     throw new Error("playwright-core missing: run `pnpm install` at the repo root (see scripts/dev/README.md)");
@@ -192,7 +205,7 @@ export async function launchBrowser(engine, extraArgs = []) {
   const args = engine === "chromium" ? extraArgs : [];
   // Headless Chromium hides scrollbars; NA_SCROLLBARS=1 shows the real (Windows-like) ones.
   const ignoreDefaultArgs = engine === "chromium" && process.env.NA_SCROLLBARS ? ["--hide-scrollbars"] : [];
-  return pw[engine].launch({ args, ignoreDefaultArgs });
+  return pw[engine].launch({ args, ignoreDefaultArgs, ...ownBrowser(engine) });
 }
 
 /** A new context + page at a device size and colour scheme, logging page errors. */
@@ -213,6 +226,32 @@ export async function openPage(browser, dev, { scheme = "dark", dpr = 1, insetTo
   }
   return { ctx, p };
 }
+
+/**
+ * What is wrong with the page right now, as sentences: it is wider than the screen (a phone must
+ * never pan sideways), or it is empty.
+ */
+export async function pageFaults(p) {
+  return p.evaluate(() => {
+    const out = [];
+    const w = document.documentElement.clientWidth;
+    const wide = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - w;
+    if (wide > 1) out.push(`the page is ${wide} px wider than the screen`);
+    if (!document.body.innerText.trim()) out.push("the page is empty");
+    return out;
+  });
+}
+
+/** Ends the first-start tour when it is up (it dims the page and takes every tap). */
+export async function skipTour(p, phone) {
+  const skip = p.locator(".fg-tour__panel").getByRole("button", { name: "Skip" });
+  if (!(await skip.count())) return;
+  await tap(p, skip.first(), phone);
+  await sleep(500);
+}
+
+/** The phone's tab bar: every tab is a link (`#/agents`). */
+export const phoneTab = (p, name) => p.locator(`nav a[href$="#/${name.toLowerCase()}"]`).first();
 
 /** Tap on phones, click on desktop, at the centre of a locator's box. */
 export async function tap(p, loc, phone) {
@@ -246,7 +285,7 @@ export async function montage(out, files, tile = 240) {
       return `<figure><img src="data:image/${type};base64,${readFileSync(f).toString("base64")}"><figcaption>${basename(f).replace(/\.(png|jpg)$/, "")}</figcaption></figure>`;
     })
     .join("");
-  const b = await chromium.launch();
+  const b = await chromium.launch(ownBrowser("chromium"));
   const p = await b.newPage({ viewport: { width: 1000, height: 400 } });
   await p.setContent(
     `<style>body{margin:0;background:#777;display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px;padding:4px;width:992px}figure{margin:0;width:${tile}px}img{width:${tile}px;display:block}figcaption{font:11px system-ui;color:#000;background:#ddd;padding:1px 3px;overflow:hidden;white-space:nowrap}</style>${imgs}`,
