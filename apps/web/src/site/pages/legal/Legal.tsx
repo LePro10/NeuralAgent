@@ -43,7 +43,7 @@ export function Legal({ page }: { page: string }) {
               </a>
             ))}
           </nav>
-          <p className="pg-note lg-updated">Last updated <time dateTime="2026-11-01">{UPDATED}</time></p>
+          <p className="pg-note lg-updated">Last updated <time dateTime="2026-12-22">{UPDATED}</time></p>
         </PageHead>
 
         <Column className="lg-layout">
