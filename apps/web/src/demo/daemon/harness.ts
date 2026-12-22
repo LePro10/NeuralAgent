@@ -8,6 +8,9 @@ export interface Probe {
   close(): void;
 }
 
+/** Only says what hung. Never a measure of speed: 60 ms of work take seconds on a busy machine. */
+const HUNG = 30_000;
+
 export const settle = (ms = 12) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Open a connection, say hello, subscribe and wait for the snapshot. */
@@ -22,14 +25,14 @@ export async function open(w: DemoWorld, view: DemoView = "desk", drive = false)
     msgs.push(m);
     if (m.t === "res") pending.get(m.id)?.(m);
   };
-  const until = async (pred: () => boolean, ms = 3000) => {
+  const until = async (pred: () => boolean, ms = HUNG) => {
     const t0 = Date.now();
     while (!pred()) {
       if (Date.now() - t0 > ms) throw new Error("timed out waiting");
       await settle(4);
     }
   };
-  const req = (m: string, p?: unknown, ms = 3000) =>
+  const req = (m: string, p?: unknown, ms = HUNG) =>
     new Promise<any>((resolve, reject) => {
       const i = id++;
       const timer = setTimeout(() => {

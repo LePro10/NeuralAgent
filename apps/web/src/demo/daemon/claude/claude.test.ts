@@ -75,7 +75,7 @@ test("claude: an edit asks first, and Deny leaves the file alone", async () => {
   const w = await createWorld({ latency: 0, auto: false, now: NOW, scene: "idle" });
   const c = await open(w);
   const sid = await claudeIn(c, w, "billing-api");
-  const before = (await c.req("cv_file", { sid, path: "src/routes/webhooks.ts" }, 4000)).r;
+  const before = (await c.req("cv_file", { sid, path: "src/routes/webhooks.ts" })).r;
   const res = await ask(c, w, sid, "Add logging to the webhook handler");
   assert.ok(res.prompt, "a permission prompt is open");
   assert.equal(res.prompt.kind, "permission");
@@ -87,7 +87,7 @@ test("claude: an edit asks first, and Deny leaves the file alone", async () => {
   const ok = await c.req("cv_action", { sid, action: { k: "answer", n: last, prompt_id: res.prompt.id } });
   assert.equal(ok.ok, true);
   await w.clock.advance(20_000);
-  const after = (await c.req("cv_file", { sid, path: "src/routes/webhooks.ts" }, 4000)).r;
+  const after = (await c.req("cv_file", { sid, path: "src/routes/webhooks.ts" })).r;
   assert.ok(before.text.length > 100);
   assert.equal(after.text, before.text);
   w.dispose();
@@ -111,7 +111,7 @@ test("claude: Allow edits the file and the tests run", async () => {
   assert.ok(names.includes("Edit"), "edited");
   assert.ok(names.includes("Bash"), "ran the tests");
   assert.match(lastSaid(a.messages), /webhook received/);
-  const file = (await c.req("cv_file", { sid, path: "src/routes/webhooks.ts" }, 4000)).r;
+  const file = (await c.req("cv_file", { sid, path: "src/routes/webhooks.ts" })).r;
   assert.match(file.text, /webhook received/);
   w.dispose();
 });
