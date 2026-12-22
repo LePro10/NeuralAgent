@@ -2,8 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # Work in progress too: a build problem shows before it is on main.
+    branches: [main, "claude/**", "paket/**"]
   pull_request:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
