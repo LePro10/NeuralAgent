@@ -76,6 +76,7 @@ struct Live {
     ask: Option<crate::status_watch::Ask>,
     /// What runs in a terminal (`status_watch::ShellWork`).
     shell: crate::status_watch::ShellWork,
+    running: crate::running::Running,
 }
 
 struct Inner {
@@ -93,6 +94,8 @@ pub struct Core {
     pub env: LoginEnv,
     pub paths: Paths,
     pub host: HostInfo,
+    /// This start of the daemon (`HelloOk.run`).
+    pub run: String,
     pub port: Mutex<u16>,
     /// Sessions that were running when the previous daemon stopped (for `resume_on_start`).
     was_running: Mutex<Vec<Id>>,
@@ -166,6 +169,7 @@ impl Core {
             env,
             paths,
             host,
+            run: layout::new_id(),
             port: Mutex::new(0),
             was_running: Mutex::new(was_running),
             closing: std::sync::atomic::AtomicBool::new(false),
@@ -970,6 +974,7 @@ impl Core {
             preview_url: None,
             usage: None,
             status_source: StatusSource::Output,
+            running: None,
         };
         let s = self.spawn_into(session, start.prompt)?;
         // show it somewhere
@@ -1048,6 +1053,7 @@ impl Core {
         let now = now_ms();
         session.alive = true;
         session.exit_code = None;
+        session.running = None;
         session.status = AgentStatus::Starting;
         session.status_since = now;
         session.started_at = now;
@@ -1067,6 +1073,7 @@ impl Core {
                 line_sent: None,
                 ask: None,
                 shell: Default::default(),
+                running: Default::default(),
             },
         );
         self.emit(Event::SessionUpsert { session: session.clone() });
@@ -1183,6 +1190,7 @@ impl Core {
                 self.update_session(sid, |s| {
                     s.alive = false;
                     s.exit_code = code;
+                    s.running = None;
                     if last.is_some() {
                         s.last_line = last;
                     }
@@ -1262,6 +1270,8 @@ impl Core {
             .iter()
             .map(|(id, l)| (id.clone(), l.last_output, l.prompted || typed_prompt(l.entered, l.last_output), l.pty.clone(), l.line_sent))
             .collect();
+        // Listed once for all terminals, and only when one of them needs it.
+        let mut processes = None;
         for (id, last_output, prompted, pty, line_sent) in ids {
             let Some(s) = self.read(|st| st.sessions.get(&id).cloned()) else { continue };
             let line = pty.last_line();
@@ -1279,11 +1289,25 @@ impl Core {
             let mut quiet = last_output.is_some_and(|t| t.elapsed() > Duration::from_millis(2500));
             let shell = s.profile_id == "shell" || s.profile_id.starts_with(crate::profiles::INSTALL_PREFIX);
             // A terminal works while a command runs in it, whether or not that prints something.
-            if s.profile_id == "shell"
-                && let Some(busy) =
-                    self.live.lock().get_mut(&id).and_then(|l| l.shell.look(Instant::now(), pty.foreground(), active && !pty.typing()))
-            {
-                (active, quiet) = (busy, !busy);
+            if s.profile_id == "shell" && pty.is_shell() {
+                let (now, fg) = (Instant::now(), pty.foreground());
+                let mut live = self.live.lock();
+                let Some(l) = live.get_mut(&id) else { continue };
+                if let Some(shell) = pty.pid()
+                    && l.running.due(now, fg.job())
+                {
+                    let all = processes.get_or_insert_with(crate::running::processes);
+                    l.running.look(now, fg.job(), crate::running::jobs(all, shell));
+                }
+                let running = l.running.names();
+                let busy = l.shell.look(now, fg, active && !pty.typing(), &l.running);
+                drop(live);
+                if s.running != running {
+                    self.update_session(&id, |x| x.running = running);
+                }
+                if let Some(busy) = busy {
+                    (active, quiet) = (busy, !busy);
+                }
             }
             let next = match s.status_source {
                 // Hooks own the status; output only ends the start phase.

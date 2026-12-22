@@ -35,4 +35,9 @@ preview_url?: string, usage?: SessionUsage,
 /**
  * Where the status comes from.
  */
-status_source: StatusSource, };
+status_source: StatusSource, 
+/**
+ * A terminal on this computer: the programs that run in it, also in the background or stopped
+ * (a restart of the service ends them). Absent: not known (other sessions, older daemons).
+ */
+running?: Array<string>, };

@@ -97,6 +97,7 @@ async fn serve_socket(core: Arc<Core>, socket: WebSocket) {
             daemon_version: env!("CARGO_PKG_VERSION").into(),
             host: core.host.clone(),
             features: crate::neuralcore::features(&core.paths.root),
+            run: Some(core.run.clone()),
         })
         .await;
     run_client(core, client, out, &mut stream).await;
@@ -758,6 +759,69 @@ mod tests {
         watch(2500).await;
         assert_eq!(status(), AgentStatus::Idle, "and then it is over");
         c.ask(Request::SessionClose { id: sid.clone() }).await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_terminal_names_what_runs_in_it() {
+        let core = crate::core::test_core();
+        let mut c = Client::new(&core).await;
+        let sid = c.terminal().await;
+        c.ask(Client::write(&sid, "set -m\r")).await; // jobs of their own, as in a login shell
+        let running = |want: &[&str]| {
+            let (core, sid, want) = (core.clone(), sid.clone(), want.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+            async move {
+                until(&format!("{want:?} runs"), || {
+                    core.tick();
+                    core.read(|s| s.sessions[&sid].running.clone()) == Some(want.clone())
+                })
+                .await;
+            }
+        };
+        running(&[]).await;
+        c.ask(Client::write(&sid, "sleep 60 &\r")).await;
+        running(&["sleep"]).await;
+        c.ask(Client::write(&sid, "cat\r")).await;
+        running(&["sleep", "cat"]).await;
+        // Stopped (Ctrl-Z) is not over.
+        c.ask(Client::write(&sid, "\x1a")).await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        running(&["sleep", "cat"]).await;
+        c.ask(Client::write(&sid, "kill -9 %1 %2\r")).await;
+        running(&[]).await;
+        c.ask(Request::SessionClose { id: sid }).await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn long_lines_of_a_terminal_survive_a_narrow_screen() {
+        let core = crate::core::test_core();
+        let mut c = Client::new(&core).await;
+        let sid = c.terminal().await;
+        let lines: Vec<String> = (0..60).map(|i| format!("{i:02}{}END", "abcdefghij".repeat(8))).collect();
+        let file = core.paths.root.join("long.txt");
+        std::fs::write(&file, lines.join("\n") + "\n").unwrap();
+        c.ask(Client::write(&sid, &format!("cat '{}'\r", file.display()))).await;
+        // What a client that opens the terminal now sees, scrolled all the way.
+        let missing = |core: &Arc<Core>| {
+            let (snap, _, (cols, rows), _) = core.pty(&sid).unwrap().attach();
+            let mut p = vt100::Parser::new(rows.try_into().unwrap(), cols.try_into().unwrap(), 5000);
+            p.process(snap.as_bytes());
+            let mut text = String::new();
+            for back in (0..=p.screen().scrollback_len()).rev() {
+                p.screen_mut().set_scrollback(back);
+                text += &p.screen().contents();
+                text += "\n";
+            }
+            lines.iter().filter(|l| !text.contains(l.as_str())).count()
+        };
+        until("the text is there", || missing(&core) == 0).await;
+        for (cols, rows) in [(40, 30), (100, 30), (33, 12), (100, 30)] {
+            c.ask(Request::TermResize { sid: sid.clone(), cols, rows }).await;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+        }
+        assert_eq!(missing(&core), 0, "lines were cut off");
+        c.ask(Request::SessionClose { id: sid }).await;
     }
 
     #[cfg(unix)]

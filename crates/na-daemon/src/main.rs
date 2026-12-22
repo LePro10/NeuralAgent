@@ -41,6 +41,7 @@ mod profiles;
 mod pty;
 mod reflow;
 mod remote;
+mod running;
 mod secrets;
 mod server;
 mod service;

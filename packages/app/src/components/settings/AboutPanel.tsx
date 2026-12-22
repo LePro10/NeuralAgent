@@ -109,7 +109,7 @@ function ThisDevice({ web }: { web: boolean }) {
   ) : svc.switching ? (
     <Badge tone="accent">Switching…</Badge>
   ) : behind ? (
-    <Badge tone="warning">{svc.scheduled ? "Switches when agents are done" : "Waits for your agents"}</Badge>
+    <Badge tone="warning">{svc.scheduled ? "Switches when all is done" : "Waits for your agents"}</Badge>
   ) : null;
   return (
     <SettingsGroup

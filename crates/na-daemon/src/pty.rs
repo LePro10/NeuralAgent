@@ -63,6 +63,16 @@ pub enum Foreground {
     Unknown,
 }
 
+impl Foreground {
+    /// The command in front, by process group.
+    pub fn job(self) -> Option<i32> {
+        match self {
+            Foreground::Command(job) | Foreground::Interactive(job) => Some(job),
+            Foreground::Prompt | Foreground::Unknown => None,
+        }
+    }
+}
+
 /// What the reader thread reports to the owner.
 pub enum PtyNote {
     Output {
@@ -376,6 +386,15 @@ impl Pty {
         }
         #[cfg(not(unix))]
         None
+    }
+
+    /// The user's shell on this computer runs in it.
+    pub fn is_shell(&self) -> bool {
+        self.shell
+    }
+
+    pub fn pid(&self) -> Option<u32> {
+        self.pid
     }
 
     pub fn foreground(&self) -> Foreground {

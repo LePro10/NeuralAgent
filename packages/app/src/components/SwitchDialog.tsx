@@ -18,7 +18,7 @@ export function useSwitchService({ now, whenIdle }: SwitchActions): [() => void,
   const [open, setOpen] = useState(false);
   const [cost, setCost] = useState<SwitchCost | null>(null);
   const ask = useCallback(() => {
-    const c = switchCost(Object.values(client.state?.sessions ?? {}), client.has("typed_once"));
+    const c = switchCost(Object.values(client.state?.sessions ?? {}));
     if (costsNothing(c)) return now();
     setCost(c);
     setOpen(true);

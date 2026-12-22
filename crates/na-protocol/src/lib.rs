@@ -129,6 +129,11 @@ pub enum ServerMsg {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[ts(as = "Option<Vec<String>>", optional)]
         features: Vec<String>,
+        /// A new value with every start of the daemon: whatever ran in a terminal before is gone, so
+        /// input meant for it must not be sent any more. Absent from older daemons.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        run: Option<String>,
     },
     Res {
         #[ts(type = "number")]
@@ -769,6 +774,11 @@ pub struct Session {
     pub usage: Option<SessionUsage>,
     /// Where the status comes from.
     pub status_source: StatusSource,
+    /// A terminal on this computer: the programs that run in it, also in the background or stopped
+    /// (a restart of the service ends them). Absent: not known (other sessions, older daemons).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub running: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

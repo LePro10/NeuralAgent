@@ -842,6 +842,7 @@ async fn serve_session(
                     daemon_version: env!("CARGO_PKG_VERSION").into(),
                     host: core.host.clone(),
                     features: crate::neuralcore::features(&core.paths.root),
+                    run: Some(core.run.clone()),
                 })
                 .await;
             crate::server::run_channel(core, client, out, &mut rx).await;
