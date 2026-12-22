@@ -9,7 +9,8 @@ const config: CapacitorConfig = {
   appId: "dev.neuralhub.neuralagent",
   appName: "NeuralAgent",
   webDir: "www",
-  server: { url, cleartext: url.startsWith("http://"), androidScheme: "https" },
+  // `errorPath`: www/index.html ("No connection", "Try again") instead of the WebView's own error page.
+  server: { url, cleartext: url.startsWith("http://"), androidScheme: "https", errorPath: "index.html" },
   // Tells the page that this shell hands its splash over to the page's launch screen (MainActivity,
   // packages/app lib/launch.ts), so the page waits for the splash to fade before its motion.
   appendUserAgent: "NeuralAgentLaunch/1",

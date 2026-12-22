@@ -67,7 +67,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **win.rs** (148) — Windows: the own volume of every other app's audio session on the default output (WASAPI · `struct Sessions, impl Backend for Sessions`
 
 ## apps/web/
-- **vite.config.ts** (68) — One version for everything: the Cargo workspace's (scripts/set-version.mjs).
+- **vite.config.ts** (95) — One version for everything: the Cargo workspace's (scripts/set-version.mjs).
 
 ## apps/web/public/
 - **install.sh** (31) — Installs or updates NeuralAgent on macOS:
@@ -316,7 +316,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **telemetry.rs** (210) — Public endpoints that feed the admin area (docs/notes/insights.md): · `struct Visitor, clean(), struct PingBody, ping(), struct ReportBody, report(), struct HitBody, hit()`
 - **tests.rs** (435) — Whole account flow against a real server on a local port, with the test sign-in:
 - **util.rs** (134) — Small helpers: time, random tokens, hashing, short-lived in-memory maps, HTTP errors. · `now(), day(), b64u(), unb64u(), token(), hash(), s256(), ct_eq(), struct Ttl, impl Default for Ttl, struct ApiError, type ApiResult, impl From for ApiError, impl IntoResponse for ApiError`
-- **web.rs** (104) — Static web pages: landing (`/`), web remote (`/app`), admin (`/admin`), changelog, brand assets. · `router()`
+- **web.rs** (122) — Static web pages: landing (`/`), web remote (`/app`), admin (`/admin`), changelog, brand assets. · `router()`
 
 ## crates/na-voice/examples/
 - **stt_bench.rs** (69) — STT benchmark: word error rate, real-time factor and latency per model on a corpus.
@@ -815,7 +815,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **test-app.sh** (198) — A second, real NeuralAgent next to the installed one: "NeuralAgent Test" (identifier · `die(), say(), json(), comm_of(), alive(), protected(), app_exe(), verify(), term(), app_pid(), cmd_build(), cmd_start(), cmd_stop(), show()` +1
 - **ui-check.mjs** (49) — The UI check of CI, and of a change before it is done: starts its own environment, opens every
 - **web-push.mjs** (132) — Web Push in Chromium: the web remote (/app) against a local relay (test sign-in) + daemon, with
-- **web-remote.mjs** (132) — The web remote (/app, also what the Android app loads) in a browser against a local relay
+- **web-remote.mjs** (133) — The web remote (/app, also what the Android app loads) in a browser against a local relay
 - **wv.mjs** (21) — Evaluate JS in the Android app's WebView over raw CDP and print the result + recent console.
 
 ## scripts/dev/macos/
