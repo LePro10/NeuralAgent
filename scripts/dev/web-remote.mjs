@@ -87,6 +87,7 @@ for (const dev of o.devices.split(",")) {
     try {
       await p.goto(`${RELAY}/app/`);
       await p.waitForSelector("#test-email");
+      await p.waitForFunction(() => (document.getElementById("na-launch")?.dataset.phase ?? "gone") === "gone");
       await shot("1-signin");
       await p.fill("#test-email", "owner@example.com");
       await p.getByRole("button", { name: "Test sign-in" }).click();
