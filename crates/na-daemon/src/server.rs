@@ -759,4 +759,29 @@ mod tests {
         assert_eq!(status(), AgentStatus::Idle, "and then it is over");
         c.ask(Request::SessionClose { id: sid.clone() }).await;
     }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn after_a_restart_that_was_asked_for_sessions_go_on() {
+        let core = crate::core::test_core();
+        let root = core.paths.root.clone();
+        let mut c = Client::new(&core).await;
+        let sid = c.terminal().await;
+        let settings = na_protocol::Settings { resume_on_start: false, ..core.read(|s| s.settings.clone()) };
+        c.ask(Request::SettingsSet { settings }).await;
+        core.save_if_dirty().unwrap();
+        // The setting is off: a crash or a reboot does not start it again …
+        let again = crate::core::test_core_in(root.clone());
+        again.resume_after_restart();
+        assert!(!again.read(|s| s.sessions[&sid].alive));
+        // … a restart for an update, which says "your agents carry on", does. Once.
+        core.save_if_dirty().unwrap();
+        std::fs::write(root.join(crate::service::RESUME), b"").unwrap();
+        let again = crate::core::test_core_in(root.clone());
+        again.resume_after_restart();
+        assert!(again.read(|s| s.sessions[&sid].alive));
+        assert!(!root.join(crate::service::RESUME).exists());
+        let _ = again.pty(&sid).map(|p| p.kill());
+        c.ask(Request::SessionClose { id: sid }).await;
+    }
 }

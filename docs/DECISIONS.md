@@ -1427,3 +1427,14 @@ per terminal, replays old resizes wrongly).
 **Status.** A terminal works while a command has it (the terminal's foreground process group), not
 while something is printed. Editors, pagers and servers (a command that printed a local address)
 count only while they print by themselves. Windows and SSH terminals do not tell: output decides there.
+
+## D105 — The app finishes an update while agents run (2026-12-22)
+An update replaces the app at once, but the old background service kept running until no agent was
+alive: with agents always open, never. Now the app says so in the sidebar ("Finish the update") and in
+Settings → About, and one tap switches the service (`packages/app/src/lib/serviceSwitch.ts`). Agents with
+a conversation resume in it; the service leaves a marker (`host.resume`) so that it starts them again even
+if "Resume after a restart" is off. The app looks first at what a switch would cost: an agent in the middle
+of a turn, a command in a terminal, an agent that cannot resume. If there is any, it names it and offers
+"When done". It never switches by itself while anything runs. Alternatives rejected: hand the terminals'
+file descriptors to the new service (works on Unix only, ties two versions' internals together); switch
+quietly at night (stops things nobody was asked about).

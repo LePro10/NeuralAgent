@@ -22,6 +22,9 @@ use tokio::sync::Notify;
 use crate::core::{Core, now_ms};
 
 pub const RESTART: &str = "host.restart";
+/// Left for the next service (by us or by the app when it switches to a new version): agents that
+/// ran continue, also with "Resume agents after a restart" off.
+pub const RESUME: &str = "host.resume";
 pub const HANDOVER: &str = "host.handover";
 
 /// Ends `serve()` like SIGTERM does (graceful: state saved, agents marked for resume).
@@ -110,7 +113,7 @@ pub fn system(core: &Core) -> HostSystem {
     }
     if before_login {
         warnings.push(
-            "Running before anyone logged in: the keychain is still locked, so agents that keep their login there (Claude Code on macOS) and saved Neural keys work after you log in."
+            "Running before anyone logged in: the keychain is still locked, so agents that keep their login there (Claude Code on macOS) work after you log in."
                 .into(),
         );
     }
@@ -132,6 +135,7 @@ pub fn restart(root: &Path) -> anyhow::Result<()> {
     if host_mode().is_none() {
         anyhow::bail!("This service was started without the host, so it would not come back. Restart it at the computer.");
     }
+    std::fs::write(root.join(RESUME), b"")?;
     std::fs::write(root.join(RESTART), b"")?;
     tracing::info!("restart asked for");
     tokio::spawn(async {

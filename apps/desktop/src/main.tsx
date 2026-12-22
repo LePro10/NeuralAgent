@@ -1,4 +1,4 @@
-import { App, DaemonProvider, DesignRoot, storedZoom, type ChangelogEntry, type Dictation, type DuckApp, type Platform, type ServiceSwitch, type SystemAutostart, type SystemStatus, type UpdateInfo, type VoiceStatus } from "@neuralagent/app";
+import { App, DaemonProvider, DesignRoot, serviceSwitch, storedZoom, type ChangelogEntry, type Dictation, type DuckApp, type Platform, type SystemAutostart, type SystemStatus, type UpdateInfo, type VoiceStatus } from "@neuralagent/app";
 import "@neuralagent/app/styles.css";
 import { DaemonClient, webSocketTransport } from "@neuralagent/protocol";
 import { getVersion } from "@tauri-apps/api/app";
@@ -32,28 +32,13 @@ let canNotify: Promise<boolean> | null = null;
 const notifyAllowed = () =>
   (canNotify ??= isPermissionGranted().then(async (ok) => ok || (await requestPermission()) === "granted").catch(() => false));
 
-/**
- * The service we are connected to. After an app update it is the old one for a while: the switch
- * waits until no session (agent or terminal) is alive, see the end of this file. Shown in the
- * sidebar foot, the update dialog and Settings → Updates (lib/updates.ts in @neuralagent/app).
- */
-let serviceVersion = "";
-let service: ServiceSwitch = { version: "", waiting: false, switching: false, error: null };
-const serviceSubs = new Set<() => void>();
-const setService = (p: Partial<ServiceSwitch>) => {
-  service = { ...service, ...p };
-  serviceSubs.forEach((f) => f());
-};
-let retryService = () => {};
-
 const platform: Platform = {
   kind: "desktop",
   clientName: "Desktop",
   // Asks the shell every time: it restarts the daemon if it is gone and hands out the current port/token.
   connect: async () => {
     const { url, version } = await invoke<{ url: string; version: string }>("daemon_connect");
-    serviceVersion = version;
-    setService({ version });
+    service.connected(version);
     return webSocketTransport(url);
   },
   pickFolder: async () => {
@@ -119,7 +104,7 @@ const platform: Platform = {
     setAutostart: (autostart: SystemAutostart) => invoke<SystemStatus>("system_autostart", { autostart }),
   },
   updates: {
-    versions: async () => ({ app: await getVersion(), service: serviceVersion }),
+    versions: async () => ({ app: await getVersion(), service: service.get().version }),
     check: () => invoke<UpdateInfo | null>("update_check"),
     install: () => invoke("update_install"),
     onProgress: (cb) => subscribe<{ done: number; total: number | null }>("update-progress", cb),
@@ -130,10 +115,9 @@ const platform: Platform = {
       if (!res.ok) throw new Error(`changelog: ${res.status}`);
       return ((await res.json()) as { versions: ChangelogEntry[] }).versions;
     },
-    service: {
-      get: () => service,
-      subscribe: (cb) => (serviceSubs.add(cb), () => void serviceSubs.delete(cb)),
-      retry: () => retryService(),
+    // Filled in below, once the client exists (the first connect is asynchronous).
+    get service() {
+      return service;
     },
   },
 };
@@ -149,41 +133,9 @@ function subscribe<T>(event: string, cb: (payload: T) => void): () => void {
 
 const client = new DaemonClient(platform.connect, { kind: "desktop", name: platform.clientName });
 
-// After an app update the old service keeps the agents running. Once no session (agent or
-// terminal) is alive, switch to this version's service (the client reconnects by itself). A failed
-// switch is not retried by itself (it would loop); the UI shows the error with a Retry button.
-void getVersion().then((app) => {
-  let upgrading = false;
-  let failed = false;
-  const tryUpgrade = () => {
-    const st = client.state;
-    const behind = !!serviceVersion && serviceVersion !== app;
-    const busy = !!st && Object.values(st.sessions).some((s) => s.alive);
-    if (service.waiting !== (behind && busy)) setService({ waiting: behind && busy });
-    if (upgrading || failed || !st || !behind || busy) return;
-    upgrading = true;
-    setService({ switching: true, error: null });
-    invoke<string>("daemon_upgrade").then(
-      (v) => {
-        serviceVersion = v;
-        upgrading = false;
-        setService({ version: v, switching: false, waiting: false });
-      },
-      (e) => {
-        console.error("service upgrade failed", e);
-        upgrading = false;
-        failed = true;
-        setService({ switching: false, error: String(e) });
-      },
-    );
-  };
-  retryService = () => {
-    failed = false;
-    setService({ error: null });
-    tryUpgrade();
-  };
-  client.subscribe(tryUpgrade);
-});
+// After an app update: when this version's service takes over (lib/serviceSwitch.ts). The client
+// reconnects by itself.
+const service = serviceSwitch({ client, app: getVersion(), upgrade: () => invoke<string>("daemon_upgrade") });
 
 // This app is the host's UI for remote devices (D42): the daemon forwards voice settings and
 // "install the update" to it, and shows the voice and update progress we report to every client.
@@ -205,7 +157,7 @@ client.serveHost(async (op, args) => {
       // Read only for phones: what is missing here and how the service starts.
       return invoke<SystemStatus>("system_status");
     case "update.versions":
-      return { app: await getVersion(), service: serviceVersion };
+      return { app: await getVersion(), service: service.get().version };
     case "update.install":
       // Answers at once: the app restarts when done. Progress and failures go out as notices.
       void invoke("update_install").catch((e) => notice("update", { error: String(e) }));

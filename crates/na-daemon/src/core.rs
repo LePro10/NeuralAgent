@@ -183,11 +183,13 @@ impl Core {
         })
     }
 
-    /// Restarts what ran before the daemon stopped (setting `resume_on_start`). Agents with a
-    /// known conversation id continue that conversation; others start fresh in the same pane.
+    /// Restarts what ran before the daemon stopped (setting `resume_on_start`; always after a
+    /// restart the user asked for, which promises it). Agents with a known conversation id
+    /// continue that conversation; others start fresh in the same pane.
     pub fn resume_after_restart(self: &Arc<Self>) {
         let ids = std::mem::take(&mut *self.was_running.lock());
-        if ids.is_empty() || !self.read(|s| s.settings.resume_on_start) {
+        let promised = std::fs::remove_file(self.paths.root.join(crate::service::RESUME)).is_ok();
+        if ids.is_empty() || !(promised || self.read(|s| s.settings.resume_on_start)) {
             return;
         }
         for id in ids {
@@ -1662,7 +1664,11 @@ fn slug(name: &str) -> String {
 /// A daemon core with its own empty home, for tests.
 #[cfg(test)]
 pub(crate) fn test_core() -> Arc<Core> {
-    let root = std::env::temp_dir().join(format!("na-core-test-{}-{}", std::process::id(), rand::random::<u32>()));
+    test_core_in(std::env::temp_dir().join(format!("na-core-test-{}-{}", std::process::id(), rand::random::<u32>())))
+}
+
+#[cfg(test)]
+pub(crate) fn test_core_in(root: std::path::PathBuf) -> Arc<Core> {
     std::fs::create_dir_all(&root).unwrap();
     let env = crate::env::LoginEnv { vars: Default::default(), shell: "/bin/sh".into(), home: root.clone() };
     Core::load(crate::paths::Paths { root }, env)

@@ -86,7 +86,7 @@ export function UpdateDialog() {
             ) : undefined
           }
         >
-          {svc.error ?? "It switches to this version by itself as soon as no agent or terminal is running."}
+          {svc.error ?? "It switches to this version by itself once nothing runs any more, or with “Finish the update” in the sidebar."}
         </Banner>
       )}
       {offer && u.installing && (

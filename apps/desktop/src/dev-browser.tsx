@@ -4,7 +4,7 @@
 //   &update=0.3.0[&app=0.2.1][&service=0.2.0][&serviceError=1]   desktop: app update available
 //   &web=1[&update=0.3.0]                                          web remote: newer build deployed
 //   &system=missing|granted[&os=macos|windows|linux]               fake Settings → System (permissions, autostart)
-import { App, DaemonProvider, DesignRoot, type ChangelogEntry, type Platform, type ServiceSwitch, type SystemStatus } from "@neuralagent/app";
+import { App, DaemonProvider, DesignRoot, serviceSwitch, type ChangelogEntry, type Platform, type SystemStatus } from "@neuralagent/app";
 import "@neuralagent/app/styles.css";
 import { DaemonClient, webSocketTransport } from "@neuralagent/protocol";
 import { createRoot } from "react-dom/client";
@@ -42,14 +42,29 @@ if (q.get("web")) {
     reload: () => location.reload(),
   };
 } else if (q.has("update") || q.has("service")) {
-  const svc: ServiceSwitch = { version: q.get("service") ?? app, waiting: q.get("service") !== null, switching: false, error: q.get("serviceError") ? "could not stop the old service: timed out" : null };
+  // The real logic with a service that only pretends to be another version; "switching" takes 2 s.
+  let made: ReturnType<typeof serviceSwitch> | null = null;
+  const svc = () => {
+    if (!made) {
+      made = serviceSwitch({
+        client,
+        app: Promise.resolve(app),
+        upgrade: () => new Promise((ok, fail) => setTimeout(() => (q.get("serviceError") ? fail(new Error("could not stop the old service: timed out")) : ok(app)), 2000)),
+      });
+      made.connected(q.get("service") ?? app);
+      if (q.get("serviceError")) made.retry();
+    }
+    return made;
+  };
   platform.updates = {
-    versions: async () => ({ app, service: svc.version }),
+    versions: async () => ({ app, service: svc().get().version }),
     check: async () => (target ? { version: target, current: app, notes: null } : null),
     install: () => new Promise((_, fail) => setTimeout(() => fail(new Error("fake install")), 1500)),
     onProgress: () => () => {},
     changelog: fakeChangelog,
-    service: { get: () => svc, subscribe: () => () => {}, retry: () => {} },
+    get service() {
+      return svc();
+    },
   };
 }
 if (q.get("system")) {

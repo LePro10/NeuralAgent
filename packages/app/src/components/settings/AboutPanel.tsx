@@ -2,6 +2,7 @@
 // the way back into the tour. Desktop: app and background-service versions (the service follows
 // once no agent runs). Web remote and Android: this page's version, and the computer's update
 // from afar. State and checks: lib/updates.ts (the same as the sidebar's Update button).
+import { toast } from "@neuralagent/ui";
 import {
   ArrowUpCircleIcon,
   Badge,
@@ -21,6 +22,7 @@ import { useClient, usePlatform } from "../../lib/store";
 import { applyUpdate, checkNow, openUpdateDialog, useUpdates } from "../../lib/updates";
 import { BrandMark } from "../BrandMark";
 import { CHANGELOG_URL } from "../ReleaseNotes";
+import { useSwitchService } from "../SwitchDialog";
 import { Controls, Stack, Value } from "./kit";
 
 const SITE = "https://agent.neuralhub.dev";
@@ -78,7 +80,7 @@ export function AboutPanel({ hostName }: { hostName: string | null }) {
           icon={<MapIcon />}
           iconColor="green"
           label="Take the tour again"
-          description="A short walk through workspaces, agents, the orange light and the phone"
+          description="A short walk through projects, agents, the orange light and the phone"
           keywords={["onboarding", "intro", "help", "guide"]}
           onClick={requestTour}
         />
@@ -99,13 +101,15 @@ function ThisDevice({ web }: { web: boolean }) {
   const platform = usePlatform();
   const u = useUpdates();
   const svc = u.service;
+  const api = platform.updates?.service;
+  const [ask, dialog] = useSwitchService({ now: () => api?.now(), whenIdle: () => api?.whenIdle(true) });
   const behind = !web && !!svc?.version && !!u.current && svc.version !== u.current;
   const status = web || !svc?.version ? null : svc.error ? (
     <Badge tone="danger">Switch failed</Badge>
   ) : svc.switching ? (
     <Badge tone="accent">Switching…</Badge>
   ) : behind ? (
-    <Badge tone="warning">Switches when agents are idle</Badge>
+    <Badge tone="warning">{svc.scheduled ? "Switches when agents are done" : "Waits for your agents"}</Badge>
   ) : null;
   return (
     <SettingsGroup
@@ -115,7 +119,7 @@ function ThisDevice({ web }: { web: boolean }) {
         web
           ? "This page comes from agent.neuralhub.dev; a newer version is offered here as soon as it is out."
           : behind
-            ? `The background service still runs ${svc!.version}. It keeps your agents running and switches to ${u.current} by itself as soon as no agent or terminal is running.`
+            ? `The background service still runs ${svc!.version}. It keeps your agents running and switches to ${u.current} by itself once nothing runs any more, or when you say so: your agents carry on in their conversations.`
             : "Installing an update restarts the app window only: the background service and every agent keep running."
       }
     >
@@ -149,6 +153,11 @@ function ThisDevice({ web }: { web: boolean }) {
             <Controls>
               {status}
               <Value>{svc?.version || "…"}</Value>
+              {behind && !svc?.error && !svc?.switching && (
+                <Button size="sm" variant="soft" onClick={ask}>
+                  Switch now
+                </Button>
+              )}
               {svc?.error && (
                 <Button size="sm" variant="ghost" loading={svc.switching} onClick={() => platform.updates?.service?.retry()}>
                   Retry
@@ -158,6 +167,7 @@ function ThisDevice({ web }: { web: boolean }) {
           }
         />
       )}
+      {dialog}
     </SettingsGroup>
   );
 }
@@ -171,6 +181,13 @@ function HostUpdates({ hostName }: { hostName: string }) {
     return watchHostUpdate(client);
   }, [client]);
   const behind = info && info.service !== info.current;
+  const [ask, dialog] = useSwitchService({
+    now: () =>
+      void client.req({ m: "host_restart" }).then(
+        () => toast(`${hostName} switches to ${info?.current}…`),
+        (e: Error) => toast.error(e.message),
+      ),
+  });
   return (
     <>
       {error && (
@@ -183,10 +200,25 @@ function HostUpdates({ hostName }: { hostName: string }) {
         title={`On ${hostName}`}
         footer={
           `Installing updates the NeuralAgent app on ${hostName} and restarts it; agents keep running. This page reloads by itself once the computer runs the new version.` +
-          (behind ? ` The service still runs ${info.service} and switches over once no agent works.` : "")
+          (behind ? ` The service still runs ${info.service} and switches over once nothing runs any more, or when you say so.` : "")
         }
       >
         <SettingRow label="Version" control={<Value>{info?.current ?? "…"}</Value>} />
+        {behind && (
+          <SettingRow
+            label="Background service"
+            description="Your agents carry on in their conversations"
+            control={
+              <Controls>
+                <Value>{info.service}</Value>
+                <Button size="sm" variant="soft" onClick={ask}>
+                  Switch now
+                </Button>
+              </Controls>
+            }
+          />
+        )}
+        {dialog}
         {installing ? (
           <div className="na-set-block">
             <Progress

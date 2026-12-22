@@ -27,6 +27,8 @@ use crate::daemon;
 pub const LOCK: &str = "host.lock";
 pub const STOP: &str = "host.stop";
 pub const RESTART: &str = "host.restart";
+/// For the next service, not for the host: agents that ran continue (na-daemon `service::RESUME`).
+pub const RESUME: &str = "host.resume";
 pub const HANDOVER: &str = "host.handover";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
