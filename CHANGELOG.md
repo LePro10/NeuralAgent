@@ -17,8 +17,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ### Improved
 - **Autopilot and its connectors are removed for good.** They were already switched off since 0.7.0; the code, the saved autopilot data handling and the Chrome extension are gone.
-- **A terminal says "working" while a command runs in it**, also one that prints nothing (`sleep`, a quiet build), and is no longer "working" just because you opened it on another screen or typed. A development server that waits for requests is not working.
-- **Updates finish while your agents run**: after an update the sidebar shows "Finish the update". One tap switches the background service, and your agents carry on in their conversations. If one is in the middle of something, the app says so first and offers to wait. Nothing is stopped without asking.
+- **A terminal says "working" while a command runs in it**, also one that prints nothing (`sleep`, a quiet build), and is no longer "working" just because you opened it on another screen or typed. A development server that waits for requests is not working, and neither is `tail -f`.
+- **Updates finish while your agents run**: after an update the sidebar shows "Finish the update". One tap switches the background service, and your agents carry on in their conversations. If one is in the middle of something, or anything runs in a terminal (an editor, a server, a background job), the app names it first and offers to wait until it is done. Nothing is stopped without asking.
 - **Choose the agent when you start one from the Agents page**: "Another agent…" in the New agent menu. New projects offer your default agent first and the terminal last.
 - The app says "project" everywhere for a folder on your computer (some places said "workspace").
 - Settings → Voice shows only what dictation uses; the wake word and call models of the removed assistant are gone, and nothing listens for a wake word any more.
@@ -28,6 +28,10 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ### Fixed
 - **Keys in a terminal always arrive in the order you typed them**, also on a slow connection. Typed while the connection drops, they arrive once it is back, none twice; if the computer was away for longer, the app says that they were not sent.
+- If the background service restarts while you type a command, the rest of the line is dropped and the app says so. Half a command never runs.
+- Pasting far too much text into a terminal (more than 8 MB) says so instead of dropping the connection again and again.
+- **The Linux app starts again**: it ended right after the start.
+- The Projects page on the phone counts terminals as terminals, not as agents.
 - A program that does not read its input no longer holds up typing in other terminals.
 - **Long lines survive a narrow screen**: opening a terminal on your phone no longer cuts off its output for good.
 - The search field in the sidebar fills its width again.

@@ -1426,7 +1426,8 @@ per terminal, replays old resizes wrongly).
 
 **Status.** A terminal works while a command has it (the terminal's foreground process group), not
 while something is printed. Editors, pagers and servers (a command that printed a local address)
-count only while they print by themselves. Windows and SSH terminals do not tell: output decides there.
+count only while they print by themselves; a server that works on something (processor time) counts.
+Windows and SSH terminals do not tell: output decides there.
 
 ## D105 — The app finishes an update while agents run (2026-12-22)
 An update replaces the app at once, but the old background service kept running until no agent was
@@ -1438,3 +1439,18 @@ of a turn, a command in a terminal, an agent that cannot resume. If there is any
 "When done". It never switches by itself while anything runs. Alternatives rejected: hand the terminals'
 file descriptors to the new service (works on Unix only, ties two versions' internals together); switch
 quietly at night (stops things nobody was asked about).
+
+## D106 — What runs in a terminal is known, not guessed (2026-12-22)
+"Working" says whether something happens; it does not say whether something would be lost. An editor
+with unsaved text, a server, a Python prompt and a background job all rest most of the time. So the
+service lists the programs of every terminal from the system's process list (`crates/na-daemon/src/
+running.rs`: the processes of the shell's session, one name per job) and sends them as
+`Session.running`; missing means "cannot tell" (older service, SSH). The switch of D105 names each with
+its folder, treats "cannot tell" as running, and "When done" waits until nothing has run for 5 s.
+
+**Typing across a restart.** `HelloOk.run` is new with every start of the service. If it changed, the
+shell the user typed into is gone: queued input is dropped, and so is what follows without a pause,
+because the end of a line in a new shell is a different command. One message holds at most 16 MB (11 MB
+over the relay), so pasted text goes in pieces and more than 8 MB is refused with a message.
+
+**CI runs on GitHub's runners only**, for everybody the same; `scripts/check-public.mjs` keeps it so.
