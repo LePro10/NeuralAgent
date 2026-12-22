@@ -30,7 +30,7 @@ Keep your fork current with **"Sync fork"** on GitHub before you start new work.
 For larger changes, open an issue first so we can agree on the approach.
 
 ## Builds from a fork
-Pull requests from forks run on GitHub's hosted runners. CI on a fork or pull request has no signing keys: the desktop app is ad hoc signed and the
+CI runs on GitHub's own runners, for everybody the same. On a fork or pull request it has no signing keys: the desktop app is ad hoc signed and the
 Android APK unsigned, without push notifications. That is expected. Official builds come only
 from the owner's release tags.
 

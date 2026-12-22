@@ -9,12 +9,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Pushes and the project's own branches build on its own runner. Pull requests from forks run on
-# hosted runners (each Linux job asks for it in `runs-on`; scripts/check-public.mjs keeps it so).
+# Every job runs on GitHub's own runners, also for pull requests (scripts/check-public.mjs keeps it so).
 jobs:
   checks:
     name: Checks (types, tokens, protocol, secrets)
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","neuralhub"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -51,12 +50,10 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # The action zips results.sarif relative to $HOME; on the runner the workspace is outside /root.
-          HOME: ${{ github.workspace }}
 
   android:
     name: Android app
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","neuralhub"]') }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -88,7 +85,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ (matrix.os != 'ubuntu-latest' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && matrix.os || fromJSON('["self-hosted","neuralhub"]') }}
+    runs-on: ${{ matrix.os }}
+    env:
+      # Line numbers in backtraces, but not gigabytes of debug info: the runner's disk is small.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v4
       - name: Linux webview deps

@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>NeuralAgent listens while you hold the dictation shortcut, and for “Hey Neural” when the wake word is on. Audio never leaves this Mac.</string>
+  <string>NeuralAgent listens while you hold the dictation shortcut. Audio never leaves this Mac.</string>
   <key>NSAppleEventsUsageDescription</key>
-  <string>NeuralAgent turns Music and Spotify down while you are in a call with Neural, and back up afterwards. It only changes their volume.</string>
+  <string>NeuralAgent turns Music and Spotify down while you dictate, and back up afterwards. It only changes their volume.</string>
   <key>LSEnvironment</key>
   <dict>
     <key>MallocSpaceEfficient</key>
