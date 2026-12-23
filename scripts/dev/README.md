@@ -16,8 +16,9 @@ process, makes the run red and is listed at the end. Give the test a stand-in on
 Put `node scripts/net/guard.mjs` in front of any other command to watch it as well.
 
 The switch, only for a run that was asked for and has to reach something real: `NA_NET=open` in front of the
-command. A test daemon started by these tools asks no update server and no relay, unless you name one in
-`NEURALAGENT_UPDATE_URL` / `NEURALAGENT_RELAY`; a real model needs `NEURALAGENT_LLM_KEY`.
+command. A test daemon started by these tools asks no update server, no relay and no voice models, unless you
+name a place in `NEURALAGENT_UPDATE_URL` / `NEURALAGENT_RELAY` / `NEURALAGENT_MODELS_URL`; a real language model
+needs `NEURALAGENT_LLM_KEY`. `scripts/e2e-remote.ts` downloads a real voice model only with the switch.
 
 ## Setup (once)
 ```

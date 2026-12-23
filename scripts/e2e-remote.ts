@@ -7,7 +7,7 @@
 import "./net/self.mjs";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { b64, clientStart, exportPublic, fingerprint, generateStaticKey, unb64, type Session } from "../packages/crypto/src/index.ts";
@@ -93,6 +93,7 @@ ok(true, "relay running");
 // Update server stand-in: always offers 9.9.9 (what the host reports to remotes).
 const updates = createServer((req, res) => {
   if (req.url?.startsWith("/api/update/")) res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ version: "9.9.9", notes: "e2e" }));
+  else if (req.url?.startsWith("/models/")) res.writeHead(200).end("not the model");
   else res.writeHead(404).end();
 }).listen(0, "127.0.0.1");
 await new Promise((r) => updates.once("listening", r));
@@ -104,6 +105,8 @@ const daemonOut = run("neuralagentd", ["serve"], {
   HOME: join(tmp, "hosthome"),
   NEURALAGENT_RELAY: RELAY,
   NEURALAGENT_UPDATE_URL: `http://127.0.0.1:${(updates.address() as any).port}`,
+  // The real models only on purpose: NA_NET=open.
+  ...(process.env.NA_NET === "open" ? {} : { NEURALAGENT_MODELS_URL: `http://127.0.0.1:${(updates.address() as any).port}/models` }),
 });
 // The daemon logs to a file in its home; stderr only has what came before logging started.
 daemonLog = () => {
@@ -379,7 +382,12 @@ const vad = await until(async () => {
   const m = l.find((x) => x.id === "vad");
   return m.installed || m.error ? m : undefined;
 }, "model download finished", 90000);
-ok(vad.installed, `remote downloaded a voice model onto the host (${vad.error ?? "ok"})`);
+if (process.env.NA_NET === "open") ok(vad.installed, `remote downloaded a voice model onto the host (${vad.error ?? "ok"})`);
+else {
+  ok(!vad.installed && /checksum/.test(vad.error), "a file that is not the model is refused, and the remote is told why");
+  writeFileSync(join(home, "models", "silero_vad.onnx"), "model");
+  ok((await web.req({ m: "host_models" } as any)).find((m: any) => m.id === "vad").installed, "remote sees an installed voice model");
+}
 await web.req({ m: "host_model_delete", p: { id: "vad" } } as any);
 ok(!(await web.req({ m: "host_models" } as any)).find((m: any) => m.id === "vad").installed, "remote deleted it again");
 const upd = await web.req({ m: "host_update_check" } as any);

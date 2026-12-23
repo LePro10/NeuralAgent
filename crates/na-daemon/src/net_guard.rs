@@ -13,7 +13,7 @@ fn a_hidden_try() {
     let there = std::net::SocketAddr::from(([192, 0, 2, 1], 443));
     let _ = std::net::TcpStream::connect_timeout(&there, Duration::from_millis(200));
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-    let _ = rt.block_on(reqwest::Client::new().get("https://relay.example/x").timeout(Duration::from_secs(5)).send());
+    let _ = rt.block_on(async { reqwest::Client::new().get("https://relay.example/x").timeout(Duration::from_secs(5)).send().await });
 }
 
 #[test]

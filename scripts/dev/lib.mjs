@@ -105,7 +105,7 @@ export function screenText(snapshot, n = 25) {
  * Test inputs a person sets on purpose in front of a tool (README: the Neural key, the fake mic,
  * the update and relay URLs, telemetry off). Every other variable of the families below is dropped.
  */
-const KEEP_ENV = new Set(["NEURALAGENT_LLM_KEY", "NEURALAGENT_TEST_MIC", "NEURALAGENT_UPDATE_URL", "NEURALAGENT_RELAY", "NEURALAGENT_TELEMETRY"]);
+const KEEP_ENV = new Set(["NEURALAGENT_LLM_KEY", "NEURALAGENT_TEST_MIC", "NEURALAGENT_UPDATE_URL", "NEURALAGENT_RELAY", "NEURALAGENT_MODELS_URL", "NEURALAGENT_TELEMETRY"]);
 const AGENT_SHELL_ENV = /^(NEURALAGENT_|ANTHROPIC_|CLAUDE_CODE_)|^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT)$/;
 
 /**
@@ -114,11 +114,11 @@ const AGENT_SHELL_ENV = /^(NEURALAGENT_|ANTHROPIC_|CLAUDE_CODE_)|^(CLAUDECODE|CL
  * `_SESSION` (a test daemon would hand over to the login service and exit, or report to the real
  * daemon) and its own `ANTHROPIC_*`/`CLAUDE_CODE_*` (a real CLI in the test daemon would think it
  * runs nested inside that session). `CLAUDE_CONFIG_DIR` stays: tests set it on purpose.
- * A test daemon asks nobody for updates and signs in nowhere unless told so by name (nobody
+ * A test daemon asks nobody for updates or models and signs in nowhere unless told so by name (nobody
  * listens on port 9).
  */
 export function cleanEnv(extra = {}) {
-  const env = { NEURALAGENT_UPDATE_URL: "http://127.0.0.1:9", NEURALAGENT_RELAY: "http://127.0.0.1:9" };
+  const env = { NEURALAGENT_UPDATE_URL: "http://127.0.0.1:9", NEURALAGENT_RELAY: "http://127.0.0.1:9", NEURALAGENT_MODELS_URL: "http://127.0.0.1:9" };
   for (const [k, v] of Object.entries(process.env)) if (KEEP_ENV.has(k) || !AGENT_SHELL_ENV.test(k)) env[k] = v;
   return { ...env, ...extra };
 }
