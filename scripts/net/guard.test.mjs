@@ -2,6 +2,9 @@
 // with 0. The addresses belong to documentation (RFC 5737), nobody answers there.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -45,4 +48,19 @@ test("only NA_NET=open switches it off, and says so", () => {
   const r = run("process.exit(process.env.NA_NET_LOG ? 1 : 0)", { own: false });
   assert.equal(r.status, 0);
   assert.match(r.said, /off \(NA_NET=open\)/);
+});
+
+test("cargo's test programs run guarded, wherever cargo puts them; cargo run does not", { skip: process.platform === "win32" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "na-net-cargo-"));
+  try {
+    for (const [path, guarded] of [["target/debug/deps/x-5333b9efb82e17b9", true], ["target/debug/build/na-crypto/5333b9efb82e17b9/out/x-5333b9efb82e17b9", true], ["target/debug/x", false]]) {
+      const program = join(dir, path);
+      mkdirSync(dirname(program), { recursive: true });
+      copyFileSync("/bin/sh", program);
+      const r = spawnSync(fileURLToPath(new URL("cargo-run.sh", import.meta.url)), [program, "-c", 'test -n "$NA_NET_LOG"'], { env: { ...process.env, ...blank }, encoding: "utf8" });
+      assert.equal(r.status, guarded ? 0 : 1, `${path}: ${r.stderr}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
