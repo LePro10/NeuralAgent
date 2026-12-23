@@ -18,7 +18,7 @@
     "@neuralagent/protocol": "workspace:*",
     "@neuralagent/remote": "workspace:*",
     "@neuralagent/ui": "workspace:*",
-    "fluid-goo": "0.20.0",
+    "fluid-goo": "0.21.0",
     "lucide-react": "^1.63.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
