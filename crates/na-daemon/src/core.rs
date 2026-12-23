@@ -1730,8 +1730,26 @@ pub(crate) fn test_core_in(root: std::path::PathBuf) -> Arc<Core> {
 
 #[cfg(test)]
 pub(crate) fn test_core_with(root: std::path::PathBuf, shell: &str) -> Arc<Core> {
-    std::fs::create_dir_all(&root).unwrap();
-    let env = crate::env::LoginEnv { vars: Default::default(), shell: shell.into(), home: root.clone() };
+    // Its shells have a home of their own with empty startup files. Neither the developer's setup nor
+    // a missing one plays a part (zsh asks its setup questions then, but not as root), and nothing is
+    // written to the real one.
+    let home = root.join("shell-home");
+    std::fs::create_dir_all(home.join(".config/fish")).unwrap();
+    for file in [".profile", ".bash_profile", ".bashrc", ".zshenv", ".zprofile", ".zshrc", ".zlogin", ".config/fish/config.fish"] {
+        std::fs::write(home.join(file), "").unwrap();
+    }
+    let at = |dir: &str| home.join(dir).to_string_lossy().into_owned();
+    let vars = [
+        ("HOME", at("")),
+        ("ZDOTDIR", at("")),
+        ("XDG_CONFIG_HOME", at(".config")),
+        ("XDG_DATA_HOME", at(".local/share")),
+        ("XDG_STATE_HOME", at(".local/state")),
+        ("XDG_CACHE_HOME", at(".cache")),
+        ("HISTFILE", at(".history")),
+    ];
+    let vars = vars.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+    let env = crate::env::LoginEnv { vars, shell: shell.into(), home: root.clone() };
     Core::load(crate::paths::Paths { root }, env)
 }
 

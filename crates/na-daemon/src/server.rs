@@ -843,6 +843,20 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_shell_that_asks_something_at_its_start_is_not_at_its_prompt() {
+        let core = core_with("/bin/bash");
+        // As zsh does for a new user.
+        std::fs::write(core.paths.root.join("shell-home/.bash_profile"), "read -n1 -p 'Set up now? ' answer\n").unwrap();
+        let mut c = Client::new(&core).await;
+        let sid = c.terminal().await;
+        runs(&core, &sid, &["bash"]).await;
+        c.ask(Client::write(&sid, "n")).await;
+        runs(&core, &sid, &[]).await;
+        c.ask(Request::SessionClose { id: sid }).await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_program_in_the_shells_place_is_named_however_fast_it_came() {
         let core = core_with("/bin/bash");
         let mut c = Client::new(&core).await;
