@@ -53,6 +53,8 @@ export default async ({ p, shot, sleep, tap, phone, home, req, args }) => {
   );
   await p.reload();
   await sleep(3000);
+  // The phone starts on its list: the agent with the pictures.
+  if (phone) await tap(p.getByText("Rewrite the README intro").first()), await sleep(2500);
   const chat = p.getByRole("tab", { name: "Chat" }).first();
   if (await chat.count()) await chat.click().catch(() => {});
   await sleep(2500);
@@ -76,15 +78,29 @@ export default async ({ p, shot, sleep, tap, phone, home, req, args }) => {
     await tap(open);
     await sleep(1500);
     await shot("04-viewer");
-    if (!phone) {
-      const box = { x: 0, y: 0, width: 1440, height: 900 };
-      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      for (let i = 0; i < 4; i++) (await p.mouse.wheel(0, -240), await sleep(80));
+    const viewer = p.getByRole("dialog", { name: "photo.jpg" });
+    const pic = viewer.locator(".fg-quicklook__image img");
+    if (phone) {
+      // One swipe to the right: the picture before this one.
+      const c = await p.context().newCDPSession(p);
+      const touch = (type, x) => c.send("Input.dispatchTouchEvent", { type, touchPoints: x === null ? [] : [{ x, y: 420 }] });
+      await touch("touchStart", 80);
+      for (let x = 100; x <= 320; x += 20) (await touch("touchMove", x), await sleep(16));
+      await touch("touchEnd", null);
+      await sleep(900);
+      console.log(`a swipe shows the next picture: ${(await viewer.count()) === 0 && (await p.getByRole("dialog").count()) === 1}`);
+      await shot("05-swiped");
+      await p.goBack();
+      await sleep(900);
+      console.log(`viewer closed by Back, chat still open: ${(await p.getByRole("dialog").count()) === 0 && (await open.count()) > 0}`);
+    } else {
+      await pic.dblclick();
       await sleep(600);
+      console.log(`zoomed by a double click: ${(await pic.evaluate((el) => el.style.scale)) === "2"}`);
       await shot("05-zoomed");
       await p.keyboard.press("Escape");
-      await sleep(500);
-      console.log(`viewer closed by Esc: ${(await p.locator('[role=dialog][aria-label="photo.jpg"]').count()) === 0}`);
+      await sleep(900);
+      console.log(`viewer closed by Esc: ${(await viewer.count()) === 0}`);
     }
   }
 };

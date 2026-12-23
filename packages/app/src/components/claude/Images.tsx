@@ -2,17 +2,15 @@
  * Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under
  * a tool call (`Read` of an image, MCP screenshots) or above a user message, loaded when it
  * scrolls near the screen, with a skeleton while it loads and Retry when it fails. Tapping opens
- * a full-screen viewer: pinch / wheel zoom, drag to pan, swipe down (phone) or Esc to close,
- * Copy and Save. The viewer is a deliberate custom overlay: its zoom, pan and swipe logic has no
- * library part; its controls and colours are the library's.
+ * Fluid Goo's Quick Look: zoom, pan, swipe to the next one, swipe down or Esc to close, Copy and Save.
  */
 import type { CvImage, CvImageData } from "@neuralagent/protocol";
-import { useLayer, useLayoutMode } from "@neuralagent/ui";
-import { ArrowClockwiseIcon, Button, CheckmarkIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, PhotoIcon, XmarkIcon } from "fluid-goo";
-import { createContext, memo, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { toast, useLayoutMode } from "@neuralagent/ui";
+import { ArrowClockwiseIcon, Button, CopyIcon, DownloadIcon, EmptyState, PhotoIcon, QuickLook, Spinner, type QuickLookFile } from "fluid-goo";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { edgeFor, fitBox, fromData, ImageCache, kb, type Loaded, saveName } from "../../lib/cvImages";
 import { useClient, usePlatform } from "../../lib/store";
+import { useBackCloses } from "../phone/overlay";
 
 /** The session the pictures belong to (they are fetched from its transcript). */
 export const ImageSidContext = createContext("");
@@ -213,15 +211,12 @@ export const Pictures = memo(function Pictures({ pics, size, className }: { pics
           )}
         </div>
       )}
-      {local !== null && <Viewer pics={pics} start={local} onClose={() => setLocal(null)} />}
+      {!gallery && <Viewer pics={pics} start={local} onClose={() => setLocal(null)} />}
     </>
   );
 });
 
 // ───────────── the viewer ─────────────
-
-const MAX_ZOOM = 6;
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 async function toPng(l: Loaded): Promise<Blob> {
   if (l.type === "image/png") return l.blob;
@@ -238,239 +233,63 @@ async function toPng(l: Loaded): Promise<Blob> {
 
 const canCopy = () => typeof ClipboardItem !== "undefined" && !!navigator.clipboard?.write;
 
-export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; onClose: () => void }) {
-  const phone = useLayoutMode() === "phone";
+/** Fluid Goo's Quick Look over the pictures; `start` null: closed. The neighbours load ahead, so a swipe shows them. */
+export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number | null; onClose: () => void }) {
   const kind = usePlatform().kind;
-  const [i, setI] = useState(start);
-  const pic = pics[i]!;
-  const { state, retry } = useImage(pic.img, true);
-  const [t, setT] = useState({ z: 1, x: 0, y: 0 });
-  const [drop, setDrop] = useState(0);
-  /** Horizontal drag between pictures (touch, not zoomed). */
-  const [slide, setSlide] = useState(0);
-  // Android back / browser back / Escape close the viewer first.
-  useLayer(true, onClose);
-  const [live, setLive] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const closeBtn = useRef<HTMLButtonElement>(null);
-  const picEl = useRef<HTMLImageElement>(null);
-  const pts = useRef(new Map<number, { x: number; y: number }>());
-  const g = useRef<{ d0: number; z0: number; m0x: number; m0y: number; x0: number; y0: number; sx: number; sy: number; moved: boolean; pinch: boolean; touch: boolean; axis?: "x" | "y" } | null>(null);
-  const lastTap = useRef<{ at: number; x: number; y: number } | null>(null);
-  const tRef = useRef(t);
-  tRef.current = t;
-
-  const go = useCallback(
-    (d: number) => {
-      setI((n) => clamp(n + d, 0, pics.length - 1));
-      setT({ z: 1, x: 0, y: 0 });
-    },
-    [pics.length],
-  );
-
-  useEffect(() => {
-    closeBtn.current?.focus();
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") go(-1);
-      else if (e.key === "ArrowRight") go(1);
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [go]);
-
-  // Centre-relative position of a pointer on the stage.
-  const rel = (cx: number, cy: number) => {
-    const r = stage.current!.getBoundingClientRect();
-    return { x: cx - r.left - r.width / 2, y: cy - r.top - r.height / 2 };
+  const open = start !== null;
+  const [i, setI] = useState(start ?? 0);
+  useLayoutEffect(() => {
+    if (start !== null) setI(start);
+  }, [start]);
+  useBackCloses(open, onClose);
+  const prev = useImage(pics[i - 1]?.img, open);
+  const here = useImage(pics[i]?.img, open);
+  const next = useImage(pics[i + 1]?.img, open);
+  const loaded = (n: number) => {
+    const st = (n === i ? here : n === i - 1 ? prev : n === i + 1 ? next : undefined)?.state;
+    return st?.s === "ok" ? st.l : undefined;
   };
-  /** Zoom to `z1`, keeping the picture point under `p` where it is. */
-  const zoomAt = (z1: number, p: { x: number; y: number }, from = tRef.current) => {
-    const z = clamp(z1, 1, MAX_ZOOM);
-    if (z === 1) return { z: 1, x: 0, y: 0 };
-    const ux = (p.x - from.x) / from.z;
-    const uy = (p.y - from.y) / from.z;
-    return { z, x: p.x - z * ux, y: p.y - z * uy };
-  };
+  const files: QuickLookFile[] = pics.map((p, n) => ({ id: p.img.id, name: fileOf(p.caption) || "Image", type: loaded(n)?.type ?? "image/png", url: loaded(n)?.url, size: p.img.bytes }));
 
-  useEffect(() => {
-    const el = stage.current;
-    if (!el) return;
-    const wheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const p = rel(e.clientX, e.clientY);
-      setT((cur) => zoomAt(cur.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0012)), p, cur));
-    };
-    el.addEventListener("wheel", wheel, { passive: false });
-    return () => el.removeEventListener("wheel", wheel);
-  }, []);
-
-  const down = (e: React.PointerEvent) => {
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    setLive(true);
-    const ps = [...pts.current.values()];
-    const cur = tRef.current;
-    if (ps.length >= 2) {
-      const [a, b] = ps as [{ x: number; y: number }, { x: number; y: number }];
-      const m = rel((a.x + b.x) / 2, (a.y + b.y) / 2);
-      g.current = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: cur.z, m0x: m.x, m0y: m.y, x0: cur.x, y0: cur.y, sx: 0, sy: 0, moved: true, pinch: true, touch: true };
-      setDrop(0);
-      setSlide(0);
-    } else {
-      g.current = { d0: 1, z0: cur.z, m0x: 0, m0y: 0, x0: cur.x, y0: cur.y, sx: e.clientX, sy: e.clientY, moved: false, pinch: false, touch: e.pointerType !== "mouse" };
-    }
-  };
-  const move = (e: React.PointerEvent) => {
-    if (!pts.current.has(e.pointerId) || !g.current) return;
-    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const s = g.current;
-    const ps = [...pts.current.values()];
-    if (s.pinch && ps.length >= 2) {
-      const [a, b] = ps as [{ x: number; y: number }, { x: number; y: number }];
-      const m = rel((a.x + b.x) / 2, (a.y + b.y) / 2);
-      const z = clamp((s.z0 * Math.hypot(a.x - b.x, a.y - b.y)) / s.d0, 1, MAX_ZOOM);
-      const ux = (s.m0x - s.x0) / s.z0;
-      const uy = (s.m0y - s.y0) / s.z0;
-      setT(z === 1 ? { z: 1, x: 0, y: 0 } : { z, x: m.x - z * ux, y: m.y - z * uy });
-      return;
-    }
-    const dx = e.clientX - s.sx;
-    const dy = e.clientY - s.sy;
-    if (Math.hypot(dx, dy) > 6) s.moved = true;
-    if (!s.moved) return;
-    if (!s.axis) s.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-    if (tRef.current.z > 1) setT((cur) => ({ ...cur, x: s.x0 + dx, y: s.y0 + dy }));
-    else if (s.touch && !s.pinch && s.axis === "x" && pics.length > 1) setSlide(dx);
-    else if (s.touch && !s.pinch && s.axis === "y") setDrop(Math.max(0, dy));
-  };
-  const up = (e: React.PointerEvent) => {
-    if (!pts.current.delete(e.pointerId)) return;
-    const s = g.current;
-    if (pts.current.size > 0) {
-      // One finger left after a pinch: go on panning from here.
-      const [p] = [...pts.current.values()] as [{ x: number; y: number }];
-      const cur = tRef.current;
-      g.current = { d0: 1, z0: cur.z, m0x: 0, m0y: 0, x0: cur.x, y0: cur.y, sx: p.x, sy: p.y, moved: true, pinch: false, touch: true };
-      return;
-    }
-    g.current = null;
-    setLive(false);
-    if (drop > 110) return onClose();
-    setDrop(0);
-    if (slide) {
-      const d = slide < -60 ? 1 : slide > 60 ? -1 : 0;
-      setSlide(0);
-      if (d) go(d);
-      return;
-    }
-    if (!s || s.moved || s.pinch) return;
-    // A tap: double tap / double click zooms; a single click beside the picture closes (desktop).
-    const now = Date.now();
-    const last = lastTap.current;
-    if (last && now - last.at < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
-      lastTap.current = null;
-      setT((cur) => (cur.z > 1 ? { z: 1, x: 0, y: 0 } : zoomAt(2.5, rel(e.clientX, e.clientY), cur)));
-      return;
-    }
-    lastTap.current = { at: now, x: e.clientX, y: e.clientY };
-    const r = picEl.current?.getBoundingClientRect();
-    const onPic = r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (!s.touch && !onPic) onClose();
-  };
-
-  const flash = (what: string) => {
-    setDone(what);
-    setTimeout(() => setDone(null), 1400);
-  };
-  const copy = () => {
-    if (state.s !== "ok") return;
+  const copy = (l: Loaded) =>
     // Safari wants the item created inside the click, with the bytes as a promise.
-    void navigator.clipboard
-      .write([new ClipboardItem({ "image/png": toPng(state.l) })])
-      .then(() => flash("Copied"), () => flash("Could not copy"));
-  };
-  const save = () => {
-    if (state.s !== "ok") return;
+    void navigator.clipboard.write([new ClipboardItem({ "image/png": toPng(l) })]).then(
+      () => toast("Image copied", { tone: "success" }),
+      () => toast("Could not copy the image", { tone: "danger" }),
+    );
+  const save = (l: Loaded) => {
     const a = document.createElement("a");
-    a.href = state.l.url;
-    a.download = saveName(pic.caption, state.l.type);
+    a.href = l.url;
+    a.download = saveName(pics[i]?.caption, l.type);
     document.body.appendChild(a);
     a.click();
     a.remove();
-    flash("Saved");
   };
+  const l = loaded(i);
 
-  const btn = "cc-viewer__btn";
-  const fade = clamp(1 - drop / 500, 0.3, 1);
-  const tool = (label: string, icon: ReactNode, on: () => void) => (
-    <button type="button" className={btn} onClick={on} aria-label={label} title={label} disabled={state.s !== "ok"}>
-      {icon}
-    </button>
-  );
-
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={fileOf(pic.caption) || "Image"} className="cc-viewer" style={{ zIndex: "var(--z-popover)" }}>
-      <div className="cc-viewer__back" style={{ opacity: fade }} />
-      <div className="cc-viewer__bar" style={{ paddingTop: "max(8px, var(--safe-top, 0px))", opacity: drop ? fade : 1 }}>
-        <div className="cc-viewer__title">
-          <div className="cc-viewer__name">{fileOf(pic.caption) || "Image"}</div>
-          <div className="cc-viewer__meta">
-            {[pics.length > 1 ? `${i + 1} of ${pics.length}` : "", pic.img.w && pic.img.h ? `${pic.img.w}×${pic.img.h}` : "", kb(pic.img.bytes), done ?? ""].filter(Boolean).join(" · ")}
-          </div>
-        </div>
-        {canCopy() && tool("Copy image", done === "Copied" ? <CheckmarkIcon size={18} /> : <CopyIcon size={18} />, copy)}
-        {kind !== "android" && tool("Save image", <DownloadIcon size={18} />, save)}
-        <button ref={closeBtn} type="button" className={btn} onClick={onClose} aria-label="Close" title="Close (Esc)">
-          <XmarkIcon size={18} />
-        </button>
-      </div>
-      <div
-        ref={stage}
-        className="cc-viewer__stage"
-        style={{ cursor: t.z > 1 ? (live ? "grabbing" : "grab") : "zoom-in", padding: phone ? 0 : 24 }}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-      >
-        {state.s === "ok" ? (
-          <img
-            ref={picEl}
-            src={state.l.url}
-            alt={fileOf(pic.caption) || "Image"}
-            draggable={false}
-            className="pointer-events-none max-h-full max-w-full object-contain"
-            style={{ transform: `translate(${t.x + slide}px, ${t.y + drop}px) scale(${t.z})`, transition: live ? "none" : "transform var(--fg-duration-soft) var(--fg-ease-out)" }}
-          />
-        ) : state.s === "error" ? (
-          <div className="cc-viewer__failed" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
-            <span>{state.msg}</span>
-            <Button variant="soft" leadingIcon={<ArrowClockwiseIcon size={15} />} onClick={retry}>
-              Retry
-            </Button>
-          </div>
+  return (
+    <QuickLook
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      files={files}
+      index={i}
+      onIndexChange={setI}
+      previousLabel="Previous image"
+      nextLabel="Next image"
+      // Undefined once the picture is there: Quick Look shows it itself (zoom, pan).
+      renderPreview={() =>
+        l ? undefined : here.state.s === "error" ? (
+          <EmptyState icon={<PhotoIcon />} title={here.state.msg} actions={<Button variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={here.retry}>Retry</Button>} />
         ) : (
-          <div className="cc-img__loading cc-viewer__loading" style={{ width: fitBox(pic.img, 640, 480).w, height: fitBox(pic.img, 640, 480).h, maxWidth: "90%" }} />
-        )}
-        {pics.length > 1 && !phone && (
-          <>
-            <button type="button" className="cc-viewer__btn cc-viewer__btn--prev" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={() => go(-1)} disabled={i === 0} aria-label="Previous image">
-              <ChevronLeftIcon size={18} weight="semibold" />
-            </button>
-            <button type="button" className="cc-viewer__btn cc-viewer__btn--next" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={() => go(1)} disabled={i === pics.length - 1} aria-label="Next image">
-              <ChevronRightIcon size={18} weight="semibold" />
-            </button>
-          </>
-        )}
-      </div>
-      {pics.length > 1 && phone && (
-        <div className="cc-viewer__nav" style={{ paddingBottom: "max(10px, var(--safe-bottom, 0px))" }}>
-          <button type="button" className={btn} onClick={() => go(-1)} disabled={i === 0} aria-label="Previous image"><ChevronLeftIcon size={20} weight="semibold" /></button>
-          <button type="button" className={btn} onClick={() => go(1)} disabled={i === pics.length - 1} aria-label="Next image"><ChevronRightIcon size={20} weight="semibold" /></button>
-        </div>
-      )}
-    </div>,
-    document.body,
+          <Spinner label="Loading image" />
+        )
+      }
+      actions={
+        <>
+          {canCopy() && <Button size="sm" variant="ghost" leadingIcon={<CopyIcon />} aria-label="Copy image" title="Copy image" disabled={!l} onClick={() => l && copy(l)} />}
+          {kind !== "android" && <Button size="sm" variant="ghost" leadingIcon={<DownloadIcon />} aria-label="Save image" title="Save image" disabled={!l} onClick={() => l && save(l)} />}
+        </>
+      }
+    />
   );
 }

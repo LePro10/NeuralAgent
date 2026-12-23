@@ -360,7 +360,7 @@ export function Transcript({ entries, running, working, waiting, activity, runBa
             {turns.length === 0 && activity && <LiveLine activity={activity} runBar={runBar} />}
           </AgentTranscript>
         </ToolRegister>
-        {start >= 0 && <Viewer pics={viewerPics} start={start} onClose={() => setAt(null)} />}
+        <Viewer pics={viewerPics} start={start >= 0 ? start : null} onClose={() => setAt(null)} />
       </ViewContext.Provider>
     </GalleryContext.Provider>
   );

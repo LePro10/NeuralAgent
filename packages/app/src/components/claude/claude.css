@@ -265,37 +265,6 @@
   .cc-img-row--scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .cc-img-row--scroll::-webkit-scrollbar { display: none; }
 
-  /* ── the picture viewer: a full-screen layer in the window's own colours ── */
-  .cc-viewer { position: fixed; inset: 0; display: flex; flex-direction: column; color: var(--fg-label); font-family: var(--fg-font-sans); }
-  .cc-viewer__back { position: absolute; inset: 0; background: var(--fg-window); }
-  .cc-viewer__bar { position: relative; display: flex; align-items: center; gap: var(--fg-space-1); padding: 0 var(--fg-space-2) var(--fg-space-1); }
-  .cc-viewer__title { flex: 1 1 auto; min-width: 0; padding-inline: var(--fg-space-2); font-size: var(--fg-text-footnote); }
-  .cc-viewer__name { overflow: hidden; font-family: var(--fg-font-mono); text-overflow: ellipsis; white-space: nowrap; }
-  .cc-viewer__meta { overflow: hidden; color: var(--fg-label-secondary); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-  .cc-viewer__btn {
-    display: grid;
-    flex: none;
-    width: var(--fg-hit, 44px);
-    height: var(--fg-hit, 44px);
-    place-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: var(--fg-radius-full);
-    background: none;
-    color: inherit;
-    cursor: pointer;
-  }
-  .cc-viewer__btn:hover { background: var(--fg-fill-tertiary); }
-  .cc-viewer__btn:disabled { opacity: 0.4; cursor: default; }
-  .cc-viewer__btn--prev,
-  .cc-viewer__btn--next { position: absolute; top: 50%; translate: 0 -50%; background: var(--fg-fill-tertiary); }
-  .cc-viewer__btn--prev { left: var(--fg-space-3); }
-  .cc-viewer__btn--next { right: var(--fg-space-3); }
-  .cc-viewer__stage { position: relative; display: flex; flex: 1 1 0; align-items: center; justify-content: center; min-height: 0; overflow: hidden; touch-action: none; user-select: none; }
-  .cc-viewer__failed { display: flex; flex-direction: column; align-items: center; gap: var(--fg-space-3); color: var(--fg-label-secondary); font-size: var(--fg-text-subhead); }
-  .cc-viewer__loading { max-width: 90%; border-radius: var(--fg-radius-md); }
-  .cc-viewer__nav { position: relative; display: flex; justify-content: center; gap: var(--fg-space-6); padding-top: var(--fg-space-1); }
-
   /* A chat built while Claude already works (claude/fresh.ts, R19: a tab or workspace mounted
      again, a split, the phone opening an agent): its lights are there at once, without the pour's
      growing disc, its milky bloom or the field's squish, and the composer's pills take their state
