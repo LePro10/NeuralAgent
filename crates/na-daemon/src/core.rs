@@ -1750,6 +1750,9 @@ pub(crate) fn test_core_with(root: std::path::PathBuf, shell: &str) -> Arc<Core>
     for file in [".profile", ".bash_profile", ".bashrc", ".zshenv", ".zprofile", ".zshrc", ".zlogin", ".config/fish/config.fish"] {
         std::fs::write(home.join(file), "").unwrap();
     }
+    // Ubuntu's zsh sets up completion for everyone and asks whether to go on when others may write to
+    // /usr/local/share, as on a GitHub runner.
+    std::fs::write(home.join(".zshenv"), "skip_global_compinit=1\n").unwrap();
     let at = |dir: &str| home.join(dir).to_string_lossy().into_owned();
     let vars = [
         ("HOME", at("")),
