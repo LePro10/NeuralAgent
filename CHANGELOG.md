@@ -35,6 +35,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Keys in a terminal always arrive in the order you typed them**, also on a slow connection. Typed while the connection drops, they arrive once it is back, none twice; if the computer was away for longer, the app says that they were not sent.
 - If the background service restarts while you type a command, the rest of the line is dropped and the app says so. Half a command never runs.
 - Pasting far too much text into a terminal (more than 8 MB) says so instead of dropping the connection again and again.
+- The tour and the news after an update start also while an agent's question is open.
 - **The Linux app starts again**: it ended right after the start.
 - The Projects page on the phone counts terminals as terminals, not as agents.
 - A program that does not read its input no longer holds up typing in other terminals.
