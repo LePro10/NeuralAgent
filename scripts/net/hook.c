@@ -55,7 +55,20 @@ static int outside(const char *what, const struct sockaddr *a) {
   return 0;
 }
 
+// Chrome asks the kernel whether there is a way out over IPv6: it connects a datagram socket to this one
+// address, which sends nothing, and never writes to it. Refused like the rest (so nothing can follow), but
+// not a try to leave. A packet to it, another port, address or kind of socket still is one.
+static int route_question(int fd, const struct sockaddr *a) {
+  const struct sockaddr_in6 *v6 = (const void *)a;
+  struct in6_addr chrome;
+  int type = 0;
+  socklen_t l = sizeof type;
+  return a && a->sa_family == AF_INET6 && v6->sin6_port == htons(443) && inet_pton(AF_INET6, "2001:4860:4860::8888", &chrome) == 1 &&
+         IN6_ARE_ADDR_EQUAL(&v6->sin6_addr, &chrome) && !getsockopt(fd, SOL_SOCKET, SO_TYPE, &type, &l) && type == SOCK_DGRAM;
+}
+
 int connect(int fd, const struct sockaddr *a, socklen_t n) {
+  if (route_question(fd, a)) return errno = ENETUNREACH, -1;
   if (outside("connection to", a)) return errno = ENETUNREACH, -1;
   return REAL(connect)(fd, a, n);
 }

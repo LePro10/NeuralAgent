@@ -38,6 +38,29 @@ for (const [what, [code, seen]] of Object.entries(swallowed)) {
   });
 }
 
+/** Linux: one libc call with a v6 address, also where the computer has no IPv6. Ends with 7 if the call was let through. */
+const v6 = (call, type, ip, port) => {
+  const py = `import ctypes, socket as s, struct, sys
+to = struct.pack("=HHI16sI", s.AF_INET6, s.htons(${port}), 0, s.inet_pton(s.AF_INET6, "${ip}"), 0)
+fd, libc = s.socket(s.AF_INET, s.${type}), ctypes.CDLL(None)
+sys.exit(7 if (${call === "connect" ? "libc.connect(fd.fileno(), to, 28)" : 'libc.sendto(fd.fileno(), b"x", 1, 0, to, 28)'}) >= 0 else 0)`;
+  return run(`process.exit(require('child_process').spawnSync('python3', ['-c', ${JSON.stringify(py)}]).status)`);
+};
+test("Chrome's question for an IPv6 route is refused but is no try to leave; anything near it is", { skip: !linux }, () => {
+  const [chrome, port] = ["2001:4860:4860::8888", 443];
+  assert.deepEqual(v6("connect", "SOCK_DGRAM", chrome, port), { status: 0, said: "" });
+  for (const [what, seen, ...call] of [
+    ["a packet there", /packet to 2001:4860:4860::8888:443/, "sendto", "SOCK_DGRAM", chrome, port],
+    ["a connection there", /connection to 2001:4860:4860::8888:443/, "connect", "SOCK_STREAM", chrome, port],
+    ["another port", /connection to 2001:4860:4860::8888:53/, "connect", "SOCK_DGRAM", chrome, 53],
+    ["another address", /connection to 2001:db8::1:443/, "connect", "SOCK_DGRAM", "2001:db8::1", port],
+  ]) {
+    const r = v6(...call);
+    assert.match(r.said, seen, what);
+    assert.equal(r.status, 1, what);
+  }
+});
+
 test("this computer can be reached, and the command's own result counts", () => {
   const local = "const s = require('http').createServer((q, a) => a.end()).listen(0, '127.0.0.1', async () => { for (const h of ['127.0.0.1', 'localhost']) await fetch(`http://${h}:${s.address().port}`); s.close(); s.closeAllConnections(); })";
   assert.deepEqual(run(local), { status: 0, said: "" });
