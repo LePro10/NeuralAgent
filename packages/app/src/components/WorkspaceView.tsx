@@ -137,7 +137,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
             ? `${asked.live === 1 ? "1 running agent stops" : `${asked.live} running agents stop`}.`
             : "The agent stops and its pane closes."
         }
-        actions={[{ label: "Cancel" }, { label: "Stop and close", variant: "destructive", onClick: api.answer }]}
+        actions={[{ label: "Stop and close", variant: "destructive", onClick: api.answer }, { label: "Cancel" }]}
       />
       <PromptDialog
         open={api.ask?.kind === "rename-tab"}

@@ -46,7 +46,6 @@ export function useConfirm(): [(a: Ask) => void, ReactNode] {
       title={shown?.title}
       description={shown?.message}
       actions={[
-        { label: "Cancel" },
         {
           label: shown?.label ?? "OK",
           variant: shown?.safe ? "preferred" : "destructive",
@@ -58,6 +57,7 @@ export function useConfirm(): [(a: Ask) => void, ReactNode] {
             }
           },
         },
+        { label: "Cancel" },
       ]}
     />
   );

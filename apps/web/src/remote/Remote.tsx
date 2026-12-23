@@ -99,7 +99,7 @@ function useAsk(): [(a: Ask) => void, React.ReactNode] {
       size="sm"
       title={shown?.title}
       description={shown?.message}
-      actions={[{ label: "Cancel" }, { label: shown?.label ?? "OK", variant: "destructive", onClick: () => shown?.run() }]}
+      actions={[{ label: shown?.label ?? "OK", variant: "destructive", onClick: () => shown?.run() }, { label: "Cancel" }]}
     />
   );
   return [(a) => (setLast(a), setAsk(a)), node];

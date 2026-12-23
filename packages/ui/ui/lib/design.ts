@@ -30,7 +30,8 @@ export const fluidAccentColor = (accent: FluidAccent) => `var(--fg-system-${acce
  * - `composer`: the message field's rim while Claude works, poured from the send button.
  * - `window` (a pane's edge, the phone's screen edge): `always` while it works (Intelligence
  *   colours), orange when it needs you, red when it failed; `alerts` only orange / red; `off`.
- * Default: all of it on.
+ * Default: all of it on; on a phone the screen's edge and the island only for needs you / failed (D108).
+ * There the edge is the whole screen, and one agent working is the normal case.
  */
 export type RunBarLight = 'lit' | 'alerts' | 'plain';
 export type EdgeLight = 'always' | 'alerts' | 'off';
@@ -42,17 +43,25 @@ export interface AiLight {
 export const RUN_BAR_LIGHTS = ['lit', 'alerts', 'plain'] as const satisfies readonly RunBarLight[];
 export const EDGE_LIGHTS = ['always', 'alerts', 'off'] as const satisfies readonly EdgeLight[];
 export const AI_LIGHT_DEFAULT: AiLight = { runBar: 'lit', composer: true, window: 'always' };
+export const AI_LIGHT_PHONE: AiLight = { runBar: 'alerts', composer: true, window: 'alerts' };
+const AI_LIGHT_KEYS = ['runBar', 'composer', 'window'] as const;
 export const AI_LIGHT_OFF: AiLight = { runBar: 'plain', composer: false, window: 'off' };
 
+/** What was chosen in Settings; `chosen` tells it from the default that older versions saved along. */
+export type ChosenLight = AiLight & { chosen: true };
+
 /**
- * A saved light made safe. Versions up to 2026-12-11 saved one word: `alerts` (then the default,
- * so it says nothing about a choice) and `always` become the new default, `off` stays off.
+ * The chosen light made safe, or null: nothing chosen, the device's default counts. Versions up to
+ * 2026-12-11 saved one word: `alerts` (then the default, so it says nothing about a choice) and `always`
+ * are no choice, `off` stays off. Later ones saved the default with every change of the accent: no choice either.
  */
-export function aiLightOf(saved: unknown): AiLight {
-  if (saved === 'off') return { ...AI_LIGHT_OFF };
-  if (!saved || typeof saved !== 'object') return { ...AI_LIGHT_DEFAULT };
-  const v = saved as Partial<Record<keyof AiLight, unknown>>;
+export function aiLightOf(saved: unknown): ChosenLight | null {
+  if (saved === 'off') return { ...AI_LIGHT_OFF, chosen: true };
+  if (!saved || typeof saved !== 'object') return null;
+  const v = saved as Partial<Record<keyof ChosenLight, unknown>>;
+  if (!v.chosen && AI_LIGHT_KEYS.every((k) => v[k] === AI_LIGHT_DEFAULT[k])) return null;
   return {
+    chosen: true,
     runBar: RUN_BAR_LIGHTS.includes(v.runBar as RunBarLight) ? (v.runBar as RunBarLight) : AI_LIGHT_DEFAULT.runBar,
     composer: typeof v.composer === 'boolean' ? v.composer : AI_LIGHT_DEFAULT.composer,
     window: EDGE_LIGHTS.includes(v.window as EdgeLight) ? (v.window as EdgeLight) : AI_LIGHT_DEFAULT.window,
@@ -65,10 +74,11 @@ export interface FluidPrefs {
   translucency: number;
   /** 0 … 1: strength of the window light and of the accent in every neutral. */
   tint: number;
-  light: AiLight;
+  /** null: never chosen (`useLight` in aiLight.ts gives the device's default). */
+  light: ChosenLight | null;
 }
 
-export const FLUID_DEFAULTS: FluidPrefs = { accent: null, translucency: 0.5, tint: 0.4, light: AI_LIGHT_DEFAULT };
+export const FLUID_DEFAULTS: FluidPrefs = { accent: null, translucency: 0.5, tint: 0.4, light: null };
 
 /** The choice as Fluid Goo's settings: pass it as `light` to `AgentShell` / `MobileShell`, or read a part of it. */
 export function aiLightSettings(light: AiLight): Required<IntelligenceSettings> {
@@ -125,16 +135,8 @@ const emit = () => listeners.forEach((fn) => fn());
 export const fluidPrefs = () => prefs;
 export const useFluidPrefs = (): FluidPrefs => useSyncExternalStore(subscribe, fluidPrefs, fluidPrefs);
 
-let lastLight: { of: AiLight; settings: Required<IntelligenceSettings> } | null = null;
-/** The AI light as Fluid Goo's settings, live: every shell and composer reads the same choice (one object per choice). */
-export const useAiLight = (): Required<IntelligenceSettings> => {
-  const light = useFluidPrefs().light;
-  if (lastLight?.of !== light) lastLight = { of: light, settings: aiLightSettings(light) };
-  return lastLight.settings;
-};
-
-/** Change one place of the AI light, keep the others. */
-export const setAiLight = (patch: Partial<AiLight>) => setFluidPrefs({ light: { ...prefs.light, ...patch } });
+/** The light as chosen in Settings, all three places. */
+export const setAiLight = (light: AiLight) => setFluidPrefs({ light: { ...light, chosen: true } });
 
 export function setFluidPrefs(patch: Partial<FluidPrefs>) {
   prefs = prefsOf({ ...prefs, ...patch });

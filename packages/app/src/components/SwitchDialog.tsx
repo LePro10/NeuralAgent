@@ -34,8 +34,8 @@ export function useSwitchService({ now, whenIdle }: SwitchActions): [() => void,
       title="Finish the update now?"
       description="Your agents pause for a few seconds and then carry on in their conversations."
       actions={[
-        { label: waits ? "Switch now" : "Not now", onClick: waits ? now : undefined, variant: waits ? "destructive" : undefined },
-        waits ? { label: runs(cost) ? "When done" : "When closed", variant: "preferred", onClick: whenIdle } : { label: "Switch now", variant: "preferred", onClick: now },
+        { label: "Switch now", variant: waits ? "destructive" : "preferred", onClick: now },
+        waits ? { label: runs(cost) ? "When done" : "When closed", variant: "preferred", onClick: whenIdle } : { label: "Not now" },
       ]}
     >
       <ul className="na-switch__cost">

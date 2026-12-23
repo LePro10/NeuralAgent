@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-23 by `node scripts/codemap.mjs` (830 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-23 by `node scripts/codemap.mjs` (833 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -385,7 +385,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## packages/app/src/components/agents/
 - **board.test.ts** (68)
 - **board.ts** (61) — The desktop's Agents page: the phone's inbox (lib/inbox.ts) laid out for a big screen. Same · `interface Board, boardOf(), interface ProjectChoice, projectsOf(), shownProject, fold()`
-- **rows.tsx** (203) — Agents as rows of Fluid Goo's SessionList, the same on the phone (phone/AgentList.tsx) and on the · `useAgentRows(), useSwipeTap()`
+- **rows.tsx** (197) — Agents as rows of Fluid Goo's SessionList, the same on the phone (phone/AgentList.tsx) and on the · `useAgentRows(), useSwipeTap()`
 - **said.test.ts** (21)
 - **said.ts** (16) — What an agent's row says under its title (agents/rows.tsx, the phone's agent screen). Pure, so · `saidLine()`
 
@@ -394,7 +394,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **ClaudeView.tsx** (399) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
 - **Composer.tsx** (462) — The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the · `interface ComposerProps, Composer()`
 - **Gate.tsx** (347) — What the CLI asks right now, as ONE Gate for the composer's `gate` slot: a permission, a · `interface GateInput, interface Gate, useGate()`
-- **Images.tsx** (477) — Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under · `ImageSidContext, ImageAgentContext, interface Pic, GalleryContext, Thumb(), NoImage(), Pictures, Viewer()`
+- **Images.tsx** (296) — Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under · `ImageSidContext, ImageAgentContext, interface Pic, GalleryContext, Thumb(), NoImage(), Pictures, Viewer()`
 - **Markdown.tsx** (52) — Markdown as the library sets it (`Markdown` from Fluid Goo: headings, lists, task lists, · `useExternalLinks(), Markdown, copyText, plainText()`
 - **Notices.tsx** (84) — The transcript's system lines as the library's `TranscriptNotice`: compaction, hooks, errors, · `BlockNote(), SystemEntry`
 - **RunBar.tsx** (49) — The chat's run bar, as in Fluid Goo's Claude Code example (`AgentShell`'s banner): the library's · `RunBar`
@@ -456,7 +456,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **FilesPane.tsx** (123) — Files explorer (D67), desktop: a pane next to the agents. The folder on the leading side, the · `FilesPane()`
 - **FolderView.tsx** (334) — Files explorer: one folder. A filter field (and a name search through everything below), the view · `Crumbs(), crumbsFor(), interface FolderViewProps, FolderView()`
 - **PhoneFiles.tsx** (84) — Files explorer (D67), phones: each folder and each file is its own page in the router · `FilesFolderPage(), FilePage()`
-- **actions.tsx** (130) — Files explorer: what you can do with a file or folder (the right-click / touch-and-hold menu and · `type Fetch, interface FileActions, useFileActions()`
+- **actions.tsx** (133) — Files explorer: what you can do with a file or folder (the right-click / touch-and-hold menu and · `type Fetch, interface FileActions, useFileActions()`
 - **api.ts** (125) — Files explorer (D67): the daemon calls. Files travel in pieces (`file_read` / `file_upload`, · `listFolder, searchFiles, readPiece, saveText, class Aborted, readWhole(), uploadInto(), giveToDevice()`
 - **highlight.ts** (191) — A small syntax highlighter for the file viewer: comments, strings, numbers, keywords, types, · `type TokenClass, interface Token, type Line, MAX_HIGHLIGHT, highlight()`
 - **hooks.ts** (211) — Files explorer: loading a folder (kept per path, so going back shows it at once and refreshes · `interface FolderState, useFolder(), useFileSearch(), interface OpenFile, interface FileState, useFile()`
@@ -471,12 +471,12 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **NeuralPanel.tsx** (177) — What Neural knows and owns, beside the conversation: how proactive it is, its tasks, what it · `NeuralPanel(), neuralReq()`
 
 ## packages/app/src/components/phone/
-- **AgentList.tsx** (80) — Phones: agents as a list (the Agents tab and a project's page), sorted by what they need from · `saidLine, AgentList()`
+- **AgentList.tsx** (84) — Phones: agents as a list (the Agents tab and a project's page), sorted by what they need from · `saidLine, AgentList()`
 - **AgentScreen.tsx** (371) — Phones: one agent, full screen (D96). Written as "a bar, then content" inside the shell: · `type AgentBody, AgentScreen()`
 - **AgentsInbox.tsx** (79) — Phones: the Agents tab, the app's home. Every agent across all projects, sorted by what it needs · `useInbox(), inboxLine(), AgentsInbox()`
 - **ConnectionBanner.tsx** (61) — Phones: when the computer has been out of reach for a few seconds, one calm notice says why · `useConnectionWords(), ConnectionNotice(), OfflineContext, useOffline`
 - **NewSheet.tsx** (165) — Phones: "+" on Agents, in a project or on an agent's screen; the desktop's "Another agent…" on · `NewSheet()`
-- **PhoneApp.tsx** (380) — Phones (D96): Fluid Goo's MobileShell with two spaces, chosen by the phone router's route · `PhoneApp()`
+- **PhoneApp.tsx** (382) — Phones (D96): Fluid Goo's MobileShell with two spaces, chosen by the phone router's route · `PhoneApp()`
 - **PhonePageFrame.tsx** (55) — The phone's page frame (D96): what `<Page>` from @neuralagent/ui becomes on a phone. One title · `PhonePageFrame()`
 - **ProjectsPage.tsx** (205) — Phones: the Projects tab (every project folder on the computer, its state at a glance) and one · `ProjectsPage(), ProjectPage()`
 - **Waiting.tsx** (18) — Phones: before the computer's state is in (cold start, reconnect, "Continue anyway" on the launch · `useHasState, Waiting()`
@@ -487,7 +487,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## packages/app/src/components/settings/
 - **AboutPanel.tsx** (255) — Settings → About and updates: which version runs, whether a newer one is out, what is new, and · `AboutPanel()`
 - **AgentsPanel.tsx** (176) — Settings → Agents: which agent New agent starts, how Claude agents open (chat or · `rememberInstallTarget(), AgentsPanel()`
-- **AppearancePanel.tsx** (188) — Settings → Appearance: light or dark, the accent, how clear the glass is and how much of the · `modeLabel, AppearancePanel()`
+- **AppearancePanel.tsx** (189) — Settings → Appearance: light or dark, the accent, how clear the glass is and how much of the · `modeLabel, AppearancePanel()`
 - **CallsPanel.tsx** (118) — Settings → Calls: how Neural sounds in a call (voice and pace, kept by the computer) and, on a · `CallsPanel()`
 - **DictationHistory.tsx** (117) — Settings → Voice → Recent dictations (D85): the last dictations of the computer, so a text is · `useVoiceStatus(), DictationHistory()`
 - **DiscordPanel.tsx** (208) — Settings → Discord (D72): a privacy preset, what each part of the card shows, and a live preview · `DiscordPanel()`
@@ -568,6 +568,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **alertText.ts** (53) — What a system notification about an agent says (lib/alerts.ts, App.tsx): the agent's name as the · `type AlertKind, ALERT_TEXT, BODY_MAX, clipText(), interface AlertSession, alertNotice()`
 - **alerts.ts** (80) — How this device tells you that an agent finished, needs your input or stopped with an error: · `ALERT_TEXT, alertNotice, type AlertMode, useAlerts, setAlertSound(), setAlertMode(), wantsSound, wantsNotify, chime()`
 - **archive.ts** (14) — Shelved features (D98, the owner's call on 2026-12-09): Neural (the orchestrator's page), · `ARCHIVED, type ArchivedFeature, isArchived`
+- **buttonOrder.test.ts** (29) — What you want to do stands left, the way out right, in every dialog and form (D108): a habit must
 - **call.ts** (531) — A call with Neural. The daemon does the listening and the speaking (local speech models); · `useCall, callLevel, interface CallStart, startCall(), endCall(), muteCall(), holdCall(), resumeCall(), interruptCall(), useCallWarm(), playPreview()`
 - **callState.test.ts** (44)
 - **callState.ts** (80) — Pure rules of a call with Neural (no DOM; tested in `callState.test.ts`): what the call screen · `ANSWER_TIMEOUT_MS, READY_TIMEOUT_MS, OFFLINE_TIMEOUT_MS, AUDIO_START_MS, WAKE_IDLE_MS, wakeIdle, type CallNotice, type CallHold, callSubtitle(), runningTime(), micErrorText(), noAnswerText(), SLOW_START_TEXT`
@@ -664,13 +665,14 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **link.test.ts** (132) — Stands in for the browser's WebSocket; the test plays the relay.
 
 ## packages/ui/ui/
-- **index.ts** (24) — Everything, for projects that install the whole library. Copy-in projects · `useWallpaperUrl`
+- **index.ts** (25) — Everything, for projects that install the whole library. Copy-in projects · `useWallpaperUrl`
 
 ## packages/ui/ui/components/ai/
+- **Ask.tsx** (43) — Yes and no, the same way everywhere (D108): what you want to do stands left, the way out right. In the · `useYesFirst(), Ask(), AllowDeny()`
 - **AssistantOrb.tsx** (24) — Luna's presence in chat: the voice orb, driven by assistant state. · `AssistantOrb()`
 - **Composer.fluid.tsx** (273) — Composer, SendButton and ComposerDock in the fluid design (D94). · `FluidComposer(), FluidSendButton(), FluidComposerDock()`
 - **Composer.tsx** (350) — The assistant's input: a slim glass pill (44px on phones, 40 on desktop) · `type Attachment, interface ComposerHandle, interface ComposerProps, Composer, SendButton, ComposerDock`
-- **ConfirmCard.fluid.tsx** (39) — ConfirmCard in the fluid design (D94): Fluid Goo's `PermissionPrompt`, controlled. · `FluidConfirmCard()`
+- **ConfirmCard.fluid.tsx** (41) — ConfirmCard in the fluid design (D94): Fluid Goo's `PermissionPrompt`, controlled. · `FluidConfirmCard()`
 - **ConfirmCard.tsx** (66) — Approval before an external or irreversible action (send a mail, pay, · `type Decision, interface ConfirmCardProps, ConfirmCard`
 - **EmptyChatHero.fluid.tsx** (27) — EmptyChatHero in the fluid design (D94): Fluid Goo's `ChatGreeting`. · `FluidEmptyChatHero()`
 - **EmptyChatHero.tsx** (53) — The first screen of a chat: the mark (or a small orb), a greeting that · `interface EmptyChatHeroProps, EmptyChatHero`
@@ -686,7 +688,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **Thinking.tsx** (61) — "Working" indicators, quietest first. Use the one that matches what you · `type ThinkingVariant, ThinkingIndicator`
 - **VoiceOverlay.tsx** (155) — Voice mode (the call screen): the assistant's orb in the middle, a status word under it, and · `type VoiceState, interface VoiceOverlayProps, VoiceOverlay(), interface VoiceControlProps, VoiceControl()`
 - **Waveform.tsx** (94) — Voice level as bars. With `stream` (a MediaStream from getUserMedia) the · `Waveform(), requestMic()`
-- **index.ts** (13)
+- **index.ts** (14)
 - **stream.ts** (98) — Streaming helpers. Networks deliver tokens in bursts (a worker batches · `releaseStep(), toWordEnd(), useSmoothText(), useStable(), useLinger(), useElapsed()`
 
 ## packages/ui/ui/components/core/
@@ -756,11 +758,12 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **Wallpaper.tsx** (42) — The wallpaper behind the window and the phone (R9), drawn as the first child of `FluidApp`: · `useWallpaperUrl(), Wallpaper()`
 
 ## packages/ui/ui/lib/
+- **aiLight.ts** (21) — The AI light for this surface (design.ts): what was chosen in Settings, else the default of the desktop or · `useLight(), useAiLight()`
 - **chrome.test.ts** (63)
 - **chrome.ts** (97) — Pure rules behind the phone chrome (keyboard, hide-on-scroll, toasts), kept free of · `type KeyboardPlatform, interface ViewportSample, interface KeyboardState, KB_MIN, keyboardState(), detectPlatform(), interface ScrollSample, interface HideState, HIDE_START, hideStep(), neighbour()`
 - **cn.ts** (5) — Joins class names, skipping falsy values. No merging: components never need to override their own classes. · `cn()`
-- **design.test.ts** (40)
-- **design.ts** (167) — The look of the app (D96). NeuralAgent is drawn with Fluid Goo (the `fluid-goo` package); the · `type Design, FLUID_ACCENTS, type FluidAccent, fluidAccentColor, type RunBarLight, type EdgeLight, interface AiLight, RUN_BAR_LIGHTS, EDGE_LIGHTS, AI_LIGHT_DEFAULT, AI_LIGHT_OFF, aiLightOf(), interface FluidPrefs, FLUID_DEFAULTS` +13
+- **design.test.ts** (39)
+- **design.ts** (169) — The look of the app (D96). NeuralAgent is drawn with Fluid Goo (the `fluid-goo` package); the · `type Design, FLUID_ACCENTS, type FluidAccent, fluidAccentColor, type RunBarLight, type EdgeLight, interface AiLight, RUN_BAR_LIGHTS, EDGE_LIGHTS, AI_LIGHT_DEFAULT, AI_LIGHT_PHONE, AI_LIGHT_OFF, type ChosenLight, aiLightOf()` +14
 - **focus-trap.ts** (63) — Keyboard focus for sheets, dialogs and menus: Tab stays inside while open, · `focusableIn(), useFocusTrap()`
 - **haptics.ts** (25) — One haptics API. Web: navigator.vibrate (Android Chrome; iOS ignores it). · `type Haptic, setHapticDriver(), haptic()`
 - **hooks.ts** (76) — `useKeyboard, keyboardNow, DESKTOP, useMediaQuery(), useDesktop, useFinePointer, useReducedMotion, useKeyboardOpen(), useHideOnScroll(), useLatest(), MOD_KEY`

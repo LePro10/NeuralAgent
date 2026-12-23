@@ -1500,3 +1500,20 @@ started with an empty environment, and the Android unit tests, which Gradle runs
 `NA_NET=open` switches it off for one command, for a run that must reach something real. It is never set in CI.
 Alternatives: a network namespace needs rights that CI on macOS and Windows and many computers do not give; a
 stand-in for each address in the code only covers the addresses somebody thought of.
+
+## D108 — Yes left, the way out right; the phone is calm while agents work (2026-12-23)
+- **Allow stands left and Deny right, everywhere**: the agents list, a chat, the phone. One wrapper does it
+  (`packages/ui/ui/components/ai/Ask.tsx`: `Ask`, `AllowDeny`, `useYesFirst`). Fluid Goo's asks put the way out
+  first and have no prop for it, so the wrapper moves the answer in the page itself; reversing it in CSS would
+  leave the Tab key and screen readers in the old order.
+- **Every dialog and form the same**: what you want to do left, "Cancel" right (`buttonOrder.test.ts` reads the
+  source). A button keeps its place while a dialog is open: "Switch now" is always the left one, and the list of
+  agents to send a file to stays as it was opened. Why: the same question looked mirrored in two places, and a
+  habit then hits the wrong button.
+- **On the phone the screen's edge, the island and a working agent's row light up only for needs you and
+  failed** (amends D100, "all on"; the desktop keeps that). There the edge is the whole screen, and one agent
+  working is the normal case. The message field keeps its rim. Whoever chose a light in Settings keeps it.
+  Known limit: up to now the default was saved along with other choices, so "all on" chosen by hand on a phone
+  cannot be told from it and becomes calm once.
+- The Agents tab's count is amber (needs you); red stays for what failed. The phone's list has the desktop's
+  groups: "Finished" (not looked at yet) and "Other agents".

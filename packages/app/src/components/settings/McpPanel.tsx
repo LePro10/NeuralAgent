@@ -256,11 +256,11 @@ function McpEditor({ server, onDone }: { server: McpServer | null; onDone: () =>
       </SettingsGroup>
 
       <Actions>
-        <Button variant="soft" onClick={onDone}>
-          Cancel
-        </Button>
         <Button loading={busy} disabled={!valid} onClick={() => void save()}>
           Save
+        </Button>
+        <Button variant="soft" onClick={onDone}>
+          Cancel
         </Button>
         {existing && (
           <Button className="na-set-actions__end" variant="danger" onClick={remove}>

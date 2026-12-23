@@ -175,8 +175,8 @@ export function StartMoments() {
           onOpenChange={(open) => !open && closeNews()}
           title="What’s new in NeuralAgent"
           actions={[
-            { label: "Done", preferred: !news.tour },
             ...(news.tour ? [{ label: "Show me", preferred: true, onClick: () => void (showMe.current = true) }] : []),
+            { label: "Done", preferred: !news.tour },
           ]}
         >
           <ReleaseNotes entries={news.notes} seenVersion={news.since} />

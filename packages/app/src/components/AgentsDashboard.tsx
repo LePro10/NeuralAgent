@@ -169,8 +169,8 @@ export function AgentsDashboard() {
         title={`Close “${closing?.title ?? ""}”?`}
         description={closing?.alive ? "The agent stops and its pane closes." : "Its pane closes and it leaves the list."}
         actions={[
-          { label: "Cancel" },
           { label: "Close agent", variant: "destructive", onClick: () => (closing ? client.req({ m: "session_close", p: { id: closing.id } }).catch(fail) : undefined) },
+          { label: "Cancel" },
         ]}
       />
       <PromptDialog

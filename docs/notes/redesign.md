@@ -20,7 +20,8 @@ stack, settings, the Claude Code kit, the AI light), and much markup was re-draw
 1. **Calm until it is about you.** Nothing glows while agents simply work. A person often has
    many panes open: the one that asks a question or failed must be the only thing that stands
    out. Orange = needs you, red = failed, and only then a pane's edge lights
-   (`light.window: 'alerts'`). Working is said by a shimmering word, not by a border.
+   (`light.window: 'alerts'`; the phone's default, on the desktop a choice in Settings, D100, D108). Working is
+   said by a shimmering word, not by a border.
 2. **Whole frames, not twins.** Compose screens from the library's frames (`FluidApp`,
    `AppShell`, `MobileShell`, `PaneStack`, `NavigationBar`, `TabBar`, `Settings`, `AgentShell`
    parts, the Claude Code kit, `Tour`, `Changelog`) with a thin adapter from our data. Never
@@ -123,6 +124,8 @@ browser pane, call and voice screens, update dialog. Each is rebuilt from librar
   delete its old neural branch and its twin in the same change.
 - Logic stays, markup goes: keep hooks, stores, protocol calls and pure helpers (and their
   tests). Split big files into data hook + view.
+- Buttons of a question or a form: what you want to do left, the way out right. Allow / Deny only through `Ask` or
+  `AllowDeny` from `@neuralagent/ui` (D108).
 - User-facing text: plain, short English. No raw protocol words on screen ("PermissionRequest").
 - Shared files (`packages/app/src/App.tsx`, `packages/ui/ui/index.ts`, `package.json`,
   `styles/app.css`, `docs/*`, `CHANGELOG.md`) belong to the orchestrator. Need a change there:

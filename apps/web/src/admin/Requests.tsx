@@ -26,8 +26,8 @@ export function Requests({ users }: { users: Polled<User[]> }) {
           }
           control={
             <span className="na-admin__actions">
-              <Button size="sm" variant="danger" leadingIcon={<XmarkIcon />} loading={busy === `deny${u.id}`} onClick={() => void run(`deny${u.id}`, () => api.userAction(u.id, "deny"), "Denied")}>Deny</Button>
               <Button size="sm" leadingIcon={<CheckmarkIcon />} loading={busy === `approve${u.id}`} onClick={() => void run(`approve${u.id}`, () => api.userAction(u.id, "approve"), "Approved")}>Approve</Button>
+              <Button size="sm" variant="danger" leadingIcon={<XmarkIcon />} loading={busy === `deny${u.id}`} onClick={() => void run(`deny${u.id}`, () => api.userAction(u.id, "deny"), "Denied")}>Deny</Button>
             </span>
           }
         />

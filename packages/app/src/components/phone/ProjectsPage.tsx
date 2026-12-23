@@ -195,8 +195,8 @@ export function ProjectPage({ id }: { id: string }) {
         title={`Remove ${w.name}?`}
         description="It leaves NeuralAgent and its agents stop. The folder and its files stay on the computer."
         actions={[
-          { label: "Cancel" },
           { label: "Remove", variant: "destructive", onClick: () => client.req({ m: "workspace_remove", p: { id: w.id } }).then(() => void phoneRouter().pop(), fail) },
+          { label: "Cancel" },
         ]}
       />
     </>

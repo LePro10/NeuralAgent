@@ -12,11 +12,13 @@
  */
 import { CheckmarkShieldIcon, PermissionPrompt } from 'fluid-goo';
 import { haptic } from '../../lib/haptics';
+import { useYesFirst } from './Ask';
 import type { ConfirmCardProps } from './ConfirmCard';
 
 export function FluidConfirmCard({ title, detail, children, decision, onDecide, approveLabel = 'Allow', denyLabel = 'Deny', danger, className }: ConfirmCardProps) {
   return (
     <PermissionPrompt
+      ref={useYesFirst<HTMLDivElement>()}
       tool=""
       icon={<CheckmarkShieldIcon size={18} weight="semibold" />}
       eyebrow="Needs your approval"

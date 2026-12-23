@@ -59,8 +59,8 @@ function Figure({ i }: { i: number }) {
       <p className="sc-cap">On your phone</p>
       <p className="sc-plain">{PLAIN}</p>
       <div className="sc-btns" aria-hidden>
-        <span>Deny</span>
         <span className="sc-allow">Allow</span>
+        <span>Deny</span>
       </div>
     </figure>
   );

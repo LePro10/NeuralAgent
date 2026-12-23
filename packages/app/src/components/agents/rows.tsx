@@ -9,8 +9,8 @@
 // off in Settings → Appearance). A finished agent you have not looked at yet is "unread" (the
 // list's blue dot and bold title).
 import type { CvPrompt, Session } from "@neuralagent/protocol";
-import { haptic, useAiLight } from "@neuralagent/ui";
-import { Button, IntelligenceLight, type IntelligenceTone, type SessionListItem, type SessionState } from "fluid-goo";
+import { AllowDeny, haptic, useAiLight } from "@neuralagent/ui";
+import { IntelligenceLight, type IntelligenceTone, type SessionListItem, type SessionState } from "fluid-goo";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { humanError } from "../../lib/agentReason";
@@ -83,7 +83,8 @@ function RowLight({ status }: { status: SessionState }) {
   useLayoutEffect(() => setHost(anchor.current?.closest<HTMLElement>(".fg-session-list__row") ?? null));
   const settings = useAiLight();
   const tone = ROW_TONE[status];
-  const on = settings.window !== "off" && !!tone;
+  // "Only alerts": a row that simply works stays dark, as its pane does.
+  const on = !!tone && (settings.window === "always" || (settings.window === "alerts" && tone !== "run"));
   return (
     <>
       <span ref={anchor} hidden />
@@ -186,14 +187,7 @@ function Ask({ s, said, live }: { s: Session; said: string; live: boolean }) {
         quick && (
           // The buttons answer; they must not open the row or start its swipe.
           <div className="na-ask__actions" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-            <Button variant="primary" onClick={() => choose(quick.allow)}>
-              Allow
-            </Button>
-            {quick.deny && (
-              <Button variant="soft" onClick={() => choose(quick.deny!)}>
-                Deny
-              </Button>
-            )}
+            <AllowDeny onAllow={() => choose(quick.allow)} onDeny={quick.deny ? () => choose(quick.deny!) : undefined} />
           </div>
         )
       )}

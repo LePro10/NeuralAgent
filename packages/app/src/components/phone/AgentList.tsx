@@ -1,5 +1,5 @@
 // Phones: agents as a list (the Agents tab and a project's page), sorted by what they need from
-// you: "Needs you", "Working", "Finished". Fluid Goo's SessionList draws the rows (shared with the
+// you: "Needs you", "Working", "Finished", "Other agents". Fluid Goo's SessionList draws the rows (shared with the
 // desktop's Agents page: ../agents/rows.tsx) and the swipe actions. An agent that asks yes or no
 // is answered right in its row.
 import type { Session } from "@neuralagent/protocol";
@@ -10,6 +10,7 @@ import { shortAgo, useNow } from "../../lib/agentui";
 import type { Inbox } from "../../lib/inbox";
 import { useOpenAgent } from "../../lib/openAgent";
 import { useClient } from "../../lib/store";
+import { boardOf } from "../agents/board";
 import { useAgentRows, useSwipeTap } from "../agents/rows";
 import { useBackCloses } from "./overlay";
 
@@ -26,14 +27,17 @@ export function AgentList({ inbox, showProject = true, label }: { inbox: Inbox; 
   const { list, quiet } = useSwipeTap();
   const rows = useAgentRows(() => showProject);
 
-  const all = useMemo(() => [...inbox.needs, ...inbox.working, ...inbox.done], [inbox]);
+  // The groups of the desktop's Agents page.
+  const { finished, others } = useMemo(() => boardOf(inbox), [inbox]);
+  const all = useMemo(() => [...inbox.needs, ...inbox.working, ...finished, ...others], [inbox, finished, others]);
   const byId = useMemo(() => new Map(all.map((i) => [i.id, i.s])), [all]);
 
   const sections: SessionListSection[] = [
     // The tour points at the first agent that waits.
     { label: <span data-tour="needs-you">Needs you</span>, ids: inbox.needs.map((i) => i.id) },
     { label: "Working", ids: inbox.working.map((i) => i.id) },
-    { label: "Finished", ids: inbox.done.map((i) => i.id) },
+    { label: "Finished", ids: finished.map((i) => i.id) },
+    { label: "Other agents", ids: others.map((i) => i.id) },
   ].filter((s) => s.ids.length);
 
   const actions = (item: SessionListItem): MenuEntry[] => {
@@ -69,8 +73,8 @@ export function AgentList({ inbox, showProject = true, label }: { inbox: Inbox; 
         title={`Close “${closing?.title ?? ""}”?`}
         description={closing?.alive ? "The agent stops and leaves the list." : "It leaves the list."}
         actions={[
-          { label: "Cancel" },
           { label: "Close agent", variant: "destructive", onClick: () => (closing ? client.req({ m: "session_close", p: { id: closing.id } }).catch(fail) : undefined) },
+          { label: "Cancel" },
         ]}
       />
     </>
