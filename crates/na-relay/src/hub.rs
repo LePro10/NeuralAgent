@@ -16,7 +16,10 @@ use std::time::{Duration, Instant};
 use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::response::Response;
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{
+    SinkExt, StreamExt,
+    stream::{SplitSink, SplitStream},
+};
 use parking_lot::Mutex;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -184,6 +187,21 @@ fn short(id: &str) -> &str {
     id.get(..8).unwrap_or(id)
 }
 
+/// Says why the connection ends. A peer too slow to read must not hold the caller.
+async fn say_revoked(sink: &mut SplitSink<WebSocket, Message>, reason: &str) {
+    let bye = async {
+        let _ = sink.send(Message::Text(json!({ "t": "revoked", "reason": reason }).to_string().into())).await;
+        let _ = sink.send(Message::Close(None)).await;
+    };
+    let _ = tokio::time::timeout(Duration::from_secs(5), bye).await;
+}
+
+/// After the goodbye: reads and drops what the device still sends until it says goodbye too, for a moment
+/// at most. A socket closed with unread bytes in it is reset, and a reset can take the reason with it.
+async fn hear_out(stream: &mut SplitStream<WebSocket>) {
+    let _ = tokio::time::timeout(Duration::from_secs(3), async { while let Some(Ok(_)) = stream.next().await {} }).await;
+}
+
 async fn serve(r: Arc<Relay>, socket: WebSocket) {
     let (mut sink, mut stream) = socket.split();
     let first = tokio::time::timeout(Duration::from_secs(10), stream.next()).await;
@@ -197,8 +215,8 @@ async fn serve(r: Arc<Relay>, socket: WebSocket) {
     let a = match auth {
         Ok(a) => a,
         Err(e) => {
-            let _ = sink.send(Message::Text(json!({ "t": "revoked", "reason": e.1 }).to_string().into())).await;
-            let _ = sink.send(Message::Close(None)).await;
+            say_revoked(&mut sink, &e.1).await;
+            hear_out(&mut stream).await;
             return;
         }
     };
@@ -229,8 +247,8 @@ async fn serve(r: Arc<Relay>, socket: WebSocket) {
         full
     };
     if full {
-        let _ = sink.send(Message::Text(json!({ "t": "revoked", "reason": "too many connections" }).to_string().into())).await;
-        let _ = sink.send(Message::Close(None)).await;
+        say_revoked(&mut sink, "too many connections").await;
+        hear_out(&mut stream).await;
         return;
     }
     let _ = r.db.bump("connections", 1);
@@ -245,12 +263,7 @@ async fn serve(r: Arc<Relay>, socket: WebSocket) {
                 biased;
                 _ = killed.changed() => {
                     let reason = killed.borrow().clone().unwrap_or_default();
-                    let bye = async {
-                        let _ = sink.send(Message::Text(json!({ "t": "revoked", "reason": reason }).to_string().into())).await;
-                        let _ = sink.send(Message::Close(None)).await;
-                    };
-                    // A peer too slow to read must not hold this task.
-                    let _ = tokio::time::timeout(Duration::from_secs(5), bye).await;
+                    say_revoked(&mut sink, &reason).await;
                     break;
                 }
                 m = rx.recv() => {
@@ -354,4 +367,8 @@ async fn serve(r: Arc<Relay>, socket: WebSocket) {
     let _ = writer.await;
     let _ = r.db.seen(&device, bytes);
     r.hub.presence(&r, &user);
+    // Signed out from here: it is off the list and routes nothing any more, it only gets to hear why.
+    if kill.borrow().is_some() {
+        hear_out(&mut stream).await;
+    }
 }
