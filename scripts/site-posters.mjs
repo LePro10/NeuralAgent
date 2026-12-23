@@ -126,7 +126,7 @@ async function encode(png, page, maxKb) {
 }
 
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.NA_CHROMIUM });
 let failed = 0;
 try {
   for (const shot of SHOTS) {
