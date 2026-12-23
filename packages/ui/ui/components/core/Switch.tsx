@@ -1,92 +1,64 @@
 /**
  * Switch and Check.
- * Switch: 51 × 31 on phones (iOS), 42 × 25 on desktop; the thumb springs across and widens while pressed (iOS feel).
- * Check: a 20px circle (or rounded square) that fills, then draws its tick;
- * a short scale pop confirms. `indeterminate` shows a bar for "some".
+ *
+ *  Switch → Fluid Goo `Switch` (the liquid thumb). sm → sm (50 × 24), md → md (64 × 28). The
+ *           hit area grows to 44 px tall around the track. Clicks stop at the switch, so a
+ *           pressable Row around it does not fire too.
+ *  Check  → Fluid Goo `Checkbox` (the accent drop swells in, then the tick draws). Round by
+ *           default like ours (the drop's corners follow the box); `square` keeps Fluid Goo's
+ *           rounded square. `color` tints the fill. `display` (inside another button) draws the
+ *           same parts as a plain span, since a button cannot sit in a button. The 40 px target
+ *           keeps a 20 px footprint.
  */
-import { motion } from 'motion/react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
-import { SPRING } from '../../lib/motion';
-import { useLayoutMode } from '../../lib/surface';
-import { byDesign } from '../../lib/design';
-import { FluidSwitch, FluidCheck } from './Switch.fluid';
+import { Checkbox as GooCheckbox, Switch as GooSwitch } from 'fluid-goo';
+import type { CSSProperties } from 'react';
 
-function NeuralSwitch({ checked, onChange, label, size = 'md', disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; size?: 'sm' | 'md'; disabled?: boolean }) {
-  const sm = size === 'sm';
-  const phone = useLayoutMode() === 'phone';
-  const w = sm ? 34 : phone ? 51 : 42, h = sm ? 20 : phone ? 31 : 25, t = h - 4;
+const HIT_SWITCH = 'after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[""]';
+
+export function Switch({ checked, onChange, label, size = 'md', disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; size?: 'sm' | 'md'; disabled?: boolean }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
+    <GooSwitch
+      checked={checked}
+      size={size}
       aria-label={label}
       disabled={disabled}
-      onClick={(e) => { e.stopPropagation(); haptic('select'); onChange(!checked); }}
-      // 44px tall hit area around the track
-      className={cn('group relative shrink-0 disabled:opacity-40', phone && !sm ? 'py-1.5' : 'py-2.5')}
-    >
-      <span className={cn('relative flex items-center rounded-full p-[2px] transition-colors duration-300 ease-out-soft', checked ? 'bg-accent-deep shadow-[inset_0_1px_1.5px_rgb(0_0_0/.25)]' : 'bg-fill-4 shadow-well')} style={{ width: w, height: h }}>
-        <motion.span
-          className="block rounded-full bg-knob shadow-[0_2px_4px_rgb(0_0_0/.22),0_0_0_var(--hair)_rgb(0_0_0/.1)]"
-          style={{ height: t, originX: checked ? 1 : 0 }}
-          initial={false}
-          animate={{ x: checked ? w - t - 4 : 0, width: t }}
-          // Pressed, the thumb swells into a glass lens and stretches towards where it is going (squash), then springs back.
-          whileTap={{ width: t + 12, x: checked ? w - t - 16 : 0, scaleY: 0.9, backgroundColor: 'rgb(255 255 255 / 0.78)', boxShadow: '0 2px 8px rgb(0 0 0 / .35), inset 0 0 0 1px rgb(255 255 255 / .6), inset 0 -3px 5px rgb(255 255 255 / .25)' }}
-          transition={SPRING.goo}
-        />
-      </span>
-    </button>
+      className={HIT_SWITCH}
+      onClick={(e) => e.stopPropagation()}
+      onCheckedChange={(v) => { haptic('select'); onChange(v); }}
+    />
   );
 }
 
-function NeuralCheck({ checked, onChange, label, color, square, indeterminate, display }: {
-  checked: boolean; onChange?: (v: boolean) => void; label: string;
-  /** Fill colour when checked (default bright). */
-  color?: string;
-  square?: boolean;
-  indeterminate?: boolean;
-  /** Visual only, inside another button (a whole row is the target). */
-  display?: boolean;
+/** The checkbox look: round unless `square`, the fill in `color` when given. */
+const lookOf = (square?: boolean, color?: string): CSSProperties => ({
+  ...(square ? {} : { borderRadius: '50%' }),
+  ...(color ? { ['--fg-accent' as string]: color } : {}),
+});
+
+export function Check({ checked, onChange, label, color, square, indeterminate, display }: {
+  checked: boolean; onChange?: (v: boolean) => void; label: string; color?: string; square?: boolean; indeterminate?: boolean; display?: boolean;
 }) {
-  const Tag = display ? 'span' : 'button';
-  const on = checked || indeterminate;
-  return (
-    <Tag
-      type={display ? undefined : 'button'}
-      role={display ? undefined : 'checkbox'}
-      aria-checked={indeterminate ? 'mixed' : checked}
-      aria-label={display ? undefined : label}
-      aria-hidden={display || undefined}
-      onClick={display ? undefined : (e: React.MouseEvent) => { e.stopPropagation(); haptic(checked ? 'tick' : 'select'); onChange?.(!checked); }}
-      // 40px target around a 20px mark; the negative margin keeps the layout at 20px.
-      className={cn('grid shrink-0 place-items-center', display ? 'h-5 w-5' : '-m-2.5 h-10 w-10')}
-    >
-      <motion.span
-        className={cn('relative grid h-5 w-5 place-items-center', square ? 'rounded-xs' : 'rounded-full')}
-        initial={false}
-        animate={{ scale: on ? [0.86, 1] : 1 }}
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <span className={cn('absolute inset-0 border-[1.25px] transition-colors duration-200', square ? 'rounded-xs' : 'rounded-full', on ? 'border-transparent' : 'border-[rgb(var(--fg-rgb)/.3)]')} />
-        <motion.span
-          className={cn('absolute inset-0', square ? 'rounded-xs' : 'rounded-full')}
-          style={{ background: color ?? 'var(--color-bright)' }}
-          initial={false}
-          animate={{ opacity: on ? 1 : 0, scale: on ? 1 : 0.5 }}
-          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-        />
-        <svg viewBox="0 0 24 24" className="relative h-3 w-3" fill="none" stroke="var(--color-bg)" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
-          {indeterminate
-            ? <motion.path d="M6.5 12h11" initial={false} animate={{ pathLength: 1, opacity: 1 }} />
-            : <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={false} animate={{ pathLength: checked ? 1 : 0, opacity: checked ? 1 : 0 }} transition={{ duration: 0.22, delay: checked ? 0.08 : 0, ease: [0.22, 1, 0.36, 1] }} />}
+  if (display) {
+    const on = checked || indeterminate;
+    return (
+      <span aria-hidden="true" className={cn('fg-checkbox fg-checkbox--md shrink-0', on && 'is-checked')} style={{ ...lookOf(square, color), marginTop: 0 }}>
+        <span className="fg-checkbox__fill" />
+        <svg className="fg-checkbox__mark" viewBox="0 0 16 16">
+          {indeterminate ? <path d="M4.6 8h6.8" pathLength={1} /> : <path d="m4.1 8.3 2.6 2.7 5.2-5.9" pathLength={1} />}
         </svg>
-      </motion.span>
-    </Tag>
+      </span>
+    );
+  }
+  return (
+    <GooCheckbox
+      checked={indeterminate ? 'indeterminate' : checked}
+      aria-label={label}
+      className={cn('shrink-0', 'after:absolute after:-inset-2.5 after:content-[""]')}
+      style={{ ...lookOf(square, color), marginTop: 0 }}
+      onClick={(e) => e.stopPropagation()}
+      onCheckedChange={(v) => { haptic(checked ? 'tick' : 'select'); onChange?.(v); }}
+    />
   );
 }
-
-export const Switch = byDesign(NeuralSwitch, FluidSwitch);
-export const Check = byDesign(NeuralCheck, FluidCheck);

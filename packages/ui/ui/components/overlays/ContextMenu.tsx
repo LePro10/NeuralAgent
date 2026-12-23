@@ -1,49 +1,42 @@
 /**
- * iOS-style context menu. Touch: a long-press (420ms) lifts the item above a
- * blurred, dimmed backdrop and shows its actions next to it. Mouse: right-click
- * opens a plain OS-like menu at the pointer — no dimmed screen.
+ * ContextMenu, same props as ours.
  *
- * A long-press never also fires the item's tap, moving the finger more than
- * 8px cancels it (that was a scroll), and the back gesture / Escape close it.
+ * Mouse: right-click pours Fluid Goo's glass menu list (`fg-popover fg-list`, liquid highlight)
+ * out of the pointer, no dimming, as the package's ContextMenu does. Touch: a long-press (420ms)
+ * lifts the item onto a Fluid Goo glass card over the package's dialog scrim and shows the list
+ * next to it (iOS). Gestures, layer stack (Back, Escape), focus return and placement are the
+ * neural behaviour; Fluid Goo's own ContextMenu is not used because it portals to <body>, takes a
+ * single child element and knows no lifted preview.
  */
-import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { useLayer } from '../../lib/layers';
-import { SPRING } from '../../lib/motion';
 import { usePortalTarget } from '../../lib/surface';
 import { frameOf, pointToLocal, toLocal, type Box } from './geometry';
 import { menuKeys, type MenuEntry } from './Menu';
-import { MENU_SURFACE, MenuItems, menuHeight } from './MenuList';
-import { byDesign } from '../../lib/design';
-import { FluidContextMenu } from './ContextMenu.fluid';
+import { MenuItems, menuHeight } from './MenuList';
+import { FgPortal, usePresence } from './fluidParts';
 
 interface Props {
   items: MenuEntry[];
   children: ReactNode;
-  /** The normal tap/click action of the item. */
   onTap?: () => void;
   className?: string;
-  /** Shown lifted instead of a clone of the children (a richer preview). */
   preview?: ReactNode;
-  /** Keep text selectable with a mouse (chat messages); touch still long-presses. */
   selectable?: boolean;
-  /** Just the children, no menu (e.g. desktop shows the actions inline). */
   disabled?: boolean;
-  /** Corner radius of the lifted clone (match the item). */
   radius?: number;
-  /** Told when the menu opens and closes (e.g. a sidebar stays open meanwhile). */
   onOpenChange?: (open: boolean) => void;
 }
 
 const HOLD_MS = 420;
+type At = { rect: Box; at?: { x: number; y: number } };
 
-function NeuralContextMenu({ items, children, onTap, className, preview, selectable, disabled, radius = 16, onOpenChange }: Props) {
+export function ContextMenu({ items, children, onTap, className, preview, selectable, disabled, radius = 16, onOpenChange }: Props) {
   const target = usePortalTarget();
   const ref = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<null | { rect: Box; at?: { x: number; y: number } }>(null);
+  const [open, setOpen] = useState<At | null>(null);
   const timer = useRef(0);
   const start = useRef<{ x: number; y: number } | null>(null);
   const fired = useRef(false);
@@ -52,6 +45,9 @@ function NeuralContextMenu({ items, children, onTap, className, preview, selecta
   const changed = useRef(onOpenChange);
   changed.current = onOpenChange;
   useEffect(() => changed.current?.(!!open), [open]);
+  const { mounted, state } = usePresence(!!open, 220);
+  const last = useRef<At | null>(null);
+  if (open) last.current = open;
 
   const openAt = (at?: { x: number; y: number }) => {
     if (!ref.current) return;
@@ -67,6 +63,8 @@ function NeuralContextMenu({ items, children, onTap, className, preview, selecta
       <div
         ref={ref}
         className={cn(selectable ? 'touch-noselect' : 'select-none [-webkit-touch-callout:none]', className)}
+        // The element the menu opened on keeps an accent ring until it closes (Finder, Fluid Goo).
+        style={open?.at ? { outline: '2px solid var(--fg-accent)', outlineOffset: -2, borderRadius: radius } : undefined}
         onPointerDown={(e) => {
           fired.current = false;
           if (e.pointerType === 'mouse') return;
@@ -91,17 +89,18 @@ function NeuralContextMenu({ items, children, onTap, className, preview, selecta
       >
         {children}
       </div>
-      {createPortal(
-        <AnimatePresence>
-          {open && <Overlay key="m" state={open} items={items} onClose={close} target={target} radius={radius}>{preview ?? children}</Overlay>}
-        </AnimatePresence>,
-        target,
+      {mounted && last.current && (
+        <FgPortal target={target}>
+          <Overlay state={last.current} phase={state} live={!!open} items={items} onClose={close} target={target} radius={radius}>{preview ?? children}</Overlay>
+        </FgPortal>
       )}
     </>
   );
 }
 
-function Overlay({ state, items, onClose, children, target, radius }: { state: { rect: Box; at?: { x: number; y: number } }; items: MenuEntry[]; onClose: () => void; children: ReactNode; target: HTMLElement; radius: number }) {
+function Overlay({ state, phase, live, items, onClose, children, target, radius }: {
+  state: At; phase: 'open' | 'closed'; live: boolean; items: MenuEntry[]; onClose: () => void; children: ReactNode; target: HTMLElement; radius: number;
+}) {
   const { rect, at } = state;
   const list = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -109,7 +108,7 @@ function Overlay({ state, items, onClose, children, target, radius }: { state: {
   useEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const menu = list.current;
-    const f = requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true }));
+    const f = requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus({ preventScroll: true }));
     const gone = () => closeRef.current();
     window.addEventListener('resize', gone);
     return () => {
@@ -120,10 +119,10 @@ function Overlay({ state, items, onClose, children, target, radius }: { state: {
     };
   }, []);
 
+  const shown = phase === 'open';
   const { w: vw, h: vh } = frameOf(target);
-  const menuH = menuHeight(items, !at);
-  const menuW = at ? 200 : 228;
-  // Keep the lifted item on screen and leave room for the menu below (or above).
+  const menuH = menuHeight(items, !at) + items.length * 4;
+  const menuW = at ? 220 : 240;
   const lift = Math.min(rect.height, vh * 0.4);
   let top = Math.max(60, Math.min(rect.top, vh - lift - menuH - 40));
   const below = top + lift + 10 + menuH < vh - 20;
@@ -132,41 +131,33 @@ function Overlay({ state, items, onClose, children, target, radius }: { state: {
   const menuLeft = at ? Math.min(at.x, vw - menuW - 16) : Math.min(Math.max(16, rect.left), vw - menuW - 16);
 
   return (
-    <div className="fixed inset-0 z-[var(--z-context)]" onContextMenu={(e) => e.preventDefault()}>
-      <motion.div
-        className={at ? 'absolute inset-0' : 'absolute inset-0 bg-scrim backdrop-blur-md'}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1, transition: { duration: 0.2 } }}
-        exit={{ opacity: 0, transition: { duration: 0.14 } }}
-        onClick={onClose}
-      />
+    <div className="fixed inset-0" style={{ zIndex: 'var(--z-context)', pointerEvents: live ? undefined : 'none' }} onContextMenu={(e) => e.preventDefault()}>
+      <div aria-hidden="true" className="absolute inset-0" onClick={onClose}
+        style={at ? undefined : {
+          background: 'light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .6))',
+          backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
+          opacity: shown ? 1 : 0, transition: 'opacity .24s var(--fg-ease-out)',
+        }} />
       {!at && (
-        <motion.div
-          aria-hidden="true"
-          className="pointer-events-none absolute overflow-hidden"
-          style={{ left: rect.left, width: rect.width, height: lift, borderRadius: radius }}
-          initial={{ top: rect.top, scale: 1 }}
-          animate={{ top, scale: 1.02 }}
-          exit={{ top: rect.top, scale: 1, opacity: 0, transition: { duration: 0.16 } }}
-          transition={SPRING.sheet}
-        >
-          <div className="glass rim" style={{ borderRadius: radius }}>{children}</div>
-        </motion.div>
+        <div aria-hidden="true" className="pointer-events-none absolute overflow-hidden"
+          style={{
+            left: rect.left, width: rect.width, height: lift, borderRadius: radius,
+            top: shown ? top : rect.top, scale: shown ? 1.02 : 1, opacity: live ? 1 : 0,
+            transition: 'top var(--fg-duration-goo) var(--fg-ease-goo), scale var(--fg-duration-goo) var(--fg-ease-goo), opacity .16s var(--fg-ease-out)',
+          }}>
+          <div className="fg-material" style={{ borderRadius: radius, boxShadow: 'inset 0 0 0 1px var(--fg-glass-edge), var(--fg-shadow-xl)' }}>{children}</div>
+        </div>
       )}
-      <motion.div
+      <div
         ref={list}
         role="menu"
+        data-state={phase}
         onKeyDown={(e) => menuKeys(e, onClose)}
-        className={cn('absolute overflow-hidden', MENU_SURFACE)}
-        style={{ top: menuTop, left: menuLeft, width: menuW, transformOrigin: below || at ? 'top left' : 'bottom left' }}
-        initial={{ opacity: 0, scale: at ? 0.9 : 0.7 }}
-        animate={{ opacity: 1, scale: 1, transition: { scale: { ...SPRING.snap, damping: 36 }, opacity: { duration: 0.14 } } }}
-        exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.14 } }}
+        className="fg-popover fg-list fg-material !min-w-0 !max-h-none"
+        style={{ position: 'absolute', top: menuTop, left: menuLeft, width: menuW, zIndex: 1, transformOrigin: below || at ? 'top left' : 'bottom left' }}
       >
         <MenuItems items={items} touch={!at} onChoose={(e) => { onClose(); e.onSelect(); }} />
-      </motion.div>
+      </div>
     </div>
   );
 }
-
-export const ContextMenu = byDesign(NeuralContextMenu, FluidContextMenu);

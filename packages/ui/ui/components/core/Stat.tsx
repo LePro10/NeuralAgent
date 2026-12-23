@@ -1,45 +1,40 @@
 /**
- * Figures. `Stat` is the small tile (a value over a label, in rows of 2–3);
- * `Trend` the little pill beside a big number.
+ * Figures, from Fluid Goo's `Stat` parts.
+ *
+ *  Stat  → Fluid Goo's compact solid stat tile (`Glass` + `fg-stat fg-stat--solid
+ *          fg-stat--compact`: footnote label, rounded tabular value, secondary unit, the change
+ *          capsule). Built from the parts because our value is any node ("3h 4m", "$1.20"),
+ *          while Fluid Goo's `Stat` animates a number. Label above the value, as in Fluid Goo.
+ *  Trend → Fluid Goo's change capsule (`fg-stat__delta`: arrow, sign, green/red tint).
  */
-import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
-import { byDesign } from '../../lib/design';
-import { FluidStat, FluidTrend } from './Stat.fluid';
+import { ArrowDownIcon, ArrowUpIcon, Glass as GooGlass, MinusIcon } from 'fluid-goo';
 
-function NeuralStat({ value, label, unit, trend, children, className }: {
-  value: ReactNode; label: string; unit?: string;
-  /** Change vs. the previous period, e.g. +12 or -3 (%). */
-  trend?: number;
-  /** Extra visual under the label (a sparkline). */
-  children?: ReactNode;
-  className?: string;
-}) {
+export function Stat({ value, label, unit, trend, children, className }: { value: ReactNode; label: string; unit?: string; trend?: number; children?: ReactNode; className?: string }) {
   return (
-    <div className={cn('card !rounded-stat px-3.5 py-3', className)}>
-      <div className="flex items-baseline gap-1">
-        <span className="tabular text-title font-light tracking-[-.02em] text-bright">{value}</span>
-        {unit && <span className="text-meta text-dim">{unit}</span>}
-        {trend !== undefined && <Trend value={trend} className="ml-auto" />}
+    <GooGlass padding={4} radius="xl" className={cn('fg-stat fg-stat--solid fg-stat--compact', className)}>
+      <div className="fg-stat__top"><span className="fg-stat__label">{label}</span></div>
+      <div className="fg-stat__figure">
+        <span className="fg-stat__value fg-number">{value}</span>
+        {unit && <span className={cn('fg-stat__unit', unit === '%' && 'is-tight')}>{unit}</span>}
       </div>
-      <div className="mt-0.5 truncate text-meta text-dim">{label}</div>
+      {trend !== undefined && <div className="fg-stat__meta"><Trend value={trend} /></div>}
       {children && <div className="mt-2.5">{children}</div>}
-    </div>
+    </GooGlass>
   );
 }
 
-/** Up is mint, down is ember — unless `inverse` (fewer hours of screen time is good). */
-function NeuralTrend({ value, inverse, className }: { value: number; inverse?: boolean; className?: string }) {
-  const up = value >= 0;
+export function Trend({ value, inverse, className }: { value: number; inverse?: boolean; className?: string }) {
+  const flat = Math.abs(value) < 0.05;
+  const up = value > 0;
   const good = inverse ? !up : up;
-  const I = up ? ArrowUpRight : ArrowDownRight;
+  const Arrow = flat ? MinusIcon : up ? ArrowUpIcon : ArrowDownIcon;
   return (
-    <span className={cn('inline-flex items-center gap-px text-meta tabular', good ? 'text-mint' : 'text-ember', className)}>
-      <I size={12} strokeWidth={2} />{Math.abs(value)}%
+    <span className={cn('fg-stat__delta', className)} data-tone={flat ? 'neutral' : good ? 'good' : 'bad'} data-good={flat ? undefined : good}
+      style={{ fontSize: 'var(--fg-text-caption1)' }}>
+      <Arrow size="0.95em" weight="bold" />
+      <span className="fg-number">{flat ? '' : up ? '+' : '−'}{Math.abs(value)}%</span>
     </span>
   );
 }
-
-export const Stat = byDesign(NeuralStat, FluidStat);
-export const Trend = byDesign(NeuralTrend, FluidTrend);

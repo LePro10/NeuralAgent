@@ -120,8 +120,8 @@ browser pane, call and voice screens, update dialog. Each is rebuilt from librar
 - Layout utilities from Tailwind are fine (flex, grid, gap, size). Colours, radii, type and
   shadows come from tokens; `pnpm lint:tokens` must pass (no raw hex, no arbitrary values in app
   code). Prefer `--fg-*` through the existing Tailwind bridge (`packages/ui/ui/styles/fluid.css`).
-- New code never uses `byDesign`, `FLUID` or a `*.fluid.tsx` name. When you rebuild a screen,
-  delete its old neural branch and its twin in the same change.
+- One design, one file per component: the halves of the design before and `byDesign` are deleted, and
+  `oneDesign.test.ts` keeps it so.
 - Logic stays, markup goes: keep hooks, stores, protocol calls and pure helpers (and their
   tests). Split big files into data hook + view.
 - Buttons of a question or a form: what you want to do left, the way out right. Allow / Deny only through `Ask` or

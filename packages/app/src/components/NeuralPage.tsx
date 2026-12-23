@@ -7,9 +7,7 @@ import {
   ConfirmSheet,
   Sheet,
   EmptyChatHero,
-  FLUID,
   IconButton,
-  IconTile,
   List,
   Menu,
   Shimmer,
@@ -41,7 +39,6 @@ import { AwayCard, PendingCards, ProactiveHeader } from "./neural/NeuralBits";
 import { NeuralPanel } from "./neural/NeuralPanel";
 import { EngineTile, QuietTile, tileGlyph } from "./EngineTile";
 import { Card } from "fluid-goo";
-import { Glow } from "./Glow";
 
 /** Content fades under the header and above the composer instead of being cut. */
 const EDGE_Y: CSSProperties = { maskImage: "linear-gradient(180deg, transparent, black 14px, black calc(100% - 14px), transparent)", WebkitMaskImage: "linear-gradient(180deg, transparent, black 14px, black calc(100% - 14px), transparent)" };
@@ -105,7 +102,6 @@ export function NeuralPage({ onSettings }: { onSettings?: () => void }) {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col" style={{ paddingLeft: "var(--sidebar-space)", paddingTop: "var(--safe-top)", paddingBottom: bottom }}>
-      {!phone && <Glow />}
       {phone ? (
         <PhoneHeader ready={orch.ready} busy={orch.busy} empty={empty} onSettings={onSettings} onClear={() => setClearing(true)} onPlan={onPlan} tasks={openTasks} />
       ) : (
@@ -306,7 +302,7 @@ function statusLine(ready: boolean, busy: boolean, live: number, tasks: number):
 
 function ModelCallout({ onSettings }: { onSettings?: () => void }) {
   const phone = useLayoutMode() === "phone";
-  if (FLUID && !phone)
+  if (!phone)
     return (
       <Card variant="solid" padding={4} className="na-callout" icon={<KeyRound size={18} strokeWidth={2} />} title="Neural needs a model" description="Add your NeuralHub, Anthropic or OpenAI key, or use a local Ollama model.">
         {onSettings && (
@@ -317,13 +313,12 @@ function ModelCallout({ onSettings }: { onSettings?: () => void }) {
       </Card>
     );
   return (
-    <div className={cn("flex items-start gap-3", phone ? "border-b-hair border-line pb-4" : "surface rounded-list p-4")}>
-      {!phone && <IconTile Icon={KeyRound} color="orange" />}
+    <div className="flex items-start gap-3 border-b-hair border-line pb-4">
       <div className="min-w-0 flex-1">
         <div className="text-headline text-bright">Neural needs a model</div>
         <p className="mt-0.5 text-subhead text-dim">Add your NeuralHub, Anthropic or OpenAI key, or use a local Ollama model.</p>
         {onSettings && (
-          <Button size="sm" variant={phone ? "glass" : "accent"} onClick={onSettings} className="mt-3 rounded-full">
+          <Button size="sm" variant="glass" onClick={onSettings} className="mt-3 rounded-full">
             Set up Neural
           </Button>
         )}
@@ -354,18 +349,12 @@ function Feed({ messages, busy }: { messages: OrchMessage[]; busy: boolean }) {
           <section key={d.label} className="flex flex-col gap-4">
             <h2 className="pt-2 text-center text-footnote text-dim">{d.label}</h2>
             {items.map((it) =>
-              it.kind === "notice" && FLUID ? (
+              it.kind === "notice" ? (
                 <List key={it.list[0]!.id}>
                   {it.list.map((m) => (
                     <NoticeRow key={m.id} m={m} now={now} />
                   ))}
                 </List>
-              ) : it.kind === "notice" ? (
-                <div key={it.list[0]!.id} className="surface list-rows overflow-hidden rounded-list">
-                  {it.list.map((m) => (
-                    <NoticeRow key={m.id} m={m} now={now} />
-                  ))}
-                </div>
               ) : (
                 <Line key={it.m.id} m={it.m} live={busy && it.m === last} />
               ),
@@ -446,18 +435,14 @@ function Line({ m, live }: { m: OrchMessage; live: boolean }) {
           type="button"
           disabled={!m.session_id}
           onClick={() => m.session_id && open(m.session_id)}
-          className={FLUID ? cn(
+          className={cn(
             "fg-chat-suggestion fg-material h-auto min-h-9 self-start py-1.5 text-left text-footnote whitespace-normal",
             !m.session_id && "pointer-events-none",
-          ) : cn(
-            "flex min-h-9 items-center gap-2 self-start rounded-full px-3 py-1.5 text-left text-footnote",
-            failed ? "bg-danger/10 text-danger" : "bg-fill-2 text-ink",
-            m.session_id && "pressable hover:bg-fill-3",
           )}
         >
           <Icon
-            className={cn("size-icon-sm shrink-0", !FLUID && !failed && m.role === "action" && "text-success")}
-            style={FLUID ? { color: failed ? "var(--fg-danger-text)" : m.role === "action" ? "var(--fg-system-green)" : "var(--fg-label-secondary)" } : undefined}
+            className={"size-icon-sm shrink-0"}
+            style={{ color: failed ? "var(--fg-danger-text)" : m.role === "action" ? "var(--fg-system-green)" : "var(--fg-label-secondary)" }}
             strokeWidth={2}
           />
           <span className="min-w-0">{plainText(m.text)}</span>
@@ -502,8 +487,8 @@ function LiveAgents() {
             key={c.key}
             type="button"
             onClick={c.onOpen}
-            className={FLUID ? "fg-chat-suggestion fg-material my-1 flex h-12 max-w-56 shrink-0 items-center gap-2.5 py-1 pr-4 pl-2 text-left" : "pressable surface flex h-12 max-w-56 shrink-0 items-center gap-2.5 rounded-full py-1 pr-4 pl-2 text-left"}
-            style={FLUID ? ({ ["--fg-i" as string]: i } as CSSProperties) : undefined}
+            className="fg-chat-suggestion fg-material my-1 flex h-12 max-w-56 shrink-0 items-center gap-2.5 py-1 pr-4 pl-2 text-left"
+            style={{ ["--fg-i" as string]: i } as CSSProperties}
             aria-label={`${c.title}, ${c.sub}`}
           >
             {c.engine ? <EngineTile engine={c.engine} activity={c.activity} round /> : <QuietTile round activity={c.activity}><Users size={tileGlyph("md")} strokeWidth={1.6} /></QuietTile>}

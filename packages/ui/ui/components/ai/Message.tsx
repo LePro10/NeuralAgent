@@ -1,67 +1,30 @@
 /**
- * Messages. The user speaks in a bubble (right, tail at the bottom-right);
- * the assistant does not — its answer is plain text on the page, like a
- * document, with a quiet action row under it. Long user messages are clipped
- * with a fade and expand on tap.
+ * Messages: Fluid Goo's `ChatMessage`, `ChatAction` and `Divider`.
+ *
+ *  ours                     Fluid Goo
+ *  UserBubble            →  ChatMessage role="user" (Messages bubble with tail); `time` → the receipt
+ *                           under it; long messages still fold to `clip` with "Show all"
+ *  AssistantMessage      →  ChatMessage role="assistant" variant="plain" (set text, no bubble),
+ *                           without the sparkles mark (our assistant's face is the orb in the header)
+ *  MessageActions        →  a row of ChatAction (copy morphs to a check, retry, feedback thumbs)
+ *  ChatDivider           →  Divider with a label
+ *
+ * Spacing between messages stays with the screen (its gap), so the message's own top margin is
+ * dropped. `animate` is moot: Fluid Goo animates sent bubbles only inside its ChatThread.
  */
-import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronDown, Copy, RotateCcw, ThumbsDown, ThumbsUp, Volume2, type LucideIcon } from 'lucide-react';
+import { Volume2, type LucideIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
-import { SPRING } from '../../lib/motion';
-import { byDesign } from '../../lib/design';
-import { FluidAssistantMessage, FluidChatDivider, FluidMessageActions, FluidUserBubble } from './Message.fluid';
+import { ArrowClockwiseIcon, ChatAction, ChatMessage, CheckmarkIcon, ChevronDownIcon, CopyIcon, Divider, HandThumbsDownFillIcon, HandThumbsDownIcon, HandThumbsUpFillIcon, HandThumbsUpIcon } from 'fluid-goo';
 
 /** The user's message. `clip` = max height before it folds (px). */
 export interface UserBubbleProps {
   children: ReactNode; attachments?: ReactNode; time?: string; clip?: number; animate?: boolean; className?: string;
 }
 
-function NeuralUserBubble({ children, attachments, time, clip = 176, animate = true, className }: UserBubbleProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [long, setLong] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [full, setFull] = useState(0);
-  useLayoutEffect(() => { const el = ref.current; if (el) { setFull(el.scrollHeight); setLong(el.scrollHeight > clip + 24); } }, [children, clip]);
-  return (
-    <motion.div
-      initial={animate ? { opacity: 0, y: 8, scale: 0.97 } : false}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={SPRING.pop}
-      style={{ transformOrigin: '100% 100%' }}
-      className={cn('ml-auto flex max-w-[min(82%,520px)] flex-col items-end gap-1', className)}
-    >
-      {attachments && <div className="flex flex-wrap justify-end gap-1.5">{attachments}</div>}
-      <div className="selectable relative rounded-card rounded-br-chip bg-fill-3 px-3.5 py-2 text-body leading-[1.5] text-bright">
-        <div ref={ref} className={cn('overflow-hidden whitespace-pre-wrap break-words transition-[max-height] duration-500 ease-out-soft', long && !open && '[mask-image:linear-gradient(180deg,#000_55%,transparent)]')}
-          style={{ maxHeight: long ? (open ? full : clip) : undefined }}>
-          {children}
-        </div>
-        {long && (
-          <button type="button" onClick={() => setOpen(!open)} className="-mb-1 flex h-7 items-center gap-1 text-meta text-dim hover:text-ink">
-            {open ? 'Show less' : 'Show all'}
-            <ChevronDown size={12} strokeWidth={1.75} className="transition-transform duration-300 ease-out-soft" style={{ transform: open ? 'rotate(180deg)' : 'none' }} />
-          </button>
-        )}
-      </div>
-      {time && <span className="px-1 text-tiny text-faint tabular">{time}</span>}
-    </motion.div>
-  );
-}
-
 /** The assistant's answer: no bubble. Optional header (trace), body, footer (sources, actions). */
 export interface AssistantMessageProps { header?: ReactNode; children: ReactNode; footer?: ReactNode; className?: string }
-
-function NeuralAssistantMessage({ header, children, footer, className }: AssistantMessageProps) {
-  return (
-    <div className={cn('max-w-[660px]', className)}>
-      {header}
-      {children}
-      {footer && <div className="mt-3 space-y-2.5">{footer}</div>}
-    </div>
-  );
-}
 
 export type Feedback = 'up' | 'down' | null;
 
@@ -76,53 +39,72 @@ export interface MessageActionsProps {
   className?: string;
 }
 
-function NeuralMessageActions({ text, onRetry, onSpeak, feedback, onFeedback, meta, extra, className }: MessageActionsProps) {
-  const [copied, setCopied] = useState(false);
+const HIT = "relative after:absolute after:-inset-[7px] after:content-['']";
+
+export function UserBubble({ children, attachments, time, clip = 176, className }: UserBubbleProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [full, setFull] = useState(0);
+  useLayoutEffect(() => { const el = ref.current; if (el) { setFull(el.scrollHeight); setLong(el.scrollHeight > clip + 24); } }, [children, clip]);
   return (
-    <div className={cn('-ml-2 flex items-center', className)}>
+    <div className={cn('flex flex-col items-end gap-1.5', className)}>
+      {attachments && <div className="flex flex-wrap justify-end gap-1.5">{attachments}</div>}
+      <ChatMessage role="user" meta={time} className="selectable !mt-0 w-full">
+        <div ref={ref} className={cn('overflow-hidden transition-[max-height] duration-500', long && !open && '[mask-image:linear-gradient(180deg,#000_55%,transparent)]')}
+          style={{ maxHeight: long ? (open ? full : clip) : undefined }}>
+          {children}
+        </div>
+        {long && (
+          <button type="button" onClick={() => setOpen(!open)} className="-mb-1 flex h-7 items-center gap-1 opacity-80 hover:opacity-100" style={{ fontSize: 'var(--fg-text-footnote)' }}>
+            {open ? 'Show less' : 'Show all'}
+            <ChevronDownIcon size={11} weight="semibold" style={{ transition: 'rotate .3s', rotate: open ? '180deg' : '0deg' }} />
+          </button>
+        )}
+      </ChatMessage>
+    </div>
+  );
+}
+
+export function AssistantMessage({ header, children, footer, className }: AssistantMessageProps) {
+  return (
+    <ChatMessage role="assistant" variant="plain" avatar={false} className={cn('selectable !mt-0 max-w-[660px]', className)}>
+      {header}
+      {children}
+      {footer && <div className="mt-3 space-y-2.5">{footer}</div>}
+    </ChatMessage>
+  );
+}
+
+export function MessageActions({ text, onRetry, onSpeak, feedback, onFeedback, meta, extra, className }: MessageActionsProps) {
+  const [copied, setCopied] = useState(false);
+  const act = (fn: () => void) => () => { haptic('select'); fn(); };
+  return (
+    <div className={cn('-ml-1.5 flex items-center gap-0.5', className)}>
       {text !== undefined && (
-        <Act label={copied ? 'Copied' : 'Copy'} onClick={async () => { try { await navigator.clipboard.writeText(text); } catch { /* insecure context */ } haptic('success'); setCopied(true); window.setTimeout(() => setCopied(false), 1400); }}>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span key={copied ? 'y' : 'n'} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ duration: 0.14 }}>
-              {copied ? <Check size={14} strokeWidth={2} className="text-mint" /> : <Copy size={14} strokeWidth={1.6} />}
-            </motion.span>
-          </AnimatePresence>
-        </Act>
+        <ChatAction label={copied ? 'Copied' : 'Copy'} className={cn(HIT, copied && 'is-done')}
+          onClick={async () => { try { await navigator.clipboard.writeText(text); } catch { /* insecure context */ } haptic('success'); setCopied(true); window.setTimeout(() => setCopied(false), 1600); }}>
+          {copied ? <CheckmarkIcon key="ok" size={16} weight="semibold" /> : <CopyIcon key="copy" size={16} />}
+        </ChatAction>
       )}
-      {onRetry && <Act label="Retry" onClick={onRetry}><RotateCcw size={14} strokeWidth={1.6} /></Act>}
-      {onSpeak && <Act label="Read aloud" onClick={onSpeak}><Volume2 size={14} strokeWidth={1.6} /></Act>}
+      {onRetry && <ChatAction label="Retry" className={HIT} onClick={act(onRetry)}><ArrowClockwiseIcon size={16} /></ChatAction>}
+      {onSpeak && <ChatAction label="Read aloud" className={HIT} onClick={act(onSpeak)}><Volume2 size={16} strokeWidth={1.75} /></ChatAction>}
       {onFeedback && (
         <>
-          <Act label="Good answer" active={feedback === 'up'} onClick={() => onFeedback(feedback === 'up' ? null : 'up')}><ThumbsUp size={14} strokeWidth={1.6} /></Act>
-          <Act label="Bad answer" active={feedback === 'down'} onClick={() => onFeedback(feedback === 'down' ? null : 'down')}><ThumbsDown size={14} strokeWidth={1.6} /></Act>
+          <ChatAction label="Good answer" pressed={feedback === 'up'} className={HIT} onClick={act(() => onFeedback(feedback === 'up' ? null : 'up'))}>
+            {feedback === 'up' ? <HandThumbsUpFillIcon size={16} /> : <HandThumbsUpIcon size={16} />}
+          </ChatAction>
+          <ChatAction label="Bad answer" pressed={feedback === 'down'} className={HIT} onClick={act(() => onFeedback(feedback === 'down' ? null : 'down'))}>
+            {feedback === 'down' ? <HandThumbsDownFillIcon size={16} /> : <HandThumbsDownIcon size={16} />}
+          </ChatAction>
         </>
       )}
-      {extra?.map((x) => <Act key={x.label} label={x.label} onClick={x.onClick}><x.Icon size={14} strokeWidth={1.6} /></Act>)}
-      {meta && <span className="ml-1.5 truncate text-tiny text-faint">{meta}</span>}
+      {extra?.map((x) => <ChatAction key={x.label} label={x.label} className={HIT} onClick={act(x.onClick)}><x.Icon size={16} strokeWidth={1.75} /></ChatAction>)}
+      {meta && <span className="ml-1.5 truncate" style={{ color: 'var(--fg-label-tertiary)', fontSize: 'var(--fg-text-caption2)' }}>{meta}</span>}
     </div>
   );
 }
 
-function Act({ label, onClick, active, children }: { label: string; onClick: () => void; active?: boolean; children: ReactNode }) {
-  return (
-    <button type="button" aria-label={label} title={label} aria-pressed={active} onClick={() => { haptic('select'); onClick(); }}
-      className={cn('pressable relative grid h-[30px] w-[30px] place-items-center rounded-full transition-colors after:absolute after:-inset-[7px] after:content-[""]',
-        active ? 'bg-fill-3 text-bright' : 'text-faint hover:bg-fill-2 hover:text-bright')}>
-      {children}
-    </button>
-  );
+export function ChatDivider({ children }: { children: ReactNode }) {
+  return <Divider label={children} spacing={5} />;
 }
-
-/** Day / section divider in a long conversation. */
-function NeuralChatDivider({ children }: { children: ReactNode }) {
-  return (
-    <div className="my-5 flex items-center gap-3" role="separator">
-      <span className="h-[var(--hair)] flex-1 bg-line" /><span className="text-tiny text-faint tabular">{children}</span><span className="h-[var(--hair)] flex-1 bg-line" />
-    </div>
-  );
-}
-
-export const UserBubble = byDesign(NeuralUserBubble, FluidUserBubble);
-export const AssistantMessage = byDesign(NeuralAssistantMessage, FluidAssistantMessage);
-export const MessageActions = byDesign(NeuralMessageActions, FluidMessageActions);
-export const ChatDivider = byDesign(NeuralChatDivider, FluidChatDivider);

@@ -5,14 +5,9 @@
  * light shows.
  *
  * `FluidApp` (see `fluid/DesignRoot.tsx`) applies these to <html>; nothing here touches the DOM.
- *
- * `DESIGN`, `FLUID` and `byDesign` remain only until the neural halves of the components are
- * deleted (docs/notes/redesign.md, last stage). New code must not use them.
  */
 import type { IntelligenceSettings } from 'fluid-goo';
 import { useSyncExternalStore } from 'react';
-
-export type Design = 'neural' | 'fluid';
 
 /** Accent choices: Fluid Goo's system colours. `null` is the package default (blue). */
 export const FLUID_ACCENTS = ['blue', 'cyan', 'teal', 'mint', 'green', 'yellow', 'orange', 'red', 'pink', 'brown', 'gray'] as const;
@@ -116,17 +111,6 @@ export function prefsOf(saved: Saved): FluidPrefs {
 
 const browser = typeof document !== 'undefined';
 
-/** @deprecated Always "fluid". */
-export const DESIGN: Design = 'fluid';
-/** @deprecated Always true. */
-export const FLUID = true as boolean;
-/** @deprecated Always "fluid". */
-export const useDesign = (): Design => DESIGN;
-/** @deprecated Returns the second argument. Import the component you mean instead. */
-export function byDesign<C>(_neural: C, fluid: NoInfer<C>): C {
-  return fluid;
-}
-
 let prefs = prefsOf(browser ? load() : {});
 const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));
@@ -158,7 +142,7 @@ const watchAppearance = (fn: () => void) => {
 export const useShownAppearance = (): 'light' | 'dark' => useSyncExternalStore(watchAppearance, appearanceNow, () => 'dark' as const);
 
 if (browser) {
-  document.documentElement.dataset.design = DESIGN;
+  document.documentElement.dataset.design = 'fluid';
   // Another window of the app (the voice HUD, a second tab) changed the look: follow it.
   window.addEventListener('storage', (e) => {
     if (e.key !== KEY) return;

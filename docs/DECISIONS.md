@@ -1223,7 +1223,8 @@ from our data, layout changes included; a Claude agent opens as a chat, the term
 away; a pane lights up only when it needs the person or failed; a tour on first run and after
 feature updates. Library gaps and bugs are fixed upstream in the owner's `fluid-goo` repo (release
 only with the owner's go), not worked around here. The neural components, the twins, `byDesign`
-and the scheme/accent themes are deleted at the end of the round. Plan, principles and build rules:
+and the scheme/accent themes are deleted at the end of the round (the halves and `byDesign`: done
+2026-12-23, `oneDesign.test.ts`). Plan, principles and build rules:
 `docs/notes/redesign.md`. Alternatives: upgrading the twins in place (keeps the cause); keeping
 both designs (double work for every screen, and the owner does not want the old one).
 
