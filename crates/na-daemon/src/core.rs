@@ -82,6 +82,8 @@ struct Live {
     began: Option<Instant>,
     /// It was started with a prompt, then.
     asked: Option<Instant>,
+    /// It was started with a prompt and has not taken it up yet: it is not at rest.
+    pending: bool,
 }
 
 struct Inner {
@@ -1088,6 +1090,7 @@ impl Core {
                 running,
                 began: asked,
                 asked,
+                pending: prompt.is_some(),
             },
         );
         self.emit(Event::SessionUpsert { session: session.clone() });
@@ -1244,6 +1247,9 @@ impl Core {
             } else if let Some(t) = l.working_since.take() {
                 busy_add = t.elapsed().as_millis() as i64;
             }
+            if !matches!(next, AgentStatus::Starting | AgentStatus::Idle) {
+                l.pending = false;
+            }
             if next == AgentStatus::Done {
                 l.prompted = false;
                 l.entered = None;
@@ -1295,7 +1301,10 @@ impl Core {
                 if fg.is_some() { running::terminal(all, pid, ago(l.began)) } else { running::agent(all, pid, ago(l.began), ago(l.asked)) },
             );
         }
-        let running = l.running.names(now);
+        let mut running = l.running.names(now);
+        if let (true, Some(names), Some(name)) = (l.pending, &mut running, l.running.program()) {
+            names.insert(0, name.into());
+        }
         drop(live);
         if s.running != running {
             self.update_session(id, |x| x.running = running);
@@ -1521,6 +1530,9 @@ impl Core {
                 } else if kind == "idle_prompt" && self.idle_says_ready(sid, status(), background) {
                     // The CLI's input has waited for a prompt for a while (Claude Code: 60 s):
                     // a dialog that was answered or a turn ended with Esc left nothing open.
+                    if let Some(l) = self.live.lock().get_mut(sid) {
+                        l.pending = false;
+                    }
                     self.transition(sid, AgentStatus::Idle, None, mark);
                 } else {
                     self.update_session(sid, mark);

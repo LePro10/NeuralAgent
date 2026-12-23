@@ -898,6 +898,61 @@ mod tests {
         c.ask(Request::SessionClose { id: sid }).await;
     }
 
+    /// An agent with a server of its own (as for MCP) that then does `script`.
+    #[cfg(unix)]
+    async fn stand_in(core: &Arc<Core>, c: &mut Client, script: &str, prompt: Option<&str>) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        let cli = core.paths.root.join("agent.sh");
+        std::fs::write(&cli, format!("#!/bin/bash\nsleep 600 &\n{script}\nexec tail -f /dev/null\n")).unwrap();
+        std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let profile = json!({ "id": "stand-in", "name": "Agent", "engine": "claude", "command": cli, "args": [], "env": {}, "icon": "claude", "builtin": false });
+        c.ask(Request::ProfileSave { profile: serde_json::from_value(profile).unwrap() }).await;
+        let start = json!({ "workspace_id": c.ws, "profile_id": "stand-in", "cols": 100, "rows": 30, "prompt": prompt });
+        c.ask(Request::SessionStart(serde_json::from_value(start).unwrap())).await["id"].as_str().unwrap().into()
+    }
+
+    // `setsid` is a Linux command; `running::tests` has the same for every system.
+    #[cfg(target_os = "linux")]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_server_from_the_first_seconds_of_a_task_is_named() {
+        let core = core_with("/bin/bash");
+        let mut c = Client::new(&core).await;
+        // As Claude Code runs a command: in a session of its own, where bash makes way for it.
+        let sid = stand_in(&core, &mut c, "setsid bash -c 'sleep 700' &", Some("Start the dev server")).await;
+        core.on_hook(&sid, "UserPromptSubmit", &json!({ "session_id": "s", "prompt": "Start the dev server" }));
+        core.on_hook(&sid, "Stop", &json!({ "session_id": "s" }));
+        runs(&core, &sid, &["sleep"]).await;
+        c.ask(Request::SessionClose { id: sid }).await;
+        // The same before the first message.
+        let sid = stand_in(&core, &mut c, "setsid bash -c 'sleep 700' &", None).await;
+        core.on_hook(&sid, "SessionStart", &json!({ "session_id": "s" }));
+        runs(&core, &sid, &["sleep"]).await;
+        c.ask(Request::SessionClose { id: sid }).await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn an_agent_with_a_task_is_busy_until_its_turn_says_more() {
+        let core = core_with("/bin/bash");
+        let mut c = Client::new(&core).await;
+        let sid = stand_in(&core, &mut c, "", Some("Fix the cart")).await;
+        // Ready, and the task not taken up yet: a switch would lose it.
+        core.on_hook(&sid, "SessionStart", &json!({ "session_id": "s" }));
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        runs(&core, &sid, &["tail"]).await;
+        core.on_hook(&sid, "UserPromptSubmit", &json!({ "session_id": "s", "prompt": "Fix the cart" }));
+        runs(&core, &sid, &[]).await;
+        core.on_hook(&sid, "Stop", &json!({ "session_id": "s" }));
+        runs(&core, &sid, &[]).await;
+        c.ask(Request::SessionClose { id: sid }).await;
+        // Without one it rests at its prompt.
+        let sid = stand_in(&core, &mut c, "", None).await;
+        core.on_hook(&sid, "SessionStart", &json!({ "session_id": "s" }));
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        runs(&core, &sid, &[]).await;
+        c.ask(Request::SessionClose { id: sid }).await;
+    }
+
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn long_lines_of_a_terminal_survive_a_narrow_screen() {

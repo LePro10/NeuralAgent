@@ -1452,11 +1452,21 @@ means "cannot tell": an older service, SSH):
   belongs to the shell (Powerlevel10k keeps processes for good); checked with bash, zsh, fish, Starship.
   A shell without a line editor (`dash`) never shows a prompt: it always counts. Windows has no such mode:
   a terminal rests there after 10 s without a command and without work of its own.
-- **Agents.** What they started since their first turn and what is still there (a dev server); what was there
-  before are their own servers (MCP).
+- **Agents.** The commands they started that still run (a dev server), not their own servers (MCP). Claude Code
+  gives each command a session of its own and keeps its servers in the agent's (checked with 2.1), so
+  such a command shows from the first second, also before the first message. For other agents the time decides: what
+  came with the first turn or later. Started with a prompt, only what a shell runs counts in their first 20 s.
+  An agent started with a prompt counts itself until it takes that up.
 
 The switch of D105 names each with its folder, counts "working" as well, says so where nobody can tell, and
-"When done" waits until nothing has run for 30 s. Known limit: `read -e`, and `read` in fish, look like the prompt.
+"When done" waits until nothing has run for 30 s.
+
+Known limits, all taken for "nothing runs":
+- What looks exactly like a prompt: `read -e` in bash, `read -sk` and `vared` in zsh, `read` in fish, and
+  scripts in front that use the first two.
+- A background job of a terminal in which no line was ever entered with Enter, only with Ctrl-J.
+- Agents other than Claude Code: a command started before the first message, and one in the first 20 s of a
+  start with a prompt whose shell made way for it (`bash -c 'server'`) without a session of its own.
 
 **Typing across a restart.** `HelloOk.run` is new with every start of the service. If it changed, the
 shell the user typed into is gone: queued input is dropped, and so is what follows without a pause,

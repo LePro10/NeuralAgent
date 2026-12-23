@@ -6,8 +6,8 @@
 //! The rule is: when in doubt, something runs. A terminal rests only when its shell waits at its
 //! prompt, which shows in the terminal's mode: the shell takes single keys then and shows them
 //! itself. Between two commands of a loop, in `read` and while it computes it does not. What was
-//! there before the first line was entered belongs to the shell (helpers of the prompt), and what
-//! was there before the first turn belongs to the agent (its MCP servers).
+//! there before the first line was entered belongs to the shell (helpers of the prompt), and an
+//! agent has servers of its own (MCP), see `agent`.
 //!
 //! On unix a terminal's processes are those of the shell's session (`setsid` when it started);
 //! on Windows they are the shell's descendants, and there is no mode to look at.
@@ -105,21 +105,24 @@ pub fn terminal(all: &[Proc], shell: u32, began: Option<Duration>) -> Option<See
 /// What an agent starts this soon may be its own.
 const STARTS: Duration = Duration::from_secs(20);
 
-/// What the agent with the process `pid` started since its first turn and what still runs of it.
+/// The commands the agent with the process `pid` started and what still runs of them.
 /// `began`: how long ago that turn began, if it did. `asked`: how long ago the agent was started,
 /// if with a prompt.
 pub fn agent(all: &[Proc], pid: u32, began: Option<Duration>, asked: Option<Duration>) -> Option<Seen> {
     let me = all.iter().find(|p| p.pid == pid)?;
     let mut seen = Seen { name: me.name.clone(), pid, cpu: me.cpu, jobs: vec![] };
-    let Some(began) = began else { return Some(seen) };
-    // Agents put their commands into sessions of their own, so descent counts, too.
+    // Commands may have a session of their own, so descent counts, too.
     let mut mine = below(all, pid);
     let known: HashSet<u32> = mine.iter().map(|p| p.pid).collect();
     mine.extend(all.iter().filter(|p| p.session == pid && p.session != 0 && p.pid != pid && !known.contains(&p.pid)));
-    // Started with a prompt, its own servers come up during the first turn. Its commands run in a
-    // shell that leads a group; a server's shell (`npx`) does not.
+    // Claude Code gives every command a session of its own; its servers (MCP) stay in the agent's.
+    let apart = |p: &Proc| p.session != me.session;
+    // For other agents the time decides: what came with the first turn or later is a command.
+    // Started with a prompt, their servers come up during that turn; then a command shows by its
+    // shell, which leads a group. Windows has no groups, but servers run behind `cmd` there.
     let early = |p: &Proc| asked.is_some_and(|t| p.age + STARTS >= t);
-    let new = |p: &Proc| p.age <= began + MARGIN && (!early(p) || is_shell(&p.name) && p.group == p.pid);
+    let shell = |p: &Proc| is_shell(&p.name) && (p.group == p.pid || p.group == 0 && !p.name.eq_ignore_ascii_case("cmd"));
+    let new = |p: &Proc| apart(p) || began.is_some_and(|t| p.age <= t + MARGIN) && (!early(p) || shell(p));
     let mut found: BTreeMap<u32, Vec<&Proc>> = BTreeMap::new();
     for p in mine.iter().filter(|p| new(p)) {
         found.entry(top(&mine, p, new).pid).or_default().push(p);
@@ -356,6 +359,11 @@ impl Running {
             }
         }
         Some(names)
+    }
+
+    /// What the session's program is called now.
+    pub fn program(&self) -> Option<&str> {
+        self.seen.as_ref().map(|s| s.name.as_str())
     }
 
     pub fn works(&self, job: i32) -> bool {
@@ -713,6 +721,33 @@ mod tests {
         // The shell is gone, the server still belongs to the terminal.
         assert_eq!(of(&[ago(100, p(100, 1, 100, 100, "claude")), ago(9, p(300, 1, 299, 100, "python3"))], Some(80), None), ["python3"]);
         assert!(of(&[ago(100, p(100, 1, 100, 100, "claude")), ago(9, p(300, 100, 100, 100, "caffeinate"))], Some(80), None).is_empty());
+    }
+
+    #[test]
+    fn a_command_of_an_agent_shows_in_its_own_session() {
+        let ago = |s: u64, mut p: Proc| {
+            p.age = Duration::from_secs(s);
+            p
+        };
+        let of = |all: &[Proc], began: Option<u64>, asked: Option<u64>| -> Vec<String> {
+            let s = agent(all, 100, began.map(Duration::from_secs), asked.map(Duration::from_secs)).unwrap();
+            s.jobs.into_iter().map(|j| j.name).collect()
+        };
+        let cli = [ago(30, p(100, 1, 100, 100, "claude")), ago(29, p(101, 100, 100, 100, "node")), ago(28, p(102, 101, 100, 100, "sh"))];
+        // `bash -c 'python3 -m http.server'`: bash makes way for it, soon after the start with a prompt.
+        let server = [ago(26, p(200, 100, 200, 200, "python3"))];
+        assert_eq!(of(&[&cli[..], &server].concat(), Some(30), Some(30)), ["python3"]);
+        // With its shell still there it is called the same, and what it starts belongs to it.
+        let both =
+            [ago(26, p(200, 100, 200, 200, "bash")), ago(26, p(201, 200, 200, 200, "python3")), ago(25, p(202, 201, 202, 200, "uv"))];
+        assert_eq!(of(&[&cli[..], &both].concat(), Some(30), Some(30)), ["python3"]);
+        // `! npm run dev`, before the first message.
+        assert_eq!(of(&[&cli[..], &server].concat(), None, None), ["python3"]);
+        assert!(of(&cli, Some(30), Some(30)).is_empty() && of(&cli, None, None).is_empty(), "its own servers");
+        // Windows has neither groups nor sessions: commands run in bash or PowerShell, servers behind cmd.
+        let win = |name| [ago(30, p(100, 1, 0, 0, "claude")), ago(26, p(200, 100, 0, 0, name))];
+        assert_eq!(of(&win("bash"), Some(30), Some(30)), ["bash"]);
+        assert!(of(&win("cmd"), Some(30), Some(30)).is_empty() && of(&win("node"), Some(30), Some(30)).is_empty());
     }
 
     #[test]
