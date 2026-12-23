@@ -1436,17 +1436,27 @@ Settings → About, and one tap switches the service (`packages/app/src/lib/serv
 a conversation resume in it; the service leaves a marker (`host.resume`) so that it starts them again even
 if "Resume after a restart" is off. The app looks first at what a switch would cost: an agent in the middle
 of a turn, a command in a terminal, an agent that cannot resume. If there is any, it names it and offers
-"When done". It never switches by itself while anything runs. Alternatives rejected: hand the terminals'
+"When done" (D106). It never switches by itself while anything runs. Alternatives rejected: hand the terminals'
 file descriptors to the new service (works on Unix only, ties two versions' internals together); switch
 quietly at night (stops things nobody was asked about).
 
-## D106 — What runs in a terminal is known, not guessed (2026-12-22)
+## D106 — When in doubt, something runs (2026-12-22)
 "Working" says whether something happens; it does not say whether something would be lost. An editor
 with unsaved text, a server, a Python prompt and a background job all rest most of the time. So the
-service lists the programs of every terminal from the system's process list (`crates/na-daemon/src/
-running.rs`: the processes of the shell's session, one name per job) and sends them as
-`Session.running`; missing means "cannot tell" (older service, SSH). The switch of D105 names each with
-its folder, treats "cannot tell" as running, and "When done" waits until nothing has run for 5 s.
+service lists what runs in every session (`crates/na-daemon/src/running.rs`, `Session.running`; missing
+means "cannot tell": an older service, SSH):
+
+- **Terminals.** One name per command line, from the system's process list. A terminal rests only when its
+  shell waits at its prompt, which shows in the terminal's mode; so a loop of short commands, `read`, the
+  shell computing and `exec vim` count without a gap. What was there before the first line was entered
+  belongs to the shell (Powerlevel10k keeps processes for good); checked with bash, zsh, fish, Starship.
+  A shell without a line editor (`dash`) never shows a prompt: it always counts. Windows has no such mode:
+  a terminal rests there after 10 s without a command and without work of its own.
+- **Agents.** What they started since their first turn and what is still there (a dev server); what was there
+  before are their own servers (MCP).
+
+The switch of D105 names each with its folder, counts "working" as well, says so where nobody can tell, and
+"When done" waits until nothing has run for 30 s. Known limit: `read -e`, and `read` in fish, look like the prompt.
 
 **Typing across a restart.** `HelloOk.run` is new with every start of the service. If it changed, the
 shell the user typed into is gone: queued input is dropped, and so is what follows without a pause,

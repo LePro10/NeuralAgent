@@ -3,7 +3,7 @@
 // first and says what, and offers to wait until it is done.
 import { Dialog } from "fluid-goo";
 import { useCallback, useState, type ReactNode } from "react";
-import { costLines, costsNothing, switchCost, type SwitchCost } from "../lib/serviceSwitch";
+import { costLines, costsNothing, runs, switchCost, type SwitchCost } from "../lib/serviceSwitch";
 import { useClient } from "../lib/store";
 
 export interface SwitchActions {
@@ -23,7 +23,7 @@ export function useSwitchService({ now, whenIdle }: SwitchActions): [() => void,
     setCost(c);
     setOpen(true);
   }, [client, now]);
-  const waits = whenIdle && !!cost && cost.working.length + cost.commands.length > 0;
+  const waits = whenIdle && !!cost && (runs(cost) || cost.terminals.length > 0);
   return [
     ask,
     <Dialog
@@ -35,7 +35,7 @@ export function useSwitchService({ now, whenIdle }: SwitchActions): [() => void,
       description="Your agents pause for a few seconds and then carry on in their conversations."
       actions={[
         { label: waits ? "Switch now" : "Not now", onClick: waits ? now : undefined, variant: waits ? "destructive" : undefined },
-        waits ? { label: "When done", variant: "preferred", onClick: whenIdle } : { label: "Switch now", variant: "preferred", onClick: now },
+        waits ? { label: runs(cost) ? "When done" : "When closed", variant: "preferred", onClick: whenIdle } : { label: "Switch now", variant: "preferred", onClick: now },
       ]}
     >
       <ul className="na-switch__cost">

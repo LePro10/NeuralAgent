@@ -6,7 +6,7 @@
 // Installed, but the background service still runs the old version because agents live in it:
 // "Finish the update".
 import { ArrowClockwiseIcon, ArrowDownIcon, Button, ClockIcon, ExclamationmarkTriangleFillIcon } from "fluid-goo";
-import { switchCost, waitsFor } from "../lib/serviceSwitch";
+import { switchCost, waitNote } from "../lib/serviceSwitch";
 import { useDaemon, usePlatform } from "../lib/store";
 import { openUpdateDialog, useUpdates } from "../lib/updates";
 import { useSwitchService } from "./SwitchDialog";
@@ -58,7 +58,7 @@ function FinishUpdate({ phone }: { phone?: boolean }) {
   const api = usePlatform().updates?.service;
   const { service, current } = useUpdates();
   const [ask, dialog] = useSwitchService({ now: () => api?.now(), whenIdle: () => api?.whenIdle(true) });
-  const waits = useDaemon((c) => (service?.scheduled ? waitsFor(switchCost(Object.values(c.state?.sessions ?? {}))) : ""));
+  const waits = useDaemon((c) => (service?.scheduled ? waitNote(switchCost(Object.values(c.state?.sessions ?? {}))) : ""));
   if (!service) return null;
   const scheduled = service.scheduled && !service.switching;
   return (
@@ -75,7 +75,7 @@ function FinishUpdate({ phone }: { phone?: boolean }) {
       >
         {service.switching ? "Switching…" : scheduled ? "Updates when all is done" : "Finish the update"}
       </Button>
-      {!service.switching && <p className="na-side__note">{scheduled ? `${waits ? `Waits for ${waits}. ` : ""}Tap to switch now.` : "Your agents carry on where they were."}</p>}
+      {!service.switching && <p className="na-side__note">{scheduled ? `${waits ? `${waits} ` : ""}Tap to switch now.` : "Your agents carry on where they were."}</p>}
       {dialog}
     </>
   );

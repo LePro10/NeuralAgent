@@ -285,6 +285,7 @@ impl ShellWork {
                 self.seen = Some(now);
             }
             Foreground::Prompt => self.busy &= lately,
+            Foreground::Busy => self.busy = (self.busy && lately) || running.shell_works(),
             // `tail -f`, an editor, a pager, an agent started by hand: they wait unless they print on their own.
             _ => self.busy = prints,
         }
@@ -683,14 +684,14 @@ mod tests {
         assert_eq!(w.look(at(25_000), Foreground::Command(13), false, &r), Some(false));
         // A build that prints an address on the way goes on working (it computes) …
         let job = |id: u32, name: &str, cpu: u64| crate::running::Job::test(id, name, Duration::from_secs(cpu));
-        r.look(at(26_000), Some(14), Some(vec![job(14, "make", 0)]));
+        r.look(at(26_000), Some(crate::running::Seen::test(vec![job(14, "make", 0)])));
         w.serves(Foreground::Command(14));
-        r.look(at(28_000), Some(14), Some(vec![job(14, "make", 1)]));
+        r.look(at(28_000), Some(crate::running::Seen::test(vec![job(14, "make", 1)])));
         assert_eq!(w.look(at(28_000), Foreground::Command(14), false, &r), Some(true));
-        r.look(at(30_000), Some(14), Some(vec![job(14, "make", 1)]));
+        r.look(at(30_000), Some(crate::running::Seen::test(vec![job(14, "make", 1)])));
         assert_eq!(w.look(at(30_000), Foreground::Command(14), false, &r), Some(false));
         // … and `tail -f` only shows what others do.
-        r.look(at(31_000), Some(15), Some(vec![job(15, "tail", 0)]));
+        r.look(at(31_000), Some(crate::running::Seen::test(vec![job(15, "tail", 0)])));
         for i in 0..5 {
             assert_eq!(w.look(at(31_000 + 333 * i), Foreground::Command(15), false, &r), Some(false));
         }

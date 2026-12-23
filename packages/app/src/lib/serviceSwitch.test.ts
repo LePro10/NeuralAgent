@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Session } from "@neuralagent/protocol";
-import { costLines, serviceSwitch, switchCost, waitsFor } from "./serviceSwitch.ts";
+import { costLines, serviceSwitch, switchCost, waitNote } from "./serviceSwitch.ts";
 
 const s = (title: string, p: Partial<Session> = {}) =>
-  ({ id: title, title, profile_id: "claude", status: "idle", alive: true, engine_session: "abc", ...p }) as Session;
+  ({ id: title, title, profile_id: "claude", status: "idle", alive: true, engine_session: "abc", running: [], cwd: "/home/me/shop", ...p }) as Session;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const calm = () => new Promise((r) => setTimeout(r, 60));
 
@@ -28,7 +28,7 @@ const shell = (id: string, running?: string[], p: Partial<Session> = {}) => s(id
 
 test("only what would be cut off costs something", () => {
   const all = [s("resting"), s("busy", { status: "working" }), s("asks", { status: "waiting" }), s("new", { engine_session: undefined }), s("gone", { alive: false, status: "working" }), s("setup", { profile_id: "install:codex" })];
-  assert.deepEqual(switchCost(all), { working: ["busy", "asks"], commands: ["setup"], fresh: ["new"] });
+  assert.deepEqual(switchCost(all), { working: ["busy", "asks"], commands: ["setup"], fresh: ["new"], terminals: [], agents: [] });
   assert.deepEqual(costLines(switchCost([s("resting"), shell("idle", [])])), []);
   assert.match(costLines(switchCost(all))[0]!, /^“busy” and “asks” are in the middle of something/);
 });
@@ -37,10 +37,52 @@ test("everything that runs in a terminal is named, also what does not work right
   const all = [shell("1", ["vim"]), shell("2", ["node"], { cwd: "/home/me/api/" }), shell("3", ["sleep", "python3"]), shell("4", ["node"], { cwd: "C:\\code\\api" }), shell("5", [])];
   const cost = switchCost(all);
   assert.deepEqual(cost.commands, ["vim in shop", "node in api", "sleep in shop", "python3 in shop", "node in api"]);
-  assert.deepEqual(costLines(cost), ["Running in terminals: vim in shop, 2 × node in api, sleep in shop and python3 in shop. They stop, and anything not saved in them is lost."]);
-  assert.equal(waitsFor(cost), "vim in shop and 4 more");
-  // An older service, a terminal over SSH: nobody knows, so it is asked about.
-  assert.deepEqual(switchCost([shell("old")]).commands, ["a terminal in shop"]);
+  assert.deepEqual(costLines(cost), ["Still running: vim in shop, 2 × node in api, sleep in shop and python3 in shop. They stop, and anything not saved in them is lost."]);
+  assert.equal(waitNote(cost), "Waits for vim in shop and 4 more.");
+  // Working without a name is running all the same.
+  assert.deepEqual(switchCost([shell("6", [], { status: "working" })]).commands, ["a command in shop"]);
+});
+
+test("a server that an agent left running is named, with the agent", () => {
+  const cost = switchCost([s("Fix the cart", { running: ["vite"] })]);
+  assert.deepEqual(cost.commands, ["vite in shop (“Fix the cart”)"]);
+  assert.match(costLines(cost)[0]!, /^Still running: vite in shop \(“Fix the cart”\)\. It stops/);
+});
+
+test("what nobody can tell is asked about, and not claimed", () => {
+  // An older service, SSH.
+  const terminals = switchCost([shell("old")]);
+  assert.deepEqual(costLines(terminals), ["NeuralAgent can’t tell if your terminals are busy. Close them, or switch now."]);
+  assert.equal(waitNote(terminals), "Close your terminals to finish.");
+  const agents = switchCost([s("old", { running: undefined })]);
+  assert.deepEqual(costLines(agents), ["NeuralAgent can’t tell if your agents left something running, like a server. It would stop."]);
+  const both = switchCost([shell("old"), s("old", { running: undefined })]);
+  assert.match(costLines(both)[0]!, /terminals are busy or your agents left something running/);
+  assert.equal(waitNote(both), "Close your terminals and agents to finish.");
+  // It does know that this one works.
+  assert.deepEqual(switchCost([shell("old", undefined, { status: "working" })]).commands, ["a command in shop"]);
+});
+
+test("asked to wait, it waits for what cannot tell until that is closed", async () => {
+  const { sw, change, runs } = setup([shell("old"), s("a")]);
+  await flush();
+  sw.whenIdle(true);
+  await calm();
+  assert.equal(runs(), 0);
+  change("old", { alive: false });
+  await calm();
+  assert.equal(runs(), 1);
+});
+
+test("a loop that looks empty now and then is not done", async () => {
+  const { sw, change, runs } = setup([shell("loop", ["sleep"], { status: "working" })]);
+  await flush();
+  sw.whenIdle(true);
+  for (let i = 0; i < 12; i++) {
+    change("loop", i % 2 ? { running: ["sleep"], status: "working" } : { running: [], status: "idle" });
+    await new Promise((r) => setTimeout(r, 8));
+  }
+  assert.equal(runs(), 0);
 });
 
 test("nothing is switched unasked while something runs; it happens by itself when nothing does", async () => {

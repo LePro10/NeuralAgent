@@ -774,8 +774,9 @@ pub struct Session {
     pub usage: Option<SessionUsage>,
     /// Where the status comes from.
     pub status_source: StatusSource,
-    /// A terminal on this computer: the programs that run in it, also in the background or stopped
-    /// (a restart of the service ends them). Absent: not known (other sessions, older daemons).
+    /// What a restart of the service would end: the programs that run in a terminal, also in the
+    /// background or stopped, and what an agent left running (a dev server). Absent: not known
+    /// (over SSH, older daemons).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub running: Option<Vec<String>>,

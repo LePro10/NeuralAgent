@@ -761,34 +761,126 @@ mod tests {
         c.ask(Request::SessionClose { id: sid.clone() }).await;
     }
 
+    /// A core whose terminals run `shell`.
+    #[cfg(unix)]
+    fn core_with(shell: &str) -> Arc<Core> {
+        crate::core::test_core_with(std::env::temp_dir().join(format!("na-core-test-{}-{}", std::process::id(), next_conn_id())), shell)
+    }
+
+    #[cfg(unix)]
+    async fn runs(core: &Arc<Core>, sid: &str, want: &[&str]) {
+        let want: Vec<String> = want.iter().map(|s| s.to_string()).collect();
+        for _ in 0..80 {
+            core.tick();
+            if core.read(|s| s.sessions[sid].running.clone()) == Some(want.clone()) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("{want:?} should run, but {:?} does", core.read(|s| s.sessions[sid].running.clone()));
+    }
+
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_terminal_names_what_runs_in_it() {
-        let core = crate::core::test_core();
+        for shell in ["/bin/bash", "/bin/zsh", "/usr/bin/zsh", "/usr/bin/fish"].into_iter().filter(|s| std::path::Path::new(s).exists()) {
+            let name = shell.rsplit('/').next().unwrap();
+            let core = core_with(shell);
+            let mut c = Client::new(&core).await;
+            let sid = c.terminal().await;
+            // Empty at its prompt, and it stays so.
+            runs(&core, &sid, &[]).await;
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            runs(&core, &sid, &[]).await;
+            c.ask(Client::write(&sid, "sleep 60 &\r")).await;
+            runs(&core, &sid, &["sleep"]).await;
+            c.ask(Client::write(&sid, "cat\r")).await;
+            runs(&core, &sid, &["sleep", "cat"]).await;
+            // Stopped (Ctrl-Z) is not over.
+            c.ask(Client::write(&sid, "\x1a")).await;
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            runs(&core, &sid, &["sleep", "cat"]).await;
+            c.ask(Client::write(&sid, "kill -9 %1 %2\r")).await;
+            runs(&core, &sid, &[]).await;
+            // A loop of short commands: at every look something runs.
+            let looped = if name == "fish" { "while true; sleep 0.1; date > d; end\r" } else { "while :; do sleep 0.1; date > d; done\r" };
+            c.ask(Client::write(&sid, looped)).await;
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            for i in 0..30 {
+                core.tick();
+                let now = core.read(|s| s.sessions[&sid].running.clone()).unwrap();
+                assert!(i < 6 || now.len() == 1, "{name}, look {i}: {now:?}");
+                tokio::time::sleep(Duration::from_millis(77)).await;
+            }
+            // bash itself loses a Ctrl-C now and then, between two commands: press it until the loop ends.
+            for _ in 0..8 {
+                c.ask(Client::write(&sid, "\x03")).await;
+                tokio::time::sleep(Duration::from_millis(700)).await;
+                core.tick();
+                if core.read(|s| s.sessions[&sid].running.clone()) == Some(vec![]) {
+                    break;
+                }
+            }
+            runs(&core, &sid, &[]).await;
+            if name != "fish" {
+                // The shell itself waits, computes …
+                c.ask(Client::write(&sid, "read x\r")).await;
+                runs(&core, &sid, &[name]).await;
+                c.ask(Client::write(&sid, "y\r")).await;
+                runs(&core, &sid, &[]).await;
+                // … and starts something without job control.
+                c.ask(Client::write(&sid, "set +m; sleep 61 &\r")).await;
+                runs(&core, &sid, &["sleep"]).await;
+                c.ask(Client::write(&sid, "kill $!\r")).await;
+                runs(&core, &sid, &[]).await;
+            }
+            // Another program in the shell's place.
+            c.ask(Client::write(&sid, "exec cat\r")).await;
+            runs(&core, &sid, &["cat"]).await;
+            c.ask(Request::SessionClose { id: sid }).await;
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_program_in_the_shells_place_is_named_however_fast_it_came() {
+        let core = core_with("/bin/bash");
         let mut c = Client::new(&core).await;
         let sid = c.terminal().await;
-        c.ask(Client::write(&sid, "set -m\r")).await; // jobs of their own, as in a login shell
-        let running = |want: &[&str]| {
-            let (core, sid, want) = (core.clone(), sid.clone(), want.iter().map(|s| s.to_string()).collect::<Vec<_>>());
-            async move {
-                until(&format!("{want:?} runs"), || {
-                    core.tick();
-                    core.read(|s| s.sessions[&sid].running.clone()) == Some(want.clone())
-                })
-                .await;
-            }
-        };
-        running(&[]).await;
-        c.ask(Client::write(&sid, "sleep 60 &\r")).await;
-        running(&["sleep"]).await;
-        c.ask(Client::write(&sid, "cat\r")).await;
-        running(&["sleep", "cat"]).await;
-        // Stopped (Ctrl-Z) is not over.
-        c.ask(Client::write(&sid, "\x1a")).await;
+        // It takes keys like a prompt (as vim does), and it is there before anyone looks.
+        c.ask(Client::write(&sid, "stty raw -echo; exec cat\r")).await;
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        runs(&core, &sid, &["cat"]).await;
+        tokio::time::sleep(Duration::from_millis(2500)).await;
+        runs(&core, &sid, &["cat"]).await;
+        c.ask(Request::SessionClose { id: sid }).await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn what_an_agent_left_running_is_named() {
+        use std::os::unix::fs::PermissionsExt;
+        let core = core_with("/bin/bash");
+        let mut c = Client::new(&core).await;
+        // A stand-in agent: starts a server of its own (as for MCP), then takes commands.
+        let cli = core.paths.root.join("agent.sh");
+        std::fs::write(&cli, "#!/bin/sh\nsleep 600 &\nexec /bin/bash --norc --noprofile -i\n").unwrap();
+        std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let profile = json!({ "id": "stand-in", "name": "Agent", "engine": "claude", "command": cli, "args": [], "env": {}, "icon": "claude", "builtin": false });
+        c.ask(Request::ProfileSave { profile: serde_json::from_value(profile).unwrap() }).await;
+        let start = json!({ "workspace_id": c.ws, "profile_id": "stand-in", "cols": 100, "rows": 30 });
+        let sid: String = c.ask(Request::SessionStart(serde_json::from_value(start).unwrap())).await["id"].as_str().unwrap().into();
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        runs(&core, &sid, &[]).await;
+        core.on_hook(&sid, "UserPromptSubmit", &json!({ "session_id": "s", "prompt": "Start the dev server" }));
         tokio::time::sleep(Duration::from_millis(500)).await;
-        running(&["sleep", "cat"]).await;
-        c.ask(Client::write(&sid, "kill -9 %1 %2\r")).await;
-        running(&[]).await;
+        c.ask(Client::write(&sid, "tail -f /dev/null &\r")).await;
+        runs(&core, &sid, &["tail"]).await;
+        core.on_hook(&sid, "Stop", &json!({ "session_id": "s" }));
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        runs(&core, &sid, &["tail"]).await;
+        c.ask(Client::write(&sid, "kill %1\r")).await;
+        runs(&core, &sid, &[]).await;
         c.ask(Request::SessionClose { id: sid }).await;
     }
 

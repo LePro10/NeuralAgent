@@ -48,13 +48,17 @@ pub struct Spawn {
     pub rows: u16,
     /// The program is the user's shell on this computer: programs run inside it.
     pub shell: bool,
+    /// It runs on this computer, not over SSH.
+    pub here: bool,
 }
 
 /// What runs in the terminal right now.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Foreground {
-    /// The shell itself: it waits for a command.
+    /// The shell itself, taking single keys: it waits for a command.
     Prompt,
+    /// The shell itself, but not at its prompt: between two commands of a loop, in `read`, or it computes.
+    Busy,
     /// A command that runs and reads whole lines, if anything (a build, `sleep`).
     Command(i32),
     /// A program that takes single keys (an editor, a pager, an agent).
@@ -68,9 +72,18 @@ impl Foreground {
     pub fn job(self) -> Option<i32> {
         match self {
             Foreground::Command(job) | Foreground::Interactive(job) => Some(job),
-            Foreground::Prompt | Foreground::Unknown => None,
+            Foreground::Prompt | Foreground::Busy | Foreground::Unknown => None,
         }
     }
+}
+
+/// How the terminal takes keys.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Keys {
+    /// One by one and unseen, as a line editor wants them.
+    pub single: bool,
+    /// Enter arrives as the end of a line.
+    pub enter: bool,
 }
 
 /// What the reader thread reports to the owner.
@@ -123,6 +136,7 @@ pub struct Pty {
     tx: broadcast::Sender<Chunk>,
     input: Mutex<Input>,
     shell: bool,
+    here: bool,
     pid: Option<u32>,
     /// `None` once closed after the child exited (Windows, see `spawn`).
     master: Mutex<Option<Box<dyn MasterPty + Send>>>,
@@ -237,6 +251,7 @@ impl Pty {
             tx: tx.clone(),
             input: Mutex::new(Input { tx: input, queued, broken, typists: HashMap::new() }),
             shell: spec.shell,
+            here: spec.here,
             pid: child.process_id(),
             master: Mutex::new(Some(pair.master)),
             child: Arc::new(Mutex::new(child)),
@@ -377,15 +392,26 @@ impl Pty {
     /// Whether the terminal hands out whole lines (`Some(true)`) or single keys. Unix only.
     fn line_mode(&self) -> Option<bool> {
         #[cfg(unix)]
-        {
-            let fd = self.master.lock().as_ref()?.as_raw_fd()?;
-            // SAFETY: on unix the terminal keeps `master`, and with it this fd, as long as it lives.
-            let mut t = unsafe { std::mem::zeroed::<libc::termios>() };
-            let ok = unsafe { libc::tcgetattr(fd, &mut t) } == 0;
-            ok.then_some(t.c_lflag & libc::ICANON != 0)
-        }
+        return Some(self.mode()?.c_lflag & libc::ICANON != 0);
         #[cfg(not(unix))]
         None
+    }
+
+    pub fn keys(&self) -> Keys {
+        #[cfg(unix)]
+        if let Some(t) = self.mode() {
+            return Keys { single: t.c_lflag & (libc::ICANON | libc::ECHO) == 0, enter: t.c_iflag & libc::ICRNL != 0 };
+        }
+        Keys::default()
+    }
+
+    #[cfg(unix)]
+    fn mode(&self) -> Option<libc::termios> {
+        let fd = self.master.lock().as_ref()?.as_raw_fd()?;
+        // SAFETY: on unix the terminal keeps `master`, and with it this fd, as long as it lives.
+        let mut t = unsafe { std::mem::zeroed::<libc::termios>() };
+        let ok = unsafe { libc::tcgetattr(fd, &mut t) } == 0;
+        ok.then_some(t)
     }
 
     /// The user's shell on this computer runs in it.
@@ -393,8 +419,9 @@ impl Pty {
         self.shell
     }
 
+    /// The process, if it is one of this computer.
     pub fn pid(&self) -> Option<u32> {
-        self.pid
+        self.pid.filter(|_| self.here)
     }
 
     pub fn foreground(&self) -> Foreground {
@@ -403,7 +430,8 @@ impl Pty {
             let job = self.master.lock().as_ref().and_then(|m| m.process_group_leader());
             if let (Some(job), Some(shell)) = (job, self.pid) {
                 return match (job as u32 == shell, self.line_mode()) {
-                    (true, _) => Foreground::Prompt,
+                    (true, _) if self.keys().single => Foreground::Prompt,
+                    (true, _) => Foreground::Busy,
                     (false, Some(false)) => Foreground::Interactive(job),
                     (false, _) => Foreground::Command(job),
                 };
@@ -429,7 +457,7 @@ impl Pty {
         let (cols, rows) = (cols.clamp(10, 1000), rows.clamp(2, 500));
         let redraws = match (self.line_mode(), self.foreground()) {
             (Some(true), _) => Redraws::Nobody,
-            (_, Foreground::Prompt) => Redraws::Prompt,
+            (_, Foreground::Prompt | Foreground::Busy) => Redraws::Prompt,
             _ => Redraws::Program,
         };
         // Screen and terminal change together, or two clients could leave them at different sizes.
@@ -554,6 +582,7 @@ mod tests {
                 cols: 80,
                 rows: 24,
                 shell: false,
+                here: true,
             },
             move |n| {
                 if let PtyNote::Exited(c) = n {
