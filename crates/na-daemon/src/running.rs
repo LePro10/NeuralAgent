@@ -39,6 +39,8 @@ pub struct Job {
     /// Its process group, or the process that began it.
     pub id: u32,
     pub name: String,
+    /// The process with that name.
+    lead: u32,
     pids: Vec<u32>,
     cpu: Duration,
     /// A shell and nothing else: at its prompt it rests like the terminal's own.
@@ -48,7 +50,7 @@ pub struct Job {
 #[cfg(test)]
 impl Job {
     pub fn test(id: u32, name: &str, cpu: Duration) -> Self {
-        Job { id, name: name.into(), pids: vec![id], cpu, shells: is_shell(name) }
+        Job { id, name: name.into(), lead: id, pids: vec![id], cpu, shells: is_shell(name) }
     }
 }
 
@@ -103,7 +105,7 @@ pub fn terminal(all: &[Proc], shell: u32, began: Option<Duration>) -> Option<See
         .filter(|(_, ps)| began.is_some_and(|t| ps.iter().any(|p| p.age <= t + MARGIN)) && !prompt_helper(ps))
         .map(|(id, ps)| {
             let lead = ps.iter().find(|p| p.pid == id).or_else(|| ps.iter().min_by_key(|p| p.pid)).expect("a group has a process");
-            job(id, lead.name.clone(), &ps)
+            job(id, lead, &ps)
         })
         .collect();
     Some(Seen { name: sh.name.clone(), pid: shell, cpu: sh.cpu, jobs })
@@ -141,15 +143,16 @@ pub fn agent(all: &[Proc], pid: u32, began: Option<Duration>, asked: Option<Dura
             continue;
         }
         let lead = ps.iter().filter(|p| !is_shell(&p.name)).min_by_key(|p| p.pid).unwrap_or(first);
-        seen.jobs.push(job(id, lead.name.clone(), &ps));
+        seen.jobs.push(job(id, lead, &ps));
     }
     Some(seen)
 }
 
-fn job(id: u32, name: String, ps: &[&Proc]) -> Job {
+fn job(id: u32, lead: &Proc, ps: &[&Proc]) -> Job {
     Job {
         id,
-        name,
+        name: lead.name.clone(),
+        lead: lead.pid,
         pids: ps.iter().map(|p| p.pid).collect(),
         cpu: ps.iter().map(|p| p.cpu).sum(),
         shells: ps.iter().all(|p| is_shell(&p.name)),
@@ -291,12 +294,14 @@ impl Running {
         let mut seen = seen;
         if let Some(seen) = &mut seen {
             for j in &mut seen.jobs {
-                // An agent's command is called after what runs in its shell, also while that changes.
+                // An agent's command is called after the first program in its shell, also when that is
+                // over. While it is there it may still become another one (`env`, `setsid`).
                 if self.fg.is_none()
                     && let Some(o) = old.as_ref().and_then(|o| o.jobs.iter().find(|o| o.id == j.id))
                     && !is_shell(&o.name)
+                    && !j.pids.contains(&o.lead)
                 {
-                    j.name = o.name.clone();
+                    (j.name, j.lead) = (o.name.clone(), o.lead);
                 }
             }
         }
@@ -755,6 +760,26 @@ mod tests {
         let win = |name| [ago(30, p(100, 1, 0, 0, "claude")), ago(26, p(200, 100, 0, 0, name))];
         assert_eq!(of(&win("bash"), Some(30), Some(30)), ["bash"]);
         assert!(of(&win("cmd"), Some(30), Some(30)).is_empty() && of(&win("node"), Some(30), Some(30)).is_empty());
+    }
+
+    #[test]
+    fn a_command_of_an_agent_is_called_after_the_program_it_became() {
+        let t0 = Instant::now();
+        let mut r = Running::default();
+        let mut at = |ms: u64, ps: &[(u32, u32, &str)]| {
+            let mut all = vec![p(100, 1, 100, 100, "claude")];
+            all.extend(ps.iter().map(|(pid, up, name)| p(*pid, *up, 200, 200, name)));
+            r.due(t0 + MS(ms), None, KEYS);
+            r.look(t0 + MS(ms), agent(&all, 100, None, None));
+            r.names(t0 + MS(ms)).unwrap()
+        };
+        // `env PORT=1 vite`, seen before `env` made way.
+        at(0, &[(200, 100, "env")]);
+        assert_eq!(at(1000, &[(200, 100, "vite")]), ["vite"]);
+        // A script keeps the name of its first program when that is over and others follow.
+        at(2000, &[(300, 100, "bash"), (301, 300, "make")]);
+        assert_eq!(at(3000, &[(300, 100, "bash")]), ["make"], "between two programs");
+        assert_eq!(at(4000, &[(300, 100, "bash"), (302, 300, "cp")]), ["make"]);
     }
 
     #[test]
