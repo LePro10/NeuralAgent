@@ -10,10 +10,12 @@ const files = ["packages/app/src", "packages/ui/ui", "apps/web/src", "apps/deskt
     .filter((f) => f.endsWith(".tsx"))
     .map((f) => `${dir}/${f.replaceAll("\\", "/")}`),
 );
-const OUT = "(?:Cancel|Not now|Keep editing|Deny|Done)";
+const OUT = "(?:Cancel|Not now|Later|Keep editing|Deny|Done)";
 const wrong = [
-  // <Dialog actions={[{ label: "Cancel" }, { label: "Delete" … }]}
-  new RegExp(String.raw`actions=\{\[\s*\{ label: "${OUT}"[^}]*\},\s*\S`, "g"),
+  // actions={[{ label: "Cancel" }, { label: "Delete" … }]}, also as a variable and with a prop for the label
+  new RegExp(String.raw`\[\s*\{\s*label: (?:["']${OUT}["']|cancelLabel)[^}]*\},\s*[^\s\]]`, "g"),
+  // Fluid Goo's own has Cancel left and no prop for it: ours stands in packages/ui.
+  /import \{[^}]*\bPromptDialog\b[^}]*\} from ["']fluid-goo["']/g,
   // <Button>Cancel</Button><Button>Save</Button>  (a delete button at the far end is no part of the pair)
   new RegExp(String.raw`>\s*${OUT}\s*</Button>\s*(?:\{[^{}]*&&\s*\(?\s*)?<Button(?! className="na-set-actions__end")`, "g"),
 ];

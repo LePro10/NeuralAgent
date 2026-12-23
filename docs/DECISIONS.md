@@ -1493,6 +1493,9 @@ the whole run red, whatever the tests themselves say.
   relay, git, a shell and Chromium. `cargo test` gets there through the `runner` in `.cargo/config.toml`;
   `cargo run` is left alone.
 - **Everywhere**: a proxy on 127.0.0.1 that refuses and counts, for what reads it from the environment.
+- **One exception, refused but not counted**: on a computer with IPv6 Chromium connects a datagram socket to one
+  fixed address to learn whether there is a route. That sends nothing. A packet there, or any other port, address
+  or kind of socket, still makes the run red.
 
 Not covered: on macOS and Windows a Rust or C program that opens a connection itself (the relay's WebSocket does);
 the same tests run on Linux, where it shows. Also a statically linked program that ignores the proxy, a process
@@ -1511,6 +1514,10 @@ stand-in for each address in the code only covers the addresses somebody thought
   source). A button keeps its place while a dialog is open: "Switch now" is always the left one, and the list of
   agents to send a file to stays as it was opened. Why: the same question looked mirrored in two places, and a
   habit then hits the wrong button.
+- **An Allow in the agents list counts only for the question you saw** (`lib/steady.ts`): the button has to stand
+  still with the same question for a second after it appeared or the list moved it, 300 ms after scrolling.
+  Otherwise nothing is sent and a short sentence says so. Why: a question that comes in moves the rows, and a tap
+  meant for one agent, or a double tap, allowed something for another. Deny counts at once.
 - **On the phone the screen's edge, the island and a working agent's row light up only for needs you and
   failed** (amends D100, "all on"; the desktop keeps that). There the edge is the whole screen, and one agent
   working is the normal case. The message field keeps its rim. Whoever chose a light in Settings keeps it.

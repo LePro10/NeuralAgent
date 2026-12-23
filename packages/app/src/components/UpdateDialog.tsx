@@ -60,7 +60,6 @@ export function UpdateDialog() {
 
   const actions: NotesAction[] = offer
     ? [
-        { label: "Later", disabled: u.installing },
         {
           label: web ? "Reload" : u.error ? "Try again" : "Install now",
           preferred: true,
@@ -68,6 +67,7 @@ export function UpdateDialog() {
           disabled: u.installing,
           onClick: () => applyUpdate(),
         },
+        { label: "Later", disabled: u.installing },
       ]
     : [{ label: "Changelog", keepOpen: true, onClick: () => platform.openExternal(CHANGELOG_URL) }, { label: "Done", preferred: true }];
 

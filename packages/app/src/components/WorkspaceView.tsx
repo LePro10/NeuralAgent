@@ -7,7 +7,8 @@
 // Keys (workspace/keys.ts), in the capture phase so they win over a focused terminal:
 //   ⌘N new agent · ⌘T new tab · ⌘W close pane · ⌘D split right · ⌘\ split down · ⌘↩ zoom
 //   ⌘1…9 pane · ⌘[ ⌘] tabs
-import { Button, Dialog, EmptyState, PlusIcon, PromptDialog, getTabPanelProps } from "fluid-goo";
+import { Button, Dialog, EmptyState, PlusIcon, getTabPanelProps } from "fluid-goo";
+import { PromptDialog } from "@neuralagent/ui";
 import type { LayoutNode, Session, Tab } from "@neuralagent/protocol";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { order as orderOf, panes } from "../lib/layout";
@@ -145,7 +146,6 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
         title="Rename the tab"
         label="Name"
         defaultValue={asked?.kind === "rename-tab" ? asked.tab.title : ""}
-        selectOnOpen
         confirmLabel="Rename"
         onSubmit={(name) => {
           if (asked?.kind === "rename-tab" && name !== asked.tab.title) return ops.setTabTitle(asked.tab.id, name);

@@ -21,6 +21,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Updates finish while your agents run**: after an update the sidebar shows "Finish the update". One tap switches the background service, and your agents carry on in their conversations. If one is in the middle of something, or anything runs in a terminal (an editor, a server, a loop, a background job) or was left running by an agent, the app names it first and offers to wait until it is done. It asks before it stops anything it sees running. A few things look just like an empty terminal, such as a script waiting for a single key, so have a quick look before you switch.
 - **Choose the agent when you start one from the Agents page**: "Another agent…" in the New agent menu. New projects offer your default agent first and the terminal last.
 - **Allow is always on the left, Deny on the right**, in the agents list, in a chat and on the phone. Every other question follows the same order: what you want to do left, Cancel right. No button changes its place while a dialog is open.
+- **A tap on Allow only counts for the question you saw.** If the list has just moved under your finger, nothing is sent and the app says so: tap again.
 - The agents list no longer jumps when Allow and Deny appear: their place is there from the start.
 - **Your phone is calmer while agents work**: the screen's edge lights up only when an agent needs you or failed. Settings → Appearance → AI light brings the full light back.
 - Pictures in a chat open in a new viewer: swipe to the next one, pinch or double-tap to zoom.
@@ -32,6 +33,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - Android 8 or newer is needed now (the app did not work properly on Android 7).
 
 ### Fixed
+- A device that is signed out from elsewhere is always told so; sometimes it only saw the connection break.
 - **Keys in a terminal always arrive in the order you typed them**, also on a slow connection. Typed while the connection drops, they arrive once it is back, none twice; if the computer was away for longer, the app says that they were not sent.
 - If the background service restarts while you type a command, the rest of the line is dropped and the app says so. Half a command never runs.
 - Pasting far too much text into a terminal (more than 8 MB) says so instead of dropping the connection again and again.

@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-23 by `node scripts/codemap.mjs` (805 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-23 by `node scripts/codemap.mjs` (808 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -308,7 +308,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **db.rs** (508) — SQLite storage: accounts, provider identities, devices and anonymous stats. · `const MAX_DEVICES, enum Status, struct User, struct Device, struct Identity, enum Refresh, struct Db`
 - **geo.rs** (118) — Country of a request, for the admin statistics. Only the two-letter country code is ever · `struct Geo, const UNKNOWN, valid()`
 - **glance.rs** (107) — Widget glances: a computer's tiny summary of its agents, forwarded to the account's Android · `struct Glance, allow(), forward()`
-- **hub.rs** (358) — WebSocket hub: routes opaque end-to-end envelopes between online devices of the same account, · `struct Hub, upgrade()`
+- **hub.rs** (375) — WebSocket hub: routes opaque end-to-end envelopes between online devices of the same account, · `struct Hub, upgrade()`
 - **insights.rs** (362) — Storage for what the admin area shows beyond accounts: anonymous installs (usage pings), · `const SCHEMA, struct Ping, struct NewReport, struct ReportRow, struct AuditRow, const REPORT_STATUSES`
 - **lib.rs** (273) — NeuralAgent relay: Google/GitHub sign-in with admin approval, devices, QR pairing, admin · `mod admin, mod apikeys, mod auth, mod config, mod db, mod geo, mod glance, mod hub, mod insights, mod mail, mod push, mod releases, mod telemetry, mod util` +15
 - **mail.rs** (109) — Notification mails over SMTP (Brevo). Without SMTP settings mails are only recorded. · `struct Mailer`
@@ -316,7 +316,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **push.rs** (501) — Push to phones and browsers when an agent needs attention: FCM (Android app) and Web Push · `enum Target, struct Push, enum Scope, enum Origin, wants(), struct Notice, encrypt()`
 - **releases.rs** (404) — Releases: CI uploads the builds of a version, then publishes its manifest. The relay answers · `struct Manifest, struct Update, router(), downloads(), valid_version(), compare(), prune()`
 - **telemetry.rs** (210) — Public endpoints that feed the admin area (docs/notes/insights.md): · `struct Visitor, clean(), struct PingBody, ping(), struct ReportBody, report(), struct HitBody, hit()`
-- **tests.rs** (435) — Whole account flow against a real server on a local port, with the test sign-in:
+- **tests.rs** (455) — Whole account flow against a real server on a local port, with the test sign-in:
 - **util.rs** (134) — Small helpers: time, random tokens, hashing, short-lived in-memory maps, HTTP errors. · `now(), day(), b64u(), unb64u(), token(), hash(), s256(), ct_eq(), struct Ttl, impl Default for Ttl, struct ApiError, type ApiResult, impl From for ApiError, impl IntoResponse for ApiError`
 - **web.rs** (122) — Static web pages: landing (`/`), web remote (`/app`), admin (`/admin`), changelog, brand assets. · `router()`
 
@@ -352,7 +352,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **AgentCatalog.tsx** (33) — "Install agents…" from anywhere (`useCatalogSheet().setOpen(true)`) opens Settings → Agents · `AgentCatalog()`
 - **AgentGlyph.tsx** (36) — `AgentGlyph(), GlyphTile()`
 - **AgentLogo.tsx** (125) — The mark of the CLI behind an agent profile: Anthropic's Claude mark (Claude Code), OpenAI's · `type AgentLogoId, agentLogoId(), interface AgentLogoProps, AgentLogo(), agentLogoName`
-- **AgentsDashboard.tsx** (310) — Desktop: the Agents page, the app's start page. It answers one question at a glance: who needs · `AgentsDashboard()`
+- **AgentsDashboard.tsx** (309) — Desktop: the Agents page, the app's start page. It answers one question at a glance: who needs · `AgentsDashboard()`
 - **BrandMark.tsx** (13) — The NeuralAgent mark: an N built from terminal panes (docs/brand/neuralagent-mark.svg). · `BrandMark()`
 - **BrowserPane.tsx** (55) — A page next to the agents, usually the dev server of the app an agent is building: Fluid Goo's · `BrowserPane()`
 - **CallAudioToggle.tsx** (26) — Earpiece / speaker switch among the call controls. Hidden where the browser cannot choose. · `CallAudioToggle()`
@@ -384,7 +384,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## packages/app/src/components/agents/
 - **board.test.ts** (68)
 - **board.ts** (61) — The desktop's Agents page: the phone's inbox (lib/inbox.ts) laid out for a big screen. Same · `interface Board, boardOf(), interface ProjectChoice, projectsOf(), shownProject, fold()`
-- **rows.tsx** (211) — Agents as rows of Fluid Goo's SessionList, the same on the phone (phone/AgentList.tsx) and on the · `useAgentRows(), useSwipeTap()`
+- **rows.tsx** (260) — Agents as rows of Fluid Goo's SessionList, the same on the phone (phone/AgentList.tsx) and on the · `useAgentRows(), useSwipeTap()`
 - **said.test.ts** (21)
 - **said.ts** (16) — What an agent's row says under its title (agents/rows.tsx, the phone's agent screen). Pure, so · `saidLine()`
 
@@ -471,7 +471,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## packages/app/src/components/phone/
 - **AgentList.tsx** (84) — Phones: agents as a list (the Agents tab and a project's page), sorted by what they need from · `saidLine, AgentList()`
-- **AgentScreen.tsx** (371) — Phones: one agent, full screen (D96). Written as "a bar, then content" inside the shell: · `type AgentBody, AgentScreen()`
+- **AgentScreen.tsx** (369) — Phones: one agent, full screen (D96). Written as "a bar, then content" inside the shell: · `type AgentBody, AgentScreen()`
 - **AgentsInbox.tsx** (79) — Phones: the Agents tab, the app's home. Every agent across all projects, sorted by what it needs · `useInbox(), inboxLine(), AgentsInbox()`
 - **ConnectionBanner.tsx** (61) — Phones: when the computer has been out of reach for a few seconds, one calm notice says why · `useConnectionWords(), ConnectionNotice(), OfflineContext, useOffline`
 - **NewSheet.tsx** (165) — Phones: "+" on Agents, in a project or on an agent's screen; the desktop's "Another agent…" on · `NewSheet()`
@@ -567,7 +567,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **alertText.ts** (53) — What a system notification about an agent says (lib/alerts.ts, App.tsx): the agent's name as the · `type AlertKind, ALERT_TEXT, BODY_MAX, clipText(), interface AlertSession, alertNotice()`
 - **alerts.ts** (80) — How this device tells you that an agent finished, needs your input or stopped with an error: · `ALERT_TEXT, alertNotice, type AlertMode, useAlerts, setAlertSound(), setAlertMode(), wantsSound, wantsNotify, chime()`
 - **archive.ts** (14) — Shelved features (D98, the owner's call on 2026-12-09): Neural (the orchestrator's page), · `ARCHIVED, type ArchivedFeature, isArchived`
-- **buttonOrder.test.ts** (29) — What you want to do stands left, the way out right, in every dialog and form (D108): a habit must
+- **buttonOrder.test.ts** (31) — What you want to do stands left, the way out right, in every dialog and form (D108): a habit must
 - **call.ts** (531) — A call with Neural. The daemon does the listening and the speaking (local speech models); · `useCall, callLevel, interface CallStart, startCall(), endCall(), muteCall(), holdCall(), resumeCall(), interruptCall(), useCallWarm(), playPreview()`
 - **callState.test.ts** (44)
 - **callState.ts** (80) — Pure rules of a call with Neural (no DOM; tested in `callState.test.ts`): what the call screen · `ANSWER_TIMEOUT_MS, READY_TIMEOUT_MS, OFFLINE_TIMEOUT_MS, AUDIO_START_MS, WAKE_IDLE_MS, wakeIdle, type CallNotice, type CallHold, callSubtitle(), runningTime(), micErrorText(), noAnswerText(), SLOW_START_TEXT`
@@ -624,6 +624,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **sounds.test.ts** (34)
 - **sounds.ts** (164) — The alert sounds (Settings → Notifications → Sound): three sets to choose from, each with its own · `type SoundId, type SoundKind, SOUNDS, DEFAULT_SOUND, interface Note, SCORES, scoreLength, isSound, playSound()`
 - **status.ts** (42) — `STATUS, type ShownState, sessionStateOf, mostUrgent(), since(), activityOf()`
+- **steady.test.ts** (49)
+- **steady.ts** (28) — A yes counts only for the question you saw. Rows of the agents list move when a question comes in, so a · `AFTER_SCROLL_MS, AFTER_MOVE_MS, class Steady`
 - **stickModel.test.ts** (144)
 - **store.tsx** (89) — `DaemonProvider(), useClient(), usePlatform(), useDaemon(), useUi, useCatalogSheet, useChanges`
 - **termKeys.test.ts** (27)
@@ -719,11 +721,12 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **Disclosure.tsx** (115) — Disclosure and InlinePicker, same props as ours. · `interface PickerOption, Disclosure(), InlinePicker()`
 - **Menu.tsx** (165) — Menu: Fluid Goo's pull-down (`fg-popover fg-list`), same props as ours. · `interface MenuEntry, menuKeys(), Menu()`
 - **MenuList.tsx** (94) — Menu rows: Fluid Goo's menu list (`fg-list`), same props as ours. · `menuHeight(), MENU_SURFACE, MenuItems()`
+- **PromptDialog.tsx** (53) — One line of text to type, such as a new name. fluid-goo gap: its own PromptDialog has Cancel left and no · `PromptDialog()`
 - **Sheet.tsx** (230) — Sheet: Fluid Goo's Drawer and Dialog, same props as ours. · `interface SheetProps, Sheet()`
 - **Toast.tsx** (126) — Toasts (D96): the app's way to raise one, on Fluid Goo's one toast stack. `FluidApp` (DesignRoot) · `type ToastTone, interface ToastOptions, interface ToastHandle, toast, Toaster()`
 - **fluidParts.tsx** (55) — Shared pieces of the fluid overlays. Not exported from the package. · `usePresence(), FgPortal(), FgClose()`
 - **geometry.ts** (30) — Overlays position themselves with `position: fixed`. Inside a transformed · `interface Box, frameOf(), toLocal(), pointToLocal()`
-- **index.ts** (11)
+- **index.ts** (12)
 
 ## packages/ui/ui/fluid/
 - **DesignRoot.tsx** (32) — Root of the app (D96): Fluid Goo's `FluidApp`. It carries the theme (from our light/dark · `DesignRoot()`
@@ -843,5 +846,5 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## scripts/net/
 - **cargo-run.sh** (8) — Cargo starts every program through this (.cargo/config.toml): test programs run under the network
 - **guard.mjs** (80) — The network guard: no test talks to anything but this computer. Runs a command, lets it reach
-- **guard.test.mjs** (49) — The guard itself: an attempt to leave makes a run red although the code hides the error and ends
+- **guard.test.mjs** (90) — The guard itself: an attempt to leave makes a run red although the code hides the error and ends
 - **self.mjs** (11) — `import "./net/self.mjs"` as a script's first import: the script runs under the network guard, however

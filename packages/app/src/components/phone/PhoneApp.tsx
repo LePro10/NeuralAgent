@@ -177,7 +177,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   // The page under the top one names Back.
   const under = useDaemon((c) => {
     const r = stack.at(-2);
-    if (!r) return PHONE_TABS.find((t) => t.id === tab)!.label;
+    if (!r) return PHONE_TABS.find((t) => t.id === tab)?.label ?? ""; // none: a shelved tab, left at once (above)
     return liveTitle(c.state, r) ?? titleOf(r);
   });
   const pages = useMemo(() => stack.filter((r) => r.k !== "agent"), [stack]);

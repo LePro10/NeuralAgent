@@ -7,7 +7,7 @@
 // opens the agent in its workspace. With agents in many projects a filter in the toolbar narrows
 // the lists; it never hides who needs you (agents/board.ts).
 import type { Session } from "@neuralagent/protocol";
-import { Page } from "@neuralagent/ui";
+import { Page, PromptDialog } from "@neuralagent/ui";
 import {
   ArrowClockwiseIcon,
   ArrowUpForwardSquareIcon,
@@ -24,7 +24,6 @@ import {
   Menu,
   PencilIcon,
   PlusIcon,
-  PromptDialog,
   SessionList,
   SquareStackIcon,
   StopFillIcon,

@@ -41,12 +41,12 @@ export function ConfirmSheet({ open, onClose, onConfirm, title, message, confirm
       description={message}
       icon={Icon && <Icon size={34} strokeWidth={1.6} />}
       actions={[
-        { label: cancelLabel },
         {
           label: confirmLabel,
           variant: destructive ? 'destructive' : 'preferred',
           onClick: async () => { await onConfirm(); haptic(destructive ? 'heavy' : 'success'); },
         },
+        { label: cancelLabel },
       ]}
     />
   );
