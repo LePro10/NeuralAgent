@@ -159,6 +159,9 @@ function usePrompt(sid: string, on: boolean): CvPrompt | null | undefined {
  * Under a waiting agent: what it asks, and Allow / Deny when the question is a plain yes or no.
  * Anything else (several options, a plan, free text) is answered on the agent's screen: the row
  * opens it.
+ *
+ * The menu comes a moment after the row. Its place is kept from the start and stays the same height
+ * whatever follows (buttons, "Sent", "Open to answer"), so the rows below never move under a finger.
  */
 function Ask({ s, said, live }: { s: Session; said: string; live: boolean }) {
   const client = useClient();
@@ -174,23 +177,34 @@ function Ask({ s, said, live }: { s: Session; said: string; live: boolean }) {
   // A new question after the answer: ask again. By its words, not by the object: the same menu
   // sent once more must not bring the buttons back (a second tap would answer the next question).
   const asked = prompt ? `${prompt.title}\n${prompt.options.map((o) => o.label).join("\n")}` : "";
-  useEffect(() => setSent(false), [asked]);
-  if (!question && !quick && !sent) return null;
+  // The menu going away is the answer arriving: "Sent" stays until the next question.
+  useEffect(() => {
+    if (asked) setSent(false);
+  }, [asked]);
+  if (!live) return question ? <div className="na-ask"><p className="na-ask__text">{question}</p></div> : null;
+  if (quick && !sent)
+    return (
+      <div className="na-ask">
+        <p className="na-ask__text">{question || " "}</p>
+        {/* The buttons answer; they must not open the row or start its swipe. */}
+        <div className="na-ask__actions" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+          <AllowDeny onAllow={() => choose(quick.allow)} onDeny={quick.deny ? () => choose(quick.deny!) : undefined} />
+        </div>
+      </div>
+    );
   return (
     <div className="na-ask">
-      {question && <p className="na-ask__text">{question}</p>}
-      {sent ? (
-        <p className="na-ask__sent" role="status">
-          Sent
+      {/* What the agent said last stays on one line: the question that replaces it is one line too. */}
+      <p className={prompt ? "na-ask__text" : "na-ask__text na-ask__text--wait"}>{question || " "}</p>
+      <div className="na-ask__place">
+        {/* Unseen and unreachable: they only give the place its height. */}
+        <div className="na-ask__actions" aria-hidden="true">
+          <AllowDeny onAllow={() => {}} />
+        </div>
+        <p className="na-ask__note" role="status">
+          {sent ? "Sent" : prompt === undefined ? "" : "Open to answer"}
         </p>
-      ) : (
-        quick && (
-          // The buttons answer; they must not open the row or start its swipe.
-          <div className="na-ask__actions" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-            <AllowDeny onAllow={() => choose(quick.allow)} onDeny={quick.deny ? () => choose(quick.deny!) : undefined} />
-          </div>
-        )
-      )}
+      </div>
     </div>
   );
 }
