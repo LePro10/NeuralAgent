@@ -82,8 +82,8 @@ struct Live {
     began: Option<Instant>,
     /// It was started with a prompt, then.
     asked: Option<Instant>,
-    /// It was started with a prompt and has not taken it up yet: it is not at rest.
-    pending: bool,
+    /// When it was started with a prompt that it has not taken up yet: it is not at rest.
+    pending: Option<Instant>,
 }
 
 struct Inner {
@@ -1090,7 +1090,7 @@ impl Core {
                 running,
                 began: asked,
                 asked,
-                pending: prompt.is_some(),
+                pending: prompt.is_some().then(Instant::now),
             },
         );
         self.emit(Event::SessionUpsert { session: session.clone() });
@@ -1248,7 +1248,7 @@ impl Core {
                 busy_add = t.elapsed().as_millis() as i64;
             }
             if !matches!(next, AgentStatus::Starting | AgentStatus::Idle) {
-                l.pending = false;
+                l.pending = None;
             }
             if next == AgentStatus::Done {
                 l.prompted = false;
@@ -1302,7 +1302,10 @@ impl Core {
             );
         }
         let mut running = l.running.names(now);
-        if let (true, Some(names), Some(name)) = (l.pending, &mut running, l.running.program()) {
+        if l.pending.is_some_and(|t| !running::starting(now.duration_since(t), l.last_output.map(|t| now.duration_since(t)))) {
+            l.pending = None;
+        }
+        if let (Some(_), Some(names), Some(name)) = (l.pending, &mut running, l.running.program()) {
             names.insert(0, name.into());
         }
         drop(live);
@@ -1530,9 +1533,6 @@ impl Core {
                 } else if kind == "idle_prompt" && self.idle_says_ready(sid, status(), background) {
                     // The CLI's input has waited for a prompt for a while (Claude Code: 60 s):
                     // a dialog that was answered or a turn ended with Esc left nothing open.
-                    if let Some(l) = self.live.lock().get_mut(sid) {
-                        l.pending = false;
-                    }
                     self.transition(sid, AgentStatus::Idle, None, mark);
                 } else {
                     self.update_session(sid, mark);

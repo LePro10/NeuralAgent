@@ -52,6 +52,13 @@ impl Job {
     }
 }
 
+/// Is an agent that was started with a prompt `age` ago, and has not begun a turn, still on its way
+/// to it? `silent`: how long ago it last drew something. One at work keeps drawing; `/cost`, a menu,
+/// or a sign-in screen waits for the user in silence, and no hook says so.
+pub fn starting(age: Duration, silent: Option<Duration>) -> bool {
+    age < Duration::from_secs(60) && silent.is_none_or(|t| t < Duration::from_secs(20))
+}
+
 /// One look at a session's processes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Seen {
@@ -748,6 +755,14 @@ mod tests {
         let win = |name| [ago(30, p(100, 1, 0, 0, "claude")), ago(26, p(200, 100, 0, 0, name))];
         assert_eq!(of(&win("bash"), Some(30), Some(30)), ["bash"]);
         assert!(of(&win("cmd"), Some(30), Some(30)).is_empty() && of(&win("node"), Some(30), Some(30)).is_empty());
+    }
+
+    #[test]
+    fn a_start_ends_in_silence_or_after_a_minute() {
+        let s = Duration::from_secs;
+        assert!(starting(s(5), None) && starting(s(30), Some(s(1))) && starting(s(19), Some(s(19))));
+        assert!(!starting(s(25), Some(s(20))), "it waits for the user");
+        assert!(!starting(s(60), Some(s(0))) && !starting(s(60), None), "a screen that never rests, or none");
     }
 
     #[test]

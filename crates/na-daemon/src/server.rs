@@ -955,6 +955,27 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn an_agent_whose_start_ends_with_the_user_is_at_rest() {
+        let core = core_with("/bin/bash");
+        let mut c = Client::new(&core).await;
+        // `/cost`: no turn ever begins. And a sign-in screen, which sends no hook at all.
+        let cost = stand_in(&core, &mut c, "echo 'Total cost: $0'", Some("/cost")).await;
+        core.on_hook(&cost, "SessionStart", &json!({ "session_id": "s" }));
+        let sign_in = stand_in(&core, &mut c, "echo 'Sign in to go on'", Some("Fix the cart")).await;
+        for _ in 0..4 {
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            runs(&core, &cost, &["tail"]).await;
+            runs(&core, &sign_in, &["tail"]).await;
+        }
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        runs(&core, &cost, &[]).await;
+        runs(&core, &sign_in, &[]).await;
+        c.ask(Request::SessionClose { id: cost }).await;
+        c.ask(Request::SessionClose { id: sign_in }).await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn long_lines_of_a_terminal_survive_a_narrow_screen() {
         let core = crate::core::test_core();
         let mut c = Client::new(&core).await;
