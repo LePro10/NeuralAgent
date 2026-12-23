@@ -242,7 +242,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **call.rs** (759) — Voice calls with Neural. The client streams echo-cancelled microphone audio; everything · `const OUT_RATE, struct Engines, struct Calls, struct CallHandle, impl Drop for CallHandle, lang_of()`
 - **catalog.rs** (315) — Known agent CLIs: how to find, install, start and resume them, and how we get their status. · `enum PromptMode, enum Hooks, struct Agent, const AGENTS, agent(), detect(), parse_version()`
 - **claude_view.rs** (2610) — Claude view: reads the transcript of a Claude Code session (JSONL in `~/.claude/projects`) · `struct ClaudeView, struct Parsed, const EFFORTS, effort_from_output(), advisor_from_output(), settings_advisor(), detect_effort(), settings_effort(), parse_line(), parse_line_in(), detect_prompt(), detect_activity(), detect_mode(), claude_dir()` +2
-- **core.rs** (1804) — The daemon's state and everything that changes it. · `now_ms(), err(), struct Core, struct Subscription, apply(), test_core(), test_core_in(), test_core_with()`
+- **core.rs** (1809) — The daemon's state and everything that changes it. · `now_ms(), err(), struct Core, struct Subscription, apply(), test_core(), test_core_in(), test_core_with()`
 - **cv_action.rs** (622) — Claude view: actions the phone asks for (`Request::CvAction`), done by typing the CLI's own · `menu_now()`
 - **cv_commands.rs** (369) — Claude view: the slash commands of Claude Code (table for CLI 2.1.316) plus the user's, · `builtin(), front_matter(), read_small(), collect_commands(), collect_skills(), collect_plugins()`
 - **cv_image.rs** (290) — Images in a Claude transcript (a `Read` of a picture, pasted images, screenshots from MCP · `const MAX_SEND, images_in(), index_of(), image_ref(), image_url(), dims(), serve(), fit()`
@@ -254,7 +254,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **env.rs** (225) — The environment agents run in. · `const STRIP, struct LoginEnv, default_shell()`
 - **files.rs** (1192) — Files explorer (D67): list a folder, read a file in pieces, save a text file, upload into a · `const MAX_CHUNK, const DEFAULT_CHUNK, const MAX_SAVE, const MAX_UPLOAD, const MIN_FREE, struct Root, roots(), handle(), resolve(), list(), mime_of(), looks_text(), read(), save()` +8
 - **fsbrowse.rs** (182) — Read-only folder browsing for picking workspaces (also from the phone). · `expand(), expand_lexical(), list(), roots(), mkdir()`
-- **git.rs** (337) — Git through the `git` CLI: a summary per workspace, the changed files and their diff, and one · `const WORKTREE_DIR, is_repo(), summary(), parse_summary(), changes(), diff(), worktree_create(), worktree_dirty(), worktree_merge(), worktree_remove()`
+- **git.rs** (344) — Git through the `git` CLI: a summary per workspace, the changed files and their diff, and one · `const WORKTREE_DIR, is_repo(), summary(), parse_summary(), changes(), diff(), worktree_create(), worktree_dirty(), worktree_merge(), worktree_remove()`
 - **glance.rs** (193) — Widget glance: a tiny summary of the agents for the phone's home-screen widgets while the app · `const MIN_GAP, const TICK, touches(), compose(), enum Poll, struct Throttle, poll()`
 - **history.rs** (279) — Search over past agent conversations on this computer, so they can be resumed: Claude Code · `struct History`
 - **hooks.rs** (130) — Agent hooks: `neuralagentd hook <event>` runs inside the agent's process tree and forwards · `client_main(), statusline_main(), subagent_statusline_main(), receive()`
@@ -266,14 +266,14 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **neuralcore.rs** (197) — Optional connection to the user's NeuralCore (docs/notes/neuralcore.md). · `struct Config, features()`
 - **orch.rs** (763) — Neural, the orchestrator: a conversation with the user's own model that starts, prompts, · `struct Orch, type Speech, enum Trigger, me(), last_part(), system_prompt(), trim()`
 - **paths.rs** (79) — Where the daemon keeps its files. · `const APP_ID, struct Paths, struct DaemonInfo, write_private()`
-- **permissions.rs** (436) — macOS privacy (TCC) from the service's side (D58). · `const NEEDS_FDA, struct Guards, guarded_root(), struct Gate, check(), full_disk_access()`
+- **permissions.rs** (439) — macOS privacy (TCC) from the service's side (D58). · `const NEEDS_FDA, struct Guards, guarded_root(), struct Gate, check(), full_disk_access()`
 - **policy.rs** (117) — What a client may do without asking. · `check()`
 - **preview.rs** (92) — Finds the address a dev server prints ("Local: http://localhost:5173/") in terminal output, · `find_url()`
 - **profiles.rs** (168) — Built-in launch profiles and how a profile becomes a command line. · `const INSTALL_PREFIX, builtin(), install_profile(), struct Launch, launch(), const CLAUDE_EVENTS, claude_settings()`
 - **pty.rs** (617) — One process in a pseudo terminal, mirrored by a headless VT emulator. · `struct Chunk, struct Spawn, enum Foreground, struct Keys, enum PtyNote, struct Pty`
 - **reflow.rs** (512) — Changing the width of the mirrored screen without losing text. · `scrollback(), enum Redraws, struct Cut, history(), resize()`
 - **remote.rs** (894) — Remote access: sign-in with the relay, the connection to it, and phones/browsers of the same · `const DEFAULT_RELAY, struct Remote, start(), relay_url(), access_token(), http(), handle(), struct Callback, callback(), impl Drop for Sess`
-- **running.rs** (829) — What runs in the user's sessions: in a terminal the command in front, jobs in the background and · `struct Proc, struct Job, starting(), struct Seen, terminal(), agent(), struct Running, processes()`
+- **running.rs** (854) — What runs in the user's sessions: in a terminal the command in front, jobs in the background and · `struct Proc, struct Job, starting(), struct Seen, terminal(), agent(), struct Running, processes()`
 - **secrets.rs** (108) — Keys the user typed in (LLM providers). Windows release builds keep them in the Credential
 - **server.rs** (1034) — Local WebSocket server (127.0.0.1 only, token + Origin check). · `random_token(), ct_eq(), struct App, router(), run_client(), run_channel(), struct Conn, not_understood_res(), not_understood()`
 - **service.rs** (193) — The service's side of the host that keeps it running (D59). · `const RESTART, const RESUME, const HANDOVER, static SHUTDOWN, init(), host_mode(), booted_at(), before_login(), system(), restart(), watch_handover()`

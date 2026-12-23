@@ -1747,6 +1747,11 @@ pub(crate) fn test_core_with(root: std::path::PathBuf, shell: &str) -> Arc<Core>
     // written to the real one.
     let home = root.join("shell-home");
     std::fs::create_dir_all(home.join(".config/fish")).unwrap();
+    // Without this folder fish builds its completions in the background, in every new home: 4.x looks
+    // for it in the cache, 3.x in its data.
+    for fish in [".cache/fish", ".local/share/fish"] {
+        std::fs::create_dir_all(home.join(fish).join("generated_completions")).unwrap();
+    }
     for file in [".profile", ".bash_profile", ".bashrc", ".zshenv", ".zprofile", ".zshrc", ".zlogin", ".config/fish/config.fish"] {
         std::fs::write(home.join(file), "").unwrap();
     }
