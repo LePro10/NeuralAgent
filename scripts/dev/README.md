@@ -9,6 +9,16 @@ up (`scripts/e2e-*.ts`, `scripts/daemon-smoke.mjs`); these are for interactive c
 app's data dir) and stops only processes it started. Never restart or kill the user's
 NeuralAgent app or daemon. Tools never print the daemon token.
 
+## No test leaves the computer
+`pnpm test`, `cargo test`, `pnpm check:ui`, `web-remote.mjs` and the CI scripts run under
+`scripts/net/guard.mjs`: only localhost can be reached, and any other try, also a hidden one from a child
+process, makes the run red and is listed at the end. Give the test a stand-in on 127.0.0.1.
+Put `node scripts/net/guard.mjs` in front of any other command to watch it as well.
+
+The switch, only for a run that was asked for and has to reach something real: `NA_NET=open` in front of the
+command. A test daemon started by these tools asks no update server and no relay, unless you name one in
+`NEURALAGENT_UPDATE_URL` / `NEURALAGENT_RELAY`; a real model needs `NEURALAGENT_LLM_KEY`.
+
 ## Setup (once)
 ```
 pnpm install                                   # includes playwright-core (root devDependency, pinned)

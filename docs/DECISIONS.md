@@ -1480,3 +1480,23 @@ because the end of a line in a new shell is a different command. One message hol
 over the relay), so pasted text goes in pieces and more than 8 MB is refused with a message.
 
 **CI runs on GitHub's runners only**, for everybody the same; `scripts/check-public.mjs` keeps it so.
+
+## D107 — No test leaves the computer (2026-12-23)
+A test that talks to the live relay by mistake is easy to miss: the code hides the error, or the request even
+succeeds. So every test run is started by `scripts/net/guard.mjs`. Only localhost and Unix sockets can be
+reached; any other try fails at once, is written down with the program (and the Rust test) it came from, and makes
+the whole run red, whatever the tests themselves say.
+
+- **Node**: a preloaded module closes sockets, names and packets, and hands itself on to children and workers.
+- **Linux, every program**: a small preloaded C library does the same for the Rust tests, the test daemon and
+  relay, git, a shell and Chromium. `cargo test` gets there through the `runner` in `.cargo/config.toml`;
+  `cargo run` is left alone.
+- **Everywhere**: a proxy on 127.0.0.1 that refuses and counts, for what reads it from the environment.
+
+Not covered: on macOS and Windows a Rust or C program that opens a connection itself (the relay's WebSocket does);
+the same tests run on Linux, where it shows. Also a statically linked program that ignores the proxy, a process
+started with an empty environment, and the Android unit tests, which Gradle runs (plain Java, no network code).
+
+`NA_NET=open` switches it off for one command, for a run that must reach something real. It is never set in CI.
+Alternatives: a network namespace needs rights that CI on macOS and Windows and many computers do not give; a
+stand-in for each address in the code only covers the addresses somebody thought of.

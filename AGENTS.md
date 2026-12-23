@@ -46,6 +46,7 @@ Index: [`docs/README.md`](docs/README.md). Do not move these files.
    `apps/web/src/remote/Remote.tsx`, sidebar/tab bar) stay small.
 3. **Test**: `pnpm typecheck && pnpm test && pnpm lint:tokens`, `cargo test --workspace` when Rust
    or protocol changed. Add a test for new logic. Filter long output (`| tail -40`).
+   No test leaves the computer: a try makes the run red (`scripts/net/guard.mjs`, D107).
 4. **Look at it** (UI changes): `node scripts/dev/env.mjs up --seed`, then
    `node scripts/dev/shot.mjs pages --montage` (phone + desk, light + dark), review against
    [`docs/notes/redesign.md`](docs/notes/redesign.md), `env.mjs down`. Skill `ui-check` does this.

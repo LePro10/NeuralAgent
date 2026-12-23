@@ -7,6 +7,7 @@
 // Needs `cargo build -p na-daemon` and Chromium (`pnpm exec playwright-core install chromium`).
 // With a web build (`pnpm --filter @neuralagent/web build`) and a relay built with
 // `--features test-login` it also signs in on the web remote and walks through it.
+import "../net/self.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";

@@ -30,6 +30,8 @@ mod host;
 mod layout;
 mod llm;
 mod mcp;
+#[cfg(test)]
+mod net_guard;
 mod neural;
 mod neuralcore;
 mod orch;

@@ -11,5 +11,5 @@ RUST_LOG=info NA_RELAY_BIND=0.0.0.0:8095 PUBLIC_URL=http://localhost:8095 NA_REL
   ADMIN_EMAILS=owner@example.com NA_RELAY_WEB=$ROOT/apps/web/dist FCM_SERVICE_ACCOUNT=$NA_FCM_SERVICE_ACCOUNT \
   target/debug/neuralagent-relay > $T/relay.log 2>&1 &
 sleep 1
-RUST_LOG=info NEURALAGENT_HOME=$T/home NEURALAGENT_RELAY=http://127.0.0.1:8095 target/debug/neuralagentd serve > $T/daemon.log 2>&1 &
+RUST_LOG=info NEURALAGENT_HOME=$T/home NEURALAGENT_RELAY=http://127.0.0.1:8095 NEURALAGENT_UPDATE_URL=http://127.0.0.1:9 target/debug/neuralagentd serve > $T/daemon.log 2>&1 &
 wait

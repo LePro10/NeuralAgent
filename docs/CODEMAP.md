@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-23 by `node scripts/codemap.mjs` (825 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-23 by `node scripts/codemap.mjs` (830 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -261,8 +261,9 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **host.rs** (277) — The host as seen from remote devices (D42): voice models and update checks live in the · `struct Host`
 - **layout.rs** (229) — Split-tree helpers. Clients edit layouts freely (drag, resize, close); the daemon only needs · `const MAX_PANES, new_id(), new_tab(), default_layout(), count_panes(), place_session(), clear_session(), sessions_in()`
 - **llm.rs** (366) — Chat with tool calls against the user's own model provider (BYOK): NeuralHub and other · `enum Msg, struct Call, struct Tool, struct Turn, struct Llm, impl Default for Llm, default_url(), needs_key(), struct Ask`
-- **main.rs** (259) — neuralagentd — the NeuralAgent host daemon. · `tls_init()`
+- **main.rs** (261) — neuralagentd — the NeuralAgent host daemon. · `tls_init()`
 - **mcp.rs** (289) — MCP servers managed in one place and handed to every agent at launch. · `type Secrets, secrets_path(), load_secrets(), save_secrets(), valid_id(), struct Extra, for_engine(), import()`
+- **net_guard.rs** (50) — No test talks to anything but this computer: `cargo test` starts every test program under
 - **neuralcore.rs** (197) — Optional connection to the user's NeuralCore (docs/notes/neuralcore.md). · `struct Config, features()`
 - **orch.rs** (763) — Neural, the orchestrator: a conversation with the user's own model that starts, prompts, · `struct Orch, type Speech, enum Trigger, me(), last_part(), system_prompt(), trim()`
 - **paths.rs** (79) — Where the daemon keeps its files. · `const APP_ID, struct Paths, struct DaemonInfo, write_private()`
@@ -785,8 +786,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **check-tokens.mjs** (52) — Design contract check: app code uses design tokens only (packages/ui/DESIGN-CONTRACT.md).
 - **codemap.mjs** (120) — Generates docs/CODEMAP.md: one line per code file with its purpose (first doc comment) and its
 - **daemon-smoke.mjs** (124) — End-to-end smoke test for neuralagentd over its local WebSocket.
-- **desktop-start.mjs** (87) — Does the Linux desktop app start and show its window? Runs in CI on a virtual screen:
-- **e2e-remote.ts** (578) — End-to-end test of remote access: a local relay (test login), a daemon that signs in to it,
+- **desktop-start.mjs** (88) — Does the Linux desktop app start and show its window? Runs in CI on a virtual screen:
+- **e2e-remote.ts** (579) — End-to-end test of remote access: a local relay (test login), a daemon that signs in to it,
 - **gen-protocol-index.mjs** (11) — Writes packages/protocol/src/gen/index.ts re-exporting every ts-rs generated type.
 - **macos-permissions.sh** (154) — NeuralAgent and macOS permissions (TCC), from a terminal. See docs/notes/system-integration.md. · `pane_url(), json_get(), signature(), status(), check(), setup()`
 - **release-collect.mjs** (64) — Release CI: picks one platform's build outputs, gives them stable names and writes the part of
@@ -806,7 +807,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **fake-llm.mjs** (78) — Fake OpenAI-compatible streaming chat endpoint, so Neural answers without a real model.
 - **install-local.sh** (44) — Installs a locally built NeuralAgent.app over /Applications and restarts app + daemon. · `pid()`
 - **launch.mjs** (177) — Frame series of the launch sequence (a cold start) on each surface, to check that it is one
-- **lib.mjs** (298) — Shared helpers for the dev/test tools in scripts/dev: repo paths, a safe test-daemon home, · `ROOT, DEV, sleep, DEFAULT_HOME, DEFAULT_VITE_PORT, realDataDir(), testHome(), daemonBin, relayBin, daemonInfo, readState, waitForFile(), connect(), redact` +17
+- **lib.mjs** (300) — Shared helpers for the dev/test tools in scripts/dev: repo paths, a safe test-daemon home, · `ROOT, DEV, sleep, DEFAULT_HOME, DEFAULT_VITE_PORT, realDataDir(), testHome(), daemonBin, relayBin, daemonInfo, readState, waitForFile(), connect(), redact` +17
 - **montage.mjs** (12) — One labelled contact sheet from many screenshots (cheaper to review than many images).
 - **neural-e2e.mjs** (202) — End-to-end check of Neural v2 against a test daemon and the scripted fake LLM (no model quota).
 - **neural-smoke.mjs** (96) — Short smoke test of Neural v2 with a REAL model (costs a few cents). The test daemon must have
@@ -816,9 +817,9 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **shot.mjs** (158) — Screenshot driver for the desktop UI (dev.html) against a test daemon, at standard sizes in
 - **subagent-fixture.mjs** (153) — Fake Claude Code conversation with background work, for the subagent screens (D65): a main · `IDS, writeFixture(), live()`
 - **test-app.sh** (198) — A second, real NeuralAgent next to the installed one: "NeuralAgent Test" (identifier · `die(), say(), json(), comm_of(), alive(), protected(), app_exe(), verify(), term(), app_pid(), cmd_build(), cmd_start(), cmd_stop(), show()` +1
-- **ui-check.mjs** (49) — The UI check of CI, and of a change before it is done: starts its own environment, opens every
+- **ui-check.mjs** (50) — The UI check of CI, and of a change before it is done: starts its own environment, opens every
 - **web-push.mjs** (132) — Web Push in Chromium: the web remote (/app) against a local relay (test sign-in) + daemon, with
-- **web-remote.mjs** (133) — The web remote (/app, also what the Android app loads) in a browser against a local relay
+- **web-remote.mjs** (134) — The web remote (/app, also what the Android app loads) in a browser against a local relay
 - **wv.mjs** (21) — Evaluate JS in the Android app's WebView over raw CDP and print the result + recent console.
 
 ## scripts/dev/macos/
@@ -863,3 +864,9 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **workspace.mjs** (65) — The workspace view: split panes (Gemini + Claude), the focused pane, a pane's Chat/Terminal
 - **ws-menu.mjs** (55) — Desktop sidebar workspaces: the right-click menu, renaming in place, moving a workspace and the
 - **zoom.mjs** (38) — Interface size (desktop): the setting in Settings → Appearance and the "120%" that shows while
+
+## scripts/net/
+- **cargo-run.sh** (8) — Cargo starts every program through this (.cargo/config.toml): test programs run under the network
+- **guard.mjs** (80) — The network guard: no test talks to anything but this computer. Runs a command, lets it reach
+- **guard.test.mjs** (49) — The guard itself: an attempt to leave makes a run red although the code hides the error and ends
+- **self.mjs** (11) — `import "./net/self.mjs"` as a script's first import: the script runs under the network guard, however

@@ -2,6 +2,7 @@
 //   xvfb-run -a dbus-run-session -- node scripts/desktop-start.mjs [path to the app]
 // The app has to be built with its own pages: `cargo build -p neuralagent-desktop --features
 // tauri/custom-protocol`. It gets a home and a service of its own, never the ones of the user.
+import "./net/self.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -93,6 +93,8 @@ jobs:
     env:
       # Line numbers in backtraces, but not gigabytes of debug info: the runner's disk is small.
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      # The network guard for the tests, as .cargo/config.toml has it for Linux and macOS.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER: node ${{ github.workspace }}\scripts\net\guard.mjs
     steps:
       - uses: actions/checkout@v4
       - name: Linux webview deps
@@ -121,7 +123,7 @@ jobs:
       - run: cargo build --workspace --locked
       - name: Daemon smoke test
         if: runner.os != 'Windows'
-        shell: bash
+        shell: node scripts/net/guard.mjs bash -e {0}
         run: |
           export NEURALAGENT_HOME="$RUNNER_TEMP/na-home"
           ./target/debug/neuralagentd serve > "$RUNNER_TEMP/daemon.out" 2>&1 &

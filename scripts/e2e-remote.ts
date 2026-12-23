@@ -4,6 +4,7 @@
 //
 // Usage: cargo build -p na-daemon && cargo build -p na-relay --features test-login
 //        node --experimental-strip-types scripts/e2e-remote.ts
+import "./net/self.mjs";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";

@@ -11,11 +11,12 @@
 // (computers list, workspace, Agents, Settings). `--keep` leaves relay + daemon running
 // until Ctrl+C (to explore by hand at http://127.0.0.1:<relay-port>/app/). Everything runs in a
 // fresh /tmp/na-web-remote-* folder and is stopped at the end.
+import "../net/self.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, openSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { ROOT, connect, daemonBin, isPhone, launchBrowser, montage, openPage, pageFaults, phoneTab, relayBin, skipTour, sleep, tap, waitForFile } from "./lib.mjs";
+import { ROOT, cleanEnv, connect, daemonBin, isPhone, launchBrowser, montage, openPage, pageFaults, phoneTab, relayBin, skipTour, sleep, tap, waitForFile } from "./lib.mjs";
 
 const { values: o } = parseArgs({
   options: {
@@ -38,7 +39,7 @@ const tmp = mkdtempSync("/tmp/na-web-remote-");
 mkdirSync(join(tmp, "proj"));
 const procs = [];
 const run = (bin, args, env, log) => {
-  const p = spawn(bin, args, { env: { ...process.env, RUST_LOG: "info", ...env }, stdio: ["ignore", "ignore", openSync(join(tmp, log), "w")] });
+  const p = spawn(bin, args, { env: cleanEnv({ RUST_LOG: "info", ...env }), stdio: ["ignore", "ignore", openSync(join(tmp, log), "w")] });
   procs.push(p);
 };
 const stopAll = () => procs.forEach((p) => p.kill("SIGTERM"));
