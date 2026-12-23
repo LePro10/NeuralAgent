@@ -2,10 +2,35 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <title>NeuralAgent</title>
+    <!-- Shown when the app's page cannot load (`server.errorPath`): no network, or the server is away.
+         It stands alone on purpose: nothing here may need the network. -->
+    <style>
+      body { margin: 0; min-height: 100vh; box-sizing: border-box; padding: 24px; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; background: Canvas; color: CanvasText; font: 17px/1.4 system-ui; }
+      h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+      p { margin: 0; max-width: 32ch; opacity: 0.7; }
+      button { margin-top: 12px; min-height: 50px; padding: 0 28px; border: 0; border-radius: 25px; background: CanvasText; color: Canvas; font: inherit; font-weight: 600; }
+      button:disabled { opacity: 0.5; }
+    </style>
   </head>
-  <body style="margin: 0; background: black; color: white; font: 16px system-ui; display: grid; place-items: center; min-height: 100vh">
-    <p>NeuralAgent could not reach the server. Check your connection and reopen the app.</p>
+  <body>
+    <h1>No connection</h1>
+    <p>Your agents keep working on your computer. Check this phone’s internet and try again.</p>
+    <button id="again" type="button">Try again</button>
+    <script>
+      // The app's server, as the native shell knows it (a debug build may use another one).
+      const app = `${window.WEBVIEW_SERVER_URL || "https://agent.neuralhub.dev"}/app/`;
+      const again = document.getElementById("again");
+      const go = () => {
+        again.disabled = true;
+        again.textContent = "Connecting…";
+        location.replace(app);
+      };
+      again.addEventListener("click", go);
+      // Back online: no tap needed.
+      window.addEventListener("online", go);
+    </script>
   </body>
 </html>

@@ -9,18 +9,16 @@ import { createRoot } from "react-dom/client";
 import "fluid-goo/styles.css";
 import { Button, ButtonLink, CheckmarkIcon, EllipsisIcon, FluidApp, Menu, SegmentedControl, Select, XmarkIcon } from "fluid-goo";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { loadWorld, parseLook, parseScene, parseView, SCENES, type DemoLook, type DemoScene, type DemoSummary, type DemoView, type DemoWorld } from "./api.ts";
+import { loadWorld, parseLook, parseScene, parseView, SHOWN_SCENES, type DemoLook, type DemoScene, type DemoSummary, type DemoView, type DemoWorld } from "./api.ts";
 
-const SCENE_NAMES: Record<DemoScene, string> = {
+const SCENE_NAMES: Record<(typeof SHOWN_SCENES)[number], string> = {
   grid: "Agents at work",
   permission: "Permission question",
   phone: "Answer on the phone",
-  neural: "Talk to Neural",
   files: "Files and changes",
   agents: "All agents",
   idle: "Quiet",
 };
-const SCHEME_LIST = ["night", "graphite", "midnight", "black", "dusk", "forest"] as const;
 /** The posters of the landing page, by scene (the still shown while the app starts). */
 const POSTER: Record<DemoScene, string> = { grid: "grid", permission: "permission", phone: "permission", neural: "neural", files: "files", agents: "agents", idle: "hero" };
 
@@ -29,11 +27,11 @@ const PHONE = { w: 390, h: 844 };
 /** What a phone's own status bar and home indicator take, inside the bezel view (CSS px of the screen). */
 const PHONE_INSET = { top: 47, bottom: 34 };
 const NOTE = "Simulated computer. Nothing you do here leaves this page.";
-/** Things the simulated Neural and Claude answer well, one tap from any scene: the demo is scripted, so say what works. */
+/** Things the simulated Claude answers well, one tap from any scene: the demo is scripted, so say what works. */
 const TRY: { label: string; text: string; to: string }[] = [
-  { label: "What are my agents doing?", text: "What are my agents doing?", to: "neural" },
-  { label: "Catch me up", text: "Catch me up", to: "neural" },
   { label: "Explain the cart total", text: "Explain how the cart total is computed", to: "claude-shop" },
+  { label: "Run the tests", text: "Run the tests", to: "claude-shop" },
+  { label: "Review the changes", text: "Review my changes", to: "claude-shop" },
 ];
 const HINT = "Keyboard: press Shift+Escape, or Escape twice, to leave the demo and get back to the toolbar.";
 
@@ -142,7 +140,7 @@ function HostStrip({ world }: { world: DemoWorld }) {
       setSum(world.summary());
       if (s.type === "agent-status" || s.type === "prompt-opened") names.set(s.agent, s.name);
       if (s.type === "prompt-answered") {
-        const who = s.by === "phone" ? "iPhone" : s.by === "desk" ? "Mac" : "Neural";
+        const who = s.by === "phone" ? "iPhone" : s.by === "desk" ? "Mac" : "another device";
         const agent = names.get(s.agent) ?? "The agent";
         setFlash(s.allow ? `Allowed on ${who}. ${agent} carries on at ${world.summary().host}.` : `Declined on ${who}. ${agent} stops.`);
         window.clearTimeout(timer);
@@ -347,7 +345,7 @@ function Stage({ q }: { q: URLSearchParams }) {
     const w = window.__naDemo;
     if (!w) return;
     try {
-      frame.current?.contentWindow?.__naDemoFrame?.navigate(t.to === "neural" ? "neural" : { agent: t.to });
+      frame.current?.contentWindow?.__naDemoFrame?.navigate({ agent: t.to });
     } catch {
       /* the frame is still loading */
     }
@@ -377,14 +375,11 @@ function Stage({ q }: { q: URLSearchParams }) {
   };
 
   const appearance = look.appearance ?? "dark";
-  const scheme = look.scheme ?? "night";
-  const cap = (x: string) => x[0]!.toUpperCase() + x.slice(1);
   const appearanceOptions = [
     { value: "dark", label: "Dark" },
     { value: "light", label: "Light" },
   ] as const;
-  const schemeOptions = SCHEME_LIST.map((x) => ({ value: x, label: cap(x) }));
-  const sceneOptions = SCENES.map((x) => ({ value: x, label: SCENE_NAMES[x] }));
+  const sceneOptions = SHOWN_SCENES.map((x) => ({ value: x, label: SCENE_NAMES[x] }));
   const deviceOptions = [
     { value: "desk", label: "Desktop" },
     { value: "phone", label: "Phone" },
@@ -394,7 +389,6 @@ function Stage({ q }: { q: URLSearchParams }) {
   const inline = (
     <>
       <SegmentedControl size="sm" aria-label="Appearance" options={appearanceOptions} value={appearance} onValueChange={(a) => push({ ...look, appearance: a })} />
-      <Select size="sm" aria-label="Colour scheme" options={schemeOptions} value={scheme} onValueChange={(v) => push({ ...look, scheme: v, accent: null })} />
       <Button variant="ghost" size="sm" onClick={() => void share()}>
         {copied ? "Link copied" : "Copy link"}
       </Button>
@@ -414,8 +408,6 @@ function Stage({ q }: { q: URLSearchParams }) {
       items={[
         { heading: "Appearance" },
         ...appearanceOptions.map((o) => ({ label: o.label, icon: appearance === o.value ? check : undefined, onSelect: () => push({ ...look, appearance: o.value }) })),
-        { heading: "Colour scheme" },
-        ...SCHEME_LIST.map((x) => ({ label: cap(x), icon: scheme === x ? check : undefined, onSelect: () => push({ ...look, scheme: x, accent: null }) })),
         { separator: true as const },
         { label: copied ? "Link copied" : "Copy link", onSelect: () => void share() },
         { label: "Replay the scene", onSelect: () => play(scene) },

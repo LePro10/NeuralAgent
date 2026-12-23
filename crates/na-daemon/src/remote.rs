@@ -771,8 +771,11 @@ fn envelope(core: &Arc<Core>, key: &StaticKey, from: &str, env: &str, sessions: 
                         if let Some(id) = id
                             && let Ok(res) = serde_json::to_vec(&crate::server::not_understood_res(&kind, id))
                         {
-                            let frame = s.e2e.lock().seal(&res);
-                            let _ = out.try_send(route(from, json!({ "k": "d", "sid": sid, "ct": b64(&frame) })));
+                            // Sealed frames are counted: seal only what is sent, in one step.
+                            if let Ok(slot) = out.try_reserve() {
+                                let mut e2e = s.e2e.lock();
+                                slot.send(route(from, json!({ "k": "d", "sid": sid, "ct": b64(&e2e.seal(&res)) })));
+                            }
                         }
                         return;
                     }
@@ -823,10 +826,11 @@ async fn serve_session(
         tokio::spawn(async move {
             while let Some(m) = out_rx.recv().await {
                 let Ok(pt) = serde_json::to_vec(&m) else { continue };
-                let frame = e2e.lock().seal(&pt);
-                if relay.send(route(&to, json!({ "k": "d", "sid": sid, "ct": b64(&frame) }))).await.is_err() {
-                    break;
-                }
+                // Sealed frames are counted, and this session has two senders (see `envelope`):
+                // wait for the slot first, then seal and send in one step.
+                let Ok(slot) = relay.reserve().await else { break };
+                let mut e2e = e2e.lock();
+                slot.send(route(&to, json!({ "k": "d", "sid": sid, "ct": b64(&e2e.seal(&pt)) })));
             }
         })
     };
@@ -838,6 +842,7 @@ async fn serve_session(
                     daemon_version: env!("CARGO_PKG_VERSION").into(),
                     host: core.host.clone(),
                     features: crate::neuralcore::features(&core.paths.root),
+                    run: Some(core.run.clone()),
                 })
                 .await;
             crate::server::run_channel(core, client, out, &mut rx).await;

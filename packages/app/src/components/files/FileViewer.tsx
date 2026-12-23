@@ -124,8 +124,8 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
   const tools = phone ? (
     editing ? (
       <NavigationBarGroup>
-        <NavigationBarButton icon={<XmarkIcon />} aria-label="Cancel" onClick={cancel} />
         <NavigationBarButton icon={saving ? <Spinner size="sm" /> : <CheckmarkIcon />} aria-label="Save" prominent={dirty} disabled={!dirty || saving} onClick={() => void save()} />
+        <NavigationBarButton icon={<XmarkIcon />} aria-label="Cancel" onClick={cancel} />
       </NavigationBarGroup>
     ) : (
       <NavigationBarGroup>
@@ -135,11 +135,11 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
     )
   ) : editing ? (
     <>
-      <Button size="sm" variant="ghost" onClick={cancel}>
-        Cancel
-      </Button>
       <Button size="sm" variant="primary" loading={saving} disabled={!dirty} onClick={() => void save()}>
         Save
+      </Button>
+      <Button size="sm" variant="ghost" onClick={cancel}>
+        Cancel
       </Button>
     </>
   ) : (
@@ -263,14 +263,14 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
         size="sm"
         title="The file changed on the computer"
         description="Someone (maybe an agent) changed it since you opened it. Saving replaces their version with yours."
-        actions={[{ label: "Cancel" }, { label: "Replace with mine", variant: "destructive", onClick: () => save(true) }]}
+        actions={[{ label: "Replace with mine", variant: "destructive", onClick: () => save(true) }, { label: "Cancel" }]}
       />
       <Dialog
         open={discard}
         onOpenChange={setDiscard}
         size="sm"
         title="Discard your changes?"
-        actions={[{ label: "Keep editing" }, { label: "Discard", variant: "destructive", onClick: () => setDraft(null) }]}
+        actions={[{ label: "Discard", variant: "destructive", onClick: () => setDraft(null) }, { label: "Keep editing" }]}
       />
     </>
   );

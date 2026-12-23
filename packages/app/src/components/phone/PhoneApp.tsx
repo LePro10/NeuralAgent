@@ -177,7 +177,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   // The page under the top one names Back.
   const under = useDaemon((c) => {
     const r = stack.at(-2);
-    if (!r) return PHONE_TABS.find((t) => t.id === tab)!.label;
+    if (!r) return PHONE_TABS.find((t) => t.id === tab)?.label ?? ""; // none: a shelved tab, left at once (above)
     return liveTitle(c.state, r) ?? titleOf(r);
   });
   const pages = useMemo(() => stack.filter((r) => r.k !== "agent"), [stack]);
@@ -205,9 +205,11 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
     icon: <Icon />,
     href: `#/${id}`,
     badge: id === "agents" && inbox.counts.needs ? inbox.counts.needs : undefined,
+    // Amber like everything that needs you; red is for what failed.
+    badgeTone: "warning",
   }));
 
-  // The AI light as chosen in Settings → Appearance, place by place (design.ts; default: all on):
+  // The AI light as chosen in Settings → Appearance, place by place (design.ts; by default calm while agents work):
   // the island = the run bar, the composer, the screen edge = a pane's edge.
   const light = useAiLight();
 

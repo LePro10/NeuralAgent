@@ -1,7 +1,7 @@
 # Fluid design (D94): a second design built on Fluid Goo
 
 > **Superseded by D96** ([redesign.md](redesign.md), 2026-12-09): Fluid Goo is the only design and
-> the twin pattern below is being removed. Kept for history.
+> the twin pattern below is gone from the code (2026-12-23). Kept for history.
 
 NeuralAgent has two designs. **neural** is the design the app always had (unchanged, the
 default). **fluid** renders the same app with [Fluid Goo](https://fluid-goo.oopsiedoopsie.dev)

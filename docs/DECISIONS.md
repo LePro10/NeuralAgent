@@ -215,7 +215,7 @@ the same input, so nothing visible changes for the user.
 ## D26 — Relay: one small Rust service, SQLite, opaque tokens
 
 `crates/na-relay` (axum) does sign-in, accounts, admin, routing and serves the web files; one
-container on .96 with a SQLite file in `/var/lib/neuralagent`. Access tokens are random strings
+container on the relay host with a SQLite file in `/var/lib/neuralagent`. Access tokens are random strings
 kept in memory for 15 minutes (a restart signs everyone in again silently via their refresh
 token); refresh tokens rotate and only their hashes are stored. Using an old refresh token
 again signs that device out (stolen-token signal). No JWT: nothing to verify offline, and
@@ -259,10 +259,10 @@ required and the signature counter must not go backwards.
 
 ## D31 — Pull deployment from GHCR with health check and rollback
 
-CI builds the relay image and pushes it to GHCR (only after the relay tests pass). On .96 a
+CI builds the relay image and pushes it to GHCR (only after the relay tests pass). On the relay host a
 systemd timer runs `update.sh` every 5 minutes: pull, start, wait for the container's health
 check, otherwise go back to the previous image. No inbound deploy access, no secrets in CI
-for the server. Until the read token is on .96, images are built on the server by hand.
+for the server. Until the read token is there, images are built on the server by hand.
 
 ## D32 — Web remote keys: IndexedDB CryptoKeys, bytes only as a fallback (2026-10-30)
 
@@ -390,12 +390,12 @@ starts `release.yml`.
 **Release storage on the relay.** CI uploads each file with a bearer token
 (`RELEASE_UPLOAD_TOKEN`, only in GitHub secrets and `relay.env`) to
 `/api/releases/<v>/files/<name>`, then publishes `manifest.json`. Unpublished uploads are
-invisible. The relay keeps the newest three published versions (the disk on .96 is small) and
+invisible. The relay keeps the newest three published versions (the disk of the relay host is small) and
 drops stale uploads. Pre-releases (`-beta.1`) reach only clients already on a pre-release and
 never the public download links.
 
 **Desktop updates.** Tauri updater with our own minisign key (private key in GitHub secrets and
-`~/.neuralagent-secrets`, password in the keychain), dynamic endpoint
+outside the repo), dynamic endpoint
 `/api/update/{target}/{arch}/{current}` (204 when up to date). The app checks 15 s after start
 and every 6 h and offers "Install" in a toast; Settings → Updates shows both versions. The
 service runs from a versioned copy (`<data>/bin/neuralagentd-<v>`), so installing replaces the
@@ -490,7 +490,7 @@ hashed assets immutable) and offer a reload. Code: `packages/app/src/lib/updates
 blindly: it shows Retry.
 
 ## D45 — iOS-grade design foundation: modes, appearance, phone navigation, activity marks (2026-10-30)
-`packages/ui` is rebuilt as the base for all screens; the guide is `docs/notes/design-system.md`.
+`packages/ui` is rebuilt as the base for all screens; the guide today is `docs/notes/redesign.md` (D96).
 Sizes follow the shell's own `data-mode` (phone/desktop), not the viewport. On phones that means
 iOS type roles (large title 34, body 17/16, inputs 16 px against zoom), 44 px tap targets, 50/62 px
 rows and 22–25 px icons. Every scheme has light and dark, chosen by an Appearance setting
@@ -1223,7 +1223,8 @@ from our data, layout changes included; a Claude agent opens as a chat, the term
 away; a pane lights up only when it needs the person or failed; a tour on first run and after
 feature updates. Library gaps and bugs are fixed upstream in the owner's `fluid-goo` repo (release
 only with the owner's go), not worked around here. The neural components, the twins, `byDesign`
-and the scheme/accent themes are deleted at the end of the round. Plan, principles and build rules:
+and the scheme/accent themes are deleted at the end of the round (the halves and `byDesign`: done
+2026-12-23, `oneDesign.test.ts`). Plan, principles and build rules:
 `docs/notes/redesign.md`. Alternatives: upgrading the twins in place (keeps the cause); keeping
 both designs (double work for every screen, and the owner does not want the old one).
 
@@ -1406,3 +1407,121 @@ otherwise (`docs/notes/neuralcore.md`). Sign-in: "Continue with Neural" is a gen
 the relay, shown only when configured. Alternatives rejected: keep Autopilot shelved (dead weight in a public
 repo); a settings form for the Core token (it would make the feature visible to everyone).
 
+## D104 — Terminal: input order, history on narrow screens, honest status (2026-12-22)
+**Input order.** The daemon ran every request in its own task, so keys sent together could swap. Now
+`Conn` (`crates/na-daemon/src/server.rs`) does terminal input itself, in order (a writer thread per
+terminal takes it, so a program that does not read blocks nobody), and requests whose order counts
+share a *lane* (sizes, prompts and chat actions, layout, settings, one file, one upload). The client
+(`DaemonClient.type`) numbers its input (`term_write.typist` + `n`, feature `typed_once`): what was on
+its way when a connection dropped is sent again and taken once. After 20 s without a connection it is
+dropped and the app says so: an Enter meant for a question that is long gone is worse than nothing.
+Older daemons get one message after the other; older clients send no numbers and still get the order.
+
+**Narrow screens.** `vt100` cuts rows when it gets narrower. `crates/na-daemon/src/reflow.rs` replays
+the content into a screen of the new size instead (wraps like a real terminal, 15–55 ms for 5,000
+lines, sizes that are already outdated are skipped). A program that redraws in place (an agent's CLI)
+counts its rows, so its visible rows are cut as before, but their ends are remembered and come back
+once the row fits again or has scrolled into the history: no ghost rows, nothing lost. Alternatives
+rejected: always wrap (ghosts in agents' screens, measured), keep the raw output and replay it (4 MB
+per terminal, replays old resizes wrongly).
+
+**Status.** A terminal works while a command has it (the terminal's foreground process group), not
+while something is printed. Editors, pagers and servers (a command that printed a local address)
+count only while they print by themselves; a server that works on something (processor time) counts.
+Windows and SSH terminals do not tell: output decides there.
+
+## D105 — The app finishes an update while agents run (2026-12-22)
+An update replaces the app at once, but the old background service kept running until no agent was
+alive: with agents always open, never. Now the app says so in the sidebar ("Finish the update") and in
+Settings → About, and one tap switches the service (`packages/app/src/lib/serviceSwitch.ts`). Agents with
+a conversation resume in it; the service leaves a marker (`host.resume`) so that it starts them again even
+if "Resume after a restart" is off. The app looks first at what a switch would cost: an agent in the middle
+of a turn, a command in a terminal, an agent that cannot resume. If there is any, it names it and offers
+"When done" (D106). It never switches by itself while anything runs. Alternatives rejected: hand the terminals'
+file descriptors to the new service (works on Unix only, ties two versions' internals together); switch
+quietly at night (stops things nobody was asked about).
+
+## D106 — When in doubt, something runs (2026-12-22)
+"Working" says whether something happens; it does not say whether something would be lost. An editor
+with unsaved text, a server, a Python prompt and a background job all rest most of the time. So the
+service lists what runs in every session (`crates/na-daemon/src/running.rs`, `Session.running`; missing
+means "cannot tell": an older service, SSH):
+
+- **Terminals.** One name per command line, from the system's process list. A terminal rests only when its
+  shell waits at its prompt, which shows in the terminal's mode; so a loop of short commands, `read`, the
+  shell computing and `exec vim` count without a gap. What was there before the first line was entered
+  belongs to the shell (Powerlevel10k keeps processes for good); checked with bash, zsh, fish, Starship.
+  A shell without a line editor (`dash`) never shows a prompt: it always counts. Windows has no such mode:
+  a terminal rests there after 10 s without a command and without work of its own.
+- **Agents.** The commands they started that still run (a dev server), as far as they can be told from their own
+  servers (MCP, language servers). Claude Code
+  gives each command a session of its own and keeps its servers in the agent's (checked with 2.1), so
+  such a command shows from the first second, also before the first message. For other agents the time decides: what
+  came with the first turn or later. Started with a prompt, only what a shell runs counts in their first 20 s.
+  An agent started with a prompt counts itself until its first turn, but no longer than 60 s, and not once its
+  screen has been silent for 20 s: `/cost`, a menu or a sign-in screen waits for the user, and no hook says so.
+
+The switch of D105 names each with its folder, counts "working" as well, says so where nobody can tell, and
+"When done" waits until nothing has run for 30 s.
+
+Known limit the other way: an agent's own helper that looks like a command counts for as long as it runs. That
+is one with a session of its own, and a language or MCP server that comes up only after a typed message. The app
+then asks before every switch, and "When done" waits until that agent is closed.
+
+Known limits, all taken for "nothing runs":
+- What looks exactly like a prompt: `read -e` in bash, `read -sk` and `vared` in zsh, `read` in fish, and
+  scripts in front that use the first two.
+- A background job of a terminal in which no line was ever entered with Enter, only with Ctrl-J.
+- Agents other than Claude Code: a command started before the first message, and one in the first 20 s of a
+  start with a prompt whose shell made way for it (`bash -c 'server'`) without a session of its own.
+
+**Typing across a restart.** `HelloOk.run` is new with every start of the service. If it changed, the
+shell the user typed into is gone: queued input is dropped, and so is what follows without a pause,
+because the end of a line in a new shell is a different command. One message holds at most 16 MB (11 MB
+over the relay), so pasted text goes in pieces and more than 8 MB is refused with a message.
+
+**CI runs on GitHub's runners only**, for everybody the same; `scripts/check-public.mjs` keeps it so.
+
+## D107 — No test leaves the computer (2026-12-23)
+A test that talks to the live relay by mistake is easy to miss: the code hides the error, or the request even
+succeeds. So every test run is started by `scripts/net/guard.mjs`. Only localhost and Unix sockets can be
+reached; any other try fails at once, is written down with the program (and the Rust test) it came from, and makes
+the whole run red, whatever the tests themselves say.
+
+- **Node**: a preloaded module closes sockets, names and packets, and hands itself on to children and workers.
+- **Linux, every program**: a small preloaded C library does the same for the Rust tests, the test daemon and
+  relay, git, a shell and Chromium. `cargo test` gets there through the `runner` in `.cargo/config.toml`;
+  `cargo run` is left alone.
+- **Everywhere**: a proxy on 127.0.0.1 that refuses and counts, for what reads it from the environment.
+- **One exception, refused but not counted**: on a computer with IPv6 Chromium connects a datagram socket to one
+  fixed address to learn whether there is a route. That sends nothing. A packet there, or any other port, address
+  or kind of socket, still makes the run red.
+
+Not covered: on macOS and Windows a Rust or C program that opens a connection itself (the relay's WebSocket does);
+the same tests run on Linux, where it shows. Also a statically linked program that ignores the proxy, a process
+started with an empty environment, and the Android unit tests, which Gradle runs (plain Java, no network code).
+
+`NA_NET=open` switches it off for one command, for a run that must reach something real. It is never set in CI.
+Alternatives: a network namespace needs rights that CI on macOS and Windows and many computers do not give; a
+stand-in for each address in the code only covers the addresses somebody thought of.
+
+## D108 — Yes left, the way out right; the phone is calm while agents work (2026-12-23)
+- **Allow stands left and Deny right, everywhere**: the agents list, a chat, the phone. One wrapper does it
+  (`packages/ui/ui/components/ai/Ask.tsx`: `Ask`, `AllowDeny`, `useYesFirst`). Fluid Goo's asks put the way out
+  first and have no prop for it, so the wrapper moves the answer in the page itself; reversing it in CSS would
+  leave the Tab key and screen readers in the old order.
+- **Every dialog and form the same**: what you want to do left, "Cancel" right (`buttonOrder.test.ts` reads the
+  source). A button keeps its place while a dialog is open: "Switch now" is always the left one, and the list of
+  agents to send a file to stays as it was opened. Why: the same question looked mirrored in two places, and a
+  habit then hits the wrong button.
+- **An Allow in the agents list counts only for the question you saw** (`lib/steady.ts`): the button has to stand
+  still with the same question for a second after it appeared or the list moved it, 300 ms after scrolling.
+  Otherwise nothing is sent and a short sentence says so. Why: a question that comes in moves the rows, and a tap
+  meant for one agent, or a double tap, allowed something for another. Deny counts at once.
+- **On the phone the screen's edge, the island and a working agent's row light up only for needs you and
+  failed** (amends D100, "all on"; the desktop keeps that). There the edge is the whole screen, and one agent
+  working is the normal case. The message field keeps its rim. Whoever chose a light in Settings keeps it.
+  Known limit: up to now the default was saved along with other choices, so "all on" chosen by hand on a phone
+  cannot be told from it and becomes calm once.
+- The Agents tab's count is amber (needs you); red stays for what failed. The phone's list has the desktop's
+  groups: "Finished" (not looked at yet) and "Other agents".

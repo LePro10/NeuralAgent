@@ -27,6 +27,8 @@ export interface Transport {
   stale?(): void;
   /** Optional: bytes still waiting to go out (a big upload on a slow uplink delays every answer). */
   sending?(): number;
+  /** The most bytes one message may have (default `MAX_MESSAGE`); a bigger one would end the connection. */
+  limit?: number;
   onmessage: ((text: string) => void) | null;
   onclose: ((reason: string) => void) | null;
 }
@@ -56,6 +58,26 @@ export const SLOW_UPLINK = 100_000;
 export const drainedBy = (prev: number, bytes: number, now = Date.now()) => (bytes > 64_000 ? Math.max(prev, now) + (bytes / SLOW_UPLINK) * 1000 : prev);
 /** Requests made while reconnecting wait this long for the connection before failing. */
 export const REQUEST_WAIT = 20_000;
+/** The computer orders terminal input and takes input sent twice only once (`Request.term_write`). */
+const TYPED_ONCE = "typed_once";
+/** Terminal input on its way at once; what is typed meanwhile goes together in the next message. */
+const IN_FLIGHT = 32;
+
+/** What the computer takes in one message over the local connection. */
+export const MAX_MESSAGE = 16 << 20;
+/** The most text one paste into a terminal may have, and the size of the pieces it travels in. */
+export const MAX_TYPED = 8_000_000;
+const TYPED_PIECE = 128_000;
+/** After a terminal started anew, typing that goes on without a pause of this long was meant for the old one. */
+export const RETYPE_PAUSE = 1_500;
+/** Typed this shortly before the restart: probably still typing. */
+const JUST_TYPED = 10_000;
+
+/**
+ * Why input did not reach a terminal: the computer was away for long, its service (and with it
+ * the terminal) started anew in the middle of it, or it was too much.
+ */
+export type LostInput = "away" | "restarted" | "too_much";
 
 export class RequestError extends Error {
   code: ApiError["code"];
@@ -76,6 +98,17 @@ export interface CvSink {
   /** The conversation (attach, reconnect, or the transcript changed). */
   reset(res: CvAttachResult): void;
   event(ev: CvEvent): void;
+}
+
+/** A piece of terminal input until the computer has taken it. */
+interface Typed {
+  n: number;
+  data: string;
+  at: number;
+  /** On its way over the current connection / was sent at least once. */
+  sent: boolean;
+  tried: boolean;
+  done: { resolve: () => void; reject: (e: Error) => void }[];
 }
 
 interface Attached {
@@ -112,6 +145,17 @@ export class DaemonClient {
   /** A call is on: started again after a reconnect (the conversation lives in the daemon). */
   private calling = false;
   private terms = new Map<string, Attached>();
+  /** Terminal input by session, oldest first (see `type`). */
+  private typed = new Map<string, Typed[]>();
+  private typedN = 0;
+  private readonly typist = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  private lostInputListeners = new Set<(why: LostInput) => void>();
+  /** This start of the daemon (`HelloOk.run`); null before the first hello. */
+  private run: string | null = null;
+  /** By session: when something was typed last, and whether that left a line without its Enter. */
+  private lines = new Map<string, { at: number; open: boolean }>();
+  /** Terminals that started anew while somebody typed: nothing gets in before a pause. */
+  private cut = new Map<string, { until: number; told: boolean }>();
   /** Keyed by `cvKey(sid, agent)`. */
   private cvs = new Map<string, { sinks: Set<CvSink>; gen: number; sid: string; agent?: string }>();
   private retry = 0;
@@ -122,7 +166,7 @@ export class DaemonClient {
   private attemptAt = 0;
   /** The transport said hello: requests can go out. */
   private live = false;
-  private waiters = new Set<() => void>();
+  private waiters = new Set<(t: Transport | null) => void>();
   /** Heartbeat: when something last came in, and the deadline of an unanswered ping. */
   private lastIn = 0;
   private deadline = 0;
@@ -159,6 +203,12 @@ export class DaemonClient {
   onHello(l: (daemonVersion: string) => void) {
     this.helloListeners.add(l);
     return () => void this.helloListeners.delete(l);
+  }
+
+  /** Fired when something typed into a terminal did not reach it. */
+  onLostInput(l: (why: LostInput) => void) {
+    this.lostInputListeners.add(l);
+    return () => void this.lostInputListeners.delete(l);
   }
 
   /** Desktop app: act as the host's UI for remote clients (see `Request` `host_ui`). */
@@ -204,7 +254,9 @@ export class DaemonClient {
     clearTimeout(this.timer);
     clearInterval(this.beat);
     this.t?.close();
+    this.live = false;
     this.wakeWaiters();
+    for (const sid of [...this.typed.keys()]) this.dropTyped(sid, new Error("offline"));
   }
 
   /**
@@ -290,25 +342,26 @@ export class DaemonClient {
     this.setStatus("offline");
   }
 
+  /** The connection is live (or closed for good): waiting requests go out, in the order they were made. */
   private wakeWaiters() {
-    for (const w of this.waiters) w();
+    const waiting = [...this.waiters];
     this.waiters.clear();
+    for (const w of waiting) w(this.live ? this.t : null);
   }
 
-  /** Resolves when requests can go out (or after `ms`, rejecting). */
-  private whenLive(ms: number): Promise<Transport> {
-    if (this.t && this.live) return Promise.resolve(this.t);
-    if (this.closed) return Promise.reject(new Error("offline"));
-    return new Promise((resolve, reject) => {
-      const done = () => {
-        clearTimeout(timer);
-        this.waiters.delete(done);
-        if (this.t && this.live) resolve(this.t);
-        else reject(new Error(this.closed ? "offline" : "Not connected to the computer. Try again in a moment."));
-      };
-      const timer = setTimeout(done, ms);
-      this.waiters.add(done);
-    });
+  /** Runs `go` as soon as requests can go out: now, or when the connection is back (null after `ms`). */
+  private whenLive(ms: number, go: (t: Transport | null) => void) {
+    if (this.t && this.live) return go(this.t);
+    if (this.closed) return go(null);
+    const done = (t: Transport | null) => {
+      clearTimeout(timer);
+      go(t);
+    };
+    const timer = setTimeout(() => {
+      this.waiters.delete(done);
+      go(null);
+    }, ms);
+    this.waiters.add(done);
   }
 
   private setStatus(s: ConnStatus) {
@@ -361,6 +414,7 @@ export class DaemonClient {
         this.host = m.host;
         this.daemonVersion = m.daemon_version;
         this.features = m.features ?? [];
+        this.startedAnew(m.run ?? "");
         if (this.hostUi) t.send(JSON.stringify({ t: "host_ui_register", on: true }));
         for (const l of this.helloListeners) l(m.daemon_version);
         // Resume where we were; the daemon answers with replayed events or a snapshot.
@@ -370,6 +424,7 @@ export class DaemonClient {
         this.lastTick = Date.now();
         this.beat = setInterval(this.tick, 2_000);
         this.wakeWaiters();
+        this.flushTyped();
         return;
       }
       this.onMsg(m);
@@ -471,17 +526,25 @@ export class DaemonClient {
    * `REQUEST_WAIT`) instead of failing at once, so a short reconnect does not break the UI.
    */
   req<T = unknown>(r: Request): Promise<T> {
-    const send = (t: Transport) => {
-      const id = this.nextId++;
-      return new Promise<T>((resolve, reject) => {
-        this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
-        const text = JSON.stringify({ t: "req", id, req: r });
-        this.drained = drainedBy(this.drained, text.length);
-        t.send(text);
-      });
-    };
-    if (this.t) return send(this.t);
-    return this.whenLive(REQUEST_WAIT).then(send);
+    return new Promise<T>((resolve, reject) =>
+      this.whenLive(REQUEST_WAIT, (t) => {
+        if (t) this.send(t, r, resolve as (v: unknown) => void, reject);
+        else reject(new Error(this.closed ? "offline" : "Not connected to the computer. Try again in a moment."));
+      }),
+    );
+  }
+
+  private send(t: Transport, r: Request, resolve: (v: unknown) => void, reject: (e: Error) => void) {
+    const id = this.nextId++;
+    this.pending.set(id, { resolve, reject });
+    const text = JSON.stringify({ t: "req", id, req: r });
+    const limit = t.limit ?? MAX_MESSAGE;
+    if (text.length * 3 > limit && new TextEncoder().encode(text).length > limit) {
+      this.pending.delete(id);
+      return reject(new RequestError({ code: "bad_request", message: "That is too big to send at once." }));
+    }
+    this.drained = drainedBy(this.drained, text.length);
+    t.send(text);
   }
 
   /** Streams a session's terminal into `sink` until the returned function is called. */
@@ -591,9 +654,147 @@ export class DaemonClient {
     await run;
   }
 
+  /** Types into a terminal; see `type`. */
   write(sid: string, data: string) {
-    this.req({ m: "term_write", p: { sid, data } }).catch(() => {});
+    this.type(sid, data).catch(() => {});
   }
+
+  /**
+   * Types into a terminal, resolved once the computer has it. Input arrives in the order it was
+   * typed and exactly once: what was on its way when the connection dropped is sent again (the
+   * computer knows it by its number), and what is typed meanwhile follows. After `REQUEST_WAIT`
+   * without a connection all of it is dropped (`onLostInput`): half a line, or an Enter meant for
+   * a question that is long gone, would be worse than nothing. For the same reason nothing typed
+   * for a terminal that ended with its service goes into the new one (`startedAnew`).
+   */
+  type(sid: string, data: string): Promise<void> {
+    if (!data) return Promise.resolve();
+    if (this.closed) return Promise.reject(new Error("offline"));
+    if (data.length > MAX_TYPED) {
+      this.lostInput("too_much");
+      return Promise.reject(new Error("That is too much text for a terminal."));
+    }
+    const at = Date.now();
+    const cut = this.cut.get(sid);
+    if (cut && at < cut.until) {
+      cut.until = at + RETYPE_PAUSE;
+      if (!cut.told) this.lostInput("restarted");
+      cut.told = true;
+      return Promise.reject(new Error("The terminal started anew. Type it again."));
+    }
+    this.cut.delete(sid);
+    this.lines.set(sid, { at, open: leavesLineOpen(data) ?? this.lines.get(sid)?.open ?? false });
+    return new Promise((resolve, reject) => {
+      const q = this.typed.get(sid) ?? [];
+      this.typed.set(sid, q);
+      // A big paste goes in pieces: one message of it would hold up everything else, or be too big.
+      for (let i = 0; i < data.length; ) {
+        let end = Math.min(i + TYPED_PIECE, data.length);
+        if (end < data.length && isHighSurrogate(data, end - 1)) end--;
+        const last = end === data.length;
+        q.push({ n: ++this.typedN, data: data.slice(i, end), at, sent: false, tried: false, done: [{ resolve: last ? resolve : () => {}, reject }] });
+        i = end;
+      }
+      this.pump(sid);
+    });
+  }
+
+  private lostInput(why: LostInput) {
+    for (const l of this.lostInputListeners) l(why);
+  }
+
+  /**
+   * Hello from a daemon: if it is not the one from before, its terminals are new ones, with an empty
+   * line. The rest of a line that began in the old one would be a command of its own, so what waits
+   * is dropped, and what follows too until the typing pauses.
+   */
+  private startedAnew(run: string) {
+    const before = this.run;
+    this.run = run;
+    if (before === null || before === run) return;
+    const now = Date.now();
+    let lost = false;
+    for (const sid of new Set([...this.lines.keys(), ...this.typed.keys()])) {
+      const line = this.lines.get(sid);
+      const told = !!line?.open || this.typed.has(sid);
+      if (told || (line && now - line.at < JUST_TYPED)) this.cut.set(sid, { until: now + RETYPE_PAUSE, told });
+      lost ||= told;
+      this.dropTyped(sid, new Error("The terminal started anew. Type it again."));
+    }
+    this.lines.clear();
+    if (lost) this.lostInput("restarted");
+  }
+
+  /** The connection is back: input goes on where it stopped, or is dropped when it is too old. */
+  private flushTyped() {
+    let lost = false;
+    for (const [sid, q] of [...this.typed]) {
+      if (q[0] && Date.now() - q[0].at > REQUEST_WAIT) {
+        lost = true;
+        this.dropTyped(sid, new Error("Not connected to the computer. Type it again."));
+      } else this.pump(sid);
+    }
+    if (lost) this.lostInput("away");
+  }
+
+  private dropTyped(sid: string, e: Error) {
+    const q = this.typed.get(sid) ?? [];
+    this.typed.delete(sid);
+    for (const x of q) for (const d of x.done) d.reject(e);
+  }
+
+  /** Sends what may go now. An older computer mixes up input it gets at the same time: one message
+   * after the other then, with everything typed meanwhile in the next one. */
+  private pump(sid: string) {
+    const q = this.typed.get(sid);
+    if (!q || !this.t || !this.live) return;
+    const numbered = this.has(TYPED_ONCE);
+    const room = numbered ? IN_FLIGHT : 1;
+    let away = q.filter((x) => x.sent).length;
+    for (let i = away; i < q.length && away < room; i++, away++) {
+      const x = q[i]!;
+      // The last free place takes along what waits behind it. Enter stays on its own: agents take
+      // text and Enter in one piece for a paste.
+      if (away === room - 1 && !x.tried && x.data !== "\r") {
+        let end = i + 1;
+        while (end < q.length && !q[end]!.tried && q[end]!.data !== "\r" && x.data.length < 64_000) {
+          const y = q[end++]!;
+          x.data += y.data;
+          x.n = y.n;
+          x.done.push(...y.done);
+        }
+        q.splice(i + 1, end - i - 1);
+      }
+      x.sent = x.tried = true;
+      const taken = (e?: Error) => {
+        if (!q.includes(x)) return;
+        q.splice(q.indexOf(x), 1);
+        for (const d of x.done) if (e) d.reject(e); else d.resolve();
+        if (!q.length && this.typed.get(sid) === q) this.typed.delete(sid);
+        else this.pump(sid);
+      };
+      const failed = (e: Error) => {
+        if (e instanceof RequestError) return taken(e);
+        // The connection dropped before the answer. Without numbers nobody knows whether it
+        // arrived, and the rest would be missing its start.
+        if (numbered) x.sent = false;
+        else this.dropTyped(sid, e);
+      };
+      this.send(this.t, { m: "term_write", p: numbered ? { sid, data: x.data, typist: this.typist, n: x.n } : { sid, data: x.data } }, () => taken(), failed);
+      // The transport may have failed at once.
+      if (!this.t || !this.live) return;
+    }
+  }
+}
+
+const isHighSurrogate = (s: string, i: number) => (s.charCodeAt(i) & 0xfc00) === 0xd800;
+
+/** Whether a line without its Enter stands in the terminal after `data`; null: it says nothing about that. */
+function leavesLineOpen(data: string): boolean | null {
+  if (data.includes("\x1b[201~")) return true; // a paste: not sent off yet, whatever it ends with
+  const text = data.replace(/\x1b(?:\[[0-9;?<]*[ -/]*[@-~]|O.|\][^\x07\x1b]*(?:\x07|\x1b\\)?)/g, "");
+  if (!text) return null; // arrows, or the terminal answering a question
+  return !/[\r\n\x03\x04\x15]$/.test(text); // Enter, Ctrl-C, Ctrl-D, Ctrl-U
 }
 
 /** Map key of a Claude view stream: the session, or one of its subagents. */

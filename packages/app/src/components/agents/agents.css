@@ -98,7 +98,26 @@
   gap: var(--fg-space-2);
 }
 
-.na-ask__sent {
+.na-ask__text--wait {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+/* Where the buttons will be: as high as they are, before the question is there and after the answer. */
+.na-ask__place {
+  display: grid;
+  align-items: center;
+}
+
+.na-ask__place > * {
+  grid-area: 1 / 1;
+}
+
+.na-ask__place > .na-ask__actions {
+  visibility: hidden;
+}
+
+.na-ask__note {
   margin: 0;
   color: var(--fg-label-secondary);
 }

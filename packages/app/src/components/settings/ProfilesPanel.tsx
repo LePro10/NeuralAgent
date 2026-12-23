@@ -141,11 +141,11 @@ function ProfileEditor({ profile, onDone }: { profile: Profile | null; onDone: (
         </Block>
       </SettingsGroup>
       <Actions>
-        <Button variant="soft" onClick={onDone}>
-          Cancel
-        </Button>
         <Button loading={busy} disabled={!valid} onClick={() => void save()}>
           Save
+        </Button>
+        <Button variant="soft" onClick={onDone}>
+          Cancel
         </Button>
         {profile && (
           <Button className="na-set-actions__end" variant="danger" onClick={remove}>

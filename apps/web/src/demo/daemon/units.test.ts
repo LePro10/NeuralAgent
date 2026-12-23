@@ -165,9 +165,12 @@ test("reset keeps the ids and drops what the visitor did", async () => {
   const c = await open(w, "desk");
   const before = Object.keys(snapshotOf(c).sessions).sort();
   const ws = snapshotOf(c).workspaces[0].id;
-  const r = await c.req("session_start", { workspace_id: ws, profile_id: "shell" }, 4000);
+  const r = await c.req("session_start", { workspace_id: ws, profile_id: "shell" });
   assert.ok(r.ok);
+  // The world says when it is rebuilt; how long that takes depends on how busy the machine is.
+  const ready = new Promise<void>((done) => w.on((e) => e.type === "scene-ready" && done()));
   w.reset();
+  await ready;
   await c.until(() => c.msgs.filter((m) => m.t === "snapshot").length >= 2);
   const after = Object.keys(c.msgs.filter((m) => m.t === "snapshot").at(-1).state.sessions).sort();
   assert.deepEqual(after, before);

@@ -701,6 +701,8 @@ export class RelayLink {
           },
           stale: () => this.wake(),
           sending: () => this.ws?.bufferedAmount ?? 0,
+          // The relay takes 16 MiB; sealing and base64 add a good third.
+          limit: 11 << 20,
           onmessage: null,
           onclose: null,
         };

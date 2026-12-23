@@ -288,8 +288,8 @@ const ACTIONS: Record<string, string> = {
   layout_set: "Changed the layout",
   worktree_merge: "Merged",
   worktree_discard: "Discarded",
-  workspace_add: "Added a workspace",
-  workspace_update: "Changed a workspace",
+  workspace_add: "Added a project",
+  workspace_update: "Changed a project",
   remote_enable: "Disconnected remote",
 };
 
@@ -318,7 +318,7 @@ function Activity() {
     <SettingsGroup
       data-setting="activity"
       title="Activity"
-      footer={entries.length ? "What phones, browsers and Neural did on this computer. Refused actions are listed too." : "Nothing yet. What phones, browsers and Neural do on this computer shows up here."}
+      footer={entries.length ? "What phones and browsers did on this computer. Refused actions are listed too." : "Nothing yet. What phones and browsers do on this computer shows up here."}
     >
       {shown.map((a, i) => (
         <SettingRow

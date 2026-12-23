@@ -4,9 +4,10 @@
 //
 // Usage: cargo build -p na-daemon && cargo build -p na-relay --features test-login
 //        node --experimental-strip-types scripts/e2e-remote.ts
+import "./net/self.mjs";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { b64, clientStart, exportPublic, fingerprint, generateStaticKey, unb64, type Session } from "../packages/crypto/src/index.ts";
@@ -63,7 +64,7 @@ async function until<T>(f: () => T | undefined | Promise<T | undefined>, what: s
 }
 
 function run(bin: string, args: string[], env: Record<string, string>) {
-  const p = spawn(join(root, "target/debug", bin), args, { env: { ...process.env, RUST_LOG: "info", ...env }, stdio: ["ignore", "ignore", "pipe"] });
+  const p = spawn(join(process.env.CARGO_TARGET_DIR ?? join(root, "target"), "debug", bin), args, { env: { ...process.env, RUST_LOG: "info", ...env }, stdio: ["ignore", "ignore", "pipe"] });
   let log = "";
   p.stderr!.on("data", (d) => (log += d));
   procs.push(p);
@@ -92,6 +93,7 @@ ok(true, "relay running");
 // Update server stand-in: always offers 9.9.9 (what the host reports to remotes).
 const updates = createServer((req, res) => {
   if (req.url?.startsWith("/api/update/")) res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ version: "9.9.9", notes: "e2e" }));
+  else if (req.url?.startsWith("/models/")) res.writeHead(200).end("not the model");
   else res.writeHead(404).end();
 }).listen(0, "127.0.0.1");
 await new Promise((r) => updates.once("listening", r));
@@ -103,6 +105,8 @@ const daemonOut = run("neuralagentd", ["serve"], {
   HOME: join(tmp, "hosthome"),
   NEURALAGENT_RELAY: RELAY,
   NEURALAGENT_UPDATE_URL: `http://127.0.0.1:${(updates.address() as any).port}`,
+  // The real models only on purpose: NA_NET=open.
+  ...(process.env.NA_NET === "open" ? {} : { NEURALAGENT_MODELS_URL: `http://127.0.0.1:${(updates.address() as any).port}/models` }),
 });
 // The daemon logs to a file in its home; stderr only has what came before logging started.
 daemonLog = () => {
@@ -314,6 +318,39 @@ await sleep(800);
 await web.req({ m: "term_write", p: { sid: s.id, data: "echo web-$((20+3))\r" } } as any);
 await until(() => webOut.includes("web-23"), "web terminal output");
 ok(true, "browser types into the shell and sees the output");
+
+// Typing goes on while the connection drops twice: every key arrives, once and in order.
+{
+  const file = join(wsDir, "typed.txt");
+  const typed = () => {
+    try {
+      return readFileSync(file, "utf8");
+    } catch {
+      return undefined;
+    }
+  };
+  await web.type(s.id, `stty -echo; cat > '${file}'\r`);
+  await until(() => typed() !== undefined, "cat runs");
+  const keys = Array.from({ length: 200 }, (_, i) => "abcdefghijklmnopqrstuvwxyz"[i % 26]).join("");
+  const sent: Promise<void>[] = [];
+  let drops = 0;
+  for (const [i, k] of [...keys].entries()) {
+    sent.push(web.type(s.id, k));
+    if (i % 9 === 0) await sleep(5);
+    if (i === 60 || i === 130) {
+      (link as unknown as { ws: WebSocket }).ws.close();
+      await until(() => web.status !== "open" || undefined, "connection dropped");
+      drops++;
+    }
+    if (i === 100) await until(() => web.status === "open" || undefined, "connected again", 20000);
+  }
+  await Promise.all(sent);
+  await web.type(s.id, "\r");
+  await web.type(s.id, "\x04");
+  const got = await until(() => (typed()?.endsWith("\n") ? typed()!.trimEnd() : undefined), "typed text");
+  ok(got === keys, `200 keys arrive in order through the relay, over ${drops} dropped connections${got === keys ? "" : ` (got ${got})`}`);
+  await web.type(s.id, "stty echo\r");
+}
 detach();
 
 // Workspaces from a remote: browse the host's folders, make one, add it, rename, approve, remove.
@@ -345,7 +382,12 @@ const vad = await until(async () => {
   const m = l.find((x) => x.id === "vad");
   return m.installed || m.error ? m : undefined;
 }, "model download finished", 90000);
-ok(vad.installed, `remote downloaded a voice model onto the host (${vad.error ?? "ok"})`);
+if (process.env.NA_NET === "open") ok(vad.installed, `remote downloaded a voice model onto the host (${vad.error ?? "ok"})`);
+else {
+  ok(!vad.installed && /checksum/.test(vad.error), "a file that is not the model is refused, and the remote is told why");
+  writeFileSync(join(home, "models", "silero_vad.onnx"), "model");
+  ok((await web.req({ m: "host_models" } as any)).find((m: any) => m.id === "vad").installed, "remote sees an installed voice model");
+}
 await web.req({ m: "host_model_delete", p: { id: "vad" } } as any);
 ok(!(await web.req({ m: "host_models" } as any)).find((m: any) => m.id === "vad").installed, "remote deleted it again");
 const upd = await web.req({ m: "host_update_check" } as any);

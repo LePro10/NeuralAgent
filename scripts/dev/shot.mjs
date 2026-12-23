@@ -8,7 +8,7 @@
 //   --schemes a,b    dark, light                                              (default dark,light)
 //   --out dir        default research-local/shots (git-ignored)
 //   --tag name       file name prefix (default: the scene name)
-//   --engine e       webkit | chromium (default: chromium for phones, webkit for desktop sizes)
+//   --engine e       webkit | chromium (default: chromium for phones, webkit for desktop sizes where it is installed)
 //   --dpr n          device pixel ratio (default 1: small files; use 2 for a final close look)
 //   --inset px       simulated Android status-bar inset on phones (default 28, 0 = off)
 //   --status-bar     also draw a fake status bar (to spot content under it)
@@ -18,6 +18,8 @@
 //   --home dir       test daemon home (default $NEURALAGENT_HOME or /tmp/na-ui)
 //   --port n         Vite port (default from <home>/dev-env.json, else 1451)
 //
+// Exits 1 when a scene could not run, the page threw an error, was empty or wider than the screen:
+// the same run works as a check in CI.
 // Scenes export `default async (ctx)` with ctx = { p, shot(name), tap(locator), go(tab),
 // more(item), sleep, dev, phone, light, args, home, req }. See scenes/pages.mjs.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -26,7 +28,7 @@ import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import {
   DEFAULT_VITE_PORT, DEV, DEVICES, ROOT, connect, daemonInfo, fakeStatusBar, httpUp, isPhone,
-  launchBrowser, montage, openPage, sleep, tap as tapAt, testHome,
+  defaultEngine, launchBrowser, montage, openPage, pageFaults, phoneTab, skipTour, sleep, tap as tapAt, testHome,
 } from "./lib.mjs";
 
 const { values: o, positionals } = parseArgs({
@@ -77,7 +79,7 @@ let failed = 0;
 for (const dev of devices) {
   for (const scheme of schemes) {
     const phone = isPhone(dev);
-    const engine = o.engine ?? (phone || o["fake-mic"] ? "chromium" : "webkit");
+    const engine = o.engine ?? (o["fake-mic"] ? "chromium" : await defaultEngine(dev));
     const errors = [];
     const { ctx, p } = await openPage(await browser(engine), dev, { scheme, dpr: Number(o.dpr), insetTop: Number(o.inset), errors });
     p.setDefaultTimeout(8000);
@@ -88,6 +90,10 @@ for (const dev of devices) {
       await p.screenshot({ path, ...opts });
       files.push(path);
       console.log("shot", path);
+      for (const f of await pageFaults(p)) {
+        failed++;
+        console.log(`ERR ${prefix}-${name}: ${f}`);
+      }
       return path;
     };
     const tap = (loc) => tapAt(p, loc, phone);
@@ -95,15 +101,15 @@ for (const dev of devices) {
       p.locator(`nav [aria-label="${name}"], nav :text-is("${name}")`).or(p.getByRole("button", { name: new RegExp(`(^|, )${name}$`, "i") })).first();
     // Main navigation: phone tab bar or desktop sidebar; `more` opens a page that has no tab.
     const go = async (name) => {
-      // Phones: Fluid Goo's TabBar, each tab a link (`#/agents`).
-      if (phone) await tap(p.locator(`nav a[href="#/${name.toLowerCase()}"]`).first());
+      await skipTour(p, phone);
+      if (phone) await tap(phoneTab(p, name));
       else await desk(name).click();
       await sleep(1100);
     };
     // Settings sections that used to be pages of their own.
     const IN_SETTINGS = ["MCP servers", "Remote access"];
-    // Phones (four tabs: Agents, Neural, Projects, Settings): everything else is a row on the
-    // Settings (History, Usage, MCP servers, Remote access, …).
+    // Phones (three tabs: Agents, Projects, Settings): everything else is a row on the
+    // Settings (Usage, MCP servers, Remote access, …).
     const more = async (name) => {
       const section = IN_SETTINGS.includes(name);
       if (phone) {
@@ -141,6 +147,7 @@ for (const dev of devices) {
       await p.screenshot({ path: join(out, `${prefix}-zz-error.png`) }).catch(() => {});
     }
     for (const e of errors.slice(0, 5)) console.log(`  ${prefix} ${e}`);
+    if (errors.some((e) => e.startsWith("pageerror"))) failed++;
     await ctx.close();
   }
 }

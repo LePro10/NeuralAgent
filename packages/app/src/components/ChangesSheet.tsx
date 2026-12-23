@@ -98,7 +98,7 @@ export function ChangesSheet() {
   };
 
   const wt = session?.worktree;
-  const base = workspace?.git?.branch ?? "the workspace";
+  const base = workspace?.git?.branch ?? "the project";
   const merge = async () => {
     if (!session) return;
     setBusy(true);
@@ -168,7 +168,7 @@ export function ChangesSheet() {
     </div>
   ) : undefined;
 
-  const title = wt ? (session?.title ?? "Agent") : (workspace?.name ?? "Workspace");
+  const title = wt ? (session?.title ?? "Agent") : (workspace?.name ?? "Project");
   return (
     <>
       <Drawer
@@ -188,7 +188,7 @@ export function ChangesSheet() {
         size="sm"
         title="Discard this worktree?"
         description={`Everything ${session?.title ?? "the agent"} changed on ${wt?.branch ?? "its branch"} is deleted and the agent closes.`}
-        actions={[{ label: "Cancel" }, { label: "Discard", variant: "destructive", onClick: discard }]}
+        actions={[{ label: "Discard", variant: "destructive", onClick: discard }, { label: "Cancel" }]}
       />
     </>
   );

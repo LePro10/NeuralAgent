@@ -11,14 +11,14 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test --experimental-strip-types ui/lib/*.test.ts"
+    "test": "node ../../scripts/net/guard.mjs node --test --experimental-strip-types ui/lib/*.test.ts"
   },
   "peerDependencies": {
     "react": "^19",
     "react-dom": "^19"
   },
   "dependencies": {
-    "fluid-goo": "0.20.0",
+    "fluid-goo": "0.21.0",
     "lucide-react": "^1.61.0",
     "motion": "^14.6.0"
   },

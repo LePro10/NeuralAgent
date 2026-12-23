@@ -25,8 +25,18 @@ pub const PROTOCOL_VERSION: u32 = 1;
 /// newer messages and requests only to daemons that list them: over the relay an older daemon
 /// closes the session on a message it cannot parse. Add a name with every new client message or
 /// request a new web remote might send to an older computer.
-pub const DAEMON_FEATURES: &[&str] =
-    &["call_warm", "files", "neural", "host_system", "cv_stop_task", "neural_cleanup", "reports_mine", "upload_pieces", "attention_by"];
+pub const DAEMON_FEATURES: &[&str] = &[
+    "call_warm",
+    "files",
+    "neural",
+    "host_system",
+    "cv_stop_task",
+    "neural_cleanup",
+    "reports_mine",
+    "upload_pieces",
+    "attention_by",
+    "typed_once",
+];
 
 /// Shelved features (D98): Neural's watcher does not run and are not advertised;
 /// their code and their saved data stay. The app has the same switch (`packages/app/src/lib/archive.ts`).
@@ -119,6 +129,11 @@ pub enum ServerMsg {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[ts(as = "Option<Vec<String>>", optional)]
         features: Vec<String>,
+        /// A new value with every start of the daemon: whatever ran in a terminal before is gone, so
+        /// input meant for it must not be sent any more. Absent from older daemons.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        run: Option<String>,
     },
     Res {
         #[ts(type = "number")]
@@ -759,6 +774,12 @@ pub struct Session {
     pub usage: Option<SessionUsage>,
     /// Where the status comes from.
     pub status_source: StatusSource,
+    /// What a restart of the service would end: the programs that run in a terminal, also in the
+    /// background or stopped, and what an agent left running (a dev server). Absent: not known
+    /// (over SSH, older daemons).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub running: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1143,7 +1164,7 @@ pub enum Event {
         kind: AttentionKind,
         text: String,
         /// Who drove the agent's current turn (sent the prompt or answer, or started it): the
-        /// remote device's relay id. `None`: this computer (desktop app, Neural, Autopilot).
+        /// remote device's relay id. `None`: this computer (desktop app, Neural).
         /// Phones notify only for their own turns unless set otherwise (R24, feature "attention_by").
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
@@ -1248,9 +1269,18 @@ pub enum Request {
     TermDetach {
         sid: Id,
     },
+    /// Keys and text for a terminal. Everything from one client arrives in the order it was sent.
+    /// `typist` + `n` (feature `typed_once`): a random name per client and a number that grows with
+    /// everything it types, so input sent again after a lost connection is taken only once.
     TermWrite {
         sid: Id,
         data: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        typist: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "number")]
+        n: Option<u64>,
     },
     // Claude view (the structured conversation of a Claude Code session)
     /// Start streaming the conversation → `CvAttachResult`, then `ServerMsg::Cv` events.
@@ -1900,7 +1930,7 @@ mod tests {
 
     #[test]
     fn request_wire_format_is_stable() {
-        let r = Request::TermWrite { sid: "s1".into(), data: "ls\r".into() };
+        let r = Request::TermWrite { sid: "s1".into(), data: "ls\r".into(), typist: None, n: None };
         let v = serde_json::to_value(&r).unwrap();
         assert_eq!(v, serde_json::json!({"m":"term_write","p":{"sid":"s1","data":"ls\r"}}));
         let back: Request = serde_json::from_value(v).unwrap();

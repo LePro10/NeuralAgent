@@ -30,6 +30,8 @@ mod host;
 mod layout;
 mod llm;
 mod mcp;
+#[cfg(test)]
+mod net_guard;
 mod neural;
 mod neuralcore;
 mod orch;
@@ -39,7 +41,9 @@ mod policy;
 mod preview;
 mod profiles;
 mod pty;
+mod reflow;
 mod remote;
+mod running;
 mod secrets;
 mod server;
 mod service;

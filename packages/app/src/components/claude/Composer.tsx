@@ -448,8 +448,8 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
         title={confirm ? `/${confirm.c.name}` : undefined}
         description={confirm?.c.confirm}
         actions={[
-          { label: "Cancel" },
           { label: "Run it", variant: "destructive", onClick: () => confirm && (chat.setText(""), runLine(confirm.line, confirm.c)) },
+          { label: "Cancel" },
         ]}
       />
 

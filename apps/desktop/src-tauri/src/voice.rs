@@ -27,6 +27,10 @@ use crate::dictations::Dictations;
 use crate::mic::Mic;
 use crate::models::{self, ModelStatus, PARAKEET, SPECS, VAD, WAKE};
 
+/// The wake word starts a call with Neural, which is shelved (`packages/app/src/lib/archive.ts`):
+/// nobody listens for it, also where it was switched on. The setting stays as it was.
+const WAKE_SHELVED: bool = true;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct VoiceConfig {
@@ -228,7 +232,7 @@ impl Voice {
         }
         let running = self.wake.lock().take();
         drop(running);
-        if config.wake_word && !test {
+        if config.wake_word && !WAKE_SHELVED && !test {
             match WakeLoop::start(self.clone()) {
                 Ok(w) => *self.wake.lock() = Some(w),
                 Err(e) => self.fail(format!("{e:#}")),

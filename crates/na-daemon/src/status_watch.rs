@@ -17,6 +17,9 @@ use std::time::{Duration, Instant};
 
 use na_protocol::AgentStatus;
 
+use crate::pty::Foreground;
+use crate::running::Running;
+
 /// No sign of work for this long (no moving spinner, no footer hint, no new text in the
 /// conversation): the turn is over.
 pub const CALM: Duration = Duration::from_secs(8);
@@ -246,6 +249,47 @@ pub fn is_ask_notification(kind: &str, message: &str) -> bool {
         "permission_prompt" | "elicitation_dialog" => true,
         "" => message.to_lowercase().contains("permission"),
         _ => false,
+    }
+}
+
+/// Whether a terminal works: while a command runs in its shell, also one that prints nothing.
+#[derive(Default)]
+pub struct ShellWork {
+    /// When a command was last seen running, and whether that made the terminal "working".
+    seen: Option<Instant>,
+    busy: bool,
+    /// The command that printed a local web address: maybe a server, which mostly waits.
+    server: Option<i32>,
+}
+
+/// Between two commands of a loop the shell has the terminal for a moment.
+const BETWEEN: Duration = Duration::from_millis(700);
+
+impl ShellWork {
+    /// A local web address was printed.
+    pub fn serves(&mut self, now: Foreground) {
+        self.server = now.job().or(self.server);
+    }
+
+    /// `prints`: output lately that is not the answer to a key or a new size. `None`: this system
+    /// does not say what runs, so the output has to do.
+    pub fn look(&mut self, now: Instant, fg: Foreground, prints: bool, running: &Running) -> Option<bool> {
+        let lately = self.seen.is_some_and(|t| now.duration_since(t) < BETWEEN);
+        match fg {
+            Foreground::Unknown => return None,
+            // A server waits for requests; a build that printed an address still computes.
+            Foreground::Command(job) if self.server == Some(job) => self.busy = prints || running.works(job),
+            Foreground::Command(job) if !running.follows(job) => {
+                // Only from the second look on: `ls` is not work worth showing.
+                self.busy |= lately;
+                self.seen = Some(now);
+            }
+            Foreground::Prompt => self.busy &= lately,
+            Foreground::Busy => self.busy = (self.busy && lately) || running.shell_works(),
+            // `tail -f`, an editor, a pager, an agent started by hand: they wait unless they print on their own.
+            _ => self.busy = prints,
+        }
+        Some(self.busy)
     }
 }
 
@@ -608,5 +652,50 @@ mod tests {
         assert!(ask.is_none());
         // An elicitation (MCP server asks for input) is an ask too.
         assert_eq!(play(&[("Notification", "elicitation_dialog", MAIN, None)]).0, AgentStatus::Waiting);
+    }
+
+    #[test]
+    fn a_terminal_works_while_a_command_runs() {
+        let t0 = Instant::now();
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        let mut w = ShellWork::default();
+        let mut r = Running::default();
+        // Printing at the prompt (a redraw, a background job) is not work.
+        assert_eq!(w.look(at(0), Foreground::Prompt, true, &r), Some(false));
+        // `ls`: gone by the next look.
+        assert_eq!(w.look(at(333), Foreground::Command(7), true, &r), Some(false));
+        assert_eq!(w.look(at(666), Foreground::Prompt, true, &r), Some(false));
+        // `sleep 5`: silent, but it works; a moment after it ends it does not.
+        assert_eq!(w.look(at(2000), Foreground::Command(8), false, &r), Some(false));
+        assert_eq!(w.look(at(2333), Foreground::Command(8), false, &r), Some(true));
+        assert_eq!(w.look(at(7000), Foreground::Command(8), false, &r), Some(true));
+        assert_eq!(w.look(at(7333), Foreground::Prompt, false, &r), Some(true));
+        assert_eq!(w.look(at(7999), Foreground::Prompt, false, &r), Some(false));
+        // A loop of short commands is one job.
+        for (i, fg) in
+            [Foreground::Command(9), Foreground::Command(10), Foreground::Prompt, Foreground::Command(11)].into_iter().enumerate()
+        {
+            assert_eq!(w.look(at(9000 + 333 * i as u64), fg, false, &r), Some(i > 0), "look {i}");
+        }
+        // An editor waits for keys; a dev server works while it builds, not while it waits.
+        assert_eq!(w.look(at(20_000), Foreground::Interactive(12), false, &r), Some(false));
+        w.serves(Foreground::Command(13));
+        assert_eq!(w.look(at(21_000), Foreground::Command(13), true, &r), Some(true));
+        assert_eq!(w.look(at(25_000), Foreground::Command(13), false, &r), Some(false));
+        // A build that prints an address on the way goes on working (it computes) …
+        let job = |id: u32, name: &str, cpu: u64| crate::running::Job::test(id, name, Duration::from_secs(cpu));
+        r.look(at(26_000), Some(crate::running::Seen::test(vec![job(14, "make", 0)])));
+        w.serves(Foreground::Command(14));
+        r.look(at(28_000), Some(crate::running::Seen::test(vec![job(14, "make", 1)])));
+        assert_eq!(w.look(at(28_000), Foreground::Command(14), false, &r), Some(true));
+        r.look(at(30_000), Some(crate::running::Seen::test(vec![job(14, "make", 1)])));
+        assert_eq!(w.look(at(30_000), Foreground::Command(14), false, &r), Some(false));
+        // … and `tail -f` only shows what others do.
+        r.look(at(31_000), Some(crate::running::Seen::test(vec![job(15, "tail", 0)])));
+        for i in 0..5 {
+            assert_eq!(w.look(at(31_000 + 333 * i), Foreground::Command(15), false, &r), Some(false));
+        }
+        // Windows, SSH: the caller goes by the output.
+        assert_eq!(w.look(at(30_000), Foreground::Unknown, true, &r), None);
     }
 }

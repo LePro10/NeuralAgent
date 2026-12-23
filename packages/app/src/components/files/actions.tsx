@@ -38,6 +38,8 @@ export function useFileActions({ workspaceId, phone, onSent }: { workspaceId?: s
   const agents = useDaemon((c) => c.state);
   const profiles = useDaemon((c) => c.state?.profiles);
   const [picking, setPicking] = useState<string | null>(null);
+  /** The agents to choose from, as they were when the question opened: no button moves under the finger. */
+  const [choice, setChoice] = useState<Session[]>([]);
   const live = agentsFor(agents, workspaceId);
   const local = platform.kind === "desktop";
   const share = !!platform.shareFile || (phone && typeof navigator !== "undefined" && "share" in navigator);
@@ -58,6 +60,7 @@ export function useFileActions({ workspaceId, phone, onSent }: { workspaceId?: s
   const sendToAgent = (path: string) => {
     if (live.length === 0) return void toast("No agent runs in this project", { tone: "neutral" });
     if (live.length === 1) return void send(live[0]!, path);
+    setChoice(live);
     setPicking(path);
   };
 
@@ -120,7 +123,7 @@ export function useFileActions({ workspaceId, phone, onSent }: { workspaceId?: s
       title="Send to which agent?"
       description={`${name} goes into its next message; you add the words.`}
       actions={[
-        ...live.map((s) => ({ label: s.status === "waiting" ? `${s.title} · needs you` : s.title, onClick: () => void (picking && send(s, picking)) })),
+        ...choice.map((s) => ({ label: s.status === "waiting" ? `${s.title} · needs you` : s.title, onClick: () => void (picking && send(s, picking)) })),
         { label: "Cancel" },
       ]}
     />

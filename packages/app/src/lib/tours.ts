@@ -56,7 +56,7 @@ export const TOURS: readonly TourDef[] = [
         when: '[data-tour="workspaces"] li',
         before: "sidebar",
         title: "Your projects",
-        text: "Each workspace is a project folder, so its agents stay together and are one click away.",
+        text: "Each project is a folder on your computer, so its agents stay together and are one click away.",
       },
       {
         target: '[data-tour="new-agent"]',
@@ -170,4 +170,13 @@ export function stepsOnScreen(tour: TourDef, onScreen: (selector: string) => boo
     out.push({ target, targets, title: s.title, text: fillText(s.text, vars), placement: s.placement, before: s.before });
   }
   return out.length ? out : null;
+}
+
+/**
+ * A `role` of dialog, alert or menu that is a window over the page. An agent's question has the role
+ * too (`alertdialog`), but it sits on the page and says so: `aria-modal="false"`.
+ */
+export function isWindow(el: Pick<Element, "getAttribute">): boolean {
+  const modal = el.getAttribute("aria-modal");
+  return modal === "true" || (modal !== "false" && ["alertdialog", "menu"].includes(el.getAttribute("role") ?? ""));
 }

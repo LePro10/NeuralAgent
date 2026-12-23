@@ -1,7 +1,5 @@
 # NeuralAgent
 
-Logo: https://github.com/LePro10/neuralmarke (gerueste/agent.json)
-
 **One calm place for all your AI coding agents.** Run Claude Code, Codex, Gemini CLI, OpenCode and
 nine more side by side on your own computer, talk to them, and answer their questions from your
 phone. Free and open source, for macOS, Windows, Linux and Android.
@@ -13,18 +11,18 @@ phone. Free and open source, for macOS, Windows, Linux and Android.
 
 ## What it does
 - **Side by side.** Every agent gets its own persistent terminal pane. Layouts are saved per
-  workspace. One background service owns the agents, so they keep working when the app closes or updates.
+  project. One background service owns the agents, so they keep working when the app closes or updates.
 - **It waits for you.** When an agent needs a decision, its pane says so, and risky steps
   (deleting files, force pushing, publishing) ask Allow or Deny first.
 - **Your phone is the remote.** The same app on Android or in the browser reaches your computer
   through an end-to-end encrypted relay. A push says who is waiting.
-- **Say "Hey Neural".** An orchestrator starts agents, answers their prompts and reports back.
-  Wake word, speech to text and the voice all run on your computer.
+- **Say it instead of typing it.** Hold a key and speak, in NeuralAgent or in any other app. The
+  speech recognition runs on your computer.
 - **Works alone, and with NeuralCore.** Everything above needs no account and no server of ours.
   If you run your own [NeuralCore](docs/notes/neuralcore.md), you can connect it and search your
   notes and mail from the command palette. Off and invisible until you set it up.
-- **Files, changes, history.** Git status and the diff of what an agent changed, a readable chat
-  for Claude Code, searchable past conversations.
+- **Files and changes.** Git status and the diff of what an agent changed, and a readable chat for
+  Claude Code.
 
 The agents are the real CLIs with your own accounts; NeuralAgent never sees your prompts or code.
 What the app counts and what it never collects: [`docs/notes/insights.md`](docs/notes/insights.md).

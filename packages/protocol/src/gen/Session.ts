@@ -35,4 +35,10 @@ preview_url?: string, usage?: SessionUsage,
 /**
  * Where the status comes from.
  */
-status_source: StatusSource, };
+status_source: StatusSource, 
+/**
+ * What a restart of the service would end: the programs that run in a terminal, also in the
+ * background or stopped, and what an agent left running (a dev server). Absent: not known
+ * (over SSH, older daemons).
+ */
+running?: Array<string>, };

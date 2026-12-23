@@ -96,8 +96,8 @@ export function Calm() {
                 <p className="sg__ask-q">Allow pnpm test?</p>
                 <code className="sg__ask-cmd">pnpm test --filter api</code>
                 <div className="sg__ask-btns">
-                  <span>Deny</span>
                   <span className="sg__ask-go">Allow</span>
+                  <span>Deny</span>
                 </div>
               </div>
             </div>

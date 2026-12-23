@@ -1,7 +1,7 @@
 // Pieces of the Neural conversation that are not plain chat: what Neural said on its own,
 // actions waiting for your OK, and the "while you were away" card (D63).
 import type { NeuralPending } from "@neuralagent/protocol";
-import { Button, ConfirmCard, FLUID, cn } from "@neuralagent/ui";
+import { Button, ConfirmCard } from "@neuralagent/ui";
 import { Card } from "fluid-goo";
 import { BellRing, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -55,33 +55,19 @@ function PendingCard({ p }: { p: NeuralPending }) {
 
 /** After a break: what happened, from the state alone; "Catch me up" asks Neural for the story. */
 export function AwayCard({ away, busy, onCatchUp, className }: { away: Away; busy: boolean; onCatchUp: () => void; className?: string }) {
-  // Fluid design: Fluid Goo's solid Card (accent tile, headline, description, action top right).
-  if (FLUID)
-    return (
-      <Card
-        variant="solid"
-        padding={4}
-        className={className}
-        icon={<Sparkles size={16} strokeWidth={2} />}
-        title="While you were away"
-        description={awayLine(away)}
-        actions={
-          <Button size="sm" variant="accent" onClick={onCatchUp} className="rounded-full" disabled={busy}>
-            Catch me up
-          </Button>
-        }
-      />
-    );
   return (
-    <div className={cn("surface flex items-center gap-3 rounded-list px-4 py-3", className)}>
-      <Sparkles className="size-icon shrink-0 text-accent" strokeWidth={1.8} />
-      <div className="min-w-0 flex-1">
-        <div className="text-headline text-bright">While you were away</div>
-        <div className="truncate text-footnote text-dim">{awayLine(away)}</div>
-      </div>
-      <Button size="sm" variant="accent" onClick={onCatchUp} className="shrink-0 rounded-full" disabled={busy}>
-        Catch me up
-      </Button>
-    </div>
+    <Card
+      variant="solid"
+      padding={4}
+      className={className}
+      icon={<Sparkles size={16} strokeWidth={2} />}
+      title="While you were away"
+      description={awayLine(away)}
+      actions={
+        <Button size="sm" variant="accent" onClick={onCatchUp} className="rounded-full" disabled={busy}>
+          Catch me up
+        </Button>
+      }
+    />
   );
 }

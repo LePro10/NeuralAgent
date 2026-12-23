@@ -6,10 +6,10 @@ The single entry point for anyone (human or agent) working in this repo. Read th
 
 ## The project
 NeuralAgent is a desktop app for running many AI coding agents side by side (Claude Code, Codex,
-Gemini and more in a grid of persistent terminals). It has a dashboard, local voice control, an
-orchestrator called **Neural**, a Claude view over the real CLI, and a phone remote (web +
-Android) that reaches the computer end-to-end encrypted through a relay at
-`agent.neuralhub.dev`. Open source (AGPL-3.0, `LICENSE`), © Leandro Probst; outside contributions arrive as pull requests (`CONTRIBUTING.md`). The owner works only through AI agents.
+Gemini and more in a grid of persistent terminals). It has a page of all agents, local
+dictation, a chat view over the real Claude CLI, and a phone remote (web + Android) that reaches the
+computer end-to-end encrypted through a relay at `agent.neuralhub.dev`. An assistant called Neural and
+a history page are shelved (D98): their code sleeps, nothing visible may mention them. Open source (AGPL-3.0, `LICENSE`), © Leandro Probst; outside contributions arrive as pull requests (`CONTRIBUTING.md`). The owner works only through AI agents.
 
 ## Repo map
 | Path | What |
@@ -32,12 +32,13 @@ Android) that reaches the computer end-to-end encrypted through a relay at
 
 ## Where state and docs live
 Index: [`docs/README.md`](docs/README.md). Do not move these files.
-- `docs/HANDOFF.md`: current state, next steps, open issues. Short; rewrite it at session end.
-- `docs/STATUS.md`: milestone table, the owner's checklist, budget. `docs/PLAN.md`: milestones (current: M10).
+- `docs/HANDOFF.md`: current state, next steps, open issues. At most about 40 lines; rewrite it at session end.
+- `docs/STATUS.md`: milestones and known gaps. `docs/PLAN.md`: the plan (current: M10).
+- This repo is public: no addresses, accounts, key locations or to-do lists of whoever runs a relay.
+  `pnpm check:docs` looks for them (`scripts/check-public.mjs`).
 - `docs/DECISIONS.md`: numbered decisions (D1…). `docs/notes/*.md`: design notes per feature round.
 - `docs/CODEMAP.md`: generated file map (`pnpm codemap`). `docs/archive/`: old state, history only.
 - `docs/RELEASING.md` + `CHANGELOG.md`: release runbook and user-facing notes.
-- `docs/ADMIN-HANDBUCH.md`: operator handbook (German).
 
 ## Per-change routine
 1. **Find**: grep `docs/CODEMAP.md` for the area, read only the files you need (offset/limit for big ones).
@@ -45,10 +46,11 @@ Index: [`docs/README.md`](docs/README.md). Do not move these files.
    `apps/web/src/remote/Remote.tsx`, sidebar/tab bar) stay small.
 3. **Test**: `pnpm typecheck && pnpm test && pnpm lint:tokens`, `cargo test --workspace` when Rust
    or protocol changed. Add a test for new logic. Filter long output (`| tail -40`).
+   No test leaves the computer: a try makes the run red (`scripts/net/guard.mjs`, D107).
 4. **Look at it** (UI changes): `node scripts/dev/env.mjs up --seed`, then
    `node scripts/dev/shot.mjs pages --montage` (phone + desk, light + dark), review against
-   [`docs/notes/design-system.md`](docs/notes/design-system.md) → "Checklist for a page",
-   `env.mjs down`. Skill `ui-check` does this.
+   [`docs/notes/redesign.md`](docs/notes/redesign.md), `env.mjs down`. Skill `ui-check` does this.
+   `pnpm check:ui` is the same run CI does (every page opens, nothing throws, nothing too wide).
 5. **CHANGELOG**: one line in user words under `## [Unreleased]` in `CHANGELOG.md` (New /
    Improved / Fixed) for every user-visible change.
 6. **DECISIONS**: an entry `## Dnn — …` for every lasting design choice (why, alternatives).
@@ -67,11 +69,11 @@ cargo test --workspace        # also regenerates the protocol TS types
 pnpm --filter @neuralagent/web build
 ```
 Everything interactive (test daemon, screenshots, web remote, push, Neural, calls,
-Android WebView, update test): [`scripts/dev/README.md`](scripts/dev/README.md). Android emulator
-recipe: `docs/HANDOFF.md` → "How to run".
+Android WebView, update test): [`scripts/dev/README.md`](scripts/dev/README.md). It also has the
+Android emulator recipe.
 
 ## Conventions
-- **Language**: code, comments, commits and docs in English (except `docs/ADMIN-HANDBUCH.md`).
+- **Language**: code, comments, commits and docs in English.
   User-facing text is plain, short English. **Answers to the owner: short, simple German.**
 - UI: built from the `fluid-goo` library (D96). Read
   [`docs/notes/redesign.md`](docs/notes/redesign.md) before building or changing a screen: it has
@@ -111,10 +113,8 @@ recipe: `docs/HANDOFF.md` → "How to run".
 ## Secrets
 - Never write passwords, API keys or tokens into commands, files, logs or answers. Never print
   `/etc/neuralagent/relay.env`, `daemon.json` or `remote-credentials.json`.
-- Where they live: macOS keychain (`neuralagent-llm`, `neuralagent-android-keystore`, …),
-  `~/.neuralagent-secrets/`, GitHub Actions secrets (signing keys, upload token),
-  `/etc/neuralagent/` on the relay host. Use them inline:
-  `"$(security find-generic-password -s <name> -w)"`, never echo them.
+- Release keys live in the GitHub environment `release`, the relay's in an env file on its host. Where
+  the owner keeps the rest is written down outside this repo. Use a secret inline, never echo it.
 - `.gitignore` excludes `.env*`, keys, keystores, `google-services.json` and `research-local/`.
 - If someone pastes a secret in chat, tell them to rotate it.
 

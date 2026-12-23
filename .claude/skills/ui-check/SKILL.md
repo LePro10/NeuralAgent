@@ -5,15 +5,15 @@ description: Screenshot NeuralAgent screens at phone and desktop sizes in light 
 
 # UI check
 
-Tools: `scripts/dev/README.md`. Design rules: `docs/notes/design-system.md` (read sections 1–7
-once per session). Never point these tools at the owner's real daemon; they refuse it anyway.
+Tools: `scripts/dev/README.md`. Design rules: `docs/notes/redesign.md` (read it once per
+session). The quick yes/no run of CI: `pnpm check:ui`. Never point these tools at the owner's real daemon; they refuse it anyway.
 
 ## 1. Start (own home and port if another agent may be running one)
 ```
 node scripts/dev/env.mjs status                       # something already up on /tmp/na-ui?
 node scripts/dev/env.mjs up --seed [--llm] [--home /tmp/na-ui-<you> --port 1452]
 ```
-`--seed` gives four workspaces, Claude/Codex/Gemini stand-ins in all states, a swarm and MCP
+`--seed` gives four projects, Claude/Codex/Gemini stand-ins in all states and MCP
 servers; `--llm` adds a fake Neural model. Pass the same `--home/--port` to every command below.
 
 ## 2. Shoot
@@ -32,10 +32,9 @@ node scripts/dev/shot.mjs pages agents settings --devices phone --schemes dark  
 Per screen and size, in both schemes:
 - Nothing under the status bar or tab bar (safe areas), nothing cut off at 360 px, no horizontal scroll.
 - Touch targets ≥ 44 px on phones; text readable; contrast fine in **light** mode too.
-- Standard parts: `Page`, `List`/`Row`, `Empty`, `SkeletonList`, `Menu` for choices, `Sheet` for
-  tasks; no custom overlays; sheets usable with the keyboard open (`kb`).
-- Activity marks and status colours as in design-system section 5; motion not janky.
-- Errors: `shot.mjs` prints redacted console errors and exits 1 on a failed device/scheme.
+- Standard parts of `fluid-goo` (`EmptyState`, `Menu` for choices, `Dialog` for tasks); no custom overlays; sheets usable with the keyboard open (`kb`).
+- One word and one colour per status (orange needs you, red failed); motion not janky.
+- Errors: `shot.mjs` prints redacted console errors and exits 1 when a scene failed, the page threw or is wider than the screen.
 Then `pnpm typecheck && pnpm lint:tokens`.
 
 ## 4. Stop and report
@@ -43,5 +42,4 @@ Then `pnpm typecheck && pnpm lint:tokens`.
 node scripts/dev/env.mjs down [--home …]              # stops exactly what `up` started
 ```
 Report in short, simple German: what was checked (screens × sizes × schemes), what looks off
-(file + screenshot path), what you fixed. Known gaps are listed at the end of
-`docs/notes/design-system.md`; do not report those again.
+(file + screenshot path), what you fixed.

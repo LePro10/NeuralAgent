@@ -10,8 +10,8 @@
  * or the typed answer (`send`).
  */
 import type { CvMeta, CvOption, CvPrompt } from "@neuralagent/protocol";
-import { toast } from "@neuralagent/ui";
-import { AgentAsk, Button, ChevronDownIcon, TerminalOutput, type AskPermissionAnswer, type AskPlanAnswer, type AskQuestionAnswer } from "fluid-goo";
+import { Ask, toast } from "@neuralagent/ui";
+import { Button, ChevronDownIcon, TerminalOutput, type AskPermissionAnswer, type AskPlanAnswer, type AskQuestionAnswer } from "fluid-goo";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useClient } from "../../lib/store";
 import { act, runKeys, serverActions, takeRewind } from "./actions";
@@ -157,7 +157,7 @@ export function useGate({ sid, prompt, pending, cwd, phone, focused, meta }: Gat
     };
     return {
       node: (
-        <AgentAsk
+        <Ask
           key={key}
           presentation="gate"
           kind="plan"
@@ -208,7 +208,7 @@ export function useGate({ sid, prompt, pending, cwd, phone, focused, meta }: Gat
       const checked = shown.filter((o) => o.checked).map((o) => String(o.index));
       return {
         node: (
-          <AgentAsk
+          <Ask
             key={key}
             {...common}
             selection="multiple"
@@ -232,7 +232,7 @@ export function useGate({ sid, prompt, pending, cwd, phone, focused, meta }: Gat
     }
     return {
       node: (
-        <AgentAsk
+        <Ask
           key={key}
           {...common}
           selection="single"
@@ -259,7 +259,7 @@ export function useGate({ sid, prompt, pending, cwd, phone, focused, meta }: Gat
     const checked = menu.options.filter((o) => o.checked).map((o) => String(o.index));
     return {
       node: (
-        <AgentAsk
+        <Ask
           key={key}
           presentation="gate"
           data-ask="menu"
@@ -287,7 +287,7 @@ export function useGate({ sid, prompt, pending, cwd, phone, focused, meta }: Gat
   }
   return {
     node: (
-      <AgentAsk
+      <Ask
         key={key}
         presentation="gate"
         data-ask="menu"
@@ -322,7 +322,7 @@ function PermissionGate({ v, cwd, phone, autoFocus, onAnswer }: { v: PermissionV
   const diff = use ? <EditBody use={use} /> : null;
   const folder = cwd.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
   return (
-    <AgentAsk
+    <Ask
       presentation="gate"
       kind="permission"
       data-ask="permission"

@@ -7,7 +7,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal, type ITheme } from "@xterm/xterm";
-import { ContextMenu, FLUID, cn, haptic, toast, useFluidPrefs, type MenuEntry } from "@neuralagent/ui";
+import { ContextMenu, cn, haptic, toast, useFluidPrefs, type MenuEntry } from "@neuralagent/ui";
 import { ClipboardPaste, Copy, ScrollText, TextSelect } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { copyFromProgram, copyWithToast, readClipboardText } from "../lib/clipboard";
@@ -22,11 +22,11 @@ const FONT = '"IBM Plex Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", m
 
 /** Fluid Goo's terminal palette (`--fg-terminal-*`, ANSI 0–15). The tokens are `light-dark()` /
  * `var()` expressions, so each is resolved to a plain colour through a probe element. */
-const FLUID_ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white", "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite"] as const;
+const ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white", "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite"] as const;
 /** xterm parses no colour keywords: "transparent" reads as black. */
 const CLEAR = "rgba(0, 0, 0, 0)"; // token-ok (no colour: the pane's glass shows through)
 
-function fluidTheme(glass = false): ITheme {
+function theme(glass = false): ITheme {
   // The tokens are scoped to Fluid Goo's terminal surface.
   const scope = document.createElement("div");
   scope.className = "fg-terminal";
@@ -39,49 +39,20 @@ function fluidTheme(glass = false): ITheme {
   };
   // In a pane the terminal draws no background of its own: the pane's glass shows through.
   const out: ITheme = { background: glass ? CLEAR : v("bg"), foreground: v("fg"), cursor: v("cursor"), cursorAccent: v("bg"), selectionBackground: v("selection"), selectionInactiveBackground: v("selection-inactive") };
-  FLUID_ANSI.forEach((key, i) => (out[key] = v(String(i))));
+  ANSI.forEach((key, i) => (out[key] = v(String(i))));
   scope.remove();
   return out;
 }
 
-/** Fluid: the terminal's page is Fluid Goo's terminal surface (`fg-terminal`, which also scopes the
+/** The terminal's page is Fluid Goo's terminal surface (`fg-terminal`, which also scopes the
  * `--fg-terminal-*` tokens) with its inset. The right and bottom half inset keep xterm's scrollbar
  * off the pane's rim and out of its rounded bottom corner. */
-const FLUID_FRAME = {
+const FRAME = {
   paddingTop: "calc(var(--fg-terminal-inset) / 2)",
   paddingLeft: "var(--fg-terminal-inset)",
   paddingRight: "calc(var(--fg-terminal-inset) / 2)",
   paddingBottom: "calc(var(--fg-terminal-inset) / 2)",
 } as const;
-
-function theme(glass = false): ITheme {
-  if (FLUID) return fluidTheme(glass);
-  const css = getComputedStyle(document.documentElement);
-  const v = (name: string) => css.getPropertyValue(`--color-term-${name}`).trim();
-  return {
-    background: v("bg"),
-    foreground: v("fg"),
-    cursor: v("cursor"),
-    cursorAccent: v("bg"),
-    selectionBackground: v("selection"),
-    black: v("black"),
-    red: v("red"),
-    green: v("green"),
-    yellow: v("yellow"),
-    blue: v("blue"),
-    magenta: v("magenta"),
-    cyan: v("cyan"),
-    white: v("white"),
-    brightBlack: v("bright-black"),
-    brightRed: v("bright-red"),
-    brightGreen: v("bright-green"),
-    brightYellow: v("bright-yellow"),
-    brightBlue: v("bright-blue"),
-    brightMagenta: v("bright-magenta"),
-    brightCyan: v("bright-cyan"),
-    brightWhite: v("bright-white"),
-  };
-}
 
 let fontReady: Promise<unknown> | null = null;
 const loadFont = () => (fontReady ??= Promise.all([document.fonts.load(`13px "IBM Plex Mono"`), document.fonts.load(`bold 13px "IBM Plex Mono"`)]).catch(() => {}));
@@ -146,7 +117,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
   // Fluid: the cursor is the accent colour; follow a change of it.
   const fluidAccent = useFluidPrefs().accent;
   useEffect(() => {
-    if (FLUID && term.current) term.current.options.theme = theme(glass);
+    if (term.current) term.current.options.theme = theme(glass);
   }, [fluidAccent, glass]);
 
   useEffect(() => {
@@ -160,7 +131,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
       allowProposedApi: true,
       scrollback: 5000,
       theme: theme(glass),
-      allowTransparency: FLUID && glass,
+      allowTransparency: glass,
       macOptionIsMeta: false, // Option types @, € … on many keyboard layouts
       macOptionClickForcesSelection: true,
       rightClickSelectsWord: true,
@@ -170,7 +141,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
     term.current = t;
     // Fluid: `data-fg-theme` follows the appearance one microtask later, and the stylesheet loads
     // after start, so read the palette on the next frame and again once the styles are in.
-    const retheme = () => (FLUID ? requestAnimationFrame(() => !disposed && (t.options.theme = theme(glass))) : (t.options.theme = theme()));
+    const retheme = () => requestAnimationFrame(() => !disposed && (t.options.theme = theme(glass)));
     window.addEventListener(THEME_EVENT, retheme);
     const fit = new FitAddon();
     t.loadAddon(fit);
@@ -354,7 +325,14 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
     const sendImages = async (files: File[]) => {
       const imgs = files.filter(isImage);
       if (!imgs.length) return false;
-      const paths = await Promise.all(imgs.map((f) => uploadFile(client, sid, f).catch(() => "")));
+      const paths = await Promise.all(
+        imgs.map((f) =>
+          uploadFile(client, sid, f).catch((e: Error) => {
+            toast.error(`Could not send ${f.name || "the picture"}: ${e.message}`);
+            return "";
+          }),
+        ),
+      );
       const text = paths.filter(Boolean).map(pathToken).join(" ");
       if (text) client.write(sid, text + " ");
       return true;
@@ -503,8 +481,8 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
   // Padding on a wrapper: FitAddon measures the host's box.
   return (
     <div
-      className={cn("h-full w-full overflow-hidden pt-1 pl-2", FLUID && "fg-terminal block rounded-none shadow-none", FLUID && glass && "bg-transparent")}
-      style={FLUID ? FLUID_FRAME : undefined}
+      className={cn("h-full w-full overflow-hidden pt-1 pl-2 fg-terminal block rounded-none shadow-none", glass && "bg-transparent")}
+      style={FRAME}
       onMouseDown={() => onFocusRef.current()}
       onContextMenuCapture={() => setMouseMode((term.current?.modes.mouseTrackingMode ?? "none") !== "none")}
     >

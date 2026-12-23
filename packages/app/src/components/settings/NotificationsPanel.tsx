@@ -43,11 +43,17 @@ export function NotificationsPanel() {
   const closed = platform.kind === "android" ? "the app is closed" : "this page is closed";
   useEffect(() => {
     if (!push) return;
-    void push.state().then((st) => {
-      setPushState(st);
-      // Before anything was picked here, follow what this device already had.
-      if (!chosen) setAlertMode(st === "on" ? "both" : "sound");
-    });
+    const look = () =>
+      void push.state().then((st) => {
+        setPushState(st);
+        // Before anything was picked here, follow what this device already had.
+        if (!chosen) setAlertMode(st === "on" ? "both" : "sound");
+      });
+    look();
+    // Back from the phone's settings: what was allowed there shows here.
+    const back = () => document.visibilityState === "visible" && look();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
   }, [push, chosen]);
   useEffect(() => push?.silent?.(!wantsSound(mode)), [push, mode]);
   useEffect(() => {
@@ -105,11 +111,24 @@ export function NotificationsPanel() {
     unsupported: platform.kind === "android" ? "This build of the app cannot receive notifications." : "This browser cannot show notifications from a closed page.",
   };
   const note = pushState ? blocked[pushState] : undefined;
+  // An app from before this cannot open them: then the way there, in words.
+  const openSettings = pushState === "denied" ? push?.openSettings : undefined;
+  const [byHand, setByHand] = useState(false);
   return (
     <Stack>
       {note && (
-        <Banner tone="warning" title="Notifications are not available here">
-          {note}
+        <Banner
+          tone="warning"
+          title={openSettings ? "Notifications are off for NeuralAgent" : "Notifications are not available here"}
+          actions={
+            openSettings && !byHand ? (
+              <Button size="sm" variant="soft" onClick={() => openSettings().catch(() => setByHand(true))}>
+                Open settings
+              </Button>
+            ) : undefined
+          }
+        >
+          {openSettings && !byHand ? "Allow them in the phone's settings, then choose here again." : note}
         </Banner>
       )}
       <SettingsGroup

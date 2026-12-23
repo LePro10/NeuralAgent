@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc -p . --noEmit",
-    "test": "node --test --test-timeout=60000 --experimental-strip-types \"src/demo/**/*.test.ts\" \"src/site/**/*.test.ts\" \"src/remote/widgets.test.ts\""
+    "test": "node ../../scripts/net/guard.mjs node --test --test-timeout=60000 --experimental-strip-types \"src/demo/**/*.test.ts\" \"src/site/**/*.test.ts\" \"src/remote/widgets.test.ts\""
   },
   "dependencies": {
     "@capacitor/app": "8.1.2",
@@ -18,7 +18,7 @@
     "@neuralagent/protocol": "workspace:*",
     "@neuralagent/remote": "workspace:*",
     "@neuralagent/ui": "workspace:*",
-    "fluid-goo": "0.20.0",
+    "fluid-goo": "0.21.0",
     "lucide-react": "^1.63.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

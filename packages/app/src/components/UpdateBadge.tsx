@@ -3,8 +3,13 @@
 //
 // Without an update it is one quiet line ("NeuralAgent 0.3.2") that opens "what's new in this
 // version". With one, it is the one tinted button of the sidebar: "Update to 0.4.0".
-import { ArrowDownIcon, Button, ExclamationmarkTriangleFillIcon } from "fluid-goo";
+// Installed, but the background service still runs the old version because agents live in it:
+// "Finish the update".
+import { ArrowClockwiseIcon, ArrowDownIcon, Button, ClockIcon, ExclamationmarkTriangleFillIcon } from "fluid-goo";
+import { switchCost, waitNote } from "../lib/serviceSwitch";
+import { useDaemon, usePlatform } from "../lib/store";
 import { openUpdateDialog, useUpdates } from "../lib/updates";
+import { useSwitchService } from "./SwitchDialog";
 
 /** `phone`: touch size, hugging its text. `onOpen` runs before the dialog opens. */
 export function UpdateBadge({ phone, onOpen }: { phone?: boolean; onOpen?: () => void }) {
@@ -30,6 +35,8 @@ export function UpdateBadge({ phone, onOpen }: { phone?: boolean; onOpen?: () =>
     );
   }
 
+  if (u.service && !u.service.error && (u.service.waiting || u.service.switching)) return <FinishUpdate phone={phone} />;
+
   const failed = !!u.service?.error;
   return (
     <button
@@ -43,5 +50,33 @@ export function UpdateBadge({ phone, onOpen }: { phone?: boolean; onOpen?: () =>
       {failed && <ExclamationmarkTriangleFillIcon size={13} />}
       <span>{web ? `NeuralAgent ${u.current} · web` : `NeuralAgent ${u.current}`}</span>
     </button>
+  );
+}
+
+/** The new version waits for the running agents: one tap switches, and they carry on. */
+function FinishUpdate({ phone }: { phone?: boolean }) {
+  const api = usePlatform().updates?.service;
+  const { service, current } = useUpdates();
+  const [ask, dialog] = useSwitchService({ now: () => api?.now(), whenIdle: () => api?.whenIdle(true) });
+  const waits = useDaemon((c) => (service?.scheduled ? waitNote(switchCost(Object.values(c.state?.sessions ?? {}))) : ""));
+  if (!service) return null;
+  const scheduled = service.scheduled && !service.switching;
+  return (
+    <>
+      <Button
+        variant={scheduled ? "ghost" : "tinted"}
+        size={phone ? "md" : "sm"}
+        fullWidth={!phone}
+        leadingIcon={scheduled ? <ClockIcon /> : <ArrowClockwiseIcon />}
+        loading={service.switching}
+        title={`NeuralAgent ${current} is installed; the background service still runs ${service.version}`}
+        className={phone ? "self-start" : undefined}
+        onClick={ask}
+      >
+        {service.switching ? "Switching…" : scheduled ? "Updates when all is done" : "Finish the update"}
+      </Button>
+      {!service.switching && <p className="na-side__note">{scheduled ? `${waits ? `${waits} ` : ""}Tap to switch now.` : "Your agents carry on where they were."}</p>}
+      {dialog}
+    </>
   );
 }

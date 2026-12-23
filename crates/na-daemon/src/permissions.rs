@@ -361,7 +361,10 @@ mod tests {
     }
 
     fn fake_home(tag: &str) -> PathBuf {
-        let h = std::env::temp_dir().join(format!("na-guard-{tag}-{}", std::process::id()));
+        // Without links in it: other spellings are found by identity behind one, and a disk that
+        // tells `documents` from `Documents` (Linux) has none. `alias` below is the home behind a link.
+        let temp = std::env::temp_dir().canonicalize().unwrap();
+        let h = temp.join(format!("na-guard-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&h);
         for d in ["Documents/app", "Desktop", "Library/Containers/x", "code"] {
             std::fs::create_dir_all(h.join(d)).unwrap();

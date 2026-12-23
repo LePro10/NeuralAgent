@@ -1,64 +1,23 @@
 /**
- * Chips filter, Pills label. Chips are buttons (h-control-sm: 36 on phones, quiet surfaces, scroll
- * sideways on phones without triggering a pager); Pills are static status
- * labels in a soft tone.
+ * Chips, ToggleChip and Pill.
+ *
+ *  Chips / ToggleChip → Fluid Goo `Button`: off = `soft` (gray fill), on = `primary` (accent),
+ *                       sm (30) on desktop, md (38) on phones for the touch target. Fluid Goo
+ *                       has no filter chip; its own filters are buttons or a segmented control.
+ *  Pill               → Fluid Goo `Badge` (soft capsule). Tones: neutral/accent/success/warning/
+ *                       danger 1:1, live → blue, ember → orange, tab → the place's colour.
+ *
+ * The row keeps our rail (bleeds to the screen edge and scrolls on phones, wraps when wide).
  */
 import type { LucideIcon } from 'lucide-react';
-import { motion } from 'motion/react';
-import { useId, type ReactNode } from 'react';
+import type { ReactNode, CSSProperties } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
-import { SPRING } from '../../lib/motion';
-import { byDesign } from '../../lib/design';
-import { FluidChips, FluidToggleChip, FluidPill } from './Chips.fluid';
-
-const chipCls = (on: boolean, own = true) => cn(
-  'pressable relative isolate flex h-control-sm shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-chip',
-  'after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[""]',
-  on ? cn('text-on-bright', own && 'bg-bright shadow-lit') : 'bg-fill-1 text-ink shadow-edge hover:bg-fill-2 hover:text-bright',
-);
+import { Badge as GooBadge, Button as GooButton } from 'fluid-goo';
+import { useLayoutMode } from '../../lib/surface';
+import { FLUID_TONE } from './fluidKit';
 
 export interface ChipOption<T extends string> { value: T; label: string; count?: number; dot?: string; Icon?: LucideIcon; }
-
-/** Single-choice filter row. On phones it bleeds to the screen edge and scrolls; on wide containers it wraps. */
-function NeuralChips<T extends string>({ value, options, onChange, lead, nowrap, className }: {
-  value: T; options: ChipOption<T>[]; onChange: (v: T) => void;
-  /** Extra chips in front (toggles), set off by a hairline. */
-  lead?: ReactNode;
-  /** One scrolling row on wide screens too. */
-  nowrap?: boolean;
-  className?: string;
-}) {
-  const id = useId();
-  return (
-    <div data-no-swipe className={cn('rail -mx-4 gap-1.5 px-4 @[700px]:mx-0 @[700px]:px-0', !nowrap && '@[700px]:flex-wrap', className)}>
-      {lead && <>{lead}<span aria-hidden="true" className="mx-1 w-[var(--hair)] shrink-0 self-stretch bg-line-2 [scroll-snap-align:none]" /></>}
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <button key={o.value} type="button" aria-pressed={on} onClick={() => { if (!on) { haptic('select'); onChange(o.value); } }} className={chipCls(on, false)}>
-            {on && <motion.span aria-hidden="true" layoutId={`chip-${id}`} className="absolute inset-0 -z-10 rounded-full bg-bright shadow-lit" transition={SPRING.goo} />}
-            {o.dot && <i className="h-1.5 w-1.5 rounded-full" style={{ background: o.dot }} />}
-            {o.Icon && <o.Icon size={13} strokeWidth={1.75} />}
-            {o.label}
-            {o.count !== undefined && <span className={cn('tabular text-meta', on ? 'text-on-bright/60' : 'text-dim')}>{o.count}</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** One on/off chip, styled like `Chips`. */
-function NeuralToggleChip({ on, onChange, label, count, Icon }: { on: boolean; onChange: (v: boolean) => void; label: string; count?: number; Icon?: LucideIcon }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={() => { haptic('select'); onChange(!on); }} className={chipCls(on)}>
-      {Icon && <Icon size={13} strokeWidth={1.75} />}
-      {label}
-      {count !== undefined && <span className={cn('tabular text-meta', on ? 'text-on-bright/60' : 'text-dim')}>{count}</span>}
-    </button>
-  );
-}
 
 export type Tone = 'neutral' | 'accent' | 'tab' | 'success' | 'warning' | 'danger' | 'live' | 'ember';
 
@@ -73,18 +32,42 @@ export const TONE: Record<Tone, { text: string; bg: string; border: string; dot:
   ember: { text: 'text-ember', bg: 'bg-ember/[.1]', border: 'border-ember/25', dot: 'bg-ember' },
 };
 
-/** Static status label: "Draft", "Sent", "3 left", "Live". */
-function NeuralPill({ children, tone = 'neutral', Icon, dot, size = 'md', className }: { children: ReactNode; tone?: Tone; Icon?: LucideIcon; dot?: boolean; size?: 'sm' | 'md'; className?: string }) {
-  const t = TONE[tone];
+function Chip({ on, label, count, dot, Icon, onClick }: { on: boolean; label: string; count?: number; dot?: string; Icon?: ChipOption<string>['Icon']; onClick: () => void }) {
+  const phone = useLayoutMode() === 'phone';
   return (
-    <span className={cn('inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full', size === 'sm' ? 'h-5 px-1.5 text-tiny' : 'h-6 px-2.5 text-meta', t.bg, t.text, className)}>
-      {dot && <i className={cn('h-1.5 w-1.5 rounded-full', t.dot)} />}
-      {Icon && <Icon size={size === 'sm' ? 10 : 11} strokeWidth={2} />}
-      {children}
-    </span>
+    <GooButton type="button" aria-pressed={on} variant={on ? 'primary' : 'soft'} size={phone ? 'md' : 'sm'} onClick={onClick} className="shrink-0 whitespace-nowrap"
+      leadingIcon={Icon ? <Icon size={13} strokeWidth={1.75} /> : dot ? <i className="block h-1.5 w-1.5 rounded-full" style={{ background: dot }} /> : undefined}>
+      {label}
+      {count !== undefined && <span className="tabular-nums" style={{ opacity: 0.6 }}>{count}</span>}
+    </GooButton>
   );
 }
 
-export const Chips = byDesign(NeuralChips, FluidChips);
-export const ToggleChip = byDesign(NeuralToggleChip, FluidToggleChip);
-export const Pill = byDesign(NeuralPill, FluidPill);
+export function Chips<T extends string>({ value, options, onChange, lead, nowrap, className }: {
+  value: T; options: ChipOption<T>[]; onChange: (v: T) => void; lead?: ReactNode; nowrap?: boolean; className?: string;
+}) {
+  return (
+    <div data-no-swipe className={cn('rail -mx-4 gap-1.5 px-4 @[700px]:mx-0 @[700px]:px-0', !nowrap && '@[700px]:flex-wrap', className)}>
+      {lead && <>{lead}<span aria-hidden="true" className="mx-1 w-px shrink-0 self-stretch [scroll-snap-align:none]" style={{ background: 'var(--fg-separator)' }} /></>}
+      {options.map((o) => {
+        const on = o.value === value;
+        return <Chip key={o.value} on={on} label={o.label} count={o.count} dot={o.dot} Icon={o.Icon} onClick={() => { if (!on) { haptic('select'); onChange(o.value); } }} />;
+      })}
+    </div>
+  );
+}
+
+export function ToggleChip({ on, onChange, label, count, Icon }: { on: boolean; onChange: (v: boolean) => void; label: string; count?: number; Icon?: ChipOption<string>['Icon'] }) {
+  return <Chip on={on} label={label} count={count} Icon={Icon} onClick={() => { haptic('select'); onChange(!on); }} />;
+}
+
+export function Pill({ children, tone = 'neutral', Icon, dot, size = 'md', className }: { children: ReactNode; tone?: Tone; Icon?: ChipOption<string>['Icon']; dot?: boolean; size?: 'sm' | 'md'; className?: string }) {
+  const t = FLUID_TONE[tone];
+  return (
+    <GooBadge variant="soft" tone={t.tone} color={t.color} size={size} dot={dot} icon={Icon ? <Icon size={size === 'sm' ? 10 : 11} strokeWidth={2} /> : undefined}
+      className={cn('shrink-0 whitespace-nowrap', className)}
+      style={t.custom ? ({ ['--fg-chip-color' as string]: t.custom, ['--fg-chip-text' as string]: t.custom } as CSSProperties) : undefined}>
+      {children}
+    </GooBadge>
+  );
+}

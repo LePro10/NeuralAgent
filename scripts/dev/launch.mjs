@@ -20,7 +20,7 @@ import { createRequire } from "node:module";
 import { extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { ROOT, connect, daemonBin, daemonInfo, launchBrowser, montage, openPage, relayBin, sleep, waitForFile } from "./lib.mjs";
+import { ROOT, cleanEnv, connect, daemonBin, daemonInfo, launchBrowser, montage, openPage, relayBin, sleep, waitForFile } from "./lib.mjs";
 
 const { values: o } = parseArgs({
   options: {
@@ -40,7 +40,7 @@ const targets = o.targets.split(",");
 const schemes = o.schemes.split(",");
 const tmp = mkdtempSync("/tmp/na-launch-");
 const procs = [];
-const run = (bin, args, env, log) => procs.push(spawn(bin, args, { env: { ...process.env, RUST_LOG: "info", ...env }, stdio: ["ignore", "ignore", openSync(join(tmp, log), "w")] }));
+const run = (bin, args, env, log) => procs.push(spawn(bin, args, { env: cleanEnv({ RUST_LOG: "info", ...env }), stdio: ["ignore", "ignore", openSync(join(tmp, log), "w")] }));
 process.on("exit", () => procs.forEach((p) => p.kill("SIGTERM")));
 process.on("SIGINT", () => process.exit(0));
 

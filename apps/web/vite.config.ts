@@ -1,6 +1,9 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
+import { readdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { defineConfig, type Plugin } from "vite";
 import { CHANGELOG, readChangelog } from "../../scripts/changelog.mjs";
 import { launchFrame } from "../../packages/app/src/lib/launchFrame";
@@ -32,10 +35,34 @@ function releaseData(): Plugin {
   };
 }
 
+/** `x.js.br` and `x.js.gz` next to every text file of the build: the relay sends those (na-relay web.rs). */
+function packed(): Plugin {
+  let out = "";
+  return {
+    name: "na-packed",
+    apply: "build",
+    configResolved: (c) => void (out = resolve(c.root, c.build.outDir)),
+    closeBundle: {
+      order: "post",
+      sequential: true,
+      async handler() {
+        for (const f of await readdir(out, { recursive: true })) {
+          if (!/\.(js|css|html|json|svg|txt|webmanifest|xml)$/.test(f)) continue;
+          const path = join(out, f);
+          const raw = await readFile(path);
+          if (raw.length < 1024) continue;
+          await writeFile(`${path}.br`, brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_SIZE_HINT]: raw.length } }));
+          await writeFile(`${path}.gz`, gzipSync(raw, { level: 9 }));
+        }
+      },
+    },
+  };
+}
+
 // Multi-page build. The relay serves dist/ as-is: `/`, `/admin/*`, `/app/*`, `/imprint`, … (see na-relay web.rs).
 export default defineConfig({
   base: "/",
-  plugins: [react(), tailwindcss(), releaseData(), launchFrame()],
+  plugins: [react(), tailwindcss(), releaseData(), launchFrame(), packed()],
   define: { __NA_WEB__: JSON.stringify({ version, build }) },
   // `pnpm dev` talks to a local relay for the API and the OAuth redirects.
   server: {

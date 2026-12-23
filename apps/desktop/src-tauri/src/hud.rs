@@ -3,7 +3,7 @@
 //! focus: the text has to land in the app the user is typing in. During a "Hey Neural" call it
 //! shows what Neural does and a hang-up button (`hud_call`, D86).
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -17,6 +17,8 @@ const HEIGHT: f64 = 48.0;
 const LEVEL_EVERY: Duration = Duration::from_millis(40);
 /// Bumped whenever the meter starts or stops; a meter thread runs only while its number is current.
 static METER: AtomicU64 = AtomicU64::new(0);
+/// A call is on: the pill takes clicks.
+static IN_CALL: AtomicBool = AtomicBool::new(false);
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("hud.html".into()))
@@ -33,7 +35,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .focusable(false)
         .visible(false)
         .build()?;
+    // On Linux the window does not exist for the system before it is shown (asking anyway ends the
+    // app): `update` does it then.
+    #[cfg(not(target_os = "linux"))]
     let _ = window.set_ignore_cursor_events(true);
+    let _ = window;
     Ok(())
 }
 
@@ -55,6 +61,8 @@ pub fn update(app: &AppHandle, activity: Activity) {
         let _ = window.set_position(LogicalPosition::new(pos.x + (size.width - WIDTH) / 2.0, pos.y + size.height - HEIGHT - 72.0));
     }
     let _ = window.show();
+    #[cfg(target_os = "linux")]
+    let _ = window.set_ignore_cursor_events(!IN_CALL.load(Ordering::SeqCst));
 }
 
 /// The call the pill shows during a "Hey Neural" call ("connecting", "listening", "thinking",
@@ -63,7 +71,10 @@ pub fn update(app: &AppHandle, activity: Activity) {
 #[tauri::command]
 pub fn hud_call(app: AppHandle, state: Option<String>) {
     let Some(window) = app.get_webview_window(LABEL) else { return };
-    let _ = window.set_ignore_cursor_events(state.is_none());
+    IN_CALL.store(state.is_some(), Ordering::SeqCst);
+    if !cfg!(target_os = "linux") || window.is_visible().unwrap_or(false) {
+        let _ = window.set_ignore_cursor_events(state.is_none());
+    }
     let _ = app.emit_to(LABEL, "hud-call", state);
 }
 

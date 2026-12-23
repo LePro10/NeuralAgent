@@ -11,7 +11,7 @@
 // conversation ("flow"); until then, and for the terminal, the body fills the room between bar
 // and dock and scrolls for itself ("fill").
 import type { Session } from "@neuralagent/protocol";
-import { toast } from "@neuralagent/ui";
+import { PromptDialog, toast } from "@neuralagent/ui";
 import {
   ActionSheet,
   ArrowClockwiseIcon,
@@ -28,7 +28,6 @@ import {
   NavigationBarButton,
   PencilIcon,
   PlusIcon,
-  PromptDialog,
   RunStatusBar,
   StopFillIcon,
   TerminalIcon,
@@ -279,7 +278,6 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
             title="Rename the agent"
             label="Name"
             defaultValue={session.title}
-            selectOnOpen
             confirmLabel="Rename"
             onSubmit={(name) => (name === session.title ? undefined : client.req({ m: "session_rename", p: { id: sid, title: name } }))}
           />
@@ -289,7 +287,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
             size="sm"
             title={`Stop ${session.title}?`}
             description="The agent stops and its screen closes."
-            actions={[{ label: "Cancel" }, { label: "Stop and close", variant: "destructive", onClick: close }]}
+            actions={[{ label: "Stop and close", variant: "destructive", onClick: close }, { label: "Cancel" }]}
           />
           <NewSheet open={adding} onClose={() => setAdding(false)} workspaceId={session.workspace_id} />
         </>

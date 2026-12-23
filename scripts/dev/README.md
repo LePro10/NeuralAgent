@@ -9,6 +9,17 @@ up (`scripts/e2e-*.ts`, `scripts/daemon-smoke.mjs`); these are for interactive c
 app's data dir) and stops only processes it started. Never restart or kill the user's
 NeuralAgent app or daemon. Tools never print the daemon token.
 
+## No test leaves the computer
+`pnpm test`, `cargo test`, `pnpm check:ui`, `web-remote.mjs` and the CI scripts run under
+`scripts/net/guard.mjs`: only localhost can be reached, and any other try, also a hidden one from a child
+process, makes the run red and is listed at the end. Give the test a stand-in on 127.0.0.1.
+Put `node scripts/net/guard.mjs` in front of any other command to watch it as well.
+
+The switch, only for a run that was asked for and has to reach something real: `NA_NET=open` in front of the
+command. A test daemon started by these tools asks no update server, no relay and no voice models, unless you
+name a place in `NEURALAGENT_UPDATE_URL` / `NEURALAGENT_RELAY` / `NEURALAGENT_MODELS_URL`; a real language model
+needs `NEURALAGENT_LLM_KEY`. `scripts/e2e-remote.ts` downloads a real voice model only with the switch.
+
 ## Setup (once)
 ```
 pnpm install                                   # includes playwright-core (root devDependency, pinned)
@@ -18,6 +29,12 @@ cargo build -p na-relay --features test-login  # only for web-remote / web-push 
 ```
 `playwright-core` (not `playwright`) is enough: no test runner, no bundled browsers download on
 install. Override binaries with `NA_DAEMON_BIN` / `NA_RELAY_BIN` (e.g. a release build).
+
+## The UI check (what CI runs)
+`pnpm check:ui [--out dir]` starts its own test daemon and Vite, opens every page at phone and desktop
+size in Chromium, walks the web remote too when a web build and a relay with `test-login` are there,
+and stops everything. Red: a page does not open, throws, is empty or is wider than the screen.
+`NA_CHROMIUM=<path>` uses a Chromium other than the pinned one.
 
 ## UI screenshots (desktop UI in a browser)
 ```
@@ -36,9 +53,9 @@ node scripts/dev/env.mjs down                  # stops exactly what `up` started
   [--hash "&update=0.3.0"] [--fake-mic f.wav] [--engine] [--montage]`. Devices: `phone` 390×844,
   `small` 360×780, `kb` 390×450 (keyboard open), `tablet` 820×1180, `laptop` 1280×800,
   `desk` 1440×900. Phones run in Chromium with touch and a simulated 28 px Android status bar
-  inset; desktop sizes in WebKit (like the macOS app). Default DPR 1 keeps images small.
-- Scenes (`scenes/*.mjs`): `home` (start page), `pages` (Neural, Agents, Projects,
-  History, Usage, MCP, Settings; pass names to limit), `phone` (phone walkthrough: inbox, agent,
+  inset; desktop sizes in WebKit (like the macOS app) or, without it, Chromium. Default DPR 1 keeps images small.
+- Scenes (`scenes/*.mjs`): `home` (start page), `pages` (Agents, Projects, Usage, MCP, Settings;
+  pass names to limit), `phone` (phone walkthrough: inbox, agent,
   palette, subagent, back chain), `call` (Call Neural with a fake mic),
   `claude-images` (pictures in the Claude view and the viewer; daemon and
   shot need `CLAUDE_CONFIG_DIR=/tmp/<dir>`, see the scene's header).
@@ -97,18 +114,20 @@ node scripts/dev/env.mjs down --home /tmp/na-neural
   pending card, the panel).
 
 ## Neural, calls (real models)
-- Real Neural: start a test daemon with the key from the keychain (never echo it):
-  `NEURALAGENT_HOME=/tmp/na-neural NEURALAGENT_LLM_KEY="$(security find-generic-password -s neuralagent-llm -w)" target/release/neuralagentd serve`,
-  then `daemon.mjs orch "Starte den testbot in …"`. Budget rules: `docs/STATUS.md`.
+- Real Neural (shelved, D98): start a test daemon with your model key in `NEURALAGENT_LLM_KEY` (never echo it):
+  `NEURALAGENT_HOME=/tmp/na-neural target/release/neuralagentd serve`,
+  then `daemon.mjs orch "Starte den testbot in …"`.
 - `call-test.mjs a.wav b.wav@barge=2000 c.wav@wait=ms` streams 16 kHz clips like a microphone
   and measures time to first audio (env `NOISE`, `ECHO`, `HOLD`, `OUT`). Make clips with
   `say -o q.wav --data-format=LEI16@16000 "…"`. Needs voice models in `$NEURALAGENT_HOME/models`.
 - Browser call UI: `shot.mjs call --devices phone --schemes dark --fake-mic q.wav`.
 
 ## Android
-- Emulator recipe: `docs/HANDOFF.md` → "How to run". Local relay + daemon:
-  `scripts/android-dev.sh` (prefix `NEURALAGENT_LLM_KEY="$(security find-generic-password -s neuralagent-llm -w)"`
-  for Neural/calls).
+- Emulator: start an AVD (API 26 or newer; `emulator -avd <name> -no-window -gpu swiftshader_indirect`), the
+  local relay and daemon with `scripts/android-dev.sh` (relay on :8095), and `adb reverse tcp:8095 tcp:8095`
+  (WebCrypto needs localhost). Build with `cd apps/android && NA_REMOTE_URL=http://localhost:8095/app/
+  pnpm exec cap sync android && cd android && ./gradlew assembleDebug`, then `adb install -r`. Run
+  `cap sync` again without the variable afterwards. Unit tests: `./gradlew :app:testDebugUnitTest`.
 - `wv.mjs '<expr>' [waitMs]`: evaluate JS in the app's WebView over CDP after
   `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
 - `phone-usb.sh start|stop [home]`: the phone UI of a test instance (default the test app,

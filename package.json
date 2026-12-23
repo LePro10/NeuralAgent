@@ -8,10 +8,11 @@
     "dev:web": "pnpm --filter @neuralagent/web dev",
     "build:web": "pnpm --filter @neuralagent/web build",
     "typecheck": "pnpm -r --parallel typecheck",
-    "test": "pnpm -r --parallel test && node --test scripts/changelog.test.mjs",
+    "test": "pnpm -r --parallel test && node scripts/net/guard.mjs node --test scripts/*.test.mjs scripts/net/*.test.mjs",
     "lint:tokens": "node scripts/check-tokens.mjs",
     "changelog": "node scripts/changelog.mjs",
-    "check:docs": "node scripts/check-docs.mjs",
+    "check:ui": "node scripts/dev/ui-check.mjs",
+    "check:docs": "node scripts/check-docs.mjs && node scripts/check-public.mjs",
     "codemap": "node scripts/codemap.mjs"
   },
   "devDependencies": {

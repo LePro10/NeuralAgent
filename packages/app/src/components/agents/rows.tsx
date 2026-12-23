@@ -9,14 +9,15 @@
 // off in Settings → Appearance). A finished agent you have not looked at yet is "unread" (the
 // list's blue dot and bold title).
 import type { CvPrompt, Session } from "@neuralagent/protocol";
-import { haptic, useAiLight } from "@neuralagent/ui";
-import { Button, IntelligenceLight, type IntelligenceTone, type SessionListItem, type SessionState } from "fluid-goo";
+import { AllowDeny, haptic, toast, useAiLight } from "@neuralagent/ui";
+import { IntelligenceLight, type IntelligenceTone, type SessionListItem, type SessionState } from "fluid-goo";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { humanError } from "../../lib/agentReason";
 import { agentSays } from "../../lib/agentui";
 import type { InboxItem } from "../../lib/inbox";
 import { sessionStateOf } from "../../lib/status";
+import { Steady } from "../../lib/steady";
 import { useClient, useDaemon } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
 import { promptQuestion, quickAnswer } from "../phone/quickAnswer";
@@ -83,7 +84,8 @@ function RowLight({ status }: { status: SessionState }) {
   useLayoutEffect(() => setHost(anchor.current?.closest<HTMLElement>(".fg-session-list__row") ?? null));
   const settings = useAiLight();
   const tone = ROW_TONE[status];
-  const on = settings.window !== "off" && !!tone;
+  // "Only alerts": a row that simply works stays dark, as its pane does.
+  const on = !!tone && (settings.window === "always" || (settings.window === "alerts" && tone !== "run"));
   return (
     <>
       <span ref={anchor} hidden />
@@ -155,9 +157,50 @@ function usePrompt(sid: string, on: boolean): CvPrompt | null | undefined {
 }
 
 /**
+ * Whether a press on the answer buttons may say yes (lib/steady.ts): it counts for the question that stood
+ * there when the finger came down. Without a press (keyboard, screen reader) for the one that stands there now.
+ */
+function useSteady(question: string) {
+  const box = useRef<HTMLDivElement>(null);
+  const steady = useRef(new Steady());
+  const pressed = useRef<{ question: string; ok: boolean } | null>(null);
+  const scrolledAt = useRef(-Infinity);
+  const look = () => {
+    const r = document.hidden ? undefined : box.current?.getBoundingClientRect();
+    const now = performance.now();
+    steady.current.look(r?.width ? { x: r.left, y: r.top } : null, question, now, now - scrolledAt.current < 200);
+    return steady.current.ready(now);
+  };
+  useEffect(() => {
+    if (!question) return;
+    const scrolled = () => void (scrolledAt.current = performance.now());
+    look();
+    const timer = setInterval(look, 60);
+    addEventListener("scroll", scrolled, { capture: true, passive: true });
+    return () => {
+      clearInterval(timer);
+      removeEventListener("scroll", scrolled, { capture: true });
+      steady.current = new Steady();
+    };
+  }, [question]);
+  return {
+    box,
+    press: () => void (pressed.current = { question, ok: look() }),
+    yes: () => {
+      const p = pressed.current;
+      pressed.current = null;
+      return p ? p.ok && p.question === question : look();
+    },
+  };
+}
+
+/**
  * Under a waiting agent: what it asks, and Allow / Deny when the question is a plain yes or no.
  * Anything else (several options, a plan, free text) is answered on the agent's screen: the row
  * opens it.
+ *
+ * The menu comes a moment after the row. Its place is kept from the start and stays the same height
+ * whatever follows (buttons, "Sent", "Open to answer"), so the rows below never move under a finger.
  */
 function Ask({ s, said, live }: { s: Session; said: string; live: boolean }) {
   const client = useClient();
@@ -173,30 +216,44 @@ function Ask({ s, said, live }: { s: Session; said: string; live: boolean }) {
   // A new question after the answer: ask again. By its words, not by the object: the same menu
   // sent once more must not bring the buttons back (a second tap would answer the next question).
   const asked = prompt ? `${prompt.title}\n${prompt.options.map((o) => o.label).join("\n")}` : "";
-  useEffect(() => setSent(false), [asked]);
-  if (!question && !quick && !sent) return null;
+  // The menu going away is the answer arriving: "Sent" stays until the next question.
+  useEffect(() => {
+    if (asked) setSent(false);
+  }, [asked]);
+  const steady = useSteady(quick && !sent ? `${prompt?.id ?? ""}\n${asked}` : "");
+  const allow = (n: string) => (steady.yes() ? choose(n) : void toast("This just moved. Nothing was sent. Tap again."));
+  if (!live) return question ? <div className="na-ask"><p className="na-ask__text">{question}</p></div> : null;
+  if (quick && !sent)
+    return (
+      <div className="na-ask">
+        <p className="na-ask__text">{question || " "}</p>
+        {/* The buttons answer; they must not open the row or start its swipe. */}
+        <div
+          ref={steady.box}
+          className="na-ask__actions"
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            steady.press();
+          }}
+        >
+          <AllowDeny onAllow={() => allow(quick.allow)} onDeny={quick.deny ? () => choose(quick.deny!) : undefined} />
+        </div>
+      </div>
+    );
   return (
     <div className="na-ask">
-      {question && <p className="na-ask__text">{question}</p>}
-      {sent ? (
-        <p className="na-ask__sent" role="status">
-          Sent
+      {/* What the agent said last stays on one line: the question that replaces it is one line too. */}
+      <p className={prompt ? "na-ask__text" : "na-ask__text na-ask__text--wait"}>{question || " "}</p>
+      <div className="na-ask__place">
+        {/* Unseen and unreachable: they only give the place its height. */}
+        <div className="na-ask__actions" aria-hidden="true">
+          <AllowDeny onAllow={() => {}} />
+        </div>
+        <p className="na-ask__note" role="status">
+          {sent ? "Sent" : prompt === undefined ? "" : "Open to answer"}
         </p>
-      ) : (
-        quick && (
-          // The buttons answer; they must not open the row or start its swipe.
-          <div className="na-ask__actions" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-            <Button variant="primary" onClick={() => choose(quick.allow)}>
-              Allow
-            </Button>
-            {quick.deny && (
-              <Button variant="soft" onClick={() => choose(quick.deny!)}>
-                Deny
-              </Button>
-            )}
-          </div>
-        )
-      )}
+      </div>
     </div>
   );
 }

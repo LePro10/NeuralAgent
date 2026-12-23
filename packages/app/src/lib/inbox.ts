@@ -20,6 +20,15 @@ export function isAgent(s: Session, profiles: Profile[] | undefined): boolean {
   return engine !== "shell";
 }
 
+/** "2 agents · 1 terminal", or "No agents". */
+export function openLine(sessions: Session[], profiles: Profile[] | undefined): string {
+  const alive = sessions.filter((s) => s.alive);
+  const agents = alive.filter((s) => isAgent(s, profiles)).length;
+  const terminals = alive.length - agents;
+  const parts = [agents ? `${agents} ${agents === 1 ? "agent" : "agents"}` : "", terminals ? `${terminals} ${terminals === 1 ? "terminal" : "terminals"}` : ""];
+  return parts.filter(Boolean).join(" · ") || "No agents";
+}
+
 type Section = "needs" | "working" | "done";
 export function sectionOf(s: Session): Section {
   if (s.status === "error" || (s.alive && s.status === "waiting")) return "needs";

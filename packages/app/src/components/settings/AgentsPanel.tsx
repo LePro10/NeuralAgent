@@ -1,4 +1,4 @@
-// Settings → Agents: which agent NeuralAgent starts on its own, how Claude agents open (chat or
+// Settings → Agents: which agent New agent starts, how Claude agents open (chat or
 // terminal), the agent CLIs that are installed, and the ones that can be installed with one click
 // (the install runs visibly in a pane, so every step can be seen and answered).
 import type { CatalogEntry, Profile, Session } from "@neuralagent/protocol";
@@ -68,7 +68,7 @@ export function AgentsPanel() {
     }
   };
 
-  // Agents NeuralAgent may start on its own (Neural), default first.
+  // Default first.
   const agents = builderAgents(profiles, catalog, settings?.default_profile);
   const installed = (catalog ?? []).filter((a) => a.installed);
   const available = (catalog ?? []).filter((a) => !a.installed);
@@ -91,8 +91,8 @@ export function AgentsPanel() {
           <SelectRow stack
             anchor="default-agent"
             label="Default agent"
-            description="Started by Neural"
-            keywords={["neural"]}
+            description="Used by New agent"
+            keywords={["new agent"]}
             value={agents.find((a) => a.id === settings?.default_profile) ? settings!.default_profile! : agents[0]!.id}
             options={agents.map((a) => ({ value: a.id, label: twinName(a, agents) }))}
             onChange={(default_profile) => void set({ default_profile })}
@@ -129,8 +129,8 @@ export function AgentsPanel() {
       )}
 
       {available.length > 0 && !target && (
-        <Banner tone="warning" title="Add a workspace first">
-          Installs run in a pane of a workspace, so you can see and answer every step.
+        <Banner tone="warning" title="Add a project first">
+          Installs run in a pane of a project, so you can see and answer every step.
         </Banner>
       )}
       {available.length > 0 && (

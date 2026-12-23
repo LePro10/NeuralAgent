@@ -30,10 +30,9 @@ async fn pause(ms: u64) {
 }
 
 /// Text as one paste (multi-line stays one message), then Enter as a key press.
-async fn paste_enter(pty: &Pty, text: &str) -> Result<(), ApiError> {
-    put(pty, format!("\x1b[200~{}\x1b[201~", text.replace('\x1b', "")).as_bytes())?;
-    pause(80).await;
-    put(pty, b"\r")
+fn paste_enter(pty: &Pty, text: &str) -> Result<(), ApiError> {
+    let body = format!("\x1b[200~{}\x1b[201~", text.replace('\x1b', ""));
+    pty.write_all(&[body.as_bytes(), b"\r"]).map_err(|e| err(ErrorCode::Internal, e.to_string()))
 }
 
 /// A slash command typed key by key (so the CLI's command matching sees it), then Enter.
@@ -231,9 +230,14 @@ fn row_shows(label: &str, text: &str) -> bool {
 }
 
 impl Core {
+    /// Held while keys are pressed in this session for an action or a prompt.
+    pub(crate) fn acting(&self, sid: &str) -> Arc<tokio::sync::Mutex<()>> {
+        self.cv.action_locks.lock().entry(sid.to_string()).or_default().clone()
+    }
+
     pub async fn cv_action(self: &Arc<Self>, sid: &Id, action: CvAction) -> Result<(), ApiError> {
         let pty = self.pty(sid)?;
-        let lock = self.cv.action_locks.lock().entry(sid.clone()).or_default().clone();
+        let lock = self.acting(sid);
         let _one_at_a_time = lock.lock().await;
         let screen = pty.screen_text();
         // Stopping a task may use a task list that is open already (it reads as a menu).
@@ -294,7 +298,7 @@ impl Core {
                 no_draft(&pty)?;
                 put(&pty, b"!")?;
                 pause(200).await;
-                paste_enter(&pty, command.trim()).await
+                paste_enter(&pty, command.trim())
             }
             CvAction::Answer { n, nav, text, prompt_id } => {
                 if n.is_empty() && nav.is_none() {
@@ -316,7 +320,7 @@ impl Core {
                     if o.text != Some(true) && menu_now(&pty.screen_text()).is_some_and(|now| now.id != prompt.id) {
                         return Err(bad("Answered. The next question is open, so the text was not sent"));
                     }
-                    paste_enter(&pty, t.trim()).await?;
+                    paste_enter(&pty, t.trim())?;
                 }
                 Ok(())
             }
@@ -360,7 +364,7 @@ impl Core {
             if let Some(t) = ans.other.as_deref().filter(|t| !t.trim().is_empty()) {
                 put(pty, other.to_string().as_bytes())?;
                 pause(300).await;
-                paste_enter(pty, t.trim()).await?;
+                paste_enter(pty, t.trim())?;
                 pause(300).await;
             }
             if item.multi_select {

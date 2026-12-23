@@ -7,7 +7,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p . --noEmit",
-    "test": "node --test --test-timeout=60000 --test-force-exit --experimental-strip-types src/*.test.ts"
+    "test": "node ../../scripts/net/guard.mjs node --test --test-timeout=60000 --test-force-exit --experimental-strip-types src/*.test.ts"
   },
   "dependencies": {
     "@neuralagent/crypto": "workspace:*",

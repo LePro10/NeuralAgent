@@ -166,7 +166,7 @@ export function useSections(): SectionGroup[] {
   return GROUPS.map((g) => ({
     id: g.id,
     // On a phone "this computer" is somewhere else: call it by its name.
-    title: g.id === "computer" && remote ? (hostName ?? "Your computer") : g.id === "neural" && shelved ? "Voice" : g.title,
+    title: g.id === "computer" && remote ? (hostName ?? "Your computer") : g.title,
     items: SECTIONS.filter((s) => s.group === g.id && !hidden(s.id)).map((s) => ({ ...s, ...LOOK[s.id], ...content[s.id], title: content[s.id].title ?? s.title })),
   }));
 }

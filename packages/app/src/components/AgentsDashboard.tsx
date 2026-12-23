@@ -7,7 +7,7 @@
 // opens the agent in its workspace. With agents in many projects a filter in the toolbar narrows
 // the lists; it never hides who needs you (agents/board.ts).
 import type { Session } from "@neuralagent/protocol";
-import { Page } from "@neuralagent/ui";
+import { Page, PromptDialog } from "@neuralagent/ui";
 import {
   ArrowClockwiseIcon,
   ArrowUpForwardSquareIcon,
@@ -16,6 +16,7 @@ import {
   CheckmarkIcon,
   Dialog,
   DownloadIcon,
+  EllipsisCircleIcon,
   EmptyState,
   FolderBadgePlusIcon,
   FolderIcon,
@@ -23,7 +24,6 @@ import {
   Menu,
   PencilIcon,
   PlusIcon,
-  PromptDialog,
   SessionList,
   SquareStackIcon,
   StopFillIcon,
@@ -46,6 +46,7 @@ import { sortWorkspaces } from "./desktop/attention";
 import { useAddWorkspace } from "./desktop/Sidebar";
 import { inboxLine } from "./phone/AgentsInbox";
 import { useOffline } from "./phone/ConnectionBanner";
+import { NewSheet } from "./phone/NewSheet";
 
 export function AgentsDashboard() {
   const client = useClient();
@@ -117,15 +118,15 @@ export function AgentsDashboard() {
               offline
                 ? "You can start one once your computer answers again."
                 : workspaces?.length
-                  ? "Start one in a workspace. It works on its own and shows up here when it needs you."
-                  : "Add a project folder as a workspace, then start an agent in it."
+                  ? "Start one in a project. It works on its own and shows up here when it needs you."
+                  : "Add a project (a folder on your computer), then start an agent in it."
             }
             actions={
               !offline && (
                 <>
                   {!!workspaces?.length && <NewAgent prominent />}
                   <Button variant={workspaces?.length ? "plain" : "primary"} leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace().then((id) => id && setWorkspace(id))}>
-                    Add workspace
+                    Add project
                   </Button>
                   {/* With workspaces, "Install agents…" is in New agent's menu. */}
                   {!workspaces?.length && (
@@ -167,8 +168,8 @@ export function AgentsDashboard() {
         title={`Close “${closing?.title ?? ""}”?`}
         description={closing?.alive ? "The agent stops and its pane closes." : "Its pane closes and it leaves the list."}
         actions={[
-          { label: "Cancel" },
           { label: "Close agent", variant: "destructive", onClick: () => (closing ? client.req({ m: "session_close", p: { id: closing.id } }).catch(fail) : undefined) },
+          { label: "Cancel" },
         ]}
       />
       <PromptDialog
@@ -259,8 +260,8 @@ function ProjectFilter({ projects, value, onChange }: { projects: { id: string; 
 
 /**
  * "New agent": the default agent (Settings → Agents) in a workspace of your choice. The daemon puts
- * it in a pane of that workspace, which then opens. "Install agents…" is at the end, as in a
- * workspace's own New agent menu.
+ * it in a pane of that workspace, which then opens. "Another agent…" asks which one (the same dialog
+ * as on phones); "Install agents…" is at the end, as in a workspace's own New agent menu.
  */
 function NewAgent({ prominent }: { prominent?: boolean }) {
   const client = useClient();
@@ -281,13 +282,17 @@ function NewAgent({ prominent }: { prominent?: boolean }) {
       toast.danger((e as Error).message);
     }
   };
+  const [picking, setPicking] = useState(false);
   const items: MenuEntry[] = [
-    ...(agent
+    ...(agent && workspaces?.length
       ? [{ heading: `Start ${agent.name} in` }, ...sortWorkspaces(workspaces).map((w) => ({ label: w.name, icon: <FolderIcon />, onSelect: () => void start(w.id, !!w.git) })), { separator: true as const }]
       : []),
+    ...(agent && workspaces?.length ? [{ label: "Another agent…", icon: <EllipsisCircleIcon />, onSelect: () => setPicking(true) }] : []),
     { label: "Install agents…", icon: <DownloadIcon />, onSelect: () => openCatalog(true) },
   ];
   return (
+    <>
+    <NewSheet open={picking} onClose={() => setPicking(false)} />
     <Menu
       aria-label="New agent"
       placement={prominent ? "bottom-start" : "bottom-end"}
@@ -298,5 +303,6 @@ function NewAgent({ prominent }: { prominent?: boolean }) {
         </Button>
       }
     />
+    </>
   );
 }

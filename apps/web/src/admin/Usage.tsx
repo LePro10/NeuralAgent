@@ -48,7 +48,7 @@ export function Usage({ stats, days }: { stats: Polled<Stats>; days: Period }) {
         <CountList title="Architecture" rows={i.by_arch} />
         <CountList title="Language" rows={i.by_language} />
       </div>
-      {!s.geoip && <p className="na-admin__note">Countries need the GeoIP table, see ADMIN-HANDBUCH.</p>}
+      {!s.geoip && <p className="na-admin__note">Countries need the GeoIP table, see deploy/relay/geoip.sh.</p>}
 
       <h2 className="na-admin__h2">Feature use, last {days} days</h2>
       <div className="na-admin__grid">

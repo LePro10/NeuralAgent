@@ -54,6 +54,6 @@ export async function sendPathTo(
     window.dispatchEvent(new Event("na-insert-text"));
     return "composer";
   }
-  await client.req({ m: "term_write", p: { sid: session.id, data: `${termToken(path)} ` } });
+  await client.type(session.id, `${termToken(path)} `);
   return "terminal";
 }

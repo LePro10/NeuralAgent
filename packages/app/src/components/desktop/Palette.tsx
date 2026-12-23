@@ -35,7 +35,7 @@ export function Palette({ open, onOpenChange, pages, workspaces, markOf, onGo, o
     () => [
       ...workspaces.map((w) => ({
         id: `ws-${w.id}`,
-        group: "Workspaces",
+        group: "Projects",
         label: w.name,
         keywords: [w.path, w.ssh?.host ?? ""],
         icon: w.ssh ? <InternaldriveIcon /> : <FolderIcon />,
@@ -45,7 +45,7 @@ export function Palette({ open, onOpenChange, pages, workspaces, markOf, onGo, o
       ...pages.map((p, i) => ({ id: p.id, group: "Go to", label: p.label, keywords: p.keywords?.split(" "), icon: <p.Icon />, shortcut: `mod+${i + 1}`, onSelect: () => onGo(p.id) })),
       { id: "settings", group: "Go to", label: "Settings", keywords: ["preferences", "account"], icon: <GearIcon />, shortcut: "mod+,", onSelect: () => onSettings() },
       ...SETTINGS_SHORTCUTS.map(({ section, ...s }) => ({ ...s, group: "Go to", onSelect: () => onSettings(section) })),
-      { id: "add-workspace", group: "Actions", label: "Add workspace…", keywords: ["folder", "project", "open", "new"], icon: <FolderBadgePlusIcon />, onSelect: onAddWorkspace },
+      { id: "add-workspace", group: "Actions", label: "Add project…", keywords: ["folder", "workspace", "open", "new"], icon: <FolderBadgePlusIcon />, onSelect: onAddWorkspace },
       ...(core ? [{ id: "ask-core", group: "Actions", label: "Ask NeuralCore…", keywords: ["search", "notes", "mail", "core"], icon: <InternaldriveIcon />, onSelect: openCoreDialog }] : []),
       { id: "toggle-sidebar", group: "Actions", label: sidebarShown ? "Hide sidebar" : "Show sidebar", keywords: ["navigation", "sidebar"], icon: <SidebarLeftIcon />, shortcut: "mod+b", onSelect: onToggleSidebar },
     ],
@@ -54,5 +54,5 @@ export function Palette({ open, onOpenChange, pages, workspaces, markOf, onGo, o
     [workspaces, pages, sidebarShown, core, workspaces.map(markOf).join("|")],
   );
   // The window's own key handler opens it (shortcuts.ts: a focused terminal keeps plain Ctrl+K).
-  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} hotkey={false} placeholder="Jump to a workspace or page…" aria-label="Command palette" />;
+  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} hotkey={false} placeholder="Jump to a project or page…" aria-label="Command palette" />;
 }

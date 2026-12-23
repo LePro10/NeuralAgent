@@ -31,7 +31,7 @@ export default async ({ p, shot, sleep, go, tap, phone, args }) => {
     await go("Agents");
     for (const [n, name] of [["03-agent-working", "Migrate the checkout"], ["04-agent-needs-you", "Fix flaky auth"], ["05-agent-chat", "Rewrite the README"]]) {
       const r = agent(name);
-      if (!(await r.count())) continue;
+      await r.waitFor();
       await tap(r);
       await sleep(1700);
       if (want("agent")) await shot(n);
@@ -49,7 +49,10 @@ export default async ({ p, shot, sleep, go, tap, phone, args }) => {
     if (want("projects")) await shot("07-projects");
     if (want("project")) {
       const first = row("^(customer-portal|product-docs|api)");
-      if (await first.count()) { await tap(first); await sleep(1300); await shot("08-project"); await back(); }
+      await tap(first);
+      await sleep(1300);
+      await shot("08-project");
+      await back();
     }
   }
   if (want("settings") || want("section")) {

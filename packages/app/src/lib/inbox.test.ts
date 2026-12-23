@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Profile, Session } from "@neuralagent/protocol";
-import { buildInbox, sectionOf } from "./inbox.ts";
+import { buildInbox, openLine, sectionOf } from "./inbox.ts";
 
 const profiles = [
   { id: "claude", engine: "claude" },
@@ -21,6 +21,13 @@ test("sections by what the agent needs", () => {
   assert.equal(sectionOf(s("idle")), "done");
   // A dead agent that still says "waiting" does not wait for anyone.
   assert.equal(sectionOf(s("waiting", { alive: false })), "done");
+});
+
+test("a terminal is not counted as an agent", () => {
+  const shell = s("idle", { profile_id: "shell" });
+  assert.equal(openLine([shell], profiles), "1 terminal");
+  assert.equal(openLine([shell, s("idle"), s("idle"), s("exited", { alive: false })], profiles), "2 agents · 1 terminal");
+  assert.equal(openLine([], profiles), "No agents");
 });
 
 test("shells and installers are left out; counts are per agent", () => {

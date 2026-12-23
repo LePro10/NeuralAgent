@@ -24,9 +24,11 @@ deploy cuts every remote user off. Never print `/etc/neuralagent/relay.env` or o
   a 404 means a web build from before D44).
 
 ## 2. Deploy (repo root)
+`RELAY_HOST` (ssh target) and `RELAY_DIR` (folder with `compose.yml`) are the operator's and not in this
+repo: take them from the environment or ask. Never write them into a file here.
 ```
-git ls-files -z | rsync -a --from0 --files-from=- ./ root@192.168.30.96:/opt/neuralagent/src/
-ssh root@192.168.30.96 'docker tag ghcr.io/lepro10/neuralagent-relay:latest neuralagent-relay:prev 2>/dev/null; cd /opt/neuralagent/src && docker build -f deploy/relay/Dockerfile -t ghcr.io/lepro10/neuralagent-relay:latest . 2>&1 | tail -5 && cd /opt/neuralagent && docker compose up -d'
+git ls-files -z | rsync -a --from0 --files-from=- ./ "$RELAY_HOST:$RELAY_DIR/src/"
+ssh "$RELAY_HOST" "docker tag ghcr.io/lepro10/neuralagent-relay:latest neuralagent-relay:prev 2>/dev/null; cd $RELAY_DIR/src && docker build -f deploy/relay/Dockerfile -t ghcr.io/lepro10/neuralagent-relay:latest . 2>&1 | tail -5 && cd $RELAY_DIR && docker compose up -d"
 ```
 The Dockerfile builds `apps/web` itself (the local build above is only a check) and bundles it.
 The `prev` tag is the rollback point.
@@ -39,7 +41,7 @@ curl -fsS https://agent.neuralhub.dev/changelog.json | head -c 300
 curl -fsS -o /dev/null -w "%{http_code} /changelog\n" https://agent.neuralhub.dev/changelog
 curl -fsS -o /dev/null -w "%{http_code} /app/\n" https://agent.neuralhub.dev/app/
 curl -fsS https://agent.neuralhub.dev/api/releases/latest | head -c 300
-ssh root@192.168.30.96 'docker ps --filter name=neuralagent-relay --format "{{.Status}}"; docker logs --since 5m neuralagent-relay 2>&1 | grep -E "ERROR|panic" | tail -5'
+ssh "$RELAY_HOST" 'docker ps --filter name=neuralagent-relay --format "{{.Status}}"; docker logs --since 5m neuralagent-relay 2>&1 | grep -E "ERROR|panic" | tail -5'
 ```
 Optional look: `node scripts/dev/shot.mjs` drives a local UI only; for the live site take a
 screenshot of `https://agent.neuralhub.dev/changelog` with playwright-core (phone + desktop).
@@ -48,9 +50,9 @@ Open web remotes and Android apps offer "Update → Reload" within a few minutes
 ## 4. If something is wrong
 Roll back at once, then investigate locally:
 ```
-ssh root@192.168.30.96 'docker tag neuralagent-relay:prev ghcr.io/lepro10/neuralagent-relay:latest && cd /opt/neuralagent && docker compose up -d'
+ssh "$RELAY_HOST" "docker tag neuralagent-relay:prev ghcr.io/lepro10/neuralagent-relay:latest && cd $RELAY_DIR && docker compose up -d"
 ```
 
 ## 5. After
-Update `docs/HANDOFF.md` (what is live, build id) and tick the STATUS checklist item if any.
+Update `docs/HANDOFF.md` (what is live, build id).
 Tell the user in short, simple German what is live and what they can check.

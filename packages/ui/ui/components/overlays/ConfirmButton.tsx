@@ -1,15 +1,14 @@
 /**
- * Confirm inside the button itself — no dialog. The first tap arms it: the
- * button widens and asks ("Tap again to delete"); the second tap runs the
- * action; after 3 seconds untouched it quietly falls back. Optionally it then
- * offers "Undo" for a moment.
+ * ConfirmButton, same props and states as ours (idle → armed → busy →
+ * done, Undo). Fluid Goo has no two-tap button, so it is built from its button classes:
  *
- * For things that are reversible or local. Something external or for good
- * (sending, paying, deleting an account) may still deserve a ConfirmSheet.
+ *  tone danger   idle → `fg-button--tinted` in the danger colour   armed → `fg-button--danger`
+ *  tone neutral  idle → `fg-button--soft`                          armed → `fg-button--primary`
+ *  done          → `fg-button--soft`                                Undo  → `fg-button--plain`
+ *  size sm/md    → `fg-button--sm` / `fg-button--md`
  *
- * Motion: width follows on a spring (520/40, via layout), the label swaps by
- * a 160ms crossfade with a 6px rise — the eye reads one button changing its
- * mind, not two buttons.
+ * The width change and the label swap keep our motion (layout spring, rising crossfade);
+ * the spinner is Fluid Goo's.
  */
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import type { LucideIcon } from 'lucide-react';
@@ -17,30 +16,22 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { SPRING } from '../../lib/motion';
-import { byDesign } from '../../lib/design';
-import { FluidConfirmButton } from './ConfirmButton.fluid';
+import { Spinner } from 'fluid-goo';
 
 type State = 'idle' | 'armed' | 'busy' | 'done';
 
 const WIDTH = { ...SPRING.snap, damping: 40 };
-const TONE = {
-  danger: { idle: 'bg-danger/[.1] text-danger', armed: 'bg-danger text-white' },
-  neutral: { idle: 'bg-fill-3 text-bright', armed: 'bg-bright text-bg' },
-} as const;
+const DANGER_TINT = { ['--fg-button-bg' as string]: 'color-mix(in oklab, var(--fg-danger) 14%, transparent)', ['--fg-button-fg' as string]: 'var(--fg-danger-text)' };
 
-function NeuralConfirmButton({ label, confirmLabel = 'Tap again to confirm', doneLabel, onConfirm, onUndo, Icon, tone = 'danger', size = 'md', timeout = 3000, className }: {
+export function ConfirmButton({ label, confirmLabel = 'Tap again to confirm', doneLabel, onConfirm, onUndo, Icon, tone = 'danger', size = 'md', timeout = 3000, className }: {
   label: string;
-  /** What the armed button says. */
   confirmLabel?: string;
-  /** Shown briefly after it ran ("Removed"). With `onUndo`, an Undo sits next to it. */
   doneLabel?: string;
-  /** May return a promise; the button shows busy until it settles. */
   onConfirm: () => void | Promise<void>;
   onUndo?: () => void;
   Icon?: LucideIcon;
   tone?: 'danger' | 'neutral';
   size?: 'sm' | 'md';
-  /** Armed state falls back after this many ms. */
   timeout?: number;
   className?: string;
 }) {
@@ -62,8 +53,10 @@ function NeuralConfirmButton({ label, confirmLabel = 'Tap again to confirm', don
   };
 
   const text = state === 'armed' ? confirmLabel : state === 'done' ? doneLabel : label;
-  const t = TONE[tone];
-  const h = size === 'sm' ? 'h-8 px-3.5 text-chip' : 'h-[38px] px-4 text-button';
+  const sz = size === 'sm' ? 'fg-button--sm' : 'fg-button--md';
+  const variant = state === 'done' ? 'fg-button--soft'
+    : tone === 'danger' ? (state === 'idle' ? 'fg-button--tinted' : 'fg-button--danger')
+    : state === 'idle' ? 'fg-button--soft' : 'fg-button--primary';
 
   return (
     <LayoutGroup>
@@ -75,11 +68,8 @@ function NeuralConfirmButton({ label, confirmLabel = 'Tap again to confirm', don
           disabled={state === 'busy' || state === 'done'}
           aria-live="polite"
           transition={{ layout: WIDTH }}
-          style={{ borderRadius: 999 }}
-          className={cn(
-            'relative inline-flex items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap font-medium transition-colors duration-200',
-            h, state === 'done' ? 'bg-fill-3 text-ink' : state === 'idle' ? t.idle : t.armed,
-          )}
+          style={{ borderRadius: 999, ...(tone === 'danger' && state === 'idle' ? DANGER_TINT : {}) }}
+          className={cn('fg-button overflow-hidden whitespace-nowrap', variant, sz)}
         >
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span
@@ -91,7 +81,7 @@ function NeuralConfirmButton({ label, confirmLabel = 'Tap again to confirm', don
               exit={{ opacity: 0, y: -6, transition: { duration: 0.12 } }}
             >
               {state === 'busy'
-                ? <i className="spinner" style={{ ['--size' as string]: '14px', borderTopColor: 'currentColor' }} />
+                ? <Spinner size="sm" />
                 : <>{state === 'idle' && Icon && <Icon size={14} strokeWidth={1.75} />}{text}</>}
             </motion.span>
           </AnimatePresence>
@@ -103,7 +93,7 @@ function NeuralConfirmButton({ label, confirmLabel = 'Tap again to confirm', don
               key="undo"
               type="button"
               onClick={() => { window.clearTimeout(timer.current); haptic('select'); onUndo(); setState('idle'); }}
-              className={cn('pressable rounded-full font-medium text-accent hover:bg-fill-2', size === 'sm' ? 'h-8 px-3 text-chip' : 'h-[38px] px-3.5 text-button')}
+              className={cn('fg-button fg-button--plain', sz)}
               initial={{ opacity: 0, x: -6 }}
               animate={{ opacity: 1, x: 0, transition: { duration: 0.2, delay: 0.08 } }}
               exit={{ opacity: 0, transition: { duration: 0.12 } }}
@@ -116,5 +106,3 @@ function NeuralConfirmButton({ label, confirmLabel = 'Tap again to confirm', don
     </LayoutGroup>
   );
 }
-
-export const ConfirmButton = byDesign(NeuralConfirmButton, FluidConfirmButton);

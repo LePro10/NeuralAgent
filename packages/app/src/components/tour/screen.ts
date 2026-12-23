@@ -3,7 +3,7 @@
 import type { DaemonClient } from "@neuralagent/protocol";
 import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
 import { useUi } from "../../lib/store";
-import type { TourAction } from "../../lib/tours";
+import { isWindow, type TourAction } from "../../lib/tours";
 import { sortWorkspaces } from "../desktop/attention";
 
 /** Laid out, not hidden or transparent (also by an ancestor), and inside the window. */
@@ -37,7 +37,7 @@ export const onScreen = (selector: string) => visibleEl(selector) !== null;
 export function modalUp(): boolean {
   return [...document.querySelectorAll('[aria-modal="true"], [role="alertdialog"], [role="menu"]')].some((el) => {
     const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
+    return isWindow(el) && r.width > 0 && r.height > 0;
   });
 }
 

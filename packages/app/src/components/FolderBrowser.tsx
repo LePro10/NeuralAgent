@@ -185,11 +185,11 @@ export function FolderBrowserSheet() {
       description={where}
       footer={
         <>
-          <Button variant="soft" onClick={() => close(null)}>
-            Cancel
-          </Button>
           <Button variant="primary" disabled={!target || !!failed} onClick={use}>
             {useLabel}
+          </Button>
+          <Button variant="soft" onClick={() => close(null)}>
+            Cancel
           </Button>
         </>
       }

@@ -1,90 +1,81 @@
 /**
- * Inputs. Wells sunk into the page: a faint fill, an inner shadow from the
- * top and a rim that brightens on focus, 10px corners. 16px text on phones (no zoom), 13.5px in desktop mode;
- * h-control tall (44 on phones). Sizes follow AppShell's data-mode, not the viewport.
+ * Inputs.
+ *
+ *  Field       → Fluid Goo's field frame (`fg-field`, `fg-field__label`, `fg-field__hint`, the
+ *                alert symbol on errors) around whatever control the caller puts in.
+ *  Input       → Fluid Goo `TextField`. `invalid` → its `is-invalid` look + aria-invalid.
+ *  TextArea    → Fluid Goo `TextArea` (grows with the text, minRows 3, our `maxRows`).
+ *  SearchField → Fluid Goo `SearchField` (capsule, magnifyingglass, clear button, Escape clears);
+ *                the shortcut `hint` is a Fluid Goo `Kbd` at the end while empty (desktop).
+ *  inputClass  → the filled-field look as utilities on a bare <input>: Fluid Goo's fill, hover
+ *                and focus fill, the soft accent focus ring, `--fg-radius-sm` corners. Height and
+ *                type size stay on our control tokens (44 px / 16 px on phones), so phones keep
+ *                their touch target and never zoom.
+ *
+ * Sizes: md (38 px, 15 px type) on desktop; lg (48 px, 17 px type) on phones, so iOS does not
+ * zoom into a focused field and the target stays ≥ 44 px. The search field stays md on phones
+ * (an iOS search bar is short) with 16 px type.
+ *
+ * `className` is layout (flex-1, w-24, font-mono): it goes on Fluid Goo's wrapper, and the input
+ * inherits the font from there.
  */
-import { Search as SearchIcon, X as XIcon } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { useLayoutEffect, useRef, type ReactNode, type Ref, type TextareaHTMLAttributes, type InputHTMLAttributes } from 'react';
+import type { ReactNode, Ref, TextareaHTMLAttributes, InputHTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
-import { byDesign } from '../../lib/design';
-import { FluidField, FluidInput, FluidTextArea, FluidSearchField, fluidInputClass } from './Field.fluid';
+import { ExclamationmarkCircleFillIcon, Kbd as GooKbd, SearchField as GooSearchField, TextArea as GooTextArea, TextField as GooTextField } from 'fluid-goo';
+import { useLayoutMode } from '../../lib/surface';
 
-/** The input recipe of the neural design (the exported `inputClass` picks per design, at the end). */
-const neuralInputClass =
-  'well h-control w-full rounded-field px-3 text-input text-bright outline-none placeholder:text-faint';
+export const inputClass = [
+  'h-control w-full px-3 text-input outline-none',
+  'rounded-[var(--fg-radius-sm)] bg-[var(--fg-fill-tertiary)] text-[color:var(--fg-label)] caret-[var(--fg-accent)]',
+  'placeholder:text-[color:var(--fg-label-quaternary)] transition-[background-color,box-shadow] duration-150',
+  'hover:bg-[var(--fg-fill-secondary)] focus:bg-[light-dark(#fff,rgb(118_118_128/.3))]',
+  'focus:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--fg-accent)_70%,transparent),0_0_0_3.5px_color-mix(in_oklab,var(--fg-accent)_26%,transparent)]',
+  'aria-invalid:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--fg-danger)_75%,transparent)]',
+].join(' ');
 
-/** Labelled field: a quiet label, the control, an optional hint or error. */
-function NeuralField({ label, hint, error, children, className }: { label: string; hint?: ReactNode; error?: string; children: ReactNode; className?: string }) {
+export function Field({ label, hint, error, children, className }: { label: string; hint?: ReactNode; error?: string; children: ReactNode; className?: string }) {
   return (
-    <label className={cn('block', className)}>
-      <span className="mb-1.5 block px-1 text-footnote text-dim">{label}</span>
+    <label className={cn('fg-field', className)}>
+      <span className="fg-field__label">{label}</span>
       {children}
-      <AnimatePresence initial={false} mode="wait">
-        {error ? (
-          <motion.span key="e" role="alert" className="mt-1.5 block px-1 text-footnote text-danger" initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>{error}</motion.span>
-        ) : hint ? (
-          <motion.span key="h" className="mt-1.5 block px-1 text-footnote text-dim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>{hint}</motion.span>
-        ) : null}
-      </AnimatePresence>
+      {error ? (
+        <span role="alert" className="fg-field__hint fg-field__hint--error"><ExclamationmarkCircleFillIcon className="fg-field__hint-icon" />{error}</span>
+      ) : hint ? (
+        <span className="fg-field__hint">{hint}</span>
+      ) : null}
     </label>
   );
 }
 
-function NeuralInput({ className, invalid, ref, ...props }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; ref?: Ref<HTMLInputElement> }) {
-  return <input ref={ref} aria-invalid={invalid || undefined} className={cn(neuralInputClass, className)} {...props} />;
-}
-
-/** Grows with its content up to `maxRows`, then scrolls. */
-function NeuralTextArea({ className, maxRows = 8, value, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { maxRows?: number }) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    const line = parseFloat(getComputedStyle(el).lineHeight) || 22;
-    el.style.height = `${Math.min(el.scrollHeight, line * maxRows + 20)}px`;
-  }, [value, maxRows]);
-  return <textarea ref={ref} value={value} rows={3} className={cn(neuralInputClass, 'h-auto min-h-[88px] resize-none py-2.5 leading-relaxed', className)} {...props} />;
-}
-
-/** iOS-style search: filled, no border, h-control-sm (36 on phones). */
-function NeuralSearchField({ value, onChange, placeholder = 'Search', autoFocus, inputRef, hint, className }: {
-  value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; inputRef?: Ref<HTMLInputElement>;
-  /** Small hint at the right while empty (e.g. the shortcut), desktop only. */
-  hint?: string;
-  className?: string;
-}) {
+export function Input({ className, invalid, ref, size: _size, style, ...props }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; ref?: Ref<HTMLInputElement> }) {
+  const phone = useLayoutMode() === 'phone';
   return (
-    <label className={cn('flex h-control-sm items-center gap-2 rounded-field bg-fill-3 px-2.5 transition-colors focus-within:bg-fill-4', className)}>
-      <SearchIcon size={15} strokeWidth={1.75} className="size-icon-sm text-dim" />
-      <input
-        ref={inputRef}
-        value={value}
-        autoFocus={autoFocus}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); onChange(''); } }}
-        placeholder={placeholder}
-        enterKeyHint="search"
-        className="min-w-0 flex-1 bg-transparent text-input text-bright outline-none placeholder:text-dim"
-      />
-      {!value && hint && <kbd className="hidden rounded-xs bg-fill-2 px-1.5 font-mono text-tiny text-faint shadow-key min-[900px]:block">{hint}</kbd>}
-      <AnimatePresence>
-        {value && (
-          <motion.button type="button" aria-label="Clear search" onClick={() => onChange('')} className="grid h-[18px] w-[18px] place-items-center rounded-full bg-dim text-bg"
-            initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.5 }} transition={{ duration: 0.15 }}>
-            <XIcon size={11} strokeWidth={2.5} />
-          </motion.button>
-        )}
-      </AnimatePresence>
-    </label>
+    <GooTextField ref={ref} size={phone ? 'lg' : 'md'} wrapperClassName={cn(invalid && 'is-invalid', className)} aria-invalid={invalid || undefined} style={style} {...props} />
   );
 }
 
-export const Field = byDesign(NeuralField, FluidField);
-export const Input = byDesign(NeuralInput, FluidInput);
-export const TextArea = byDesign(NeuralTextArea, FluidTextArea);
-export const SearchField = byDesign(NeuralSearchField, FluidSearchField);
+export function TextArea({ className, maxRows = 8, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { maxRows?: number }) {
+  const phone = useLayoutMode() === 'phone';
+  return <GooTextArea size={phone ? 'lg' : 'md'} minRows={3} maxRows={maxRows} wrapperClassName={className} {...props} />;
+}
 
-/** The input recipe — use on any <input> that is not one of the components above. */
-export const inputClass = byDesign<string>(neuralInputClass, fluidInputClass);
+export function SearchField({ value, onChange, placeholder = 'Search', autoFocus, inputRef, hint, className }: {
+  value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; inputRef?: Ref<HTMLInputElement>; hint?: string; className?: string;
+}) {
+  const phone = useLayoutMode() === 'phone';
+  return (
+    <GooSearchField
+      ref={inputRef}
+      value={value}
+      autoFocus={autoFocus}
+      onChange={(e) => onChange(e.target.value)}
+      onClear={() => onChange('')}
+      placeholder={placeholder}
+      enterKeyHint="search"
+      size="md"
+      style={phone ? { fontSize: 16 } : undefined}
+      trailing={!value && hint && !phone ? <GooKbd size="sm">{hint}</GooKbd> : undefined}
+      wrapperClassName={className}
+    />
+  );
+}

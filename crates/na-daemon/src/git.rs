@@ -14,8 +14,17 @@ const MAX_DIFF: usize = 512 * 1024;
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 pub const WORKTREE_DIR: &str = ".neuralagent/worktrees";
 
+fn command() -> Command {
+    #[allow(unused_mut)]
+    let mut c = Command::new("git");
+    // Tests do not depend on the setup of whoever runs them (signed commits, hooks, diff options).
+    #[cfg(test)]
+    c.env("GIT_CONFIG_NOSYSTEM", "1").env("GIT_CONFIG_GLOBAL", std::env::temp_dir().join("na-git-no-config"));
+    c
+}
+
 fn git(dir: &Path, args: &[&str]) -> Result<String> {
-    let out = Command::new("git")
+    let out = command()
         .arg("-C")
         .arg(dir)
         .args(["-c", "core.quotepath=off"])
@@ -143,9 +152,7 @@ pub fn diff(dir: &Path, base: Option<&str>, file: Option<&str>) -> Result<GitDif
             break;
         }
         // Exit code 1 means "there are differences", which is the point here.
-        if let Ok(out) =
-            Command::new("git").arg("-C").arg(dir).args(["diff", "--no-color", "--no-index", "--", null_device(), path]).output()
-        {
+        if let Ok(out) = command().arg("-C").arg(dir).args(["diff", "--no-color", "--no-index", "--", null_device(), path]).output() {
             text.push_str(&String::from_utf8_lossy(&out.stdout));
         }
     }
@@ -167,7 +174,7 @@ fn null_device() -> &'static str {
 /// A new branch `neuralagent/<name>` checked out in `<repo>/.neuralagent/worktrees/<name>`.
 pub fn worktree_create(repo: &Path, name: &str) -> Result<WorktreeInfo> {
     if !is_repo(repo) {
-        bail!("this workspace is not a git repository");
+        bail!("this project is not a git repository");
     }
     let base = git(repo, &["rev-parse", "--verify", "-q", "HEAD"]).map_err(|_| anyhow::anyhow!("the repository has no commits yet"))?;
     let base = base.trim().to_string();
