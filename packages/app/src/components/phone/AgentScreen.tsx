@@ -39,7 +39,6 @@ import {
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode, useMemo } from "react";
 import { humanError } from "../../lib/agentReason";
 import { agentSays } from "../../lib/agentui";
-import { cachedAgent } from "../../lib/openAgent";
 import { phoneRouter } from "../../lib/phoneRoute";
 import { Docked, useShellSlots } from "../../lib/shellSlots";
 import { useChanges, useClient, useDaemon } from "../../lib/store";
@@ -51,9 +50,12 @@ import { showTerminalText } from "../TerminalText";
 import { TerminalView } from "../TerminalView";
 import { setAgentChat, useAgentChat } from "../workspace/ClaudeViewSwitch";
 import { IslandOverrideContext, type IslandOverride } from "../workspace/islandOverride";
-import { saidLine } from "./AgentList";
+import { launchable } from "../../lib/profiles";
+import { agentFor, readLast } from "../agents/start";
+import { saidLine } from "../agents/said";
+import { useStartAgent } from "../agents/useStartAgent";
+import { cachedAgent, useOpenAgent } from "../../lib/openAgent";
 import { ConnectionNotice } from "./ConnectionBanner";
-import { NewSheet } from "./NewSheet";
 import { useBackCloses } from "./overlay";
 import { Waiting } from "./Waiting";
 
@@ -137,7 +139,12 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
   const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [adding, setAdding] = useState(false);
+  // "New … here" in the menu: one tap, the agent used last in this project.
+  const profiles = useDaemon((c) => c.state?.profiles);
+  const catalog = useDaemon((c) => c.state?.catalog);
+  const openAgent = useOpenAgent();
+  const { start } = useStartAgent((s) => openAgent(s.id));
+  const next = ws ? agentFor(launchable(profiles, catalog), ws.id, readLast()) : undefined;
   const more = useRef<HTMLButtonElement>(null);
   useBackCloses(menu, () => setMenu(false));
   useBackCloses(renaming, () => setRenaming(false));
@@ -156,7 +163,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
     if (session.worktree) actions.push({ id: "changes", label: "Review its changes", description: session.worktree.branch, icon: <ArrowTriangleBranchIcon /> });
     else if (ws?.git) actions.push({ id: "changes", label: "Changes", description: ws.git.changed ? `${ws.git.branch} · ${ws.git.changed} changed` : ws.git.branch, icon: <ArrowTriangleBranchIcon /> });
     if (!chat) actions.push({ id: "copy", label: "Select and copy text", icon: <CopyIcon /> });
-    if (ws) actions.push({ id: "new", label: `New agent in ${ws.name}`, icon: <PlusIcon /> });
+    if (ws && next) actions.push({ id: "new", label: `New ${next.name} here`, description: ws.name, icon: <PlusIcon /> });
     actions.push({ id: "restart", label: "Restart", icon: <ArrowClockwiseIcon /> });
     if (session.alive) actions.push({ id: "stop", label: "Stop", description: "Ends the agent and keeps its screen", icon: <StopFillIcon /> });
     actions.push({ id: "close", label: session.alive ? "Stop and close" : "Close", icon: <XmarkIcon />, destructive: true });
@@ -168,7 +175,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
     if (a === "preview" && session.preview_url) window.open(session.preview_url, "_blank");
     if (a === "changes") showChanges(session.workspace_id, session.worktree ? sid : undefined);
     if (a === "copy") showTerminalText(sid);
-    if (a === "new") setAdding(true);
+    if (a === "new" && ws && next) void start(ws.id, next);
     if (a === "restart") restart();
     if (a === "stop") void client.req({ m: "session_stop", p: { id: sid } }).catch(fail);
     if (a === "close") session.alive ? setClosing(true) : void close();
@@ -291,7 +298,6 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
             description="The agent stops and its screen closes."
             actions={[{ label: "Cancel" }, { label: "Stop and close", variant: "destructive", onClick: close }]}
           />
-          <NewSheet open={adding} onClose={() => setAdding(false)} workspaceId={session.workspace_id} />
         </>
       )}
     </>

@@ -13,3 +13,11 @@ export function saidLine(s: { title: string }, said: string): string {
   const b = s.title.trim().toLowerCase();
   return a.startsWith(b) || b.startsWith(a) ? "" : q;
 }
+
+/**
+ * A working agent's row says what it does now: the live line of its screen, else what it was asked.
+ * Its last message is the answer to an earlier turn, so it is left out.
+ */
+export function workingLine(s: { title: string; last_line?: string; prompt?: string }): string {
+  return saidLine(s, s.last_line ?? "") || saidLine(s, s.prompt ?? "");
+}

@@ -70,7 +70,7 @@ export default async function scene({ p, shot, sleep, phone, home, req, tap }) {
   await p.reload();
   await sleep(3000);
   if (phone) {
-    const row = p.locator(".fg-session-list__row").filter({ hasText: "Rewrite the README intro" }).first();
+    const row = p.locator(".na-agent-row").filter({ hasText: "Rewrite the README intro" }).first();
     await tap((await row.count()) ? row : p.getByText("Rewrite the README intro").first()).catch(() => {});
     await sleep(2000);
   }

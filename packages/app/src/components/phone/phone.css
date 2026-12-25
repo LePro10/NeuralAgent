@@ -1,8 +1,8 @@
 /*
  * The phone (D96): Fluid Goo's MobileShell, TabBar, PaneStack and NavigationBar carry the look.
  * This file only holds what the shell needs from us: the safe areas of the Android app, room for
- * pages that still lay themselves out, the agent screen's run island and dock, and the few rows
- * the library has no part for (an answer inside a list row, the terminal's key row).
+ * pages that still lay themselves out, the agent screen's run island and dock, and the terminal's
+ * key row. The lists of agents are agents/agents.css.
  */
 @layer components {
   /* The Android app (Capacitor) reports its system bars as --safe-area-inset-*; env() is 0 there.
@@ -93,29 +93,56 @@
     line-height: var(--fg-leading-subhead);
   }
 
-  .na-phone__foot {
-    margin: 0;
-    padding-inline: var(--fg-space-4);
-    overflow: hidden;
-    color: var(--fg-label-secondary);
-    font-family: var(--fg-font-mono);
-    font-size: var(--fg-text-footnote);
-    line-height: var(--fg-leading-footnote);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* ───────────────────────── agents in a list ───────────────────────── */
-
-  /* The list runs edge to edge like Mail's; its rows keep the page's gutter. */
-  .na-agents {
-    /* Section titles stand on the page, not on a band (the library's own variable). */
-    --fg-sl-heading-bg: transparent;
-
+  /* Lists of agents run to the screen's edges; their text stands on the page's gutter. */
+  .na-phone__bleed {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fg-space-6);
+    min-width: 0;
     margin-inline: calc(-1 * var(--fg-mobile-gutter, 16px)) calc(-1 * var(--fg-mobile-gutter-end, 16px));
   }
 
-  /* An answer inside a row (`.na-ask`) and the rows' marks and light: agents/agents.css. */
+  .na-phone__bleed .na-agents,
+  .na-phone__bleed .na-list {
+    --na-gutter: var(--fg-mobile-gutter, 16px);
+  }
+
+  /* A project's other places: its files, changes and past conversations. */
+  .na-phone__places {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fg-space-2);
+  }
+
+  .na-phone__places > * {
+    min-height: var(--fg-hit-min, 44px);
+  }
+
+  /* A project that wants you says so in words (the Projects tab). */
+  .na-phone__urgent {
+    font-size: var(--fg-text-subhead);
+    font-weight: var(--fg-weight-semibold);
+    white-space: nowrap;
+  }
+
+  .na-phone__urgent--waiting {
+    color: var(--fg-system-orange);
+  }
+
+  .na-phone__urgent--error {
+    color: var(--fg-system-red);
+  }
+
+  /* Two agents of one name: the command line under it (NewAgentMenu). */
+  .na-menu__two {
+    display: grid;
+  }
+
+  .na-menu__two > small {
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-footnote);
+    line-height: var(--fg-leading-footnote);
+  }
 
   /* ───────────────────────── the agent screen ───────────────────────── */
 
@@ -246,7 +273,7 @@
 
   .na-agent__run[data-on] {
     grid-template-rows: 1fr;
-    padding-block: var(--fg-space-2);
+    padding-block: var(--fg-space-1);
   }
 
   .na-agent__run-inner {
@@ -324,14 +351,19 @@
     padding: 0;
   }
 
-  /* One capsule: seven keys of 44 pt fit a 360 px screen with the gutters. */
+  /* The keys lie flat on the ground, like a keyboard's own extra row: the prompt field under
+     them is the only glass down there. Seven keys of 44 pt fit a 360 px screen with the gutters. */
   .na-keys__row {
     display: flex;
     justify-content: center;
     min-width: 0;
   }
 
-  /* The second row holds more keys than fit: it scrolls sideways, capsule by capsule. */
+  .na-keys__row > .fg-glass-group {
+    justify-content: space-between;
+    width: 100%;
+  }
+
   .na-keys__more {
     display: flex;
     gap: var(--fg-space-2);
@@ -365,27 +397,7 @@
     line-height: var(--fg-leading-footnote);
   }
 
-  /* ───────────────────────── sheets and the old overlays ───────────────────────── */
-
-  .na-phone__sheet {
-    display: flex;
-    flex-direction: column;
-    gap: var(--fg-space-5);
-    min-width: 0;
-  }
-
-  .na-phone__field {
-    display: grid;
-    gap: var(--fg-space-2);
-    min-width: 0;
-  }
-
-  .na-phone__label {
-    padding-inline: var(--fg-space-1);
-    color: var(--fg-label-secondary);
-    font-size: var(--fg-text-footnote);
-    line-height: var(--fg-leading-footnote);
-  }
+  /* ───────────────────────── the old overlays ───────────────────────── */
 
   /* Overlays of pages that are not rebuilt yet (ui Sheet, Menu, ConfirmSheet) open in this
      layer. Those parts expect a keyboard that resizes the page; the shell lets it lie over the

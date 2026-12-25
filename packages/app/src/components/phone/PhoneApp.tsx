@@ -4,7 +4,9 @@
 //
 //  - Tabs: the TabBar (Agents · Neural · Projects · Settings) over one PaneStack. The tab's root
 //    is the stack's root pane, the pages pushed in it are its panes (push from the trailing edge,
-//    swipe back, one bar). A tab switch is a cut; each page comes back at its own scroll offset.
+//    swipe back, one bar). Every tab keeps its screens (PaneStack rootKey): state and scroll
+//    position stand while another tab is shown. The offsets kept here bring a page back after a
+//    visit to an agent, which takes the tabs' shell off the screen.
 //  - Agent: one agent, full screen, no tab bar. The shell's dock holds the composer (or the
 //    terminal's keys), the shell's scroller is the conversation, and the shell wears the agent's
 //    state as light (orange when it needs you, red when it failed).
@@ -105,8 +107,7 @@ function useTerminalFont() {
 }
 
 // ───────────── scroll memory ─────────────
-// Every page keeps its place: a tab switch (the stack is remounted), a visit to an agent and a
-// page covered by another all come back where they were left.
+// Every page keeps its place: a visit to an agent and a come back where they were left.
 
 const scrollers = new Map<string, HTMLElement>();
 const offsets = new Map<string, number>();
@@ -210,6 +211,17 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   // The AI light as chosen in Settings → Appearance, place by place (design.ts; default: all on):
   // the island = the run bar, the composer, the screen edge = a pane's edge.
   const light = useAiLight();
+  // On an agent's screen one light leads. While it works that is the prompt field; the screen's
+  // edge is for what is about you (orange, red), and the island above only says the status. With
+  // the prompt field's light off, the edge keeps the whole run as chosen.
+  const agentLight = useMemo(
+    () => ({
+      ...light,
+      window: light.window !== "off" && light.composer ? ("alerts" as const) : light.window,
+      runBar: light.runBar === "hidden" ? light.runBar : light.window !== "off" || light.composer ? ("plain" as const) : light.runBar,
+    }),
+    [light],
+  );
 
   // Back in the bar and the swipe: the page leaves at once, the history follows.
   const onPanes = (next: PaneStackEntry[]) => {
@@ -230,7 +242,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
                   className="na-phone"
                   data-space="agent"
                   data-body={body}
-                  light={light}
+                  light={agentLight}
                   status={session ? sessionStateOf(session.status, session.alive) : undefined}
                   dock={<div ref={setDock} className="na-dock" />}
                 >
@@ -257,7 +269,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
                     />
                   }
                 >
-                  <PaneStack key={tab} panes={panes} onPanesChange={onPanes}>
+                  <PaneStack rootKey={tab} rootIndex={TAB_IDS.indexOf(tab)} panes={panes} onPanesChange={onPanes}>
                     <PaneScope id={rootKey(tab)}>
                       <TabRoot tab={tab} />
                     </PaneScope>

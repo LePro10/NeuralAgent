@@ -82,12 +82,12 @@ export function KeyBar({ sid }: { sid: string }) {
     <div className="na-keys" data-no-swipe>
       {more && (
         <div className="na-keys__more" role="toolbar" aria-label="More keys">
-          <GlassGroup>
+          <GlassGroup bare>
             <Key icon={<ArrowLeftIcon />} aria="Left" repeat onPress={() => send(SEQ.left)} />
             <Key icon={<ArrowRightIcon />} aria="Right" repeat onPress={() => send(SEQ.right)} />
             <Key icon={<ControlIcon />} aria="Control" pressed={ctrl} onPress={toggle(setCtrl)} />
           </GlassGroup>
-          <GlassGroup>
+          <GlassGroup bare>
             {ctrl ? (
               CTRL_LETTERS.map((l) => (
                 <Key
@@ -109,13 +109,13 @@ export function KeyBar({ sid }: { sid: string }) {
               </>
             )}
           </GlassGroup>
-          <GlassGroup>
+          <GlassGroup bare>
             <Key icon={<CopyIcon />} aria="Select and copy text" onPress={() => showTerminalText(sid)} />
           </GlassGroup>
         </div>
       )}
       <div className="na-keys__row" role="toolbar" aria-label="Terminal keys">
-        <GlassGroup>
+        <GlassGroup bare>
           {/* Words where a symbol would be a riddle (the escape symbol reads as "reload"). */}
           <Key label="esc" aria="Escape" onPress={() => send(SEQ.esc)} />
           <Key icon={<TabIcon />} aria="Tab" onPress={() => send(SEQ.tab)} />

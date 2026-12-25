@@ -1,5 +1,5 @@
 // Phones: the Projects tab (every project folder on the computer, its state at a glance) and one
-// project's page: its agents, a new agent, its files, its git changes, its past conversations.
+// project's page: its files and git changes, its agents, a one-tap start, its past conversations.
 import { isArchived } from "../../lib/archive";
 import type { Workspace } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
@@ -24,14 +24,15 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { writeClipboard } from "../../lib/clipboard";
 import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
-import { mostUrgent } from "../../lib/status";
+import { mostUrgent, STATUS } from "../../lib/status";
 import { useChanges, useClient, useDaemon, usePlatform } from "../../lib/store";
 import { addWorkspaceFlow, changeFolderFlow } from "../AddWorkspace";
 import { useFilesSupported } from "../files/support";
-import { AgentStatus } from "../status/AgentStatus";
-import { AgentList } from "./AgentList";
-import { inboxLine, useInbox } from "./AgentsInbox";
-import { NewSheet } from "./NewSheet";
+import { useOpenAgent } from "../../lib/openAgent";
+import { AgentList } from "../agents/AgentList";
+import { StartRows } from "../agents/StartRows";
+import { useInbox } from "./AgentsInbox";
+import { NewAgentMenu } from "./NewAgentMenu";
 import { useBackCloses } from "./overlay";
 import { PhonePageFrame } from "./PhonePageFrame";
 import { useHasState, Waiting } from "./Waiting";
@@ -103,20 +104,20 @@ export function ProjectsPage() {
               return (
                 <SettingRow
                   key={w.id}
-                  icon={<FolderIcon />}
-                  iconColor="gray"
                   label={w.name}
                   description={[gitLine(w), alive ? `${alive} ${alive === 1 ? "agent" : "agents"}` : "No agents"].filter(Boolean).join(" · ")}
-                  detail={urgent === "waiting" || urgent === "error" ? <AgentStatus status={urgent} /> : undefined}
+                  detail={urgent === "waiting" || urgent === "error" ? <span className={`na-phone__urgent na-phone__urgent--${urgent}`}>{STATUS[urgent].label}</span> : undefined}
                   onClick={() => phoneRouter().push({ k: "project", id: w.id })}
                 />
               );
             })}
           </SettingsGroup>
-          <SettingsGroup>
-            <SettingRow icon={<FolderBadgePlusIcon />} iconColor="gray" label="Add project folder" onClick={() => void add()} />
-            {home && <SettingRow icon={<HouseIcon />} iconColor="gray" label="Home folder" onClick={() => phoneRouter().push({ k: "files", ws: "home", path: "~" })} />}
-          </SettingsGroup>
+          {/* "+" adds a folder; the home folder is the one other place to go. */}
+          {home && (
+            <SettingsGroup>
+              <SettingRow icon={<HouseIcon />} label="Home folder" onClick={() => phoneRouter().push({ k: "files", ws: "home", path: "~" })} />
+            </SettingsGroup>
+          )}
         </>
       )}
     </PhonePageFrame>
@@ -129,7 +130,8 @@ export function ProjectPage({ id }: { id: string }) {
   const w = useDaemon((c) => c.state?.workspaces.find((x) => x.id === id));
   const inbox = useInbox(id);
   const showChanges = useChanges((c) => c.show);
-  const [adding, setAdding] = useState(false);
+  const openAgent = useOpenAgent();
+  const offline = useOffline();
   const [menu, setMenu] = useState(false);
   const [removing, setRemoving] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
@@ -151,6 +153,8 @@ export function ProjectPage({ id }: { id: string }) {
     );
   }
   const fail = (e: unknown) => void toast((e as Error).message, { tone: "danger" });
+  const browsable = files && !w.ssh && (w.approved || platform.kind === "desktop");
+  const past = !isArchived("history");
   const actions: ActionSheetAction[] = [
     { id: "pin", label: w.pinned ? "Unpin" : "Pin to top" },
     { id: "folder", label: "Change folder" },
@@ -167,26 +171,53 @@ export function ProjectPage({ id }: { id: string }) {
     <>
       <PhonePageFrame
         title={w.name}
-        eyebrow={[gitLine(w), inboxLine(inbox)].filter(Boolean).join(" · ") || undefined}
+        eyebrow={gitLine(w)}
         actions={
           <NavigationBarGroup>
-            <NavigationBarButton icon={<PlusIcon />} aria-label="New agent" onClick={() => setAdding(true)} />
+            <NewAgentMenu workspaceId={w.id} trigger={<NavigationBarButton icon={<PlusIcon />} aria-label="New agent" />} />
             <NavigationBarButton ref={more} icon={<EllipsisIcon />} aria-label={`More for ${w.name}`} onClick={() => setMenu(true)} />
           </NavigationBarGroup>
         }
       >
-        {inbox.counts.all > 0 && <AgentList inbox={inbox} showProject={false} label={`Agents in ${w.name}`} />}
-        <SettingsGroup footer={inbox.counts.all === 0 ? "Agents work inside this folder and keep running on the computer." : undefined}>
-          <SettingRow icon={<PlusIcon />} iconColor="gray" label="New agent" onClick={() => setAdding(true)} />
-          {files && !w.ssh && (w.approved || platform.kind === "desktop") && <SettingRow icon={<FolderIcon />} iconColor="gray" label="Files" onClick={() => phoneRouter().push({ k: "files", ws: w.id })} />}
-          {w.git && <SettingRow icon={<ArrowTriangleBranchIcon />} iconColor="gray" label="Changes" detail={w.git.changed ? String(w.git.changed) : "None"} onClick={() => showChanges(w.id)} />}
-          {!isArchived("history") && <SettingRow icon={<ClockArrowCirclepathIcon />} iconColor="gray" label="Past conversations" onClick={() => phoneRouter().push({ k: "history", project: w.id })} />}
-        </SettingsGroup>
-        <p className="na-phone__foot">{w.path}</p>
+        {(browsable || w.git || past) && (
+          <div className="na-phone__places">
+            {browsable && (
+              <Button variant="soft" leadingIcon={<FolderIcon />} onClick={() => phoneRouter().push({ k: "files", ws: w.id })}>
+                Files
+              </Button>
+            )}
+            {w.git && (
+              <Button variant="soft" leadingIcon={<ArrowTriangleBranchIcon />} onClick={() => showChanges(w.id)}>
+                {w.git.changed ? `Changes · ${w.git.changed}` : "Changes"}
+              </Button>
+            )}
+            {past && (
+              <Button variant="soft" leadingIcon={<ClockArrowCirclepathIcon />} onClick={() => phoneRouter().push({ k: "history", project: w.id })}>
+                Past conversations
+              </Button>
+            )}
+          </div>
+        )}
+        <div className="na-phone__bleed">
+          {inbox.counts.all > 0 && (
+            <AgentList
+              touch
+              label={`Agents in ${w.name}`}
+              showProject={() => false}
+              onOpen={openAgent}
+              sections={[
+                { id: "needs", label: "Needs you", items: inbox.needs },
+                { id: "working", label: "Working", items: inbox.working },
+                { id: "finished", label: "Finished", items: inbox.done },
+              ]}
+            />
+          )}
+          {!offline && <StartRows workspaceId={w.id} onStarted={(s) => openAgent(s.id)} />}
+          {inbox.counts.all === 0 && <p className="na-list__note">Agents work inside this folder and keep running on the computer.</p>}
+        </div>
       </PhonePageFrame>
-      <NewSheet open={adding} onClose={() => setAdding(false)} workspaceId={w.id} />
       {/* A list that grows out of "…", where the finger is (the owner's call over a sheet from below). */}
-      <ActionSheet open={menu} onOpenChange={setMenu} anchorRef={more} title={w.name} actions={actions} onAction={onAction} presentation="popover" />
+      <ActionSheet open={menu} onOpenChange={setMenu} anchorRef={more} title={w.name} message={w.path} actions={actions} onAction={onAction} presentation="popover" />
       <Dialog
         open={removing}
         onOpenChange={setRemoving}

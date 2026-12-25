@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { saidLine } from "./said.ts";
+import { saidLine, workingLine } from "./said.ts";
 
 const s = { title: "Fix the flaky auth tests" };
 
@@ -17,4 +17,11 @@ test("the cut-off tail of a wrapped terminal line says nothing", () => {
   assert.equal(saidLine(s, "…"), "");
   assert.equal(saidLine(s, "OK"), "OK");
   assert.equal(saidLine(s, ".2k tokens)"), ".2k tokens)");
+});
+
+test("a working agent says what it does now", () => {
+  const s = { title: "Audit accessibility", last_line: "Reading Button.tsx", prompt: "Check the forms" };
+  assert.equal(workingLine(s), "Reading Button.tsx");
+  assert.equal(workingLine({ ...s, last_line: undefined }), "Check the forms");
+  assert.equal(workingLine({ title: "x" }), "");
 });
