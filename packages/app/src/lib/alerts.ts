@@ -81,7 +81,9 @@ function restIn(seconds: number) {
 // answered first. The page's permission to play outlasts the wait.
 function openLater() {
   if (ctx || !wantsSound(useAlerts.getState().mode)) return;
-  if (typeof requestIdleCallback === "function") requestIdleCallback(() => void audio(), { timeout: 900 });
+  // iPhone and iPad only let it play when it was opened in the touch itself.
+  if ("GestureEvent" in window && matchMedia("(pointer: coarse)").matches) void audio();
+  else if (typeof requestIdleCallback === "function") requestIdleCallback(() => void audio(), { timeout: 900 });
   else setTimeout(() => void audio(), 400);
 }
 if (typeof window !== "undefined") window.addEventListener("pointerup", openLater, { capture: true });
