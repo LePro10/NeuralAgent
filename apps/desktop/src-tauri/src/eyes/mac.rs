@@ -3,7 +3,7 @@
 
 use std::ffi::{CStr, c_void};
 use std::path::Path;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
@@ -41,6 +41,7 @@ unsafe extern "C" {
     fn CGBitmapContextCreate(data: *mut u8, w: usize, h: usize, bits: usize, row: usize, space: *mut c_void, info: u32) -> *mut c_void;
     fn CGContextDrawImage(c: *mut c_void, r: NSRect, i: *mut CGImage);
     fn CGContextRelease(c: *mut c_void);
+    fn CGContextSetInterpolationQuality(c: *mut c_void, quality: i32);
     fn CGEventCreateScrollWheelEvent2(source: *const c_void, unit: u32, count: u32, a: i32, b: i32, c: i32) -> *mut CGEvent;
     fn CGEventSetIntegerValueField(e: *mut CGEvent, field: u32, value: i64);
     fn CGEventSetLocation(e: *mut CGEvent, p: NSPoint);
@@ -143,6 +144,8 @@ impl Shot {
             let space = CGColorSpaceCreateDeviceGray();
             let ctx = CGBitmapContextCreate(grey.as_mut_ptr(), w, h, 8, w, space, 0);
             if !ctx.is_null() {
+                // None: the thumbnail is made on the capture thread.
+                CGContextSetInterpolationQuality(ctx, 1);
                 CGContextDrawImage(ctx, NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(w as f64, h as f64)), self.0);
                 CGContextRelease(ctx);
             }
@@ -294,9 +297,11 @@ fn always(o: Id, name: &CStr) {
 }
 
 unsafe extern "C-unwind" fn on_screen(_this: *mut AnyObject, _cmd: Sel) -> usize {
-    // NSWindowOcclusionStateVisible.
-    1 << 1
+    // NSWindowOcclusionStateVisible, unless a test covers the window.
+    if COVERED.load(Ordering::Relaxed) { 0 } else { 1 << 1 }
 }
+
+static COVERED: AtomicBool = AtomicBool::new(false);
 
 /// Makes the window say that nothing covers it: else WebKit may draw at half the rate.
 fn never_occluded(window: Id) {
@@ -417,6 +422,32 @@ impl Views {
             let n = NSString::from_str(name);
             let _: () = msg_send![center, postNotificationName: &*n, object: self.window];
         }
+    }
+
+    /// What happens to a real window: `hide`/`show` (closed to the menu bar and reopened),
+    /// `cover`/`uncover` (another window over it: the page is hidden, then visible again).
+    pub fn state(&self, what: &str) -> bool {
+        // SAFETY: the live window and view, on the main thread.
+        unsafe {
+            match what {
+                "hide" => {
+                    let _: () = msg_send![self.window, orderOut: std::ptr::null_mut::<AnyObject>()];
+                }
+                "show" => {
+                    let _: () = msg_send![self.window, orderBack: std::ptr::null_mut::<AnyObject>()];
+                }
+                "cover" | "uncover" => {
+                    let covered = what == "cover";
+                    COVERED.store(covered, Ordering::Relaxed);
+                    if responds(self.view, sel!(_setWindowOcclusionDetectionEnabled:)) {
+                        let _: () = msg_send![self.view, _setWindowOcclusionDetectionEnabled: covered];
+                    }
+                }
+                _ => return false,
+            }
+        }
+        self.poke("notify");
+        true
     }
 
     pub fn reload(&self) {

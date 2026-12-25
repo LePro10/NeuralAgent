@@ -115,6 +115,14 @@ pub fn handle(t: &Target, v: &Value) -> Result<Value> {
             })?;
             Ok(json!(true))
         }
+        "window" => {
+            let what = text(v, "what")?.to_string();
+            let asked = what.clone();
+            if !t.main(move |w| w.state(&asked))? {
+                bail!("window: hide, show, cover or uncover, not \"{what}\"");
+            }
+            Ok(json!(true))
+        }
         "info" => t.main(|w| w.info()),
         "reload" => {
             t.main(|w| w.reload())?;

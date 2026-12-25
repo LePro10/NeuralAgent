@@ -130,6 +130,7 @@ export async function attach(name = "a") {
     if (kind === "type") return { cmd: "text", text: arg };
     if (kind === "eval") return { cmd: "eval", js: arg };
     if (kind === "theme") return { cmd: "theme", theme: arg };
+    if (kind === "window") return { cmd: "window", what: arg };
     if (kind === "resize") {
       const [w, h, steps] = arg.split(/[x:]/).map(Number);
       return { cmd: "resize", w, h, steps: steps || 1 };
@@ -376,11 +377,13 @@ export async function down(name, { purge = false } = {}) {
 }
 
 /** A fresh start of the window (the service and its agents stay), ready to be used. */
-export async function restart(name, { forget = false } = {}) {
+export async function restart(name, { forget = false, boot } = {}) {
   await stopApp(name);
   // A new web storage: as on the very first start (theme, wallpaper, remembered screens).
   if (forget) writeFileSync(join(homeOf(name), "store.id"), `${name}-${Date.now()}`);
-  await startApp(name);
+  if (boot) rmSync(boot.dir, { recursive: true, force: true });
+  await startApp(name, { boot });
+  if (boot) for (let i = 0; i < 300 && !existsSync(join(boot.dir, "frames.json")); i++) await sleep(100);
   const e = await attach(name);
   await e.ready();
   return e;
@@ -472,7 +475,12 @@ async function main() {
     const r = await firsts(o.name, a[0], { dir: o.out ?? `/tmp/na-eyes-${o.name}-firsts`, pre: o.pre, back: o.back, ms: Number(o.ms ?? 1500), forget: o.forget, theme: o.theme, wallpaper: o.wallpaper });
     return print({ differs: r.differs, cold: brief(r.cold), warm: brief(r.warm), pictures: [`${r.dir}/cold.png`, `${r.dir}/warm.png`] });
   }
-  if (cmd === "restart") return void (await restart(o.name, { forget: o.forget })).close();
+  if (cmd === "restart") {
+    // `restart <dir>`: with a film of the start itself.
+    const boot = a[0] ? { dir: resolve(a[0]), ms: Number(o.ms ?? 4000), ...(crop ? { crop } : {}) } : undefined;
+    (await restart(o.name, { forget: o.forget, boot })).close();
+    return void (boot && console.log(`sheet: ${await sheet(boot.dir, join(boot.dir, "sheet.png"))}`));
+  }
   const e = await attach(o.name);
   if (cmd === "shot") print(await e.shot(a[0] ?? "/tmp/na-eyes-shot.png", crop));
   else if (cmd === "film") {
@@ -486,6 +494,7 @@ async function main() {
   else if (cmd === "scroll") await e.scroll(a[0], Number(a[1]));
   else if (cmd === "drag") await e.do({ kind: "drag", arg: `${a[0]}>${a[1]}` });
   else if (cmd === "eval") print(await e.js(a.join(" ")));
+  else if (cmd === "window") await e.cmd({ cmd: "window", what: a[0] });
   else if (cmd === "resize") await e.resize(...a[0].split("x").map(Number), Number(a[1] ?? 1));
   else if (cmd === "appearance") await e.appearance(a[0]);
   else if (cmd === "wallpaper") await e.wallpaper(a[0]);
@@ -498,7 +507,7 @@ async function main() {
     for (const f of r.found) console.log(`${f.kind}\t${f.what}\t${f.detail}`);
     console.log(`${r.found.length} findings in ${r.window.join("x")}`);
   } else {
-    console.error("usage: eyes.mjs build|ui|up|down|restart|shot|film|firsts|click|hover|key|type|scroll|drag|eval|resize|appearance|wallpaper|reload|info|errors|audit (README)");
+    console.error("usage: eyes.mjs build|ui|up|down|restart|shot|film|firsts|click|hover|key|type|scroll|drag|eval|resize|window|appearance|wallpaper|reload|info|errors|audit (README)");
     process.exitCode = 2;
   }
   e.close();
