@@ -14,7 +14,7 @@
  * as they scroll, older messages from the daemon after that. What is drawn is reported (`keep`), so
  * the conversation never lets go of a message on screen.
  */
-import type { CvMessage } from "@neuralagent/protocol";
+import type { CvMessage, CvTodo } from "@neuralagent/protocol";
 import { ArrowDownIcon, Button, useMobileShell } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
@@ -49,6 +49,8 @@ export interface ChatScrollProps {
   runBar?: boolean;
   /** Shown while the conversation has never had a turn. */
   empty?: ReactNode;
+  /** The to-do list as the daemon keeps it, however long ago it was written. */
+  todos?: readonly CvTodo[] | null;
   todosOpen?: boolean;
   onTodosOpen?: (open: boolean) => void;
   onRewind?: (m: CvMessage) => void;
@@ -136,7 +138,7 @@ function Column(p: ChatScrollProps & { rows: Rows; top: (el: HTMLDivElement | nu
           {p.loadingOlder ? "Loading earlier messages" : "Earlier messages"}
         </TranscriptNotice>
       )}
-      <Transcript entries={p.entries} turns={rows.turns} shown={rows.shown} running={p.running} working={p.working} waiting={p.waiting} activity={p.activity} runBar={p.runBar} empty={p.empty} todosOpen={p.todosOpen} onTodosOpen={p.onTodosOpen} onRewind={p.onRewind} hover={p.hover} />
+      <Transcript entries={p.entries} turns={rows.turns} shown={rows.shown} running={p.running} working={p.working} waiting={p.waiting} activity={p.activity} runBar={p.runBar} empty={p.empty} todos={p.todos} todosOpen={p.todosOpen} onTodosOpen={p.onTodosOpen} onRewind={p.onRewind} hover={p.hover} />
       {rows.below ? <div ref={p.end} aria-hidden className="cc-sentinel" /> : p.bottom}
     </>
   );

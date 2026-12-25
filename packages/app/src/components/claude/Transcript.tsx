@@ -17,7 +17,7 @@
  * (pure, tested). Entries, turns and rows keep their identity while their messages do; turns and
  * rows are `memo`, so a live update draws only the row it touches, however long the turn is.
  */
-import type { CvBlock, CvMessage } from "@neuralagent/protocol";
+import type { CvBlock, CvMessage, CvTodo } from "@neuralagent/protocol";
 import { AgentActivity, AgentMessage, AgentTranscript, AgentTurn, AskReceipt, Button, ChatAction, ClockArrowCirclepathIcon, CopyIcon, CheckmarkIcon, Divider, DocTextIcon, ToolRegister, ToolStep, type AgentActivityState, type AskAnswer } from "fluid-goo";
 import { AdvisorNote, claudeCodeTools, type AdvisorNoteStatus } from "fluid-goo/claude-code";
 import { createContext, Fragment, memo, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
@@ -30,7 +30,7 @@ import { BlockNote, SystemEntry } from "./Notices";
 import { EditRows, StepRun, ToolRow } from "./Steps";
 import { modelName } from "./models";
 import { OpenedContext, useOpened, type Opened } from "./opened";
-import type { Row, TurnSlice } from "./renderWindow";
+import { rowsOf, type Row, type TurnSlice } from "./renderWindow";
 import { AgentCards } from "./Subagents";
 import { Output, picName, picsOf, Todos } from "./tools";
 import { deniedReason, inputOf, readable, str, toolArg, todosOf, type Res, type Use } from "./toolText";
@@ -47,7 +47,7 @@ export function useEntries(messages: CvMessage[]): Entry[] {
 const NONE: ReadonlySet<string> = new Set();
 
 interface View {
-  /** The newest checklist of the conversation: it alone starts open. */
+  /** The checklist that opens and folds with Ctrl+T in its place: the newest one. */
   latestTodo: string | null;
   todosOpen: boolean;
   setTodosOpen: (open: boolean) => void;
@@ -75,11 +75,24 @@ function TodoStep({ use }: { use: Use }) {
       tool="TodoWrite"
       title="Updated the tasks"
       meta={`${done} of ${todos.length}`}
-      // The newest list follows the composer's Ctrl+T; older ones stay folded until opened.
-      open={latest ? view.todosOpen : open}
-      onOpenChange={latest ? view.setTodosOpen : setOpen}
+      // The newest list follows the composer's Ctrl+T; one the reader opened stays as they left it.
+      open={open || (latest && view.todosOpen)}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (latest && !o) view.setTodosOpen(false);
+      }}
     >
       <Todos todos={todos} />
+    </ToolStep>
+  );
+}
+
+/** The to-do list as it is now, at the end of the conversation, where the CLI keeps it (Ctrl+T). */
+function TodosNow({ todos }: { todos: readonly CvTodo[] }) {
+  const view = useContext(ViewContext);
+  return (
+    <ToolStep tool="TodoWrite" title="Tasks" meta={`${todos.filter((t) => t.status === "completed").length} of ${todos.length}`} open onOpenChange={view.setTodosOpen}>
+      <Todos todos={todos.map((t) => ({ content: t.content, activeForm: t.active, status: t.status }))} />
     </ToolStep>
   );
 }
@@ -287,7 +300,7 @@ function afterDeny(r: Extract<Row, { t: "system" }>, before: Row | undefined): b
   return deniedReason(before.e.res.get(before.e.ids.at(-1) ?? "")) !== null;
 }
 
-const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, working, waiting, activity, runBar }: {
+const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, working, waiting, activity, runBar, todos }: {
   t: PromptTurn;
   /** The rows inside the render window; `whole`: from the first one on; `open`: more come below it. */
   rows: Row[];
@@ -300,6 +313,8 @@ const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, w
   waiting: boolean;
   activity: Activity | null;
   runBar: boolean;
+  /** The to-do list, when it shows at the end. */
+  todos: readonly CvTodo[] | null;
 }) {
   const state = turnState(t, tail, working, waiting);
   const lastTurn = last(t.body, (e): e is Turn => e.t === "turn");
@@ -314,6 +329,7 @@ const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, w
         const live = tail && working && newest;
         return <PieceView key={r.key} p={r.p} e={r.e} running={tail && newest ? running : NONE} streaming={live && r.end} copy={(hover || newest) && !live && r.lastText} />;
       })}
+      {tail && !open && todos && <TodosNow todos={todos} />}
       {tail && !open && activity && <LiveLine activity={activity} runBar={runBar} />}
     </>
   );
@@ -336,7 +352,10 @@ const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, w
 
 // ───────────── the list ─────────────
 
-export const Transcript = memo(function Transcript({ entries, turns, shown, running, working, waiting, activity, runBar = false, empty, todosOpen, onTodosOpen, onRewind, hover = true }: {
+/** A to-do list this close to the end is on screen. */
+const NEAR_ROWS = 4;
+
+export const Transcript = memo(function Transcript({ entries, turns, shown, running, working, waiting, activity, runBar = false, empty, todos, todosOpen, onTodosOpen, onRewind, hover = true }: {
   entries: Entry[];
   /** Every prompt with its turn… */
   turns: PromptTurn[];
@@ -353,14 +372,24 @@ export const Transcript = memo(function Transcript({ entries, turns, shown, runn
   runBar?: boolean;
   /** Shown while the conversation has never had a turn. */
   empty?: ReactNode;
-  /** The newest checklist is open (the composer's Ctrl+T folds it). */
+  /**
+   * The to-do list as the daemon keeps it (`CvMeta.todos`). The call that wrote it is soon far up, or
+   * out of memory: open, the list shows at the end then. Without it the newest call's list is used.
+   */
+  todos?: readonly CvTodo[] | null;
+  /** The to-do list is open (the composer's Ctrl+T folds it). */
   todosOpen?: boolean;
   onTodosOpen?: (open: boolean) => void;
   onRewind?: (m: CvMessage) => void;
   /** A mouse is there: Copy, Rewind and the time show on the prompt under it. */
   hover?: boolean;
 }) {
-  const latest = useMemo(() => latestTodo(entries), [entries]);
+  const newest = turns[turns.length - 1];
+  const written = useMemo(() => latestTodo(entries), [entries]);
+  // Among the last lines it opens where it stands.
+  const near = !!newest && rowsOf(newest).slice(-NEAR_ROWS).some((r) => r.t === "piece" && r.p.t === "todos" && r.p.use.id === written);
+  const atEnd = !!todos?.length && !near;
+  const latest = atEnd ? null : written;
   const [ownTodos, setOwnTodos] = useState(true);
   const setTodosOpen = useCallback((o: boolean) => (onTodosOpen ?? setOwnTodos)(o), [onTodosOpen]);
   const view = useMemo<View>(() => ({ latestTodo: latest, todosOpen: todosOpen ?? ownTodos, setTodosOpen, onRewind, hover }), [latest, todosOpen, ownTodos, setTodosOpen, onRewind, hover]);
@@ -371,7 +400,6 @@ export const Transcript = memo(function Transcript({ entries, turns, shown, runn
   const galleryApi = useMemo(() => ({ open: (id: string) => setAt(id) }), []);
   const viewerPics = useMemo((): Pic[] => items.map((g) => ({ img: g.img, caption: g.caption })), [items]);
   const start = at ? items.findIndex((g) => g.key === at) : -1;
-  const newest = turns[turns.length - 1];
   const [opened] = useState<Opened>(() => new Set());
 
   return (
@@ -387,7 +415,7 @@ export const Transcript = memo(function Transcript({ entries, turns, shown, runn
               return (
                 <Fragment key={t.key}>
                   {part.whole && t.user?.sep != null && <Divider label={sepLabel(t.user.sep)} spacing={2} />}
-                  <TurnView t={t} {...part} tail={tail} running={tail ? running : NONE} working={tail && working} waiting={tail && waiting} activity={tail ? (activity ?? null) : null} runBar={runBar} />
+                  <TurnView t={t} {...part} tail={tail} running={tail ? running : NONE} working={tail && working} waiting={tail && waiting} activity={tail ? (activity ?? null) : null} runBar={runBar} todos={tail && atEnd && view.todosOpen ? todos : null} />
                 </Fragment>
               );
             })}

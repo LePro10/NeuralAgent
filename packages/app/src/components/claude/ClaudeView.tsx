@@ -204,9 +204,12 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   // The phone's island says the same phrase (`useRunStep`).
   usePublishRunStep(sid, session.alive ? runStep(runInput) : undefined);
 
-  // The newest todo list opens with the CLI's Ctrl+T.
+  // The to-do list opens with the CLI's Ctrl+T: the daemon's copy, as the call that wrote it leaves
+  // memory in a long turn (an older daemon sends none: the call then, as long as it is there).
   const [todosOpen, setTodosOpen] = useState(false);
-  const hasTodos = useMemo(() => latestTodo(entries) !== null, [entries]);
+  const todos = conv.meta.todos?.length ? conv.meta.todos : null;
+  const written = useMemo(() => latestTodo(entries) !== null, [entries]);
+  const hasTodos = !!todos || written;
 
   const follow = useCallback(() => {
     shell?.conversation?.follow();
@@ -219,7 +222,11 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   focus.current = onFocus;
   const openTerminal = useCallback(() => (focus.current(), setTerminal("menu")), []);
   const showTerminal = useCallback((why: string) => setTerminal(why || "menu"), []);
-  const toggleTodos = useCallback(() => setTodosOpen((o) => !o), []);
+  const toggleTodos = useCallback(() => {
+    setTodosOpen(!todosOpen);
+    // It opens at the end: that is where to look.
+    if (!todosOpen) follow();
+  }, [todosOpen, follow]);
   const all = useRef<CvMessage[]>([]);
   all.current = conv.messages;
   const older = useRef(past);
@@ -314,6 +321,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
               // The prompt bar says the state: the turn keeps only its thinking line.
               runBar
               empty={conv.ready ? greeting : null}
+              todos={todos}
               todosOpen={hasTodos ? todosOpen : undefined}
               onTodosOpen={setTodosOpen}
               onRewind={session.alive ? rewind : undefined}
