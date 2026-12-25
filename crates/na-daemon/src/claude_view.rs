@@ -1096,7 +1096,9 @@ pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
     }
     // The last option's lines end at the blank one before the footer.
     let mut foot = end + 1;
-    for l in lines[end + 1..=last].iter().take(OPTION_ROWS).take_while(|l| l.starts_with("    ") && !is_border(l) && !cv_screen::input_field(l)) {
+    for l in
+        lines[end + 1..=last].iter().take(OPTION_ROWS).take_while(|l| l.starts_with("    ") && !is_border(l) && !cv_screen::input_field(l))
+    {
         if let Some(o) = options.last_mut() {
             more(o, l);
         }
