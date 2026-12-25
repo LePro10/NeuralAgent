@@ -77,7 +77,14 @@ function restIn(seconds: number) {
   clearTimeout(rest);
   rest = setTimeout(() => void ctx?.suspend().catch(() => {}), seconds * 1000);
 }
-if (typeof window !== "undefined") window.addEventListener("pointerdown", () => void audio(), { once: true, capture: true });
+// Opening it stops the page for a moment (30 ms in WebKit, 165-400 in Chromium), so the press is
+// answered first. The page's permission to play outlasts the wait.
+function openLater() {
+  if (ctx || !wantsSound(useAlerts.getState().mode)) return;
+  if (typeof requestIdleCallback === "function") requestIdleCallback(() => void audio(), { timeout: 900 });
+  else setTimeout(() => void audio(), 400);
+}
+if (typeof window !== "undefined") window.addEventListener("pointerup", openLater, { capture: true });
 
 /** The chosen sound for `kind` (or `sound`, to try one in Settings). */
 export function chime(kind: AlertKind, sound: SoundId = useAlerts.getState().sound) {
