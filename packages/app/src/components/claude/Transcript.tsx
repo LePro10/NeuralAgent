@@ -32,7 +32,7 @@ import { modelName } from "./models";
 import type { Row, TurnSlice } from "./renderWindow";
 import { AgentCards } from "./Subagents";
 import { Output, picName, picsOf, Todos } from "./tools";
-import { inputOf, str, toolArg, todosOf, type Res, type Use } from "./toolText";
+import { inputOf, readable, str, toolArg, todosOf, type Res, type Use } from "./toolText";
 import { planReceipt, planTitle, questionReceipt, turnFooter, turnState, type PromptTurn, type ReceiptData } from "./transcriptData";
 
 export const time = (ts: number) => (ts ? new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
@@ -172,15 +172,15 @@ const imagesOf = (m: CvMessage) => m.blocks.filter((b): b is Extract<CvBlock, { 
 
 const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
   const view = useContext(ViewContext);
-  const text = textOf(m);
   const images = imagesOf(m);
+  const text = readable(textOf(m), images.length > 0);
   const pics = useMemo((): Pic[] => images.flatMap((b, i) => (b.image ? [{ img: b.image, caption: `Image ${i + 1}` }] : [])), [m]); // eslint-disable-line react-hooks/exhaustive-deps
   const missing = images.length - pics.length;
   const shell = m.blocks.find((b): b is Extract<CvBlock, { k: "shell" }> => b.k === "shell");
   const long = text.split("\n").length > CLAMP_LINES || text.length > 1200;
   const [all, setAll] = useState(false);
   const mono = m.kind === "command" || (m.kind === "pending" && text.startsWith("/")) || !!shell;
-  const shown = shell ? `!${shell.command}` : text;
+  const shown = shell ? `!${shell.command}` : text || (images.length ? "" : m.blocks.some((b) => b.k === "pasted") ? "Pasted text" : "");
   return (
     <div className="cc-prompt">
       {pics.length > 0 && <Pictures pics={pics} size="tile" />}

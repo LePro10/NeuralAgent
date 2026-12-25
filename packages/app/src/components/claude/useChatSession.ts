@@ -1,5 +1,5 @@
 /**
- * What a chat keeps while its composer comes and goes (an unfocused desktop pane has none):
+ * What a chat keeps while its composer comes and goes (a tab switched, the terminal shown):
  * the draft, the attachments and their uploads, the messages queued while Claude works, the
  * permission modes the session has shown, and the listeners that feed the draft from elsewhere
  * (a pasted image from the app shell, "Send to agent" from Files, an OS file drop, "Rewind to
@@ -25,6 +25,8 @@ export interface Chip {
   url: string;
   /** Kept for a retry. */
   file: File;
+  /** A long paste: these words go under the message; nothing is uploaded. */
+  text?: string;
   state: "queued" | "uploading" | "done" | "error";
   /** 0–1 while it uploads (a big file goes in pieces). */
   progress?: number;
@@ -33,6 +35,8 @@ export interface Chip {
 }
 
 const drafts = new Map<string, string>();
+/** The draft's attachments, per session: a chat drawn again (another tab, the terminal and back) still has them. */
+const attached = new Map<string, Chip[]>();
 /** The draft is a memory note (`# ` was typed, not pasted). */
 const notes = new Map<string, boolean>();
 /** Messages sent while Claude worked, per session (the client's guess until the daemon reports the queue). */
@@ -56,6 +60,15 @@ export interface ChatSession {
   chips: Chip[];
   uploading: boolean;
   addFiles: (files: File[]) => void;
+  /** A long paste becomes a chip: the field stays readable (and quick). */
+  addPaste: (text: string) => void;
+  /** A pasted text goes back into the field, to be edited. */
+  unfold: (id: string) => void;
+  /**
+   * The message as Claude gets it: the files' paths on a line of their own (only there the CLI
+   * makes pictures of them), the words, then what was pasted.
+   */
+  outgoing: (words: string) => string;
   retryChip: (id: string) => void;
   removeChip: (id: string) => void;
   /** After a send: the draft's attachments are gone with it. */
@@ -83,7 +96,7 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
   const platform = usePlatform();
   const [text, setTextState] = useState(() => drafts.get(sid) ?? "");
   const [note, setNote] = useState(() => notes.get(sid) ?? false);
-  const [chips, setChips] = useState<Chip[]>([]);
+  const [chips, setChips] = useState<Chip[]>(() => attached.get(sid) ?? []);
   const [queue, setQueue] = useState<Queued[]>(() => queues.get(sid) ?? []);
   const [rewindOpen, setRewindOpen] = useState(false);
   const [, bump] = useState(0);
@@ -116,6 +129,7 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
     notes.set(sid, note);
   }, [sid, text, note]);
   useEffect(() => void queues.set(sid, queue), [sid, queue]);
+  useEffect(() => void (chips.length ? attached.set(sid, chips) : attached.delete(sid)), [sid, chips]);
   useEffect(() => {
     if (!meta.mode) return;
     const s = seenModes.get(sid) ?? new Set<string>();
@@ -158,10 +172,7 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
         };
         try {
           const path = await uploadFile(client, sid, chip.file, phone, onProgress, stop.signal);
-          // Removed (or sent) while uploading: no stray path in the text.
-          if (!shown.current.some((x) => x.id === chip.id)) return;
           setChips((c) => c.map((x) => (x.id === chip.id ? { ...x, path, state: "done", error: undefined } : x)));
-          setText(joined(last.current, pathToken(path)));
         } catch (e) {
           // Removed while uploading: stopped on purpose, nothing to say.
           if (stop.signal.aborted || !shown.current.some((x) => x.id === chip.id)) return;
@@ -176,7 +187,7 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
       uploads.current = next;
       return next;
     },
-    [client, sid, phone, setText],
+    [client, sid, phone],
   );
   const addFiles = useCallback(
     (list: File[]) => {
@@ -188,6 +199,30 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
     },
     [upload],
   );
+  // An upload the last view of this chat had not finished starts over.
+  useEffect(() => {
+    for (const c of shown.current) if (c.state === "queued" || c.state === "uploading") void upload(c);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const addPaste = useCallback((t: string) => {
+    const lines = t.replace(/\n$/, "").split("\n").length;
+    const name = lines > 1 ? `Pasted text, ${lines} lines` : "Pasted text";
+    const file = new File([t], name, { type: "text/plain" });
+    setChips((c) => [...c, { id: `a${chipId++}`, name, size: file.size, file, text: t, state: "done", url: "" }]);
+  }, []);
+  const unfold = useCallback(
+    (id: string) => {
+      const t = shown.current.find((x) => x.id === id)?.text;
+      if (t === undefined) return;
+      setChips((all) => all.filter((x) => x.id !== id));
+      setText([last.current.trimEnd(), t].filter(Boolean).join("\n\n"));
+    },
+    [setText],
+  );
+  const outgoing = useCallback((words: string) => {
+    const paths = shown.current.flatMap((c) => (c.path ? pathToken(c.path) : [])).join(" ");
+    const pasted = shown.current.flatMap((c) => c.text ?? []);
+    return [[paths, words].filter(Boolean).join("\n"), ...pasted].filter(Boolean).join("\n\n");
+  }, []);
   const retryChip = useCallback(
     (id: string) => {
       const c = shown.current.find((x) => x.id === id);
@@ -205,9 +240,8 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
       setChips((all) => all.filter((x) => x.id !== id));
       shown.current = shown.current.filter((x) => x.id !== id);
       if (c.url) URL.revokeObjectURL(c.url);
-      if (c.path) setText(last.current.replace(pathToken(c.path), "").replace(/ {2,}/g, " "));
     },
-    [setText],
+    [],
   );
   const sent = useCallback(() => {
     for (const c of shown.current) if (c.url) URL.revokeObjectURL(c.url);
@@ -264,6 +298,9 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
       chips,
       uploading: chips.some((c) => c.state === "queued" || c.state === "uploading"),
       addFiles,
+      addPaste,
+      unfold,
+      outgoing,
       retryChip,
       removeChip,
       sent,
@@ -274,7 +311,7 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
       rewindOpen,
       setRewindOpen,
     }),
-    [text, setText, insert, note, chips, addFiles, retryChip, removeChip, sent, queued, noteQueued, takeBack, modes, shownModes, rewindOpen],
+    [text, setText, insert, note, chips, addFiles, addPaste, unfold, outgoing, retryChip, removeChip, sent, queued, noteQueued, takeBack, modes, shownModes, rewindOpen],
   );
 }
 

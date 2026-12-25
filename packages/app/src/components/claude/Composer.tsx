@@ -27,6 +27,7 @@ import type { Step } from "./promptState";
 import { RunNote } from "./RunNote";
 import { SEND_NOW, TAKE_BACK } from "./queue";
 import type { LastError } from "./transcriptData";
+import { readable } from "./toolText";
 import { flash, type ChatSession } from "./useChatSession";
 import { useDictation } from "./useDictation";
 import { useEndedAt, useStripItems } from "./useWork";
@@ -150,9 +151,10 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
 
   // ── send ──
   const onSubmit = (text: string) => {
-    const t = text.trim();
-    if (!t) return;
+    const words = text.trim();
     if (chat.uploading) return flash("Wait for the attachments to finish uploading."), keep(text);
+    const t = chat.outgoing(words);
+    if (!t) return;
     if (asking) {
       // While Claude asks, a message is the answer: the reason to deny, the feedback on a plan.
       if (!gate.send(t)) return keep(text);
@@ -162,7 +164,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
       void prompt(memoryPrompt(body));
       if (busy) chat.noteQueued(body);
       else onSent(memoryPrompt(body), true);
-    } else if (t.startsWith("/")) {
+    } else if (words.startsWith("/")) {
       runLine(t);
     } else {
       void prompt(t);
@@ -203,6 +205,11 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     if (e.key === "Tab" && e.shiftKey && e.currentTarget.getAttribute("aria-expanded") !== "true") {
       e.preventDefault();
       client.write(sid, "\x1b[Z");
+    }
+    // Pictures alone are a message too (library-asks.md A20: the kit's Send wants words).
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !chat.text.trim() && chat.chips.length) {
+      e.preventDefault();
+      onSubmit("");
     }
   };
 
@@ -336,7 +343,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
 
   const queue = chat.queued.map((q, i) => (
     <span key={q.id} className="cc-queued">
-      <span className="cc-queued__text">{q.text}</span>
+      <span className="cc-queued__text">{readable(q.text)}</span>
       {i === 0 && busy && (
         // A narrow row keeps its room for the message: the arrow alone says "send".
         <ComposerPill size="sm" ghost chevron={false} aria-label="Send now" icon={narrow ? <ArrowUpIcon size={14} /> : undefined} onClick={() => void act(client, sid, live, { k: "send_queued_now" }, [{ write: SEND_NOW }]).catch((e: Error) => flash(e.message))}>
@@ -346,11 +353,27 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     </span>
   ));
 
-  const placeholder = (gate.placeholder ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
+  const [preview, setPreview] = useState<string | null>(null);
+  /** A chip opens: a pasted text goes back into the field, a picture is shown large. */
+  const openChip = (chip: HTMLElement) => {
+    const c = chat.chips[Array.from(chip.parentElement?.children ?? []).indexOf(chip)];
+    if (c?.text !== undefined) (chat.unfold(c.id), field.current?.focus());
+    else if (c?.url) setPreview(c.id);
+  };
+  const shownChip = preview ? chat.chips.find((c) => c.id === preview) : undefined;
+  const files = chat.chips.length;
+  const alone = files > 0 && !chat.uploading && !chat.text.trim() ? `Say something about ${files === 1 ? "it" : "them"}, or press Enter to send` : undefined;
+  const placeholder = (gate.placeholder ?? alone ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
 
   return (
     <div
       className={focused ? "cc-composer" : "cc-composer cc-composer--rest"}
+      // (library-asks.md A20: the kit's composer does not pass ChatComposer's `onAttachmentOpen` on.)
+      onClick={(e) => {
+        const t = e.target as HTMLElement;
+        const chip = t.closest<HTMLElement>(".fg-composer__attachment");
+        if (chip && !t.closest("button")) openChip(chip);
+      }}
       // The whole glass is the field: a press between the controls puts the cursor into it.
       onMouseDown={(e) => {
         if (asking || !(e.target as HTMLElement).matches?.(".fg-composer__field, .fg-composer__text")) return;
@@ -360,6 +383,11 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
       onPasteCapture={(e) => {
         // Files in the clipboard are the composer's own paste; this is the shell's clipboard image.
         if (filesOf(e.clipboardData).length) return;
+        const pasted = e.clipboardData.getData("text/plain");
+        if (!asking && isLong(pasted)) {
+          e.preventDefault();
+          return chat.addPaste(pasted);
+        }
         const got = pastedImages(e, platform.readClipboardImage);
         if (got) void got.then((f) => f.length && chat.addFiles(f));
       }}
@@ -463,12 +491,19 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         ]}
       />
 
+      <Dialog open={shownChip !== undefined} onOpenChange={(open) => !open && setPreview(null)} size="lg" title={shownChip?.name} closeButton>
+        {shownChip && <img className="cc-preview" src={shownChip.url} alt={shownChip.name} />}
+      </Dialog>
+
       <input ref={photos} type="file" accept="image/*" multiple hidden onChange={(e) => (pick(e.target.files), (e.target.value = ""))} />
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => (pick(e.target.files), (e.target.value = ""))} />
       <input ref={anyFile} type="file" multiple hidden onChange={(e) => (pick(e.target.files), (e.target.value = ""))} />
     </div>
   );
 });
+
+/** More than anyone reads in a field: a log, a file, a stack trace. */
+const isLong = (t: string) => t.length > 3000 || t.split("\n", 31).length > 30;
 
 const NO_HISTORY: { entries: Entry[]; past: Past } = { entries: [], past: NO_PAST };
 

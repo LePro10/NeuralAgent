@@ -124,4 +124,12 @@
     .cc-composer .fg-composer__trailing { bottom: 7px; right: 7px; }
     .cc-composer .fg-composer__round > svg { width: 20px; height: 20px; }
   }
+
+  .cc-composer .fg-composer__attachment { cursor: pointer; }
+  .cc-preview { display: block; max-width: 100%; max-height: 70svh; margin-inline: auto; border-radius: var(--fg-radius-md); }
+  /* More words than the field shows: they fade at its edges instead of being cut through a line. */
+  .cc-composer .fg-composer__input[style*="overflow-y: auto"] {
+    -webkit-mask-image: linear-gradient(transparent, black 12px, black calc(100% - 12px), transparent);
+    mask-image: linear-gradient(transparent, black 12px, black calc(100% - 12px), transparent);
+  }
 }

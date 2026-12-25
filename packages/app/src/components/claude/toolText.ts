@@ -326,3 +326,15 @@ export function agentTypeName(t?: string | null): string {
 
 /** The parent's tool result of a background launch is internal metadata, never shown. */
 export const isAsyncLaunch = (res?: Res) => metaOf(res)?.status === "async_launched" || /^Async agent launched successfully/i.test(res?.text ?? "");
+
+const UPLOADED = /"[^"\n]*[\\/]uploads[\\/][^"\n]+"|\S*[\\/]uploads[\\/]\S+/g;
+
+/**
+ * The owner's words as they wrote them. Claude gets a file as its path on the computer
+ * ("…/uploads/0c33/1798206287981-invoice.pdf"): here it is "invoice.pdf". The CLI's "[Image #1]"
+ * goes when the picture itself stands above (`pictures`).
+ */
+export function readable(text: string, pictures = false): string {
+  const t = text.replace(UPLOADED, (p) => p.replace(/"/g, "").split(/[\\/]/).pop()!.replace(/^\d{10,}-/, ""));
+  return (pictures ? t.replace(/\[Image #\d+\]/g, "").replace(/ {2,}/g, " ") : t).trim();
+}
