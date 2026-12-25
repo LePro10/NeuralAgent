@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { clearCells } from "./clearCells";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { clearCells } from "./clearCells.ts";
 
 const DIM = 0x8000000;
 const INVERSE = 0x4000000;
@@ -20,14 +21,14 @@ describe("clearCells", () => {
     return v.attributes[15];
   };
   it("leaves only cells without a colour of their own clear", () => {
-    expect(clearCells({ _renderer: { _rectangleRenderer: { value: r } } })).toBe(true);
-    expect(clearCells({ _renderer: { _rectangleRenderer: { value: r } } })).toBe(true);
-    expect(alpha(0, DIM)).toBe(0);
-    expect(alpha(0, DIM | P16 | 4)).toBe(1);
-    expect(alpha(INVERSE, DIM)).toBe(1);
+    assert.equal(clearCells({ _renderer: { _rectangleRenderer: { value: r } } }), true);
+    assert.equal(clearCells({ _renderer: { _rectangleRenderer: { value: r } } }), true);
+    assert.equal(alpha(0, DIM), 0);
+    assert.equal(alpha(0, DIM | P16 | 4), 1);
+    assert.equal(alpha(INVERSE, DIM), 1);
   });
   it("changes nothing when the renderer looks different", () => {
-    expect(clearCells({})).toBe(false);
-    expect(clearCells({ _renderer: { _rectangleRenderer: { value: {} } } })).toBe(false);
+    assert.equal(clearCells({}), false);
+    assert.equal(clearCells({ _renderer: { _rectangleRenderer: { value: {} } } }), false);
   });
 });
