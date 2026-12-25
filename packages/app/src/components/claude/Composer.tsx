@@ -158,7 +158,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   const onSubmit = (text: string) => {
     const words = text.trim();
     if (chat.uploading) return flash("Wait for the attachments to finish uploading."), keep(text);
-    if (broken) return flash("A file did not upload. Press it to try again, or remove it."), keep(text);
+    if (broken) return flash("A file did not upload. Try it again or remove it."), keep(text);
     // A command stays the first thing in the line; the CLI makes pictures only of what stands before the words.
     const t = chat.outgoing(words, words.startsWith("/"));
     if (!t) return;
