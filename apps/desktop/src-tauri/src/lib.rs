@@ -2,6 +2,7 @@ mod autostart;
 mod daemon;
 mod dictations;
 mod duck;
+mod glass;
 mod hud;
 mod mic;
 mod models;
@@ -202,6 +203,7 @@ pub fn run() {
         // update relaunches) shows the running window instead of opening another app.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show_main(app)))
         .plugin(tauri_plugin_opener::init())
+        .plugin(glass::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

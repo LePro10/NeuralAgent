@@ -46,6 +46,8 @@ tauri-plugin-single-instance = "2.5.5"
 [target.'cfg(target_os = "macos")'.dependencies]
 flate2 = "1.1.10"
 libc = "0.2.191"
+# Same version as tauri/wry (src/glass.rs).
+objc2 = "0.6.5"
 
 # Lowering other apps' audio while the user talks (src/duck/win.rs). Same version as cpal/tauri.
 [target.'cfg(windows)'.dependencies]

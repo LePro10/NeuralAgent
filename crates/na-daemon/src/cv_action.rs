@@ -241,30 +241,39 @@ impl Core {
         if !runs_over_menus(&action) && !own_dialog && menu_now(&screen).is_some() {
             return Err(bad("Answer the open question in the terminal first"));
         }
+        let answers = matches!(action, CvAction::Interrupt | CvAction::Answer { .. } | CvAction::AnswerQuestion { .. });
+        let done = self.cv_play(sid, &pty, action).await;
+        if answers && done.is_ok() {
+            self.watch_answered(sid);
+        }
+        done
+    }
+
+    async fn cv_play(self: &Arc<Self>, sid: &Id, pty: &Arc<Pty>, action: CvAction) -> Result<(), ApiError> {
         match action {
-            CvAction::Interrupt => put(&pty, b"\x1b"),
-            CvAction::Background => put(&pty, b"\x02"),
-            CvAction::StopTask { id } => self.cv_stop_task(sid, &pty, &id).await,
+            CvAction::Interrupt => put(pty, b"\x1b"),
+            CvAction::Background => put(pty, b"\x02"),
+            CvAction::StopTask { id } => self.cv_stop_task(sid, pty, &id).await,
             CvAction::StopAgents => {
                 for _ in 0..2 {
-                    put(&pty, b"\x18")?;
+                    put(pty, b"\x18")?;
                     pause(60).await;
-                    put(&pty, b"\x0b")?;
+                    put(pty, b"\x0b")?;
                     pause(200).await;
                 }
                 Ok(())
             }
             CvAction::SendQueuedNow => {
-                put(&pty, b"\x18")?;
+                put(pty, b"\x18")?;
                 pause(60).await;
-                put(&pty, b"\x13")
+                put(pty, b"\x13")
             }
             CvAction::SetMode { mode } => {
                 for _ in 0..8 {
                     if detect_mode(&pty.screen_text()) == Some(mode.as_str()) {
                         return Ok(());
                     }
-                    put(&pty, SHIFT_TAB)?;
+                    put(pty, SHIFT_TAB)?;
                     pause(300).await;
                 }
                 if detect_mode(&pty.screen_text()) == Some(mode.as_str()) {
@@ -278,23 +287,23 @@ impl Core {
                 if !ok {
                     return Err(bad("Not a model name"));
                 }
-                slash(&pty, &format!("/model {model}")).await
+                slash(pty, &format!("/model {model}")).await
             }
             CvAction::Effort { level } => {
                 if level != "auto" && !EFFORTS.contains(&level.as_str()) {
                     return Err(bad("Unknown effort level"));
                 }
-                slash(&pty, &format!("/effort {level}")).await
+                slash(pty, &format!("/effort {level}")).await
             }
-            CvAction::Fast { on } => slash(&pty, if on { "/fast on" } else { "/fast off" }).await,
+            CvAction::Fast { on } => slash(pty, if on { "/fast on" } else { "/fast off" }).await,
             CvAction::Shell { command } => {
                 if command.trim().is_empty() {
                     return Err(bad("Empty command"));
                 }
-                no_draft(&pty)?;
-                put(&pty, b"!")?;
+                no_draft(pty)?;
+                put(pty, b"!")?;
                 pause(200).await;
-                paste_enter(&pty, command.trim()).await
+                paste_enter(pty, command.trim()).await
             }
             CvAction::Answer { n, nav, text, prompt_id } => {
                 if n.is_empty() && nav.is_none() {
@@ -308,7 +317,7 @@ impl Core {
                     .find(|o| if n.is_empty() { o.nav == nav } else { o.n == n })
                     .ok_or_else(|| bad("That answer is not offered any more"))?
                     .clone();
-                pick(&pty, &o).await?;
+                pick(pty, &o).await?;
                 if let Some(t) = text.filter(|t| !t.trim().is_empty()) {
                     pause(400).await;
                     // The text goes into the text field the option opens, or becomes the next prompt; never
@@ -316,12 +325,12 @@ impl Core {
                     if o.text != Some(true) && menu_now(&pty.screen_text()).is_some_and(|now| now.id != prompt.id) {
                         return Err(bad("Answered. The next question is open, so the text was not sent"));
                     }
-                    paste_enter(&pty, t.trim()).await?;
+                    paste_enter(pty, t.trim()).await?;
                 }
                 Ok(())
             }
-            CvAction::AnswerQuestion { answers, prompt_id } => self.cv_answer_question(sid, &pty, answers, prompt_id.as_deref()).await,
-            CvAction::Rewind { message_id, what } => self.cv_rewind(sid, &pty, &message_id, &what).await,
+            CvAction::AnswerQuestion { answers, prompt_id } => self.cv_answer_question(sid, pty, answers, prompt_id.as_deref()).await,
+            CvAction::Rewind { message_id, what } => self.cv_rewind(sid, pty, &message_id, &what).await,
         }
     }
 
