@@ -32,6 +32,9 @@ export default async ({ p, shot, sleep, go, tap, phone, args }) => {
     for (const [n, name] of [["03-agent-working", "Migrate the checkout"], ["04-agent-needs-you", "Fix flaky auth"], ["05-agent-chat", "Rewrite the README"]]) {
       const r = agent(name);
       if (!(await r.count())) continue;
+      // Clear of the floating tab bar, which would take the tap.
+      await r.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await sleep(300);
       await tap(r);
       await sleep(1700);
       if (want("agent")) await shot(n);

@@ -157,7 +157,8 @@ function Ask({ s, said, live, touch, onOpen }: { s: Session; said: string; live:
               )}
             </>
           ) : (
-            <Button variant="primary" size={size} onClick={onOpen}>
+            // It only opens the agent, as a tap on the row does: Allow is the one that acts.
+            <Button variant="soft" size={size} onClick={onOpen}>
               Answer
             </Button>
           )}

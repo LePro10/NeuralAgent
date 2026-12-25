@@ -229,6 +229,38 @@
     min-width: 96px;
   }
 
+  /* An agent whose question is not known here: the way to it stands at the end of its line. */
+  .na-agent-row[data-state='waiting'] .na-agent-row__body:not(:has(.na-ask__text)) {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fg-space-4);
+    padding-block: var(--fg-space-2);
+  }
+
+  .na-agent-row[data-state='waiting'] .na-agent-row__body:not(:has(.na-ask__text)) > .na-agent-row__head {
+    flex: 1;
+  }
+
+  .na-agent-row__body:not(:has(.na-ask__text)) .na-ask {
+    padding-block-start: 0;
+  }
+
+  .na-agent-row__body:not(:has(.na-ask__text)) .na-ask__actions > * {
+    min-width: 0;
+  }
+
+  /* On a phone the name needs the room, and "Needs you" is the heading right above. */
+  @media (max-width: 480px) {
+    .na-agent-row[data-state='waiting'] .na-agent-row__body:not(:has(.na-ask__text)) > .na-agent-row__head {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: 'open time' 'line line';
+    }
+
+    .na-agent-row[data-state='waiting'] .na-agent-row__body:not(:has(.na-ask__text)) .na-agent-row__mark {
+      display: none;
+    }
+  }
+
   .na-ask__sent {
     margin: 0;
     color: var(--fg-label-secondary);
@@ -323,21 +355,10 @@
       justify-self: end;
     }
 
-    /* A mouse needs no 44 px, and an agent whose question is not known here answers in its own line. */
+    /* A mouse needs no 44 px. */
     .na-board .na-ask__actions > * {
       min-width: 0;
       min-height: 0;
-    }
-
-    .na-board .na-agent-row[data-state='waiting'] .na-agent-row__body:not(:has(.na-ask__text)) {
-      flex-direction: row;
-      align-items: center;
-      gap: var(--fg-space-4);
-      padding-block: var(--fg-space-2);
-    }
-
-    .na-board .na-agent-row[data-state='waiting'] .na-agent-row__body:not(:has(.na-ask__text)) > .na-agent-row__head {
-      flex: 1;
     }
 
     .na-board .na-agent-row__open {
