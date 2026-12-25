@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CvBlock, CvMessage, CvMeta, CvPrompt, CvTask } from "@neuralagent/protocol";
 import { rewindOption } from "../components/claude/actions.ts";
-import { alwaysRow, asPermission, gatePlaceholder, menuView, parseTitle, permissionView, planOption, planView, sendWhileAsking } from "../components/claude/asks.ts";
+import { promptKind } from "../components/claude/promptState.ts";
+import { alwaysRow, asPermission, believed, fitsScreen, gatePlaceholder, menuView, parseTitle, permissionView, planOption, planView, sendWhileAsking } from "../components/claude/asks.ts";
 import { mergeCommands } from "../components/claude/commands.ts";
 import { activityRows, argumentHint, checkpointRows, commandOptions, contextData, findCommand, kitControl, modelRows, modelValue, MORE_GROUP, recentPrompts, rewindWhat, shownModes, usageData } from "../components/claude/composerData.ts";
 import { toEntries } from "../components/claude/entries.ts";
@@ -227,4 +228,61 @@ test("the library's rewind actions map onto the CLI's restore menu", () => {
   assert.deepEqual(["restore-both", "restore-conversation", "restore-code", "summarize-from", "summarize-up-to"].map(rewindWhat), ["both", "conversation", "code", "summarize", "summarize-up-to"]);
   const menu = [opt("1", "Restore code and conversation"), opt("2", "Restore conversation"), opt("3", "Restore code"), opt("4", "Summarize from here"), opt("5", "Summarize up to here"), opt("6", "Never mind")];
   assert.deepEqual((["both", "conversation", "code", "summarize", "summarize-up-to"] as const).map((w) => rewindOption(menu, w)), ["1", "2", "3", "4", "5"]);
+});
+
+// ── the whole request is on the card ──
+
+const YESNO = [opt("1", "Yes"), opt("2", "No")];
+const ask_ = (title: string, name: string, input: unknown): CvPrompt => ({ title, options: YESNO, tool: { name, input, tool_use_id: "t" } });
+
+test("every tool shows what it will run", () => {
+  const ps = permissionView(ask_("PowerShell command\n```\nRemove-Item -Recurse x\n```\nDo you want to proceed?", "PowerShell", { command: "Remove-Item -Recurse x", description: "Clean" }), null, rel)!;
+  assert.deepEqual([ps.tool, ps.verb, ps.target, ps.input, ps.reason], ["PowerShell", "Run", "Remove-Item -Recurse x", "Remove-Item -Recurse x", "Clean"]);
+  const mcp = permissionView(ask_("Tool use\n db - drop_table (MCP)\nDo you want to proceed?", "mcp__db__drop_table", { table: "users", force: true, dry_run: false, where: { a: 1 } }), null, rel)!;
+  assert.equal(mcp.input, 'table: users\nforce: true\ndry_run: false\nwhere:\n{\n  "a": 1\n}');
+  const fetch_ = permissionView(ask_("Fetch\nDo you want to allow Claude to fetch this content?", "WebFetch", { url: "https://x.test/?k=1", prompt: "read\nall" }), null, rel)!;
+  assert.equal(fetch_.input, "https://x.test/?k=1\nprompt:\nread\nall");
+  const out = permissionView(ask_("Bash command\n```\nls\n```\nDo you want to proceed?", "Bash", { command: "ls", dangerouslyDisableSandbox: true, run_in_background: true, cwd: "/etc" }), null, rel)!;
+  assert.equal(out.reason, "Runs outside the sandbox. Goes on in the background. cwd: /etc");
+  const all = permissionView(ask_("Edit file\nDo you want to make this edit to a.ts?", "Edit", { file_path: "/work/app/a.ts", old_string: "a", new_string: "b", replace_all: true }), null, rel)!;
+  assert.deepEqual([all.input, all.reason], ["a.ts", "Changes every match in the file."]);
+});
+
+test("hidden characters are named wherever the request is said in a line", () => {
+  const v = permissionView(ask_("Bash command\nDo you want to proceed?", "Bash", { command: "touch \u202Ea", description: "ok\u202E" }), null, rel)!;
+  assert.deepEqual([v.target, v.reason, v.input], ["touch [U+202E]a", "ok[U+202E]", "touch \u202Ea"]);
+});
+
+test("without a call the screen's own words are the request", () => {
+  const v = permissionView({ title: "PowerShell command\nRemove-Item x\nDo you want to proceed?", options: YESNO }, null, rel)!;
+  assert.deepEqual([v.tool, v.input], ["PowerShell", "Remove-Item x"]);
+  const e = permissionView({ title: "Edit file\nform.ts\n```\n- a\n+ b\n```\nDo you want to make this edit to form.ts?", options: YESNO }, null, rel)!;
+  assert.deepEqual([e.tool, e.boxed], ["Edit", "- a\n+ b"]);
+});
+
+test("a call of another request does not dress up the one on screen (older daemons)", () => {
+  const title = "Bash command\n```\nrm -rf build\n```\nDo you want to proceed?";
+  assert.equal(fitsScreen({ title, options: YESNO }, { name: "Bash", input: { command: "rm -rf build" } }), true);
+  assert.equal(fitsScreen({ title, options: YESNO }, { name: "Bash", input: { command: "npm test" } }), false);
+  assert.equal(fitsScreen({ title, options: YESNO }, { name: "Edit", input: { file_path: "/a/form.ts" } }), false);
+  // Wrapped by the terminal, and only the end of a long one.
+  const long = `npm test\n${"echo a long line that wraps ".repeat(6)}\nrm -rf last`;
+  assert.equal(fitsScreen({ title: "```\necho a long line that wraps echo a long line that wraps echo a lo\n ng line that wraps\nrm -rf last\n```\nDo you want to proceed?", options: YESNO }, { name: "Bash", input: { command: long } }), true);
+  assert.equal(fitsScreen({ title: "Edit file\nsrc/form.ts\nDo you want to make this edit to form.ts?", options: YESNO }, { name: "Edit", input: { file_path: "/work/app/src/form.ts" } }), true);
+  assert.equal(fitsScreen({ title: "Tool use\ndb - drop (MCP)(table: \"users\")\nDo you want to proceed?", options: YESNO }, { name: "mcp__db__drop", input: { table: "users" } }), true);
+});
+
+test("an older daemon's plan or question counts only when the menu on screen is that plan or question", () => {
+  const YES = [{ n: "1", label: "Yes" }, { n: "2", label: "No, and tell Claude what to do differently (esc)" }];
+  const title = "Bash command\nrm -rf old\nDo you want to proceed?";
+  const plan = { name: "ExitPlanMode", input: { plan: "# Tidy\n\n1. rm -rf old" } };
+  const behind = believed({ title, options: YES, kind: "plan", plan: "# Tidy\n\n1. rm -rf old" }, plan);
+  assert.deepEqual([promptKind(behind.prompt), behind.prompt.plan, behind.pending], ["permission", undefined, null]);
+  const ready = { title: "Would you like to proceed?", options: [{ n: "1", label: "Yes, and use auto mode" }, { n: "2", label: "Yes, manually approve edits" }], kind: "plan", plan: "# Tidy" };
+  assert.deepEqual(believed(ready, plan), { prompt: ready, pending: plan });
+  const question = { questions: [{ question: "Keep it?", header: "", multi_select: false, options: [{ label: "Keep" }, { label: "Drop" }] }] };
+  const trust = believed({ title: "Trust this folder?", options: [{ n: "", label: "No, exit" }, { n: "", label: "Yes, I trust this folder" }], kind: "question", question }, null);
+  assert.equal(trust.prompt.question, undefined);
+  const asked = { title: "Keep it?", options: [{ n: "1", label: "Keep" }, { n: "2", label: "Drop" }, { n: "3", label: "Type something." }], kind: "question", question };
+  assert.equal(believed(asked, null).prompt, asked);
 });

@@ -9,8 +9,9 @@ import type { CvQuestion } from "./CvQuestion";
  */
 export type CvPrompt = { title: string, options: Array<CvOption>, 
 /**
- * Fingerprint of this prompt (its title and options as shown). Send it back as
- * `CvAction.prompt_id` so an answer never lands on a prompt that replaced it.
+ * Identity of this request: everything it says (the whole tool input, not what fits the
+ * screen) and which one it is, so the same command asked twice has two. Send it back as
+ * `CvAction.prompt_id`: the daemon refuses an answer for any other request. Opaque.
  */
 id?: string, 
 /**
@@ -31,4 +32,9 @@ question?: CvQuestion,
 /**
  * `plan`: the plan to approve (markdown).
  */
-plan?: string, };
+plan?: string, 
+/**
+ * The request is longer than what is here (the terminal shows only its end and no hook said
+ * the rest, or it is very long): whoever answers must be told.
+ */
+cut?: boolean, };

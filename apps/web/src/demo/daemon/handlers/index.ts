@@ -322,16 +322,23 @@ function cvAction(sim: Sim, conn: Conn, p: Extract<Request, { m: "cv_action" }>[
   const by = sim.actorOf(conn.view);
   const notice = (text: string) => cv?.push("user", [{ k: "text", text }], { kind: "output" });
   switch (a.k) {
+    // `prompt_id`: the request the client shows, "" for none. A key never reaches one it does not show.
     case "interrupt":
-      run?.interrupt();
+    case "keys":
+      if (a.prompt_id !== undefined && a.prompt_id !== (run?.asks ?? "")) throw new ApiErr("conflict", "Claude is asking something. Answer that first");
+      if (a.k === "interrupt") run?.interrupt();
+      else if (!run?.gateKey(a.keys, by)) sim.terms.get(p.sid)?.input(a.keys);
+      return null;
+    case "take_back":
+      if (!run?.takeBack()) throw new ApiErr("conflict", "Claude has taken the message already");
       return null;
     case "answer": {
       // A prompt that changed since the client drew it must not be answered by a stale tap.
-      if (!run?.answer(a.n, by, a.prompt_id, a.text)) throw new ApiErr("bad_request", "That question was already answered");
+      if (!run?.answer(a.n, by, a.prompt_id, a.text)) throw new ApiErr("conflict", "That question was already answered");
       return null;
     }
     case "answer_question": {
-      if (!run?.answerQuestion(a.answers, a.prompt_id, by)) throw new ApiErr("bad_request", "That question was already answered");
+      if (!run?.answerQuestion(a.answers, a.prompt_id, by)) throw new ApiErr("conflict", "That question was already answered");
       return null;
     }
     case "set_mode":

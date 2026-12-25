@@ -90,6 +90,32 @@ node scripts/dev/chat-scroll.mjs                          # everything, both eng
 node scripts/dev/chat-scroll.mjs reader --engine webkit   # one check, one engine (--dist <folder> for another build)
 ```
 
+## A yes to an agent (attacks on the card that asks)
+
+`ask/check.mjs` tries to make the app say yes to something nobody has read, and to lose somebody's
+words. A stand-in for the Claude CLI (`ask/cli.mjs`: real dialogs, hooks and transcript, no model)
+writes down every key it gets; that log is the verdict, not what the page shows.
+
+```bash
+# The daemon only reads transcripts inside its own CLAUDE_CONFIG_DIR: <home>-cli/claude.
+CLAUDE_CONFIG_DIR=/tmp/na-ask-cli/claude node scripts/dev/env.mjs up --home /tmp/na-ask --port 1476
+node scripts/dev/ask/check.mjs press                 # acts that were not meant for the card
+node scripts/dev/ask/check.mjs show                  # the whole request, and only this one
+node scripts/dev/ask/check.mjs words                 # drafts, reasons, commands, dictation
+node scripts/dev/ask/check.mjs places                # a wall, two windows, the list, a lost connection
+node scripts/dev/ask/check.mjs more --engine webkit  # attacks nobody had reported
+node scripts/dev/ask/check.mjs phone                 # touch (Chromium)
+node scripts/dev/ask/check.mjs hands                 # and it stays quick: twenty cards in a row
+node scripts/dev/ask/check.mjs protocol              # what the daemon refuses, without a browser
+node scripts/dev/env.mjs down --home /tmp/na-ask
+```
+
+`--only a,b` runs the cases whose names contain one of the words. Run it after any change to
+`components/ask`, `components/claude/Gate.tsx` or `Composer.tsx`, `agents/rows.tsx`,
+`cv_ask.rs` or `cv_screen.rs`, and before a library update that touches the ask card. An older
+daemon with the new app fails two cases of `press`: the key and the message that arrive while its
+dialog opens (only the daemon can refuse them). `places` stops the test daemon for a few seconds.
+
 ## Web remote and push (relay + daemon + browser)
 ```
 pnpm --filter @neuralagent/web build

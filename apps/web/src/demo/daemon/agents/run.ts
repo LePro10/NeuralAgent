@@ -318,6 +318,19 @@ export class Run {
     return true;
   }
 
+  /** The request on the screen. */
+  get asks(): string | undefined {
+    return this.gate?.id;
+  }
+
+  /** `cv_action take_back`: the queued messages leave the queue. */
+  takeBack(): boolean {
+    if (!this.queued.length) return false;
+    this.queued = [];
+    this.cv?.setMeta({ queued: [] });
+    return true;
+  }
+
   /** After `cv_action rewind`: the conversation is back at an earlier point and the agent waits for input. */
   rewound() {
     this.term.write(`\r${ERASE_LINE}${dim(this.st.gutter)}Conversation rewound\r\n\r\n`);

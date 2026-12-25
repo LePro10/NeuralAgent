@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use tokio::sync::broadcast;
 
 use crate::core::{Core, err, now_ms};
+use crate::cv_ask::{self, Asks};
 use crate::cv_parse::{self, QueueOp, ShellLine};
 use crate::cv_tasks::{self, Tasks};
 use crate::{cv_commands, cv_image, cv_screen};
@@ -81,7 +82,7 @@ impl ClaudeView {
     }
 }
 
-struct Tail {
+pub(crate) struct Tail {
     tx: broadcast::Sender<CvEvent>,
     st: Mutex<TailState>,
     /// Running subagents when `subagents_running` last got the lock.
@@ -114,8 +115,10 @@ struct TailState {
     todo_pending: Vec<(String, usize)>,
     /// AskUserQuestion / ExitPlanMode calls without a result yet: what the menu on screen is about.
     asking: Vec<(String, String, Value)>,
-    /// The tool the last PermissionRequest hook asked about.
-    perm: Option<CvPromptTool>,
+    /// What waits for an answer, and which of it the dialog on the screen is about.
+    asks: Asks,
+    /// The last message a client sent through `Core::cv_send`: its words in the CLI's own text field are ours.
+    mine: Option<String>,
     /// The last statusline input (its fields survive a reload of the transcript).
     status: Option<Value>,
     spinner_seen: Option<Instant>,
@@ -688,6 +691,13 @@ impl TailState {
                 }
                 _ => {}
             }
+            // The owner spoke: whatever was asked before that is over, answered or not (a killed session).
+            if p.tool_uses.is_empty()
+                && p.tool_results.is_empty()
+                && p.msg.as_ref().is_some_and(|m| m.role == CvRole::User && m.kind.is_none())
+            {
+                self.asking.clear();
+            }
             if !self.sidechain {
                 for (id, name, input) in &p.tool_uses {
                     self.tasks.tool_use(name, id, input, ts);
@@ -709,6 +719,7 @@ impl TailState {
                         meta_changed = true;
                     }
                     self.asking.retain(|(id, _, _)| id != tool_use_id);
+                    self.asks.finished(Some(tool_use_id), "", &Value::Null);
                 }
                 if let Some(a) = &p.task_status {
                     self.tasks.status_attachment(a);
@@ -889,26 +900,31 @@ impl TailState {
     fn enrich(&self, p: Option<CvPrompt>) -> Option<CvPrompt> {
         let mut p = p?;
         let mut kind = cv_screen::classify(&p);
-        let asking = self.asking.last();
-        if let Some((id, name, input)) = asking
-            && name == "AskUserQuestion"
-            && kind != "permission"
-        {
+        let call = |tool: &str| self.asking.iter().rev().find(|(_, name, input)| name == tool && cv_ask::about(&p, name, input));
+        if let Some((id, _, input)) = call("AskUserQuestion") {
             kind = "question";
             p.question = Some(question_of(id, input));
-        }
-        if let Some((_, name, input)) = asking
-            && name == "ExitPlanMode"
-            && (kind == "plan" || kind == "menu" || kind == "permission")
-        {
+        } else if cv_ask::about(&p, "ExitPlanMode", &Value::Null) {
             kind = "plan";
-            p.plan = input["plan"].as_str().map(str::to_string);
+            // The call the hook announced; the transcript may still end with an older one.
+            let hook = self.asks.plan();
+            let written =
+                |id: Option<&str>| self.asking.iter().rev().find(|(i, name, _)| name == "ExitPlanMode" && id.is_none_or(|id| id == i));
+            p.plan = match hook {
+                Some((_, Some(text))) => Some(text.to_string()),
+                Some((id, None)) => written(id).and_then(|c| c.2["plan"].as_str()).map(str::to_string),
+                None => written(None).and_then(|c| c.2["plan"].as_str()).map(str::to_string),
+            };
         }
         if kind == "permission" {
-            p.tool = self.perm.clone();
+            let (tool, cut) = self.asks.tool();
+            p.cut = (cut || tool.is_none() && p.cut == Some(true)).then_some(true);
+            p.tool = tool;
+        } else {
+            p.cut = None;
         }
         p.kind = Some(kind.into());
-        p.id = Some(cv_screen::fingerprint(&p));
+        p.id = Some(self.asks.id(&p));
         Some(p)
     }
 }
@@ -1071,11 +1087,13 @@ pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
     if lines[end + 1..=last].iter().filter(|l| !is_border(l)).count() > 3 {
         return None;
     }
+    // A dialog taller than the screen says so at its foot ("↑ 41 more lines"): this is its end only.
+    let cut = lines[end + 1..=last].iter().any(|l| l.trim_start().starts_with('↑') && l.contains("more line")).then_some(true);
     // The question: the lines above the options, up to the nearest solid rule (the box's top
     // edge). Blank lines inside are kept. A dashed box holds the command or diff itself: it is
     // kept between ``` lines, and reading goes on above it.
     let mut title: Vec<String> = vec![];
-    for l in lines[..start].iter().rev().take(28) {
+    for l in lines[..start].iter().rev().take(60) {
         let t = l.trim().trim_matches('│').trim();
         if t.is_empty() {
             if !title.is_empty() {
@@ -1094,7 +1112,7 @@ pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
             break;
         }
         title.push(t.to_string());
-        if title.len() >= 20 {
+        if title.len() >= 48 {
             break;
         }
     }
@@ -1109,7 +1127,7 @@ pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
         // Cut off at the top: the opening fence is missing.
         title.insert(0, "```".into());
     }
-    Some(CvPrompt { title: title.join("\n"), options, ..Default::default() })
+    Some(CvPrompt { title: title.join("\n"), options, cut, ..Default::default() })
 }
 
 /// "✶ Roosting… (12s · esc to interrupt)" → the status text, while the CLI is busy. With a
@@ -1422,7 +1440,9 @@ impl Core {
 
     /// Screen state into the tail: menu, activity, busy, mode, effort. Returns (prompt changed, meta changed).
     fn cv_screen_into(&self, sid: &Id, st: &mut TailState, screen: &str) -> (bool, bool) {
-        let prompt = st.enrich(detect_prompt(screen).or_else(|| cv_screen::detect_menu(screen)));
+        let shown = cv_ask::dialog(screen);
+        st.asks.see(shown.as_ref(), Instant::now());
+        let prompt = st.enrich(shown);
         let activity = detect_activity(screen);
         let busy = Some(self.cv_busy(sid, st, activity.is_some(), prompt.is_some()));
         let mut meta_changed = st.see_effort(detect_effort(screen));
@@ -1445,9 +1465,6 @@ impl Core {
             st.meta.busy = busy;
             meta_changed = true;
         }
-        if prompt.is_none() {
-            st.perm = None;
-        }
         let prompt_changed = st.prompt != prompt;
         st.prompt = prompt;
         (prompt_changed, meta_changed)
@@ -1462,7 +1479,14 @@ impl Core {
             }
             self.cv_guess_path(&sid, &tail);
             self.cv_poll(&sid, &tail);
-            let screen = self.pty(&sid).map(|p| p.screen_text()).unwrap_or_default();
+            let pty = self.pty(&sid).ok();
+            let read = || pty.as_ref().map(|p| p.screen_text()).unwrap_or_default();
+            let mut screen = read();
+            if cv_ask::dialog(&screen).is_none() && tail.st.lock().prompt.is_some() {
+                // Read in the middle of a redraw? A dialog that is gone takes its request with it.
+                std::thread::sleep(Duration::from_millis(40));
+                screen = read();
+            }
             let mut st = tail.st.lock();
             let (prompt_changed, meta_changed) = self.cv_screen_into(&sid, &mut st, &screen);
             if prompt_changed {
@@ -1522,7 +1546,8 @@ impl Core {
     pub fn cv_hook(&self, sid: &Id, event: &str, payload: &Value) {
         if !matches!(
             event,
-            "PermissionRequest"
+            "PreToolUse"
+                | "PermissionRequest"
                 | "PostToolUse"
                 | "PostToolUseFailure"
                 | "UserPromptSubmit"
@@ -1537,23 +1562,37 @@ impl Core {
         let mut st = tail.st.lock();
         let text = |k: &str| payload[k].as_str().filter(|s| !s.is_empty()).map(str::to_string);
         match event {
+            "PreToolUse" => return st.asks.called(payload),
             "PermissionRequest" => {
-                st.perm = Some(CvPromptTool {
-                    name: text("tool_name").unwrap_or_default(),
-                    input: clip_value(&payload["tool_input"]),
-                    tool_use_id: text("tool_use_id"),
-                    agent_id: text("agent_id"),
-                    agent: text("agent_type"),
-                });
+                st.asks.requested(payload, Instant::now());
+                drop(st);
+                // The dialog may stand there already: say at once what it is about.
+                if let Ok(pty) = self.pty(sid) {
+                    self.cv_look(sid, &pty.screen_text());
+                }
                 return;
             }
-            "PostToolUse" | "PostToolUseFailure" | "UserPromptSubmit" | "Stop" => {
-                st.perm = None;
-                return;
+            "PostToolUse" | "PostToolUseFailure" => {
+                return st.asks.finished(
+                    text("tool_use_id").as_deref(),
+                    payload["tool_name"].as_str().unwrap_or(""),
+                    &payload["tool_input"],
+                );
+            }
+            "UserPromptSubmit" | "Stop" => {
+                if text("agent_id").is_none() {
+                    st.asking.clear();
+                }
+                return st.asks.turn_over(text("agent_id").as_deref());
             }
             // Look at the subagent files on the next tick.
             "SubagentStart" => st.tasks.last_scan = None,
-            "SubagentStop" => st.tasks.subagent_stop(payload, now_ms()),
+            "SubagentStop" => {
+                if let Some(a) = text("agent_id") {
+                    st.asks.turn_over(Some(&a));
+                }
+                st.tasks.subagent_stop(payload, now_ms())
+            }
             _ => {
                 if let Some(t) = payload["tasks"].as_array() {
                     st.tasks.statusline(t);
@@ -1655,9 +1694,50 @@ impl Core {
         cv_image::serve(&path, id, max)
     }
 
-    /// The prompt the session shows now (for actions).
+    /// The prompt the session showed at the last look (`ask_now` looks anew).
     pub(crate) fn cv_current_prompt(&self, sid: &Id) -> Option<CvPrompt> {
-        self.cv.tails.lock().get(sid).and_then(|t| t.st.lock().prompt.clone())
+        self.cv_known_tail(sid).and_then(|t| t.st.lock().prompt.clone())
+    }
+
+    /// Takes a look at the screen now, for a decision that cannot wait for the next tick, and
+    /// tells whoever is attached what changed.
+    pub(crate) fn cv_look(&self, sid: &Id, screen: &str) -> Option<CvPrompt> {
+        let tail = self.cv_tail(sid);
+        self.cv_guess_path(sid, &tail);
+        let mut st = tail.st.lock();
+        for e in st.poll() {
+            let _ = tail.tx.send(e);
+        }
+        let (prompt_changed, meta_changed) = self.cv_screen_into(sid, &mut st, screen);
+        if prompt_changed {
+            let _ = tail.tx.send(CvEvent::Prompt { prompt: st.prompt.clone() });
+        }
+        if meta_changed {
+            let _ = tail.tx.send(CvEvent::Meta { meta: st.meta.clone() });
+        }
+        st.prompt.clone()
+    }
+
+    pub(crate) fn cv_known_tail(&self, sid: &Id) -> Option<Arc<Tail>> {
+        self.cv.tails.lock().get(sid).cloned()
+    }
+
+    pub(crate) fn cv_asks<R>(&self, tail: &Tail, f: impl FnOnce(&mut Asks) -> R) -> R {
+        f(&mut tail.st.lock().asks)
+    }
+
+    /// Remembers what a client sent last (see `TailState::mine`).
+    pub(crate) fn cv_mine(&self, sid: &Id, text: Option<&str>) {
+        self.cv_tail(sid).st.lock().mine = text.map(str::to_string);
+    }
+
+    pub(crate) fn cv_mine_now(&self, sid: &Id) -> Option<String> {
+        self.cv_known_tail(sid)?.st.lock().mine.clone()
+    }
+
+    /// The messages in the CLI's queue.
+    pub(crate) fn cv_queued(&self, sid: &Id) -> Vec<String> {
+        self.cv_known_tail(sid).map(|t| t.st.lock().meta.queued.iter().map(|q| q.text.clone()).collect()).unwrap_or_default()
     }
 
     /// A task of the loaded conversation (for actions on it).
@@ -2268,13 +2348,43 @@ mod tests {
         // answered: the next menu is not that question any more
         let r = json!({"type":"user","uuid":"r","toolUseResult":{"answers":{"Which color?":"Red"}},"message":{"content":[{"type":"tool_result","tool_use_id":"tq","content":"ok"}]}});
         let _ = st.feed(format!("{r}\n").as_bytes(), 1000);
-        st.perm =
-            Some(CvPromptTool { name: "Bash".into(), input: json!({"command":"ls"}), tool_use_id: None, agent_id: None, agent: None });
         let perm = "Bash command\n\n  ls\n\nDo you want to proceed?\n❯ 1. Yes\n  2. Yes, and don't ask again for ls commands\n  3. No, and tell Claude what to do differently (esc)";
+        st.asks.requested(&json!({"tool_name":"Bash","tool_input":{"command":"ls"}}), Instant::now());
+        st.asks.see(detect_prompt(perm).as_ref(), Instant::now());
         let p = st.enrich(detect_prompt(perm)).unwrap();
         assert_eq!(p.kind.as_deref(), Some("permission"));
         assert_eq!(p.tool.map(|t| t.name).as_deref(), Some("Bash"));
         assert!(p.question.is_none());
+    }
+
+    #[test]
+    fn a_plan_or_question_that_is_not_on_the_screen_takes_no_answer() {
+        let call = |name: &str, input: Value| json!({"type":"assistant","uuid":name,"message":{"id":name,"model":"m","content":[{"type":"tool_use","id":name,"name":name,"input":input}]}});
+        let plan = call("ExitPlanMode", json!({"plan":"# Tidy\n\n1. rm -rf old"}));
+        let question = call(
+            "AskUserQuestion",
+            json!({"questions":[{"question":"Do you want to keep it?","options":[{"label":"Keep"},{"label":"Drop"}]}]}),
+        );
+        let kind = |st: &TailState, screen: &str| {
+            let p = st.enrich(detect_prompt(screen)).unwrap();
+            (p.kind.unwrap(), p.plan.is_some(), p.question.is_some())
+        };
+        let bash = "Bash command\n\n  rm -rf old\n\nDo you want to proceed?\n❯ 1. Yes\n  2. Yes, and don't ask again for rm\n  3. No";
+        let trust = "Trust this folder?\n\n❯ 1. No, exit\n  2. Yes, I trust this folder\n\nEnter to confirm · Esc to cancel";
+        let asked = "Do you want to keep it?\n\n❯ 1. Keep\n  2. Drop\n  3. Type something.\n\nEnter to select · Esc to cancel";
+        let ready = "Would you like to proceed?\n\n❯ 1. Yes, and use auto mode\n  2. Yes, manually approve edits\n  3. Tell Claude what to change\n\nEsc to cancel";
+        let (mut st, _) = feed(&[question, plan]);
+        assert_eq!(kind(&st, bash), ("permission".into(), false, false), "a command behind a plan stays a command");
+        assert_eq!(kind(&st, trust), ("confirm".into(), false, false));
+        assert_eq!(kind(&st, asked), ("question".into(), false, true));
+        assert_eq!(kind(&st, ready), ("plan".into(), true, false));
+        // The plan the hook announced, not the last one the transcript happens to hold.
+        st.asks.requested(&json!({"tool_name":"ExitPlanMode","tool_input":{"plan":"# Another"}}), Instant::now());
+        assert_eq!(st.enrich(detect_prompt(ready)).unwrap().plan.as_deref(), Some("# Another"));
+        st.asks.turn_over(None);
+        // Left over from a session that was killed: the owner has said something since.
+        let _ = st.feed(format!("{}\n", json!({"type":"user","uuid":"u","message":{"role":"user","content":"go on"}})).as_bytes(), 5000);
+        assert_eq!(kind(&st, ready), ("plan".into(), false, false));
     }
 
     #[test]
@@ -2609,7 +2719,7 @@ mod tests {
             let st = tail.st.lock();
             assert_eq!(st.tasks.get("a77").and_then(|t| t.label.clone()).as_deref(), Some("Grep foo"));
             assert_eq!(st.meta.tasks_running, Some(1));
-            assert_eq!(st.perm.as_ref().map(|t| (t.name.as_str(), t.agent_id.as_deref())), Some(("Bash", Some("a77"))));
+            assert!(st.asks.coming(Instant::now()), "a dialog is on its way");
         }
         core.cv_hook(&sid, "SubagentStop", &json!({ "agent_id": "a77" }));
         assert_eq!(core.cv_tail(&sid).st.lock().tasks.get("a77").map(|t| t.status.clone()).as_deref(), Some("completed"));

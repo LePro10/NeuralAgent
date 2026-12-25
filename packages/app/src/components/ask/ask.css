@@ -1,0 +1,58 @@
+/*
+ * A request that waits for a yes, wherever it stands (chat, Agents page, Neural): the moment it
+ * needs to be read before anything on it acts, the key that answers it, what a screen would hide,
+ * and that there is more to read. Behaviour: useAskGuard.ts.
+ */
+@layer components {
+  /* Not armed yet: the main button fills, as long as the wait is (--na-arm). Two names, so that a
+     press that came too soon starts it over. */
+  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button { cursor: progress; }
+  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger) {
+    --na-arm-fill: var(--fg-button-bg, var(--fg-accent));
+    background: linear-gradient(var(--na-arm-fill), var(--na-arm-fill)) 0 0 / 0% 100% no-repeat color-mix(in oklab, var(--na-arm-fill) 45%, var(--fg-surface-raised));
+    animation: na-arm-a var(--na-arm, 600ms) linear both;
+  }
+  [data-arming='b'] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger) { animation-name: na-arm-b; }
+  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button:not(.fg-button--primary, .fg-button--danger) { opacity: 0.6; }
+  :is(.fg-ask__actions, [data-ask-actions]) .fg-button { transition: opacity var(--fg-duration-fast) var(--fg-ease-out); }
+  @keyframes na-arm-a { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+  @keyframes na-arm-b { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+  @media (prefers-reduced-motion: reduce) {
+    [data-arming] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger) { animation: none; }
+  }
+
+  /* The one key that answers, on the button it presses. */
+  @media (hover: hover) {
+    .fg-ask[data-confirm] .fg-ask__actions .fg-button--primary::after { content: 'Ctrl ↩' / ''; font-size: var(--fg-text-footnote); font-weight: 400; opacity: 0.75; }
+    .fg-ask[data-confirm='mac'] .fg-ask__actions .fg-button--primary::after { content: '⌘↩' / ''; }
+  }
+
+  /* What would not be seen: blank stretches, characters without a shape, letters that look like others. */
+  .na-exact mark { padding: 1px 5px; border-radius: var(--fg-radius-xs); background: var(--fg-fill); color: var(--fg-label-secondary); font-family: var(--fg-font-sans); font-size: 0.92em; white-space: nowrap; }
+  .na-exact mark[data-odd] { background: color-mix(in oklab, var(--fg-warning) 22%, transparent); color: var(--fg-warning-text); }
+  .na-ask-cut { display: block; margin-block-start: var(--fg-space-1); color: var(--fg-warning-text); font-weight: 500; }
+
+  /* It scrolls: said in words at its edge, until the end has been in view. */
+  :is(.fg-ask__body, .fg-ask__input, .fg-diff__body)[data-more]::after {
+    content: attr(data-more);
+    display: block;
+    position: sticky;
+    inset-block-end: 4px;
+    inset-inline: 0;
+    z-index: 1;
+    width: fit-content;
+    height: 22px;
+    margin: -22px auto 0;
+    padding-inline: 10px;
+    border-radius: 11px;
+    background: var(--fg-label);
+    color: var(--fg-surface);
+    font-family: var(--fg-font-sans);
+    font-size: var(--fg-text-caption1);
+    font-weight: 500;
+    line-height: 22px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .fg-ask__body[data-more] { -webkit-mask-image: none; mask-image: none; }
+}

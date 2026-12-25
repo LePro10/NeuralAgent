@@ -103,6 +103,10 @@
   .na-pane:not([data-size='l']):has(> .fg-ai-light.is-on) .cc-composer .fg-ai-light[data-tone='run'] { display: none; }
   .cc-ended { padding-block: var(--fg-space-4) 0; color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); text-align: center; }
 
+  /* Above the bar that says the agent has stopped. */
+  .cc-unsent { padding-block: var(--fg-space-4) 64px; }
+  .cc-unsent__words { display: block; max-height: 12em; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+
   .cc-jump { position: absolute; right: max(var(--cc-inset), calc(50% - var(--cc-measure) / 2)); bottom: var(--fg-space-3); z-index: 3; }
 
   /* An empty chat: the greeting sits in the middle of what is left above the composer. */

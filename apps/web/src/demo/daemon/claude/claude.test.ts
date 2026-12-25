@@ -82,7 +82,9 @@ test("claude: an edit asks first, and Deny leaves the file alone", async () => {
   assert.ok(res.prompt.options.some((o: any) => o.label === "Yes"));
   // A stale prompt id is refused.
   const stale = await c.req("cv_action", { sid, action: { k: "answer", n: "1", prompt_id: "nope" } });
-  assert.equal(stale.err?.code, "bad_request");
+  assert.equal(stale.err?.code, "conflict");
+  // A key from a client that shows no question does not reach the one that is open.
+  for (const action of [{ k: "keys", keys: "1", prompt_id: "" }, { k: "interrupt", prompt_id: "" }]) assert.equal((await c.req("cv_action", { sid, action })).err?.code, "conflict");
   const last = String(res.prompt.options.length);
   const ok = await c.req("cv_action", { sid, action: { k: "answer", n: last, prompt_id: res.prompt.id } });
   assert.equal(ok.ok, true);

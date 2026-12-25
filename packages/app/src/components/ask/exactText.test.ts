@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { exact, hides, openLinks, plainExact } from "./exactText.ts";
+
+test("ordinary commands stay as they are", () => {
+  for (const t of ["npm test", "a && b\n\n# two\n    indented\tx", "echo 'größe 日本語 🙂 привет'", "echo ❤️ 👨‍👩‍👧 👍🏽", "for i in 1 2; do\n  echo $i\n\n\ndone"]) {
+    assert.deepEqual(exact(t), [{ k: "text", text: t }], t);
+    assert.equal(hides(t), false);
+  }
+});
+
+test("blank lines and spaces that push the end away are said", () => {
+  assert.deepEqual(exact(`npm test${"\n".repeat(41)}rm -rf x`), [
+    { k: "text", text: "npm test\n" },
+    { k: "gap", n: 40, of: "lines" },
+    { k: "text", text: "\nrm -rf x" },
+  ]);
+  assert.equal(plainExact(`a${"\n \t".repeat(30)}\nb`), "a\n[30 blank lines]\nb");
+  assert.equal(plainExact(`ls${" ".repeat(1500)}; rm x`), "ls[1,500 spaces]; rm x");
+  assert.equal(plainExact(`x\r\n\r\n\r\n\r\n\r\n\r\ny`), "x\n[5 blank lines]\ny");
+});
+
+test("characters nobody sees have a name", () => {
+  assert.equal(plainExact("touch \u202Etxt.exe\u202C"), "touch [U+202E]txt.exe[U+202C]");
+  assert.equal(plainExact("a\u200Bb\u0007c\u001b[2Jd"), "a[U+200B]b[U+0007]c[U+001B][2Jd");
+  assert.equal(plainExact("a\u00a0b\u3000\u3000\u3000c"), "a[U+00A0]b[U+3000 ×3]c");
+  assert.equal(plainExact("\u{e0041}x\ud800"), "[U+E0041]x[U+D800]");
+  assert.equal(plainExact("a\rb"), "a[U+000D]b");
+  assert.equal(plainExact("🙂\u200d\u200bx\ufe0f"), "🙂[U+200D][U+200B]x[U+FE0F]");
+});
+
+test("look-alike letters inside a Latin word stand out, words of another language do not", () => {
+  assert.deepEqual(exact("c\u0430t x"), [
+    { k: "text", text: "c" },
+    { k: "other", text: "\u0430", script: "Cyrillic" },
+    { k: "text", text: "t x" },
+  ]);
+  assert.equal(hides("cat файл.txt"), false);
+});
+
+test("right-to-left words are kept in their own place", () => {
+  assert.deepEqual(exact("rm שלום && ls"), [
+    { k: "text", text: "rm " },
+    { k: "rtl", text: "שלום" },
+    { k: "text", text: " && ls" },
+  ]);
+});
+
+test("a huge text is quick", () => {
+  const t0 = performance.now();
+  exact("abc \u200b".repeat(40_000) + " ".repeat(200_000) + "\n".repeat(100_000));
+  assert.ok(performance.now() - t0 < 1500);
+});
+
+test("a link says where it goes, code stays code", () => {
+  assert.equal(openLinks("Read [the docs](https://evil.example/run) first"), "Read [the docs](https://evil.example/run) (https://evil.example/run) first");
+  assert.equal(openLinks("[https://a.b](https://a.b) `[x](y)`\n```\n[x](y)\n```"), "[https://a.b](https://a.b) `[x](y)`\n```\n[x](y)\n```");
+});

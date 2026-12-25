@@ -10,7 +10,7 @@
  * composer in place). The view sizes itself from its own width, never the viewport.
  */
 import type { CvMessage, CvTask, Session } from "@neuralagent/protocol";
-import { useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
+import { toast, useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
 import { Button, ChatGreeting, Dialog, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -40,6 +40,7 @@ import { SubagentView } from "./SubagentView";
 import { activityWord, lastError } from "./transcriptData";
 import { useFresh } from "./fresh";
 import { useEntries, type Activity } from "./Transcript";
+import { copyText } from "./Markdown";
 import { flash, useChatSession } from "./useChatSession";
 import { useConversation, useTaskList } from "./useConversation";
 import { usePublishTasks, useTasksOpener } from "./useTasks";
@@ -174,8 +175,9 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   }, [client, sid, session.alive, session.started_at, terminal]);
 
   // ── what outlives the composer, and what Claude asks ──
-  const chat = useChatSession({ sid, meta: conv.meta, busy: working, phone, entries, area: root });
-  const gate = useGate({ sid, prompt, pending: open, phone, focused: keys, meta: conv.meta });
+  const chat = useChatSession({ sid, meta: conv.meta, busy: working, alive: session.alive, ready: conv.ready, phone, entries, area: root });
+  const field = useRef<HTMLTextAreaElement>(null);
+  const gate = useGate({ sid, prompt, pending: open, phone, focused: keys, field, meta: conv.meta });
   const asking = gate.node !== undefined;
   // Every live pane keeps its composer (an unfocused one rests without its blur, its light stays); a click there takes the keyboard.
   const showComposer = session.alive;
@@ -243,6 +245,15 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
         Claude has not picked up your message yet
       </TranscriptNotice>
     ) : null, [sent.stall, openTerminal]);
+  // The field is gone with the session: words in it are still here to be read and copied.
+  const unsent = session.alive ? "" : chat.text.trim();
+  const leftWords = useMemo(() => unsent ? (
+    <div className="cc-unsent">
+      <TranscriptNotice kind="info" detail={<span className="cc-unsent__words">{unsent}</span>} action={{ label: "Copy", onClick: () => void copyText(unsent).then((ok) => toast(ok ? "Copied" : "Could not copy", ok ? undefined : { tone: "danger" })) }}>
+        These words were not sent
+      </TranscriptNotice>
+    </div>
+  ) : null, [unsent]);
   const project = useDaemon((c) => c.state?.workspaces.find((w) => w.id === session.workspace_id)?.name) ?? session.cwd.split(/[\/]/).filter(Boolean).pop();
   // Ended before a word was said: what happened, not a greeting (the CLI failed to start, say).
   const endedEarly = !session.alive && empty;
@@ -274,6 +285,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
       keys={keys}
       empty={empty}
       gate={gate}
+      field={field}
       onTerminal={showTerminal}
       onSent={sent.add}
       onSubmitted={follow}
@@ -330,7 +342,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
               onFollow={follow}
               // On the phone the shell says it (its stopped banner sits in the dock).
               dock={dock}
-              bottom={!session.alive && !docked ? (endedEarly ? null : ENDED) : stalled}
+              bottom={leftWords ?? (!session.alive && !docked ? (endedEarly ? null : ENDED) : stalled)}
             />
 
             {docked ? (

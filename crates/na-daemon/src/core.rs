@@ -440,7 +440,14 @@ impl Core {
             Request::SessionPrompt { id, text } => {
                 // In a Claude session the prompt ends with Enter, which would accept whatever an
                 // open dialog has highlighted (often "Yes").
-                if self.cv.has_tail(&id) && self.pty(&id).is_ok_and(|p| crate::cv_action::menu_now(&p.screen_text()).is_some()) {
+                if self.cv.has_tail(&id) {
+                    self.cv_send(&id, &text).await?;
+                    return Ok(Value::Null);
+                }
+                // An agent without hooks: its screen is all there is to go by.
+                if self.session(&id)?.status == AgentStatus::Waiting
+                    && self.pty(&id).is_ok_and(|p| crate::cv_action::menu_now(&p.screen_text()).is_some())
+                {
                     return Err(err(ErrorCode::Conflict, "Answer the open question in the terminal first"));
                 }
                 self.send_prompt(&id, &text)?;
@@ -448,6 +455,7 @@ impl Core {
             }
             Request::TermWrite { sid, data } => {
                 self.pty(&sid)?.write(data.as_bytes()).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+                self.ask_typed(&sid);
                 if data.contains('\r')
                     && let Some(l) = self.live.lock().get_mut(&sid)
                 {
@@ -1061,7 +1069,17 @@ impl Core {
             let id = session.id.clone();
             tokio::spawn(async move {
                 core.wait_quiet(&id, Duration::from_millis(800), Duration::from_secs(20)).await;
-                let _ = core.send_prompt(&id, &p);
+                // "Do you trust this folder?" may stand there: the Enter of this message would say yes
+                // to it. It goes out once that is answered.
+                while let Ok(pty) = core.pty(&id) {
+                    if crate::cv_action::menu_now(&pty.screen_text()).is_none() {
+                        let sent = if core.cv.has_tail(&id) { core.cv_send(&id, &p).await } else { core.send_prompt(&id, &p) };
+                        if !sent.is_err_and(|e| e.code == ErrorCode::Conflict) {
+                            break;
+                        }
+                    }
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                }
             });
         }
         Ok(session)
@@ -1087,6 +1105,12 @@ impl Core {
         pty.write(body.as_bytes()).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
         std::thread::sleep(Duration::from_millis(60));
         pty.write(b"\r").map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+        self.prompted(id, text);
+        Ok(())
+    }
+
+    /// A message went to the agent.
+    pub(crate) fn prompted(&self, id: &Id, text: &str) {
         if let Some(l) = self.live.lock().get_mut(id) {
             l.prompted = true;
         }
@@ -1095,7 +1119,6 @@ impl Core {
                 s.prompt = Some(text.chars().take(300).collect());
             }
         });
-        Ok(())
     }
 
     fn session_close(self: &Arc<Self>, id: &Id) {

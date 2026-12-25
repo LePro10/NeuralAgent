@@ -15,7 +15,8 @@ import {
 } from "fluid-goo";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CTRL_LETTERS, ctrlSeq, SEQ } from "../lib/termKeys";
-import { useClient, usePlatform } from "../lib/store";
+import { useClient, useDaemon, usePlatform } from "../lib/store";
+import { guarded, pressKey } from "./claude/actions";
 import { isImage, pastedImages, pathToken, uploadFile } from "./claude/files";
 import { showTerminalText } from "./TerminalText";
 
@@ -212,18 +213,41 @@ function LineInput({ sid, pending, onTaken }: { sid: string; pending: File[]; on
     void add(pending);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending]);
-  const submit = (line: string) => {
-    // Text first, Enter a moment later: agents read text and CR in one chunk as a paste.
-    if (line) client.write(sid, line);
+  // Claude may ask something in the moment a line goes out, and its Enter would say yes. So the
+  // daemon types it only while nothing is asked; sent once more, it is meant for the question.
+  const claude = useDaemon((c) => c.state?.profiles.find((p) => p.id === c.state?.sessions[sid]?.profile_id)?.engine === "claude");
+  const meant = useRef(false);
+  const submit = async (line: string) => {
     setText("");
-    setTimeout(() => client.write(sid, "\r"), line ? 60 : 0);
+    // Text first, Enter a moment later: agents read text and CR in one chunk as a paste.
+    const enter = () => new Promise((r) => setTimeout(r, line ? 60 : 0));
+    if (!claude || !guarded(client) || meant.current) {
+      meant.current = false;
+      setNote("");
+      if (line) client.write(sid, line);
+      await enter();
+      return client.write(sid, "\r");
+    }
+    let typed = false;
+    try {
+      if (line) await pressKey(client, sid, line);
+      typed = !!line;
+      await enter();
+      await pressKey(client, sid, "\r");
+      setNote("");
+    } catch (e) {
+      if (typed) return setNote("Claude asks something now. Your words wait in its field.");
+      meant.current = (e as { code?: string }).code === "conflict";
+      setText((t) => (t ? `${line} ${t}` : line));
+      setNote(meant.current ? "Claude asks something. Send again to type this into the question." : (e as Error).message);
+    }
   };
   return (
     <>
       <ChatComposer
         value={text}
         onValueChange={setText}
-        onSubmit={submit}
+        onSubmit={(line) => void submit(line)}
         onAttach={() => pick.current?.click()}
         attachLabel="Add a photo or image"
         placeholder="Type to the agent"

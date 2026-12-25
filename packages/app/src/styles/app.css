@@ -25,6 +25,7 @@
 /* The Claude chat: layout around the Fluid Goo Claude Code kit (components/claude). */
 @import "../components/claude/claude.css";
 @import "../components/claude/composer.css";
+@import "../components/ask/ask.css";
 /* The workspace: its toolbar bar, the wall of panes, the pane frame (components/workspace). */
 @import "../components/workspace/workspace.css";
 /* Settings: the dialog with its section list, and what a section puts inside a group (components/settings). */

@@ -10,6 +10,20 @@ export interface Keys {
   write(sid: string, data: string): void;
   req<T = unknown>(r: Request): Promise<T>;
   cvAction?(sid: string, action: CvAction): Promise<void>;
+  has?(feature: string): boolean;
+}
+
+/** The daemon ties every answer to the request it was given for, and checks before it types a key. */
+export const guarded = (k: Keys): boolean => k.has?.("ask_guard") === true;
+
+/**
+ * A raw key for the CLI, typed only while it shows what this client shows: `seen` is the request on
+ * the card, nothing means no card. An older daemon types it as ever.
+ */
+export function pressKey(k: Keys, sid: string, data: string, seen?: string | null): Promise<void> {
+  if (guarded(k) && k.cvAction) return k.cvAction(sid, { k: "keys", keys: data, prompt_id: seen ?? "" });
+  k.write(sid, data);
+  return Promise.resolve();
 }
 
 /**
@@ -41,7 +55,8 @@ export async function runKeys(k: Keys, sid: string, steps: Step[]): Promise<void
 /** Stop every background agent: the CLI's Ctrl+X Ctrl+K, pressed twice (the second confirms). */
 export const STOP_AGENTS: Step[] = [{ write: "\x18" }, { wait: 60 }, { write: "\x0b" }, { wait: 200 }, { write: "\x18" }, { wait: 60 }, { write: "\x0b" }];
 
-export const interrupt = (k: Keys, sid: string) => k.write(sid, "\x1b");
+/** Escape for the turn. In a dialog that has just opened it would be an answer: then the daemon refuses it. */
+export const interrupt = (k: Keys, sid: string, live: boolean) => act(k, sid, live, { k: "interrupt", prompt_id: "" }, [{ write: "\x1b" }]);
 
 /** `!` shell mode: the `!` has to be typed (a pasted one stays text), then the command. */
 export function shellSteps(command: string): Step[] {

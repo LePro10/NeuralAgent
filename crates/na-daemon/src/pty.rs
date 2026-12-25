@@ -234,6 +234,11 @@ impl Pty {
         (snapshot(screen), t.seq, (cols.get(), rows.get()), rx)
     }
 
+    /// How much the program has printed (`Chunk.seq`): unchanged = it has drawn nothing since.
+    pub fn seq(&self) -> u64 {
+        self.term.lock().seq
+    }
+
     pub fn write(&self, data: &[u8]) -> Result<()> {
         *self.last_input.lock() = Some(Instant::now());
         let mut w = self.writer.lock();
