@@ -3,6 +3,7 @@
 //
 //   ⌘K        command palette          ⌘,   Settings
 //   ⌘1 … ⌘9   the Nth row of the sidebar   ⌘B   hide / show the sidebar
+//   ⌘J        the next agent that wants you (again: the one after it)
 //
 // On Windows and Linux the key is Ctrl. A focused terminal keeps plain Ctrl keys for the shell
 // (Ctrl+B is tmux's prefix, Ctrl+K kills a line): there the shortcuts need Ctrl+Shift, the same
@@ -14,6 +15,8 @@ export interface WindowKeys {
   palette: () => void;
   settings: () => void;
   sidebar: () => void;
+  /** The next agent that wants you. */
+  next: () => void;
   /** N = 0 … 8. */
   row: (n: number) => void;
 }
@@ -29,7 +32,7 @@ export function useWindowKeys(keys: WindowKeys) {
       const plain = !inTerminal && (mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey && !e.shiftKey;
       if (!plain && !isAppShortcut(e)) return;
       const digit = /^Digit([1-9])$/.exec(e.code);
-      const run = digit ? () => ref.current.row(Number(digit[1]) - 1) : e.code === "KeyK" ? ref.current.palette : e.code === "Comma" ? ref.current.settings : e.code === "KeyB" ? ref.current.sidebar : null;
+      const run = digit ? () => ref.current.row(Number(digit[1]) - 1) : e.code === "KeyK" ? ref.current.palette : e.code === "Comma" ? ref.current.settings : e.code === "KeyB" ? ref.current.sidebar : e.code === "KeyJ" ? ref.current.next : null;
       if (!run) return;
       e.preventDefault();
       run();

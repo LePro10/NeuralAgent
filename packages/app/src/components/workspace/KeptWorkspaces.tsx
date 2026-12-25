@@ -8,9 +8,10 @@ import type { Workspace, WorkspaceLayout } from "@neuralagent/protocol";
 import { useMemo, useRef } from "react";
 import { activeTab } from "../../lib/layout";
 import { useDaemon } from "../../lib/store";
-import { WEBGL_MAX, WorkspaceView } from "../WorkspaceView";
+import { WorkspaceView } from "../WorkspaceView";
 import { keptViews, visit, type View } from "./keptTabs";
 import { sessionsOf } from "./useWorkspace";
+import { WEBGL_MAX } from "./webglBudget";
 
 /** At most this many tabs mounted in the whole window, in at most this many workspaces. */
 const KEEP_TABS = 6;

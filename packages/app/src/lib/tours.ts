@@ -72,7 +72,7 @@ export const TOURS: readonly TourDef[] = [
       {
         target: ['[data-tour="needs-you"]', AGENTS_ROW],
         title: "Orange means it’s your turn",
-        text: "An agent that needs you turns orange, one that failed turns red. Nothing else lights up, so you can look away while they work.",
+        text: "An agent that needs you turns orange, one that failed turns red. Look away while they work: the sidebar keeps count, on every page.",
       },
       {
         target: '[data-tour="search"]',
@@ -94,7 +94,7 @@ export const TOURS: readonly TourDef[] = [
     steps: [
       {
         // The whole "Needs you" section of the list (its label carries the mark), else the Agents tab.
-        target: ['[role="group"]:has([data-tour="needs-you"])', '[data-tour="needs-you"]', '[data-tour="tabs"] a[href="#/agents"]'],
+        target: ['section:has(> [data-tour="needs-you"])', '[data-tour="needs-you"]', '[data-tour="tabs"] a[href="#/agents"]'],
         before: "agents-tab",
         title: "Your turn comes first",
         text: "When an agent needs you, it shows up first here, in orange.",

@@ -22,10 +22,9 @@ export function lastUsedProfile(sessions: Record<string, SessionLike | undefined
   return (here ?? any)?.profile_id;
 }
 
-/** The startable agents with the last used one first (the obvious default); the rest keep their order. */
-export function orderAgents<P extends ProfileLike>(list: readonly P[], last: string | undefined): P[] {
-  const i = last ? list.findIndex((p) => p.id === last) : -1;
-  return i <= 0 ? [...list] : [list[i]!, ...list.slice(0, i), ...list.slice(i + 1)];
+/** The startable agents in one fixed order, plain shells last: an agent keeps its number everywhere. */
+export function orderAgents<P extends ProfileLike & { engine: string }>(list: readonly P[]): P[] {
+  return [...list.filter((p) => p.engine !== "shell"), ...list.filter((p) => p.engine === "shell")];
 }
 
 interface ChoiceLike extends ProfileLike {

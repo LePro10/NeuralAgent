@@ -48,6 +48,21 @@ test("removePane keeps one empty pane and clears the zoom", () => {
   assert.equal(t.zoomed, undefined);
 });
 
+test("closing a pane is the inverse of splitting it", () => {
+  const sizes = (t: Tab) => (t.root as Extract<LayoutNode, { type: "split" }>).sizes;
+  let t = tabOf({ type: "split", id: "r", dir: "row", sizes: [0.3, 0.7], children: [pane("a", term("s1")), pane("b", term("s2"))] }, "a");
+  for (let i = 0; i < 8; i++) {
+    t = splitPane(t, "a", "row");
+    t = removePane(t, t.focused);
+  }
+  assert.deepEqual(sizes(t), [0.3, 0.7]);
+  // The first pane has nothing before it: its room goes to the next one.
+  const row = (s: number[]) => tabOf({ type: "split", id: "r", dir: "row", sizes: s, children: [pane("a"), pane("b"), pane("c")] }, "b");
+  assert.deepEqual(sizes(removePane(row([0.25, 0.25, 0.5]), "a")), [0.5, 0.5]);
+  // An even row stays even.
+  assert.deepEqual(sizes(removePane(row([1 / 3, 1 / 3, 1 / 3]), "c")), [0.5, 0.5]);
+});
+
 test("frontTabFor brings the tab and pane to the front", () => {
   const t2: Tab = tabOf({ type: "split", id: "x", dir: "row", sizes: [0.5, 0.5], children: [pane("a", term("s1")), pane("b", term("s2"))] }, "a", { id: "t2" });
   const l: WorkspaceLayout = { tabs: [newTab("Main"), t2], active_tab: "other" };

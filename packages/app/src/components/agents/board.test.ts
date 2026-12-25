@@ -37,7 +37,8 @@ test("a project filter narrows everything but who needs you", () => {
   const workingElsewhere = s("working", { workspace_id: "w2" });
   const doneElsewhere = s("done", { workspace_id: "w2" });
   const b = boardOf(inboxOf([waitingElsewhere, failedElsewhere, workingHere, workingElsewhere, doneElsewhere]), "w1");
-  assert.deepEqual(ids(b.needs).sort(), [waitingElsewhere.id, failedElsewhere.id].sort());
+  assert.deepEqual(ids(b.needs), [waitingElsewhere.id]);
+  assert.deepEqual(ids(b.failed), [failedElsewhere.id]);
   assert.deepEqual(ids(b.working), [workingHere.id]);
   assert.equal(b.finished.length, 0);
 });

@@ -16,7 +16,7 @@ export default async ({ p, shot, sleep, tap, phone, home }) => {
   if (phone) {
     await p.evaluate((h) => (location.hash = h), `#/project/${ws}`);
     await sleep(1400);
-    await tap(p.locator(".fg-setting__label", { hasText: /^Changes$/ }).first());
+    await tap(p.getByRole("button", { name: /^Changes/ }).first());
   } else {
     await p.evaluate((id) => {
       const key = "neuralagent.ui";

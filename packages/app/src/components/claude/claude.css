@@ -48,6 +48,8 @@
   /* A file name in a table cell stays whole ("src/form.ts", not "src/form.t / s"): the other
      column wraps, and a table too wide scrolls sideways. */
   .cc-view .fg-md :is(td, th) code { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+  /* The column that wraps does so between words: never one letter per line in a narrow pane. */
+  .cc-view .fg-md :is(td, th) { min-width: 9ch; overflow-wrap: break-word; word-break: normal; }
 
   /* ── the conversation's scroller (panes, the old phone frame) ── */
   .cc-scroll-box { position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
@@ -59,8 +61,9 @@
     /* The platform's own scrollbar: on a Mac it overlays and fades out (a styled one stood at the
        pane's edge all the time in the app's WebView). */
     /* The old phone frame floats its Island over the top of the chat. */
-    padding-top: var(--island-space, 0px);
-    scroll-padding-top: var(--island-space, 0px);
+    /* In a pane the header floats over it (workspace.css `--na-head`), and the run bar under that. */
+    padding-top: calc(var(--island-space, 0px) + var(--cc-top, 0px));
+    scroll-padding-top: calc(var(--island-space, 0px) + var(--cc-top, 0px));
     /* The follow and the anchor for older history are ours (useStickToBottom), as in the kit's
        chat thread: the browser's own scroll anchoring would move the view a second time. */
     overflow-anchor: none;
@@ -87,20 +90,26 @@
   /* The run bar over the conversation, as in Fluid Goo's Claude Code example (AgentShell's banner:
      the capsule centred, at most 560 px). It says the session's state, so the pane's header does
      not say it again (said once). */
-  /* Its own row, never over the transcript (R16): room under the capsule for its light's haze, and
-     the conversation fades in under that row instead of being cut by a glowing edge. The fade is a
-     static mask on the box around the scroller (scrolling stays composited). */
+  /* It floats on the conversation, a capsule of glass the text runs under (no fade, no row of its
+     own: the light's haze has the text's own ground around it). `--cc-top` keeps the first line
+     clear of it and of the pane's header. */
+  .na-pane .cc-body { position: relative; --cc-top: var(--na-head, 0px); }
+  .na-pane[data-size='l'] .cc-body:has(> .cc-runbar) { --cc-top: calc(var(--na-head, 0px) + 50px); }
+  /* In a small tile the header says the state, as it does for a terminal; Stop is in the composer. */
+  .na-pane:not([data-size='l']) .cc-runbar { display: none; }
   .cc-runbar { display: flex; flex: none; justify-content: center; min-width: 0; padding: var(--fg-space-3) var(--cc-inset) var(--fg-space-2); }
-  .cc-body:has(> .cc-runbar) > .cc-scroll-box {
-    -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--fg-space-4));
-    mask-image: linear-gradient(to bottom, transparent, black var(--fg-space-4));
-  }
+  .na-pane .cc-runbar { position: absolute; inset: var(--na-head, 0px) 0 auto; z-index: 3; padding-block: 4px 0; pointer-events: none; }
+  .na-pane .cc-runbar > * { pointer-events: auto; }
+  /* In a small tile the pane's edge is the light while Claude works; the field in it stays plain, or
+     every agent of a wall says one thing twice. (A question's orange stays on the field: it is where
+     the answer goes.) */
+  .na-pane:not([data-size='l']):has(> .fg-ai-light.is-on) .cc-composer .fg-ai-light[data-tone='run'] { display: none; }
   /* The run bar's spinning ring in the light's colours while the bar wears the light (R15). */
   .fg-run-bar.is-running:has(.fg-ai-light.is-on) .fg-agent-sym__light {
     background: conic-gradient(from 0turn, transparent 0turn, transparent 0.4turn, var(--fg-ai-p1) 0.6turn, var(--fg-ai-p2) 0.75turn, var(--fg-ai-p3) 0.9turn, var(--fg-ai-p4) 1turn);
   }
   .cc-runbar > .fg-run-bar { width: min(100%, 560px); }
-  .na-pane:has(.cc-runbar) .na-pane__status { display: none; }
+  .na-pane[data-size='l']:has(.cc-runbar) .na-pane__status { display: none; }
   .cc-ended { padding-block: var(--fg-space-4) 0; color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); text-align: center; }
 
   .cc-jump { position: absolute; right: var(--cc-inset); bottom: var(--fg-space-3); z-index: 3; }
@@ -164,6 +173,7 @@
   .cc-composer .fg-cc-context-gauge:not(.is-warning, .is-danger) .fg-cc-context-gauge__ring { display: none; }
 
   /* ── layers over the conversation: a subagent's transcript, the terminal ── */
+  .na-pane .cc-layer { padding-top: var(--na-head, 0px); }
   .cc-layer { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 0; background: var(--fg-window); }
   .cc-layer--fixed { position: fixed; z-index: 60; padding-top: var(--fg-safe-top, 0px); }
   /* The phone's navigation bar carries the layer's title and Back: the layer lies under the bar

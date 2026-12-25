@@ -11,6 +11,10 @@
  * here applies in the neural design.
  */
 html[data-design="fluid"]:root:root {
+  /* One even ground: no light in a corner of the window (the phone's shell has none either). The
+     tint colours the whole window evenly; what the glass bends is the agents' work or a wallpaper. */
+  --fg-window-light: none;
+
   /* Ground and surfaces */
   --color-bg: var(--fg-bg);
   --color-chrome: var(--fg-bg-subtle);

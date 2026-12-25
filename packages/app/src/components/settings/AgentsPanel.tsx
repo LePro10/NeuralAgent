@@ -91,8 +91,8 @@ export function AgentsPanel() {
           <SelectRow stack
             anchor="default-agent"
             label="Default agent"
-            description="Started by Neural"
-            keywords={["neural"]}
+            description="What New agent starts on the Agents page"
+            keywords={["new agent"]}
             value={agents.find((a) => a.id === settings?.default_profile) ? settings!.default_profile! : agents[0]!.id}
             options={agents.map((a) => ({ value: a.id, label: twinName(a, agents) }))}
             onChange={(default_profile) => void set({ default_profile })}

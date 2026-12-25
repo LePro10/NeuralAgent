@@ -72,7 +72,8 @@ export function ago(ms: number, now: number): string {
   const m = Math.max(0, Math.round((now - ms) / 60000));
   if (m < 1) return "just now";
   if (m < 60) return `${m} min ago`;
-  return `${Math.round(m / 60)} h ago`;
+  if (m < 48 * 60) return `${Math.round(m / 60)} h ago`;
+  return `${Math.round(m / 1440)} days ago`;
 }
 
 export const ZERO: TokenCounts = { input: 0, output: 0, cache_read: 0, cache_write: 0 };
@@ -142,8 +143,22 @@ export function costByDay(rows: UsageRow[], days: number, now: number): Day[] {
   return out;
 }
 
-/** A cost as shown: "$1.20"; "$1.20 + —" when part of it has no price; "—" when none has. */
+/** A cost as shown: the known amount, or "no price" when none of it has one. What is left out of a sum is named once, by the total. */
 export function costText(g: Pick<Totals, "cost" | "unpriced">, money: (usd: number) => string): string {
-  if (!g.unpriced) return money(g.cost);
-  return g.cost > 0 ? `${money(g.cost)} + —` : "—";
+  return g.unpriced && g.cost === 0 ? "no price" : money(g.cost);
 }
+
+/** After this long without a report a limit is shown as old: agents report while they work. */
+export const STALE_MS = 3 * 3600_000;
+
+/** How much a limit's last report still says: current, too old to trust, or from before its reset. */
+export function limitState(resetsAt: number | string | undefined, updatedAt: number, now: number): "live" | "old" | "reset" {
+  if (typeof resetsAt === "number" && resetsAt <= now) return "reset";
+  return now - updatedAt > STALE_MS ? "old" : "live";
+}
+
+/** What is left of a limit, in whole percent (0 when reached or past it). */
+export const leftPercent = (used: number) => Math.max(0, Math.round((1 - used) * 100));
+
+/** How many different models have no price: their use is missing from every cost total. */
+export const unpricedModels = (rows: UsageRow[]) => new Set(rows.filter((r) => r.cost_usd == null).map((r) => r.model)).size;

@@ -35,7 +35,7 @@ export default async ({ p, shot, sleep, tap, phone, home, req, args }) => {
     await sleep(3000);
     if (phone) {
       // Phones: open the agent from the inbox (the router pushes its screen).
-      await tap(p.locator(".fg-session-list__row").filter({ hasText: "Rewrite the README intro" }).first());
+      await tap(p.locator(".na-agent-row").filter({ hasText: "Rewrite the README intro" }).first());
       await sleep(2000);
     }
     const chat = p.getByRole("tab", { name: "Chat" }).first();

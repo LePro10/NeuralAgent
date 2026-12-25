@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DaemonClient, LayoutNode, Profile, Session, Workspace, WorkspaceLayout } from "@neuralagent/protocol";
-import { attention, attentionLabel, canMove, failureKey, moveWorkspace, nextAway, rowMark, sortWorkspaces, visibleSessions } from "./attention.ts";
+import { agentNumbers, agentRows, attention, attentionLabel, canMove, failureKey, focusedAgent, moveWorkspace, nextAway, rowMark, sortWorkspaces, visibleSessions } from "./attention.ts";
 
 type State = NonNullable<DaemonClient["state"]>;
 
@@ -137,4 +137,38 @@ test("moving repairs orders that were not a clean 0..n", () => {
   const patches = moveWorkspace(list, "c", -1);
   const after = sortWorkspaces(list.map((w) => ({ ...w, order: patches.find((p) => p.id === w.id)?.order ?? w.order })));
   assert.deepEqual(after.map((w) => w.id), ["a", "c", "b"]);
+});
+
+test("the Agents row counts who waits; a failure is counted apart, and only until it was looked at", () => {
+  const [wait, bad] = [s("waiting"), s("error", { alive: false })];
+  const st = state([wait, bad, s("working")]);
+  const a = attention(st, undefined);
+  assert.deepEqual([a.waiting, a.broken], [1, 1]);
+  const b = attention(st, undefined, { inFront: true, seenFailures: new Set([failureKey(bad)]) });
+  assert.deepEqual([b.waiting, b.broken], [1, 0]);
+});
+
+test("a workspace's agents stand in reading order, those without a pane last", () => {
+  const [a, b, c, gone] = [s("idle"), s("waiting"), s("done"), s("idle", { alive: false })];
+  const l = layout([{ id: "t1", root: split(pane("p1", c.id), pane("p2", a.id)) }]);
+  const rows = agentRows(l, [a, b, c, gone], new Set([c.id]));
+  assert.deepEqual(rows.map((r) => r.id), [c.id, a.id, b.id]);
+  assert.deepEqual(rows.map((r) => r.mark), [undefined, undefined, "needs"]);
+  assert.deepEqual(agentRows(undefined, [], new Set()), []);
+});
+
+test("agents with one name are numbered through the workspace, tab by tab", () => {
+  const [a, b, c, other] = [s("idle", { title: "Codex" }), s("idle", { title: "codex" }), s("idle", { title: "Codex" }), s("idle", { title: "Codex", workspace_id: "w2" })];
+  const l = layout([{ id: "t1", root: pane("p1", b.id) }, { id: "t2", root: split(pane("p2", c.id), pane("p3", a.id)) }]);
+  const state = { sessions: Object.fromEntries([a, b, c, other].map((x) => [x.id, x])), layouts: { w1: l } };
+  assert.deepEqual([...agentNumbers(state)], [[c.id, 2], [a.id, 3]]);
+  assert.equal(agentNumbers(null).size, 0);
+});
+
+test("the focused agent is the one whose pane has the keyboard", () => {
+  const l = { active_tab: "t1", tabs: [{ id: "t1", focused: "p2", root: split(pane("p1", "x"), pane("p2", "y")) }] } as unknown as WorkspaceLayout;
+  assert.equal(focusedAgent(l), "y");
+  const empty = { active_tab: "t1", tabs: [{ id: "t1", focused: "p1", root: { type: "pane", id: "p1", content: { kind: "empty" } } }] } as unknown as WorkspaceLayout;
+  assert.equal(focusedAgent(empty), undefined);
+  assert.equal(focusedAgent(undefined), undefined);
 });

@@ -1,11 +1,11 @@
 // Desktop sidebar workspaces: the right-click menu, renaming in place, moving a workspace and the
-// "Remove" dialog. Rows are the library's NavList rows (`li[data-value]`) inside [data-tour=workspaces].
+// "Remove" dialog. Rows are the library's NavList rows (`[data-value]`; an agent's has the prefix `agent:`) inside [data-tour=workspaces].
 // Usage: node scripts/dev/shot.mjs ws-menu --devices desk
 // The scene puts the name and the order back, so it can run again on the same home.
 export default async ({ p, shot, sleep, phone }) => {
   if (phone) return;
   await sleep(2200);
-  const rows = p.locator("[data-tour=workspaces] li[data-value]");
+  const rows = p.locator('[data-tour=workspaces] [data-value]:not([data-value^="agent:"])');
   const names = () => rows.locator(".na-side__ws").allTextContents();
   const menu = async (row, item) => {
     await row.click({ button: "right" });

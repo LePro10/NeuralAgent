@@ -2,17 +2,18 @@
 // a toolbar row that belongs to the page on screen, and the page itself. Everything a phone
 // shares (alerts, calls, tray, shared sheets) lives in App.tsx and arrives as `shared`.
 //
-//   toolbar   sidebar toggle · back + title (from the page, PageFrame.tsx) · the slot a workspace
-//             fills with its tabs and actions (`<InToolbar>`) · the page's actions · the
-//             "needs you" capsule (NeedsYou.tsx)
-//   content   a page framed by `DesktopPageFrame`, or a page that fills the window by itself
-//             (a workspace, Neural)
+//   toolbar   floats over the content (no surface of its own): sidebar toggle · back + title (from
+//             the page, PageFrame.tsx) · the slot a workspace fills with its title or tabs and its
+//             actions (`<InToolbar>`) · the page's actions · the "needs you" capsule (NeedsYou.tsx),
+//             only while the sidebar, which says the same, is tucked away
+//   content   the whole height of the window, running on under the toolbar: a page framed by
+//             `DesktopPageFrame`, or one that lays itself out (a workspace, Neural)
 //
 // Layout notes: docs/notes/redesign.md; styles: desktop.css.
 import { CoreDialog, useCoreAvailable } from "../CoreDialog";
 import type { Workspace } from "@neuralagent/protocol";
 import { PageFrameContext } from "@neuralagent/ui";
-import { AGENT_STATUS_LABEL, AppShell, ArrowClockwiseIcon, Banner, Button, EmptyState, FolderBadgePlusIcon, SidebarToggle } from "fluid-goo";
+import { AGENT_STATUS_LABEL, AppShell, ArrowClockwiseIcon, Banner, Button, EmptyState, FolderBadgePlusIcon, SidebarToggle, ToolbarTitle } from "fluid-goo";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AgentsDashboard } from "../AgentsDashboard";
@@ -30,7 +31,7 @@ import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
 import { MOVED_TO_SETTINGS, closeSettings, openSettings as showSettings, useSettingsRoute } from "../../lib/settingsRoute";
 import { attention, failureKey, nextAway, rowMark, sortWorkspaces, visibleSessions } from "./attention";
 import { NeedsYouCapsule } from "./NeedsYou";
-import { DesktopPageFrame, FrameHostContext, ToolbarTitle, type FrameHost } from "./PageFrame";
+import { DesktopPageFrame, FrameHostContext, TitleText, type FrameHost } from "./PageFrame";
 import { Palette } from "./Palette";
 import { useSettling } from "./settling";
 import { SidebarFoot, SidebarHead, SidebarNav, useAddWorkspace } from "./Sidebar";
@@ -133,12 +134,18 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   }, [state?.sessions, state?.layouts, current, onAgents]);
   const wants = useMemo(() => attention(state, current?.id, { inFront: onAgents, seenFailures }), [state, current?.id, onAgents, seenFailures]);
   const walk = useRef(new Set<string>());
+  const openAgent = useCallback(
+    (sid: string) => {
+      if (openAgentOnDesktop(client, setWorkspace, sid)) side.picked();
+    },
+    [client, setWorkspace, side],
+  );
   const openNext = () => {
     if (wants.away.every((s) => walk.current.has(s.id))) walk.current.clear();
     const s = nextAway(wants.away, walk.current);
     if (!s) return;
     walk.current.add(s.id);
-    openAgentOnDesktop(client, setWorkspace, s.id);
+    openAgent(s.id);
   };
 
   // ── palette and keys ──
@@ -148,6 +155,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
     // ⌘, opens Settings and closes it again.
     settings: () => (useSettingsRoute.getState().open ? closeSettings() : openSettings()),
     sidebar: side.toggle,
+    next: openNext,
     row: (n) => {
       const id = [...pages.map((p) => p.id as string), ...workspaces.map((w) => w.id)][n];
       if (id) go(id);
@@ -159,36 +167,37 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const [frames, setFrames] = useState<string[]>([]);
-  const [scrolled, setScrolled] = useState(false);
   const enter = useCallback((id: string) => setFrames((f) => [...f.filter((x) => x !== id), id]), []);
   const leave = useCallback((id: string) => setFrames((f) => f.filter((x) => x !== id)), []);
-  const host = useMemo<FrameHost>(() => ({ lead, actions, top: frames.at(-1) ?? null, enter, leave, setScrolled }), [lead, actions, frames, enter, leave]);
+  const host = useMemo<FrameHost>(() => ({ lead, actions, top: frames.at(-1) ?? null, enter, leave }), [lead, actions, frames, enter, leave]);
   // A page that frames itself (Neural draws its own header; a workspace fills the toolbar) has no title here.
   const ownTitle = frames.length > 0 || page === PAGE.neural || !!current;
-  const fallbackTitle = page === "welcome" ? "Welcome" : (pageOf(page)?.label ?? "");
+  const fallbackTitle = pageOf(page)?.label ?? "";
 
   const body = !state ? null : page === "welcome" ? (
     <div className="na-welcome">
       <EmptyState
         illustration="agents"
-        title="Add your first workspace"
+        title="Start with a project"
         description={
           disconnected
             ? `You can add one once ${platform.kind === "desktop" ? "NeuralAgent's background service" : "your computer"} answers again.`
-            : "A workspace is a project folder. Agents you start there run side by side in panes, and keep running when you close the window."
+            : "Choose its folder. Agents you start there run side by side, and keep running when you close the window."
         }
         actions={
           // Out of reach, adding cannot work (the banner above says why).
           !disconnected && (
             <Button leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace()}>
-              Add workspace
+              Choose a folder…
             </Button>
           )
         }
       />
     </div>
   ) : page === PAGE.neural ? (
-    <NeuralPage onSettings={() => openSettings()} />
+    <div className="na-desk__own">
+      <NeuralPage onSettings={() => openSettings()} />
+    </div>
   ) : page === PAGE.agents ? (
     <AgentsDashboard />
   ) : page === PAGE.history ? (
@@ -215,24 +224,24 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               style={OLD_SPACING}
               // macOS draws the window buttons over the top-left corner (desktop.css leaves them room).
               data-lights={platform.trafficLights || undefined}
-              data-scrolled={scrolled || undefined}
+              toolbarStyle="floating"
               sidebarWidth={SIDEBAR_WIDTH}
               sidebarCollapsed={side.collapsed}
               onSidebarCollapsedChange={side.setCollapsed}
               sidebarHeader={<SidebarHead onSearch={() => setPalette(true)} />}
-              sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={{ agents: wants.all.length }} onChange={go} onAdd={disconnected ? undefined : () => void addWorkspace()} />}
+              sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={wants} onChange={go} onAgent={openAgent} onAdd={disconnected ? undefined : () => void addWorkspace()} />}
               sidebarFooter={<SidebarFoot settingsOpen={settingsOpen} onSettings={() => openSettings()} />}
               header={
                 <>
                   <span className="na-bar__lights" aria-hidden />
                   <SidebarToggle />
                   <div ref={setLead} className="na-bar__lead">
-                    {!ownTitle && fallbackTitle && <ToolbarTitle title={fallbackTitle} />}
+                    {!ownTitle && fallbackTitle && <ToolbarTitle><TitleText title={fallbackTitle} /></ToolbarTitle>}
                   </div>
                   {/* The workspace's tabs and actions land here; on a page it is the window's drag space. */}
                   <div ref={setToolbar} className="na-bar__slot" data-tauri-drag-region />
                   <div ref={setActions} className="na-bar__actions" />
-                  <NeedsYouCapsule needs={wants.needs} failed={wants.failed} onOpen={openNext} />
+                  {side.collapsed && <NeedsYouCapsule needs={wants.needs} failed={wants.failed} onOpen={openNext} />}
                 </>
               }
             >
@@ -255,6 +264,9 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               pages={pages}
               workspaces={workspaces}
               markOf={markOf}
+              shown={current}
+              onAgent={openAgent}
+              onNext={wants.away.length > 0 ? openNext : undefined}
               onGo={go}
               onSettings={openSettings}
               onAddWorkspace={() => void addWorkspace()}

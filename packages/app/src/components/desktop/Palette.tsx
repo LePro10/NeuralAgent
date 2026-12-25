@@ -1,11 +1,21 @@
-// The command palette (⌘K), on Fluid Goo's `CommandPalette`: jump to a workspace or a page,
-// open a Settings section directly, or start something. The Claude view has its own, separate
+// The command palette (⌘K), on Fluid Goo's `CommandPalette`: go to an agent by its name, start one
+// in the workspace on screen or split its panes, jump to a workspace or a page, open a Settings section directly.
+// Agents that want you come first. The Claude view has its own, separate
 // palette for slash commands (components/claude).
-import type { Workspace } from "@neuralagent/protocol";
+import type { Session, Workspace } from "@neuralagent/protocol";
 import { useCoreAvailable, openCoreDialog } from "../CoreDialog";
-import { ArrowUpCircleIcon, CommandPalette, FolderBadgePlusIcon, FolderIcon, GearIcon, InternaldriveIcon, IphoneIcon, PaintbrushIcon, PuzzlepieceExtensionIcon, SidebarLeftIcon, type CommandItem } from "fluid-goo";
+import { AGENT_STATUS_LABEL, ArrowRightIcon, ArrowUpCircleIcon, ArrowsExpandIcon, ColumnsIcon, CommandPalette, FolderBadgePlusIcon, FolderIcon, GearIcon, InternaldriveIcon, IphoneIcon, PaintbrushIcon, PuzzlepieceExtensionIcon, SidebarLeftIcon, type CommandItem } from "fluid-goo";
 import { useMemo } from "react";
 import { type PageDef } from "../../lib/nav";
+import { useDaemon } from "../../lib/store";
+import { AgentLogo } from "../AgentLogo";
+import { useAgentChoices } from "../EmptyPane";
+import { choiceDetails } from "../workspace/agents";
+import { useFilesSupported } from "../files/support";
+import { KEYS, combo } from "../workspace/keys";
+import { RowsIcon } from "../workspace/paneMenu";
+import { requestInWorkspace, type WorkspaceAction } from "../workspace/requests";
+import { agentNumbers, rowMark } from "./attention";
 
 /** Settings sections the palette reaches directly. */
 const SETTINGS_SHORTCUTS = [
@@ -22,17 +32,71 @@ export interface PaletteProps {
   workspaces: Workspace[];
   /** What a workspace's row says ("Needs you", "Working", …), shown next to its name. */
   markOf: (w: Workspace) => string | undefined;
+  /** The workspace on screen: agents start there. */
+  shown: Workspace | undefined;
   onGo: (id: string) => void;
+  onAgent: (sid: string) => void;
+  /** The next agent that wants you; missing while none does. */
+  onNext?: () => void;
   onSettings: (section?: string) => void;
   onAddWorkspace: () => void;
   sidebarShown: boolean;
   onToggleSidebar: () => void;
 }
 
-export function Palette({ open, onOpenChange, pages, workspaces, markOf, onGo, onSettings, onAddWorkspace, sidebarShown, onToggleSidebar }: PaletteProps) {
+export function Palette({ open, onOpenChange, pages, workspaces, markOf, shown, onGo, onAgent, onNext, onSettings, onAddWorkspace, sidebarShown, onToggleSidebar }: PaletteProps) {
   const core = useCoreAvailable();
+  const sessions = useDaemon((c) => (open ? c.state?.sessions : undefined));
+  const layouts = useDaemon((c) => (open ? c.state?.layouts : undefined));
+  const profiles = useDaemon((c) => c.state?.profiles);
+  const choices = useAgentChoices();
+  const filesOk = useFilesSupported();
+  const agents = useMemo(() => {
+    const rank = { needs: 0, failed: 1, working: 2, done: 3 } as const;
+    const nth = agentNumbers(sessions && { sessions, layouts: layouts ?? {} });
+    const of = (s: Session) => rowMark([s], false);
+    return Object.values(sessions ?? {})
+      .filter((s) => workspaces.some((w) => w.id === s.workspace_id))
+      .map((s) => ({ s, nth: nth.get(s.id), mark: of(s), n: rank[of(s) ?? "done"] }))
+      .sort((a, b) => a.n - b.n || b.s.status_since - a.s.status_since);
+  }, [sessions, layouts, workspaces]);
+  const ask = (action: WorkspaceAction) => {
+    if (!shown) return;
+    onGo(shown.id);
+    requestInWorkspace(shown.id, action);
+  };
+  const details = choiceDetails(choices);
   const items = useMemo<CommandItem[]>(
     () => [
+      ...agents.map(({ s, nth, mark }) => ({
+        id: `agent-${s.id}`,
+        group: "Agents",
+        label: nth ? `${s.title} ${nth}` : s.title,
+        keywords: [workspaces.find((w) => w.id === s.workspace_id)?.name ?? "", profiles?.find((p) => p.id === s.profile_id)?.name ?? "", mark ? AGENT_STATUS_LABEL[mark] : ""],
+        icon: <AgentLogo profile={profiles?.find((p) => p.id === s.profile_id)} size={16} tone="mono" />,
+        description: [mark && AGENT_STATUS_LABEL[mark], workspaces.find((w) => w.id === s.workspace_id)?.name].filter(Boolean).join(" · "),
+        onSelect: () => onAgent(s.id),
+      })),
+      ...(onNext ? [{ id: "next-agent", group: "Actions", label: "Next agent that needs you", keywords: ["waiting", "failed", "jump"], icon: <ArrowRightIcon />, shortcut: "mod+j", onSelect: onNext }] : []),
+      ...(shown
+        ? choices.map((p) => ({
+            id: `start-${p.id}`,
+            group: "Actions",
+            label: `New ${p.name}`,
+            keywords: ["start", "agent", "new", p.engine, shown.name],
+            icon: <AgentLogo profile={p} size={16} tone="mono" />,
+            description: [details[p.id], shown.name].filter(Boolean).join(" · "),
+            onSelect: () => ask({ start: p }),
+          }))
+        : []),
+      ...(shown
+        ? [
+            ...(filesOk ? [{ id: "files", group: "Actions", label: "Files", keywords: ["folder", "browse", "open"], icon: <FolderIcon />, description: shown.name, onSelect: () => ask({ act: "files" }) }] : []),
+            { id: "split-right", group: "Actions", label: "Split right", keywords: ["pane", "column"], icon: <ColumnsIcon />, shortcut: combo(KEYS.splitRight), onSelect: () => ask({ act: "split-right" }) },
+            { id: "split-down", group: "Actions", label: "Split down", keywords: ["pane", "row"], icon: <RowsIcon />, shortcut: combo(KEYS.splitDown), onSelect: () => ask({ act: "split-down" }) },
+            { id: "zoom", group: "Actions", label: "Zoom the pane", keywords: ["maximize", "full", "restore"], icon: <ArrowsExpandIcon />, shortcut: combo(KEYS.zoom), onSelect: () => ask({ act: "zoom" }) },
+          ]
+        : []),
       ...workspaces.map((w) => ({
         id: `ws-${w.id}`,
         group: "Workspaces",
@@ -51,8 +115,8 @@ export function Palette({ open, onOpenChange, pages, workspaces, markOf, onGo, o
     ],
     // The callbacks are recreated each render and do the same thing: the data decides.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [workspaces, pages, sidebarShown, core, workspaces.map(markOf).join("|")],
+    [agents, profiles, choices, shown?.id, filesOk, !!onNext, workspaces, pages, sidebarShown, core, workspaces.map(markOf).join("|")],
   );
   // The window's own key handler opens it (shortcuts.ts: a focused terminal keeps plain Ctrl+K).
-  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} hotkey={false} placeholder="Jump to a workspace or page…" aria-label="Command palette" />;
+  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} hotkey={false} placeholder="Find an agent, or start one…" aria-label="Command palette" />;
 }

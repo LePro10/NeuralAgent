@@ -13,6 +13,13 @@ import { useBackCloses } from "./phone/overlay";
 /** fluid-goo gap: the kit knows four states; untracked files read as added, conflicts as modified. */
 const STATUS: Record<GitFileStatus, DiffFileStatus> = { modified: "modified", added: "added", untracked: "added", deleted: "deleted", renamed: "renamed", conflicted: "modified" };
 
+/** A file someone asked to see the changes of (Files → Changes): opened once the list is there. */
+let wanted: string | null = null;
+export function showFileChange(workspaceId: string, file: string) {
+  wanted = file;
+  useChanges.getState().show(workspaceId);
+}
+
 /** A file's diff: being fetched, fetched, or it could not be read. */
 type Diff = "loading" | GitDiff | { error: string };
 
@@ -40,7 +47,10 @@ export function ChangesSheet() {
     try {
       const c = (await client.req({ m: "git_changes", p })) as GitChanges;
       setChanges(c);
-      setExpanded((open) => open.filter((path) => c.files.some((f) => f.path === path)));
+      const asked = wanted;
+      wanted = null;
+      const hit = asked && c.files.find((f) => asked === f.path || asked.endsWith(`/${f.path}`));
+      setExpanded((open) => (hit ? [hit.path] : open.filter((path) => c.files.some((f) => f.path === path))));
     } catch (e) {
       setError((e as Error).message);
       setChanges(null);

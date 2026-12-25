@@ -5,14 +5,16 @@
  */
 
 /* ------------------------------------------------------------------ content
- * A page owns its scrolling (DesktopPageFrame), or fills the window by itself (a workspace,
- * Neural). So the shell's content column neither pads nor scrolls.
- * fluid-goo gap: AppShell has no option for a content column without padding and scroll. */
+ * The toolbar floats: the content is as tall as the window and runs on under its glass. A page owns
+ * its scrolling (DesktopPageFrame) or lays itself out (a workspace, Neural), so the shell's content
+ * column neither pads nor scrolls; `clip`, not `hidden`: a hidden box can still be scrolled by a
+ * focus or `scrollIntoView` inside it, and the whole wall then stood 24 px to the left.
+ * fluid-goo gap: AppShell has no floating toolbar over a content column that scrolls by itself. */
 .na-desk > .fg-shell__frame > .fg-shell__main > .fg-shell__content {
   display: flex;
   flex-direction: column;
   padding: 0;
-  overflow: hidden;
+  overflow: clip;
 }
 
 /* ------------------------------------------------------------------ chrome is not text
@@ -60,31 +62,26 @@
   min-height: 0;
 }
 
-/* The toolbar's hairline while the page's content is under it (the shell's own one follows
-   the shell's scroller, which does not scroll here). */
-.na-desk__page::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 2;
-  height: 1px;
-  background: var(--fg-separator);
-  opacity: 0;
-  transition: opacity var(--fg-duration-fast) var(--fg-ease-out);
-  pointer-events: none;
-}
-
-.na-desk[data-scrolled] .na-desk__page::before {
-  opacity: 1;
-}
-
+/* The banner stands under the toolbar; what follows it starts right there. */
 .na-desk__banner {
   flex: none;
-  padding: 0 24px 8px;
+  padding: var(--fg-shell-toolbar-h) 24px 8px;
+}
+
+.na-desk__banner + .na-desk__page {
+  --fg-shell-toolbar-h: 0px;
+}
+
+/* A page that draws its own top (Neural) starts under the toolbar. */
+.na-desk__own {
+  height: 100%;
+  padding-top: var(--fg-shell-toolbar-h);
 }
 
 /* ------------------------------------------------------------------ toolbar row
- * [lights] [sidebar toggle] [back · title] [slot: the workspace's bar] [page actions] [needs you] */
+ * [lights] [sidebar toggle] [back · title] [slot: the workspace's bar] [page actions] [needs you]
+ * It has no surface: what is under it is seen, and bent, in the glass of its buttons. Its empty
+ * space drags the window. */
 .na-bar__lead {
   display: flex;
   flex: 0 1 auto;
@@ -255,6 +252,41 @@
   inset: 0;
 }
 
+/* An agent under its workspace: its name on one line, a step quieter than the workspace's until it
+   is the one with the keyboard. */
+.na-side__agent {
+  display: block;
+  overflow: hidden;
+  color: var(--fg-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-side__nav .fg-nav__item.is-active .na-side__agent {
+  color: var(--fg-label);
+}
+
+.na-side__nav [data-value^='agent:'] .fg-nav__icon {
+  color: var(--fg-label-secondary);
+}
+
+/* The number of an agent whose name is taken (as in its pane's header). */
+.na-side__nth {
+  color: var(--fg-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* An open workspace's agents say how they are; the workspace says it for them only while folded. */
+.na-side__nav .fg-nav__slot--parent:has(> .fg-nav__disclosure[aria-expanded='true']) .fg-nav__badge {
+  visibility: hidden;
+}
+
+/* fluid-goo gap: a symbol in the badge slot stands on the text's baseline, 2 px over the row's middle. */
+.na-side__nav .fg-nav__badge:has(> .fg-agent-sym) {
+  display: grid;
+  place-items: center;
+}
+
 /* "Add workspace" sits under the rows, its symbol and text on the rows' columns. */
 .na-side__add {
   justify-content: flex-start;
@@ -395,6 +427,8 @@
   height: 100%;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  padding-top: var(--fg-shell-toolbar-h);
+  scroll-padding-top: calc(var(--fg-shell-toolbar-h) + 8px);
   /* No bar at rest (Chromium on Windows draws a 15 px one): a thin one, clear until the pointer is
      on the page (macOS shows its own overlay bar while you scroll). */
   scrollbar-width: thin;
@@ -435,26 +469,6 @@
 
 .na-page__header {
   margin-bottom: 20px;
-}
-
-/* ------------------------------------------------------------------ the Agents board */
-/* Its section titles scroll with their rows: pinned, a title band cut across the card (square
-   inside its round corners, rows half under it) and outlived its own rows. fluid-goo gap:
-   SessionList has no switch for that. */
-.na-board .fg-session-list__heading {
-  position: static;
-}
-
-/* Side by side, the two cards end on one line (a short list beside a long one read lopsided); the
-   short card's rows stay at its top with "Show 23 more" right under them. */
-@container (min-width: 1060px) {
-  .na-board.na-board--two {
-    align-items: stretch;
-  }
-}
-
-.na-board--two .na-board__card .fg-card__footer {
-  margin-top: 0;
 }
 
 /* ------------------------------------------------------------------ welcome */

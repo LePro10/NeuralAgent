@@ -1,110 +1,212 @@
 /*
- * The Usage page (UsagePage.tsx): plan limits per agent CLI side by side, then the range's figures,
- * chart and tables on cards. Cards, bars, charts and tables are the library's; this file only lays
- * them out. Colours, radii and type come from the library's tokens.
+ * The Usage page (UsagePage.tsx): what is left of the plan, what was used, what cost the most. One
+ * column on the page itself, no cards: sections are told apart by their headings and space, rows by
+ * hairlines. Bars, chart, switch and table are the library's. Colours, radii and type come from the
+ * library's tokens.
  */
 .na-usage {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--fg-space-5);
+  gap: var(--fg-space-8);
+  max-width: 760px;
+  width: 100%;
+  margin-inline: auto;
   padding-bottom: var(--fg-space-8);
 }
-
-/* The range switch sits in the card's top corner concentric with it: as far from the top as from
-   the side, the card's radius less its own (28 − 15 = 13 px), where the padding put it 15 px down
-   and 20 px in. Moved, not laid out anew: the title keeps its place. Desktop only (seen there). */
-.na-desk .na-usage__card .fg-card__actions > .fg-segmented {
-  --na-seg-h: 30px;
-  --na-inset: calc(var(--fg-glass-radius) - var(--na-seg-h) / 2);
-
-  position: relative;
-  top: calc(var(--na-inset) - var(--fg-glass-padding) - (var(--fg-leading-headline) - var(--na-seg-h)) / 2);
-  right: calc(var(--na-inset) - var(--fg-glass-padding));
+.na-usage__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-3);
+  min-width: 0;
+}
+.na-usage__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fg-space-2) var(--fg-space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+.na-usage__title,
+.na-usage__subtitle {
+  margin: 0;
+  color: var(--fg-label);
+  font-size: var(--fg-text-headline);
+  font-weight: var(--fg-weight-headline);
+  line-height: var(--fg-leading-headline);
+}
+.na-usage__subtitle {
+  font-size: var(--fg-text-subhead);
+  line-height: var(--fg-leading-subhead);
+}
+.na-usage__from {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--fg-space-2);
+  align-items: baseline;
+  margin: 0;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+}
+.na-usage__from strong {
+  color: var(--fg-label);
+  font-size: var(--fg-text-subhead);
+}
+.na-usage__engine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-2);
 }
 
-/* One card per agent CLI: two side by side when there is room. */
+/* One limit: its window and what is left, the bar, the reset. Side by side when there is room. */
 .na-usage__limits {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--fg-space-5);
+  grid-template-columns: repeat(auto-fit, minmax(min(208px, 100%), 1fr));
+  gap: var(--fg-space-4) var(--fg-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.na-usage__limit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-1);
+  min-width: 0;
+}
+.na-usage__window,
+.na-usage__reset {
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+  font-variant-numeric: tabular-nums;
+}
+.na-usage__reset {
+  min-height: var(--fg-leading-footnote);
+}
+.na-usage__left {
+  color: var(--fg-label);
+  font-size: var(--fg-text-title2);
+  font-weight: var(--fg-weight-title2);
+  line-height: var(--fg-leading-title2);
+  font-variant-numeric: tabular-nums;
+}
+.na-usage__left[data-out] {
+  color: var(--fg-system-red-text);
+}
+/* A report that no longer holds: quieter, so nobody takes it for now. */
+.na-usage__limit[data-stale] .na-usage__left {
+  color: var(--fg-label-tertiary);
 }
 
-@container (min-width: 640px) {
-  .na-usage__limits:has(> :nth-child(2)) {
+/* The sum: the same two lines whether it is read yet or not, so nothing moves when it lands. */
+.na-usage__sum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-1);
+}
+.na-usage__cost {
+  margin: 0;
+  color: var(--fg-label);
+  font-family: var(--fg-font-display);
+  font-size: var(--fg-text-large-title);
+  font-weight: var(--fg-weight-bold);
+  line-height: var(--fg-leading-large-title);
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+.na-usage__facts {
+  min-height: calc(2 * var(--fg-leading-footnote));
+  margin: 0;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+  font-variant-numeric: tabular-nums;
+}
+.na-usage__without {
+  display: block;
+  color: var(--fg-label);
+}
+/* The chart's room, held while reading (its height plus its axis and legend). */
+.na-usage__chart {
+  min-height: 208px;
+  margin-top: var(--fg-space-3);
+}
+/* A narrow page: the chart's legend stands taller. */
+@container (max-width: 520px) {
+  .na-usage__chart {
+    min-height: 232px;
+  }
+}
+
+.na-usage__lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--fg-space-6);
+}
+@container (min-width: 600px) {
+  .na-usage__lists {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-
-/* fluid-goo gap: UsageView keeps the inset it has in its popover (16 px beside, 14 px above each
-   section); inline in a Card, whose padding already insets it, the bars would sit 16 px further in
-   than the card's title. */
-.na-usage__bars .fg-cc-usage__section {
-  margin-inline: 0;
-  padding-top: 0;
+.na-usage__rank {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-
-/* The range's three or four figures (agent time only once there is some): two by two on a phone,
-   one row from 600 px on. */
-.na-usage__figures {
+.na-usage__row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--fg-space-4);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: var(--fg-space-1) var(--fg-space-3);
+  height: 48px;
+  color: var(--fg-label);
+  font-size: var(--fg-text-subhead);
+  line-height: var(--fg-leading-subhead);
 }
-
-@container (min-width: 600px) {
-  .na-usage__figures {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-  }
+.na-usage__row + .na-usage__row {
+  box-shadow: inset 0 1px 0 var(--fg-separator);
+}
+.na-usage__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.na-usage__agent {
+  margin-inline-start: var(--fg-space-2);
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+}
+.na-usage__amount {
+  font-variant-numeric: tabular-nums;
+}
+.na-usage__share {
+  grid-column: 1 / -1;
+  height: 3px;
+}
+.na-usage__share > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--fg-radius-full);
+  background: var(--fg-fill);
+}
+.na-usage__more {
+  align-self: flex-start;
+  /* The words start on the column's edge, not the button's. */
+  margin-inline-start: calc(-1 * var(--fg-space-3));
 }
 
 .na-usage__note {
   margin: 0;
-  padding-inline: var(--fg-space-1);
   color: var(--fg-label-secondary);
   font-size: var(--fg-text-footnote);
   line-height: var(--fg-leading-footnote);
 }
 
-/* First load: one quiet line in the space the figures and the chart will take (no grey bones, no
-   fake bars). It fades in only when reading takes a moment (UsagePage QUIET_MS). */
-.na-usage__reading {
-  display: flex;
-  gap: var(--fg-space-2);
-  align-items: center;
-  justify-content: center;
-  min-height: 260px;
-  color: var(--fg-label-secondary);
-  font-size: var(--fg-text-footnote);
-  line-height: var(--fg-leading-footnote);
-  opacity: 0;
-  transition: opacity var(--fg-duration-standard) var(--fg-ease-out);
-}
-
-.na-usage__reading[data-show] {
-  opacity: 1;
-}
-
-/* The real numbers arrive: they fade in; while another range loads they stay and dim a little. */
 .na-usage__in {
-  animation: na-usage-in var(--fg-duration-standard) var(--fg-ease-out) backwards;
   transition: opacity var(--fg-duration-standard) var(--fg-ease-out);
 }
-
 .na-usage__in[data-busy] {
   opacity: 0.6;
-}
-
-@keyframes na-usage-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .na-usage__in {
-    animation: none;
-  }
 }

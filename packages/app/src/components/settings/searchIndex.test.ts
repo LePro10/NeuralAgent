@@ -30,7 +30,7 @@ test("matching needs every word, in any case, and nothing matches an empty query
 test("search finds sections by title, keyword and group", () => {
   assert.deepEqual(searchSettings("discord").sections.map((s) => s.id), ["discord"]);
   assert.ok(searchSettings("zoom").sections.some((s) => s.id === "appearance"));
-  assert.deepEqual(searchSettings("neural and voice").sections.map((s) => s.id), ["neural", "voice", "calls"]);
+  assert.deepEqual(searchSettings("this computer").sections.map((s) => s.id), ["remote", "system", "discord"]);
 });
 
 test("search finds rows that live inside a section", () => {
@@ -40,6 +40,7 @@ test("search finds rows that live inside a section", () => {
   assert.ok(hit("tour").includes("about/tour"));
   assert.ok(hit("glow").includes("appearance/light"));
   assert.ok(hit("qr").includes("remote/pair"));
+  assert.ok(hit("wallpaper").includes("appearance/wallpaper"));
   assert.ok(hit("alert sound").includes("notifications/sound"));
 });
 

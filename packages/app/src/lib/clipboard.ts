@@ -68,7 +68,7 @@ export async function copyWithToast(text: string, platform: Pick<Platform, "copy
     return false;
   }
   const ok = await writeClipboard(text, platform);
-  if (ok) toast(what, { duration: 1600 });
+  if (ok) toast(what, { glyph: "copy", duration: 1600 });
   else toast("Could not copy: the browser blocked the clipboard", { tone: "danger" });
   return ok;
 }
@@ -79,7 +79,7 @@ export async function copyWithToast(text: string, platform: Pick<Platform, "copy
  */
 export async function copyFromProgram(text: string): Promise<boolean> {
   if (await writeClipboard(text)) {
-    toast("Copied", { duration: 1400 });
+    toast("Copied", { glyph: "copy", duration: 1400 });
     return true;
   }
   toast("Selection ready to copy", { actionLabel: "Copy", undo: () => void copyWithToast(text) });

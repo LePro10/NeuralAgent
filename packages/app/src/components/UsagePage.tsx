@@ -1,77 +1,68 @@
-// Usage: how close am I to my plan's limits, and how much did my agents use lately. First the
-// limits per agent CLI (the Claude Code kit's limit bars: session and week, with the reset time),
-// then the chosen range: four figures and the cost per day, then by model and by project. The
-// numbers come from the CLIs' own transcripts on this computer (the daemon's usage report) and
-// from what the CLIs report about their limits. Desktop page and pushed phone page alike.
+// Usage answers three questions in this order: how much of my plan is left, when does it come back,
+// and what cost the most. First the limits per agent CLI (what is left, the reset time, a bar; a
+// report that is old or from before the reset says so instead of looking current), then the chosen
+// range: the cost at API prices, the cost per day, and by project and model as ranked rows. The
+// numbers come from the CLIs' own transcripts on this computer (the daemon's usage report) and from
+// what the CLIs report about their limits. Desktop page and pushed phone page alike.
 //
-// Loading is quiet: the first report usually arrives at once, so nothing stands in for it at first;
-// only when reading takes a moment does one line with a spinner fade in (no grey bones, no fake
-// bars), and the figures, the chart and the tables then fade in with the real numbers. While
-// another range loads, the numbers shown stay and dim a little.
+// Loading holds the final layout: the same headings, figure, chart and rows are there from the first
+// frame, empty, so nothing jumps when the report arrives.
 import type { UsageReport } from "@neuralagent/protocol";
 import { Page, useLayoutMode } from "@neuralagent/ui";
 import {
   ArrowClockwiseIcon,
   Banner,
   Button,
-  Card,
-  EmptyState,
   GlassScope,
   NavigationBarButton,
+  Progress,
   SegmentedControl,
   SpendChart,
-  Spinner,
-  Stat,
   Table,
   ToolbarButton,
   useElementWidth,
   type TableColumn,
 } from "fluid-goo";
-import { formatUsageReset, UsageView } from "fluid-goo/claude-code";
+import { formatUsageReset } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compact, duration, money } from "../lib/format";
 import { useClient, useDaemon } from "../lib/store";
-import { agentTime, ago, costByDay, costText, engineName, groupBy, limitsByEngine, modelName, resetsIn, tokenSum, totalsOf, type Group } from "./usage/usage";
+import { agentTime, ago, costByDay, costText, engineName, groupBy, leftPercent, limitState, limitsByEngine, modelName, resetsIn, tokenSum, totalsOf, unpricedModels, type EngineLimits, type Group } from "./usage/usage";
 
 type Range = "1" | "7" | "30";
-
-/** How long the first report may take before the "Reading…" line fades in: most arrive well within it. */
-const QUIET_MS = 400;
-
-/** True once `on` has stayed true for `ms`. */
-function useLate(on: boolean, ms: number) {
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    setLate(false);
-    if (!on) return;
-    const t = window.setTimeout(() => setLate(true), ms);
-    return () => window.clearTimeout(t);
-  }, [on, ms]);
-  return on && late;
-}
 const RANGES: { value: Range; label: string }[] = [
   { value: "1", label: "Today" },
   { value: "7", label: "7 days" },
   { value: "30", label: "30 days" },
 ];
+/** Rows of a ranked list before "Show all". */
+const TOP = 5;
+/** The last report, so coming back shows it at once and refreshes behind. */
+let last: { days: Range; report: UsageReport } | null = null;
+/** Chart colours per agent CLI: the palette's second colour is orange, and orange only means "needs you". */
+const ENGINE_COLOR: Record<string, string> = { claude: "var(--fg-accent)", codex: "var(--fg-system-teal)" };
 
 export function UsagePage() {
   const client = useClient();
   const phone = useLayoutMode() === "phone";
   const limits = useDaemon((c) => c.state?.limits);
   const workspaces = useDaemon((c) => c.state?.workspaces);
-  const [days, setDays] = useState<Range>("7");
-  const [report, setReport] = useState<UsageReport | null>(null);
+  const catalog = useDaemon((c) => c.state?.catalog);
+  const [days, setDays] = useState<Range>(last?.days ?? "7");
+  // The report with the range it is for: while another range loads, the old numbers stay and dim.
+  const [got, setGot] = useState(last);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [tokens, setTokens] = useState(false);
 
   const load = useCallback(
     async (d: Range) => {
       setLoading(true);
       setError(null);
       try {
-        setReport((await client.req({ m: "usage_report", p: { days: Number(d) } })) as UsageReport);
+        last = { days: d, report: (await client.req({ m: "usage_report", p: { days: Number(d) } })) as UsageReport };
+        setGot(last);
       } catch (e) {
         setError((e as Error).message);
       } finally {
@@ -84,25 +75,30 @@ export function UsagePage() {
   useEffect(() => {
     void load(days);
   }, [days, load]);
-  // Reset times and "updated … ago" stay true while the page is open.
+  // Reset times and "… ago" stay true while the page is open.
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
   }, []);
 
+  const report = got?.report ?? null;
+  const shownDays = got?.days ?? days;
   const engines = useMemo(() => limitsByEngine(limits ?? []), [limits]);
   const rows = useMemo(() => report?.rows ?? [], [report]);
   const totals = useMemo(() => totalsOf(rows), [rows]);
-  // Agent time counts only agents run in NeuralAgent, tokens every transcript on this computer: no
-  // time yet (under half a minute) is shown as no figure, not as "0 min" next to thousands of calls.
+  const unpriced = useMemo(() => unpricedModels(rows), [rows]);
+  // Agent time counts only agents run in NeuralAgent: none yet is left out, not shown as "0 min".
   const busy = agentTime(Object.values(report?.busy_ms ?? {}).reduce((a, b) => a + Number(b), 0));
-  const byDay = useMemo(() => costByDay(rows, Number(days), now), [rows, days, now]);
-  const series = useMemo(() => [...new Set(rows.map((r) => r.engine))].map((e) => ({ key: e, label: engineName(e) })), [rows]);
+  const byDay = useMemo(() => costByDay(rows, Number(shownDays), now), [rows, shownDays, now]);
+  const series = useMemo(() => [...new Set(rows.map((r) => r.engine))].map((e) => ({ key: e, label: engineName(e), color: ENGINE_COLOR[e] ?? "var(--fg-system-gray)" })), [rows]);
   const byModel = useMemo(() => groupBy(rows, (r) => `${r.engine}/${r.model}`, (_k, r) => modelName(r.model), (r) => r.engine), [rows]);
   const byProject = useMemo(() => groupBy(rows, (r) => r.workspace_id ?? "", (k) => workspaces?.find((w) => w.id === k)?.name ?? "Other folders"), [rows, workspaces]);
+  // An installed CLI that reports plan limits and has sent none yet: say why it is missing. From the
+  // catalog, not the report, so the line is there from the first frame and moves nothing.
+  const silent = (catalog ?? []).filter((a) => a.installed && (a.id === "claude" || a.id === "codex") && !engines.some((e) => e.engine === a.id)).map((a) => a.id);
 
   const first = !report && !error;
-  const slow = useLate(first, QUIET_MS);
+  const empty = !!report && rows.length === 0;
   const refresh = () => void (loading || load(days));
   const action = phone ? (
     <NavigationBarButton icon={<ArrowClockwiseIcon />} aria-label="Refresh" disabled={loading} onClick={refresh} />
@@ -112,83 +108,77 @@ export function UsagePage() {
 
   return (
     <Page title="Usage" actions={action}>
-      {/* Opaque cards, as on the Agents page: the chart's glass annotation floats over content, not over glass. */}
+      {/* The chart's annotation and the table stand on the page itself, not on glass. */}
       <GlassScope glass={false}>
         <div className="na-usage">
-          {/* ── how close to the limits ── */}
-          {engines.length > 0 ? (
-            <section className="na-usage__limits" aria-label="Plan limits">
-              {engines.map((e) => (
-                <Card key={e.engine} variant="solid" title={e.name} description={`Plan limits · updated ${ago(e.updatedAt, now)}`} className="na-usage__card">
-                  <UsageView
-                    className="na-usage__bars"
-                    limits={e.bars}
-                    now={() => now}
-                    formatReset={(r) => (typeof r === "number" ? (resetsIn(r, now, duration) ?? formatUsageReset(r, now)) : r)}
-                  />
-                </Card>
+          <section className="na-usage__part" aria-label="Plan limits">
+            <h2 className="na-usage__title">Left on your plan</h2>
+            {engines.map((e) => (
+              <Limits key={e.engine} of={e} now={now} />
+            ))}
+            {engines.length === 0 && (
+              <p className="na-usage__note">No plan limit reported yet. Claude Code and Codex send it with their answers (subscription plans only): start an agent and send one message.</p>
+            )}
+            {engines.length > 0 &&
+              silent.map((e) => (
+                <p key={e} className="na-usage__note">
+                  {engineName(e)} has not reported a plan limit yet. It comes with the next answer of an agent started here.
+                </p>
               ))}
-            </section>
-          ) : (
-            <p className="na-usage__note">Plan limits show here once Claude Code or Codex report them (subscription plans only).</p>
-          )}
+          </section>
 
-          {/* ── how much lately ── */}
-          <Card
-            variant="solid"
-            title="Activity"
-            actions={<SegmentedControl<Range> size="sm" aria-label="Range" options={RANGES} value={days} onValueChange={setDays} />}
-            className="na-usage__card"
-          >
+          <section className="na-usage__part" aria-label="What was used" aria-busy={loading || undefined}>
+            <div className="na-usage__head">
+              <h2 className="na-usage__title">Used</h2>
+              <SegmentedControl<Range> size="sm" aria-label="Range" options={RANGES} value={days} onValueChange={setDays} />
+            </div>
             {error ? (
               <Banner tone="danger" title="Could not read usage" actions={<Button size="sm" onClick={refresh}>Try again</Button>}>
                 {error}
               </Banner>
-            ) : first ? (
-              <div className="na-usage__reading" data-show={slow || undefined} role="status">
-                <Spinner size="sm" aria-hidden />
-                <span>Reading the agents’ transcripts…</span>
-              </div>
-            ) : rows.length === 0 ? (
-              <EmptyState size="sm" illustration="search" title="No usage in this range" description="Agent runs from Claude Code and Codex on this computer show up here." />
             ) : (
-              <div className="na-usage__in" data-busy={loading || undefined}>
-                <div className="na-usage__figures">
-                  <Stat variant="plain" label="API price equivalent" value={totals.cost} format={(v) => (totals.unpriced && v === 0 ? "—" : money(v))} />
-                  <Stat variant="plain" label="Tokens" value={tokenSum(totals.tokens)} format={compact} />
-                  <Stat variant="plain" label="Model calls" value={totals.calls} format={compact} />
-                  {busy.value > 0 && <Stat variant="plain" label="Agent time" value={busy.value} unit={busy.unit} />}
+              <div className="na-usage__in" data-busy={(loading && !first) || undefined}>
+                <div className="na-usage__sum">
+                  <p className="na-usage__cost">{first ? " " : totals.unpriced && totals.cost === 0 ? "No price" : money(totals.cost)}</p>
+                  <p className="na-usage__facts" role="status">
+                    {first ? (
+                      "Reading the agents’ transcripts…"
+                    ) : empty ? (
+                      "Nothing used in this range."
+                    ) : (
+                      <>
+                        {["at API list prices", `${compact(tokenSum(totals.tokens))} tokens`, `${compact(totals.calls)} model calls`, busy.value > 0 ? `${busy.value} ${busy.unit} agent time` : null]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        {unpriced > 0 && <span className="na-usage__without">Without {unpriced === 1 ? "1 model that has" : `${unpriced} models that have`} no price.</span>}
+                      </>
+                    )}
+                  </p>
                 </div>
                 {days !== "1" && (
-                  <SpendChart aria-label="API price equivalent per day" height={180} series={series} data={byDay.map((d) => ({ label: d.label, values: d.cost }))} />
+                  <div className="na-usage__chart">
+                    {!first && !empty && <SpendChart aria-label="API price equivalent per day" height={160} series={series} data={byDay.map((d) => ({ label: d.label, values: d.cost }))} />}
+                  </div>
                 )}
               </div>
             )}
-          </Card>
+          </section>
+
+          {!error && !empty && (
+            <div className="na-usage__lists na-usage__in" data-busy={(loading && !first) || undefined}>
+              <Ranked title="By project" groups={first ? null : byProject} />
+              <Ranked title="By model" groups={first ? null : byModel} agent={series.length > 1} />
+            </div>
+          )}
 
           {!error && rows.length > 0 && (
-            <>
-              <Card variant="solid" title="By model" className="na-usage__card na-usage__in" data-busy={loading || undefined}>
-                <ModelTable groups={byModel} />
-              </Card>
-              <Card variant="solid" title="By project" className="na-usage__card na-usage__in" data-busy={loading || undefined}>
-                <Table<Group>
-                  aria-label="Usage by project"
-                  dense
-                  rowKey={(g) => g.key}
-                  data={byProject}
-                  columns={[
-                    { key: "label", header: "Project" },
-                    { key: "tokens", header: "Tokens", align: "end", render: (g) => compact(tokenSum(g.tokens)) },
-                    { key: "cost", header: "Cost", align: "end", render: (g) => costText(g, money) },
-                  ]}
-                />
-              </Card>
-              <p className="na-usage__note">
-                {totals.unpriced ? "— means the model's price is unknown, so it is not counted. " : ""}
-                Costs are estimates at API list prices, from the agents' transcripts on this computer. With a subscription you pay the plan, not these amounts.
-              </p>
-            </>
+            <section className="na-usage__part">
+              <Button variant="plain" size="sm" className="na-usage__more" aria-expanded={tokens} onClick={() => setTokens(!tokens)}>
+                {tokens ? "Hide token details" : "Token details"}
+              </Button>
+              {tokens && <TokenTable groups={byModel} />}
+              <p className="na-usage__note">Estimates from the agents' transcripts on this computer. With a subscription you pay the plan, not these amounts.</p>
+            </section>
           )}
         </div>
       </GlassScope>
@@ -196,8 +186,80 @@ export function UsagePage() {
   );
 }
 
-/** By model: what each model used, the token kinds when there is room for them. */
-function ModelTable({ groups }: { groups: Group[] }) {
+/** One agent CLI's limits: what is left and when it comes back; a report that no longer holds looks it. */
+function Limits({ of, now }: { of: EngineLimits; now: number }) {
+  const states = of.bars.map((b) => limitState(b.resetsAt, of.updatedAt, now));
+  const stale = states.some((s) => s !== "live");
+  return (
+    <div className="na-usage__engine">
+      <p className="na-usage__from">
+        <strong>{of.name}</strong>
+        <span>{stale ? `Last heard from ${ago(of.updatedAt, now)}. Send a message in one of its agents to update.` : `Updated ${ago(of.updatedAt, now)}`}</span>
+      </p>
+      <ul className="na-usage__limits">
+        {of.bars.map((b, i) => {
+          const state = states[i]!;
+          const left = leftPercent(b.used);
+          const back = typeof b.resetsAt === "number" ? (resetsIn(b.resetsAt, now, duration) ?? formatUsageReset(b.resetsAt, now)) : b.resetsAt;
+          const word = state === "reset" ? "Full again" : left === 0 ? "Used up" : `${left}% left`;
+          return (
+            <li key={b.id} className="na-usage__limit" data-stale={state === "live" ? undefined : ""}>
+              <span className="na-usage__window">{b.label}</span>
+              <span className="na-usage__left" data-out={state === "live" && left === 0 ? "" : undefined}>
+                {word}
+              </span>
+              <Progress
+                size="md"
+                className="na-usage__bar"
+                aria-label={`${of.name}, ${String(b.label)}: ${word}`}
+                value={state === "reset" ? 0 : Math.min(100, Math.round(b.used * 100))}
+                color={state !== "live" ? "var(--fg-label-tertiary)" : left === 0 ? "var(--fg-system-red)" : undefined}
+              />
+              <span className="na-usage__reset">
+                {state === "reset" ? `Reset since the last report` : back === undefined ? "" : `Resets ${back}${state === "old" ? " (as last reported)" : ""}`}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** What cost the most: rows ranked, each with its share of the biggest. `null`: still reading (same height). */
+function Ranked({ title, groups, agent }: { title: string; groups: Group[] | null; agent?: boolean }) {
+  const [all, setAll] = useState(false);
+  const top = Math.max(1e-9, ...(groups ?? []).map((g) => g.cost));
+  const shown = groups ? (all ? groups : groups.slice(0, TOP)) : [];
+  return (
+    <section className="na-usage__part" aria-label={title}>
+      <h3 className="na-usage__subtitle">{title}</h3>
+      <ul className="na-usage__rank">
+        {groups === null && Array.from({ length: 3 }, (_, i) => <li key={i} className="na-usage__row" aria-hidden />)}
+        {shown.map((g) => (
+          <li key={g.key} className="na-usage__row">
+            <span className="na-usage__name" title={g.label}>
+              {g.label}
+              {agent && g.engine && <span className="na-usage__agent">{engineName(g.engine)}</span>}
+            </span>
+            <span className="na-usage__amount">{costText(g, money)}</span>
+            <span className="na-usage__share" aria-hidden>
+              <span style={{ width: `${Math.max(g.cost > 0 ? 1 : 0, (g.cost / top) * 100)}%` }} />
+            </span>
+          </li>
+        ))}
+      </ul>
+      {groups && groups.length > TOP && (
+        <Button variant="plain" size="sm" className="na-usage__more" onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${groups.length}`}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+/** Token kinds per model, for who wants them. */
+function TokenTable({ groups }: { groups: Group[] }) {
   const box = useRef<HTMLDivElement>(null);
   const wide = useElementWidth(box) >= 640;
   const kinds: TableColumn<Group>[] = wide
@@ -211,17 +273,11 @@ function ModelTable({ groups }: { groups: Group[] }) {
   return (
     <div ref={box}>
       <Table<Group>
-        aria-label="Usage by model"
+        aria-label="Tokens by model"
         dense
         rowKey={(g) => g.key}
         data={groups}
-        columns={[
-          { key: "label", header: "Model" },
-          ...(wide ? [{ key: "engine", header: "Agent", muted: true, render: (g: Group) => engineName(g.engine ?? "") }] : []),
-          ...kinds,
-          { key: "tokens", header: wide ? "Total" : "Tokens", align: "end", render: (g) => compact(tokenSum(g.tokens)) },
-          { key: "cost", header: "Cost", align: "end", render: (g) => costText(g, money) },
-        ]}
+        columns={[{ key: "label", header: "Model" }, ...kinds, { key: "tokens", header: wide ? "Total" : "Tokens", align: "end", render: (g) => compact(tokenSum(g.tokens)) }]}
       />
     </div>
   );

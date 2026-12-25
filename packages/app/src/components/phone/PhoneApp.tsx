@@ -4,7 +4,9 @@
 //
 //  - Tabs: the TabBar (Agents · Neural · Projects · Settings) over one PaneStack. The tab's root
 //    is the stack's root pane, the pages pushed in it are its panes (push from the trailing edge,
-//    swipe back, one bar). A tab switch is a cut; each page comes back at its own scroll offset.
+//    swipe back, one bar). Every tab keeps its screens (PaneStack rootKey): state and scroll
+//    position stand while another tab is shown. The offsets kept here bring a page back after a
+//    visit to an agent, which takes the tabs' shell off the screen.
 //  - Agent: one agent, full screen, no tab bar. The shell's dock holds the composer (or the
 //    terminal's keys), the shell's scroller is the conversation, and the shell wears the agent's
 //    state as light (orange when it needs you, red when it failed).
@@ -31,6 +33,8 @@ import { HistoryPage } from "../HistoryPage";
 import { NeuralPage } from "../NeuralPage";
 import { PhoneSettingsRoot, PhoneSettingsSection } from "../SettingsPage";
 import { UsagePage } from "../UsagePage";
+import { failureKey } from "../desktop/attention";
+import type { Inbox } from "../../lib/inbox";
 import { AgentScreen, type AgentBody } from "./AgentScreen";
 import { AgentsInbox, useInbox } from "./AgentsInbox";
 import { OfflineContext, useConnectionWords } from "./ConnectionBanner";
@@ -105,8 +109,7 @@ function useTerminalFont() {
 }
 
 // ───────────── scroll memory ─────────────
-// Every page keeps its place: a tab switch (the stack is remounted), a visit to an agent and a
-// page covered by another all come back where they were left.
+// Every page keeps its place: a visit to an agent and a come back where they were left.
 
 const scrollers = new Map<string, HTMLElement>();
 const offsets = new Map<string, number>();
@@ -145,6 +148,20 @@ function PaneScope({ id, children }: { id: string; children: ReactNode }) {
   return <>{children}</>;
 }
 
+/**
+ * What the Agents tab's badge counts. A failure has been looked at once the list (the Agents tab's
+ * root) or its own screen showed it, as on the desktop (DesktopApp).
+ */
+function useBadge(inbox: Inbox, listShown: boolean, sid: string | null) {
+  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
+  const failed = useMemo(() => inbox.needs.filter((i) => i.s.status === "error").map((i) => i.s), [inbox]);
+  useEffect(() => {
+    const keys = failed.filter((s) => listShown || s.id === sid).map(failureKey);
+    setSeen((old) => (keys.every((k) => old.has(k)) ? old : new Set([...old, ...keys])));
+  }, [failed, listShown, sid]);
+  return { waiting: inbox.needs.length - failed.length, broken: failed.filter((s) => !seen.has(failureKey(s))).length };
+}
+
 // ───────────── the app ─────────────
 
 const TAB_IDS = PHONE_TABS.map((t) => t.id);
@@ -172,7 +189,8 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   const sid = top?.k === "agent" ? top.sid : null;
   const session = useDaemon((c) => (sid ? c.state?.sessions[sid] : undefined));
   // Another agent waits for you while this one is open: Back says so.
-  const others = sid ? inbox.needs.some((i) => i.id !== sid) : false;
+  const others = sid ? inbox.needs.some((i) => i.id !== sid && i.s.status !== "error") : false;
+  const { waiting, broken } = useBadge(inbox, tab === "agents" && stack.length === 0, sid);
 
   // The page under the top one names Back.
   const under = useDaemon((c) => {
@@ -204,12 +222,28 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
     label,
     icon: <Icon />,
     href: `#/${id}`,
-    badge: id === "agents" && inbox.counts.needs ? inbox.counts.needs : undefined,
+    // The sidebar's rule: orange, how many wait; with nobody waiting, red, the failures not looked at.
+    badge: id === "agents" ? waiting || broken || undefined : undefined,
+    badgeTone: waiting ? "warning" : "danger",
   }));
 
   // The AI light as chosen in Settings → Appearance, place by place (design.ts; default: all on):
   // the island = the run bar, the composer, the screen edge = a pane's edge.
   const light = useAiLight();
+  // On an agent's screen one light leads. While it works that is the prompt field, while it wants
+  // you (orange, red) the screen's edge; the island above only says the status. With the leading
+  // place off in Settings, the other one keeps its light as chosen.
+  const wants = session?.status === "waiting" || session?.status === "error";
+  const edge = light.window !== "off";
+  const agentLight = useMemo(
+    () => ({
+      ...light,
+      window: edge && light.composer ? ("alerts" as const) : light.window,
+      composer: light.composer && !(wants && edge),
+      runBar: light.runBar === "hidden" ? light.runBar : edge || light.composer ? ("plain" as const) : light.runBar,
+    }),
+    [light, wants, edge],
+  );
 
   // Back in the bar and the swipe: the page leaves at once, the history follows.
   const onPanes = (next: PaneStackEntry[]) => {
@@ -230,7 +264,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
                   className="na-phone"
                   data-space="agent"
                   data-body={body}
-                  light={light}
+                  light={agentLight}
                   status={session ? sessionStateOf(session.status, session.alive) : undefined}
                   dock={<div ref={setDock} className="na-dock" />}
                 >
@@ -257,7 +291,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
                     />
                   }
                 >
-                  <PaneStack key={tab} panes={panes} onPanesChange={onPanes}>
+                  <PaneStack rootKey={tab} rootIndex={TAB_IDS.indexOf(tab)} panes={panes} onPanesChange={onPanes}>
                     <PaneScope id={rootKey(tab)}>
                       <TabRoot tab={tab} />
                     </PaneScope>

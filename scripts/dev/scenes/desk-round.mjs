@@ -141,7 +141,7 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
 
   if (want("rclick")) {
     const side = { x: 0, y: 150, width: 300, height: 330 };
-    const row = p.locator('li[data-value]:has-text("api-server")').first();
+    const row = p.locator('[data-value]:has-text("api-server")').first();
     await row.click({ button: "right" });
     await sleep(450);
     log("a2 sidebar row, menu open", await markOf(p, "[data-fg-context-open]"));
@@ -156,6 +156,13 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
     await sleep(450);
     log("a2 sidebar row after a click away", await markOf(p, ":focus"));
     const bar = { x: 280, y: 0, width: 700, height: 90 };
+    // The tab strip is there from the second tab on.
+    if (!(await p.locator("[role=tab]").count())) {
+      await p.keyboard.press("Meta+t");
+      await sleep(900);
+      await p.getByRole("button", { name: "Empty tab" }).click();
+      await sleep(900);
+    }
     await p.locator("[role=tab]").first().click({ button: "right" });
     await sleep(450);
     log("a2 tab, menu open", await markOf(p, "[role=tab][data-na-context]"));
@@ -225,13 +232,15 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
     await p.mouse.wheel(0, 420);
     await sleep(500);
     await shot("p-02-agents-scrolled");
-    log("a16 section headings", await p.evaluate(() => [...document.querySelectorAll(".na-board .fg-session-list__heading")].map((h) => { const r = h.getBoundingClientRect(); const c = h.closest(".fg-card").getBoundingClientRect(); return [h.textContent, getComputedStyle(h).position, Math.round(r.y), Math.round(c.y)]; })));
+    log("a16 section headings", await p.evaluate(() => [...document.querySelectorAll(".na-board .na-list__heading")].map((h) => [h.textContent, Math.round(h.getBoundingClientRect().y)])));
     await p.mouse.wheel(0, 4000);
     await sleep(500);
     await shot("p-02b-agents-end");
     await p.mouse.wheel(0, -2000);
     await sleep(400);
-    const more = p.locator(".na-page").getByRole("button", { name: /more|…/i }).first();
+    // A row's menu button comes with the pointer.
+    await p.locator(".na-page .na-agent-row").first().hover();
+    const more = p.locator(".na-page .na-agent-row__more").getByRole("button").first();
     if (await more.count()) {
       await more.click();
       await sleep(500);
@@ -256,7 +265,9 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
     await openWorkspace(p, W["customer-portal-redesign-2026"], sleep);
     const bar = { x: 280, y: 0, width: 1160, height: 70 };
     await shot("a29-01-tabs", { clip: bar });
-    await p.getByRole("button", { name: "New tab" }).first().click();
+    await p.keyboard.press("Meta+t");
+    await sleep(700);
+    await p.getByRole("button", { name: "Empty tab" }).click();
     await sleep(900);
     const tab = p.locator("[role=tab]").last();
     await tab.dblclick().catch(() => {});
@@ -295,7 +306,9 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
     await openWorkspace(p, W["customer-portal-redesign-2026"], sleep);
     const tabs = p.locator("[role=tab]");
     if ((await tabs.count()) < 2) {
-      await p.getByRole("button", { name: "New tab" }).first().click();
+      await p.keyboard.press("Meta+t");
+      await sleep(700);
+      await p.getByRole("button", { name: "Empty tab" }).click();
       await sleep(1200);
     }
     const light = () => p.evaluate(() => document.querySelector('.na-pane[data-attention="failed"] > .fg-ai-light--edge')?.className ?? "no failed pane");
@@ -322,7 +335,9 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
     await openWorkspace(p, W["customer-portal-redesign-2026"], sleep);
     const tabs = p.locator("[role=tab]");
     if ((await tabs.count()) < 2) {
-      await p.getByRole("button", { name: "New tab" }).first().click();
+      await p.keyboard.press("Meta+t");
+      await sleep(700);
+      await p.getByRole("button", { name: "Empty tab" }).click();
       await sleep(900);
       if (args.includes("chat")) await p.getByRole("button", { name: /^Start Claude Code/ }).first().click();
       await sleep(2500);

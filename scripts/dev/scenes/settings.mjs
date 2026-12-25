@@ -61,6 +61,9 @@ export default async ({ p, shot, sleep, go, tap, phone }) => {
 
   await open("Appearance");
   await shot("07-appearance");
+  await press("Background");
+  await shot("07b-background");
+  await back();
   if (phone) await back();
 
   // Discord: whatever is saved (set a custom card first with daemon.mjs req settings_set).

@@ -65,7 +65,8 @@
   display: flex;
   flex: 1;
   min-height: 0;
-  padding: 0 var(--na-wall-x) var(--na-wall-bottom);
+  /* A wall of tiles starts under the toolbar (each has a header of its own). */
+  padding: var(--fg-shell-toolbar-h) var(--na-wall-x) var(--na-wall-bottom);
   outline: none;
 }
 
@@ -119,12 +120,24 @@
 /* A zoomed pane covers the wall; the others stay mounted (their terminals keep their state). */
 .na-tile[data-zoomed] {
   position: absolute;
-  inset: 0 var(--na-wall-x) var(--na-wall-bottom);
+  inset: var(--fg-shell-toolbar-h) var(--na-wall-x) var(--na-wall-bottom);
   z-index: 3;
 }
 
+/* A pane that has the workspace to itself reaches from the top of the window to its bottom, level
+   with the sidebar; the toolbar floats on it and is its header. Out of the flow like a zoomed one,
+   so the panes behind a zoom keep their size. */
+.na-tile[data-alone] {
+  position: absolute;
+  inset: var(--na-wall-x) var(--na-wall-x) var(--na-wall-bottom);
+  z-index: 3;
+}
+
+/* `opacity` too: a control that sets its own `visibility: visible` (a composer's Stop) showed through. */
 .na-tile[data-behind] {
   visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* The divider is the gap itself, with a wider grip zone; its grip shows on hover and focus. */
@@ -228,6 +241,15 @@
   }
 }
 
+/* How far the header reaches into the pane: its own row, or the window's toolbar over it. */
+.na-pane {
+  --na-head: 40px;
+}
+
+.na-pane[data-alone] {
+  --na-head: calc(var(--fg-shell-toolbar-h) - var(--na-wall-x));
+}
+
 /* The sidebar's glass fill (AppShell's panel at its translucency), without the blur: the window's
    light shows through. No inner glow and no shadow on a pane at rest: blurred shadows on every
    tile of a 16-pane wall, repainted as a divider moves, cost a third of the frame (measured). */
@@ -237,7 +259,8 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  /* clip, not hidden: focusing a field in a very narrow pane must not scroll the pane sideways */
+  overflow: clip;
   border-radius: inherit;
   corner-shape: inherit;
   background: light-dark(color-mix(in srgb, var(--fg-glass-tint) 72%, transparent), color-mix(in srgb, var(--fg-glass-tint) 86%, transparent));
@@ -283,6 +306,13 @@
    colours too (a chat pane's run bar does the same in claude.css). */
 .na-pane:has(> .fg-ai-light.is-on[data-tone='run']) .na-pane__head .fg-agent-sym__light {
   background: conic-gradient(from 0turn, transparent 0turn, transparent 0.4turn, var(--fg-ai-p1) 0.6turn, var(--fg-ai-p2) 0.75turn, var(--fg-ai-p3) 0.9turn, var(--fg-ai-p4) 1turn);
+}
+
+/* Light has a rank. In the tiles of a wall "working" is the normal state, so it speaks quietly and the
+   one pane that needs you (orange, at full strength) is the one you see. It does not depend on
+   focus (D100). A stand-in: fluid-goo's edge light cannot say yet how far it reaches inward. */
+.na-pane:not([data-size='l']) > .fg-ai-light[data-tone='run'] .fg-ai-light__hold {
+  opacity: 0.4;
 }
 
 /* A big wall of working panes: a resting pane keeps every light on but holds its drift still
@@ -357,6 +387,48 @@
   flex: none;
 }
 
+/* The title: bare on the pane; on a pill of glass while a chat runs under it (underHead.ts; in the
+   window's toolbar the shell says so). In a tile the pill is concentric with the pane's corner like
+   the capsule at the other end. */
+.na-pane__name.fg-toolbar-title {
+  flex: 0 1 auto;
+  height: 30px;
+  margin-inline-start: -9px;
+  padding-inline: 10px;
+}
+
+.na-pane__name .fg-toolbar-title__text {
+  gap: 6px;
+}
+
+.na-pane[data-under][data-size='l'] .na-pane__name .fg-toolbar-title__glass.fg-material {
+  opacity: 1;
+  visibility: visible;
+}
+
+.na-wsbar__pane .na-pane__name.fg-toolbar-title {
+  height: 38px;
+  margin-inline-start: 0;
+  padding-inline: 14px;
+}
+
+/* Where this agent works: the sidebar says it, so only while that is tucked away. */
+.na-pane__where {
+  display: none;
+  flex: none;
+  color: var(--fg-label-secondary);
+  font-weight: var(--fg-weight-regular);
+}
+
+.na-desk.is-sidebar-collapsed .na-wsbar__pane .na-pane__where {
+  display: inline;
+}
+
+.na-wsbar__pane .na-pane__title {
+  color: var(--fg-label);
+  font-size: var(--fg-text-subhead);
+}
+
 .na-pane__fill {
   flex: 1;
   min-width: 4px;
@@ -372,7 +444,8 @@
   gap: 6px;
 }
 
-.na-pane[data-focused] .na-pane__actions {
+.na-pane[data-focused] .na-pane__actions,
+.na-wsbar__tools .na-pane__actions {
   display: flex;
 }
 
@@ -398,10 +471,6 @@
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
-}
-
-.na-files__tool {
-  flex: none;
 }
 
 .na-pane .na-browser[data-in-pane] .fg-browser__toolbar {
@@ -444,6 +513,33 @@
   position: relative;
   flex: 1;
   min-height: 0;
+}
+
+/* Where there is room a chat fills the whole tile and runs on under the header, which floats on it
+   (claude.css leaves the first line room). In a small tile three pieces of glass over scraps of text
+   are noise: the header keeps a row of its own there, with one hairline while text is under it.
+   Terminals, files and previews always start under the header. */
+.na-pane[data-chat][data-size='l'] .na-pane__head {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+}
+
+.na-pane[data-chat]:not([data-size='l']) {
+  --na-head: 0px;
+}
+
+.na-pane:not([data-size='l']) .na-pane__head {
+  box-shadow: 0 1px 0 0 transparent;
+  transition: box-shadow var(--fg-duration-fast) var(--fg-ease-out);
+}
+
+.na-pane[data-under]:not([data-size='l']) .na-pane__head {
+  box-shadow: 0 1px 0 0 var(--fg-separator);
+}
+
+.na-pane[data-alone]:not([data-chat]) .na-pane__body {
+  padding-top: var(--na-head);
 }
 
 .na-pane__state {
@@ -564,11 +660,6 @@ body[data-pane-drag] * {
   overflow: hidden;
 }
 
-.na-wsbar__tabs[data-single] {
-  flex-shrink: 0;
-  min-width: 0;
-}
-
 /* fluid-goo gap: Tabs has no toolbar look; its baseline hairline belongs under a page's tabs. */
 .na-wsbar__tabs .fg-tabs {
   box-shadow: none;
@@ -630,7 +721,26 @@ body[data-pane-drag] * {
   }
 }
 
-.na-wsbar__add,
+/* The lone pane's header, in two places: its title leads, its controls stand before the window's. */
+.na-wsbar__pane {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.na-wsbar__tools {
+  display: flex;
+  flex: none;
+}
+
+.na-wsbar__tools .na-pane__actions {
+  gap: 8px;
+}
+
+.na-wsbar__name {
+  flex: 0 1 auto;
+}
+
 .na-wsbar__group,
 .na-wsbar > .fg-menu-anchor {
   flex: none;
@@ -676,251 +786,23 @@ body[data-pane-drag] * {
   white-space: nowrap;
 }
 
-/* ------------------------------------------------------------------ the launcher (empty pane) */
-.na-launch {
-  container-type: size;
-  display: flex;
-  height: 100%;
-  overflow: auto;
-  padding: 16px;
-}
-
-.na-launch__inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-  max-width: 560px;
-  margin: auto;
-}
-
-.na-launch__head {
+/* ------------------------------------------------------------------ the agents to start (AgentRows.tsx) */
+/* Plain rows on whatever they stand on. The one that Enter starts is the filled one. */
+.na-picks {
   display: grid;
-  justify-items: center;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.na-launch__title {
-  margin: 0;
-  color: var(--fg-label);
-  font-family: var(--fg-font-display);
-  font-size: var(--fg-text-title3);
-  font-weight: var(--fg-weight-semibold);
-  line-height: var(--fg-leading-title3);
-  letter-spacing: var(--fg-tracking-title3);
-}
-
-/* Where the agent will work: the project folder and its branch, quiet. */
-.na-launch__where {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 12px;
-  min-width: 0;
-  max-width: 100%;
-  margin: 0;
-  color: var(--fg-label-secondary);
-  font-size: var(--fg-text-footnote);
-  line-height: var(--fg-leading-footnote);
-}
-
-.na-launch__where-part {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-
-.na-launch__where-part svg {
-  flex: none;
-  width: 13px;
-  height: 13px;
-}
-
-.na-launch__where-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The agents: tiles of standard material, the mark over the name. */
-.na-launch__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 10px;
   width: 100%;
 }
 
-.na-launch__agent {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: 96px;
-  text-align: center;
-}
-
-.na-launch__mark {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  color: var(--fg-label);
-}
-
-.na-launch__text {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.na-launch__name,
-.na-launch__detail {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.na-launch__name {
-  color: var(--fg-label);
-  font-size: var(--fg-text-footnote);
-  font-weight: var(--fg-weight-semibold);
-  line-height: var(--fg-leading-footnote);
-  letter-spacing: var(--fg-tracking-footnote);
-}
-
-.na-launch__detail {
-  color: var(--fg-label-secondary);
-  font-family: var(--fg-font-mono);
-  font-size: var(--fg-text-caption1);
-  line-height: var(--fg-leading-caption1);
-}
-
-/* The number that starts the agent (1…9), in the tile's corner. */
-.na-launch__key {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  opacity: 0.7;
-}
-
-.na-launch__extras {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px;
-}
-
-/* The keys that grow a wall from here: only where a pane has room to spare (a new tab's). */
-.na-launch__keys {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 18px;
-  margin: 8px 0 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--fg-separator);
-  color: var(--fg-label-tertiary);
-  font-size: var(--fg-text-caption1);
-  line-height: var(--fg-leading-caption1);
-}
-
-.na-launch__keys-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.na-launch__keys dt,
-.na-launch__keys dd {
-  margin: 0;
-}
-
-@container (max-width: 520px) or (max-height: 460px) {
-  .na-launch__keys {
-    display: none;
-  }
-}
-
-/* A tile of a full wall: the agents turn into rows, the title steps back; in the smallest tiles
-   the extras too (the toolbar has Files, the pane menu the rest). */
-@container (max-width: 240px) or (max-height: 220px) {
-  .na-launch__extras {
-    display: none;
-  }
-}
-
-@container (max-width: 380px) or (max-height: 320px) {
-  .na-launch {
-    padding: 10px;
-  }
-
-  .na-launch__inner {
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .na-launch__title,
-  .na-launch__where,
-  .na-launch__key {
-    display: none;
-  }
-
-  .na-launch__grid {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 6px;
-  }
-
-  .na-launch__agent {
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 8px;
-    min-height: 36px;
-    text-align: start;
-  }
-
-  .na-launch__mark {
-    width: 20px;
-    height: 20px;
-  }
-
-  .na-launch__mark svg {
-    width: 18px;
-    height: 18px;
-  }
-}
-
-/* ------------------------------------------------------------------ new tab (NewTab.tsx) */
-/* The agents as one grouped list on standard material (the library's solid settings group:
-   nothing behind the dialog shows through the names), then the other starts. */
-.na-newtab {
-  display: grid;
-  gap: 14px;
-}
-
-.na-newtab__list {
-  display: grid;
-  overflow: hidden;
-  border-radius: var(--fg-radius-lg);
-  corner-shape: var(--fg-corner-shape);
-  background: var(--fg-surface);
-  box-shadow: inset 0 0 0 0.5px var(--fg-material-edge);
-}
-
-.na-newtab__row {
+.na-picks__row {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 48px;
-  padding: 8px 12px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
   border: 0;
+  border-radius: var(--fg-radius-md);
+  corner-shape: var(--fg-corner-shape);
   background: transparent;
   color: var(--fg-label);
   text-align: start;
@@ -930,68 +812,138 @@ body[data-pane-drag] * {
   transition: background-color var(--fg-duration-fast) var(--fg-ease-out);
 }
 
-.na-newtab__row + .na-newtab__row {
-  box-shadow: inset 0 1px 0 0 var(--fg-separator);
+.na-picks:not(:has(.na-picks__row:focus-visible)) .na-picks__row[data-first],
+.na-picks__row:focus-visible {
+  background: var(--fg-fill-secondary);
+}
+
+/* The keyboard's ring lies inside the row: the rows touch, and in a dialog they reach its edge. */
+.na-picks__row {
+  --fg-focus-ring-offset: -3px;
 }
 
 @media (hover: hover) {
-  .na-newtab__row:hover {
+  .na-picks__row:hover {
     background: var(--fg-fill-tertiary);
   }
 }
 
-.na-newtab__row:active {
-  background: var(--fg-fill-secondary);
+.na-picks__row:active {
+  background: var(--fg-fill);
 }
 
-.na-newtab__mark {
+.na-picks__mark {
   display: grid;
   flex: none;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
 }
 
-.na-newtab__text {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-
-.na-newtab__name,
-.na-newtab__detail {
+.na-picks__name,
+.na-picks__detail {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.na-newtab__name {
+.na-picks__name {
+  flex: none;
+  max-width: 100%;
   font-size: var(--fg-text-subhead);
   font-weight: var(--fg-weight-medium);
   line-height: var(--fg-leading-subhead);
   letter-spacing: var(--fg-tracking-subhead);
 }
 
-.na-newtab__detail {
+.na-picks__detail {
+  flex: 1;
+  min-width: 0;
   color: var(--fg-label-secondary);
-  font-size: var(--fg-text-caption1);
-  line-height: var(--fg-leading-caption1);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+}
+
+.na-picks__key {
+  margin-inline-start: auto;
+}
+
+/* ------------------------------------------------------------------ the launcher (empty pane) */
+.na-launch {
+  container-type: size;
+  display: flex;
+  height: 100%;
+  overflow: auto;
+  padding: 16px;
+}
+
+/* One pane alone lies under the window's toolbar. */
+.na-pane[data-alone] .na-launch {
+  padding-top: var(--fg-shell-toolbar-h);
+}
+
+.na-launch__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 340px;
+  margin: auto;
+}
+
+.na-launch__title {
+  overflow: hidden;
+  max-width: 100%;
+  margin: 0;
+  color: var(--fg-label);
+  font-family: var(--fg-font-display);
+  font-size: var(--fg-text-title3);
+  font-weight: var(--fg-weight-semibold);
+  line-height: var(--fg-leading-title3);
+  letter-spacing: var(--fg-tracking-title3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-launch__extras {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+}
+
+/* A tile of a full wall: the rows stay, the words step back (the pane's header says "New agent"),
+   then the other starts (the toolbar has Files, the pane's menu the rest). */
+@container (max-width: 380px) or (max-height: 380px) {
+  .na-launch__title {
+    display: none;
+  }
+
+  .na-picks__row {
+    min-height: 36px;
+    padding: 0 10px;
+  }
+}
+
+@container (max-width: 240px) or (max-height: 300px) {
+  .na-launch__extras,
+  .na-picks__key,
+  .na-picks__detail {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ new tab (NewTab.tsx) */
+.na-newtab {
+  display: grid;
+  gap: 14px;
 }
 
 .na-newtab__other {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.na-newtab__foot {
-  display: flex;
-  align-items: center;
-  width: 100%;
-}
-
-.na-newtab__space {
-  flex: 1;
 }
 
 /* ------------------------------------------------------------------ add a workspace */
