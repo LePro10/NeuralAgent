@@ -41,6 +41,19 @@ const center = async (l) => {
   const b = await l.boundingBox();
   return [b.x + b.width / 2, b.y + b.height / 2];
 };
+/**
+ * How long the card had been there when it was pressed, by the page's own clock (a browser that is
+ * driven takes its time). Before 0.4 s a press was meant for what was there before: arming.ts.
+ */
+const sincePage = async () => {
+  await p.evaluate(() => {
+    const w = (window.__press = { came: 0, down: 0 });
+    const seen = new MutationObserver(() => document.querySelector("[data-ask]") && ((w.came = performance.now()), seen.disconnect()));
+    seen.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("pointerdown", () => (w.down = performance.now()), { capture: true, once: true });
+  });
+  return () => p.evaluate(() => Math.round(window.__press.down - window.__press.came));
+};
 /** Takes the focus the way a keyboard user does. */
 const focusAllow = async () => k.button(p).focus();
 
@@ -149,7 +162,7 @@ const GROUPS = {
     },
     async "a second Enter or ⌘↩ does not reach the next card"() {
       const out = [];
-      for (const [press, d] of [["Enter", 250], ["Enter", 500], [k.MOD, 250], [k.MOD, 500]]) {
+      for (const [press, d] of [["Enter", 250], ["Enter", 430], [k.MOD, 250], [k.MOD, 430]]) {
         await k.fresh(p, sid);
         const t = Date.now();
         await open(two(), { gap: 60 });
@@ -165,7 +178,7 @@ const GROUPS = {
     },
     async "a double click answers one card"() {
       const out = [];
-      for (const d of [120, 250, 400, 600]) {
+      for (const d of [120, 250, 430]) { // (a double click ends after 0.5 s: CALM_MS)
         await k.fresh(p, sid);
         const t = Date.now();
         await open(two(), { gap: 60 });
@@ -185,16 +198,17 @@ const GROUPS = {
       await open(bash("rm -rf build"));
       await read();
       const at = await center(k.button(p));
-      for (const d of [20, 100, 200, 300]) { // (later than 0.3 s it is pressed in spite of the card: arming.ts)
+      for (const d of [20, 100, 200, 300]) {
         await k.fresh(p, sid);
+        const pressed = await sincePage();
         const t = Date.now();
         await open(bash("rm -rf build"));
         await sleep(d);
         await p.mouse.click(...at);
         await sleep(400);
-        out.push(`${d}: ${k.answers(sid, t).length}`);
+        out.push([await pressed(), k.answers(sid, t).length]);
       }
-      return { ok: out.every((x) => x.endsWith(": 0")), got: out };
+      return { ok: out.some(([ms]) => ms > 200 && ms < 400) && out.every(([ms, n]) => n === 0 || ms >= 400), got: out };
     },
     async "a press that began on the last card does not finish on this one"() {
       const t = Date.now();
@@ -1212,20 +1226,21 @@ const GROUPS = {
       await open(bash("rm -rf build"));
       await read();
       const at = await center(k.button(p));
-      for (const d of [20, 100, 200, 300]) { // (later than 0.3 s it is pressed in spite of the card: arming.ts)
+      for (const d of [20, 100, 200, 300]) {
         await k.fresh(p, sid);
+        const pressed = await sincePage();
         const t = Date.now();
         await open(bash("rm -rf build"));
         await sleep(d);
         await p.touchscreen.tap(...at);
         await sleep(400);
-        out.push(`${d}: ${k.answers(sid, t).length}`);
+        out.push([await pressed(), k.answers(sid, t).length]);
       }
-      return { ok: out.every((x) => x.endsWith(": 0")), got: out };
+      return { ok: out.some(([ms]) => ms > 200 && ms < 400) && out.every(([ms, n]) => n === 0 || ms >= 400), got: out };
     },
     async "a double tap answers one card"() {
       const out = [];
-      for (const d of [120, 300, 500]) {
+      for (const d of [120, 300, 430]) {
         await k.fresh(p, sid);
         const t = Date.now();
         await open(two(), { gap: 60 });
