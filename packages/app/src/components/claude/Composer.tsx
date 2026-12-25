@@ -321,6 +321,24 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   // ── dictation ──
   const dict = useDictation(client, (t) => chat.insert(t), flash, (t) => putInDraft(sid, t));
 
+  // Escape means the nearest thing that goes on: a recording, before Claude's turn. What was said is
+  // written down; it is one selection away from gone. (After a click on the microphone
+  // WebKit gives the key to whatever is around the button: it does not focus buttons.)
+  const stopDictation = useRef(dict.stop);
+  stopDictation.current = dict.stop;
+  useEffect(() => {
+    if (!dict.recording) return;
+    const on = (e: globalThis.KeyboardEvent) => {
+      const [t, box] = [e.target as Node, field.current?.closest(".cc-composer")];
+      if (e.key !== "Escape" || !box || !(box.contains(t) || t.contains(box))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      stopDictation.current();
+    };
+    window.addEventListener("keydown", on, true);
+    return () => window.removeEventListener("keydown", on, true);
+  }, [dict.recording, field]);
+
   // ── attachments ──
   const pick = (files: FileList | null) => chat.addFiles(Array.from(files ?? []));
   const pasteButton = async () => {
@@ -439,14 +457,6 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         const t = e.target as HTMLElement;
         const chip = t.closest<HTMLElement>(".fg-composer__attachment");
         if (chip && !t.closest("button")) openChip(chip);
-      }}
-      // Escape means the nearest thing that goes on: a recording, before Claude's turn.
-      onKeyDownCapture={(e) => {
-        if (e.key !== "Escape" || !dict.recording) return;
-        e.preventDefault();
-        e.stopPropagation();
-        // What was said is written down; it is one selection away from gone.
-        dict.stop();
       }}
       // The whole glass is the field: a press between the controls puts the cursor into it.
       onMouseDown={(e) => {

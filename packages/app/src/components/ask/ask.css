@@ -7,17 +7,18 @@
   /* Not armed yet: the main button fills, as long as the wait is (--na-arm). Two names, so that a
      press that came too soon starts it over. */
   [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button { cursor: progress; }
-  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button--primary {
-    background: linear-gradient(var(--fg-accent), var(--fg-accent)) 0 0 / 0% 100% no-repeat color-mix(in oklab, var(--fg-accent) 45%, var(--fg-surface-raised));
+  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger) {
+    --na-arm-fill: var(--fg-button-bg, var(--fg-accent));
+    background: linear-gradient(var(--na-arm-fill), var(--na-arm-fill)) 0 0 / 0% 100% no-repeat color-mix(in oklab, var(--na-arm-fill) 45%, var(--fg-surface-raised));
     animation: na-arm-a var(--na-arm, 600ms) linear both;
   }
-  [data-arming='b'] :is(.fg-ask__actions, [data-ask-actions]) .fg-button--primary { animation-name: na-arm-b; }
-  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button:not(.fg-button--primary) { opacity: 0.6; }
+  [data-arming='b'] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger) { animation-name: na-arm-b; }
+  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button:not(.fg-button--primary, .fg-button--danger) { opacity: 0.6; }
   :is(.fg-ask__actions, [data-ask-actions]) .fg-button { transition: opacity var(--fg-duration-fast) var(--fg-ease-out); }
   @keyframes na-arm-a { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
   @keyframes na-arm-b { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
   @media (prefers-reduced-motion: reduce) {
-    [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button--primary { animation: none; }
+    [data-arming] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger) { animation: none; }
   }
 
   /* The one key that answers, on the button it presses. */

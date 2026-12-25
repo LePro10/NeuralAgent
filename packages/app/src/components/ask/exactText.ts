@@ -90,3 +90,10 @@ export const plainExact = (text: string): string =>
 
 /** Something in it would not be seen as it is. */
 export const hides = (text: string): boolean => exact(text).some((p) => p.k !== "text" && p.k !== "rtl");
+
+/** Markdown whose links say where they go (code is left as it is). */
+export const openLinks = (md: string): string =>
+  md
+    .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/)
+    .map((part, i) => (i % 2 ? part : part.replace(/\[([^\]\n]+)\]\(\s*<?([^\s)>]+)>?[^)\n]*\)/g, (all, text: string, url: string) => (text.includes(url) ? all : `${all} (${url})`))))
+    .join("");

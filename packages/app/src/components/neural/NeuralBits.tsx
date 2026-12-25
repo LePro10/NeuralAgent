@@ -1,7 +1,7 @@
 // Pieces of the Neural conversation that are not plain chat: what Neural said on its own,
 // actions waiting for your OK, and the "while you were away" card (D63).
 import type { NeuralPending } from "@neuralagent/protocol";
-import { Button, ConfirmCard, FLUID, cn } from "@neuralagent/ui";
+import { Button, ConfirmCard, FLUID, cn, toast } from "@neuralagent/ui";
 import { Card } from "fluid-goo";
 import { BellRing, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -10,7 +10,6 @@ import { clock } from "../../lib/agentui";
 import { useClient, useDaemon } from "../../lib/store";
 import { Exact } from "../ask/Exact";
 import { useAskGuard } from "../ask/useAskGuard";
-import { neuralReq } from "./NeuralPanel";
 
 /** The line above a message Neural wrote on its own: it reads as a report, not an answer. */
 export function ProactiveHeader({ at }: { at: number }) {
@@ -42,18 +41,24 @@ function PendingCard({ p }: { p: NeuralPending }) {
   const guard = useAskGuard({});
   return (
     <div {...guard}>
-    <ConfirmCard
-      title={p.title}
-      detail="Neural asks before it does this."
-      decision={decision}
-      danger
-      onDecide={(d) => {
-        setDecision(d);
-        void neuralReq(client, { m: "neural_confirm", p: { id: p.id, allow: d === "approved" } });
-      }}
-    >
-      <span className="block font-mono whitespace-pre-wrap break-words"><Exact text={p.detail} /></span>
-    </ConfirmCard>
+      <ConfirmCard
+        title={p.title}
+        detail="Neural asks before it does this."
+        decision={decision}
+        danger
+        onDecide={(d) => {
+          setDecision(d);
+          client.req({ m: "neural_confirm", p: { id: p.id, allow: d === "approved" } }).catch((e: Error) => {
+            // It did not arrive: the question still stands.
+            setDecision(null);
+            toast(e.message, { tone: "danger" });
+          });
+        }}
+      >
+        <span className="block font-mono whitespace-pre-wrap break-words">
+          <Exact text={p.detail} />
+        </span>
+      </ConfirmCard>
     </div>
   );
 }

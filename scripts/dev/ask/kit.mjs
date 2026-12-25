@@ -18,7 +18,7 @@ export async function stage() {
   const env = { CLAUDE_CONFIG_DIR: `${R}/claude`, NA_ASK: R, NA_ASK_BIN: daemonBin() };
   await c.req("profile_save", { profile: { id: "ask", name: "Claude Code", engine: "claude", command: join(DEV, "ask/cli.mjs"), args: [], env, icon: "claude", builtin: false } });
   const out = {};
-  for (const [name, count] of [["one", 1], ["wall", 4]]) {
+  for (const [name, count] of [["one", 1], ["wall", 4], ["ends", 0]]) {
     const path = `${R}/ws/${name}`;
     mkdirSync(path, { recursive: true });
     const w = await c.req("workspace_add", { path, name });
@@ -35,6 +35,31 @@ export async function stage() {
   writeFileSync(KNOWN, JSON.stringify(out));
   c.close();
   return out;
+}
+
+/** One more agent in project `ws`, for a case that ends it. */
+export async function extra(ws, title) {
+  const c = await connect(HOME, { subscribe: true });
+  const s = await c.req("session_start", { workspace_id: ws, profile_id: "ask", cols: 110, rows: 36 });
+  await waitLog(s.id, 0, (l) => l.up, 8000);
+  await c.req("session_rename", { id: s.id, title });
+  c.close();
+  return s.id;
+}
+export async function end(sid) {
+  const c = await connect(HOME);
+  await c.req("session_close", { id: sid }).catch(() => {});
+  c.close();
+}
+/** The daemon stands still while `f` runs. Only ever the one of the test home. */
+export async function frozen(f) {
+  const { pid } = JSON.parse(readFileSync(join(HOME, "dev-env.json"), "utf8")).daemon;
+  process.kill(pid, "SIGSTOP");
+  try {
+    return await f();
+  } finally {
+    process.kill(pid, "SIGCONT");
+  }
 }
 
 // ── the stand-in ──
@@ -88,6 +113,18 @@ export async function openApp({ engine = "chromium", dev = "desk", scheme = "dar
   const errors = [];
   const { ctx, p } = await openPage(b, dev, { errors, scheme });
   p.setDefaultTimeout(5000);
+  // WebKit has no pretend microphone: a quiet stream stands in for one.
+  if (engine === "webkit")
+    await p.addInitScript(() => {
+      MediaDevices.prototype.getUserMedia = async () => {
+        const a = new AudioContext();
+        const [o, g, d] = [a.createOscillator(), a.createGain(), a.createMediaStreamDestination()];
+        g.gain.value = 0.05;
+        o.connect(g).connect(d);
+        o.start();
+        return d.stream;
+      };
+    });
   await before?.(p);
   const i = daemonInfo(HOME);
   const url = `http://127.0.0.1:${PORT}/dev.html#port=${i.port}&token=${i.token}`;

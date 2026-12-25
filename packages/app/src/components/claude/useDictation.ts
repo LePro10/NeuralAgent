@@ -32,7 +32,7 @@ export function useDictation(client: DaemonClient, onText: (t: string) => void, 
     setRecording(false);
     if (!r) return;
     const chunks = r.stop();
-    if (!chunks.length) return;
+    if (!chunks.length) return void (here.current && onError("Nothing was recorded."));
     setBusy(true);
     try {
       const res = await client.req<TranscribeResult>({ m: "transcribe", p: { audio: b64(chunks) } });

@@ -27,6 +27,8 @@ if (typeof window !== "undefined") {
 }
 /** How long a card takes to grow to its buttons. */
 const OPENING_MS = 250;
+/** Less than half a button is not another place (the card swings a little as it opens). */
+const SLID = 16;
 const NEAR = 12;
 /** When somebody last pressed where this card stands now, or pressed Enter anywhere. */
 function pressedOn(r: DOMRect): number {
@@ -141,7 +143,7 @@ export function useAskGuard({ field, keys = false, handle }: GuardOptions): Guar
     const poll = setInterval(() => {
       if (++tick % 3 === 0) tellMore(root);
       const r = spot.getBoundingClientRect();
-      if (Math.abs(r.top - at.top) < 8 && Math.abs(r.left - at.left) < 8) return;
+      if (Math.abs(r.top - at.top) < SLID && Math.abs(r.left - at.left) < SLID) return;
       at = r;
       a.current = { ...a.current, moved: performance.now() };
       tell();
@@ -239,7 +241,7 @@ export function useAskGuard({ field, keys = false, handle }: GuardOptions): Guar
       if (root.contains(t)) return; // onKeyDownCapture
       const f = field?.();
       const home = root.closest(".cc-view") ?? root.closest(".cc-composer");
-      if (t !== document.body && !home?.contains(t) && !t.closest(".cc-composer")?.contains(root)) return;
+      if (!t.contains(root) && !home?.contains(t)) return;
       if (t.closest(LAYER) || f?.value.trim() || (t !== f && t.matches(TEXT))) return;
       const button = primary();
       if (!button) return;

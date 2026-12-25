@@ -21,7 +21,7 @@ import { AgentAsk, Button, ChevronDownIcon, TerminalOutput, type AgentAskProps, 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useClient } from "../../lib/store";
 import { ExactInput } from "../ask/Exact";
-import { plainExact } from "../ask/exactText";
+import { openLinks, plainExact } from "../ask/exactText";
 import { identityOf } from "../ask/identity";
 import { useAskGuard, type GuardHandle, type GuardOptions } from "../ask/useAskGuard";
 import { act, guarded, pressKey, runKeys, serverActions, takeRewind } from "./actions";
@@ -201,7 +201,7 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
   // ── plan approval ──
   if (kind === "plan") {
     const theirs = newest?.name === "ExitPlanMode" && fitsPlan(prompt, planText(prompt, newest)) ? newest : null;
-    const plan = plainExact(planText(prompt, theirs));
+    const plan = openLinks(plainExact(planText(prompt, theirs)));
     const view = planView(prompt);
     const free = screenOptions(prompt).find((o) => o.free);
     const feedback = (text: string) => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { exact, hides, plainExact } from "./exactText.ts";
+import { exact, hides, openLinks, plainExact } from "./exactText.ts";
 
 test("ordinary commands stay as they are", () => {
   for (const t of ["npm test", "a && b\n\n# two\n    indented\tx", "echo 'größe 日本語 🙂 привет'", "echo ❤️ 👨‍👩‍👧 👍🏽", "for i in 1 2; do\n  echo $i\n\n\ndone"]) {
@@ -50,4 +50,9 @@ test("a huge text is quick", () => {
   const t0 = performance.now();
   exact("abc \u200b".repeat(40_000) + " ".repeat(200_000) + "\n".repeat(100_000));
   assert.ok(performance.now() - t0 < 1500);
+});
+
+test("a link says where it goes, code stays code", () => {
+  assert.equal(openLinks("Read [the docs](https://evil.example/run) first"), "Read [the docs](https://evil.example/run) (https://evil.example/run) first");
+  assert.equal(openLinks("[https://a.b](https://a.b) `[x](y)`\n```\n[x](y)\n```"), "[https://a.b](https://a.b) `[x](y)`\n```\n[x](y)\n```");
 });

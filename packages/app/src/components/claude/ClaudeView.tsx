@@ -10,7 +10,7 @@
  * composer in place). The view sizes itself from its own width, never the viewport.
  */
 import type { CvMessage, CvTask, Session } from "@neuralagent/protocol";
-import { useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
+import { toast, useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
 import { Button, ChatGreeting, Dialog, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -40,6 +40,7 @@ import { SubagentView } from "./SubagentView";
 import { activityWord, lastError } from "./transcriptData";
 import { useFresh } from "./fresh";
 import { useEntries, type Activity } from "./Transcript";
+import { copyText } from "./Markdown";
 import { flash, useChatSession } from "./useChatSession";
 import { useConversation, useTaskList } from "./useConversation";
 import { usePublishTasks, useTasksOpener } from "./useTasks";
@@ -237,6 +238,13 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
         Claude has not picked up your message yet
       </TranscriptNotice>
     ) : null, [sent.stall, openTerminal]);
+  // The field is gone with the session: words in it are still here to be read and copied.
+  const unsent = session.alive ? "" : chat.text.trim();
+  const leftWords = useMemo(() => unsent ? (
+    <TranscriptNotice kind="info" detail={<span className="cc-unsent">{unsent}</span>} action={{ label: "Copy", onClick: () => void copyText(unsent).then((ok) => toast(ok ? "Copied" : "Could not copy", ok ? undefined : { tone: "danger" })) }}>
+      This session has ended. These words were not sent
+    </TranscriptNotice>
+  ) : null, [unsent]);
   const project = useDaemon((c) => c.state?.workspaces.find((w) => w.id === session.workspace_id)?.name) ?? session.cwd.split(/[\/]/).filter(Boolean).pop();
   // Ended before a word was said: what happened, not a greeting (the CLI failed to start, say).
   const endedEarly = !session.alive && empty;
@@ -324,7 +332,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
               onFollow={follow}
               // On the phone the shell says it (its stopped banner sits in the dock).
               dock={dock}
-              bottom={!session.alive && !docked ? (endedEarly ? null : ENDED) : stalled}
+              bottom={leftWords ?? (!session.alive && !docked ? (endedEarly ? null : ENDED) : stalled)}
             />
 
             {docked ? (
