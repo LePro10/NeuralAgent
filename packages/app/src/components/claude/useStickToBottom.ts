@@ -4,11 +4,10 @@
  * is added on top. Decisions live in `StickModel`; this hook wires it to the DOM.
  *
  * The caller renders `scrollerRef` on the scrolling element and `contentRef` on its content.
- * Whenever the first drawn row changes (older history, the render window) the reader's line stays
- * in its place (`anchor.ts`).
+ * Whatever changes above a reader who is further up, their line stays in its place (`anchor.ts`).
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { holdLine, moved, type Anchor } from "./anchor";
+import { holdLine, moved } from "./anchor";
 import { StickModel } from "./stickModel";
 
 export interface StickView {
@@ -36,10 +35,6 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
   const [view, setView] = useState<StickView>({ pinned: true, unseen: 0, direction: null });
   const elRef = useRef<HTMLDivElement | null>(null);
   elRef.current = el;
-  const contentEl = useRef<HTMLDivElement | null>(null);
-  contentEl.current = content;
-  /** The line at the top edge, while rows change above it. */
-  const anchor = useRef<Anchor | null>(null);
 
   const sync = useCallback(() => {
     setView((v) => (v.pinned === model.pinned && v.unseen === model.unseen && v.direction === model.direction ? v : { pinned: model.pinned, unseen: model.unseen, direction: model.direction }));
@@ -155,34 +150,30 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
   // Another conversation: pinned at its end.
   useLayoutEffect(() => {
     model.reset();
-    anchor.current = null;
     sync();
   }, [o.resetKey, model, sync]);
 
-  // Entries changed: keep the anchor after a prepend, count new ones, follow.
+  // What is above the reader may change with any update (rows on top, a prompt that wraps anew once
+  // its turn is over). While this draws, the document still shows the old state: the last moment to
+  // see where their line is.
+  const anchor = !model.pinned && el && content ? holdLine(el, content) : null;
+  useLayoutEffect(() => {
+    if (!anchor || !el || !content || model.pinned) return;
+    const d = moved(el, content, anchor);
+    if (!d) return;
+    model.programmatic(now());
+    el.scrollTop += d;
+  });
+
+  // Entries changed: count new ones, follow.
   const prev = useRef<{ count: number; first: string | null; reset: string }>({ count: 0, first: null, reset: o.resetKey });
-  const prepended = (p: { first: string | null; reset: string }) => p.reset === o.resetKey && p.first !== null && o.firstKey !== p.first;
-  // The rows on top are about to change: the document still shows the old ones, so this is the last
-  // moment to see where the reader's line is.
-  anchor.current = !model.pinned && el && content && prepended(prev.current) ? holdLine(el, content) : null;
   useLayoutEffect(() => {
     const p = prev.current;
-    const s = elRef.current;
-    const c = contentEl.current;
-    if (prepended(p) && s && c && anchor.current && !model.pinned) {
-      const d = moved(s, c, anchor.current);
-      if (d) {
-        model.programmatic(now());
-        s.scrollTop += d;
-      }
-      anchor.current = null;
-    } else if (p.reset === o.resetKey && !prepended(p) && o.count > p.count && p.count > 0) {
-      model.appended(o.count - p.count);
-    }
+    if (p.reset === o.resetKey && p.first === o.firstKey && o.count > p.count && p.count > 0) model.appended(o.count - p.count);
     prev.current = { count: o.count, first: o.firstKey, reset: o.resetKey };
     follow();
     sync();
-  }, [o.count, o.firstKey, o.lastKey, o.resetKey, model, follow, sync]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [o.count, o.firstKey, o.lastKey, o.resetKey, model, follow, sync]);
 
   const toBottom = useCallback(
     (opts: { smooth?: boolean } = {}) => {

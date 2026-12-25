@@ -18,7 +18,7 @@ import type { CvMessage } from "@neuralagent/protocol";
 import { ArrowDownIcon, Button, useMobileShell } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
 import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { holdLine, moved, type Anchor } from "./anchor";
+import { holdLine, moved } from "./anchor";
 import type { Entry } from "./entries";
 import { RenderWindow, slice, unitsOf, type TurnSlice } from "./renderWindow";
 import { StickModel } from "./stickModel";
@@ -201,24 +201,23 @@ const ShellScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function Shell
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   const [top, setTop] = useState<HTMLDivElement | null>(null);
   const [end, setEnd] = useState<HTMLDivElement | null>(null);
-  const root = useMemo(() => scrollerOf(content), [content]);
+  // Looked up after every update until it is there: the shell's own layout can come later than the chat's.
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!root?.contains(content)) setRoot(scrollerOf(content));
+  });
   const follow = useRef(p.onFollow);
   follow.current = p.onFollow;
   useImperativeHandle(ref, () => ({ toBottom: () => follow.current?.() }), []);
   useNear(root, top, p.more || rows.above > 0, rows.up, `${rows.firstKey} ${rows.above} ${p.loadingOlder}`);
   useNear(root, end, rows.below, rows.down, rows.shown);
 
-  // Rows on top change: the line at the top edge is remembered while the document still shows the old
-  // ones, and put back once the new ones are in. At the end the shell's own glue does it.
-  const prev = useRef(rows.firstKey);
-  const anchor = useRef<Anchor | null>(null);
-  const change = prev.current !== null && prev.current !== rows.firstKey && !(shell?.conversation?.following ?? true);
-  anchor.current = change && root && content ? holdLine(root, content) : null;
+  // The line at the top edge is remembered while the document still shows the old state, and put back
+  // once the new one is in (as in `useStickToBottom`). At the end the shell's own glue does it.
+  const anchor = root && content && shell?.conversation?.following === false ? holdLine(root, content) : null;
   useLayoutEffect(() => {
-    prev.current = rows.firstKey;
-    if (root && content && anchor.current) root.scrollTop += moved(root, content, anchor.current);
-    anchor.current = null;
-  }, [root, content, rows.firstKey]);
+    if (root && content && anchor) root.scrollTop += moved(root, content, anchor);
+  });
 
   return (
     <div ref={setContent} className="cc-column cc-column--shell">

@@ -115,7 +115,8 @@ const PieceView = memo(function PieceView({ p, e, running, streaming, copy }: { 
   switch (p.t) {
     case "text":
       return (
-        <AgentMessage data-entry={p.key} streaming={streaming} copyText={copy ? e.text : ""} onClickCapture={onLink}>
+        // Copy under the last text takes the whole answer, under any other one that text.
+        <AgentMessage data-entry={p.key} streaming={streaming} copyText={copy ? e.text : undefined} onClickCapture={onLink}>
           {p.text}
         </AgentMessage>
       );
