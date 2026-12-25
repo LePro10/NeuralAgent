@@ -16,7 +16,7 @@ export interface FrameClock {
   cancelLater: (id: unknown) => void;
 }
 
-const browserClock = (): FrameClock => ({
+export const browserClock = (): FrameClock => ({
   frame: (f) => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(f) : 0),
   cancelFrame: (id) => {
     if (id && typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);

@@ -1,70 +1,36 @@
-import { applyCv, emptyConversation, fromAttach, prepend, sortTasks, type Conversation, type CvTask } from "@neuralagent/protocol";
-import type { CvHistoryResult } from "@neuralagent/protocol";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { sortTasks, type CvTask } from "@neuralagent/protocol";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useClient } from "../../lib/store";
+import { conversationOf, NOTHING, type Live, type LiveConversation } from "./conversationStore";
 
-/**
- * The last conversation seen per session (newest last): a chat built again (a tab or workspace
- * mounted again, the phone opening an agent again) starts from it instead of from nothing, so its
- * transcript, model and mode ("Bypass permissions") do not pop in once the daemon answers (R19).
- * The daemon's reset replaces it a moment later.
- */
-const lastSeen = new Map<string, Conversation>();
-const LAST_SEEN_MAX = 24;
-function remember(key: string, conv: Conversation) {
-  lastSeen.delete(key);
-  lastSeen.set(key, conv);
-  if (lastSeen.size > LAST_SEEN_MAX) lastSeen.delete(lastSeen.keys().next().value!);
-}
+const noop = () => () => {};
 
 /**
  * The conversation of a Claude session, live from the daemon (reconnects included). With
  * `agent`, one subagent's own transcript instead (`CvTask.id`); an older daemon simply answers
  * with nothing for it. `skip`: attach nothing yet (a subagent whose id is not known yet).
+ * `keep`: the first message this view shows while its reader is further up (null: it follows the end).
+ * `paused`: nobody sees this view: it stays as it is until somebody does (conversationStore.ts).
  */
-export function useConversation(sid: string, startedAt: number, opts?: { agent?: string; skip?: boolean }) {
+export function useConversation(sid: string, startedAt: number, opts?: { agent?: string; skip?: boolean; paused?: boolean }): Live & { loadOlder: () => void; keep: (from: number | null) => void } {
   const client = useClient();
   const agent = opts?.agent;
   const skip = !!opts?.skip;
-  const key = `${sid}|${startedAt}|${agent ?? ""}`;
-  const [conv, setConv] = useState<Conversation>(() => (!skip && lastSeen.get(key)) || emptyConversation());
-  const [loadingOlder, setLoadingOlder] = useState(false);
-  const convRef = useRef(conv);
-  convRef.current = conv;
+  const live = useMemo(() => (skip ? null : conversationOf(client, sid, startedAt, agent)), [client, sid, startedAt, agent, skip]);
+  useEffect(() => live?.mount(), [live]);
 
-  useEffect(() => {
-    // The same object as the first state on a mount, so React skips this render.
-    setConv((!skip && lastSeen.get(key)) || emptyConversation());
-    if (skip) return;
-    return client.attachCv(
-      sid,
-      {
-        reset: (r) => setConv(fromAttach(r)),
-        event: (ev) => setConv((c) => applyCv(c, ev)),
-      },
-      agent ? { agent } : undefined,
-    );
-  }, [client, sid, startedAt, agent, skip, key]);
-  useEffect(() => {
-    if (!skip && conv.ready) remember(key, conv);
-  }, [key, skip, conv]);
+  const shown = useRef<{ of: LiveConversation | null; at: Live }>({ of: null, at: NOTHING });
+  // A chat that has shown nothing yet does not pause: it would come back empty.
+  const paused = !!opts?.paused && shown.current.of === live && shown.current.at.conv.ready;
+  const held = shown.current.at;
+  const now = useSyncExternalStore(paused || !live ? noop : live.subscribe, paused ? () => held : (live?.get ?? (() => NOTHING)));
+  shown.current = { of: live, at: now };
 
-  const loadOlder = useCallback(async () => {
-    const c = convRef.current;
-    const first = c.messages[0];
-    if (!first || !c.more || loadingOlder) return;
-    setLoadingOlder(true);
-    try {
-      const r = await client.req<CvHistoryResult>({ m: "cv_history", p: { sid, before: first.i, ...(agent ? { agent } : {}) } });
-      setConv((cur) => prepend(cur, r.messages, r.more));
-    } catch {
-      // try again on the next scroll
-    } finally {
-      setLoadingOlder(false);
-    }
-  }, [client, sid, agent, loadingOlder]);
-
-  return { conv, loadOlder, loadingOlder };
+  const loadOlder = useCallback(() => void live?.loadOlder(), [live]);
+  const view = useRef({}).current;
+  const keep = useCallback((from: number | null) => live?.keep(view, from), [live, view]);
+  useEffect(() => () => live?.keep(view, null), [live, view]);
+  return { ...now, loadOlder, keep };
 }
 
 /** Running count and the sorted list of a conversation's background tasks. */

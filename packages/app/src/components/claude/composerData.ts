@@ -4,15 +4,14 @@
  * gauge and its breakdown, the session's usage, the activity tray and the rewind points.
  * Pure (no React, plain data in the library's shapes), so it is tested.
  */
-import type { CvMeta, CvTask } from "@neuralagent/protocol";
+import type { CvMessage, CvMeta, CvTask } from "@neuralagent/protocol";
 import { isRewindable, type RewindWhat } from "./actions.ts";
+import { editOf, NO_PAST, type Past } from "./bounded.ts";
 import { GROUPS, type Command } from "./commands.ts";
 import type { Entry } from "./entries.ts";
 import { textOf } from "./entries.ts";
 import { contextOf, fastOf, type MetaX } from "./metaInfo.ts";
 import { DEFAULT_EFFORT, EFFORTS, MODELS, MODES, modelAlias, modelName, type Mode } from "./models.ts";
-import { changeRows, diffStat, inputOf, str } from "./toolText.ts";
-import { promptTurns } from "./transcriptData.ts";
 import { kindOf, loopLapsed, statusOf, stepOf, titleOf } from "./work.ts";
 
 // ── commands ──
@@ -201,41 +200,44 @@ export interface CheckpointRow {
 /**
  * Every prompt the CLI lists in `/rewind`, oldest first, with the files Claude changed from that
  * prompt on (read off the edits in the transcript). A prompt without a checkpoint has none: the
- * CLI can only go back in the conversation there.
+ * CLI can only go back in the conversation there. `past`: what the client no longer holds.
  */
-export function checkpointRows(entries: Entry[], rel: (path: string) => string = (p) => p): CheckpointRow[] {
-  const turns = promptTurns(entries).filter((t) => t.user && isRewindable(t.user.m));
-  const changed = turns.map((t) => {
-    const files = new Map<string, { added: number; removed: number }>();
-    for (const e of t.body) {
-      if (e.t !== "turn") continue;
-      for (const p of e.pieces) {
-        if (p.t !== "edits") continue;
-        for (const use of p.uses) {
-          const path = str(inputOf(use).file_path ?? inputOf(use).notebook_path);
-          const res = e.res.get(use.id);
-          if (!path || res?.is_error) continue;
-          const stat = diffStat(changeRows(use, res) ?? []);
-          const f = files.get(path) ?? { added: 0, removed: 0 };
-          files.set(path, { added: f.added + stat.add, removed: f.removed + stat.del });
-        }
+export function checkpointRows(entries: readonly Entry[], rel: (path: string) => string = (p) => p, past: Past = NO_PAST): CheckpointRow[] {
+  const gone = new Set(past.prompts.map((m) => m.id));
+  type Edit = { path: string; added: number; removed: number };
+  // Prompts and edits in the order they happened: what left memory first.
+  const all: (CvMessage | Edit)[] = [...past.prompts, ...past.edits].sort((a, b) => a.i - b.i);
+  for (const e of entries) {
+    if (e.t === "user" && !gone.has(e.m.id)) all.push(e.m);
+    if (e.t !== "turn") continue;
+    for (const p of e.pieces) {
+      if (p.t !== "edits") continue;
+      for (const use of p.uses) {
+        const c = editOf(use, e.res.get(use.id));
+        if (c) all.push(c);
       }
     }
-    return files;
-  });
-  return turns.map((t, i) => {
-    const m = t.user!.m;
-    const files = new Map<string, { added: number; removed: number }>();
-    for (const later of changed.slice(i)) for (const [path, s] of later) files.set(path, { added: (files.get(path)?.added ?? 0) + s.added, removed: (files.get(path)?.removed ?? 0) + s.removed });
+  }
+  // From the newest one back: every prompt has the changes of all that came after it.
+  const files = new Map<string, { added: number; removed: number }>();
+  const out: CheckpointRow[] = [];
+  for (const m of all.reverse()) {
+    if ("path" in m) {
+      const f = files.get(m.path);
+      files.set(m.path, { added: (f?.added ?? 0) + m.added, removed: (f?.removed ?? 0) + m.removed });
+      continue;
+    }
+    if (!isRewindable(m)) continue;
     const none = (m as { checkpoint?: boolean }).checkpoint === false;
-    return {
+    out.push({
       id: m.id,
       prompt: textOf(m).trim() || "(image)",
       at: m.ts,
-      files: none || !files.size ? undefined : [...files].map(([path, s]) => ({ path: rel(path), ...s })),
-      current: i === turns.length - 1 || undefined,
-    };
-  });
+      files: none || !files.size ? undefined : [...files].reverse().map(([path, s]) => ({ path: rel(path), ...s })),
+      current: !out.length || undefined,
+    });
+  }
+  return out.reverse();
 }
 
 /** The library's rewind action → what the CLI's restore menu is asked for. */

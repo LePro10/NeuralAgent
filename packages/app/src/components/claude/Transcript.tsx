@@ -13,25 +13,27 @@
  *  "what it does right now"        AgentActivity as the last line of the running turn
  *  time separator                  Divider with the time
  *
- * Grouping lives in `entries.ts` and `transcriptData.ts` (pure, tested). Entries keep their
- * identity while their messages do and every turn is `memo`, so a live update re-renders only
- * the turn it touches.
+ * Grouping lives in `entries.ts` and `transcriptData.ts`, which rows are drawn in `renderWindow.ts`
+ * (pure, tested). Entries, turns and rows keep their identity while their messages do; turns and
+ * rows are `memo`, so a live update draws only the row it touches, however long the turn is.
  */
 import type { CvBlock, CvMessage } from "@neuralagent/protocol";
 import { AgentActivity, AgentMessage, AgentTranscript, AgentTurn, AskReceipt, Button, ChatAction, ClockArrowCirclepathIcon, CopyIcon, CheckmarkIcon, Divider, DocTextIcon, ToolRegister, ToolStep, type AgentActivityState, type AskAnswer } from "fluid-goo";
 import { AdvisorNote, claudeCodeTools, type AdvisorNoteStatus } from "fluid-goo/claude-code";
 import { createContext, memo, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { last } from "../../lib/last";
 import { canRewind } from "./actions";
-import { entryCache, gallery, latestTodo, sepLabel, textOf, toEntries, type Entry, type Piece, type Turn } from "./entries";
+import { entryCache, gallery, latestTodo, sepLabel, textOf, toEntries, usesOf, type Entry, type Piece, type Turn } from "./entries";
 import { GalleryContext, NoImage, Pictures, Viewer, type Pic } from "./Images";
 import { copyText, Markdown, useExternalLinks } from "./Markdown";
 import { BlockNote, SystemEntry } from "./Notices";
 import { EditRows, StepRun, ToolRow } from "./Steps";
 import { modelName } from "./models";
+import type { Row, TurnSlice } from "./renderWindow";
 import { AgentCards } from "./Subagents";
 import { Output, picName, picsOf, Todos } from "./tools";
 import { inputOf, str, toolArg, todosOf, type Res, type Use } from "./toolText";
-import { planReceipt, planTitle, promptTurns, questionReceipt, turnFooter, turnState, type PromptTurn, type ReceiptData } from "./transcriptData";
+import { planReceipt, planTitle, questionReceipt, turnFooter, turnState, type PromptTurn, type ReceiptData } from "./transcriptData";
 
 export const time = (ts: number) => (ts ? new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
 
@@ -104,7 +106,11 @@ const Media = memo(function Media({ use, res }: { use: Use; res?: Res }) {
   );
 });
 
-function PieceView({ p, e, running, streaming, copy }: { p: Piece; e: Turn; running: ReadonlySet<string>; streaming: boolean; copy: boolean }) {
+/**
+ * One row. Memoised on what it shows: the same piece object is the same content (`keepPieces`),
+ * so of its turn only the live state of its own calls and, for the last text, Copy can differ.
+ */
+const PieceView = memo(function PieceView({ p, e, running, streaming, copy }: { p: Piece; e: Turn; running: ReadonlySet<string>; streaming: boolean; copy: boolean }) {
   const onLink = useExternalLinks();
   switch (p.t) {
     case "text":
@@ -135,22 +141,9 @@ function PieceView({ p, e, running, streaming, copy }: { p: Piece; e: Turn; runn
       // The advice itself stays encrypted in the transcript: who advised and how it went.
       return <AdvisorNote status={ADVISOR_STATUS.has(p.status) ? (p.status as AdvisorNoteStatus) : "reviewed"} model={p.model ? modelName(p.model) : "Advisor"} />;
   }
-}
+}, (a, b) => a.p === b.p && a.streaming === b.streaming && a.copy === b.copy && (!b.copy || a.e.text === b.e.text) && (a.running === b.running || usesOf(b.p).every((u) => a.running.has(u.id) === b.running.has(u.id))));
 
 const ADVISOR_STATUS: ReadonlySet<string> = new Set(["advising", "reviewed", "declined", "unavailable"]);
-
-function TurnPieces({ e, running, live, copyable }: { e: Turn; running: ReadonlySet<string>; live: boolean; copyable: boolean }) {
-  const end = e.pieces.length - 1;
-  let lastText = -1;
-  e.pieces.forEach((p, i) => p.t === "text" && (lastText = i));
-  return (
-    <>
-      {e.pieces.map((p, i) => (
-        <PieceView key={p.key} p={p} e={e} running={running} streaming={live && i === end} copy={copyable && !live && i === lastText} />
-      ))}
-    </>
-  );
-}
 
 // ───────────── the owner's message ─────────────
 
@@ -271,8 +264,12 @@ function LiveLine({ activity, runBar }: { activity: Activity; runBar: boolean })
   );
 }
 
-const TurnView = memo(function TurnView({ t, tail, running, working, waiting, activity, runBar }: {
+const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, working, waiting, activity, runBar }: {
   t: PromptTurn;
+  /** The rows inside the render window; `whole`: from the first one on; `open`: more come below it. */
+  rows: Row[];
+  whole: boolean;
+  open: boolean;
   /** The newest prompt's turn: it carries the live state. */
   tail: boolean;
   running: ReadonlySet<string>;
@@ -282,16 +279,19 @@ const TurnView = memo(function TurnView({ t, tail, running, working, waiting, ac
   runBar: boolean;
 }) {
   const state = turnState(t, tail, working, waiting);
-  const lastTurn = [...t.body].reverse().find((e): e is Turn => e.t === "turn");
+  const lastTurn = last(t.body, (e): e is Turn => e.t === "turn");
   // With a mouse Copy shows on hover; on touch it stands there, so only under the answer's end.
   const { hover } = useContext(ViewContext);
   const body = (
     <>
-      {t.user && <PromptRows m={t.user.m} />}
-      {t.body.map((e) =>
-        e.t === "system" ? <SystemEntry key={e.key} m={e.m} /> : <TurnPieces key={e.key} e={e} running={e === lastTurn && tail ? running : NONE} live={tail && working && e === lastTurn} copyable={hover || e === lastTurn} />,
-      )}
-      {tail && activity && <LiveLine activity={activity} runBar={runBar} />}
+      {t.user && whole && <PromptRows m={t.user.m} />}
+      {rows.map((r) => {
+        if (r.t === "system") return <SystemEntry key={r.key} m={r.m} />;
+        const newest = r.e === lastTurn;
+        const live = tail && working && newest;
+        return <PieceView key={r.key} p={r.p} e={r.e} running={tail && newest ? running : NONE} streaming={live && r.end} copy={(hover || newest) && !live && r.lastText} />;
+      })}
+      {tail && !open && activity && <LiveLine activity={activity} runBar={runBar} />}
     </>
   );
   // History that starts in the middle of a turn hangs on no prompt.
@@ -303,7 +303,7 @@ const TurnView = memo(function TurnView({ t, tail, running, working, waiting, ac
       status={state}
       // The pane's header (or the phone's bar) says the session's state once; the turn's rule and its lines say the rest.
       statusPill={false}
-      footer={state === "done" || state === "error" ? (turnFooter(t) ?? undefined) : undefined}
+      footer={!open && (state === "done" || state === "error") ? (turnFooter(t) ?? undefined) : undefined}
       collapsible={t.body.length > 0}
     >
       {body}
@@ -313,8 +313,12 @@ const TurnView = memo(function TurnView({ t, tail, running, working, waiting, ac
 
 // ───────────── the list ─────────────
 
-export function Transcript({ entries, running, working, waiting, activity, runBar = false, empty, todosOpen, onTodosOpen, onRewind, hover = true }: {
+export const Transcript = memo(function Transcript({ entries, turns, shown, running, working, waiting, activity, runBar = false, empty, todosOpen, onTodosOpen, onRewind, hover = true }: {
   entries: Entry[];
+  /** Every prompt with its turn… */
+  turns: PromptTurn[];
+  /** …and the part of them that is drawn (`renderWindow.ts`). */
+  shown: TurnSlice[];
   /** Calls of the newest turn without a result (running, or waiting for an answer in the Gate). */
   running: ReadonlySet<string>;
   working: boolean;
@@ -333,7 +337,6 @@ export function Transcript({ entries, running, working, waiting, activity, runBa
   /** A mouse is there: Copy, Rewind and the time show on the prompt under it. */
   hover?: boolean;
 }) {
-  const turns = useMemo(() => promptTurns(entries), [entries]);
   const latest = useMemo(() => latestTodo(entries), [entries]);
   const [ownTodos, setOwnTodos] = useState(true);
   const setTodosOpen = useCallback((o: boolean) => (onTodosOpen ?? setOwnTodos)(o), [onTodosOpen]);
@@ -345,17 +348,20 @@ export function Transcript({ entries, running, working, waiting, activity, runBa
   const galleryApi = useMemo(() => ({ open: (id: string) => setAt(id) }), []);
   const viewerPics = useMemo((): Pic[] => items.map((g) => ({ img: g.img, caption: g.caption })), [items]);
   const start = at ? items.findIndex((g) => g.key === at) : -1;
-  const last = turns.length - 1;
+  const newest = turns[turns.length - 1];
 
   return (
     <GalleryContext.Provider value={galleryApi}>
       <ViewContext.Provider value={view}>
         <ToolRegister tools={claudeCodeTools}>
           <AgentTranscript empty={empty} className="cc-transcript">
-            {turns.map((t, i) => [
-              t.user?.sep != null ? <Divider key={`${t.key}:sep`} label={sepLabel(t.user.sep)} spacing={2} /> : null,
-              <TurnView key={t.key} t={t} tail={i === last} running={i === last ? running : NONE} working={i === last && working} waiting={i === last && waiting} activity={i === last ? (activity ?? null) : null} runBar={runBar} />,
-            ])}
+            {shown.map(({ t, ...part }) => {
+              const tail = t === newest;
+              return [
+                part.whole && t.user?.sep != null ? <Divider key={`${t.key}:sep`} label={sepLabel(t.user.sep)} spacing={2} /> : null,
+                <TurnView key={t.key} t={t} {...part} tail={tail} running={tail ? running : NONE} working={tail && working} waiting={tail && waiting} activity={tail ? (activity ?? null) : null} runBar={runBar} />,
+              ];
+            })}
             {/* Working before anything was said in this view (a resumed session): the line still shows. */}
             {turns.length === 0 && activity && <LiveLine activity={activity} runBar={runBar} />}
           </AgentTranscript>
@@ -364,4 +370,4 @@ export function Transcript({ entries, running, working, waiting, activity, runBa
       </ViewContext.Provider>
     </GalleryContext.Provider>
   );
-}
+});
