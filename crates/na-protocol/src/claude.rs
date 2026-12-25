@@ -621,8 +621,9 @@ pub struct CvOption {
 pub struct CvPrompt {
     pub title: String,
     pub options: Vec<CvOption>,
-    /// Fingerprint of this prompt (its title and options as shown). Send it back as
-    /// `CvAction.prompt_id` so an answer never lands on a prompt that replaced it.
+    /// Identity of this request: everything it says (the whole tool input, not what fits the
+    /// screen) and which one it is, so the same command asked twice has two. Send it back as
+    /// `CvAction.prompt_id`: the daemon refuses an answer for any other request. Opaque.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub id: Option<String>,
@@ -645,6 +646,11 @@ pub struct CvPrompt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub plan: Option<String>,
+    /// The request is longer than what is here (the terminal shows only its end and no hook said
+    /// the rest, or it is very long): whoever answers must be told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cut: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -719,7 +725,19 @@ pub struct CvAnswer {
 #[ts(export)]
 pub enum CvAction {
     /// Esc: stop the current turn (or close a dialog).
-    Interrupt,
+    Interrupt {
+        /// The `CvPrompt.id` the client shows, `""` when it shows none: refused when the terminal
+        /// shows something else (Esc in a dialog is an answer). Absent from older clients.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        prompt_id: Option<String>,
+    },
+    /// Raw keys for the CLI (Shift+Tab, a step in a dialog), typed only while the terminal shows
+    /// exactly what the client saw: `prompt_id` is its `CvPrompt.id`, `""` for no dialog. Feature "ask_guard".
+    Keys { keys: String, prompt_id: String },
+    /// The queued messages leave the CLI's queue; the client has their words. Refused while a
+    /// dialog is open or when Claude has taken them. Feature "ask_guard".
+    TakeBack,
     /// Shift+Tab until the footer shows `mode` (`default`, `acceptEdits`, `plan`, `bypassPermissions`, `auto`).
     /// Fails with a message when the mode is not in the cycle.
     SetMode { mode: String },
@@ -765,7 +783,8 @@ pub enum CvAction {
     /// `!` shell mode: run `command` in the session's shell, output goes into the conversation.
     Shell { command: String },
     /// Rewind to before user message `message_id` (`CvMessage.id`). `what`: `both` (code and
-    /// conversation), `conversation`, `code`, or `summarize` (summarize from here).
+    /// conversation), `conversation`, `code`, `summarize` (summarize from here), or
+    /// `summarize-up-to` (feature "ask_guard").
     Rewind { message_id: String, what: String },
 }
 

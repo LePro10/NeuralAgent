@@ -366,7 +366,7 @@ impl Core {
         text: Option<String>,
         confirmed: bool,
     ) -> Outcome {
-        let Some(p) = self.cv_current_prompt(sid) else {
+        let Some(p) = self.ask_read(sid).await else {
             return fail("that agent shows no prompt Neural can read; use send_to_agent or ask the user");
         };
         // Allowed by the user: only for the very prompt they saw (it may have been replaced since).

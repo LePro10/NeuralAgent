@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use na_protocol::*;
 
-use crate::claude_view::{EFFORTS, detect_mode, detect_prompt};
+use crate::claude_view::{EFFORTS, detect_mode};
 use crate::core::{Core, err};
 use crate::cv_screen;
 use crate::pty::Pty;
@@ -21,42 +21,20 @@ fn bad(msg: impl Into<String>) -> ApiError {
     err(ErrorCode::BadRequest, msg.into())
 }
 
-fn put(pty: &Pty, data: &[u8]) -> Result<(), ApiError> {
+pub(crate) fn put(pty: &Pty, data: &[u8]) -> Result<(), ApiError> {
     pty.write(data).map_err(|e| err(ErrorCode::Internal, e.to_string()))
 }
 
-async fn pause(ms: u64) {
+pub(crate) async fn pause(ms: u64) {
     tokio::time::sleep(Duration::from_millis(ms)).await;
 }
 
-/// Text as one paste (multi-line stays one message), then Enter as a key press.
-async fn paste_enter(pty: &Pty, text: &str) -> Result<(), ApiError> {
-    put(pty, format!("\x1b[200~{}\x1b[201~", text.replace('\x1b', "")).as_bytes())?;
-    pause(80).await;
-    put(pty, b"\r")
-}
-
-/// A slash command typed key by key (so the CLI's command matching sees it), then Enter.
-async fn slash(pty: &Pty, line: &str) -> Result<(), ApiError> {
-    no_draft(pty)?;
-    put(pty, line.as_bytes())?;
-    pause(150).await;
-    put(pty, b"\r")
-}
-
-/// The menu on the screen now: numbered first, then one without numbers (with its `id`).
+/// The menu on the screen now, by what it says there alone (`Core::ask_now` knows which request it
+/// is, and gives it the id clients see).
 pub fn menu_now(screen: &str) -> Option<CvPrompt> {
-    let mut p = detect_prompt(screen).or_else(|| cv_screen::detect_menu(screen))?;
+    let mut p = crate::cv_ask::dialog(screen)?;
     p.id = Some(cv_screen::fingerprint(&p));
     Some(p)
-}
-
-/// The answer was meant for prompt `want` (`CvPrompt.id`): refuse it when another one is shown.
-fn same_prompt(p: &CvPrompt, want: Option<&str>) -> Result<(), ApiError> {
-    match want {
-        Some(w) if p.id.as_deref() != Some(w) => Err(bad("The question in the terminal changed. Look again and answer that one")),
-        _ => Ok(()),
-    }
 }
 
 /// The screen shows this AskUserQuestion item: every one of its options is a row of the menu.
@@ -64,14 +42,28 @@ fn shows_item(p: &CvPrompt, item: &CvQuestionItem) -> bool {
     item.options.iter().all(|o| p.options.iter().any(|r| row_shows(&r.label, &o.label) || norm(&r.label) == norm(&o.label)))
 }
 
+/// The highlighted row is option `n` (1-based).
+fn row_at(p: &CvPrompt, n: usize) -> bool {
+    p.options.iter().position(|o| o.selected) == Some(n - 1)
+}
+
 /// Actions that may run while a menu is open. Everything else ends with Enter (or opens its own
 /// menu), and Enter would accept whatever the open dialog has highlighted.
 fn runs_over_menus(a: &CvAction) -> bool {
-    matches!(a, CvAction::Interrupt | CvAction::StopAgents | CvAction::Answer { .. } | CvAction::AnswerQuestion { .. })
+    matches!(
+        a,
+        CvAction::Interrupt { .. }
+            | CvAction::Keys { .. }
+            | CvAction::TakeBack
+            | CvAction::StopAgents
+            | CvAction::Answer { .. }
+            | CvAction::AnswerQuestion { .. }
+    )
 }
 
-/// Picks an option: its number, or arrows from the highlighted row and Enter.
-async fn pick(pty: &Pty, o: &CvOption) -> Result<(), ApiError> {
+/// Picks an option of `p`: its number, or arrows from the highlighted row and Enter, once the
+/// screen shows that row highlighted in the same menu.
+pub(crate) async fn pick_keys(pty: &Pty, p: &CvPrompt, o: &CvOption) -> Result<(), ApiError> {
     if !o.n.is_empty() {
         return put(pty, o.n.as_bytes());
     }
@@ -81,7 +73,15 @@ async fn pick(pty: &Pty, o: &CvOption) -> Result<(), ApiError> {
         put(pty, key)?;
         pause(40).await;
     }
-    put(pty, b"\r")
+    for _ in 0..12 {
+        match menu_now(&pty.screen_text()) {
+            Some(now) if now.title == p.title && now.options.iter().any(|x| x.selected && x.label == o.label) => {
+                return put(pty, b"\r");
+            }
+            _ => pause(40).await,
+        }
+    }
+    Err(bad("The question in the terminal changed. Look again and answer that one"))
 }
 
 /// Waits up to `ms` for a menu with an option matching `want`, then picks it.
@@ -91,7 +91,7 @@ async fn pick_where(pty: &Pty, ms: u64, want: impl Fn(&str) -> bool) -> Result<C
         if let Some(p) = menu_now(&pty.screen_text())
             && let Some(o) = p.options.iter().find(|o| want(&o.label.to_lowercase()))
         {
-            pick(pty, o).await?;
+            pick_keys(pty, &p, o).await?;
             return Ok(o.clone());
         }
         if waited >= ms {
@@ -208,11 +208,16 @@ fn typed_text(rows: &[String], cursor: Option<&(usize, String)>) -> Option<Strin
     None
 }
 
+/// What stands in Claude's text field; None when the screen shows none (a dialog, a layout not known).
+pub(crate) fn typed_field(pty: &Pty) -> Option<String> {
+    let (rows, cursor) = pty.rows_and_cursor();
+    typed_text(&rows, cursor.as_ref())
+}
+
 /// Keys that end with Enter must not land on text someone typed into Claude's text field (it
 /// would be sent with them).
 fn no_draft(pty: &Pty) -> Result<(), ApiError> {
-    let (rows, cursor) = pty.rows_and_cursor();
-    match typed_text(&rows, cursor.as_ref()) {
+    match typed_field(pty) {
         Some(t) if !t.is_empty() => Err(bad("Claude's text field on the computer has unsent text. Send or clear it first")),
         _ => Ok(()),
     }
@@ -234,24 +239,25 @@ impl Core {
     pub async fn cv_action(self: &Arc<Self>, sid: &Id, action: CvAction) -> Result<(), ApiError> {
         let pty = self.pty(sid)?;
         let lock = self.cv.action_locks.lock().entry(sid.clone()).or_default().clone();
-        let _one_at_a_time = lock.lock().await;
+        let one_at_a_time = lock.lock_owned().await;
+        if matches!(action, CvAction::TakeBack) {
+            return self.cv_take_back(sid, &pty, one_at_a_time).await;
+        }
         let screen = pty.screen_text();
         // Stopping a task may use a task list that is open already (it reads as a menu).
         let own_dialog = matches!(action, CvAction::StopTask { .. }) && tasks_shown(&screen);
         if !runs_over_menus(&action) && !own_dialog && menu_now(&screen).is_some() {
             return Err(bad("Answer the open question in the terminal first"));
         }
-        let answers = matches!(action, CvAction::Interrupt | CvAction::Answer { .. } | CvAction::AnswerQuestion { .. });
-        let done = self.cv_play(sid, &pty, action).await;
-        if answers && done.is_ok() {
-            self.watch_answered(sid);
-        }
-        done
+        // (An answer that landed says so itself, `cv_ask`: a refused one is none.)
+        self.cv_play(sid, &pty, action).await
     }
 
     async fn cv_play(self: &Arc<Self>, sid: &Id, pty: &Arc<Pty>, action: CvAction) -> Result<(), ApiError> {
         match action {
-            CvAction::Interrupt => put(pty, b"\x1b"),
+            CvAction::Interrupt { prompt_id } => self.ask_escape(sid, pty, prompt_id.as_deref()).await,
+            CvAction::Keys { keys, prompt_id } => self.ask_keys(sid, pty, &keys, &prompt_id).await,
+            CvAction::TakeBack => Err(bad("Handled before")),
             CvAction::Background => put(pty, b"\x02"),
             CvAction::StopTask { id } => self.cv_stop_task(sid, pty, &id).await,
             CvAction::StopAgents => {
@@ -273,6 +279,8 @@ impl Core {
                     if detect_mode(&pty.screen_text()) == Some(mode.as_str()) {
                         return Ok(());
                     }
+                    // The same key says yes to an edit.
+                    self.ask_none(sid, pty).await?;
                     put(pty, SHIFT_TAB)?;
                     pause(300).await;
                 }
@@ -287,71 +295,81 @@ impl Core {
                 if !ok {
                     return Err(bad("Not a model name"));
                 }
-                slash(pty, &format!("/model {model}")).await
+                self.cv_slash(sid, pty, &format!("/model {model}")).await
             }
             CvAction::Effort { level } => {
                 if level != "auto" && !EFFORTS.contains(&level.as_str()) {
                     return Err(bad("Unknown effort level"));
                 }
-                slash(pty, &format!("/effort {level}")).await
+                self.cv_slash(sid, pty, &format!("/effort {level}")).await
             }
-            CvAction::Fast { on } => slash(pty, if on { "/fast on" } else { "/fast off" }).await,
+            CvAction::Fast { on } => self.cv_slash(sid, pty, if on { "/fast on" } else { "/fast off" }).await,
             CvAction::Shell { command } => {
                 if command.trim().is_empty() {
                     return Err(bad("Empty command"));
                 }
+                self.ask_none(sid, pty).await?;
+                self.cv_sweep(sid, pty).await?;
                 no_draft(pty)?;
                 put(pty, b"!")?;
                 pause(200).await;
-                paste_enter(pty, command.trim()).await
+                self.cv_paste_enter(sid, pty, command.trim()).await
             }
-            CvAction::Answer { n, nav, text, prompt_id } => {
-                if n.is_empty() && nav.is_none() {
-                    return Err(bad("Pick an answer"));
-                }
-                let prompt = menu_now(&pty.screen_text()).ok_or_else(|| bad("No question is shown in the terminal"))?;
-                same_prompt(&prompt, prompt_id.as_deref())?;
-                let o = prompt
-                    .options
-                    .iter()
-                    .find(|o| if n.is_empty() { o.nav == nav } else { o.n == n })
-                    .ok_or_else(|| bad("That answer is not offered any more"))?
-                    .clone();
-                pick(pty, &o).await?;
-                if let Some(t) = text.filter(|t| !t.trim().is_empty()) {
-                    pause(400).await;
-                    // The text goes into the text field the option opens, or becomes the next prompt; never
-                    // into a different dialog that opened meanwhile (its Enter would accept it).
-                    if o.text != Some(true) && menu_now(&pty.screen_text()).is_some_and(|now| now.id != prompt.id) {
-                        return Err(bad("Answered. The next question is open, so the text was not sent"));
-                    }
-                    paste_enter(pty, t.trim()).await?;
-                }
-                Ok(())
-            }
+            CvAction::Answer { n, nav, text, prompt_id } => self.ask_answer(sid, pty, &n, nav, text, prompt_id.as_deref()).await,
             CvAction::AnswerQuestion { answers, prompt_id } => self.cv_answer_question(sid, pty, answers, prompt_id.as_deref()).await,
             CvAction::Rewind { message_id, what } => self.cv_rewind(sid, pty, &message_id, &what).await,
         }
     }
 
+    /// A slash command typed key by key (so the CLI's command matching sees it), then Enter, unless
+    /// a dialog opened meanwhile.
+    async fn cv_slash(&self, sid: &Id, pty: &Pty, line: &str) -> Result<(), ApiError> {
+        self.ask_none(sid, pty).await?;
+        self.cv_sweep(sid, pty).await?;
+        no_draft(pty)?;
+        put(pty, line.as_bytes())?;
+        self.cv_mine(sid, Some(line));
+        pause(150).await;
+        self.ask_none(sid, pty).await?;
+        put(pty, b"\r")
+    }
+
+    /// Text as one paste (multi-line stays one message), then Enter as a key press, unless a dialog
+    /// opened meanwhile.
+    async fn cv_paste_enter(&self, sid: &Id, pty: &Pty, text: &str) -> Result<(), ApiError> {
+        put(pty, format!("\x1b[200~{}\x1b[201~", text.replace('\x1b', "")).as_bytes())?;
+        self.cv_mine(sid, Some(text));
+        pause(80).await;
+        self.ask_none(sid, pty).await?;
+        put(pty, b"\r")
+    }
+
     /// AskUserQuestion: per question, the numbers of the chosen options (multi-select toggles
-    /// them and moves on with Right), "Type something" for free text, then Submit.
-    async fn cv_answer_question(&self, sid: &Id, pty: &Pty, answers: Vec<CvAnswer>, prompt_id: Option<&str>) -> Result<(), ApiError> {
-        let q = self.cv_current_prompt(sid).and_then(|p| p.question).ok_or_else(|| bad("No question is waiting for an answer"))?;
+    /// them and moves on with Right), "Type something" for free text, then Submit. Before every key
+    /// the screen must show the question it is for.
+    async fn cv_answer_question(
+        self: &Arc<Self>,
+        sid: &Id,
+        pty: &Pty,
+        answers: Vec<CvAnswer>,
+        prompt_id: Option<&str>,
+    ) -> Result<(), ApiError> {
+        let changed = || err(ErrorCode::Conflict, crate::cv_ask::CHANGED);
+        let first = self.ask_checked(sid, pty, prompt_id).await?;
+        let q = first.question.ok_or_else(|| err(ErrorCode::Conflict, "No question is waiting for an answer"))?;
         if answers.len() != q.questions.len() {
             return Err(bad("Answer every question"));
         }
-        let first = menu_now(&pty.screen_text()).ok_or_else(|| bad("No question is shown in the terminal"))?;
-        same_prompt(&first, prompt_id)?;
         for (item, ans) in q.questions.iter().zip(&answers) {
             // Each step only on the tab it belongs to (the screen is read again every time).
+            let on_it = || menu_now(&pty.screen_text()).is_some_and(|p| shows_item(&p, item));
             let mut waited = 0;
-            while !menu_now(&pty.screen_text()).is_some_and(|p| shows_item(&p, item)) {
+            while !on_it() {
                 if waited >= 1500 {
-                    return Err(bad("The question in the terminal changed. Answer it there"));
+                    return Err(changed());
                 }
-                pause(150).await;
-                waited += 150;
+                pause(100).await;
+                waited += 100;
             }
             let num = |label: &str| item.options.iter().position(|o| o.label == label).map(|i| (i + 1).to_string());
             let other = item.options.len() + 1;
@@ -363,16 +381,32 @@ impl Core {
                 return Err(bad("Pick exactly one answer"));
             }
             for p in &picks {
+                if !on_it() {
+                    return Err(changed());
+                }
                 put(pty, p.as_bytes())?;
                 pause(250).await;
             }
             if let Some(t) = ans.other.as_deref().filter(|t| !t.trim().is_empty()) {
+                if !on_it() {
+                    return Err(changed());
+                }
                 put(pty, other.to_string().as_bytes())?;
                 pause(300).await;
-                paste_enter(pty, t.trim()).await?;
+                // The cursor must be in the option's own field: anywhere else, Enter picks what is highlighted.
+                let in_field = || menu_now(&pty.screen_text()).is_some_and(|p| shows_item(&p, item) && row_at(&p, other));
+                if !in_field() {
+                    return Err(changed());
+                }
+                put(pty, format!("\x1b[200~{}\x1b[201~", t.trim().replace('\x1b', "")).as_bytes())?;
+                pause(100).await;
+                if !in_field() {
+                    return Err(changed());
+                }
+                put(pty, b"\r")?;
                 pause(300).await;
             }
-            if item.multi_select {
+            if item.multi_select && on_it() {
                 put(pty, RIGHT)?;
                 pause(300).await;
             }
@@ -380,10 +414,13 @@ impl Core {
         // With more than one question (or multi-select) the CLI shows a review tab to submit.
         pause(300).await;
         if let Some(p) = menu_now(&pty.screen_text())
-            && let Some(o) = p.options.iter().find(|o| o.label.to_lowercase().contains("submit"))
+            && let Some(o) = p.options.iter().find(|o| o.label.to_lowercase().starts_with("submit"))
         {
-            pick(pty, o).await?;
+            pick_keys(pty, &p, o).await?;
         }
+        self.watch_answered(sid);
+        pause(60).await;
+        self.ask_now(sid, pty).await;
         Ok(())
     }
 
@@ -423,7 +460,7 @@ impl Core {
             Err(e)
         };
         if !tasks_shown(&pty.screen_text()) {
-            slash(pty, "/tasks").await?;
+            self.cv_slash(sid, pty, "/tasks").await?;
         }
         let mut waited = 0;
         let view = loop {
@@ -489,26 +526,27 @@ impl Core {
     /// `/rewind`: opens the list, moves to the row of that prompt, picks what to restore.
     async fn cv_rewind(&self, sid: &Id, pty: &Pty, message_id: &str, what: &str) -> Result<(), ApiError> {
         let text = self.cv_user_text(sid, message_id).ok_or_else(|| bad("That message is not in this conversation"))?;
-        slash(pty, "/rewind").await?;
+        self.cv_slash(sid, pty, "/rewind").await?;
         let mut waited = 0;
-        let row = loop {
+        let (list, row) = loop {
             pause(200).await;
             waited += 200;
             if let Some(p) = menu_now(&pty.screen_text())
                 && let Some(o) = p.options.iter().rev().find(|o| row_shows(&o.label, &text))
             {
-                break o.clone();
+                break (p.clone(), o.clone());
             }
             if waited >= 3000 {
                 put(pty, b"\x1b")?;
                 return Err(bad("Could not find that message in the rewind list"));
             }
         };
-        pick(pty, &row).await?;
+        pick_keys(pty, &list, &row).await?;
         let want = |l: &str| match what {
             "code" => l.contains("restore code") && !l.contains("conversation"),
             "conversation" => l.contains("conversation") && !l.contains("code"),
-            "summarize" => l.contains("summarize"),
+            "summarize-up-to" => l.contains("summar") && l.contains("up to"),
+            "summarize" => l.contains("summar") && !l.contains("up to"),
             _ => l.contains("code and conversation") || l.contains("conversation and code"),
         };
         match pick_where(pty, 2500, want).await {
@@ -526,12 +564,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn answers_only_go_to_the_prompt_they_were_meant_for() {
+    fn an_action_that_ends_with_enter_waits_for_the_open_question() {
         let screen = "Bash command\n  rm -rf build\nDo you want to proceed?\n❯ 1. Yes\n  2. Yes, and don't ask again for rm\n  3. No\n";
         let p = menu_now(screen).unwrap();
-        assert!(same_prompt(&p, p.id.as_deref()).is_ok());
-        assert!(same_prompt(&p, None).is_ok());
-        assert!(same_prompt(&p, Some("0000000000000000")).is_err());
         let item = CvQuestionItem {
             question: "Color?".into(),
             options: vec![
@@ -545,7 +580,7 @@ mod tests {
         assert!(shows_item(&q, &item));
         assert!(!shows_item(&p, &item));
         assert!(!runs_over_menus(&CvAction::Model { model: "opus".into() }));
-        assert!(runs_over_menus(&CvAction::Interrupt));
+        assert!(runs_over_menus(&CvAction::Interrupt { prompt_id: None }));
     }
 
     #[test]

@@ -91,7 +91,7 @@ mod tests {
         assert_eq!(drive_of(&Request::TermWrite { sid: s(), data: "ye".into() }), Drive::None);
         let answer = CvAction::Answer { n: "1".into(), nav: None, text: None, prompt_id: None };
         assert_eq!(drive_of(&Request::CvAction { sid: s(), action: answer }), Drive::Session(s()));
-        assert_eq!(drive_of(&Request::CvAction { sid: s(), action: CvAction::Interrupt }), Drive::None);
+        assert_eq!(drive_of(&Request::CvAction { sid: s(), action: CvAction::Interrupt { prompt_id: None } }), Drive::None);
         assert_eq!(drive_of(&Request::SessionSeen { id: s() }), Drive::None);
         assert_eq!(drive_of(&Request::SessionClose { id: s() }), Drive::Closed(s()));
     }

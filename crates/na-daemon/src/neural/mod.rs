@@ -276,7 +276,7 @@ impl Core {
 
     /// A waiting agent of Neural's: allow a safe permission prompt right away.
     async fn auto_allow(self: &Arc<Self>, sid: &Id) -> bool {
-        let Some(p) = self.cv_current_prompt(sid) else { return false };
+        let Some(p) = self.ask_read(sid).await else { return false };
         if p.kind.as_deref() != Some("permission") {
             return false;
         }

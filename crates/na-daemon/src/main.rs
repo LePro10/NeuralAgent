@@ -12,6 +12,7 @@ mod catalog;
 mod claude_view;
 mod core;
 mod cv_action;
+mod cv_ask;
 mod cv_commands;
 mod cv_image;
 mod cv_parse;
