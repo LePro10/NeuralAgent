@@ -347,8 +347,22 @@ fn rewrapped(screen: &vt100::Screen, rows: u16, cols: u16, hooks: Hooks) -> vt10
             p.process(format!("{}\x1b[{free}A", "\n".repeat(free.into())).as_bytes());
         }
     }
-    if row >= last && col < cols {
-        p.process(format!("\x1b[{}G", col + 1).as_bytes());
+    // The cursor stands in the same place of the same line, wherever that line wraps now.
+    let line_start = |s: &vt100::Screen, mut r: u16| {
+        while r > 0 && s.row_wrapped(r - 1) {
+            r -= 1;
+        }
+        r
+    };
+    let below_it = (row..last).filter(|r| !screen.row_wrapped(*r)).count();
+    let at = (row - line_start(screen, row)) * old_cols + col;
+    let mut start = line_start(p.screen(), p.screen().cursor_position().0);
+    for _ in 0..below_it {
+        start = line_start(p.screen(), start.saturating_sub(1));
+    }
+    p.process(format!("\x1b[{};{}H", (start + at / cols).min(rows - 1) + 1, at % cols + 1).as_bytes());
+    if screen.hide_cursor() {
+        p.process(b"\x1b[?25l");
     }
     p.process(screen.attributes_formatted().as_bytes());
     p.process(screen.input_mode_formatted().as_bytes());
@@ -410,6 +424,25 @@ mod tests {
         let wide = rewrapped(narrow.screen(), 10, 80, Hooks::default());
         assert_eq!(text(&wide), text(&p));
         assert_eq!(wide.screen().cursor_position(), p.screen().cursor_position());
+
+        // A half typed command that wraps, the cursor at its end and inside it, both ways.
+        let typed = "x".repeat(60);
+        for back in [0u16, 25] {
+            let mut p = at(10, 40);
+            p.process(format!("one\r\n$ {typed}").as_bytes());
+            let end = 62 - back;
+            p.process(format!("\x1b[{};{}H", 2 + end / 40, end % 40 + 1).as_bytes());
+            let wide = rewrapped(p.screen(), 10, 80, Hooks::default());
+            assert_eq!(wide.screen().cursor_position(), (1, end), "wide, {back} back");
+            let narrow = rewrapped(p.screen(), 10, 25, Hooks::default());
+            assert_eq!(narrow.screen().cursor_position(), (1 + end / 25, end % 25), "narrow, {back} back");
+        }
+
+        // The cursor above other lines (a progress display).
+        let mut p = at(10, 40);
+        p.process(format!("a\r\nb\r\n{typed}\r\nc\x1b[2;2H\x1b[?25l").as_bytes());
+        let wide = rewrapped(p.screen(), 10, 80, Hooks::default());
+        assert_eq!((wide.screen().cursor_position(), wide.screen().hide_cursor()), ((1, 1), true));
 
         // Cleared with history above: the history stays above.
         let mut p = at(5, 40);

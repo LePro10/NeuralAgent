@@ -1263,16 +1263,24 @@ impl Core {
             let quiet = last_output.is_some_and(|t| t.elapsed() > Duration::from_millis(2500));
             let shell = s.profile_id == "shell" || s.profile_id.starts_with(crate::profiles::INSTALL_PREFIX);
             // Agents without hooks for it (Codex and the others) say on their screen that they ask.
-            // Read only when the screen stands still, and only from an agent that was at work: a menu
-            // its user opened himself is not a question.
-            let asks = s.status_source != StatusSource::Hooks
+            // Working: read once the screen stands still. Waiting: it lasts as long as the menu does,
+            // also while someone moves through it. Idle or done, and the user just typed something: a
+            // menu now is one he opened himself (`/model`); it is not work, so it never becomes a question.
+            let look = s.status_source != StatusSource::Hooks
                 && !shell
-                && !active
-                && matches!(s.status, AgentStatus::Working | AgentStatus::Waiting)
-                && last_output.is_some();
-            let question = if asks { crate::cv_action::menu_now(&pty.screen_text()) } else { None };
+                && match s.status {
+                    AgentStatus::Working => !active,
+                    AgentStatus::Waiting => true,
+                    AgentStatus::Idle | AgentStatus::Done => self
+                        .live
+                        .lock()
+                        .get(&id)
+                        .is_some_and(|l| !l.prompted && l.entered.is_some_and(|t| t.elapsed() < Duration::from_secs(20))),
+                    _ => false,
+                };
+            let question = if look { crate::cv_action::menu_now(&pty.screen_text()) } else { None };
             if let Some(q) = question {
-                if s.status != AgentStatus::Waiting {
+                if s.status == AgentStatus::Working {
                     self.transition(&id, AgentStatus::Waiting, Some(question_line(&q.title)), |x| x.last_line = line.clone());
                 }
                 continue;

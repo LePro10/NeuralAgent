@@ -239,9 +239,14 @@ pub enum QueueOp {
 
 pub fn queue_op(v: &Value) -> Option<QueueOp> {
     // Background task notices and the CLI's own lines are queued too; the user typed none of them.
-    const NOT_TYPED: [&str; 5] = ["<task-notification", "<system-reminder", "<command-", "<local-command", "<bash-"];
+    // They come in tags of two words (`<task-notification>`, `<teammate-message …>`).
     let raw = v["content"].as_str();
-    if raw.is_some_and(|c| NOT_TYPED.iter().any(|n| c.trim_start().starts_with(n))) {
+    let tag = |c: &str| {
+        c.trim_start()
+            .strip_prefix('<')
+            .is_some_and(|r| r.split(|x: char| !x.is_ascii_lowercase() && x != '-').next().is_some_and(|n| n.contains('-')))
+    };
+    if raw.is_some_and(tag) {
         return None;
     }
     // A long message is a paste for the CLI, in a wrap of its own.
