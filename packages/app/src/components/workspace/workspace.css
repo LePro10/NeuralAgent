@@ -769,12 +769,12 @@ body[data-pane-drag] * {
 
 /* ------------------------------------------------------------------ the agents to start (AgentRows.tsx) */
 /* Plain rows on whatever they stand on. The one that Enter starts is the filled one. */
-.na-agents {
+.na-picks {
   display: grid;
   width: 100%;
 }
 
-.na-agents__row {
+.na-picks__row {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -793,27 +793,27 @@ body[data-pane-drag] * {
   transition: background-color var(--fg-duration-fast) var(--fg-ease-out);
 }
 
-.na-agents:not(:has(.na-agents__row:focus-visible)) .na-agents__row[data-first],
-.na-agents__row:focus-visible {
+.na-picks:not(:has(.na-picks__row:focus-visible)) .na-picks__row[data-first],
+.na-picks__row:focus-visible {
   background: var(--fg-fill-secondary);
 }
 
 /* The keyboard's ring lies inside the row: the rows touch, and in a dialog they reach its edge. */
-.na-agents__row {
+.na-picks__row {
   --fg-focus-ring-offset: -3px;
 }
 
 @media (hover: hover) {
-  .na-agents__row:hover {
+  .na-picks__row:hover {
     background: var(--fg-fill-tertiary);
   }
 }
 
-.na-agents__row:active {
+.na-picks__row:active {
   background: var(--fg-fill);
 }
 
-.na-agents__mark {
+.na-picks__mark {
   display: grid;
   flex: none;
   place-items: center;
@@ -821,14 +821,14 @@ body[data-pane-drag] * {
   height: 24px;
 }
 
-.na-agents__name,
-.na-agents__detail {
+.na-picks__name,
+.na-picks__detail {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.na-agents__name {
+.na-picks__name {
   flex: none;
   max-width: 100%;
   font-size: var(--fg-text-subhead);
@@ -837,7 +837,7 @@ body[data-pane-drag] * {
   letter-spacing: var(--fg-tracking-subhead);
 }
 
-.na-agents__detail {
+.na-picks__detail {
   flex: 1;
   min-width: 0;
   color: var(--fg-label-secondary);
@@ -845,7 +845,7 @@ body[data-pane-drag] * {
   line-height: var(--fg-leading-footnote);
 }
 
-.na-agents__key {
+.na-picks__key {
   margin-inline-start: auto;
 }
 
@@ -901,7 +901,7 @@ body[data-pane-drag] * {
     display: none;
   }
 
-  .na-agents__row {
+  .na-picks__row {
     min-height: 36px;
     padding: 0 10px;
   }
@@ -909,7 +909,7 @@ body[data-pane-drag] * {
 
 @container (max-width: 240px) or (max-height: 300px) {
   .na-launch__extras,
-  .na-agents__key {
+  .na-picks__key {
     display: none;
   }
 }

@@ -39,23 +39,23 @@ export function AgentRows({ agents, last, active, busy, onStart, "aria-labelledb
   };
 
   return (
-    <div ref={list} className="na-agents" role="group" aria-label={labelledBy ? undefined : "Agents"} aria-labelledby={labelledBy} onKeyDown={onKeyDown}>
+    <div ref={list} className="na-picks" role="group" aria-label={labelledBy ? undefined : "Agents"} aria-labelledby={labelledBy} onKeyDown={onKeyDown}>
       {agents.map((p, i) => (
         <button
           key={p.id}
           type="button"
-          className="na-agents__row"
+          className="na-picks__row"
           data-first={p.id === first || undefined}
           aria-label={`Start ${p.name}${details[p.id] ? ` (${details[p.id]})` : ""}`}
           aria-busy={busy === p.id || undefined}
           onClick={() => onStart(p)}
         >
-          <span className="na-agents__mark" aria-hidden>
+          <span className="na-picks__mark" aria-hidden>
             {busy === p.id ? <Spinner size="sm" /> : <AgentLogo profile={p} size={20} />}
           </span>
-          <span className="na-agents__name">{p.name}</span>
-          {details[p.id] && <span className="na-agents__detail">{details[p.id]}</span>}
-          {i < 9 && <Kbd className="na-agents__key" keys={String(i + 1)} size="sm" variant="plain" />}
+          <span className="na-picks__name">{p.name}</span>
+          {details[p.id] && <span className="na-picks__detail">{details[p.id]}</span>}
+          {i < 9 && <Kbd className="na-picks__key" keys={String(i + 1)} size="sm" variant="plain" />}
         </button>
       ))}
     </div>
