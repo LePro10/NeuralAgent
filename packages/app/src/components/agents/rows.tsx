@@ -67,6 +67,12 @@ export function AgentRow({ s, project, now, touch, live, menu, swipe, onOpen }: 
           <span className="na-agent-row__title">{s.title}</span>
         </button>
         <span className="na-agent-row__time">{shortAgo(s.status_since, now)}</span>
+        {/* With a mouse the menu button lies in the time's own cell, so nothing can cover it. */}
+        {!touch && (
+          <div className="na-agent-row__more" onPointerDown={(e) => e.stopPropagation()}>
+            <Menu aria-label={`More for ${s.title}`} placement="bottom-end" items={menu} trigger={<Button size="sm" variant="ghost" aria-label={`More for ${s.title}`} leadingIcon={<EllipsisIcon />} />} />
+          </div>
+        )}
         {/* One place for the state on every row: the last column of the title's line. */}
         <span className="na-agent-row__mark">{mark && <AgentStatusSymbol status={mark} size="small" label={MARK_LABEL[mark]} />}</span>
         {(project || word || line) && (
@@ -86,12 +92,7 @@ export function AgentRow({ s, project, now, touch, live, menu, swipe, onOpen }: 
           {body}
         </SwipeActions>
       ) : (
-        <>
-          {body}
-          <div className="na-agent-row__more">
-            <Menu aria-label={`More for ${s.title}`} placement="bottom-end" items={menu} trigger={<Button size="sm" variant="plain" aria-label={`More for ${s.title}`}><EllipsisIcon /></Button>} />
-          </div>
-        </>
+        body
       )}
       {popup}
     </li>

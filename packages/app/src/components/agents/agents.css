@@ -165,25 +165,30 @@
 
   /* With a mouse the menu button takes the time's place. */
   .na-agent-row__more {
-    position: absolute;
-    top: var(--fg-space-2);
-    inset-inline-end: calc(var(--na-gutter) + var(--fg-space-5));
+    grid-area: time;
+    position: relative;
+    z-index: 1;
+    justify-self: end;
+    /* Taller and wider than the time: it reaches out of the cell instead of growing it. */
+    margin-block: calc(-1 * var(--fg-space-2));
+    margin-inline: calc(-1 * var(--fg-space-8)) calc(-1 * var(--fg-space-2));
     opacity: 0;
   }
 
   .na-agent-row__more:has([aria-expanded='true']),
   .na-agent-row__more:focus-within,
-  .na-agent-row:hover > .na-agent-row__more {
+  .na-agent-row:hover .na-agent-row__more {
     opacity: 1;
   }
 
-  .na-agent-row:has(> .na-agent-row__more:is(:focus-within, :has([aria-expanded='true']))) .na-agent-row__time,
-  .na-agent-row:has(> .na-agent-row__more):hover .na-agent-row__time {
+  .na-agent-row:has(.na-agent-row__more:is(:focus-within, :has([aria-expanded='true']))) .na-agent-row__time,
+  .na-agent-row:has(.na-agent-row__more):hover .na-agent-row__time {
     visibility: hidden;
   }
 
   @media (hover: hover) {
     .na-agent-row:hover {
+      border-radius: var(--fg-radius-md);
       background: var(--fg-fill-quaternary);
     }
   }
