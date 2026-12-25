@@ -24,11 +24,24 @@ function mapTree(n: LayoutNode, f: (n: LayoutNode) => LayoutNode | null): Layout
   if (m !== n || n.type === "pane") return m;
   const kids: LayoutNode[] = [];
   const sizes: number[] = [];
+  // The room of a removed child goes to its neighbour, the one before it if there is one. That is
+  // the inverse of a split: shared out over all of them, every split and close would leave the
+  // pane it started from smaller than before. Only an even row stays even.
+  const shares = n.children.map((_, i) => n.sizes[i] ?? 1 / n.children.length);
+  const even = shares.every((s) => Math.abs(s - shares[0]!) < 0.005);
+  let freed = 0;
   n.children.forEach((c, i) => {
     const r = mapTree(c, f);
     if (r) {
       kids.push(r);
-      sizes.push(n.sizes[i] ?? 1 / n.children.length);
+      sizes.push(shares[i]! + freed);
+      freed = 0;
+    } else if (even) {
+      return;
+    } else if (sizes.length > 0) {
+      sizes[sizes.length - 1]! += shares[i]!;
+    } else {
+      freed += shares[i]!;
     }
   });
   if (kids.length === 0) return null;

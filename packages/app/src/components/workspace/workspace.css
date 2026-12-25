@@ -256,7 +256,8 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  /* clip, not hidden: focusing a field in a very narrow pane must not scroll the pane sideways */
+  overflow: clip;
   border-radius: inherit;
   corner-shape: inherit;
   background: light-dark(color-mix(in srgb, var(--fg-glass-tint) 72%, transparent), color-mix(in srgb, var(--fg-glass-tint) 86%, transparent));
