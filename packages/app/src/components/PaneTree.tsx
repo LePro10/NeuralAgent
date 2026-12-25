@@ -6,10 +6,11 @@
 // arrow keys (Shift: bigger steps; Enter evens out). A zoomed pane covers the tab; the others stay
 // mounted and hidden, so their terminals keep their state.
 import type { LayoutNode } from "@neuralagent/protocol";
-import { memo, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
 import { moveDivider } from "../lib/layout";
 import { Pane } from "./Pane";
 import type { PaneActions } from "./workspace/useWorkspace";
+import { WallFlag, WallShownContext } from "./workspace/wallShown";
 
 export interface TreeCtx {
   workspaceId: string;
@@ -50,10 +51,24 @@ const STEP = 0.02;
 const BIG_STEP = 0.1;
 
 export function PaneTree({ node, ctx }: { node: LayoutNode; ctx: TreeCtx }) {
-  if (node.type === "pane") {
-    const zoomed = ctx.zoomed === node.id;
-    return (
-      <div className="na-tile" data-zoomed={zoomed || undefined} data-alone={ctx.alone === node.id || undefined} data-behind={(ctx.zoomed && !zoomed) || undefined}>
+  return node.type === "pane" ? <Tile node={node} ctx={ctx} /> : <Split node={node} ctx={ctx} />;
+}
+
+function Tile({ node, ctx }: { node: Extract<LayoutNode, { type: "pane" }>; ctx: TreeCtx }) {
+  const zoomed = ctx.zoomed === node.id;
+  const behind = !!ctx.zoomed && !zoomed;
+  // Behind a zoomed pane nobody sees this one: for its content that is the same as a wall that is not in
+  // front (chats draw nothing, no light runs), and it is back in the frame that shows it.
+  const wall = useContext(WallShownContext);
+  const [shown] = useState(() => new WallFlag(wall.get() && !behind));
+  useLayoutEffect(() => {
+    const set = () => shown.set(wall.get() && !behind);
+    set();
+    return wall.subscribe(set);
+  }, [wall, shown, behind]);
+  return (
+    <div className="na-tile" data-zoomed={zoomed || undefined} data-alone={ctx.alone === node.id || undefined} data-behind={behind || undefined}>
+      <WallShownContext.Provider value={shown}>
         <Pane
           workspaceId={ctx.workspaceId}
           paneId={node.id}
@@ -66,10 +81,9 @@ export function PaneTree({ node, ctx }: { node: LayoutNode; ctx: TreeCtx }) {
           twin={ctx.twins.get(node.id)}
           actions={ctx.actions(node.id)}
         />
-      </div>
-    );
-  }
-  return <Split node={node} ctx={ctx} />;
+      </WallShownContext.Provider>
+    </div>
+  );
 }
 
 const Split = memo(function Split({ node, ctx }: { node: Extract<LayoutNode, { type: "split" }>; ctx: TreeCtx }) {

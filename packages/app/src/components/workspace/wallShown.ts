@@ -26,7 +26,7 @@ export class WallFlag {
 const always = new WallFlag(true);
 export const WallShownContext = createContext<WallFlag>(always);
 
-/** True while the wall this pane belongs to is the one on screen. */
+/** True while the wall this pane belongs to is the one on screen, and no zoomed pane covers it (PaneTree.tsx). */
 export function useWallShown(): boolean {
   const flag = useContext(WallShownContext);
   return useSyncExternalStore(flag.subscribe, flag.get, flag.get);
