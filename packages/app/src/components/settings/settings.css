@@ -280,8 +280,6 @@
  * at its rim is what bars, menus and sheets will show. */
 .na-set-glass {
   position: relative;
-  height: 148px;
-  overflow: hidden;
 }
 .na-set-glass__text {
   display: flex;
@@ -308,7 +306,7 @@
 }
 .na-set-glass__bar {
   position: absolute;
-  inset: auto var(--fg-space-6) var(--fg-space-4);
+  inset: auto var(--fg-space-6) var(--fg-space-2);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -807,9 +805,9 @@
   color: var(--fg-disabled-label);
 }
 
-/* The selected section row is accent-filled: its symbol turns white with the text. */
+/* The selected section row has a quiet fill: its symbol is as dark as its name. */
 .na-settings__nav .is-active .na-set-tile {
-  color: var(--fg-on-accent);
+  color: var(--fg-label);
 }
 
 /* Screen corners: while the radius slider moves, the real edge light shows around the whole screen. */

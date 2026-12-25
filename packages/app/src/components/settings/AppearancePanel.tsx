@@ -64,7 +64,7 @@ function GlassSample() {
         <p className="na-set-glass__me">Why does the login test fail?</p>
         <p>The token expires before the second request. I moved the refresh in front of it and ran the tests.</p>
         <p className="na-set-glass__code">✓ auth.test.ts — 14 passed</p>
-        <p>Everything is green. The change is in session.ts, three lines. Want me to commit it?</p>
+        <p>Everything is green. Want me to commit it?</p>
       </div>
       <Glass radius="full" className="na-set-glass__bar">
         <span>Message your agent</span>

@@ -135,17 +135,6 @@
 
 .na-tile[data-behind] {
   visibility: hidden;
-  /* They stay in sight while the zoomed pane grows over them (zoomMotion.ts), and are back at once. */
-  transition: visibility 0s linear 300ms;
-}
-
-/* The pane surface that closes over the wall while a zoomed pane goes back into its place. */
-.na-zoom-lid {
-  position: absolute;
-  inset: var(--fg-shell-toolbar-h) var(--na-wall-x) var(--na-wall-bottom);
-  z-index: 3;
-  background: var(--fg-surface);
-  pointer-events: none;
 }
 
 /* The divider is the gap itself, with a wider grip zone; its grip shows on hover and focus. */
@@ -466,10 +455,6 @@
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
-}
-
-.na-files__tool {
-  flex: none;
 }
 
 .na-pane .na-browser[data-in-pane] .fg-browser__toolbar {
@@ -927,7 +912,8 @@ body[data-pane-drag] * {
 
 @container (max-width: 240px) or (max-height: 300px) {
   .na-launch__extras,
-  .na-picks__key {
+  .na-picks__key,
+  .na-picks__detail {
     display: none;
   }
 }

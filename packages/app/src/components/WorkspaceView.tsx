@@ -19,7 +19,6 @@ import { PaneTree, type TreeCtx } from "./PaneTree";
 import { isAppShortcut } from "./TerminalView";
 import { NewTabDialog } from "./workspace/NewTab";
 import { DragGhost } from "./workspace/PaneDrag";
-import { useZoomMotion } from "./workspace/zoomMotion";
 import { takeRequest, useWorkspaceRequest } from "./workspace/requests";
 import { useSeen } from "./workspace/useSeen";
 import { twinNumbers } from "./workspace/twins";
@@ -228,7 +227,6 @@ function TabWall({ tab, front, alone, wall, workspaceId, sessions, webgl, action
       el.removeAttribute("data-back");
     };
   }, [shown, front]);
-  useZoomMotion(box, tab.zoomed, front);
   const ref = (el: HTMLDivElement | null) => {
     box.current = el;
     if (wall) wall.current = el;

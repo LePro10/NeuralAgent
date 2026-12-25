@@ -127,7 +127,7 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
     setUploading(true);
     // A big file takes minutes over a phone's link: the toast says how far it is and can stop it.
     const stop = new AbortController();
-    const going = { tone: "loading" as const, undo: () => stop.abort(), actionLabel: "Stop" };
+    const going = { tone: "loading" as const, glyph: "upload" as const, undo: () => stop.abort(), actionLabel: "Stop" };
     const t = toast(`Uploading ${files.length === 1 ? files[0]!.name : `${files.length} files`}…`, going);
     let added = 0;
     try {
@@ -136,7 +136,7 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
         last = await uploadInto(client, listing.path, f, (done, total) => t.update(`Uploading ${f.name}… ${uploadWords(done, total)}`, going), stop.signal);
         added++;
       }
-      t.update(files.length === 1 && last ? `Added ${last.name}` : `Added ${files.length} files`, { tone: "success" });
+      t.update(files.length === 1 && last ? `Added ${last.name}` : `Added ${files.length} files`, { tone: "success", glyph: "upload" });
       reload();
     } catch (e) {
       if (e instanceof UploadStopped) {

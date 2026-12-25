@@ -65,7 +65,7 @@ export function useFileActions({ workspaceId, phone, onSent }: { workspaceId?: s
     // A long download can be stopped: no more pieces are asked for. The toast's words change in
     // place while it loads (same tone, same Cancel), so it never flickers.
     const ac = new AbortController();
-    const stop = { undo: () => ac.abort(), actionLabel: "Cancel", tone: "loading" as const, duration: Infinity };
+    const stop = { undo: () => ac.abort(), actionLabel: "Cancel", tone: "loading" as const, glyph: "download" as const };
     const t = e.size > 512 * 1024 ? toast(`Loading ${e.name}…`, stop) : null;
     const progress = (done: number, total: number) => !ac.signal.aborted && t?.update(`Loading ${e.name}… ${formatSize(done)} of ${formatSize(total)}`, stop);
     (fetch ? fetch(progress, ac.signal) : readWhole(client, e.path, { onProgress: progress, signal: ac.signal }).then((r) => r.blob))
@@ -74,7 +74,7 @@ export function useFileActions({ workspaceId, phone, onSent }: { workspaceId?: s
         return giveToDevice(platform, blob, e.name);
       })
       .then(
-        (how) => (t ? t.update(how === "shared" ? "Ready" : `${e.name} downloaded`, { tone: "success" }) : how === "downloaded" && toast(`${e.name} downloaded`, { tone: "success" })),
+        (how) => (t ? t.update(how === "shared" ? "Ready" : `${e.name} downloaded`, { tone: "success", glyph: "download" }) : how === "downloaded" && toast(`${e.name} downloaded`, { tone: "success" })),
         (err: Error) => {
           if (err instanceof Aborted || ac.signal.aborted) {
             t?.dismiss();

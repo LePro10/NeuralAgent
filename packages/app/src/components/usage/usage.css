@@ -193,6 +193,8 @@
 }
 .na-usage__more {
   align-self: flex-start;
+  /* The words start on the column's edge, not the button's. */
+  margin-inline-start: calc(-1 * var(--fg-space-3));
 }
 
 .na-usage__note {
