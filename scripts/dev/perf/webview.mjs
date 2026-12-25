@@ -36,6 +36,15 @@ export async function openWebView(url, init) {
     pid: await pid,
     /** Runs the body of an async function in the page. */
     js: (body) => new Promise((ok, no) => (asked.push({ ok, no }), child.stdin.write(`${body.replace(/\s*\n\s*/g, " ")}\n`))),
+    /** Collects the page's garbage, a few times (what one round lets go of frees more). False: it cannot. */
+    gc: async () => {
+      let can = "0";
+      for (let i = 0; i < 4; i++) {
+        can = await new Promise((ok, no) => (asked.push({ ok, no }), child.stdin.write("gc\n")));
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      return can === "1";
+    },
     close: () => (child.kill(), rmSync(dir, { recursive: true, force: true })),
   };
 }
