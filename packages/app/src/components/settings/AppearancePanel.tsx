@@ -3,7 +3,8 @@
 // it is saved on this device: the look in `packages/ui/ui/lib/design.ts`, light/dark in
 // `lib/theme.ts`, the size in `lib/zoom.ts`.
 import { EDGE_LIGHTS, FLUID_ACCENTS, RUN_BAR_LIGHTS, fluidAccentColor, haptic, setAiLight, setFluidPrefs, useFluidPrefs, type EdgeLight, type RunBarLight } from "@neuralagent/ui";
-import { Button, CircleLefthalfFilledIcon, ColorPicker, MoonIcon, SegmentedControl, SettingRow, SettingsGroup, Slider, SunIcon, prefersReducedMotion } from "fluid-goo";
+import { ArrowUpIcon, Button, CircleLefthalfFilledIcon, ColorPicker, Glass, MoonIcon, SegmentedControl, SettingRow, SettingsGroup, Slider, SunIcon } from "fluid-goo";
+import { WALLPAPERS, useWallpaper } from "@neuralagent/ui";
 import { usePlatform } from "../../lib/store";
 import { useTheme, type Appearance } from "../../lib/theme";
 import { useZoom, ZOOM_STEPS } from "../../lib/zoom";
@@ -11,6 +12,7 @@ import { LightPreview } from "./LightPreview";
 import { ScreenCorners, hasScreenCorners } from "./ScreenCorners";
 import { WallpaperPicker } from "./WallpaperPicker";
 import { SelectRow, Stack, SwitchRow, Value } from "./kit";
+import { useSettingsNav } from "./nav";
 
 const MODES: { value: Appearance; label: string; icon: React.ReactNode }[] = [
   { value: "system", label: "System", icon: <CircleLefthalfFilledIcon /> },
@@ -44,21 +46,63 @@ const EDGE_OPTIONS = EDGE_LIGHTS.map((value) => ({ value, ...EDGE[value] }));
 
 export const modeLabel = (a: Appearance | undefined) => MODES.find((m) => m.value === (a ?? "system"))?.label ?? "System";
 
+/** Appearance's background page (pushed): the picker alone. */
+export const backgroundDetail = () => ({
+  title: "Background",
+  node: (
+    <SettingsGroup footer="A picture behind the window for the glass to bend. Light and dark each have their own.">
+      <WallpaperPicker />
+    </SettingsGroup>
+  ),
+});
+
+/** A piece of the app's glass over the lines of a transcript: what clarity and accent do, live. */
+function GlassSample() {
+  return (
+    <div className="na-set-glass" aria-hidden>
+      <div className="na-set-glass__text">
+        <p className="na-set-glass__me">Why does the login test fail?</p>
+        <p>The token expires before the second request. I moved the refresh in front of it and ran the tests.</p>
+        <p className="na-set-glass__code">✓ auth.test.ts — 14 passed</p>
+        <p>Everything is green. The change is in session.ts, three lines. Want me to commit it?</p>
+      </div>
+      <Glass radius="full" className="na-set-glass__bar">
+        <span>Message your agent</span>
+        <span className="na-set-glass__send">
+          <ArrowUpIcon size={14} />
+        </span>
+      </Glass>
+    </div>
+  );
+}
+
 export function AppearancePanel() {
+  const nav = useSettingsNav();
+  const wallpaper = useWallpaper();
   const appearance = useTheme((t) => t.appearance) ?? "system";
   const setAppearance = useTheme((t) => t.setAppearance);
   const { accent, translucency, tint, light } = useFluidPrefs();
   const zoomable = !!usePlatform().zoom;
   return (
     <Stack>
-      <SettingsGroup title="Theme">
+      <SettingsGroup>
+        <GlassSample />
+        <SettingRow
+          data-setting="clarity"
+          className="na-set-row--stack"
+          label="Glass"
+          description="How much shows through bars, menus and sheets"
+          keywords={["clarity", "translucency", "frosted", "clear", "blur"]}
+          control={<SegmentedControl aria-label="Glass clarity" size="sm" options={CLARITY} value={clarityOf(translucency)} onValueChange={(v) => setFluidPrefs({ translucency: Number(v) })} />}
+        />
         <SettingRow
           data-setting="mode"
-          label="Appearance"
-          keywords={["light", "dark", "system", "mode", "theme"]}
+          className="na-set-row--stack"
+          label="Theme"
+          keywords={["light", "dark", "system", "mode", "appearance"]}
           control={
             <SegmentedControl
-              aria-label="Appearance"
+              aria-label="Theme"
               size="sm"
               options={MODES}
               value={appearance}
@@ -71,6 +115,7 @@ export function AppearancePanel() {
         />
         <SettingRow
           data-setting="accent"
+          className="na-set-row--stack"
           label="Accent"
           keywords={["colour", "color"]}
           control={
@@ -89,37 +134,43 @@ export function AppearancePanel() {
             />
           }
         />
-      </SettingsGroup>
-
-      <SettingsGroup title="Glass">
-        <SettingRow
-          data-setting="clarity"
-          label="Clarity"
-          description="How much shows through bars, menus and sheets"
-          keywords={["translucency", "frosted", "clear", "blur"]}
-          control={<SegmentedControl aria-label="Clarity" size="sm" options={CLARITY} value={clarityOf(translucency)} onValueChange={(v) => setFluidPrefs({ translucency: Number(v) })} />}
-        />
         <SettingRow
           data-setting="tint"
           label="Tint"
-          description="How much of the accent colours the window"
+          description="Accent colour in the window"
           control={<Slider className="na-set-slider" aria-label="Tint" min={0} max={100} step={5} value={Math.round(tint * 100)} onValueChange={(v) => setFluidPrefs({ tint: v / 100 })} />}
+        />
+        <SettingRow
+          data-setting="wallpaper"
+          label="Background"
+          keywords={["wallpaper", "picture", "image"]}
+          detail={WALLPAPERS.find((w) => w.id === wallpaper)?.name ?? "None"}
+          onClick={() => {
+            const to = backgroundDetail();
+            nav.push("background", to.title, to.node);
+          }}
         />
       </SettingsGroup>
 
-      <SettingsGroup title="Background" footer="A picture behind the window for the glass to bend. None keeps the built-in light. Light and dark each have their own image.">
-        <WallpaperPicker />
-      </SettingsGroup>
-
-      <SettingsGroup title="AI light" footer="The Apple Intelligence light: it shows what an agent is doing and stays on wherever you click. With many agents open, an edge that only lights for alerts points at the one that needs you.">
+      <SettingsGroup title="AI light" footer="Shows what an agent is doing. “Only alerts” keeps it for agents that need you or failed.">
+        <LightPreview light={light} />
         <SelectRow stack
           anchor="light"
           label="Run bar"
-          description="The capsule over a chat, the island on the phone"
+          description="Over a chat; the island on a phone"
           keywords={["glow", "light", "island", "status", "rgb", "apple intelligence"]}
           value={light.runBar}
           options={RUN_BAR_OPTIONS}
           onChange={(runBar) => setAiLight({ runBar })}
+        />
+        <SelectRow stack
+          anchor="light-edge"
+          label="Pane edge"
+          description="The screen's edge on a phone"
+          keywords={["glow", "light", "edge", "border", "window", "needs you", "alerts", "rgb", "apple intelligence"]}
+          value={light.window}
+          options={EDGE_OPTIONS}
+          onChange={(window) => setAiLight({ window })}
         />
         <SwitchRow
           anchor="light-composer"
@@ -129,28 +180,9 @@ export function AppearancePanel() {
           checked={light.composer}
           onChange={(composer) => setAiLight({ composer })}
         />
-        <SelectRow stack
-          anchor="light-edge"
-          label="Pane edge"
-          description="The edge of an agent's pane, the screen's edge on the phone"
-          keywords={["glow", "light", "edge", "border", "window", "needs you", "alerts", "rgb", "apple intelligence"]}
-          value={light.window}
-          options={EDGE_OPTIONS}
-          onChange={(window) => setAiLight({ window })}
-        />
-        <LightPreview light={light} />
       </SettingsGroup>
 
       {hasScreenCorners() && <ScreenCorners />}
-
-      <SettingsGroup title="Motion">
-        <SettingRow
-          label="Reduce motion"
-          description="Follows the setting of your system"
-          keywords={["animation", "accessibility"]}
-          control={<Value>{prefersReducedMotion() ? "On" : "Off"}</Value>}
-        />
-      </SettingsGroup>
 
       {zoomable && <InterfaceSize />}
     </Stack>

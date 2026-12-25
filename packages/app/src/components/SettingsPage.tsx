@@ -215,11 +215,21 @@ export function PhoneSettingsSection({ id: asked, detail }: { id: string; detail
 /** The section the dialog showed last, for as long as the app runs. */
 let lastSection: SectionId = "appearance";
 
+/**
+ * Settings pours out of the account row at the sidebar's foot and back into it, however it was asked
+ * for (a click there, ⌘, the palette). Without the sidebar the dialog finds its own trigger.
+ */
+const ACCOUNT_ROW = {
+  get current() {
+    return document.querySelector<HTMLElement>('[aria-label$=", settings"]');
+  },
+};
+
 /** Settings over the page: opened by ⌘, the sidebar's foot, the palette or `requestSettingsSection`. */
 export function SettingsDialog() {
   const open = useSettingsRoute((r) => r.open);
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && closeSettings()} title="Settings" size="lg" closeLabel="Close Settings" className="na-settings">
+    <Dialog originRef={ACCOUNT_ROW} open={open} onOpenChange={(o) => !o && closeSettings()} title="Settings" size="lg" closeLabel="Close Settings" className="na-settings">
       <DialogBody />
     </Dialog>
   );
@@ -312,7 +322,7 @@ function DialogBody() {
           title: detail.title,
           element: (
             <>
-              <NavigationBar title={detail.title} titleDisplay="inline" scrollEdge="soft" />
+              <NavigationBar title={detail.title} titleDisplay="inline" />
               <Settings className="na-settings__content">{detail.node}</Settings>
             </>
           ),
@@ -344,7 +354,7 @@ function DialogBody() {
         <div ref={main} className="na-settings__main">
           {landed && (
             <PaneStack className="na-settings__stack" swipeBack={false} panes={panes} onPanesChange={(next) => next.length === 0 && setDetail(null)}>
-              <NavigationBar title={section.title} titleDisplay="inline" scrollEdge="soft" />
+              <NavigationBar title={section.title} titleDisplay="inline" />
               <PageFrameContext.Provider value={OwnPageFrame}>
                 <Settings key={section.id} className="na-settings__content">
                   {section.render()}
