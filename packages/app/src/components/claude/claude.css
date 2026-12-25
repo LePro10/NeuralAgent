@@ -40,10 +40,13 @@
   @container cc-view (max-width: 340px) {
     .cc-body > *, .cc-layer > * { --cc-inset: var(--fg-space-3); }
   }
+  /* The task is the row's name and gives way at its end; the kind of agent stands behind it. */
+  .cc-body .fg-cc-subagent__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .cc-body .fg-cc-subagent__desc { flex: 0 1000 auto; }
   /* Narrow: a subagent's row keeps its task readable; the "Background" tag goes (its ring and time
-     say it still runs). */
+     say it still runs), and so does the kind of agent (its page names it). */
   @container cc-view (max-width: 560px) {
-    .cc-body .fg-cc-subagent__tag { display: none; }
+    .cc-body .fg-cc-subagent__tag, .cc-body .fg-cc-subagent__desc { display: none; }
   }
   /* A file name in a table cell stays whole ("src/form.ts", not "src/form.t / s"): the other
      column wraps, and a table too wide scrolls sideways. */

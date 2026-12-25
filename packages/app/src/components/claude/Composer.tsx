@@ -401,7 +401,6 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         state={asking ? "waiting-for-approval" : busy ? "busy" : "idle"}
         onInterrupt={stop}
         gate={gate.node}
-        keepKeyboard={phone}
         autoFocus={keys && !phone && !asking}
         light
         look={composerLight ? "intelligence" : "accent"}

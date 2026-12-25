@@ -338,3 +338,8 @@ export function readable(text: string, pictures = false): string {
   const t = text.replace(UPLOADED, (p) => p.replace(/"/g, "").split(/[\\/]/).pop()!.replace(/^\d{10,}-/, ""));
   return (pictures ? t.replace(/\[Image #\d+\]/g, "").replace(/ {2,}/g, " ") : t).trim();
 }
+
+/** A background task's end in the words of the rest of the chat: `Agent "Survey" completed` is "Survey finished". */
+export function taskLine(summary: string | undefined): string {
+  return (summary ?? "").replace(/^(?:Agent|Background command) "(.+)" (?:completed|finished)(?=$|[ .(])/s, "$1 finished");
+}

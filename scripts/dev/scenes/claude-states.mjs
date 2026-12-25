@@ -65,14 +65,17 @@ async function openChatView({ p, tap, sleep, phone, workspaceId }) {
   await p.reload();
   await sleep(3000);
   if (phone) {
-    // The agent's row in the phone's inbox (components/agents/rows.tsx).
-    const row = p.locator(".na-agent-row").filter({ hasText: "Rewrite the README intro" }).first();
-    await tap((await row.count()) ? row : p.getByText("Rewrite the README intro").first()).catch(() => {});
+    // The phone starts where it was left (often Projects): the agent's row is on the Agents tab
+    // (components/agents/rows.tsx).
+    await tap(p.locator(".fg-tabbar__item").filter({ hasText: "Agents" }).first()).catch(() => {});
+    await sleep(900);
+    await tap(p.locator(".na-agent-row__open").filter({ hasText: "Rewrite the README intro" }).first()).catch(() => {});
     await sleep(2000);
   }
   const chat = p.getByRole("tab", { name: "Chat" }).first();
   if (await chat.count()) await chat.click().catch(() => {});
   await sleep(2500);
+  if (!(await p.locator(".cc-body").count())) throw new Error("the chat did not open (openChatView)");
 }
 // Scroll the transcript to its end (UI-dependent selector, `.cc-scroll` today).
 const scrollEnd = (p) => p.locator(".cc-scroll").first().evaluate((el) => el.scrollTo(0, el.scrollHeight)).catch(() => {});

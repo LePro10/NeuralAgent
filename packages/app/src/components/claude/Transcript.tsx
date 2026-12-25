@@ -32,7 +32,7 @@ import { modelName } from "./models";
 import type { Row, TurnSlice } from "./renderWindow";
 import { AgentCards } from "./Subagents";
 import { Output, picName, picsOf, Todos } from "./tools";
-import { inputOf, readable, str, toolArg, todosOf, type Res, type Use } from "./toolText";
+import { deniedReason, inputOf, readable, str, toolArg, todosOf, type Res, type Use } from "./toolText";
 import { planReceipt, planTitle, questionReceipt, turnFooter, turnState, type PromptTurn, type ReceiptData } from "./transcriptData";
 
 export const time = (ts: number) => (ts ? new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
@@ -265,6 +265,12 @@ function LiveLine({ activity, runBar }: { activity: Activity; runBar: boolean })
   );
 }
 
+/** The CLI ends a turn after a "no" with its own "Interrupted": the step above says "Denied" already. */
+function afterDeny(r: Extract<Row, { t: "system" }>, before: Row | undefined): boolean {
+  if (r.m.kind !== "notice" || textOf(r.m) !== "Interrupted" || !before || before.t === "system") return false;
+  return deniedReason(before.e.res.get(before.e.ids.at(-1) ?? "")) !== null;
+}
+
 const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, working, waiting, activity, runBar }: {
   t: PromptTurn;
   /** The rows inside the render window; `whole`: from the first one on; `open`: more come below it. */
@@ -286,8 +292,8 @@ const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, w
   const body = (
     <>
       {t.user && whole && <PromptRows m={t.user.m} />}
-      {rows.map((r) => {
-        if (r.t === "system") return <SystemEntry key={r.key} m={r.m} />;
+      {rows.map((r, i) => {
+        if (r.t === "system") return afterDeny(r, rows[i - 1]) ? null : <SystemEntry key={r.key} m={r.m} />;
         const newest = r.e === lastTurn;
         const live = tail && working && newest;
         return <PieceView key={r.key} p={r.p} e={r.e} running={tail && newest ? running : NONE} streaming={live && r.end} copy={(hover || newest) && !live && r.lastText} />;

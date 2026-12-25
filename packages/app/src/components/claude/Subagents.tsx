@@ -50,13 +50,14 @@ function card(use: Use, res: Res | undefined, running: boolean, ctx: React.Conte
   const agentId = agentIdOf(task, meta?.agent_id);
   // Still running without an id: open anyway, the view picks the id up when it arrives.
   const canOpen = !!ctx.open && (!!agentId || live);
-  const name = task ? typeOf(task) : str(input.subagent_type) && str(input.subagent_type) !== "general-purpose" ? str(input.subagent_type) : "Agent";
+  // The task is the name of the row: five "reviewer" in a column say nothing apart.
+  const type = task ? typeOf(task) : str(input.subagent_type) !== "general-purpose" ? str(input.subagent_type) : "";
   return (
     <SubagentCard
       key={use.id}
       data-agent={agentId ?? use.id}
-      name={name}
-      description={desc}
+      name={desc}
+      description={type && type !== "Agent" ? type : undefined}
       status={live ? "running" : status === "failed" ? "failed" : status === "stopped" ? "stopped" : "done"}
       background={status === "background"}
       lastAction={task && live ? stepOf(task) || undefined : undefined}

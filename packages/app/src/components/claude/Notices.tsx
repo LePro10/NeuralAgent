@@ -10,6 +10,7 @@ import { memo, useState } from "react";
 import { textOf } from "./entries";
 import { Markdown, useExternalLinks } from "./Markdown";
 import { Output } from "./tools";
+import { taskLine } from "./toolText";
 import { noticeOf } from "./transcriptData";
 
 export function BlockNote({ block }: { block: CvBlock }) {
@@ -25,7 +26,7 @@ export function BlockNote({ block }: { block: CvBlock }) {
     case "task_note": {
       const bad = block.status === "failed" || block.status === "killed";
       return (
-        <ToolStep tool={block.kind === "bash" ? "Bash" : "Task"} status={bad ? "error" : "done"} title={block.summary || "A background task finished"}>
+        <ToolStep tool={block.kind === "bash" ? "Bash" : "Task"} status={bad ? "error" : "done"} title={taskLine(block.summary) || "A background task finished"}>
           {block.result?.trim() ? <Markdown text={block.result} compact /> : undefined}
         </ToolStep>
       );
