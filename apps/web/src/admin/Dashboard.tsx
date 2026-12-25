@@ -17,7 +17,7 @@ import {
   TrayIcon,
   type NavSection,
 } from "fluid-goo";
-import { LogoMark } from "@neuralagent/ui";
+import { LogoMark } from "@neuralagent/ui/components/effects/Logo.tsx";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Activity } from "./Activity";
 import { ApiKeys } from "./ApiKeys";

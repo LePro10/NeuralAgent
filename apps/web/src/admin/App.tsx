@@ -1,6 +1,6 @@
 import { Button, EmptyState, Skeleton, SignOutIcon, NosignIcon, ExclamationmarkTriangleFillIcon } from "fluid-goo";
 import { useCallback, useEffect, useState } from "react";
-import { LogoMark } from "@neuralagent/ui";
+import { LogoMark } from "@neuralagent/ui/components/effects/Logo.tsx";
 import { ApiError, api, finishSignIn, hasStoredSession, onSignedOut, restore, signOut, type Session } from "./api";
 import { Dashboard } from "./Dashboard";
 import { SignIn } from "./SignIn";

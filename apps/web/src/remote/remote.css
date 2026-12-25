@@ -1,7 +1,6 @@
 @import "@neuralagent/app/styles.css";
 
 @source "./";
-@source "../brand.tsx";
 
 /*
  * Before a computer is open (Remote.tsx `Screen`): the mark, one title and line, then the next
