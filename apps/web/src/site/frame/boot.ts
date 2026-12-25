@@ -13,11 +13,13 @@ import { countVisits } from "../ui/hit";
 function applyTheme() {
   try {
     const root = document.documentElement;
+    // From here on the library's stylesheet sets `color-scheme` from `data-fg-theme`. The snippet's inline value would win
+    // over it, and a theme switched later kept the text colours of the old one.
+    root.style.removeProperty("color-scheme");
     if (root.dataset.fgTheme) return;
     const stored = localStorage.getItem("fg-theme");
     const dark = stored === "dark" || (stored !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
     root.dataset.fgTheme = dark ? "dark" : "light";
-    root.style.colorScheme = dark ? "dark" : "light";
   } catch {
     /* storage blocked: the provider resolves the system scheme itself */
   }

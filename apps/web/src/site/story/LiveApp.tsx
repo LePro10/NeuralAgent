@@ -1,47 +1,27 @@
-// One live frame of the demo: a poster that shows instantly, an iframe that joins the shared world behind it, and a
-// cross-fade when the app has its first state. The iframe has a fixed internal size (the app needs a real desktop or
-// phone viewport) and is scaled with a transform to the box its parent gives it.
+// The running app in the story's window: an iframe of /demo/ at the app's real size, scaled to its box. It lies under the
+// still of the same moment (Screen.tsx); the story takes the still away when the app shows the same thing.
 //
-// The frame is inert until the visitor arms it (a mouse rests on it, a tap, or the "Type in the app" button). An inert
-// iframe cannot take the keyboard: the app's terminal focuses itself a second after it loads, and without this Tab and
-// Space would stop reaching the page (WCAG 2.1.2).
-//
-// The poster stays until the app's own launch screen has left, so the cross-fade never shows the splash.
+// The frame is inert until the visitor arms it (a mouse rests on it, a tap): an inert iframe cannot take the keyboard, and
+// without this Tab and Space would stop reaching the page (WCAG 2.1.2).
 //
 // Scroll guard. The demo page sets `overscroll-behavior: none`, so a wheel turned over a live frame would trap the
 // page. Rules: the iframe ignores the pointer until a mouse rests on it (touch always scrolls the page); a wheel over a
 // frame the visitor has not clicked into goes to the PAGE; after a click the app owns the wheel where it can scroll
 // something, and the page gets the rest. Escape or leaving the frame hands the page back.
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { DemoFrame, DemoView } from "../../demo/api";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import type { DemoFrame } from "../../demo/api";
+import { SIZE } from "./shots";
 import { waitForFrame } from "./world";
-import "./stage.css";
 
-export interface LiveFrameHandle {
-  /** The frame's control surface, once the app is ready. */
-  frame: () => DemoFrame | null;
-  /** Hand pointer and keyboard to the app (keyboard users: the "Use it here" button). */
-  engage: () => void;
-}
+const { w: IW, h: IH } = SIZE.desk;
 
 interface Props {
-  view: DemoView;
-  /** Internal viewport of the app, CSS px. */
-  iw: number;
-  ih: number;
-  /** iframe URL; null = not loaded yet (only the poster shows). */
-  src: string | null;
-  poster: string;
-  posterAlt: string;
+  src: string;
   title: string;
-  /** Called once per load when the app has its first state. */
-  onReady?: (frame: DemoFrame) => void;
-  /** The visitor pressed or typed inside the app. */
-  onInteract?: () => void;
-  /** Escape was pressed inside the app: the page has the keyboard back. */
-  onExit?: () => void;
-  className?: string;
-  eager?: boolean;
+  /** The app is what one sees (no still over it): only then it can be used. */
+  shown: boolean;
+  /** Called once the app has its first state and has painted. */
+  onReady: (frame: DemoFrame) => void;
 }
 
 /** Resolves when the app's own launch layer has left the frame (or after `timeout`): only then the poster may fade out. */
@@ -78,72 +58,40 @@ function canScroll(el: Element | null, dx: number, dy: number): boolean {
   return false;
 }
 
-export const LiveFrame = forwardRef<LiveFrameHandle, Props>(function LiveFrame({ view, iw, ih, src, poster, posterAlt, title, onReady, onInteract, onExit, className, eager }, ref) {
+export function LiveApp({ src, title, shown, onReady }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const el = useRef<HTMLIFrameElement>(null);
-  const frameRef = useRef<DemoFrame | null>(null);
-  const [live, setLive] = useState(false);
-  const [posterOk, setPosterOk] = useState(true);
   const [armed, setArmed] = useState(false);
   const engaged = useRef(false);
   const lastWheel = useRef(0);
-  const cb = useRef({ onReady, onInteract, onExit });
-  cb.current = { onReady, onInteract, onExit };
+  const ready = useRef(onReady);
+  ready.current = onReady;
 
   const release = () => {
     engaged.current = false;
     setArmed(false);
   };
-
-  useImperativeHandle(ref, () => ({
-    frame: () => frameRef.current,
-    engage: () => {
-      engaged.current = true;
-      setArmed(true);
-      const f = el.current;
-      if (!f) return;
-      f.inert = false;
-      f.tabIndex = 0;
-      requestAnimationFrame(() => {
-        try {
-          f.focus();
-          f.contentWindow?.focus();
-        } catch {
-          /* nothing to focus */
-        }
-      });
-    },
-  }));
+  useEffect(() => {
+    if (!shown) release();
+  }, [shown]);
 
   // Scale the fixed-size iframe to its box: one custom property, no React state.
   useLayoutEffect(() => {
     const b = box.current;
     if (!b) return;
-    const apply = () => b.style.setProperty("--k", String(b.clientWidth / iw));
+    const apply = () => b.style.setProperty("--k", String(b.clientWidth / IW));
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(b);
     return () => ro.disconnect();
-  }, [iw]);
-
-  useEffect(() => setPosterOk(true), [poster]);
-
-  // A new src (or none) means a fresh load.
-  useEffect(() => {
-    setLive(false);
-    frameRef.current = null;
-    release();
-  }, [src]);
+  }, []);
 
   const hook = () => {
     const doc = el.current?.contentDocument;
     if (!doc) return;
     doc.addEventListener(
       "pointerdown",
-      () => {
-        engaged.current = true;
-        cb.current.onInteract?.();
-      },
+      () => void (engaged.current = true),
       true,
     );
     doc.addEventListener(
@@ -158,10 +106,8 @@ export const LiveFrame = forwardRef<LiveFrameHandle, Props>(function LiveFrame({
           } catch {
             /* ignore */
           }
-          cb.current.onExit?.();
           return;
         }
-        cb.current.onInteract?.();
       },
       true,
     );
@@ -187,50 +133,31 @@ export const LiveFrame = forwardRef<LiveFrameHandle, Props>(function LiveFrame({
 
   const onLoad = () => {
     const f = el.current;
-    if (!f || !src) return;
+    if (!f) return;
     void waitForFrame(f).then((frame) => {
       if (!frame || el.current !== f) return;
-      frameRef.current = frame;
       hook();
-      void frame.ready
-        .then(() => launchGone(f.contentDocument))
-        .then(
-          () =>
-            new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))), // one painted frame of the app itself
-        )
-        .then(() => {
-          if (el.current !== f) return;
-          setLive(true);
-          cb.current.onReady?.(frame);
-        });
+      void frame.ready.then(() => launchGone(f.contentDocument)).then(() => {
+        // One painted frame of the app itself.
+        requestAnimationFrame(() => requestAnimationFrame(() => el.current === f && ready.current(frame)));
+      });
     });
   };
 
-  const style = { "--iw": `${iw}px`, "--ih": `${ih}px`, aspectRatio: `${iw} / ${ih}` } as CSSProperties;
   return (
     <div
       ref={box}
-      className={`lf${className ? ` ${className}` : ""}`}
-      data-view={view}
-      data-state={live ? "live" : src ? "loading" : "poster"}
-      data-armed={armed ? "" : undefined}
-      style={style}
+      className="live"
+      style={{ "--iw": `${IW}px`, "--ih": `${IH}px` } as CSSProperties}
       onPointerMove={(e) => {
-        if (!armed && e.pointerType === "mouse" && performance.now() - lastWheel.current > 450) setArmed(true);
+        if (shown && !armed && e.pointerType === "mouse" && performance.now() - lastWheel.current > 450) setArmed(true);
       }}
       onPointerDown={(e) => {
-        if (e.pointerType !== "mouse" && !armed) setArmed(true); // touch laptops: the first tap arms, the next ones use the app
+        if (shown && e.pointerType !== "mouse" && !armed) setArmed(true); // touch laptops: the first tap arms, the next ones use the app
       }}
       onPointerLeave={release}
     >
-      <div className="lf__poster" aria-hidden={live ? true : undefined}>
-        {posterOk ? (
-          <img src={poster} alt={live ? "" : posterAlt} width={view === "desk" ? 1280 : 390} height={view === "desk" ? 800 : 844} decoding="async" loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} onError={() => setPosterOk(false)} draggable={false} />
-        ) : (
-          <div className="lf__blank" role="img" aria-label={posterAlt} />
-        )}
-      </div>
-      {src && <iframe ref={el} className="lf__frame" title={title} src={src} onLoad={onLoad} allow="clipboard-write" tabIndex={-1} inert={!armed} />}
+      <iframe ref={el} title={title} src={src} onLoad={onLoad} allow="clipboard-write" tabIndex={-1} inert={!armed} data-armed={armed ? "" : undefined} />
     </div>
   );
-});
+}

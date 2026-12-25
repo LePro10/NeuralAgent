@@ -11,6 +11,9 @@ body { margin: 0; background: var(--fg-window, Canvas); }
 .na-frame-mark rect { fill: var(--fg-label); }
 .na-frame-mark rect.na-frame-mark__accent { fill: var(--fg-accent); }
 
+/* A phone's header has room for the name and the menu; the app is for a computer, and the page says how to get it there. */
+@media (max-width: 440px) { .na-frame-get { display: none; } }
+
 /* Footer fine print: the licence link reads as part of the line, not as a call to action. */
 .na-frame-legal a { color: inherit; text-decoration: underline; text-decoration-color: var(--fg-separator); text-underline-offset: 0.2em; }
 .na-frame-legal a:hover { text-decoration-color: currentColor; }

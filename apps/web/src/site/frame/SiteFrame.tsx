@@ -101,13 +101,14 @@ export function SiteFrame({ children, current, cta, maxWidth, className }: SiteF
     <FluidApp accent={FRAME_ACCENT} toaster={false}>
       <SitePage className={className} accent={FRAME_ACCENT} maxWidth={maxWidth}>
         <SiteHeader
-          variant="bar"
+          variant="island"
+          spy={false}
           brand="NeuralAgent"
           logo={<FrameMark />}
           brandHref="/"
           links={FRAME_NAV.map((l) => ({ label: l.label, href: l.href, current: bare(l.match) === here }))}
           actions={
-            <ButtonLink size="sm" href="/download/">
+            <ButtonLink className="na-frame-get" size="sm" href="/download/">
               Download
             </ButtonLink>
           }

@@ -1,0 +1,100 @@
+/* The story (Story.tsx): the lake, the stage, the window, the phone. */
+.story {
+  --cap-top: 88px;
+  --cap-h: 72px;
+  --cap-gap: 20px;
+  /* The header floats over the picture: the story starts under it. */
+  margin-top: calc(-1 * var(--na-header-h, 60px));
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* the window may be wider than a phone's page */
+  color: var(--fg-label);
+}
+
+/* One lake, twice: dawn in light, night in dark (public/lake, CC0 photographs by Greg Zaal and Jarod Guest, Poly Haven). */
+.story-sky {
+  grid-area: 1 / 1 / span 2;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100lvh;
+  background: var(--lake-tint) center 42% / cover no-repeat;
+}
+:root { --lake-tint: light-dark(#a9b5cf, #23273a); } /* token-ok: the picture's own middle tone, until it is there */
+[data-fg-theme="light"] .story-sky { background-image: url(/lake/wide-light.webp); }
+[data-fg-theme="dark"] .story-sky { background-image: url(/lake/wide-dark.webp); }
+@media (max-width: 959px) and (orientation: portrait) {
+  [data-fg-theme="light"] .story-sky { background-image: url(/lake/tall-light.webp); }
+  [data-fg-theme="dark"] .story-sky { background-image: url(/lake/tall-dark.webp); }
+}
+
+.story-hero, .story-track { grid-column: 1; position: relative; }
+.story-hero { grid-row: 1; align-self: start; padding: calc(var(--na-header-h, 60px) + 36px) var(--fg-site-gutter) 0; pointer-events: none; }
+.story-hero > * { pointer-events: auto; }
+.story-hero, .story-in { width: 100%; max-width: calc(var(--story-w) + 2 * var(--fg-site-gutter)); box-sizing: border-box; margin-inline: auto; }
+
+/* The window's width: its real size and up to a quarter more, as long as caption and window fit the screen. */
+.story { --story-w: clamp(720px, min(100cqi - 2 * var(--fg-site-gutter), (100svh - var(--cap-top) - var(--cap-h) - var(--cap-gap) - 28px) * 1.6), 1350px); }
+
+/* The stage lies over the hero by the height of the caption's place, so the window stands right under the hero's buttons. */
+.story-track { grid-row: 2; margin-top: calc(32px - var(--cap-top) - var(--cap-h) - var(--cap-gap)); height: calc(100svh + 4.25 * 72svh); }
+.story-stage { position: sticky; top: 0; height: 100svh; pointer-events: none; }
+.story-in { padding: var(--cap-top) var(--fg-site-gutter) 0; }
+
+/* ── the caption: type on the sky, flush with the window ── */
+.story-cap { height: var(--cap-h); margin-bottom: var(--cap-gap); display: flex; align-items: end; justify-content: space-between; gap: 32px; visibility: hidden; }
+.story-cap[data-on] { visibility: visible; }
+.story-title, .story-line { margin: 0; overflow: clip; overflow-clip-margin: 2px; }
+.story-title { font-family: var(--fg-font-display); font-size: 2rem; font-weight: var(--fg-weight-semibold); letter-spacing: -0.028em; line-height: 1.2; }
+.story-line { margin-top: 4px; font-size: 1.125rem; line-height: 1.45; letter-spacing: -0.01em; }
+.story-title > span, .story-line > span { display: block; animation: story-rise 0.52s cubic-bezier(0.32, 0.72, 0, 1) both; }
+.story-line > span { animation-delay: 0.04s; }
+@keyframes story-rise { from { transform: translateY(105%); } }
+.story-steps { flex: none; pointer-events: auto; }
+
+/* ── the window ── */
+.story-room { position: relative; }
+.story-win { position: relative; aspect-ratio: 1080 / 675; border-radius: 20px; pointer-events: auto; background: var(--fg-window); box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.16)), 0 2px 6px rgb(8 16 32 / 0.12), 0 32px 80px -16px rgb(8 16 32 / 0.42); }
+.shots, .live, .shots img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shots, .live { overflow: hidden; border-radius: inherit; }
+.shots img { display: block; object-fit: cover; object-position: 0 0; -webkit-user-select: none; user-select: none; }
+.shots { pointer-events: none; }
+.shots[data-hidden] { visibility: hidden; }
+.live iframe { position: absolute; left: 0; top: 0; width: var(--iw); height: var(--ih); border: 0; transform-origin: 0 0; transform: scale(var(--k, 1)); pointer-events: none; color-scheme: normal; }
+.live iframe[data-armed] { pointer-events: auto; }
+/* The Allow button of the still, pressable where it is drawn. */
+.story-allow { position: absolute; z-index: 2; margin: 0; padding: 0; border: 0; border-radius: 999px; background: transparent; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.story-allow::after { content: ""; position: absolute; inset: -6px; } /* a finger's size */
+@media (hover: hover) { .story-allow:hover { background: rgb(255 255 255 / 0.12); } }
+.story-allow:active { background: rgb(0 0 0 / 0.14); }
+.story-allow:focus-visible { outline: 3px solid var(--fg-focus-ring-color); outline-offset: 3px; }
+
+/* ── the phone: the same height as the window, over the two panes that are done ── */
+.story-phone { position: absolute; top: 3.5%; right: 6.5%; height: 97%; aspect-ratio: 360 / 740; border-radius: 40px; background: var(--fg-window); visibility: hidden; pointer-events: auto; box-shadow: 0 0 0 7px var(--fg-site-bezel, #111), 0 0 0 8px rgb(255 255 255 / 0.18), 0 40px 90px -10px rgb(4 10 24 / 0.6); will-change: transform; } /* token-ok: the device's own edge */
+
+/* The chapters as text, for a screen reader: the caption on stage shows one at a time. */
+.story-text { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; list-style: none; }
+
+/* ── a narrow page: one looks along the small window, its first pane as wide as the screen ── */
+@media (max-width: 959px) {
+  .story {
+    --pane: min(100cqi - 2 * var(--fg-site-gutter), 420px, (100svh - 68px - var(--cap-h) - var(--cap-gap) - 12px) * 0.674); /* all of it on the screen */
+    --pane-h: calc(var(--pane) / 0.3893 * 520 / 900);
+    --cap-h: 104px;
+    --cap-gap: 14px;
+    --cap-top: clamp(68px, (100svh - var(--cap-h) - var(--cap-gap) - var(--pane-h)) * 0.6, 160px); /* a tall screen: the group a little below the middle */
+    --story-w: 100cqi;
+  }
+  .story-in { max-width: none; }
+  .story-cap { align-items: end; }
+  .story-title { font-size: 1.625rem; line-height: 1.15; text-wrap: balance; }
+  .story-line { font-size: 1rem; line-height: 1.4; text-wrap: pretty; }
+  .story-room { height: var(--pane-h); }
+  .story-win { width: calc(var(--pane) / 0.3893); aspect-ratio: 900 / 520; border-radius: 18px; will-change: transform; }
+  .story-phone { top: 0; right: auto; left: 0; right: 0; margin-inline: auto; width: var(--pane); height: auto; aspect-ratio: 360 / 540; border-radius: 28px; box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)), 0 -10px 60px rgb(4 10 24 / 0.4); }
+  .story-stage { overflow: clip; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-title > span, .story-line > span { animation: none; }
+}
