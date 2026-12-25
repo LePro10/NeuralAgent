@@ -99,6 +99,7 @@
   .cc-jump { position: absolute; right: max(var(--cc-inset), calc(50% - var(--cc-measure) / 2)); bottom: var(--fg-space-3); z-index: 3; }
 
   /* An empty chat: the greeting sits in the middle of what is left above the composer. */
+  .cc-transcript > .fg-agent-transcript__empty { flex: 1 1 auto; }
   .cc-empty { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 0; padding-block: var(--fg-space-6); }
 
   .cc-empty .fg-chat-greeting__title { text-wrap: balance; }

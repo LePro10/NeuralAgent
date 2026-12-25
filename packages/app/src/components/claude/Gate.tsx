@@ -5,19 +5,21 @@
  * transcript. Answers go through `act` (the daemon's `CvAction` when it plays them, else the
  * client types the keys), exactly as the menu on the CLI's screen expects them.
  *
- * The Gate mirrors the CLI: one question on screen at a time, a tick toggles on the CLI, and a
- * message sent from the composer while it waits is the reason to deny, the feedback on a plan
- * or the typed answer (`send`).
+ * Questions are one card: every one of them is chosen here, in any order, and the daemon plays the
+ * answers into the CLI's dialog when they are sent. Without that (an older daemon, a dialog someone
+ * already works on in the terminal) the Gate mirrors the CLI: one question at a time, a tick toggles
+ * there. A message sent from the composer while it waits is the reason to deny, the feedback on a
+ * plan or the typed answer (`send`).
  */
-import type { CvMeta, CvOption, CvPrompt } from "@neuralagent/protocol";
+import type { CvAnswer, CvMeta, CvOption, CvPrompt, CvQuestionItem } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
 import { AgentAsk, Button, ChevronDownIcon, TerminalOutput, type AskPermissionAnswer, type AskPlanAnswer, type AskQuestionAnswer } from "fluid-goo";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useClient } from "../../lib/store";
 import { act, runKeys, serverActions, takeRewind } from "./actions";
 import { gatePlaceholder, menuView, permissionView, planOption, planView, sendWhileAsking, type PermissionView, type SendWhileAsking } from "./asks";
 import { useRel } from "./cwd";
-import { currentQuestion, denyKeys, freeTextKeys, NEXT_TAB, pickKeys, planFeedbackKeys, planText, promptKind, questionsOf, screenOptions } from "./promptState";
+import { currentQuestion, denyKeys, ESC, freeTextKeys, NEXT_TAB, pickKeys, planFeedbackKeys, planText, promptKind, questionsOf, screenOptions } from "./promptState";
 import { rememberReceipt } from "./receipts";
 import { EditBody } from "./tools";
 import { planTitle } from "./transcriptData";
@@ -37,6 +39,25 @@ function Change({ children }: { children: ReactNode }) {
       </Button>
     </div>
   );
+}
+
+/** Enter on the option that is already chosen answers; on any other it chooses (the card's own key). */
+function submitOnEnter(e: KeyboardEvent<HTMLElement>) {
+  if (e.key !== "Enter" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing) return;
+  if (!(e.target as HTMLElement).closest('[role="radio"][aria-checked="true"]')) return;
+  const go = e.currentTarget.querySelector<HTMLButtonElement>(".fg-ask__actions .fg-button--primary:not(:disabled)");
+  if (!go) return;
+  e.preventDefault();
+  e.stopPropagation();
+  go.click();
+}
+
+/** What was chosen on the card, in the CLI's labels. */
+function cvAnswer(q: CvQuestionItem, a: AskQuestionAnswer["answers"][number] | undefined): CvAnswer {
+  const ids = a?.value == null ? [] : Array.isArray(a.value) ? a.value : [a.value];
+  const labels = ids.flatMap((id) => q.options[Number(id)]?.label ?? []);
+  const other = a?.text?.trim();
+  return { labels: other && !q.multi_select ? [] : labels, ...(other ? { other } : {}) };
 }
 
 export interface GateInput {
@@ -71,7 +92,8 @@ export function useGate({ sid, prompt, pending, phone, focused, meta }: GateInpu
   const live = serverActions(meta);
   /** One answer per prompt on screen: a second tap while the CLI moves on sends nothing. */
   const sent = useRef<string | null>(null);
-  const key = prompt ? (prompt.id ?? `${prompt.title}|${prompt.options.map((o) => o.label).join("|")}`) : null;
+  // (Questions keep one identity while the daemon walks through their tabs.)
+  const key = prompt ? (prompt.question?.tool_use_id ?? prompt.id ?? `${prompt.title}|${prompt.options.map((o) => o.label).join("|")}`) : null;
 
   // An answered ask leaves at once (its receipt is in the transcript) instead of standing there,
   // still tappable, until the CLI has moved on. Should the answer not take, it is back after a moment.
@@ -175,7 +197,44 @@ export function useGate({ sid, prompt, pending, phone, focused, meta }: GateInpu
     };
   }
 
-  // ── a question (AskUserQuestion): the one the CLI shows now ──
+  // ── questions (AskUserQuestion), answered in one go ──
+  const asked = prompt.question?.questions;
+  if (kind === "question" && live && asked?.length && !prompt.question!.tab) {
+    const reply = (answers: CvAnswer[]) =>
+      once(() =>
+        act(client, sid, live, { k: "answer_question", answers, ...(prompt.id ? { prompt_id: prompt.id } : {}) }, []).catch((e) => {
+          sent.current = null;
+          setGone(null);
+          fail(e);
+        }),
+      );
+    const options = asked.map((q) => q.options.map((o, i) => ({ id: String(i), label: o.label, description: o.description || undefined })));
+    const one = asked.length === 1;
+    const first = asked[0]!;
+    return {
+      node: (
+        <AgentAsk
+          key={key}
+          presentation="gate"
+          data-ask="question"
+          autoFocus={auto}
+          numberKeys={focused}
+          onKeyDownCapture={submitOnEnter}
+          {...(one
+            ? { title: first.question, eyebrow: first.header || undefined, options: options[0], selection: first.multi_select ? ("multiple" as const) : ("single" as const), allowText: "other" as const }
+            : { questions: asked.map((q, i) => ({ header: q.header || undefined, title: q.question, options: options[i], selection: q.multi_select ? ("multiple" as const) : ("single" as const), allowText: "other" as const })) })}
+          onSkip={dismiss}
+          skipLabel="Cancel"
+          onAnswer={(a: AskQuestionAnswer) => reply(asked.map((q, i) => cvAnswer(q, a.answers[i])))}
+        />
+      ),
+      placeholder: one ? "Type your own answer" : "Or answer in your own words",
+      // One question: the words are its answer. Several: they answer all of them, so the dialog goes and Claude reads the message.
+      send: (text) => (one ? reply([{ labels: [], other: text }]) : once(() => runKeys(client, sid, [{ write: ESC }, { wait: 450 }, { prompt: text }]).catch(fail)), true),
+    };
+  }
+
+  // ── a question the CLI shows now, one at a time ──
   if (kind === "question") {
     const qs = questionsOf(pending, prompt);
     const tab = currentQuestion(qs, prompt);
@@ -193,6 +252,7 @@ export function useGate({ sid, prompt, pending, phone, focused, meta }: GateInpu
       "data-ask": "question",
       autoFocus: auto,
       numberKeys: focused,
+      onKeyDownCapture: submitOnEnter,
       title,
       eyebrow,
       options: shown.map((o) => ({ id: String(o.index), label: o.label, description: o.description ?? desc(o.label) })),

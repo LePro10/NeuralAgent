@@ -42,6 +42,8 @@
   .cc-composer .fg-agent-composer .fg-composer .fg-composer__footer {
     position: relative;
     z-index: 2;
+    /* It lies over the glass: only its controls take the pointer, Send and the glass keep theirs. */
+    pointer-events: none;
     box-sizing: border-box;
     flex-wrap: nowrap;
     gap: 2px;
@@ -49,6 +51,8 @@
     margin-block-start: calc(-1 * var(--cc-row));
     padding-inline: calc(var(--cc-edge) + var(--cc-round) + 2px) calc(var(--cc-edge) + 30px + 4px);
   }
+  .cc-composer .fg-composer__footer :is(button, .fg-menu-anchor) { pointer-events: auto; }
+  .cc-composer .fg-composer__field { cursor: text; }
   .cc-composer .fg-cc-composer__controls { gap: 2px; }
   .cc-composer .fg-agent-composer__footer-end { gap: 2px; min-width: 0; }
   /* The pills are words in the glass; only what deserves a second look (a mode that asks nothing) keeps its tint. */

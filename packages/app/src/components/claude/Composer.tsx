@@ -351,6 +351,12 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   return (
     <div
       className={focused ? "cc-composer" : "cc-composer cc-composer--rest"}
+      // The whole glass is the field: a press between the controls puts the cursor into it.
+      onMouseDown={(e) => {
+        if (asking || !(e.target as HTMLElement).matches?.(".fg-composer__field, .fg-composer__text")) return;
+        e.preventDefault();
+        field.current?.focus();
+      }}
       onPasteCapture={(e) => {
         // Files in the clipboard are the composer's own paste; this is the shell's clipboard image.
         if (filesOf(e.clipboardData).length) return;
