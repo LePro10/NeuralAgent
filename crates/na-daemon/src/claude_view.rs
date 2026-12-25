@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use tokio::sync::broadcast;
 
 use crate::core::{Core, err, now_ms};
-use crate::cv_ask::Asks;
+use crate::cv_ask::{self, Asks};
 use crate::cv_parse::{self, QueueOp, ShellLine};
 use crate::cv_tasks::{self, Tasks};
 use crate::{cv_commands, cv_image, cv_screen};
@@ -691,6 +691,13 @@ impl TailState {
                 }
                 _ => {}
             }
+            // The owner spoke: whatever was asked before that is over, answered or not (a killed session).
+            if p.tool_uses.is_empty()
+                && p.tool_results.is_empty()
+                && p.msg.as_ref().is_some_and(|m| m.role == CvRole::User && m.kind.is_none())
+            {
+                self.asking.clear();
+            }
             if !self.sidechain {
                 for (id, name, input) in &p.tool_uses {
                     self.tasks.tool_use(name, id, input, ts);
@@ -893,20 +900,21 @@ impl TailState {
     fn enrich(&self, p: Option<CvPrompt>) -> Option<CvPrompt> {
         let mut p = p?;
         let mut kind = cv_screen::classify(&p);
-        let asking = self.asking.last();
-        if let Some((id, name, input)) = asking
-            && name == "AskUserQuestion"
-            && kind != "permission"
-        {
+        let call = |tool: &str| self.asking.iter().rev().find(|(_, name, input)| name == tool && cv_ask::about(&p, name, input));
+        if let Some((id, _, input)) = call("AskUserQuestion") {
             kind = "question";
             p.question = Some(question_of(id, input));
-        }
-        if let Some((_, name, input)) = asking
-            && name == "ExitPlanMode"
-            && (kind == "plan" || kind == "menu" || kind == "permission")
-        {
+        } else if cv_ask::about(&p, "ExitPlanMode", &Value::Null) {
             kind = "plan";
-            p.plan = input["plan"].as_str().map(str::to_string);
+            // The call the hook announced; the transcript may still end with an older one.
+            let hook = self.asks.plan();
+            let written =
+                |id: Option<&str>| self.asking.iter().rev().find(|(i, name, _)| name == "ExitPlanMode" && id.is_none_or(|id| id == i));
+            p.plan = match hook {
+                Some((_, Some(text))) => Some(text.to_string()),
+                Some((id, None)) => written(id).and_then(|c| c.2["plan"].as_str()).map(str::to_string),
+                None => written(None).and_then(|c| c.2["plan"].as_str()).map(str::to_string),
+            };
         }
         if kind == "permission" {
             let (tool, cut) = self.asks.tool();
@@ -1423,7 +1431,7 @@ impl Core {
 
     /// Screen state into the tail: menu, activity, busy, mode, effort. Returns (prompt changed, meta changed).
     fn cv_screen_into(&self, sid: &Id, st: &mut TailState, screen: &str) -> (bool, bool) {
-        let shown = crate::cv_ask::dialog(screen);
+        let shown = cv_ask::dialog(screen);
         st.asks.see(shown.as_ref(), Instant::now());
         let prompt = st.enrich(shown);
         let activity = detect_activity(screen);
@@ -1465,7 +1473,7 @@ impl Core {
             let pty = self.pty(&sid).ok();
             let read = || pty.as_ref().map(|p| p.screen_text()).unwrap_or_default();
             let mut screen = read();
-            if crate::cv_ask::dialog(&screen).is_none() && tail.st.lock().prompt.is_some() {
+            if cv_ask::dialog(&screen).is_none() && tail.st.lock().prompt.is_some() {
                 // Read in the middle of a redraw? A dialog that is gone takes its request with it.
                 std::thread::sleep(Duration::from_millis(40));
                 screen = read();
@@ -1562,7 +1570,12 @@ impl Core {
                     &payload["tool_input"],
                 );
             }
-            "UserPromptSubmit" | "Stop" => return st.asks.turn_over(text("agent_id").as_deref()),
+            "UserPromptSubmit" | "Stop" => {
+                if text("agent_id").is_none() {
+                    st.asking.clear();
+                }
+                return st.asks.turn_over(text("agent_id").as_deref());
+            }
             // Look at the subagent files on the next tick.
             "SubagentStart" => st.tasks.last_scan = None,
             "SubagentStop" => {
@@ -2333,6 +2346,36 @@ mod tests {
         assert_eq!(p.kind.as_deref(), Some("permission"));
         assert_eq!(p.tool.map(|t| t.name).as_deref(), Some("Bash"));
         assert!(p.question.is_none());
+    }
+
+    #[test]
+    fn a_plan_or_question_that_is_not_on_the_screen_takes_no_answer() {
+        let call = |name: &str, input: Value| json!({"type":"assistant","uuid":name,"message":{"id":name,"model":"m","content":[{"type":"tool_use","id":name,"name":name,"input":input}]}});
+        let plan = call("ExitPlanMode", json!({"plan":"# Tidy\n\n1. rm -rf old"}));
+        let question = call(
+            "AskUserQuestion",
+            json!({"questions":[{"question":"Do you want to keep it?","options":[{"label":"Keep"},{"label":"Drop"}]}]}),
+        );
+        let kind = |st: &TailState, screen: &str| {
+            let p = st.enrich(detect_prompt(screen)).unwrap();
+            (p.kind.unwrap(), p.plan.is_some(), p.question.is_some())
+        };
+        let bash = "Bash command\n\n  rm -rf old\n\nDo you want to proceed?\n❯ 1. Yes\n  2. Yes, and don't ask again for rm\n  3. No";
+        let trust = "Trust this folder?\n\n❯ 1. No, exit\n  2. Yes, I trust this folder\n\nEnter to confirm · Esc to cancel";
+        let asked = "Do you want to keep it?\n\n❯ 1. Keep\n  2. Drop\n  3. Type something.\n\nEnter to select · Esc to cancel";
+        let ready = "Would you like to proceed?\n\n❯ 1. Yes, and use auto mode\n  2. Yes, manually approve edits\n  3. Tell Claude what to change\n\nEsc to cancel";
+        let (mut st, _) = feed(&[question, plan]);
+        assert_eq!(kind(&st, bash), ("permission".into(), false, false), "a command behind a plan stays a command");
+        assert_eq!(kind(&st, trust), ("confirm".into(), false, false));
+        assert_eq!(kind(&st, asked), ("question".into(), false, true));
+        assert_eq!(kind(&st, ready), ("plan".into(), true, false));
+        // The plan the hook announced, not the last one the transcript happens to hold.
+        st.asks.requested(&json!({"tool_name":"ExitPlanMode","tool_input":{"plan":"# Another"}}), Instant::now());
+        assert_eq!(st.enrich(detect_prompt(ready)).unwrap().plan.as_deref(), Some("# Another"));
+        st.asks.turn_over(None);
+        // Left over from a session that was killed: the owner has said something since.
+        let _ = st.feed(format!("{}\n", json!({"type":"user","uuid":"u","message":{"role":"user","content":"go on"}})).as_bytes(), 5000);
+        assert_eq!(kind(&st, ready), ("plan".into(), false, false));
     }
 
     #[test]

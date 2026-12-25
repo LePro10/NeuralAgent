@@ -151,7 +151,13 @@ fn fit(p: &CvPrompt, a: &Ask) -> Option<(usize, bool, usize)> {
     let long: Vec<&String> = a.keys.iter().filter(|k| k.chars().count() >= 2).collect();
     if hit == 0 {
         // Drawn in the CLI's own words ("Use skill \"deploy\"?"): the request's text is in them.
-        let named = long.iter().any(|k| screen.contains(&k.chars().take(40).collect::<String>()));
+        // An MCP dialog may name only its tool ("supabase - execute_sql (MCP)"), not what it gets.
+        let mcp = a.tool.name.strip_prefix("mcp__").and_then(|n| n.split_once("__")).is_some_and(|(server, tool)| {
+            let plain = |t: &str| squeeze(t).replace('_', "").to_lowercase();
+            let seen = plain(&p.title);
+            seen.contains(&plain(server)) && seen.contains(&plain(tool))
+        });
+        let named = mcp || long.iter().any(|k| screen.contains(&k.chars().take(40).collect::<String>()));
         if !named && said > 0 {
             return None;
         }
@@ -161,7 +167,36 @@ fn fit(p: &CvPrompt, a: &Ask) -> Option<(usize, bool, usize)> {
     Some((hit, whole, if whole { long.iter().map(|k| k.len()).sum() } else { 0 }))
 }
 
+/// Is the dialog on the screen the one an unanswered `AskUserQuestion` or `ExitPlanMode` call
+/// opened? A call can wait behind another dialog, or be left over from a session that was killed:
+/// a yes to "the plan" would then answer whatever the terminal really asks.
+pub fn about(p: &CvPrompt, name: &str, input: &Value) -> bool {
+    let said = |words: &[&str]| p.options.iter().any(|o| words.iter().any(|w| o.label.to_lowercase().contains(w)));
+    let kind = cv_screen::classify(p);
+    if name == "ExitPlanMode" {
+        return kind == "plan" || said(&["manually approve edits", "keep planning", "claude what to change"]);
+    }
+    let screen = squeeze(&p.title);
+    let text = |v: &Value| squeeze(v.as_str().unwrap_or(""));
+    let has = |v: &Value| Some(text(v)).is_some_and(|t| !t.is_empty() && screen.contains(&t.chars().take(40).collect::<String>()));
+    let asked = input["questions"].as_array().into_iter().flatten().any(|q| {
+        let labels: Vec<String> =
+            q["options"].as_array().into_iter().flatten().map(|o| text(&o["label"])).filter(|l| !l.is_empty()).collect();
+        has(&q["question"])
+            || (!labels.is_empty() && labels.iter().all(|l| p.options.iter().any(|o| squeeze(&o.label).starts_with(l.as_str()))))
+    });
+    let review = said(&["submit answers"]) || p.title.to_lowercase().contains("review your answers");
+    // "Do you want to …?" is a permission's wording too: a question has a row to type in.
+    if kind == "permission" { asked && said(&["type something", "chat about this"]) } else { asked || review }
+}
+
 impl Asks {
+    /// The plan a hook announced and nobody has answered yet: (its call, its text).
+    pub fn plan(&self) -> Option<(Option<&str>, Option<&str>)> {
+        let a = self.open.iter().rev().find(|a| a.tool.name == "ExitPlanMode")?;
+        Some((a.tool.tool_use_id.as_deref(), a.tool.input["plan"].as_str().filter(|p| !p.trim().is_empty())))
+    }
+
     /// `PreToolUse`: a call begins.
     pub fn called(&mut self, payload: &Value) {
         let (Some(id), Some(name)) = (payload["tool_use_id"].as_str(), payload["tool_name"].as_str()) else { return };

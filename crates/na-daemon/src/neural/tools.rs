@@ -425,8 +425,10 @@ impl Core {
                 ["don't ask", "dont ask", "do not ask", "always", "all edits", "auto-accept", "bypass"].iter().any(|w| label.contains(w));
             let safe = p.tool.as_ref().is_some_and(|t| guard::safe_permission(&t.name, &t.input));
             let command = p.tool.as_ref().and_then(|t| t.input["command"].as_str()).unwrap_or("").to_string();
-            let risky =
-                !safe && (guard::destructive_command(&command).is_some() || p.plan.as_deref().and_then(guard::destructive).is_some());
+            // Not the whole request is known: nobody can say it is harmless.
+            let unseen = p.kind.as_deref() == Some("permission") && (p.tool.is_none() || p.cut == Some(true));
+            let risky = !safe
+                && (unseen || guard::destructive_command(&command).is_some() || p.plan.as_deref().and_then(guard::destructive).is_some());
             if yes && (risky || lasting && !safe) && !confirmed {
                 let what =
                     if lasting { format!("Let {name} go on without asking ({})", opt.label) } else { format!("Let {name} run a command") };

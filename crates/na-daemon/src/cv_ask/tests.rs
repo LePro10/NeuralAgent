@@ -117,6 +117,43 @@ fn long_commands_with_the_same_end_are_two_requests() {
 }
 
 #[test]
+fn an_mcp_dialog_may_name_only_its_tool() {
+    let p =
+        dialog("Tool use\n\n  supabase - execute_sql (MCP)\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel").unwrap();
+    let call = |sql: &str| json!({ "tool_name": "mcp__supabase__execute_sql", "tool_input": { "sql": sql } });
+    let mut t = T::new();
+    t.0.requested(&json!({ "tool_name": "mcp__github__merge", "tool_input": { "n": "12" } }), t.1);
+    t.shows(Some(&p));
+    assert!(t.0.tool().0.is_none(), "another tool");
+    t.0.requested(&call("DROP TABLE users"), t.1);
+    t.shows(Some(&p));
+    assert_eq!(t.0.tool().0.unwrap().input["sql"], "DROP TABLE users");
+    // Two of them, and the screen does not say which: nothing is claimed.
+    t.0.requested(&call("SELECT 1"), t.1);
+    t.shows(None);
+    t.0.requested(&call("SELECT 2"), t.1);
+    t.0.requested(&call("DROP TABLE x"), t.1);
+    t.shows(Some(&p));
+    assert!(t.0.tool().0.is_none() && t.0.tool().1);
+}
+
+#[test]
+fn a_request_is_as_old_as_the_time_it_can_be_seen() {
+    let mut t = T::new();
+    let p = screen("npm test");
+    t.asks("npm test");
+    t.1 += Duration::from_secs(1);
+    let seen = t.1;
+    t.0.see(Some(&p), seen);
+    assert!(t.0.age(seen + Duration::from_millis(299)) < UNREAD, "not since its hook");
+    // Drawn anew at another width, it has been read already.
+    let mut wide = p.clone();
+    wide.title = wide.title.replace("npm test", "npm  test");
+    t.0.see(Some(&wide), seen + Duration::from_millis(500));
+    assert!(t.0.age(seen + Duration::from_millis(500)) >= UNREAD);
+}
+
+#[test]
 fn calls_give_their_id_and_their_end() {
     let mut t = T::new();
     t.call("toolu_1", "npm test");
