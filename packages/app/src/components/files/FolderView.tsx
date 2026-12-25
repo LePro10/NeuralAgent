@@ -97,8 +97,16 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
   // The way the list moves: decided when the folder's listing arrives, kept while it stays.
   const way = useRef<{ path?: string; move?: "in" | "out" }>({});
   if (shownPath && way.current.path !== shownPath) way.current = { path: shownPath, move: moveBetween(way.current.path, shownPath) };
+  // Keyboard: the focused row leaves with its folder; the first row of the next one takes over.
+  const refocus = useRef(false);
+  const keepFocus = () => {
+    refocus.current = !!scroller.current?.contains(document.activeElement);
+  };
   useEffect(() => {
-    if (shownPath && scroller.current) scroller.current.scrollTop = way.current.move === "out" ? (scrolls.get(shownPath) ?? 0) : 0;
+    if (!shownPath) return; // still reading: wait for the rows
+    if (refocus.current) scroller.current?.querySelector<HTMLElement>("[data-row] button")?.focus({ preventScroll: true });
+    refocus.current = false;
+    if (scroller.current) scroller.current.scrollTop = way.current.move === "out" ? (scrolls.get(shownPath) ?? 0) : 0;
   }, [shownPath]);
   const endFinding = (refocus: boolean) => {
     setQuery("");
@@ -110,7 +118,7 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
   // Search hits that are not already shown (they live deeper).
   const deeper = useMemo(() => (search.results ?? []).filter((e) => dirOf(e.path) !== (listing?.path ?? path)), [search.results, listing, path]);
 
-  const open = (e: FileEntry) => (e.dir ? onOpenFolder(e.path) : onOpenFile(e));
+  const open = (e: FileEntry) => (e.dir ? (keepFocus(), onOpenFolder(e.path)) : onOpenFile(e));
   // One context menu for every row: right-click, touch-and-hold, Shift+F10.
   const ctx = useContextMenu<FileEntry>({ items: (e) => actions.menu(e), "aria-label": "File actions" });
 
@@ -234,7 +242,7 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
       <>
         {(entries.length > 0 || !query) && (
           <div key={listing.path} className="na-files__level" data-move={phone ? undefined : way.current.move}>
-            <Rows entries={rows} root={listing.root} ctx={ctx.getTriggerProps} selected={selected} onOpen={open} onUp={phone ? undefined : onUp} onFind={slot ? () => setFinding(true) : undefined} />
+            <Rows entries={rows} root={listing.root} ctx={ctx.getTriggerProps} selected={selected} onOpen={open} onUp={phone || !onUp ? undefined : () => (keepFocus(), onUp())} onFind={slot ? () => setFinding(true) : undefined} />
           </div>
         )}
         {rows.length < entries.length && (

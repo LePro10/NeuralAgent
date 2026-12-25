@@ -228,6 +228,7 @@
   padding: var(--fg-space-4);
 }
 .na-file__partial {
+  width: auto;
   margin: var(--fg-space-2) var(--fg-space-3) 0;
 }
 .na-file-page .na-file__partial {

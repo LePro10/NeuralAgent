@@ -164,7 +164,10 @@ export default async ({ p, shot, sleep, tap, phone, home, args }) => {
   const top = async () => {
     // A narrow pane shows the file alone: back to the folder first.
     const back = p.getByRole("button", { name: "Back to the folder" }).first();
-    if (await back.count()) await back.click();
+    if (await back.count()) {
+      await back.click();
+      await sleep(600);
+    }
     // The current folder is plain text in the breadcrumbs, so there may be no button.
     const crumb = p.getByRole("navigation", { name: "Folder path" }).getByRole("button").first();
     if (await crumb.count()) await crumb.click();

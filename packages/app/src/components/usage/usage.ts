@@ -143,10 +143,9 @@ export function costByDay(rows: UsageRow[], days: number, now: number): Day[] {
   return out;
 }
 
-/** A cost as shown: "$1.20"; "$1.20 + —" when part of it has no price; "—" when none has. */
+/** A cost as shown: the known amount, or "no price" when none of it has one. What is left out of a sum is named once, by the total. */
 export function costText(g: Pick<Totals, "cost" | "unpriced">, money: (usd: number) => string): string {
-  if (!g.unpriced) return money(g.cost);
-  return g.cost > 0 ? `${money(g.cost)} + —` : "—";
+  return g.unpriced && g.cost === 0 ? "no price" : money(g.cost);
 }
 
 /** After this long without a report a limit is shown as old: agents report while they work. */

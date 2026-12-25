@@ -5,7 +5,7 @@
 // by the desktop app while it is open) for permissions.
 import type { DaemonClient, HostSystem, KeepAwake } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
-import { Badge, Banner, Button, EmptyState, LaptopIcon, Menu, SettingRow, SettingsGroup, Skeleton } from "fluid-goo";
+import { Badge, Banner, Button, Menu, SettingRow, SettingsGroup, Skeleton } from "fluid-goo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PermissionState, ServiceStart, SystemApi, SystemAutostart, SystemPermission, SystemStatus } from "../../lib/platform";
 import { useClient, usePlatform } from "../../lib/store";
@@ -132,7 +132,7 @@ function Permissions({ status, api, host, appClosed, onGuide, guiding }: { statu
     if (!api && appClosed)
       return (
         <SettingsGroup data-setting="permissions" title="Permissions">
-          <EmptyState size="sm" icon={<LaptopIcon />} title="NeuralAgent is not open on the computer" description={`Open it on ${host} to see which permissions are on.`} />
+          <SettingRow label="NeuralAgent is not open" description={`Open it on ${host} to see which permissions are on.`} />
         </SettingsGroup>
       );
     return (

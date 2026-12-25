@@ -61,8 +61,8 @@ test("totals and groups: unknown prices are said, not counted", () => {
   );
   const money = (n: number) => `$${n.toFixed(2)}`;
   assert.equal(costText(byModel[0]!, money), "$2.00");
-  assert.equal(costText(byModel[1]!, money), "—");
-  assert.equal(costText(t, money), "$2.00 + —");
+  assert.equal(costText(byModel[1]!, money), "no price");
+  assert.equal(costText(t, money), "$2.00");
 });
 
 test("cost per day: every day of the range, oldest first, per agent CLI", () => {

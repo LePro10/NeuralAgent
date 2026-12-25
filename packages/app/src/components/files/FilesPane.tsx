@@ -59,8 +59,8 @@ export function FilesPane({
   // The path ends in the open file; its folder parts lead back to their folder.
   const folders = crumbsFor(listing, path, root, ws?.name ?? "Files");
   const crumbs = file ? [...folders, { name: baseName(file), path: file }] : folders;
-  // Back: a narrow pane leaves the file, else one folder up.
-  const back = !wide && file ? () => onNavigate({ path }) : up;
+  // Back, as on a stack: first out of the open file, then one folder up.
+  const back = file ? () => onNavigate({ path }) : up;
 
   return (
     <div ref={box} className="na-files" onPointerDown={onFocus}>
@@ -82,11 +82,11 @@ export function FilesPane({
           className="na-files__back"
           leadingIcon={<ChevronLeftIcon />}
           disabled={!back}
-          aria-label={!wide && file ? "Back to the folder" : "Up one folder"}
-          title={!wide && file ? "Back to the folder" : "Up one folder"}
+          aria-label={file ? "Back to the folder" : "Up one folder"}
+          title={file ? "Back to the folder" : "Up one folder"}
           onClick={back}
         />
-        <Crumbs crumbs={crumbs} onGo={(p) => onNavigate({ path: p, file: wide ? file : undefined })} />
+        <Crumbs crumbs={crumbs} onGo={(p) => onNavigate({ path: p })} />
         <div ref={setFolderSlot} className="na-files__slot na-files__slot--folder" />
         <div ref={setFileSlot} className="na-files__slot" />
         {chrome?.tools}

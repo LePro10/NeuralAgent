@@ -242,7 +242,7 @@ function Ranked({ title, groups, agent }: { title: string; groups: Group[] | nul
               {g.label}
               {agent && g.engine && <span className="na-usage__agent">{engineName(g.engine)}</span>}
             </span>
-            <span className="na-usage__amount">{g.unpriced && g.cost === 0 ? "no price" : costText(g, money)}</span>
+            <span className="na-usage__amount">{costText(g, money)}</span>
             <span className="na-usage__share" aria-hidden>
               <span style={{ width: `${Math.max(g.cost > 0 ? 1 : 0, (g.cost / top) * 100)}%` }} />
             </span>
