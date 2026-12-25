@@ -136,7 +136,7 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
     const t = setTimeout(() => setQueue((q) => expire(q, false, idleSince, Date.now())), 6500);
     return () => clearTimeout(t);
   }, [busy]);
-  const queued = shownQueue(queue, queuedOf(meta));
+  const queued = useMemo(() => shownQueue(queue, queuedOf(meta)), [queue, meta]);
   const queuedNow = useRef(queued);
   queuedNow.current = queued;
 
@@ -247,27 +247,35 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
     return () => window.removeEventListener("na-cv-rewind", on);
   }, [sid]);
 
-  return {
-    text,
-    setText,
-    insert,
-    note,
-    chips,
-    uploading: chips.some((c) => c.state === "queued" || c.state === "uploading"),
-    addFiles,
-    retryChip,
-    removeChip,
-    sent,
-    queued,
-    noteQueued: useCallback((t: string) => setQueue((q) => addQueued(q, t, Date.now())), []),
-    takeBack: useCallback(() => {
-      setText([last.current.trim(), ...queuedNow.current.map((x) => x.text)].filter(Boolean).join("\n"));
-      setQueue([]);
-    }, [setText]),
-    modes: seenModes.get(sid) ?? NO_MODES,
-    rewindOpen,
-    setRewindOpen,
-  };
+  const noteQueued = useCallback((t: string) => setQueue((q) => addQueued(q, t, Date.now())), []);
+  const takeBack = useCallback(() => {
+    setText([last.current.trim(), ...queuedNow.current.map((x) => x.text)].filter(Boolean).join("\n"));
+    setQueue([]);
+  }, [setText]);
+  const modes = seenModes.get(sid) ?? NO_MODES;
+  const shownModes = modes.size;
+  // One object per change, so the composer can be memoised on it.
+  return useMemo(
+    () => ({
+      text,
+      setText,
+      insert,
+      note,
+      chips,
+      uploading: chips.some((c) => c.state === "queued" || c.state === "uploading"),
+      addFiles,
+      retryChip,
+      removeChip,
+      sent,
+      queued,
+      noteQueued,
+      takeBack,
+      modes: shownModes ? new Set(modes) : NO_MODES,
+      rewindOpen,
+      setRewindOpen,
+    }),
+    [text, setText, insert, note, chips, addFiles, retryChip, removeChip, sent, queued, noteQueued, takeBack, modes, shownModes, rewindOpen],
+  );
 }
 
 const NO_MODES: ReadonlySet<string> = new Set();

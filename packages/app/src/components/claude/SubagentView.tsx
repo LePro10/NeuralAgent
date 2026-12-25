@@ -13,6 +13,8 @@ import { Button, ChevronLeftIcon } from "fluid-goo";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { AgentStatus } from "../status/AgentStatus";
 import { useIslandOverride } from "../workspace/islandOverride";
+import { useOnScreen } from "../workspace/onScreen";
+import { withPrompt } from "./bounded";
 import { ChatScroll } from "./ChatScroll";
 import { lastTurn, openTools } from "./entries";
 import { ImageAgentContext } from "./Images";
@@ -44,8 +46,9 @@ export function SubagentView({ sid, startedAt, trail, phone, fixed, onBack }: {
   const { tasks } = useContext(TasksContext);
   const task = taskOfRef(tasks, top);
   const agentId = agentIdOf(task) ?? (isToolId(top.id) ? undefined : top.id);
-  const { conv, loadOlder, loadingOlder } = useConversation(sid, startedAt, { agent: agentId, skip: !agentId });
-  const entries = useEntries(conv.messages);
+  const { conv, past, loadOlder, loadingOlder, keep } = useConversation(sid, startedAt, { agent: agentId, skip: !agentId, paused: !useOnScreen() });
+  const messages = useMemo(() => withPrompt(conv.messages, past), [conv.messages, past]);
+  const entries = useEntries(messages);
   // An older daemon (or a subagent without a file) never answers the attach.
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -57,7 +60,8 @@ export function SubagentView({ sid, startedAt, trail, phone, fixed, onBack }: {
   const status = task ? statusOf(task) : conv.meta.busy ? "running" : "done";
   const live = isLive(status);
   const now = useNow(live && !!task?.started);
-  const running = live ? openTools(tail) : NONE;
+  const open = useMemo(() => openTools(tail), [tail]);
+  const running = live ? open : NONE;
   const back = trail.length > 1 ? trail[trail.length - 2]!.title : "Conversation";
   const type = task ? typeOf(task) : "Agent";
   const detail = task ? detailOf(task, now) || (!live ? task.summary : "") || "" : "";
@@ -65,6 +69,8 @@ export function SubagentView({ sid, startedAt, trail, phone, fixed, onBack }: {
   // this layer, so there is one back on screen.
   const inIsland = useIslandOverride(phone ? { title: top.title, subtitle: [back, type].filter(Boolean).join(" › "), backLabel: back, onBack } : null);
   const note = !agentId && live ? "Starting" : !conv.ready && !late ? "Loading" : live ? "Starting" : "The steps of this subagent are not available.";
+
+  const empty = useMemo(() => <p className="cc-note">{note}</p>, [note]);
 
   return (
     <div className={fixed ? (inIsland ? "cc-layer cc-layer--fixed cc-layer--under-bar" : "cc-layer cc-layer--fixed") : inIsland ? "cc-layer" : "cc-layer cc-layer--island"} role="dialog" aria-label={`Subagent: ${top.title}`}>
@@ -83,6 +89,8 @@ export function SubagentView({ sid, startedAt, trail, phone, fixed, onBack }: {
         <ImageAgentContext.Provider value={agentId ?? top.id}>
           <ChatScroll
             entries={entries}
+            headless={messages !== conv.messages}
+            keep={keep}
             resetKey={`${sid}|${agentId ?? top.id}`}
             more={conv.more}
             loadingOlder={loadingOlder}
@@ -91,7 +99,7 @@ export function SubagentView({ sid, startedAt, trail, phone, fixed, onBack }: {
             working={live}
             waiting={false}
             hover={!phone}
-            empty={<p className="cc-note">{note}</p>}
+            empty={empty}
           />
         </ImageAgentContext.Provider>
       </div>

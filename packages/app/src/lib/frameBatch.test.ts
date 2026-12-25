@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { frameBatched, type FrameClock } from "./frameBatch.ts";
+import { frameBatched, sharedFrame, type FrameClock } from "./frameBatch.ts";
 
 function fakeClock() {
   const frames = new Map<number, () => void>();
@@ -70,4 +70,70 @@ test("frameBatched: unsubscribes upstream with the last listener and drops a pen
   c.frame();
   c.timeout();
   assert.equal(n, 0);
+});
+
+// ── the shared frame ──
+
+function host() {
+  let t = 0;
+  let work = 0;
+  const frames: (() => void)[] = [];
+  const timers = new Map<number, { at: number; f: () => void }>();
+  let id = 0;
+  const h = { now: () => t, frame: (f: () => void) => void frames.push(f), later: (f: () => void, ms: number) => (timers.set(++id, { at: t + ms, f }), id), cancelLater: (x: unknown) => void timers.delete(x as number), hide: false, hidden: () => h.hide };
+  return {
+    h,
+    cost: (ms: number) => (work = ms),
+    /** Time passes in steps of 10 ms; a picture is made in each (none while hidden). */
+    pass: (ms: number) => {
+      for (const end = t + ms; t < end; ) {
+        t += 10;
+        if (!h.hide) for (const f of frames.splice(0)) (f(), (t += work));
+        for (const [k, x] of [...timers]) if (x.at <= t) (timers.delete(k), x.f());
+      }
+    },
+  };
+}
+
+test("sharedFrame: everything that changed runs in one frame", () => {
+  const { h, pass } = host();
+  const clock = sharedFrame(h);
+  const ran: string[] = [];
+  clock.frame(() => ran.push("a"));
+  clock.cancelFrame(clock.frame(() => ran.push("gone")));
+  clock.frame(() => ran.push("b"));
+  assert.deepEqual(ran, []);
+  pass(10);
+  assert.deepEqual(ran, ["a", "b"]);
+});
+
+test("sharedFrame: a slow round leaves the page time before the next one", () => {
+  const { h, pass, cost } = host();
+  const clock = sharedFrame(h);
+  let rounds = 0;
+  const again = () => (rounds++, clock.frame(again));
+  clock.frame(again);
+  pass(1000);
+  assert.ok(rounds > 90, `${rounds} cheap rounds`);
+  cost(50);
+  rounds = 0;
+  pass(1500);
+  // 50 ms of work, then about 100 ms for everything else.
+  assert.ok(rounds >= 7 && rounds <= 12, `${rounds} slow rounds`);
+});
+
+test("sharedFrame: a hidden window still follows", () => {
+  const { h, pass } = host();
+  h.hide = true;
+  const clock = sharedFrame(h);
+  let ran = 0;
+  clock.frame(() => ran++);
+  pass(110);
+  assert.equal(ran, 1);
+  // Hidden after the frame was asked for.
+  h.hide = false;
+  clock.frame(() => ran++);
+  h.hide = true;
+  pass(500);
+  assert.equal(ran, 2);
 });

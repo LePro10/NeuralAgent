@@ -7,15 +7,17 @@
  *   `steps` piece; edits, pictures, subagents, todos, plans and questions stay visible as their
  *   own pieces.
  * - Stable identity: an entry is reused while its messages (and so its results) are the same
- *   objects. `applyCv` replaces only the upserted message, so an update rebuilds only the turn it
- *   touches and `memo` skips the rest.
+ *   objects, and inside a turn that changed every piece that did not is reused too (`keepPieces`).
+ *   Turns run to hundreds of messages, so without that one new line would draw all of them again.
+ *   The same piece object means the same content, the results of its calls included.
  */
 import type { CvBlock, CvImage, CvMessage } from "@neuralagent/protocol";
 import { isAgent, isEdit, type Res, type Use } from "./toolText.ts";
 
 export type Step = { t: "tool"; key: string; use: Use } | { t: "think"; key: string; text: string; ms: number | null };
 
-export type Piece =
+/** `i`: position of the message the piece starts in (`CvMessage.i`). */
+export type Piece = { i: number } & (
   | { t: "text"; key: string; text: string }
   | { t: "steps"; key: string; steps: Step[] }
   /** Consecutive file changes. */
@@ -30,7 +32,8 @@ export type Piece =
   /** An API error, hook message, compaction or other block inside Claude's output. */
   | { t: "note"; key: string; block: CvBlock }
   /** Claude asked the advisor: one row per call, the newest status of its id. */
-  | { t: "advisor"; key: string; id: string; status: string; model: string | null };
+  | { t: "advisor"; key: string; id: string; status: string; model: string | null }
+);
 
 export interface Turn {
   t: "turn";
@@ -69,7 +72,7 @@ const SEP_GAP = 20 * 60_000;
 const dayOf = (ts: number) => new Date(ts).toDateString();
 
 /** A user line with only tool results (or nothing to show) belongs to the turn around it. */
-function isResultOnly(m: CvMessage) {
+export function isResultOnly(m: CvMessage) {
   if (m.role !== "user" || m.kind) return false;
   return m.blocks.every((b) => b.k === "tool_result" || (b.k === "text" && !b.text.trim()));
 }
@@ -78,7 +81,7 @@ function isResultOnly(m: CvMessage) {
  * User-role lines that are not the owner's prompt: notifications, other agents, hooks, output.
  * They show as notices and get no time separator. (`command` and `shell` are the owner's own.)
  */
-const NOTICE_KINDS = new Set(["task", "peer", "hook", "error", "duration", "compact", "notice", "output", "summary"]);
+export const NOTICE_KINDS: ReadonlySet<string> = new Set(["task", "peer", "hook", "error", "duration", "compact", "notice", "output", "summary"]);
 const NOTE_BLOCKS = new Set(["error", "hook", "duration", "compact", "task_note", "shell"]);
 /** Lines that, inside a running turn, are pieces of that turn (a note), not a turn break. */
 const FOLD_KINDS = new Set(["hook", "error", "duration", "compact"]);
@@ -125,13 +128,67 @@ export function toEntries(messages: CvMessage[], cache: EntryCache = entryCache(
 }
 
 function turnOf(msgs: CvMessage[], prevTs: number, cache: EntryCache): Turn {
-  const have = cache.turns.get(msgs[0]!);
+  // The turn as it was: found through any of its messages that is still the same object (its first
+  // may have been trimmed, its last replaced by a longer one).
+  let have: Turn | undefined;
+  for (let i = msgs.length - 1; i >= 0 && !have; i--) have = cache.turns.get(msgs[i]!);
   if (have && have.msgs.length === msgs.length && have.msgs.every((m, i) => m === msgs[i])) return have;
   const t = buildTurn(msgs, prevTs);
-  cache.turns.set(msgs[0]!, t);
+  if (have) keepPieces(t, have);
+  for (const m of msgs) cache.turns.set(m, t);
   return t;
 }
 
+/** The calls a piece shows (its results belong to its content). */
+export function usesOf(p: Piece): readonly Use[] {
+  switch (p.t) {
+    case "steps":
+      return p.steps.flatMap((s) => (s.t === "tool" ? [s.use] : []));
+    case "edits":
+    case "agents":
+      return p.uses;
+    case "media":
+    case "todos":
+    case "plan":
+    case "ask":
+      return [p.use];
+    default:
+      return [];
+  }
+}
+
+const sameUses = (a: readonly Use[], b: readonly Use[], ra: Map<string, Res>, rb: Map<string, Res>) => a.length === b.length && a.every((u, i) => u === b[i] && ra.get(u.id) === rb.get(u.id));
+
+function samePiece(a: Piece, b: Piece, ra: Map<string, Res>, rb: Map<string, Res>): boolean {
+  if (a.t !== b.t || a.key !== b.key || a.i !== b.i) return false;
+  if (a.t === "text") return a.text === (b as typeof a).text;
+  if (a.t === "note") return a.block === (b as typeof a).block;
+  if (a.t === "advisor") return a.status === (b as typeof a).status && a.model === (b as typeof a).model;
+  if (a.t === "steps") {
+    const s = (b as typeof a).steps;
+    if (s.length !== a.steps.length) return false;
+    if (!a.steps.every((x, i) => x.key === s[i]!.key && x.t === s[i]!.t && (x.t === "tool" || (x.text === (s[i] as typeof x).text && x.ms === (s[i] as typeof x).ms)))) return false;
+  }
+  return sameUses(usesOf(a), usesOf(b), ra, rb);
+}
+
+/** Pieces of `t` that did not change since `was` become the old objects. */
+function keepPieces(t: Turn, was: Turn) {
+  const old = new Map(was.pieces.map((p) => [p.key, p]));
+  t.pieces.forEach((p, i) => {
+    const o = old.get(p.key);
+    if (o && samePiece(o, p, was.res, t.res)) t.pieces[i] = o;
+  });
+}
+
+/** Claude's text comes first in this message: a new piece begins, whatever stood before it. */
+export function startsPiece(m: CvMessage): boolean {
+  if (m.role !== "assistant") return false;
+  const b = m.blocks.find((x) => !(x.k === "thinking" && !x.text.trim()));
+  return b?.k === "text" && !!b.text.trim() && !HIDDEN_TEXT.test(b.text.trim());
+}
+
+type AdvisorPiece = Extract<Piece, { t: "advisor" }>;
 const imagesOf = (r?: Res) => r?.images?.length ?? 0;
 
 function buildTurn(msgs: CvMessage[], prevTs: number): Turn {
@@ -140,12 +197,13 @@ function buildTurn(msgs: CvMessage[], prevTs: number): Turn {
   const pieces: Piece[] = [];
   const ids: string[] = [];
   let run: Step[] | null = null;
+  let at = 0;
   const flush = () => (run = null);
   const step = (s: Step) => {
     if (run) return void run.push(s);
     const steps: Step[] = [s];
     run = steps;
-    pieces.push({ t: "steps", key: s.key, steps });
+    pieces.push({ t: "steps", i: at, key: s.key, steps });
   };
   const last = () => pieces[pieces.length - 1];
   let before = prevTs;
@@ -155,12 +213,13 @@ function buildTurn(msgs: CvMessage[], prevTs: number): Turn {
       continue;
     }
     const key = m.id || String(m.i);
+    at = m.i;
     m.blocks.forEach((b, i) => {
       const k = `${key}-${i}`;
       if (b.k === "text") {
         if (!b.text.trim() || HIDDEN_TEXT.test(b.text.trim())) return;
         flush();
-        pieces.push({ t: "text", key: k, text: b.text });
+        pieces.push({ t: "text", i: at, key: k, text: b.text });
       } else if (b.k === "thinking") {
         if (!b.text.trim()) return; // the CLI stores most thinking without text
         const given = (b as { ms?: number | null }).ms;
@@ -174,37 +233,37 @@ function buildTurn(msgs: CvMessage[], prevTs: number): Turn {
           flush();
           const l = last();
           if (l?.t === "edits") l.uses.push(b);
-          else pieces.push({ t: "edits", key: key2, uses: [b] });
+          else pieces.push({ t: "edits", i: at, key: key2, uses: [b] });
         } else if (isAgent(b.name)) {
           flush();
           const l = last();
           if (l?.t === "agents") l.uses.push(b);
-          else pieces.push({ t: "agents", key: key2, uses: [b] });
+          else pieces.push({ t: "agents", i: at, key: key2, uses: [b] });
         } else if (b.name === "TodoWrite") {
           flush();
-          pieces.push({ t: "todos", key: key2, use: b });
+          pieces.push({ t: "todos", i: at, key: key2, use: b });
         } else if (b.name === "ExitPlanMode") {
           flush();
-          pieces.push({ t: "plan", key: key2, use: b });
+          pieces.push({ t: "plan", i: at, key: key2, use: b });
         } else if (b.name === "AskUserQuestion") {
           flush();
-          pieces.push({ t: "ask", key: key2, use: b });
+          pieces.push({ t: "ask", i: at, key: key2, use: b });
         } else if (imagesOf(r) > 0) {
           flush();
-          pieces.push({ t: "media", key: key2, use: b });
+          pieces.push({ t: "media", i: at, key: key2, use: b });
         } else step({ t: "tool", key: key2, use: b });
       } else if (b.k === "advisor") {
-        const seen = pieces.find((p): p is Extract<Piece, { t: "advisor" }> => p.t === "advisor" && p.id === b.id);
+        const seen = pieces.find((p): p is AdvisorPiece => p.t === "advisor" && p.id === b.id);
         if (seen) {
           seen.status = b.status;
           seen.model = b.model ?? seen.model;
         } else {
           flush();
-          pieces.push({ t: "advisor", key: k, id: b.id, status: b.status, model: b.model ?? null });
+          pieces.push({ t: "advisor", i: at, key: k, id: b.id, status: b.status, model: b.model ?? null });
         }
       } else if (NOTE_BLOCKS.has(b.k)) {
         flush();
-        pieces.push({ t: "note", key: k, block: b });
+        pieces.push({ t: "note", i: at, key: k, block: b });
       }
     });
     before = m.ts || before;

@@ -39,9 +39,13 @@ export function applyCv(c: Conversation, ev: CvEvent): Conversation {
       return { ...c, tasks: ev.tasks };
     case "upsert": {
       const m = ev.message;
-      const i = c.messages.findIndex((x) => x.id === m.id);
-      if (i >= 0) return { ...c, messages: c.messages.map((x, j) => (j === i ? m : x)) };
-      return { ...c, messages: [...c.messages, m] };
+      // Nearly always the newest message or a new one: look from the end.
+      let i = c.messages.length - 1;
+      while (i >= 0 && c.messages[i]!.id !== m.id) i--;
+      if (i < 0) return { ...c, messages: [...c.messages, m] };
+      const messages = c.messages.slice();
+      messages[i] = m;
+      return { ...c, messages };
     }
     default:
       return c;

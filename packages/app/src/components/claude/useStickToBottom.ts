@@ -3,12 +3,12 @@
  * end, never yank when they scrolled up, keep the first visible entry still when older history
  * is added on top. Decisions live in `StickModel`; this hook wires it to the DOM.
  *
- * The caller renders `scrollerRef` on the scrolling element, `contentRef` on its content and
- * `sentinelRef` on an empty element at the very top of the content; entries carry
- * `data-entry="<key>"` so the prepend anchor can find them again.
+ * The caller renders `scrollerRef` on the scrolling element and `contentRef` on its content.
+ * Whatever changes above a reader who is further up, their line stays in its place (`anchor.ts`).
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { firstVisible, StickModel } from "./stickModel";
+import { holdLine, moved } from "./anchor";
+import { StickModel } from "./stickModel";
 
 export interface StickView {
   pinned: boolean;
@@ -19,36 +19,22 @@ export interface StickView {
 export interface StickOptions {
   /** Number of entries (user messages, turns, notices): growth while unpinned counts as "new". */
   count: number;
-  /** Key of the first entry: when it changes, older history was added on top. */
+  /** Key of the first drawn row: when it changes, rows were added or removed on top. */
   firstKey: string | null;
   /** Key of the last entry: a line swapped for another at the end (the sent one for the transcript's). */
   lastKey?: string | null;
   /** Another conversation: start pinned at its end. */
   resetKey: string;
-  /** Older messages exist. */
-  more: boolean;
-  loadingOlder: boolean;
-  onNearTop: () => void;
 }
 
 const now = () => performance.now();
 
-export function useStickToBottom(o: StickOptions) {
-  const model = useRef(new StickModel()).current;
+export function useStickToBottom(model: StickModel, o: StickOptions) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
-  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
   const [view, setView] = useState<StickView>({ pinned: true, unseen: 0, direction: null });
   const elRef = useRef<HTMLDivElement | null>(null);
   elRef.current = el;
-  const contentEl = useRef<HTMLDivElement | null>(null);
-  contentEl.current = content;
-  const onNearTop = useRef(o.onNearTop);
-  onNearTop.current = o.onNearTop;
-  const loading = useRef(o.loadingOlder);
-  loading.current = o.loadingOlder;
-  /** The entry at the top edge and its offset from the scroller's top, while older history loads. */
-  const anchor = useRef<{ key: string; off: number } | null>(null);
 
   const sync = useCallback(() => {
     setView((v) => (v.pinned === model.pinned && v.unseen === model.unseen && v.direction === model.direction ? v : { pinned: model.pinned, unseen: model.unseen, direction: model.direction }));
@@ -64,34 +50,13 @@ export function useStickToBottom(o: StickOptions) {
     }
   }, [model]);
 
-  const capture = useCallback(() => {
-    const s = elRef.current;
-    const c = contentEl.current;
-    if (!s || !c) return;
-    const items = c.querySelectorAll<HTMLElement>("[data-entry]");
-    const top = s.getBoundingClientRect().top;
-    const i = firstVisible(items.length, (j) => {
-      const r = items[j]!.getBoundingClientRect();
-      return { top: r.top - top, height: r.height };
-    }, 0);
-    const it = i >= 0 ? items[i] : null;
-    anchor.current = it ? { key: it.dataset.entry!, off: it.getBoundingClientRect().top - top } : null;
-  }, []);
-
   // DOM listeners: user intent, scrolling, release.
   useEffect(() => {
     if (!el) return;
     let touchY = 0;
-    let frame = 0;
     let byPointer = false;
     const onScroll = () => {
       if (model.scroll({ top: el.scrollTop, height: el.scrollHeight, client: el.clientHeight }, now())) follow();
-      if (loading.current && !model.pinned && !frame) {
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          capture();
-        });
-      }
       sync();
     };
     const onWheel = (e: WheelEvent) => {
@@ -148,7 +113,6 @@ export function useStickToBottom(o: StickOptions) {
     el.addEventListener("scrollend", onScrollEnd);
     window.addEventListener("pointerup", onPointerUp);
     return () => {
-      cancelAnimationFrame(frame);
       el.removeEventListener("scroll", onScroll);
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("touchstart", onTouchStart);
@@ -160,7 +124,7 @@ export function useStickToBottom(o: StickOptions) {
       el.removeEventListener("scrollend", onScrollEnd);
       window.removeEventListener("pointerup", onPointerUp);
     };
-  }, [el, model, sync, follow, capture]);
+  }, [el, model, sync, follow]);
 
   // Follow growth of the content (images, folds, the activity line) and of the viewport
   // (keyboard, composer height).
@@ -183,46 +147,29 @@ export function useStickToBottom(o: StickOptions) {
     };
   }, [el, content, model, follow, sync]);
 
-  // Older history: ask for it when the top comes near (also when the first page is short).
-  useEffect(() => {
-    if (!el || !sentinel || !o.more || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && onNearTop.current(), { root: el, rootMargin: "100% 0px 0px 0px" });
-    io.observe(sentinel);
-    return () => io.disconnect();
-  }, [el, sentinel, o.more, o.firstKey, o.loadingOlder]);
-
-  // Loading starts: remember what the reader looks at.
-  useLayoutEffect(() => {
-    if (o.loadingOlder && !model.pinned) capture();
-  }, [o.loadingOlder, model, capture]);
-
   // Another conversation: pinned at its end.
   useLayoutEffect(() => {
     model.reset();
-    anchor.current = null;
     sync();
   }, [o.resetKey, model, sync]);
 
-  // Entries changed: keep the anchor after a prepend, count new ones, follow.
+  // What is above the reader may change with any update (rows on top, a prompt that wraps anew once
+  // its turn is over). While this draws, the document still shows the old state: the last moment to
+  // see where their line is.
+  const anchor = !model.pinned && el && content ? holdLine(el, content) : null;
+  useLayoutEffect(() => {
+    if (!anchor || !el || !content || model.pinned) return;
+    const d = moved(el, content, anchor);
+    if (!d) return;
+    model.programmatic(now());
+    el.scrollTop += d;
+  });
+
+  // Entries changed: count new ones, follow.
   const prev = useRef<{ count: number; first: string | null; reset: string }>({ count: 0, first: null, reset: o.resetKey });
   useLayoutEffect(() => {
     const p = prev.current;
-    const s = elRef.current;
-    const prepended = p.reset === o.resetKey && p.first !== null && o.firstKey !== p.first;
-    if (prepended && s && anchor.current && !model.pinned) {
-      const a = anchor.current;
-      const it = s.querySelector<HTMLElement>(`[data-entry="${CSS.escape(a.key)}"]`);
-      if (it) {
-        const off = it.getBoundingClientRect().top - s.getBoundingClientRect().top;
-        if (Math.abs(off - a.off) > 0.5) {
-          model.programmatic(now());
-          s.scrollTop += off - a.off;
-        }
-      }
-      anchor.current = null;
-    } else if (p.reset === o.resetKey && !prepended && o.count > p.count && p.count > 0) {
-      model.appended(o.count - p.count);
-    }
+    if (p.reset === o.resetKey && p.first === o.firstKey && o.count > p.count && p.count > 0) model.appended(o.count - p.count);
     prev.current = { count: o.count, first: o.firstKey, reset: o.resetKey };
     follow();
     sync();
@@ -241,5 +188,5 @@ export function useStickToBottom(o: StickOptions) {
     [model, sync],
   );
 
-  return { scrollerRef: setEl, contentRef: setContent, sentinelRef: setSentinel, ...view, toBottom, follow };
+  return { scrollerRef: setEl, contentRef: setContent, ...view, toBottom, follow, scroller: el };
 }

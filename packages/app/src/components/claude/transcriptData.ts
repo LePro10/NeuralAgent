@@ -5,6 +5,7 @@
  * receipts say. No React and no library code in here.
  */
 import type { CvBlock } from "@neuralagent/protocol";
+import { last as lastOf } from "../../lib/last.ts";
 import type { Entry, Step, Turn } from "./entries.ts";
 import { deniedReason, duration, inputOf, isPathTool, metaOf, short, str, toolArg, toolTitle, verbOf, type Res, type Row, type Use } from "./toolText.ts";
 
@@ -17,13 +18,26 @@ export interface PromptTurn {
   body: Exclude<Entry, UserEntry>[];
 }
 
-/** Every prompt with what Claude did for it. */
-export function promptTurns(entries: Entry[]): PromptTurn[] {
+/**
+ * Every prompt with what Claude did for it. `was`: the last answer; a turn made of the same entries
+ * is the same object again, so an update draws only the turn it touches.
+ */
+export function promptTurns(entries: Entry[], was: readonly PromptTurn[] = []): PromptTurn[] {
+  const out = group(entries);
+  if (!was.length) return out;
+  const old = new Map(was.map((t) => [t.key, t]));
+  return out.map((t) => {
+    const o = old.get(t.key);
+    return o && o.user === t.user && o.body.length === t.body.length && o.body.every((e, i) => e === t.body[i]) ? o : t;
+  });
+}
+
+function group(entries: Entry[]): PromptTurn[] {
   const out: PromptTurn[] = [];
   for (const e of entries) {
     if (e.t === "user") out.push({ key: e.key, user: e, body: [] });
     else {
-      if (!out.length) out.push({ key: `lead:${e.key}`, user: null, body: [] });
+      if (!out.length) out.push({ key: "lead", user: null, body: [] });
       out[out.length - 1]!.body.push(e);
     }
   }
@@ -36,7 +50,7 @@ export type TurnState = "running" | "waiting" | "error" | "interrupted" | "done"
 export function turnState(t: PromptTurn, last: boolean, working: boolean, waiting: boolean): TurnState {
   if (last && waiting) return "waiting";
   if (last && working) return "running";
-  const turn = [...t.body].reverse().find((e): e is Turn => e.t === "turn");
+  const turn = lastOf(t.body, (e): e is Turn => e.t === "turn");
   const end = turn?.pieces[turn.pieces.length - 1];
   if (end?.t === "note" && end.block.k === "error") return "error";
   return "done";
@@ -202,8 +216,10 @@ export function noticeOf(block: CvBlock): NoticeLine | null {
   }
 }
 
+export type LastError = Extract<CvBlock, { k: "error" }>;
+
 /** The newest error of the conversation's last turn, for the banner over the composer. */
-export function lastError(entries: Entry[]): Extract<CvBlock, { k: "error" }> | null {
+export function lastError(entries: Entry[]): LastError | null {
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i]!;
     if (e.t === "user") return null;
