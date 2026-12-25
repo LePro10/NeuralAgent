@@ -384,8 +384,9 @@
     font-size: var(--fg-text-subhead);
   }
 
-  .na-board__more {
+  .na-list__more {
     align-self: start;
+    min-height: var(--fg-hit-min, 44px);
     margin-inline-start: var(--fg-space-1);
   }
 

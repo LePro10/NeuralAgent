@@ -47,7 +47,8 @@ export function AgentRow({ s, project, now, touch, live, menu, swipe, onOpen }: 
   const waiting = state === "waiting";
   const failed = state === "error";
   // Only a working agent shows its screen's last line; at rest that is shell and CLI furniture.
-  const said = saidLine(s, agentSays({ ...s, last_line: undefined }, notices));
+  // And what a waiting one was asked earlier is not its question.
+  const said = saidLine(s, agentSays({ ...s, last_line: undefined, prompt: state === "waiting" ? undefined : s.prompt }, notices));
   const line = waiting ? "" : failed ? humanError(said || saidLine(s, s.last_line ?? "")).text : working ? workingLine(s) : said;
   const word = failed ? "Failed" : state === "ended" ? "Ended" : "";
 
@@ -117,7 +118,7 @@ function Ask({ s, said, live, onOpen }: { s: Session; said: string; live: boolea
   const prompt = usePrompt(s.id, live);
   const [sent, setSent] = useState(false);
   const quick = quickAnswer(prompt);
-  const question = (prompt && promptQuestion(prompt)) || said || "Waiting for your answer";
+  const question = (prompt && promptQuestion(prompt)) || said;
   const choose = (n: string) => {
     haptic("select");
     setSent(true);
@@ -129,7 +130,7 @@ function Ask({ s, said, live, onOpen }: { s: Session; said: string; live: boolea
   useEffect(() => setSent(false), [asked]);
   return (
     <div className="na-ask">
-      <p className="na-ask__text">{question}</p>
+      {question && <p className="na-ask__text">{question}</p>}
       {sent ? (
         <p className="na-ask__sent" role="status">
           Sent

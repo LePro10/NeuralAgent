@@ -67,7 +67,7 @@ export function AgentsInbox() {
             sections={[
               { id: "needs", label: "Needs you", items: inbox.needs },
               { id: "working", label: "Working", items: inbox.working },
-              { id: "finished", label: "Finished", items: inbox.done },
+              { id: "finished", label: "Finished", items: inbox.done, folds: true },
             ]}
           />
           {!offline && <StartRows onStarted={(s) => openAgent(s.id)} />}

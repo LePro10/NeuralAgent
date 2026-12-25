@@ -25,7 +25,7 @@ import { buildInbox } from "../lib/inbox";
 import { openAgentOnDesktop } from "../lib/openAgent";
 import { useCatalogSheet, useClient, useDaemon, useUi } from "../lib/store";
 import { AgentList } from "./agents/AgentList";
-import { boardOf, fold, projectsOf, shownProject } from "./agents/board";
+import { boardOf, projectsOf, shownProject } from "./agents/board";
 import { StartRows } from "./agents/StartRows";
 import { sortWorkspaces } from "./desktop/attention";
 import { useAddWorkspace } from "./desktop/Sidebar";
@@ -47,13 +47,11 @@ export function AgentsDashboard() {
   const [filter, setFilter] = useState<string>();
   const project = shownProject(filter, projects);
   const board = useMemo(() => boardOf(inbox, project), [inbox, project]);
-  const [restOpen, setRestOpen] = useState(false);
-  const rest = fold(board.others, restOpen);
   const open = (sid: string) => openAgentOnDesktop(client, setWorkspace, sid);
 
   const toolbar = (
     <>
-      {projects.length > 1 && <ProjectFilter projects={projects} value={project} onChange={(id) => (setFilter(id), setRestOpen(false))} />}
+      {projects.length > 1 && <ProjectFilter projects={projects} value={project} onChange={setFilter} />}
       {/* With no agents the empty state carries it. */}
       {inbox.counts.all > 0 && !offline && <NewAgent />}
     </>
@@ -104,17 +102,7 @@ export function AgentsDashboard() {
               { id: "needs", label: "Needs you", items: board.needs },
               { id: "working", label: "Working", items: board.working },
               { id: "finished", label: "Finished", items: board.finished },
-              {
-                id: "others",
-                label: "Other agents",
-                items: rest.shown,
-                footer:
-                  rest.more > 0 || restOpen ? (
-                    <Button size="sm" variant="plain" className="na-board__more" onClick={() => setRestOpen((o) => !o)}>
-                      {restOpen ? "Show fewer" : `Show ${rest.more} more`}
-                    </Button>
-                  ) : undefined,
-              },
+              { id: "others", label: "Other agents", items: board.others, folds: true },
             ]}
           />
           {!offline && <StartRows workspaceId={project} onStarted={(s) => setWorkspace(s.workspace_id)} />}

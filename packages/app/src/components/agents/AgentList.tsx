@@ -2,20 +2,21 @@
 // desktop's Agents page: the rows (rows.tsx), what can be done with one, and the two dialogs.
 import type { Session } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
-import { ArrowClockwiseIcon, ArrowUpForwardSquareIcon, Dialog, PencilIcon, PromptDialog, StopFillIcon, TrashIcon, type MenuEntry, type SwipeAction } from "fluid-goo";
+import { ArrowClockwiseIcon, ArrowUpForwardSquareIcon, Button, Dialog, PencilIcon, PromptDialog, StopFillIcon, TrashIcon, type MenuEntry, type SwipeAction } from "fluid-goo";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { useNow } from "../../lib/agentui";
 import type { InboxItem } from "../../lib/inbox";
 import { useClient, useDaemon } from "../../lib/store";
 import { useBackCloses } from "../phone/overlay";
+import { fold } from "./board";
 import { AgentRow } from "./rows";
 
 export interface AgentSection {
   id: "needs" | "working" | "finished" | "others";
   label: string;
   items: InboxItem[];
-  /** Under the section's rows ("Show 23 more"). */
-  footer?: ReactNode;
+  /** A long one shows its newest rows and "Show 23 more" (board.ts `fold`). */
+  folds?: boolean;
 }
 
 /** How many waiting rows may follow their CLI's menu live (each is a conversation subscription). */
@@ -36,6 +37,7 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
   const now = useNow(15000);
   const [closing, setClosing] = useState<Session | null>(null);
   const [renaming, setRenaming] = useState<Session | null>(null);
+  const [unfolded, setUnfolded] = useState(false);
   useBackCloses(closing !== null, () => setClosing(null));
   useBackCloses(renaming !== null, () => setRenaming(null));
   const fail = (e: unknown) => void toast((e as Error).message, { tone: "danger" });
@@ -71,6 +73,7 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
       {note}
       {sections
         .filter((sec) => sec.items.length)
+        .map((sec) => ({ ...sec, ...(sec.folds ? fold(sec.items, unfolded) : { shown: sec.items, more: 0 }) }))
         .map((sec) => (
           <section key={sec.id} className="na-list" data-section={sec.id} aria-label={sec.label}>
             {/* The tour points at the first agent that waits. */}
@@ -79,7 +82,7 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
               <span className={sec.id === "working" ? "fg-ai-shimmer" : undefined}>{sec.label}</span>
             </h2>
             <ul className="na-list__rows">
-              {sec.items.map(({ s }) => (
+              {sec.shown.map(({ s }) => (
                 <AgentRow
                   key={s.id}
                   s={s}
@@ -93,7 +96,11 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
                 />
               ))}
             </ul>
-            {sec.footer}
+            {sec.folds && (sec.more > 0 || unfolded) && (
+              <Button size="sm" variant="plain" className="na-list__more" onClick={() => setUnfolded((o) => !o)}>
+                {unfolded ? "Show fewer" : `Show ${sec.more} more`}
+              </Button>
+            )}
           </section>
         ))}
       <Dialog

@@ -208,7 +208,7 @@ export function ProjectPage({ id }: { id: string }) {
               sections={[
                 { id: "needs", label: "Needs you", items: inbox.needs },
                 { id: "working", label: "Working", items: inbox.working },
-                { id: "finished", label: "Finished", items: inbox.done },
+                { id: "finished", label: "Finished", items: inbox.done, folds: true },
               ]}
             />
           )}
