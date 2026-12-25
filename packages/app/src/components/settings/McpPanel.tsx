@@ -3,7 +3,7 @@
 // a detail page of the section (`useSettingsNav`).
 import type { McpServer } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
-import { Button, DownloadIcon, EllipsisIcon, EmptyState, Menu, PlusIcon, PuzzlepieceExtensionIcon, SecretField, SegmentedControl, SettingRow, SettingsGroup, Switch, TextField, XmarkIcon } from "fluid-goo";
+import { Button, DownloadIcon, EllipsisIcon, Menu, PlusIcon, SecretField, SegmentedControl, SettingRow, SettingsGroup, Switch, TextField, XmarkIcon } from "fluid-goo";
 import { useState } from "react";
 import { joinArgs, splitArgs } from "../../lib/profiles";
 import { useClient, useDaemon } from "../../lib/store";
@@ -52,55 +52,38 @@ export function McpPanel() {
     }
   };
 
-  if (servers.length === 0)
-    return (
-      <EmptyState
-        icon={<PuzzlepieceExtensionIcon />}
-        title="No MCP servers"
-        description="Servers give your agents tools: GitHub, a browser, your issue tracker. Add one, or import the ones you already use."
-        actions={
-          <>
-            <Button data-setting="add" leadingIcon={<PlusIcon />} onClick={() => edit(null)}>
-              Add server
-            </Button>
-            <Button data-setting="import" variant="soft" loading={importing} onClick={() => void importAll()}>
-              Import from Claude Code and Codex
-            </Button>
-          </>
-        }
-      />
-    );
-
   return (
     <Stack>
-      <SettingsGroup
-        title="Servers"
-        footer="Every Claude Code, Codex and OpenCode agent started here gets the servers that are on. Secret values stay on this computer and reach agents only through their environment."
-      >
-        {servers.map((s) => (
-          <SettingRow
-            key={s.id}
-            label={s.id}
-            description={<span className="na-set-mono">{what(s)}</span>}
-            control={
-              <Controls>
-                <Menu
-                  aria-label={`${s.id} actions`}
-                  placement="bottom-end"
-                  trigger={<Button size="sm" variant="ghost" aria-label={`${s.id} actions`} leadingIcon={<EllipsisIcon />} />}
-                  items={[
-                    { label: "Edit", onSelect: () => edit(s) },
-                    { separator: true },
-                    { label: "Delete", danger: true, onSelect: () => remove(s) },
-                  ]}
-                />
-                <Switch aria-label={`${s.id} on`} checked={s.enabled} onCheckedChange={(v) => void toggle(s, v)} />
-              </Controls>
-            }
-          />
-        ))}
-      </SettingsGroup>
-      <SettingsGroup>
+      {servers.length > 0 && (
+        <SettingsGroup
+          title="Servers"
+          footer="Every Claude Code, Codex and OpenCode agent started here gets the servers that are on. Secret values stay on this computer and reach agents only through their environment."
+        >
+          {servers.map((s) => (
+            <SettingRow
+              key={s.id}
+              label={s.id}
+              description={<span className="na-set-mono">{what(s)}</span>}
+              control={
+                <Controls>
+                  <Menu
+                    aria-label={`${s.id} actions`}
+                    placement="bottom-end"
+                    trigger={<Button size="sm" variant="ghost" aria-label={`${s.id} actions`} leadingIcon={<EllipsisIcon />} />}
+                    items={[
+                      { label: "Edit", onSelect: () => edit(s) },
+                      { separator: true },
+                      { label: "Delete", danger: true, onSelect: () => remove(s) },
+                    ]}
+                  />
+                  <Switch aria-label={`${s.id} on`} checked={s.enabled} onCheckedChange={(v) => void toggle(s, v)} />
+                </Controls>
+              }
+            />
+          ))}
+        </SettingsGroup>
+      )}
+      <SettingsGroup footer={servers.length === 0 ? "Servers give your agents tools: GitHub, a browser, your issue tracker. None yet." : undefined}>
         <SettingRow data-setting="add" icon={<PlusIcon />} iconColor="green" label="Add server" onClick={() => edit(null)} />
         <SettingRow
           data-setting="import"

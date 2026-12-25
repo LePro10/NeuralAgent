@@ -71,6 +71,7 @@ export function FilePage({ ws, path }: { ws: string; path: string }) {
   return (
     <FileViewer
       path={path}
+      workspaceId={ws}
       phone
       actions={actions}
       chrome={({ title, eyebrow, tools, body, editing }) => (

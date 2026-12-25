@@ -28,7 +28,7 @@ import { useTheme } from "../../lib/theme";
 import { useUpdates } from "../../lib/updates";
 import { AboutPanel } from "./AboutPanel";
 import { AgentsPanel } from "./AgentsPanel";
-import { AppearancePanel, modeLabel } from "./AppearancePanel";
+import { AppearancePanel, backgroundDetail, modeLabel } from "./AppearancePanel";
 import { CallsPanel } from "./CallsPanel";
 import { DictationHistory } from "./DictationHistory";
 import { DiscordPanel } from "./DiscordPanel";
@@ -111,7 +111,7 @@ export function useSections(): SectionGroup[] {
   const pending = remoteStatus === "pending";
 
   const content: Record<SectionId, Omit<SectionDef, "id" | "group" | "title" | "icon" | "color" | "keywords"> & { title?: string }> = {
-    appearance: { summary: modeLabel(appearance), render: () => <AppearancePanel /> },
+    appearance: { summary: modeLabel(appearance), render: () => <AppearancePanel />, detail: (key) => (key === "background" ? backgroundDetail() : undefined) },
     notifications: { summary: alertsSummary(), render: () => <NotificationsPanel /> },
     agents: { summary: installed ? `${installed} installed` : undefined, render: () => <AgentsPanel /> },
     profiles: {
@@ -166,7 +166,7 @@ export function useSections(): SectionGroup[] {
   return GROUPS.map((g) => ({
     id: g.id,
     // On a phone "this computer" is somewhere else: call it by its name.
-    title: g.id === "computer" && remote ? (hostName ?? "Your computer") : g.id === "neural" && shelved ? "Voice" : g.title,
+    title: g.id === "computer" && remote ? (hostName ?? "Your computer") : g.title,
     items: SECTIONS.filter((s) => s.group === g.id && !hidden(s.id)).map((s) => ({ ...s, ...LOOK[s.id], ...content[s.id], title: content[s.id].title ?? s.title })),
   }));
 }

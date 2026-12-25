@@ -4,14 +4,14 @@
 // row it leads to.
 import type { SectionId } from "../../lib/settingsRoute.ts";
 
-export type GroupId = "general" | "agents" | "neural" | "computer" | "about";
+export type GroupId = "general" | "agents" | "computer" | "about";
 
 export const GROUPS: { id: GroupId; title: string }[] = [
   { id: "general", title: "General" },
   { id: "agents", title: "Agents" },
-  { id: "neural", title: "Neural and voice" },
   { id: "computer", title: "This computer" },
-  { id: "about", title: "About" },
+  // The last two need no heading.
+  { id: "about", title: "" },
 ];
 
 export interface SectionMeta {
@@ -29,9 +29,9 @@ export const SECTIONS: SectionMeta[] = [
   { id: "profiles", group: "agents", title: "Profiles", keywords: ["launch", "arguments", "model", "custom", "command"] },
   { id: "mcp", group: "agents", title: "MCP servers", keywords: ["tools", "servers", "mcp", "connectors", "import"] },
   { id: "workspaces", group: "agents", title: "Workspaces", keywords: ["folders", "projects", "approve", "approved", "rename", "remove"] },
-  { id: "neural", group: "neural", title: "Neural", keywords: ["orchestrator", "model", "llm", "api key", "provider", "anthropic", "openai", "ollama", "neuralhub"] },
-  { id: "voice", group: "neural", title: "Voice", keywords: ["dictation", "wake word", "hey neural", "speech", "microphone", "shortcut", "voice models"] },
-  { id: "calls", group: "neural", title: "Calls", keywords: ["call", "voice", "pace", "speed", "speaker", "earpiece", "audio"] },
+  { id: "neural", group: "general", title: "Neural", keywords: ["orchestrator", "model", "llm", "api key", "provider", "anthropic", "openai", "ollama", "neuralhub"] },
+  { id: "voice", group: "general", title: "Voice", keywords: ["dictation", "wake word", "hey neural", "speech", "microphone", "shortcut", "voice models"] },
+  { id: "calls", group: "general", title: "Calls", keywords: ["call", "voice", "pace", "speed", "speaker", "earpiece", "audio"] },
   { id: "remote", group: "computer", title: "Remote access", keywords: ["phone", "devices", "pair", "pairing", "account", "sign in", "relay", "remote", "qr", "code"] },
   { id: "system", group: "computer", title: "System", keywords: ["permissions", "full disk access", "accessibility", "microphone", "autostart", "login", "boot", "startup", "service", "restart", "keep awake", "sleep", "resume", "advanced"] },
   { id: "discord", group: "computer", title: "Discord", keywords: ["rich presence", "status", "profile", "game", "tokens", "streak"] },
@@ -49,10 +49,11 @@ export interface IndexRow {
 
 /** Rows worth finding by name. Keep labels equal to what the row says on screen. */
 export const ROWS: IndexRow[] = [
-  { section: "appearance", anchor: "mode", label: "Light or dark", keywords: ["theme", "system", "appearance", "mode"] },
+  { section: "appearance", anchor: "mode", label: "Theme: light or dark", keywords: ["theme", "system", "appearance", "mode"] },
   { section: "appearance", anchor: "accent", label: "Accent colour", keywords: ["color", "blue", "orange", "tint"] },
   { section: "appearance", anchor: "clarity", label: "Glass clarity", keywords: ["translucency", "frosted", "clear", "transparent", "blur"] },
   { section: "appearance", anchor: "tint", label: "Window tint", keywords: ["accent", "colour", "color"] },
+  { section: "appearance", anchor: "wallpaper", label: "Background", keywords: ["wallpaper", "picture", "image"] },
   { section: "appearance", anchor: "light", label: "AI light", keywords: ["glow", "edge", "border", "needs you", "alerts", "composer"] },
   { section: "appearance", anchor: "zoom", label: "Interface size", keywords: ["zoom", "scale", "bigger", "smaller", "text size", "font"] },
   { section: "notifications", anchor: "alerts", label: "When an agent finishes, needs you or fails", keywords: ["sound", "chime", "push", "notification"] },

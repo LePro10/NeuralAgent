@@ -1,7 +1,7 @@
 // Settings → Profiles: your own launch profiles (an agent CLI with extra arguments, for example
 // Claude with another model). The editor is a detail page of the section.
 import type { Profile } from "@neuralagent/protocol";
-import { Button, EmptyState, PersonIcon, PlusIcon, Select, SettingRow, SettingsGroup, TextField } from "fluid-goo";
+import { Button, PlusIcon, Select, SettingRow, SettingsGroup, TextField } from "fluid-goo";
 import { useState } from "react";
 import { joinArgs, splitArgs } from "../../lib/profiles";
 import { useClient, useDaemon } from "../../lib/store";
@@ -29,34 +29,23 @@ export function ProfilesPanel() {
     const d = profileDetail(p, nav.back);
     nav.push(profileKey(p), d.title, d.node);
   };
-  if (custom.length === 0)
-    return (
-      <EmptyState
-        icon={<PersonIcon />}
-        title="No profiles yet"
-        description="A profile starts an agent CLI with your own arguments, for example Claude with another model."
-        actions={
-          <Button data-setting="new" leadingIcon={<PlusIcon />} onClick={() => open(null)}>
-            New profile
-          </Button>
-        }
-      />
-    );
   return (
     <Stack>
-      <SettingsGroup title="Your profiles" footer="A profile starts a CLI with your own arguments, for example another model. It shows up wherever you start an agent.">
-        {custom.map((p) => (
-          <SettingRow
-            key={p.id}
-            icon={<AgentGlyph engine={p.engine} size={16} />}
-            iconColor="gray"
-            label={p.name}
-            description={<Path>{[p.command, joinArgs(p.args)].filter(Boolean).join(" ")}</Path>}
-            onClick={() => open(p)}
-          />
-        ))}
-      </SettingsGroup>
-      <SettingsGroup>
+      {custom.length > 0 && (
+        <SettingsGroup title="Your profiles" footer="A profile starts a CLI with your own arguments, for example another model. It shows up wherever you start an agent.">
+          {custom.map((p) => (
+            <SettingRow
+              key={p.id}
+              icon={<AgentGlyph engine={p.engine} size={16} />}
+              iconColor="gray"
+              label={p.name}
+              description={<Path>{[p.command, joinArgs(p.args)].filter(Boolean).join(" ")}</Path>}
+              onClick={() => open(p)}
+            />
+          ))}
+        </SettingsGroup>
+      )}
+      <SettingsGroup footer={custom.length === 0 ? "A profile starts an agent CLI with your own arguments, for example Claude with another model." : undefined}>
         <SettingRow data-setting="new" icon={<PlusIcon />} iconColor="green" label="New profile" onClick={() => open(null)} />
       </SettingsGroup>
     </Stack>
