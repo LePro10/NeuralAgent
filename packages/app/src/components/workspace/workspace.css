@@ -304,6 +304,13 @@
   background: conic-gradient(from 0turn, transparent 0turn, transparent 0.4turn, var(--fg-ai-p1) 0.6turn, var(--fg-ai-p2) 0.75turn, var(--fg-ai-p3) 0.9turn, var(--fg-ai-p4) 1turn);
 }
 
+/* Light has a rank. In the tiles of a wall "working" is the normal state, so it speaks quietly and the
+   one pane that needs you (orange, at full strength) is the one you see. It does not depend on
+   focus (D100). A stand-in: fluid-goo's edge light cannot say yet how far it reaches inward. */
+.na-pane:not([data-size='l']) > .fg-ai-light[data-tone='run'] .fg-ai-light__hold {
+  opacity: 0.4;
+}
+
 /* A big wall of working panes: a resting pane keeps every light on but holds its drift still
    (claude/lightBudget.ts, measured). Only the working tone: orange breathing and the red pulse stay. */
 .na-pane[data-light-still] .fg-ai-light[data-tone='run'] *,

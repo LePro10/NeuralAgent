@@ -410,7 +410,7 @@ function Ended({ session, onRestart }: { session: Session; onRestart: () => void
         tone="neutral"
         layout="inline"
         icon={false}
-        title={crashed ? (crashReason(session, notices) ?? "Restart it to go on") : "The agent has stopped"}
+        title={crashed ? (crashReason(session, notices) ?? "It ended by itself") : "The agent has stopped"}
         actions={
           <Button size="sm" variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={onRestart}>
             Restart

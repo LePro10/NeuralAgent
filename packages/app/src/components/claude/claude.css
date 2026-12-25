@@ -48,6 +48,8 @@
   /* A file name in a table cell stays whole ("src/form.ts", not "src/form.t / s"): the other
      column wraps, and a table too wide scrolls sideways. */
   .cc-view .fg-md :is(td, th) code { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+  /* The column that wraps does so between words: never one letter per line in a narrow pane. */
+  .cc-view .fg-md :is(td, th) { min-width: 9ch; overflow-wrap: break-word; word-break: normal; }
 
   /* ── the conversation's scroller (panes, the old phone frame) ── */
   .cc-scroll-box { position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
