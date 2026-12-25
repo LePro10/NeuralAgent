@@ -98,6 +98,10 @@
   .cc-runbar { display: flex; flex: none; justify-content: center; min-width: 0; padding: var(--fg-space-3) var(--cc-inset) var(--fg-space-2); }
   .na-pane .cc-runbar { position: absolute; inset: var(--na-head, 0px) 0 auto; z-index: 3; padding-block: 4px 0; pointer-events: none; }
   .na-pane .cc-runbar > * { pointer-events: auto; }
+  /* In a small tile the pane's edge is the light while Claude works; the field in it stays plain, or
+     every agent of a wall says one thing twice. (A question's orange stays on the field: it is where
+     the answer goes.) */
+  .na-pane:not([data-size='l']):has(> .fg-ai-light.is-on) .cc-composer .fg-ai-light[data-tone='run'] { display: none; }
   /* The run bar's spinning ring in the light's colours while the bar wears the light (R15). */
   .fg-run-bar.is-running:has(.fg-ai-light.is-on) .fg-agent-sym__light {
     background: conic-gradient(from 0turn, transparent 0turn, transparent 0.4turn, var(--fg-ai-p1) 0.6turn, var(--fg-ai-p2) 0.75turn, var(--fg-ai-p3) 0.9turn, var(--fg-ai-p4) 1turn);

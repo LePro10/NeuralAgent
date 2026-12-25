@@ -219,7 +219,7 @@ export default async ({ p, shot, sleep, phone, home, args }) => {
     };
     // "New tab" opens a dialog (workspace/NewTab.tsx); "Empty tab" gives the launcher pane.
     await measure("new tab", async () => {
-      await p.getByRole("button", { name: "New tab" }).first().click();
+      await p.keyboard.press("Meta+t");
       await p.getByRole("button", { name: "Empty tab" }).click();
     });
     await shot("w6-launcher");

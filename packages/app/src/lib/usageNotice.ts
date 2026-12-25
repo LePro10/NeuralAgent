@@ -135,6 +135,8 @@ export function useUsageNotice() {
       const at = Date.now();
       shown = toast(TEXT, {
         actionLabel: "Settings",
+        // About the app, not about what was just pressed: it comes from the way into Settings.
+        from: () => document.querySelector(".na-side__foot button"),
         undo: () => {
           markSeen();
           leave();

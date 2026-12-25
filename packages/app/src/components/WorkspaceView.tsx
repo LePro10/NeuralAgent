@@ -14,7 +14,7 @@ import { order as orderOf, panes } from "../lib/layout";
 import { HeadSlot, InToolbar } from "../lib/shellSlots";
 import { useSettling } from "./desktop/settling";
 import { visibleSessions } from "./desktop/attention";
-import { useAgentChoices } from "./EmptyPane";
+import { useAgentChoices, useLastAgent } from "./EmptyPane";
 import { PaneTree, type TreeCtx } from "./PaneTree";
 import { isAppShortcut } from "./TerminalView";
 import { NewTabDialog } from "./workspace/NewTab";
@@ -246,8 +246,9 @@ function shapeOf(n: LayoutNode): string {
 
 /** Before the daemon has a layout for this workspace: one way on. */
 function NoPanes({ workspaceId, onStart }: { workspaceId: string; onStart: (p: ReturnType<typeof useAgentChoices>[number]) => void }) {
-  const agents = useAgentChoices(workspaceId);
-  const first = agents[0];
+  const agents = useAgentChoices();
+  const last = useLastAgent(workspaceId);
+  const first = agents.find((p) => p.id === last) ?? agents[0];
   return (
     <div className="na-ws__none">
       <EmptyState

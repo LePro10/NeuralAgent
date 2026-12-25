@@ -261,7 +261,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       {/* A chat's run bar says the status itself (claude.css hides this one then): until the
           chat is built the header waits, or the title would jump as the status leaves. */}
       {session && SAYS.has(session.status) && (session.alive || session.status === "error") && (ready || !(isClaude && claudeView)) && (
-        <AgentStatus className="na-pane__status" status={session.status} alive={session.alive} since={session.status_since} variant={size === "s" ? "dot" : "pill"} />
+        <AgentStatus className="na-pane__status" status={session.status} alive={session.alive} since={session.status_since} variant={size === "l" || (size === "m" && !!attention) ? "pill" : "dot"} />
       )}
     </ToolbarTitle>
   );
@@ -291,7 +291,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
             {controls}
           </header>
         )}
-        {inToolbar && slot.title && createPortal(name, slot.title)}
+        {inToolbar && slot.title && !isLauncher && createPortal(name, slot.title)}
         {inToolbar && slot.tools && !isLauncher && createPortal(controls, slot.tools)}
         <div className="na-pane__body">
           {ready && <Body

@@ -2,12 +2,16 @@
 // the sidebar and the toolbar's "needs you" capsule only render it.
 //
 // One rule decides "wants you" everywhere: `sectionOf` in lib/inbox.ts (waiting for an answer,
-// or failed). The Agents row counts those agents; the capsule counts the ones you cannot see.
+// or failed). "Needs you" (orange) never includes a failure (red): one word, one number, everywhere.
+// The Agents row counts who waits for you; the capsule counts the ones you cannot see.
 import type { AgentStatus, DaemonClient, Session, Workspace, WorkspaceLayout } from "@neuralagent/protocol";
 import { buildInbox } from "../../lib/inbox.ts";
 import { activeTab, panes } from "../../lib/layout.ts";
 
 type State = NonNullable<DaemonClient["state"]>;
+
+/** Prefix of an agent's row value in the sidebar (a workspace's row is its bare id). */
+export const AGENT_ROW = "agent:";
 
 /** The one mark a workspace row carries: its most urgent state, in the library's vocabulary. */
 export type RowMark = "needs" | "failed" | "working" | "done";
@@ -23,6 +27,13 @@ export function rowMark(sessions: Session[], open: boolean): RowMark | undefined
   if (has("working", "starting")) return "working";
   if (!open && sessions.some((s) => s.status === "done")) return "done";
   return undefined;
+}
+
+/** What a message about an agent is about: its row in the sidebar, else its workspace's, else the capsule. */
+export function rowOnScreen(session: string, workspace: string | undefined): Element | null {
+  const rows = [...document.querySelectorAll(".na-side__nav [data-value]")].filter((e) => !e.closest("[inert]") && e.getClientRects().length > 0);
+  const row = (value: string) => rows.find((e) => e.getAttribute("data-value") === value);
+  return row(AGENT_ROW + session) ?? (workspace ? row(workspace) : undefined) ?? document.querySelector(".na-needs");
 }
 
 /** Pinned first, then the order the person gave them. */
@@ -69,6 +80,9 @@ export function visibleSessions(layout: WorkspaceLayout | undefined): Set<string
 export const failureKey = (s: Session) => `${s.id}:${s.status_since}`;
 
 export interface Attention {
+  /** Every agent that waits for you, and every failure not looked at yet, on screen or not (the Agents row). */
+  waiting: number;
+  broken: number;
   /** Agents that want you (waiting or failed), most urgent first: who waits longest, then failures. */
   all: Session[];
   /** The ones you cannot see right now; the capsule shows while this is not empty. */
@@ -86,7 +100,9 @@ export function attention(state: State | null | undefined, shown: string | undef
   const all = [...wants.filter((s) => s.status !== "error"), ...wants.filter((s) => s.status === "error")];
   const visible = shown ? visibleSessions(state?.layouts[shown]) : new Set<string>();
   const away = opts.inFront ? [] : all.filter((s) => !visible.has(s.id) && !(s.status === "error" && opts.seenFailures?.has(failureKey(s))));
-  return { all, away, needs: away.filter((s) => s.status !== "error").length, failed: away.filter((s) => s.status === "error").length };
+  const waiting = all.filter((s) => s.status !== "error").length;
+  const broken = all.filter((s) => s.status === "error" && !opts.seenFailures?.has(failureKey(s))).length;
+  return { waiting, broken, all, away, needs: away.filter((s) => s.status !== "error").length, failed: away.filter((s) => s.status === "error").length };
 }
 
 /** The next agent a click on the capsule opens: the most urgent one not visited in this walk; the walk restarts when all were. */

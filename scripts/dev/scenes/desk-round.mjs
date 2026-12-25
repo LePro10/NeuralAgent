@@ -141,7 +141,7 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
 
   if (want("rclick")) {
     const side = { x: 0, y: 150, width: 300, height: 330 };
-    const row = p.locator('li[data-value]:has-text("api-server")').first();
+    const row = p.locator('[data-value]:has-text("api-server")').first();
     await row.click({ button: "right" });
     await sleep(450);
     log("a2 sidebar row, menu open", await markOf(p, "[data-fg-context-open]"));
@@ -256,7 +256,7 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
     await openWorkspace(p, W["customer-portal-redesign-2026"], sleep);
     const bar = { x: 280, y: 0, width: 1160, height: 70 };
     await shot("a29-01-tabs", { clip: bar });
-    await p.getByRole("button", { name: "New tab" }).first().click();
+    await p.keyboard.press("Meta+t");
     await sleep(900);
     const tab = p.locator("[role=tab]").last();
     await tab.dblclick().catch(() => {});
@@ -295,7 +295,7 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
     await openWorkspace(p, W["customer-portal-redesign-2026"], sleep);
     const tabs = p.locator("[role=tab]");
     if ((await tabs.count()) < 2) {
-      await p.getByRole("button", { name: "New tab" }).first().click();
+      await p.keyboard.press("Meta+t");
       await sleep(1200);
     }
     const light = () => p.evaluate(() => document.querySelector('.na-pane[data-attention="failed"] > .fg-ai-light--edge')?.className ?? "no failed pane");
@@ -322,7 +322,7 @@ export default async ({ p, shot, sleep, phone, home, args, req }) => {
     await openWorkspace(p, W["customer-portal-redesign-2026"], sleep);
     const tabs = p.locator("[role=tab]");
     if ((await tabs.count()) < 2) {
-      await p.getByRole("button", { name: "New tab" }).first().click();
+      await p.keyboard.press("Meta+t");
       await sleep(900);
       if (args.includes("chat")) await p.getByRole("button", { name: /^Start Claude Code/ }).first().click();
       await sleep(2500);

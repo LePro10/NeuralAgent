@@ -229,7 +229,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               sidebarCollapsed={side.collapsed}
               onSidebarCollapsedChange={side.setCollapsed}
               sidebarHeader={<SidebarHead onSearch={() => setPalette(true)} />}
-              sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={{ agents: wants.all.length }} onChange={go} onAgent={openAgent} onAdd={disconnected ? undefined : () => void addWorkspace()} />}
+              sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={wants} onChange={go} onAgent={openAgent} onAdd={disconnected ? undefined : () => void addWorkspace()} />}
               sidebarFooter={<SidebarFoot settingsOpen={settingsOpen} onSettings={() => openSettings()} />}
               header={
                 <>
