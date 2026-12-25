@@ -79,7 +79,11 @@
   /* While Claude asks, the card and the field under it are all there is: no row, no "+", and no
      Stop (Deny, Cancel and Escape are the card's own ways out). */
   .cc-composer .fg-composer[data-gate] .fg-composer__field { padding-block-end: 0; }
-  .cc-composer .fg-composer[data-gate] :is(.fg-composer__plus, .fg-composer__footer) { visibility: hidden; }
+  .cc-composer .fg-composer[data-gate] :is(.fg-composer__plus, .fg-composer__footer) { visibility: hidden; opacity: 0; transition: none; }
+  /* The answered card closes first, then its row comes back (they would cross on the way).
+     A small tile that was clicked grows first in the same way: until its row stands there, the
+     click's second half still lands in the field. */
+  .cc-composer .fg-composer :is(.fg-composer__plus, .fg-composer__footer) { transition: opacity 140ms ease-out 180ms, visibility 0s 180ms; }
   .cc-composer .fg-composer[data-gate] .fg-composer__trailing:has(> .is-stop) { display: none; }
   .cc-composer .fg-composer[data-gate] .fg-composer__footer { height: 0; margin: 0; }
   .cc-composer .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 50px; padding-block: 10px 9px; }
@@ -106,11 +110,11 @@
     .cc-composer .fg-cc-composer__controls > .fg-cc-adaptive-anchor:has(> .fg-cc-model-picker) { flex-shrink: 1; max-width: none; }
     .cc-composer .fg-cc-model-picker .fg-cc-pill__chevron { display: none; }
   }
-  /* A resting small tile: one line, "+" and the words. A click brings the row. */
+  /* A resting small tile: one line, the words and Stop. A click brings the rest. */
   @container cc-composer (max-width: 420px) {
     .cc-composer--rest .fg-composer:not([data-gate]) .fg-composer__field { padding-block-end: 0; }
-    .cc-composer--rest .fg-composer:not([data-gate]) .fg-composer__input { padding-inline: 40px 44px; padding-block: 9px; }
-    .cc-composer--rest .fg-composer__footer { visibility: hidden; }
+    .cc-composer--rest .fg-composer:not([data-gate]) .fg-composer__input { padding-inline-end: 44px; padding-block: 9px; }
+    .cc-composer.cc-composer--rest .fg-composer :is(.fg-composer__plus, .fg-composer__footer) { visibility: hidden; opacity: 0; transition: none; }
     .cc-composer--rest .fg-composer:not([data-gate]) .fg-composer__send:not(.is-visible) { opacity: 0 !important; }
   }
   /* The narrowest tile: the run's clock and the model's name need the room; how full the context is

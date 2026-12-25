@@ -23,7 +23,7 @@ import { AdvisorNote, claudeCodeTools, type AdvisorNoteStatus } from "fluid-goo/
 import { createContext, memo, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { last } from "../../lib/last";
 import { canRewind } from "./actions";
-import { entryCache, gallery, latestTodo, sepLabel, textOf, toEntries, usesOf, type Entry, type Piece, type Turn } from "./entries";
+import { entryCache, gallery, isStopNote, latestTodo, sepLabel, textOf, toEntries, usesOf, type Entry, type Piece, type Turn } from "./entries";
 import { GalleryContext, NoImage, Pictures, Viewer, type Pic } from "./Images";
 import { copyText, Markdown, useExternalLinks } from "./Markdown";
 import { BlockNote, SystemEntry } from "./Notices";
@@ -267,7 +267,7 @@ function LiveLine({ activity, runBar }: { activity: Activity; runBar: boolean })
 
 /** The CLI ends a turn after a "no" with its own "Interrupted": the step above says "Denied" already. */
 function afterDeny(r: Extract<Row, { t: "system" }>, before: Row | undefined): boolean {
-  if (r.m.kind !== "notice" || textOf(r.m) !== "Interrupted" || !before || before.t === "system") return false;
+  if (!isStopNote(r.m) || !before || before.t === "system") return false;
   return deniedReason(before.e.res.get(before.e.ids.at(-1) ?? "")) !== null;
 }
 

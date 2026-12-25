@@ -27,7 +27,7 @@ import { withPrompt } from "./bounded";
 import { ChatScroll, type ChatScrollHandle } from "./ChatScroll";
 import { Composer } from "./Composer";
 import { CwdContext, NarrowContext } from "./cwd";
-import { lastTurn, latestTodo, openTools, pendingUse, type Entry } from "./entries";
+import { lastTurn, latestTodo, openTools, pendingUse, wasStopped, type Entry } from "./entries";
 import { filesOf } from "./files";
 import { useGate } from "./Gate";
 import { ImageSidContext } from "./Images";
@@ -107,7 +107,9 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   const tail = useMemo(() => lastTurn(entries), [entries]);
 
   // `busy` from a newer daemon (hooks + spinner); older ones: the session status or the spinner text.
-  const busy = session.alive && (conv.meta.busy ?? (session.status === "working" || !!conv.meta.activity));
+  // Once the transcript says "Interrupted" the turn is over, however long the terminal's status lags.
+  const stopped = useMemo(() => wasStopped(entries), [entries]);
+  const busy = session.alive && !stopped && (conv.meta.busy ?? (session.status === "working" || !!conv.meta.activity));
   // On its way to the CLI: working until it is taken, or until the chat says why it is not.
   const working = useHeld(busy || (!!sent.pending && !sent.stall), 400);
   const fresh = useFresh(working);
@@ -190,7 +192,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   // only on this session's state, never on focus: a pane that glows keeps glowing when you click
   // another one (owner, 2026-12-11). The phone shell sets its own (`MobileShell light`).
   const light = useAiLight();
-  const lightStatus = asking ? "waiting" : working ? "working" : sessionStateOf(session.status, session.alive);
+  const lightStatus = asking ? "waiting" : working ? "working" : sessionStateOf(stopped && session.status !== "error" ? "idle" : session.status, session.alive);
   const lightPlan = useLightPlan(light, lightStatus);
   const error = useMemo(() => (working ? null : lastError(entries)), [entries, working]);
   const failed = error !== null;

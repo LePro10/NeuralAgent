@@ -65,6 +65,14 @@ export const entryCache = (): EntryCache => ({ turns: new WeakMap(), single: new
 type Text = Extract<CvBlock, { k: "text" }>;
 export const textOf = (m: CvMessage) => m.blocks.filter((b): b is Text => b.k === "text").map((b) => b.text).join("\n\n");
 
+/** The CLI's own line after Stop, Escape or a "no". */
+export const isStopNote = (m: CvMessage) => m.kind === "notice" && textOf(m) === "Interrupted";
+/** The conversation ends with it: nothing runs until the next prompt. */
+export function wasStopped(entries: Entry[]): boolean {
+  const end = entries[entries.length - 1];
+  return end?.t === "system" && isStopNote(end.m);
+}
+
 /** Text Claude Code writes that is not meant for the reader. */
 const HIDDEN_TEXT = /^(No response requested\.?)$/;
 
