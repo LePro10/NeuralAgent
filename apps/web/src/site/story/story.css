@@ -61,7 +61,7 @@
 .story-text { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; list-style: none; }
 
 /* ── a narrow page: one looks along the small window, its first pane as wide as the screen ── */
-@media (max-width: 959px) {
+@media (max-width: 959px) and (min-height: 521px), (max-width: 599px) {
   .story {
     --pane: min(100cqi - 2 * var(--fg-site-gutter), 420px, (100svh - 68px - var(--cap-h) - var(--cap-gap) - 12px) * 0.674); /* all of it on the screen */
     --pane-h: calc(var(--pane) / 0.3893 * 520 / 900);
@@ -78,6 +78,25 @@
   .story-win { width: calc(var(--pane) / 0.3893); aspect-ratio: 900 / 520; border-radius: 18px; will-change: transform; }
   .story-phone { top: 0; right: auto; left: 0; right: 0; margin-inline: auto; width: var(--pane); height: auto; aspect-ratio: 360 / 540; border-radius: 28px; box-shadow: var(--na-window-shadow); }
   .story-stage { overflow: clip; }
+}
+
+/* ── a low window: everything a little closer ── */
+@media (min-width: 960px) and (max-height: 800px) {
+  .story { --cap-top: 74px; --cap-h: 58px; --cap-gap: 14px; }
+  .story-title { font-size: 1.5rem; }
+  .story-line { margin-top: 2px; font-size: 1rem; }
+}
+/* ── a phone held sideways: the caption stands beside the window ── */
+@media (min-width: 600px) and (max-height: 520px) {
+  .story { --cap-top: 68px; --cap-h: 0px; --cap-gap: 0px; --story-w: min(58cqi, (100svh - 68px - 14px) * 1.6); }
+  .story-hero, .story-in { max-width: none; }
+  .story-in { display: grid; grid-template-columns: minmax(0, 1fr) var(--story-w); gap: 28px; }
+  .story-cap { height: auto; margin: 0; flex-direction: column; align-items: start; justify-content: center; gap: 18px; }
+  .story-said { flex: none; }
+  .story-title { font-size: 1.5rem; }
+  .story-line { font-size: 1rem; }
+  .story-win { border-radius: 12px; }
+  .story-phone { border-radius: 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

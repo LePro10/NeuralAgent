@@ -60,8 +60,11 @@ const CHAPTERS: Chapter[] = [
 ];
 const ALLOWED = { title: "One press. It goes on.", text: "Claude Code runs the tests, in the session it was in." };
 
+/** The whole window fits: a wide page, or a phone held sideways (caption beside it, story.css). */
+const WIDE = "(min-width: 960px), (min-width: 600px) and (max-height: 520px)";
+
 /** Where the chapters start, in chapter lengths from the moment the stage stands. The phone's is a little longer. */
-const START = [0.06, 1, 2, 3.25] as const;
+const START = [0.1, 1, 2, 3.25] as const;
 const LENGTH = 4.25;
 /** In the phone's chapter the answer is given at this point, unless the visitor gave it before. */
 const ANSWER = 2.82;
@@ -75,7 +78,7 @@ const part = (p: number, a: number, d: number) => {
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export function Story({ hero }: { hero: ReactNode }) {
-  const wide = useMedia("(min-width: 960px)");
+  const wide = useMedia(WIDE);
   const scheme = useScheme();
   const still = useMedia("(prefers-reduced-motion: reduce)");
   const mouse = useMedia("(hover: hover) and (pointer: fine)");
@@ -110,7 +113,10 @@ export function Story({ hero }: { hero: ReactNode }) {
       raf = 0;
       const room = el.offsetHeight - pin.offsetHeight;
       const p = (-el.getBoundingClientRect().top / room) * LENGTH;
-      const n = START.filter((s) => p >= s).length;
+      // A narrow page first moves along the window to the menu, which needs its way: the first chapter waits for it.
+      const p0 = (-(el.getBoundingClientRect().top + scrollY) / room) * LENGTH;
+      const first = wide ? START[0] : Math.max(0.18, p0 + 0.45);
+      const n = [first, ...START.slice(1)].filter((s) => p >= s).length;
       setBeat(n);
       setPassed(p >= ANSWER);
       if (n < 2) setPressed(false);
@@ -137,9 +143,7 @@ export function Story({ hero }: { hero: ReactNode }) {
         };
         const pane = look(rect("slim", "ask", "claude"));
         const menu = look(rect("slim", "menu", "menu"));
-        // At rest under the hero one sees the first pane; the way to the menu is done when its chapter starts.
-        const top = Math.min(-0.2, (-(el.getBoundingClientRect().top + scrollY) / room) * LENGTH) * 0.75;
-        const t = still ? Number(n === 1) : part(p, top, START[0] - top) - part(p, 0.78, 0.26);
+        const t = still ? Number(n === 1) : part(p, p0 + 0.05, first - p0 - 0.05) - part(p, 0.78, 0.26);
         w.style.transform = `translate3d(${mix(pane, menu, t)}px, 0, 0)`;
         const v = still ? Number(n >= 3) : part(p, 1.94, 0.3);
         ph.style.opacity = "";
