@@ -27,6 +27,7 @@ import { ZoomControl } from "../ZoomControl";
 import { HOME, LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
 import { openAgentOnDesktop } from "../../lib/openAgent";
 import { ShellSlotsProvider } from "../../lib/shellSlots";
+import { panes } from "../../lib/layout";
 import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
 import { MOVED_TO_SETTINGS, closeSettings, openSettings as showSettings, useSettingsRoute } from "../../lib/settingsRoute";
 import { attention, failureKey, nextAway, rowMark, sortWorkspaces, visibleSessions } from "./attention";
@@ -132,6 +133,9 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
       .map(failureKey);
     setSeenFailures((old) => (keys.every((k) => old.has(k)) ? old : new Set([...old, ...keys])));
   }, [state?.sessions, state?.layouts, current, onAgents]);
+  // Only a lone pane runs on under the toolbar; over a wall its symbols stand on the window itself.
+  const layout = current && state?.layouts[current.id];
+  const wall = !!layout && (layout.tabs.length > 1 || panes(layout.tabs[0]!.root).length > 1);
   const wants = useMemo(() => attention(state, current?.id, { inFront: onAgents, seenFailures }), [state, current?.id, onAgents, seenFailures]);
   const walk = useRef(new Set<string>());
   const openAgent = useCallback(
@@ -234,7 +238,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               header={
                 <>
                   <span className="na-bar__lights" aria-hidden />
-                  <SidebarToggle />
+                  <SidebarToggle plain={wall} />
                   <div ref={setLead} className="na-bar__lead">
                     {!ownTitle && fallbackTitle && <ToolbarTitle><TitleText title={fallbackTitle} /></ToolbarTitle>}
                   </div>

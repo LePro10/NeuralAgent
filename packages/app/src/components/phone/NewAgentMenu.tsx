@@ -58,14 +58,11 @@ export function NewAgentMenu({ trigger, workspaceId }: { trigger: ReactNode; wor
     });
   const folder: MenuEntry = { label: "Add a project folder", icon: <FolderBadgePlusIcon />, onSelect: addFolder };
 
-  // An (empty) block of our own makes the panel grow and shrink with what it holds.
-  const reshape: MenuEntry = { content: null };
   const install: MenuEntry = { label: "Install agents…", icon: <DownloadIcon />, onSelect: () => openCatalog(true) };
   const items: MenuEntry[] = !project
     ? [folder, install]
     : choosing
       ? [
-          reshape,
           { heading: "Start in" },
           ...workspaces.map((w) => ({
             label: w.name,
@@ -81,7 +78,6 @@ export function NewAgentMenu({ trigger, workspaceId }: { trigger: ReactNode; wor
           folder,
         ]
       : [
-        reshape,
         // Where it starts stands first: the one thing to check before the tap.
         ...(workspaceId
           ? [{ heading: `Start in ${project.name}` }]

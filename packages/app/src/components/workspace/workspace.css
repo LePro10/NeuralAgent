@@ -307,9 +307,14 @@
 
 /* Light has a rank. In the tiles of a wall "working" is the normal state, so it speaks quietly and the
    one pane that needs you (orange, at full strength) is the one you see. It does not depend on
-   focus (D100). A stand-in: fluid-goo's edge light cannot say yet how far it reaches inward. */
+   focus (D100). */
+.na-pane:not([data-size='l'], [data-attention]) {
+  /* A short haze: nothing tints the text of a small tile. The light reads it from its pane. */
+  --fg-ai-reach: 0.15;
+}
+
 .na-pane:not([data-size='l']) > .fg-ai-light[data-tone='run'] .fg-ai-light__hold {
-  opacity: 0.4;
+  opacity: 0.6;
 }
 
 /* A big wall of working panes: a resting pane keeps every light on but holds its drift still

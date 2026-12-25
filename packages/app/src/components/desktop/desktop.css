@@ -275,12 +275,6 @@
   visibility: hidden;
 }
 
-/* fluid-goo gap: a symbol in the badge slot stands on the text's baseline, 2 px over the row's middle. */
-.na-side__nav .fg-nav__badge:has(> .fg-agent-sym) {
-  display: grid;
-  place-items: center;
-}
-
 /* "Add workspace" sits under the rows, its symbol and text on the rows' columns. */
 .na-side__add {
   justify-content: flex-start;
