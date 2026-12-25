@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use na_protocol::{CvAction, CvAnswer, CvBlock, CvRole, Id, NeuralPending, NeuralTaskStatus, Request, StartSession};
+use na_protocol::{CvAction, CvAnswer, CvBlock, CvPromptTool, CvRole, Id, NeuralPending, NeuralTaskStatus, Request, StartSession};
 use serde_json::{Value, json};
 
 use super::observe::clip;
@@ -182,7 +182,15 @@ impl Core {
                 };
                 let Some(dir) = dir else { return fail("say which agent or folder to run it in") };
                 if !confirmed && !guard::safe_command(&cmd) {
-                    return self.ask_user(call, format!("Run a command in {}", super::super::orch::last_part(&dir)), cmd, None);
+                    let tool = CvPromptTool {
+                        name: "Bash".into(),
+                        input: json!({ "command": cmd }),
+                        tool_use_id: None,
+                        agent_id: None,
+                        agent: None,
+                    };
+                    let what = format!("Run a command in {}", super::super::orch::last_part(&dir));
+                    return self.ask_user_about(call, what, cmd, None, Some(tool));
                 }
                 let (ok, tail) = self.run_check(&dir, &cmd).await;
                 if let Some(t) = s("task") {
@@ -266,12 +274,18 @@ impl Core {
 
     /// The guard said no: keep the call for the user to allow.
     fn ask_user(&self, call: &Call, title: String, detail: String, sid: Option<Id>) -> Outcome {
+        self.ask_user_about(call, title, detail, sid, None)
+    }
+
+    /// `ask_user` with the request itself: the app shows it like the card in the chat.
+    fn ask_user_about(&self, call: &Call, title: String, detail: String, sid: Option<Id>, tool: Option<CvPromptTool>) -> Outcome {
         let id = self.neural_id("p");
         let pending = NeuralPending {
             id: id.clone(),
             at: now_ms(),
             title: title.clone(),
             detail,
+            tool,
             action: json!({ "name": call.name, "args": call.args }),
             session_id: sid.clone(),
         };
@@ -381,11 +395,12 @@ impl Core {
             self.ask_user(&c, title, detail, Some(sid.clone()))
         };
         // Free text and the chosen label go to the agent as instructions too.
-        if !confirmed && let Some(why) = [choice.as_deref(), text.as_deref()].into_iter().flatten().find_map(guard::destructive) {
-            return ask(
-                format!("Tell {name} something that {why}"),
-                [choice.clone(), text.clone()].into_iter().flatten().collect::<Vec<_>>().join(" — "),
-            );
+        let why = (!confirmed).then(|| [choice.as_deref(), text.as_deref()].into_iter().flatten().find_map(guard::destructive)).flatten();
+        let words = [choice.clone(), text.clone()].into_iter().flatten().collect::<Vec<_>>().join(" — ");
+        if p.kind.as_deref() == Some("question")
+            && let Some(why) = why
+        {
+            return ask(format!("Tell {name} something that {why}"), words);
         }
         let action = if p.kind.as_deref() == Some("question") {
             let qs = p.question.as_ref().map(|q| q.questions.clone()).unwrap_or_default();
@@ -417,23 +432,52 @@ impl Core {
                     p.options.iter().map(|o| format!("{}. {}", o.n, o.label)).collect::<Vec<_>>().join(", ")
                 ));
             };
-            // Saying yes to something destructive, or "yes, don't ask again" to anything that is not
-            // a safe check, needs the user.
-            let label = opt.label.to_lowercase();
-            let yes = label.starts_with("yes") || label.starts_with("allow") || label.starts_with("approve");
-            let lasting =
-                ["don't ask", "dont ask", "do not ask", "always", "all edits", "auto-accept", "bypass"].iter().any(|w| label.contains(w));
+            // A yes to something destructive, and any yes that is more than this one time, needs the user.
+            let permission = p.kind.as_deref() == Some("permission");
+            let yes = if permission || p.kind.as_deref() == Some("plan") {
+                !guard::is_no(&opt.label)
+            } else {
+                let l = opt.label.to_lowercase();
+                l.starts_with("yes") || l.starts_with("allow") || l.starts_with("approve")
+            };
+            let lasting = !guard::plain_yes(&opt.label);
             let safe = p.tool.as_ref().is_some_and(|t| guard::safe_permission(&t.name, &t.input));
             let command = p.tool.as_ref().and_then(|t| t.input["command"].as_str()).unwrap_or("").to_string();
             // Not the whole request is known: nobody can say it is harmless.
-            let unseen = p.kind.as_deref() == Some("permission") && (p.tool.is_none() || p.cut == Some(true));
+            let unseen = permission && (p.tool.is_none() || p.cut == Some(true));
             let risky = !safe
                 && (unseen || guard::destructive_command(&command).is_some() || p.plan.as_deref().and_then(guard::destructive).is_some());
-            if yes && (risky || lasting && !safe) && !confirmed {
-                let what =
-                    if lasting { format!("Let {name} go on without asking ({})", opt.label) } else { format!("Let {name} run a command") };
-                let detail = if command.is_empty() { super::observe::describe_prompt(&p) } else { command };
-                return ask(what, detail);
+            if yes && (risky || lasting || why.is_some()) && !confirmed {
+                // No Allow for what the user could not read there either.
+                if unseen {
+                    self.neural_attention(sid, na_protocol::AttentionKind::Waiting, "Asks for a yes on its own screen");
+                    return fail(
+                        "Not all of this request can be seen, so nobody can allow it here. Tell the user to answer it on the agent's screen.",
+                    );
+                }
+                let what = if lasting {
+                    format!("Let {name} go on without asking ({})", opt.label)
+                } else if p.kind.as_deref() == Some("plan") {
+                    format!("Approve {name}'s plan")
+                } else {
+                    format!("Say yes to {name}")
+                };
+                let tool = p.tool.clone().filter(|_| permission);
+                let mut detail = match &tool {
+                    Some(t) => whole_call(t),
+                    None => p.plan.clone().unwrap_or_else(|| p.title.clone()),
+                };
+                if why.is_some() {
+                    detail = format!("{detail}\n\nWith the words: {words}");
+                }
+                let mut c = call.clone();
+                if c.args.is_object() {
+                    c.args["_seen"] = prompt_key(&p);
+                }
+                return self.ask_user_about(&c, what, detail, Some(sid.clone()), tool);
+            }
+            if let Some(why) = why {
+                return ask(format!("Tell {name} something that {why}"), words);
             }
             CvAction::Answer { n: opt.n.clone(), nav: None, text: text.clone(), prompt_id: p.id.clone() }
         };
@@ -542,6 +586,16 @@ impl Core {
         self.audit.note("neural_check", Some(format!("{cmd} in {dir}")), ok, (!ok).then(|| clip(&tail(&text, 200), 200)));
         (ok, tail(&text, 2500))
     }
+}
+
+/// The request in full for a card: a command as it is (with anything else it runs with), any other
+/// tool by its name and its whole input.
+fn whole_call(t: &CvPromptTool) -> String {
+    let pretty = |v: &Value| serde_json::to_string_pretty(v).unwrap_or_default();
+    let Some(command) = t.input["command"].as_str() else { return format!("{}\n{}", t.name, pretty(&t.input)) };
+    let mut rest = t.input.as_object().cloned().unwrap_or_default();
+    rest.retain(|k, _| !matches!(k.as_str(), "command" | "description" | "timeout"));
+    if rest.is_empty() { command.to_string() } else { format!("{command}\n\n{}", pretty(&Value::Object(rest))) }
 }
 
 /// What identifies an open prompt for a confirmation: its id and what it asks.

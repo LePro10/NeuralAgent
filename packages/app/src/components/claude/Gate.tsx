@@ -26,7 +26,7 @@ import { identityOf } from "../ask/identity";
 import { AskRoom } from "../ask/AskRoom";
 import { useAskGuard, type GuardHandle, type GuardOptions } from "../ask/useAskGuard";
 import { act, guarded, pressKey, runKeys, serverActions, takeRewind } from "./actions";
-import { believed, fitsPlan, gatePlaceholder, gateReply, KEEP, menuView, type MenuView, parseTitle, permissionView, planView, requestView, sendWhileAsking, type RequestView, type PermissionView, type SendWhileAsking } from "./asks";
+import { askTitle, believed, fitsPlan, gatePlaceholder, gateReply, KEEP, menuView, type MenuView, parseTitle, permissionView, planView, requestView, sendWhileAsking, type RequestView, type PermissionView, type SendWhileAsking } from "./asks";
 import { useRel } from "./cwd";
 import { Markdown } from "./Markdown";
 import { currentQuestion, denyKeys, freeTextKeys, NEXT_TAB, pickKeys, planFeedbackKeys, planText, promptKind, questionsOf, screenOptions } from "./promptState";
@@ -480,13 +480,13 @@ function useBody(id: string, v: RequestView, phone: boolean): ReactNode {
   const body = diff ? phone ? <Change>{diff}</Change> : diff : v.boxed ? <TerminalOutput text={plainExact(v.boxed)} maxLines={ALL} wrap /> : null;
   return v.input || body ? (
     <>
-      {v.input && <ExactInput text={v.input} />}
+      {v.input && <ExactInput text={v.input} runs={v.runs} />}
       {body}
     </>
   ) : undefined;
 }
 
-function RequestBody({ id, v, cut, phone }: { id: string; v: RequestView; cut: boolean; phone: boolean }) {
+export function RequestBody({ id, v, cut, phone }: { id: string; v: RequestView; cut: boolean; phone: boolean }) {
   return (
     <>
       <div className="fg-ask__well">{useBody(id, v, phone)}</div>
@@ -504,7 +504,7 @@ function PermissionGate({ id, v, cut, phone, guard, onAnswer }: { id: string; v:
       kind="permission"
       data-ask="permission"
       tool={v.tool}
-      eyebrow={v.agent ? `${v.agent} wants to` : undefined}
+      title={askTitle(v)}
       summary={
         <>
           {v.verb} <code>{v.target}</code>

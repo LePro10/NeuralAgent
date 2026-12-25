@@ -266,6 +266,33 @@ pub fn safe_permission(tool: &str, input: &Value) -> bool {
     }
 }
 
+/// An option that says no, or goes on planning. Everything else in a permission or a plan is a yes.
+pub fn is_no(label: &str) -> bool {
+    let l = label.trim().to_lowercase();
+    ["no", "deny", "reject", "cancel"].iter().any(|w| l.split(|c: char| !c.is_alphanumeric()).next() == Some(w))
+}
+
+/// A yes for this one time and nothing more. What Neural may say on its own is listed here; every
+/// other wording ("… during this session", "… use auto mode", whatever comes next) needs the user.
+pub fn plain_yes(label: &str) -> bool {
+    let l = label.to_lowercase().replace(['(', ')'], " ");
+    let mut words: Vec<&str> = l.split_whitespace().collect();
+    // The key the CLI prints behind an option.
+    if matches!(words.last(), Some(&("y" | "esc"))) {
+        words.pop();
+    }
+    matches!(
+        words.join(" ").trim_end_matches('.'),
+        "yes"
+            | "allow"
+            | "allow once"
+            | "yes, allow once"
+            | "yes, proceed"
+            | "yes, manually approve edits"
+            | "yes, and manually approve edits"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -383,6 +410,29 @@ mod tests {
         for c in ["git branch", "git branch -a", "git remote -v", "sort x.txt | uniq", "rg TODO src", "tail -n 20 log.txt"] {
             assert!(safe_command(c), "{c}");
         }
+    }
+
+    #[test]
+    fn only_a_plain_yes_is_for_once() {
+        for l in ["Yes", "Yes.", "Allow once", "Yes, proceed (y)", "Yes, and manually approve edits"] {
+            assert!(plain_yes(l) && !is_no(l), "{l}");
+        }
+        for l in [
+            "Yes, and use auto mode",
+            "Yes, clear context and use auto mode",
+            "Yes, allow reading from /x during this session",
+            "Yes, allow all edits during this session (shift+tab)",
+            "Yes, and don't ask again for rm commands",
+            "Yes, and bypass permissions",
+            "Allow for this session",
+            "Yes, I trust this folder",
+        ] {
+            assert!(!plain_yes(l) && !is_no(l), "{l}");
+        }
+        for l in ["No", "No, keep planning", "No, and tell Claude what to do differently (esc)", "Deny"] {
+            assert!(is_no(l) && !plain_yes(l), "{l}");
+        }
+        assert!(!is_no("Nothing else, go on"));
     }
 
     #[test]

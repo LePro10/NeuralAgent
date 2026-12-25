@@ -1,20 +1,29 @@
-/** What stands beside the answers where a request does not fit: the way to all of it, and back. */
+/** What stands beside the answers where a request is not all on the screen: the way to all of it, and back. */
 import { Button } from "fluid-goo";
 import { createPortal } from "react-dom";
 import type { AskGuard } from "./useAskGuard";
 
 export function AskRoom({ guard: g, size }: { guard: AskGuard; size?: "sm" }) {
-  if (g.room === "here" || !g.actions) return null;
+  const end = g.rest && (g.room === "here" || g.room === "open");
+  if ((g.room === "here" && !end) || !g.actions) return null;
   return createPortal(
-    g.room === "tight" ? (
-      <Button variant="primary" size={size} data-ask-own onClick={g.open}>
-        Show all of it
-      </Button>
-    ) : (
-      <Button variant="plain" size={size} data-ask-own="back" onClick={g.close}>
-        Back
-      </Button>
-    ),
+    <>
+      {g.room === "tight" ? (
+        <Button variant="primary" size={size} data-ask-own onClick={g.open}>
+          Show all of it
+        </Button>
+      ) : g.room !== "here" ? (
+        <Button variant="plain" size={size} data-ask-own="back" onClick={g.close}>
+          Back
+        </Button>
+      ) : null}
+      {/* It only scrolls (data-free). */}
+      {end && (
+        <Button variant="primary" size={size} data-free data-ask-own="end" onClick={g.showEnd}>
+          Show the end
+        </Button>
+      )}
+    </>,
     g.actions,
   );
 }

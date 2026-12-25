@@ -15,6 +15,8 @@ export interface Look {
   tight: boolean;
   /** What lies on the card, or on the button that answers. */
   cover: Element | null;
+  /** The end of what runs (`data-runs`) stands below the edge of a box, not on the screen. */
+  behind: boolean;
 }
 export const readable = (l: Look): boolean => !l.lost && !l.away && !l.tight && !l.cover;
 
@@ -120,6 +122,17 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
   return { lost, away, tight, more: [...more].filter(([, m]) => m.below.size || m.side.size).map(([box, m]) => ({ box, lines: m.below.size || m.side.size, side: !m.below.size })) };
 }
 
+/** Is the last line of what would run cut off just now? */
+function endBehind(root: HTMLElement): boolean {
+  const runs = root.querySelector("[data-runs]");
+  if (!runs) return false;
+  const range = document.createRange();
+  range.selectNodeContents(runs);
+  const last = [...range.getClientRects()].reduce<DOMRect | null>((low, r) => (r.height >= 1 && (!low || r.bottom > low.bottom) ? r : low), null);
+  if (!last) return false;
+  return boxesOf(runs, new Map(), windowBox()).some((b) => b.y !== "open" && last.bottom > b.bottom + last.height * SLACK);
+}
+
 /** What is in front here, when it is neither part of the card nor something the card lies in. */
 const foreign = (root: HTMLElement, x: number, y: number): Element | null => {
   const top = document.elementFromPoint(x, y);
@@ -152,5 +165,5 @@ export function look(root: HTMLElement): Look {
   // (Under the answers there is only the card's edge.)
   const { left, top, right, bottom } = root.getBoundingClientRect();
   const end = Math.max(...buttons.map((b) => b.getBoundingClientRect().bottom), top + 24);
-  return { ...text, lost: text.lost + (cut ? 1 : 0), cover: coveredAt(root, { left, top, right, bottom: Math.min(bottom, end + 12) }, 44, 12) ?? buttons.reduce<Element | null>((on, b) => on ?? coveredAt(root, b.getBoundingClientRect(), 14, 3), null) };
+  return { ...text, behind: endBehind(root), lost: text.lost + (cut ? 1 : 0), cover: coveredAt(root, { left, top, right, bottom: Math.min(bottom, end + 12) }, 44, 12) ?? buttons.reduce<Element | null>((on, b) => on ?? coveredAt(root, b.getBoundingClientRect(), 14, 3), null) };
 }

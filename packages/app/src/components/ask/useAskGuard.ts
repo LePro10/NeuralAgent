@@ -7,6 +7,9 @@
  * option that has the focus, and ⌘↩ (Ctrl+↩) is the one key for the main button, said on the button
  * while it works.
  *
+ * A command whose end is below the edge of its box is not answered with yes before the end was on
+ * the screen: the main button gives way to "Show the end", which scrolls there.
+ *
  * Where the request does not fit, the main button gives way to "Show all of it", which lifts the
  * card out of its place over the window (`AskRoom.tsx`). If that is not enough either, it cannot be
  * allowed here.
@@ -107,6 +110,8 @@ export interface GuardProps {
   /** The key on the main button, for this keyboard. */
   "data-confirm"?: "mac" | "other";
   "data-room": Room;
+  /** The end of the command has not been on the screen yet. */
+  "data-rest"?: "";
   /** A press came too early. */
   "data-early"?: "";
 }
@@ -116,6 +121,9 @@ export interface AskGuard {
   room: Room;
   /** The row of answers, once it is there. */
   actions: HTMLElement | null;
+  /** A command's end is still to be seen; `showEnd` scrolls there. */
+  rest: boolean;
+  showEnd: () => void;
   /** Lifts the card over the window, and back. */
   open: () => void;
   close: () => void;
@@ -142,6 +150,14 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
   const [room, setRoom] = useState<Room>("here");
   const roomNow = useRef(room);
   roomNow.current = room;
+  const [rest, setRest] = useState(false);
+  const restNow = useRef(rest);
+  /** The end has been on the screen: once is enough, scrolling back up takes nothing away. */
+  const ended = useRef(false);
+  const showEnd = useCallback(() => {
+    const runs = root?.querySelector("[data-runs]");
+    runs?.scrollIntoView({ block: "end", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [root]);
   const [early, setEarly] = useState(false);
   const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(calm.current), []);
@@ -193,7 +209,11 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       const [h, v] = [home.getBoundingClientRect(), window.visualViewport];
       return [window.innerWidth, window.innerHeight, v?.height, v?.offsetTop, h.top, h.width, h.height].map((n) => Math.round(n ?? 0)).join();
     };
-    /** Lets a card in the composer grow as far as its pane reaches, and no further. */
+    /**
+     * Lets a card in the composer grow as far as its pane reaches, and no further. Nothing here is
+     * measured off the card or the box around it that is still springing to its height: the height
+     * it gets would change what it is worked out from, for ever.
+     */
     const fit = () => {
       if (!gate) return;
       const v = window.visualViewport;
@@ -203,7 +223,10 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
         max = `${Math.round((v?.height ?? window.innerHeight) - 24)}px`;
       } else {
         const top = Math.max(home.getBoundingClientRect().top, v?.offsetTop ?? 0, roof);
-        max = `min(70dvh, 560px, ${Math.max(96, Math.round(((composer ?? root).getBoundingClientRect().bottom - (composer ? composer.getBoundingClientRect().bottom - root.getBoundingClientRect().bottom : 0) - top - 24) / 4) * 4)}px)`;
+        // The host stands on the message field: its foot stays where it is while its height moves.
+        const host = root.closest(".fg-composer__gate-host");
+        const foot = host ? host.getBoundingClientRect().bottom - parseFloat(getComputedStyle(root.parentElement!).paddingBottom) : root.getBoundingClientRect().bottom;
+        max = `min(70dvh, 560px, ${Math.max(96, Math.round((foot - top - 24) / 4) * 4)}px)`;
       }
       if (root.style.getPropertyValue("--fg-gate-max-h") !== max) root.style.setProperty("--fg-gate-max-h", max);
     };
@@ -263,6 +286,17 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       // (It grows into its place: what was pressed there just before counts for all of it.)
       a.current = { ...a.current, before: Math.max(a.current.before, pressedOn(root.getBoundingClientRect(), came)) };
       const seen = onScreen && !folded && readable(l);
+      if (seen && !ended.current) {
+        if (!l.behind) {
+          ended.current = true;
+          // The main button comes where "Show the end" was: a second press on that one is no yes.
+          if (restNow.current) a.current = { ...a.current, shown: a.current.shown === null ? null : t };
+        }
+        if (l.behind !== restNow.current) {
+          setRest((restNow.current = l.behind));
+          tell();
+        }
+      }
       const since = a.current.shown;
       // While the card opens, its end comes last, from behind the field; what it says is there from
       // the first frames, and a press from before it came has long landed.
@@ -359,12 +393,13 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     (held: boolean) => {
       // "Show all of it" answers nothing.
       if (roomNow.current === "tight") return held ? undefined : open();
+      if (restNow.current) return held ? undefined : showEnd();
       if (!judge(held)) return;
       own.current = true;
       primary()?.click();
       own.current = false;
     },
-    [judge, primary, open],
+    [judge, primary, open, showEnd],
   );
 
   const onKeyDownCapture = useCallback(
@@ -418,7 +453,8 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       const home = root.closest(".cc-view") ?? root.closest(".cc-composer");
       if (!t.contains(root) && !home?.contains(t)) return;
       if (t.closest(LAYER) || (!over && f?.value.trim()) || (t !== f && t.matches(TEXT))) return;
-      const button = primary();
+      // (While the end is still to be seen, "Show the end" stands where the main button was.)
+      const button = restNow.current ? root.querySelector<HTMLElement>('[data-ask-own="end"]') : primary();
       if (!button) return;
       e.preventDefault();
       e.stopPropagation();
@@ -437,12 +473,15 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     actions: root?.querySelector<HTMLElement>(ACTIONS) ?? null,
     open,
     close,
+    rest,
+    showEnd,
     props: {
       ref: setRoot,
       onPointerDownCapture,
       onClickCapture,
       onKeyDownCapture,
       "data-room": room,
+      ...(rest ? { "data-rest": "" as const } : {}),
       ...(wait ? { "data-arming": wait } : {}),
       ...(early ? { "data-early": "" as const } : {}),
       ...(keys && (!words || over) ? { "data-confirm": mac ? ("mac" as const) : ("other" as const) } : {}),
