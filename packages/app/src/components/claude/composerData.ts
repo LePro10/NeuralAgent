@@ -264,7 +264,8 @@ export function recentPrompts(entries: Entry[]): { text: string; ts: number }[] 
   for (let i = entries.length - 1; i >= 0 && out.length < 6; i--) {
     const e = entries[i]!;
     if (e.t !== "user" || (e.m.kind && e.m.kind !== "prompt")) continue;
-    const text = textOf(e.m).trim();
+    // (A long message is one paste for the CLI.)
+    const text = [textOf(e.m), ...e.m.blocks.flatMap((b) => (b.k === "pasted" ? b.text : []))].join("\n\n").trim();
     if (text) out.push({ text, ts: e.m.ts });
   }
   return out;

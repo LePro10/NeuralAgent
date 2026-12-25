@@ -285,3 +285,13 @@ test("leaving the mode chip makes the text plain again", () => {
   armed = null;
   assert.equal(resolveInput(armed, "ls").mode, "prompt");
 });
+
+test("queue: a message with files is known again by its words, a long one is shown although the daemon leaves it out", () => {
+  const long = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n");
+  let q = addQueued([], "/x/uploads/1/1798206287981-a.png\nlook at this", 1000, { words: "look at this", files: [{}] });
+  q = addQueued(q, `why?\n\n${long}`, 2000, { words: "why?", files: [{}] });
+  const shown = shownQueue(q, ["[Image #2] look at this"]);
+  assert.deepEqual(shown.map((x) => x.id), q.map((x) => x.id));
+  assert.equal(reconcile(q, [{ text: "[Image #2]\nlook at this", ts: 1500 }]).length, 1);
+  assert.equal(reconcile(q, [{ text: `<pasted_content id="1">\nwhy?\n\n${long}\n</pasted_content>`, ts: 2500 }]).length, 1);
+});

@@ -25,7 +25,8 @@ import { fastOf } from "./metaInfo";
 import { ADVISORS, advisorValue, DEFAULT_EFFORT, MODES, modeOf } from "./models";
 import type { Step } from "./promptState";
 import { RunNote } from "./RunNote";
-import { SEND_NOW, TAKE_BACK } from "./queue";
+import { noteTyped } from "./Gate";
+import { bare, SEND_NOW, takeBackKeys } from "./queue";
 import type { LastError } from "./transcriptData";
 import { readable } from "./toolText";
 import { flash, type ChatSession } from "./useChatSession";
@@ -143,32 +144,41 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     // Model, effort, fast, context, usage, tasks, rewind, advisor, rename: the composer's own control,
     // when it has one (it calls back below, and that types the command into the CLI).
     if ((kitControl(c) || KIT_OWN.has(c.name)) && info.builtIn) return void saveRecent(c.name);
-    const line = commandLine(c, args);
+    // A custom command or a skill takes the files along; a built-in one leaves them for the next message.
+    const files = c.kind === "prompt" && !chat.uploading && !broken && chat.chips.length > 0;
+    const line = files ? chat.outgoing(commandLine(c, args), true) : commandLine(c, args);
+    if (files) chat.sent();
     if (c.confirm) return setConfirm({ c, line }), true;
     runLine(line, c);
     return true;
   };
 
   // ── send ──
+  const broken = chat.chips.some((c) => c.state === "error");
   const onSubmit = (text: string) => {
     const words = text.trim();
     if (chat.uploading) return flash("Wait for the attachments to finish uploading."), keep(text);
-    const t = chat.outgoing(words);
+    if (broken) return flash("A file did not upload. Press it to try again, or remove it."), keep(text);
+    // A command stays the first thing in the line; the CLI makes pictures only of what stands before the words.
+    const t = chat.outgoing(words, words.startsWith("/"));
     if (!t) return;
     if (asking) {
       // While Claude asks, a message is the answer: the reason to deny, the feedback on a plan.
       if (!gate.send(t)) return keep(text);
     } else if (chat.note) {
-      const body = t.replace(/^#\s*/, "");
+      // A note is words: files stay for the next message.
+      const body = words.replace(/^#\s*/, "");
       if (!body) return keep(text);
       void prompt(memoryPrompt(body));
-      if (busy) chat.noteQueued(body);
+      if (busy) chat.noteQueued(body, body);
       else onSent(memoryPrompt(body), true);
+      chat.noteDone();
+      return onSubmitted();
     } else if (words.startsWith("/")) {
       runLine(t);
     } else {
       void prompt(t);
-      if (busy) chat.noteQueued(t);
+      if (busy) chat.noteQueued(t, words);
       else onSent(t, true);
     }
     chat.sent();
@@ -177,7 +187,6 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   const onBash = (command: string) => {
     if (!command.trim()) return;
     void act(client, sid, live, { k: "shell", command: command.trim() }, shellSteps(command)).catch((e: Error) => flash(e.message));
-    chat.sent();
     onSubmitted();
   };
 
@@ -202,7 +211,9 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   );
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // Shift+Tab is the CLI's own key: one press, one step of its cycle.
-    if (e.key === "Tab" && e.shiftKey && e.currentTarget.getAttribute("aria-expanded") !== "true") {
+    // (Not while Claude asks: there the same key says yes to an edit.)
+    if (e.key.length === 1) noteTyped();
+    if (e.key === "Tab" && e.shiftKey && !asking && e.currentTarget.getAttribute("aria-expanded") !== "true") {
       e.preventDefault();
       client.write(sid, "\x1b[Z");
     }
@@ -299,7 +310,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     { id: "files", label: "Files", icon: <DocTextIcon />, onSelect: () => anyFile.current?.click() },
     // A phone's row holds five drops: pasting is the keyboard's own there, and `!` is typed.
     ...(phone ? [] : [{ id: "paste", label: "Paste from the clipboard", icon: <SquareAndArrowDownIcon />, onSelect: () => void pasteButton() }]),
-    ...(phone ? [] : [{ id: "shell", label: "Shell command", icon: <ChevronLeftForwardslashChevronRightIcon />, onSelect: () => (chat.setText("!"), field.current?.focus()) }]),
+    ...(phone ? [] : [{ id: "shell", label: "Shell command", icon: <ChevronLeftForwardslashChevronRightIcon />, onSelect: () => (chat.setText(`!${chat.text.replace(/^!/, "")}`), field.current?.focus()) }]),
     { id: "terminal", label: "Open the terminal", icon: <MacwindowIcon />, onSelect: () => onTerminal("") },
   ];
   const attachments = chat.chips.map((c) => ({
@@ -338,7 +349,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
 
   const queue = chat.queued.map((q, i) => (
     <span key={q.id} className="cc-queued">
-      <span className="cc-queued__text">{readable(q.text)}</span>
+      <span className="cc-queued__text">{q.words?.trim() || (q.files as { name: string }[] | undefined)?.map((f) => f.name).join(", ") || readable(bare(q.text))}</span>
       {i === 0 && busy && (
         // A narrow row keeps its room for the message: the arrow alone says "send".
         <ComposerPill size="sm" ghost chevron={false} aria-label="Send now" icon={narrow ? <ArrowUpIcon size={14} /> : undefined} onClick={() => void act(client, sid, live, { k: "send_queued_now" }, [{ write: SEND_NOW }]).catch((e: Error) => flash(e.message))}>
@@ -372,6 +383,13 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         const t = e.target as HTMLElement;
         const chip = t.closest<HTMLElement>(".fg-composer__attachment");
         if (chip && !t.closest("button")) openChip(chip);
+      }}
+      // Escape means the nearest thing that goes on: a recording, before Claude's turn.
+      onKeyDownCapture={(e) => {
+        if (e.key !== "Escape" || !dict.recording) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dict.cancel();
       }}
       // The whole glass is the field: a press between the controls puts the cursor into it.
       onMouseDown={(e) => {
@@ -445,13 +463,16 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         // attachments
         tray={tray}
         attachments={attachments}
-        onAttachmentRemove={chat.removeChip}
+        onAttachmentRemove={(id) => {
+          chat.removeChip(id);
+          if (!phone) field.current?.focus();
+        }}
         onAttachmentRetry={chat.retryChip}
         onPasteFiles={chat.addFiles}
         // the queue: the CLI takes all queued messages back at once
         queue={queue}
         onQueueRemove={() => {
-          void runKeys(client, sid, [{ write: TAKE_BACK[0] }, { wait: 200 }, { write: TAKE_BACK[1] }]);
+          void runKeys(client, sid, takeBackKeys(chat.queued.map((q) => q.text)));
           chat.takeBack();
           field.current?.focus();
         }}

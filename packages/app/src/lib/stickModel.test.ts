@@ -141,3 +141,15 @@ test("a long smooth scroll down to the end is not cut short by a follow", () => 
   assert.equal(m.scroll(at(2600, 5000, 500), 600), false);
   assert.equal(m.pinned, true);
 });
+
+test("a pane that changes its size clamps the view up: that is not the reader (WebKit)", () => {
+  const m = new StickModel();
+  m.scroll(at(3000, 3500, 500), 0);
+  assert.equal(m.pinned, true);
+  // Wider: the lines wrap less, the end moves up by more than a jump, no gesture, no DOM change.
+  assert.equal(m.scroll(at(2700, 3260, 500), 5000), true);
+  assert.equal(m.pinned, true);
+  // Nothing changed its size, the view jumps up: the reader's after all.
+  assert.equal(m.scroll(at(1200, 3260, 500), 9000), false);
+  assert.equal(m.pinned, false);
+});

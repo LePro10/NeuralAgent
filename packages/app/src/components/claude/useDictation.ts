@@ -70,5 +70,13 @@ export function useDictation(client: DaemonClient, onText: (t: string) => void, 
 
   useEffect(() => () => void rec.current?.stop(), []);
 
-  return { recording, busy, toggle: () => (recording ? void stop() : busy ? undefined : void start()) };
+  /** Stops listening and forgets what was said. */
+  const cancel = useCallback(() => {
+    clearTimeout(timer.current);
+    rec.current?.stop();
+    rec.current = null;
+    setRecording(false);
+  }, []);
+
+  return { recording, busy, cancel, toggle: () => (recording ? void stop() : busy ? undefined : void start()) };
 }

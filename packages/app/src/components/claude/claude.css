@@ -73,6 +73,10 @@
   }
   /* Scrollbars that take room (Windows, Linux): a thin quiet one instead of the 15 px classic bar. */
   .cc-scroll[data-bars="classic"] { scrollbar-width: thin; scrollbar-color: var(--fg-fill-primary) transparent; }
+  /* A scrollbar that takes room takes it on both sides: the words stay on the prompt bar's line. */
+  @container cc-view (min-width: 561px) {
+    .cc-scroll[data-bars="classic"] { scrollbar-gutter: stable both-edges; }
+  }
   .cc-column {
     display: flex;
     flex-direction: column;
@@ -185,8 +189,10 @@
   .cc-composer .fg-cc-context-gauge:not(.is-warning, .is-danger) .fg-cc-context-gauge__ring { display: none; }
 
   /* ── layers over the conversation: a subagent's transcript, the terminal ── */
-  .na-pane .cc-layer { padding-top: var(--na-head, 0px); }
-  .cc-layer { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 0; background: var(--fg-window); }
+  .cc-layer { background: var(--fg-window); }
+  /* In a pane it stands on the pane's own ground: a page of this conversation, not another window. */
+  .na-pane .cc-layer { padding-top: var(--na-head, 0px); background: var(--fg-glass-tint); }
+  .cc-layer { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 0; }
   .cc-layer--fixed { position: fixed; z-index: 60; padding-top: var(--fg-safe-top, 0px); }
   /* The phone's navigation bar carries the layer's title and Back: the layer lies under the bar
      (its pin is level 30 in the shell) and over the dock; 56px is the bar under the status bar. */
@@ -209,12 +215,13 @@
     display: flex;
     flex: none;
     align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(var(--cc-measure) + 2 * var(--cc-inset));
     min-height: 44px;
+    margin-inline: auto;
     padding: 0 var(--cc-inset, var(--fg-space-4));
     padding-block-end: var(--fg-safe-bottom, 0px);
-    border-block-start: 1px solid var(--fg-separator);
-    color: var(--fg-label-secondary);
-    font-size: var(--fg-text-footnote);
   }
   .cc-note { margin: auto; padding: var(--fg-space-6) var(--fg-space-4); color: var(--fg-label-tertiary); font-size: var(--fg-text-subhead); text-align: center; }
 

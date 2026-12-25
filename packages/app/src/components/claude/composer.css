@@ -89,6 +89,8 @@
   .cc-composer .fg-composer[data-gate] .fg-composer__footer { height: 0; margin: 0; }
   .cc-composer .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 50px; padding-block: 10px 9px; }
   .cc-composer .fg-composer[data-gate] .fg-composer__text { box-shadow: inset 0 1px 0 var(--fg-separator); }
+  /* A long draft makes room for the question: three lines of it stay in view. */
+  .cc-composer .fg-composer[data-gate] .fg-composer__input { max-height: 86px; overflow-y: auto !important; }
   /* One "allow for the session" stands on the buttons' line, not on a row of its own with a lone
      circle at the far end (library-asks.md A16). */
   @container cc-composer (min-width: 541px) {
@@ -131,9 +133,13 @@
     .cc-composer .fg-composer .fg-composer__field { border-radius: 22px; }
     .cc-composer .fg-composer__trailing { bottom: 7px; right: 7px; }
     .cc-composer .fg-composer__round > svg { width: 20px; height: 20px; }
+    /* A fingertip is wider than these look. */
+    .cc-composer .fg-composer__unattach::after, .cc-composer .fg-composer__send::after { content: ""; position: absolute; inset: -9px; }
+    .cc-composer .fg-composer__send::after { inset: -7px; }
   }
 
-  .cc-composer .fg-composer__attachment { flex: none; cursor: pointer; }
+  /* (The strip lies over the conversation: a chip has a ground of its own.) */
+  .cc-composer .fg-composer__attachment { flex: none; background: linear-gradient(var(--fg-fill-tertiary), var(--fg-fill-tertiary)) var(--fg-glass-tint); cursor: pointer; }
   /* However many files: one line that scrolls sideways, the newest in view. A picture is its own
      name; what has failed says so in words. */
   .cc-composer .fg-composer__attachments { flex-wrap: nowrap; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }

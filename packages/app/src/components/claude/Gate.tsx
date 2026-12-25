@@ -41,6 +41,16 @@ function Change({ children }: { children: ReactNode }) {
   );
 }
 
+let typedAt = -Infinity;
+/** A letter went into a prompt bar. */
+export const noteTyped = () => void (typedAt = performance.now());
+/** Words stand in the field that has the keys, or a letter was typed a moment ago. */
+function typing(): boolean {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement) || !el.matches("input, textarea, [contenteditable]")) return false;
+  return !el.closest(".cc-composer") || !!(el as HTMLTextAreaElement).value.trim() || performance.now() - typedAt < 1000;
+}
+
 /** Enter on the option that is already chosen answers; on any other it chooses (the card's own key). */
 function submitOnEnter(e: KeyboardEvent<HTMLElement>) {
   if (e.key !== "Enter" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing) return;
@@ -119,6 +129,10 @@ export function useGate({ sid, prompt, pending, phone, focused, meta }: GateInpu
 
   const kind = prompt ? promptKind(prompt, pending) : null;
   const perm = useMemo(() => (prompt && kind === "permission" ? permissionView(prompt, prompt.tool ? null : pending, rel) : null), [prompt, kind, pending, rel]);
+  // A card that takes the focus gets the next key, and a space on Allow allows. So not from under
+  // someone who types: then the field keeps the keys, and Tab or the mouse goes to the card.
+  const free = useRef({ key, at: false });
+  if (free.current.key !== key) free.current = { key, at: !typing() };
   if (!prompt || !kind || skip === prompt || gone === key) return NO_GATE;
 
   // `prompt_id`: the fingerprint of the prompt on screen, so the daemon refuses the answer when the
@@ -133,7 +147,7 @@ export function useGate({ sid, prompt, pending, phone, focused, meta }: GateInpu
   };
   const opt = (n: string) => prompt.options.find((o) => o.n === n) ?? { n };
   const dismiss = () => once(() => act(client, sid, live, { k: "interrupt" }, [{ write: "\x1b" }]).catch(fail));
-  const auto = focused && !phone;
+  const auto = focused && !phone && free.current.at;
   const how: SendWhileAsking = sendWhileAsking(kind === "permission" && !perm ? "menu" : kind, prompt);
   const placeholder = gatePlaceholder(how);
 

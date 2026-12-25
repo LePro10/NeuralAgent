@@ -15,7 +15,7 @@ import { recentPrompts } from "./composerData";
 import type { Entry } from "./entries";
 import { isImage, pathToken, uploadFile } from "./files";
 import { queuedOf } from "./metaInfo";
-import { addQueued, expire, type Queued, reconcile, shownQueue } from "./queue";
+import { addQueued, bare, expire, type Queued, reconcile, shownQueue } from "./queue";
 
 export interface Chip {
   id: string;
@@ -68,13 +68,15 @@ export interface ChatSession {
    * The message as Claude gets it: the files' paths on a line of their own (only there the CLI
    * makes pictures of them), the words, then what was pasted.
    */
-  outgoing: (words: string) => string;
+  outgoing: (words: string, wordsFirst?: boolean) => string;
   retryChip: (id: string) => void;
   removeChip: (id: string) => void;
   /** After a send: the draft's attachments are gone with it. */
   sent: () => void;
   queued: Queued[];
-  noteQueued: (text: string) => void;
+  /** A memory note went out: the field is a message again, its files stay. */
+  noteDone: () => void;
+  noteQueued: (text: string, words: string) => void;
   /** The queued messages go back into the draft. */
   takeBack: () => void;
   modes: ReadonlySet<string>;
@@ -218,10 +220,10 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
     },
     [setText],
   );
-  const outgoing = useCallback((words: string) => {
+  const outgoing = useCallback((words: string, wordsFirst = false) => {
     const paths = shown.current.flatMap((c) => (c.path ? pathToken(c.path) : [])).join(" ");
     const pasted = shown.current.flatMap((c) => c.text ?? []);
-    return [[paths, words].filter(Boolean).join("\n"), ...pasted].filter(Boolean).join("\n\n");
+    return [(wordsFirst ? [words, paths] : [paths, words]).filter(Boolean).join(wordsFirst ? " " : "\n"), ...pasted].filter(Boolean).join("\n\n");
   }, []);
   const retryChip = useCallback(
     (id: string) => {
@@ -243,6 +245,7 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
     },
     [],
   );
+  const noteDone = useCallback(() => setNote(false), []);
   const sent = useCallback(() => {
     for (const c of shown.current) if (c.url) URL.revokeObjectURL(c.url);
     setChips([]);
@@ -281,9 +284,14 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
     return () => window.removeEventListener("na-cv-rewind", on);
   }, [sid]);
 
-  const noteQueued = useCallback((t: string) => setQueue((q) => addQueued(q, t, Date.now())), []);
+  const noteQueued = useCallback((t: string, words: string) => {
+    const files = shown.current;
+    setQueue((q) => addQueued(q, t, Date.now(), files.length ? { words, files } : {}));
+  }, []);
   const takeBack = useCallback(() => {
-    setText([last.current.trim(), ...queuedNow.current.map((x) => x.text)].filter(Boolean).join("\n"));
+    setText([last.current.trim(), ...queuedNow.current.map((x) => x.words ?? bare(x.text))].filter(Boolean).join("\n"));
+    const back = queuedNow.current.flatMap((x) => (x.files ?? []) as Chip[]);
+    if (back.length) setChips((c) => [...c, ...back.map((b) => ({ ...b, url: b.url ? URL.createObjectURL(b.file) : "" }))]);
     setQueue([]);
   }, [setText]);
   const modes = seenModes.get(sid) ?? NO_MODES;
@@ -304,6 +312,7 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
       retryChip,
       removeChip,
       sent,
+      noteDone,
       queued,
       noteQueued,
       takeBack,
@@ -311,7 +320,7 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
       rewindOpen,
       setRewindOpen,
     }),
-    [text, setText, insert, note, chips, addFiles, addPaste, unfold, outgoing, retryChip, removeChip, sent, queued, noteQueued, takeBack, modes, shownModes, rewindOpen],
+    [text, setText, insert, note, chips, addFiles, addPaste, unfold, outgoing, retryChip, removeChip, sent, noteDone, queued, noteQueued, takeBack, modes, shownModes, rewindOpen],
   );
 }
 

@@ -46,6 +46,8 @@ export class StickModel {
   /** A follow was skipped while held; run it on release. */
   private owed = false;
   private mutatedAt = -Infinity;
+  private height = 0;
+  private client = 0;
 
   private userish(now: number) {
     return this.held || now - this.intentAt < INTENT_MS || now < this.momentumUntil;
@@ -84,6 +86,11 @@ export class StickModel {
   scroll(m: Metrics, now: number): boolean {
     const moved = m.top - this.lastTop;
     this.lastTop = m.top;
+    // Another height of the view or its content since the last look (a pane narrower or lower, lines
+    // that wrap anew): WebKit clamps `scrollTop` before any observer can say so.
+    if (m.height !== this.height || m.client !== this.client) this.mutatedAt = now;
+    this.height = m.height;
+    this.client = m.client;
     if (now < this.ignoreUntil) return false;
     const dist = m.height - m.top - m.client;
     const user = this.userish(now);
@@ -148,6 +155,7 @@ export class StickModel {
     this.lastTop = 0;
     this.owed = false;
     this.mutatedAt = -Infinity;
+    this.height = this.client = 0;
   }
 }
 

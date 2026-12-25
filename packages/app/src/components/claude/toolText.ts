@@ -327,7 +327,8 @@ export function agentTypeName(t?: string | null): string {
 /** The parent's tool result of a background launch is internal metadata, never shown. */
 export const isAsyncLaunch = (res?: Res) => metaOf(res)?.status === "async_launched" || /^Async agent launched successfully/i.test(res?.text ?? "");
 
-const UPLOADED = /"[^"\n]*[\\/]uploads[\\/][^"\n]+"|\S*[\\/]uploads[\\/]\S+/g;
+/** Only our own uploads (`…/uploads/<chat>/<time>-<name>`): a path the owner typed stays a path. */
+const UPLOADED = /"[^"\n]*[\\/]uploads[\\/][^"\n]*?\d{13}-[^"\n]+"|(?<![\S])(?!\w+:\/\/)\S*[\\/]uploads[\\/]\S*?\d{13}-\S+/g;
 
 /**
  * The owner's words as they wrote them. Claude gets a file as its path on the computer
@@ -336,7 +337,8 @@ const UPLOADED = /"[^"\n]*[\\/]uploads[\\/][^"\n]+"|\S*[\\/]uploads[\\/]\S+/g;
  */
 export function readable(text: string, pictures = false): string {
   const t = text.replace(UPLOADED, (p) => p.replace(/"/g, "").split(/[\\/]/).pop()!.replace(/^\d{10,}-/, ""));
-  return (pictures ? t.replace(/\[Image #\d+\]/g, "").replace(/ {2,}/g, " ") : t).trim();
+  // Line breaks around it go, the first line's indentation stays: it may be code.
+  return (pictures ? t.replace(/\[Image #\d+\] ?/g, "") : t).replace(/^\s*\n/, "").trimEnd();
 }
 
 /** A background task's end in the words of the rest of the chat: `Agent "Survey" completed` is "Survey finished". */

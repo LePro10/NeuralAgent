@@ -16,3 +16,9 @@ test("a background task's end is told by what it did", () => {
   assert.equal(taskLine('Agent "Survey" failed'), 'Agent "Survey" failed');
   assert.equal(taskLine(undefined), "");
 });
+
+test("a path the owner typed stays a path, and code keeps its indentation", () => {
+  const t = "fix src/app/uploads/handler.ts and https://example.com/uploads/2026/logo.png";
+  assert.equal(readable(t), t);
+  assert.equal(readable("[Image #1]\n    return  b;", true), "    return  b;");
+});
