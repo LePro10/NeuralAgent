@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentFor, orderAgents, recentProjects } from "./start.ts";
+import { agentFor, lastFirst, recentProjects } from "./start.ts";
 
 const agents = [
   { id: "claude", engine: "claude" },
@@ -9,8 +9,8 @@ const agents = [
 ];
 
 test("the last agent leads, the terminal comes last", () => {
-  assert.deepEqual(orderAgents(agents, "codex").map((a) => a.id), ["codex", "claude", "sh"]);
-  assert.deepEqual(orderAgents(agents, undefined).map((a) => a.id), ["claude", "codex", "sh"]);
+  assert.deepEqual(lastFirst(agents, "codex").map((a) => a.id), ["codex", "claude", "sh"]);
+  assert.deepEqual(lastFirst(agents, undefined).map((a) => a.id), ["claude", "codex", "sh"]);
 });
 
 test("a project remembers its own agent", () => {

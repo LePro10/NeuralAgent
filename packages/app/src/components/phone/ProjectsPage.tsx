@@ -30,6 +30,7 @@ import { addWorkspaceFlow, changeFolderFlow } from "../AddWorkspace";
 import { useFilesSupported } from "../files/support";
 import { useOpenAgent } from "../../lib/openAgent";
 import { AgentList } from "../agents/AgentList";
+import { boardOf } from "../agents/board";
 import { StartRows } from "../agents/StartRows";
 import { useInbox } from "./AgentsInbox";
 import { NewAgentMenu } from "./NewAgentMenu";
@@ -129,6 +130,7 @@ export function ProjectPage({ id }: { id: string }) {
   const platform = usePlatform();
   const w = useDaemon((c) => c.state?.workspaces.find((x) => x.id === id));
   const inbox = useInbox(id);
+  const board = useMemo(() => boardOf(inbox), [inbox]);
   const showChanges = useChanges((c) => c.show);
   const openAgent = useOpenAgent();
   const offline = useOffline();
@@ -206,9 +208,11 @@ export function ProjectPage({ id }: { id: string }) {
               showProject={() => false}
               onOpen={openAgent}
               sections={[
-                { id: "needs", label: "Needs you", items: inbox.needs },
+                { id: "needs", label: "Needs you", items: board.needs },
+                { id: "failed", label: "Failed", items: board.failed },
                 { id: "working", label: "Working", items: inbox.working },
-                { id: "finished", label: "Finished", items: inbox.done, folds: true },
+                // What was not looked at first, so folding never hides it.
+              { id: "finished", label: "Finished", items: [...board.finished, ...board.others], folds: true },
               ]}
             />
           )}

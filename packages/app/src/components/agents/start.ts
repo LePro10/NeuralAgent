@@ -26,8 +26,11 @@ export function writeLast(project: string, profile: string) {
   }
 }
 
-/** The last one used first, then the agents, the plain terminal last. */
-export function orderAgents<T extends { id: string; engine: string }>(list: T[], last: string | undefined): T[] {
+/**
+ * For the short "Start an agent" rows only: the last one used first, then the agents, the plain
+ * terminal last. Menus and launchers keep one fixed order (workspace/agents.ts `orderAgents`).
+ */
+export function lastFirst<T extends { id: string; engine: string }>(list: T[], last: string | undefined): T[] {
   const rank = (p: T) => (p.id === last ? 0 : p.engine === "shell" ? 2 : 1);
   return list.map((p, i) => [p, i] as const).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).map(([p]) => p);
 }
@@ -35,7 +38,7 @@ export function orderAgents<T extends { id: string; engine: string }>(list: T[],
 /** The agent a one-tap start in `project` uses: the last one there, else the last anywhere. */
 export function agentFor<T extends { id: string; engine: string }>(list: T[], project: string, last: Last): T | undefined {
   const by = last.by?.[project];
-  return list.find((p) => p.id === by) ?? orderAgents(list, last.profile)[0];
+  return list.find((p) => p.id === by) ?? lastFirst(list, last.profile)[0];
 }
 
 /** The projects to offer a start in: the last used one, then by their agents' latest start, then as listed. */

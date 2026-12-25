@@ -20,5 +20,20 @@ export function saidLine(s: { title: string }, said: string): string {
  * Its last message is the answer to an earlier turn, so it is left out.
  */
 export function workingLine(s: { title: string; last_line?: string; prompt?: string }): string {
-  return saidLine(s, s.last_line ?? "") || saidLine(s, s.prompt ?? "");
+  // A bare "Working" only repeats the heading and the row's symbol: what it was asked says more.
+  const words = liveWords(s.last_line ?? "");
+  return saidLine(s, /^working\W*$/i.test(words) ? "" : words) || saidLine(s, s.prompt ?? "");
+}
+
+/**
+ * A CLI's working line without what changes all the time: the spinner glyph, the clock and token
+ * counter in brackets, and a second ellipsis. "✻ Pondering… (29s · ↓ 1.2k tokens)" → "Pondering…".
+ */
+export function liveWords(line: string): string {
+  return line
+    .trim()
+    .replace(/^[✻✽✶✳✢✦·*•◦⏺∙]+\s+/, "")
+    // Cut off by the screen's width, the bracket may not close.
+    .replace(/\s*\((?=[^)]*(\b\d+\s*[smh]\b|tokens|esc to))[^)]*\)?\s*$/, "")
+    .replace(/(…|\.{3}){2,}/g, "…");
 }

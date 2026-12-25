@@ -3,21 +3,22 @@
 // failed, what it said). An agent that asks yes or no is answered right under its question;
 // anything richer (a question with options, a plan) is answered on its screen.
 //
-// Rows have no box: everything stands on the list's one left edge. Colour sits outside the text, on
-// the row's own edge (agents.css): orange where it needs you, red where it failed, a faint spectrum
-// while it works (off with the AI light in Settings → Appearance).
+// Rows have no box: everything stands on the list's one left edge. A row's state is the library's
+// status symbol, in the same column on every row (the sidebar's vocabulary); the only filled thing
+// is the button that answers.
 //
 // The row's menu: right click or touch and hold, Shift+F10; a swipe on touch; a button on hover
 // with a mouse.
 import type { CvPrompt, Session } from "@neuralagent/protocol";
 import { haptic } from "@neuralagent/ui";
-import { Button, EllipsisIcon, Menu, SwipeActions, useContextMenu, type MenuEntry, type SwipeAction } from "fluid-goo";
+import { AgentStatusSymbol, Button, EllipsisIcon, Menu, SwipeActions, useContextMenu, type MenuEntry, type SwipeAction } from "fluid-goo";
 import { useEffect, useState } from "react";
 import { humanError } from "../../lib/agentReason";
 import { agentSays, shortAgo } from "../../lib/agentui";
 import { sessionStateOf } from "../../lib/status";
 import { useClient, useDaemon } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
+import { rowMark } from "../desktop/attention";
 import { useBackCloses } from "../phone/overlay";
 import { promptQuestion, quickAnswer } from "../phone/quickAnswer";
 import { saidLine, workingLine } from "./said";
@@ -36,6 +37,8 @@ export interface AgentRowProps {
   onOpen: () => void;
 }
 
+const MARK_LABEL = { needs: "Needs you", failed: "Failed", working: "Working", done: "Done" };
+
 export function AgentRow({ s, project, now, touch, live, menu, swipe, onOpen }: AgentRowProps) {
   const profile = useDaemon((c) => c.state?.profiles.find((p) => p.id === s.profile_id));
   const notices = useDaemon((c) => c.state?.orchestrator?.messages);
@@ -50,7 +53,9 @@ export function AgentRow({ s, project, now, touch, live, menu, swipe, onOpen }: 
   // And what a waiting one was asked earlier is not its question.
   const said = saidLine(s, agentSays({ ...s, last_line: undefined, prompt: state === "waiting" ? undefined : s.prompt }, notices));
   const line = waiting ? "" : failed ? humanError(said || saidLine(s, s.last_line ?? "")).text : working ? workingLine(s) : said;
-  const word = failed ? "Failed" : state === "ended" ? "Ended" : "";
+  const word = state === "ended" ? "Ended" : "";
+  // The sidebar's own vocabulary (attention.ts): needs, failed, working, done and not looked at.
+  const mark = rowMark([s], !s.alive);
 
   const body = (
     <div className="na-agent-row__body">
@@ -60,13 +65,13 @@ export function AgentRow({ s, project, now, touch, live, menu, swipe, onOpen }: 
         <button type="button" className="na-agent-row__open" onClick={onOpen}>
           {profile && <AgentLogo profile={profile} size={16} />}
           <span className="na-agent-row__title">{s.title}</span>
-          {s.alive && s.status === "done" && <span className="na-agent-row__unread" role="img" aria-label="New" />}
         </button>
         <span className="na-agent-row__time">{shortAgo(s.status_since, now)}</span>
-        <span className="fg-visually-hidden">{waiting ? "Needs you" : working ? "Working" : ""}</span>
+        {/* One place for the state on every row: the last column of the title's line. */}
+        <span className="na-agent-row__mark">{mark && <AgentStatusSymbol status={mark} size="small" label={MARK_LABEL[mark]} />}</span>
         {(project || word || line) && (
           <p className="na-agent-row__line">
-            {[project, word && <span key="w" className="na-agent-row__word">{word}</span>, line].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))}
+            {[project, word, line].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))}
           </p>
         )}
       </div>
@@ -150,7 +155,7 @@ function Ask({ s, said, live, onOpen }: { s: Session; said: string; live: boolea
               )}
             </>
           ) : (
-            <Button variant="soft" onClick={onOpen}>
+            <Button variant="primary" onClick={onOpen}>
               Answer
             </Button>
           )}
