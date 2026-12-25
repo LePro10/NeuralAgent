@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { firstVisible, StickModel } from "../components/claude/stickModel.ts";
+import { arrived, firstVisible, StickModel } from "../components/claude/stickModel.ts";
 
 const at = (top: number, height = 2000, client = 500) => ({ top, height, client });
 
@@ -152,4 +152,15 @@ test("a pane that changes its size clamps the view up: that is not the reader (W
   // Nothing changed its size, the view jumps up: the reader's after all.
   assert.equal(m.scroll(at(1200, 3260, 500), 9000), false);
   assert.equal(m.pinned, false);
+});
+
+test("only what comes at the end is new", () => {
+  const l = (...keys: string[]) => keys.map((key) => ({ key }));
+  assert.equal(arrived(l("c", "d"), l("a", "b", "c", "d")), 0, "older ones loaded on top");
+  assert.equal(arrived(l("a", "b", "c"), l("b", "c", "d", "e")), 2, "two came while one left memory");
+  assert.equal(arrived(l("a", "sent"), l("a", "u1")), 0, "the sent message, swapped for the transcript's");
+  assert.equal(arrived(l("a", "sent"), l("a", "u1", "t1")), 1);
+  assert.equal(arrived(l("a", "b"), l("a")), 0);
+  assert.equal(arrived([], l("a", "b")), 0, "the first page");
+  assert.equal(arrived(l("a"), l("x", "y")), 0, "another conversation");
 });

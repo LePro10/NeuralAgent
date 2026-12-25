@@ -79,15 +79,23 @@ function cutAt(messages: readonly CvMessage[], want: number): number {
   return messages.length > HARD_MAX ? want : 0;
 }
 
+/** The first message (`CvMessage.i`) that is on screen for someone further up, and that is drawn at the end. */
+export interface Floors {
+  read: number;
+  drawn: number;
+}
+
 /**
- * `c` without the messages nobody needs. `floor`: the first message on screen (`CvMessage.i`), when
- * the reader is further up: from there on everything stays.
+ * `c` without the messages nobody needs. From the reader's place on everything stays. So does what a
+ * view at the end draws: it holds a whole run of steps, one line, that can be longer than the rest
+ * (taken away it would only be loaded again), but only up to `HARD_MAX`.
  */
-export function trim(c: Conversation, past: Past, floor = Infinity): { conv: Conversation; past: Past } {
+export function trim(c: Conversation, past: Past, floors: Floors = { read: Infinity, drawn: Infinity }): { conv: Conversation; past: Past } {
   const n = c.messages.length;
   if (n <= MAX_MESSAGES) return { conv: c, past };
+  const floor = n <= HARD_MAX ? Math.min(floors.read, floors.drawn) : n <= MAX_HELD ? floors.read : Infinity;
   let want = n - KEEP_MESSAGES;
-  if (n <= MAX_HELD && c.messages[want]!.i > floor) want = Math.max(0, c.messages.findIndex((m) => m.i >= floor) - 1);
+  if (c.messages[want]!.i > floor) want = Math.max(0, c.messages.findIndex((m) => m.i >= floor) - 1);
   const cut = cutAt(c.messages, want);
   if (cut <= 0) return { conv: c, past };
   return { conv: { ...c, messages: c.messages.slice(cut), more: true }, past: pastOf(c.messages.slice(0, cut), past) };

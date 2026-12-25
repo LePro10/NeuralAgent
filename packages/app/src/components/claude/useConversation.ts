@@ -9,10 +9,10 @@ const noop = () => () => {};
  * The conversation of a Claude session, live from the daemon (reconnects included). With
  * `agent`, one subagent's own transcript instead (`CvTask.id`); an older daemon simply answers
  * with nothing for it. `skip`: attach nothing yet (a subagent whose id is not known yet).
- * `keep`: the first message this view shows while its reader is further up (null: it follows the end).
+ * `keep`: the first message this view draws, and whether its reader is further up (or follows the end).
  * `paused`: nobody sees this view: it stays as it is until somebody does (conversationStore.ts).
  */
-export function useConversation(sid: string, startedAt: number, opts?: { agent?: string; skip?: boolean; paused?: boolean }): Live & { loadOlder: () => void; keep: (from: number | null) => void } {
+export function useConversation(sid: string, startedAt: number, opts?: { agent?: string; skip?: boolean; paused?: boolean }): Live & { loadOlder: () => void; keep: (from: number | null, reading: boolean) => void } {
   const client = useClient();
   const agent = opts?.agent;
   const skip = !!opts?.skip;
@@ -28,8 +28,14 @@ export function useConversation(sid: string, startedAt: number, opts?: { agent?:
 
   const loadOlder = useCallback(() => void live?.loadOlder(), [live]);
   const view = useRef({}).current;
-  const keep = useCallback((from: number | null) => live?.keep(view, from), [live, view]);
-  useEffect(() => () => live?.keep(view, null), [live, view]);
+  const kept = useRef<{ from: number | null; reading: boolean }>({ from: null, reading: false });
+  const keep = useCallback((from: number | null, reading: boolean) => (live?.keep(view, from, reading), void (kept.current = { from, reading })), [live, view]);
+  useEffect(() => () => live?.keep(view, null, false), [live, view]);
+  // Unseen at its end, a view holds nothing: it takes the newest rows when it is looked at again.
+  useEffect(() => {
+    const { from, reading } = kept.current;
+    if (!reading) live?.keep(view, paused ? null : from, false);
+  }, [live, view, paused]);
   return { ...now, loadOlder, keep };
 }
 

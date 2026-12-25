@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { holdLine, moved } from "./anchor";
-import { StickModel } from "./stickModel";
+import { arrived, StickModel } from "./stickModel";
 
 export interface StickView {
   pinned: boolean;
@@ -19,12 +19,10 @@ export interface StickView {
 export interface StickOptions {
   /** Called before the view goes to its end: the last chance to change the content's height. */
   fit?: (view: HTMLElement) => void;
-  /** Number of entries (user messages, turns, notices): growth while unpinned counts as "new". */
-  count: number;
+  /** The conversation's entries (user messages, turns, notices): what comes at their end while unpinned is "new". */
+  entries: readonly { key: string }[];
   /** Key of the first drawn row: when it changes, rows were added or removed on top. */
   firstKey: string | null;
-  /** Key of the last entry: a line swapped for another at the end (the sent one for the transcript's). */
-  lastKey?: string | null;
   /** Another conversation: start pinned at its end. */
   resetKey: string;
 }
@@ -170,14 +168,16 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
   });
 
   // Entries changed: count new ones, follow.
-  const prev = useRef<{ count: number; first: string | null; reset: string }>({ count: 0, first: null, reset: o.resetKey });
+  const { entries, resetKey } = o;
+  const seen = useRef({ entries, resetKey });
+  const lastKey = entries[entries.length - 1]?.key;
   useLayoutEffect(() => {
-    const p = prev.current;
-    if (p.reset === o.resetKey && p.first === o.firstKey && o.count > p.count && p.count > 0) model.appended(o.count - p.count);
-    prev.current = { count: o.count, first: o.firstKey, reset: o.resetKey };
+    const was = seen.current;
+    if (was.resetKey === resetKey) model.appended(arrived(was.entries, entries));
+    seen.current = { entries, resetKey };
     follow();
     sync();
-  }, [o.count, o.firstKey, o.lastKey, o.resetKey, model, follow, sync]);
+  }, [entries.length, o.firstKey, lastKey, resetKey, model, follow, sync]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toBottom = useCallback(
     (opts: { smooth?: boolean } = {}) => {

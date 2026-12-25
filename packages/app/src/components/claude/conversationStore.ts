@@ -8,7 +8,7 @@
  */
 import { applyCv, emptyConversation, fromAttach, prepend, type Conversation, type CvEvent, type CvHistoryResult, type DaemonClient } from "@neuralagent/protocol";
 import { frameBatched } from "../../lib/frameBatch.ts";
-import { isPast, NO_PAST, trim, untrim, updatePast, type Past } from "./bounded.ts";
+import { isPast, MAX_MESSAGES, NO_PAST, trim, untrim, updatePast, type Floors, type Past } from "./bounded.ts";
 
 export interface Live {
   conv: Conversation;
@@ -23,8 +23,8 @@ export class LiveConversation {
   private listeners = new Set<() => void>();
   private detach: (() => void) | null = null;
   private mounts = 0;
-  /** What each view needs kept: the first message it shows (`CvMessage.i`), while its reader is further up. */
-  private floors = new Map<object, number>();
+  /** What each view draws: its first message (`CvMessage.i`), and whether its reader is further up. */
+  private views = new Map<object, { from: number; reading: boolean }>();
   private client: DaemonClient;
   private sid: string;
   private agent: string | undefined;
@@ -82,7 +82,7 @@ export class LiveConversation {
     const at = first ? old.messages.findIndex((m) => m.i === first.i && m.id === first.id) : -1;
     if (at < 0 || old.meta.transcript !== page.meta.transcript) return this.set({ ...this.now, conv: page, past: NO_PAST });
     const conv = { ...page, messages: [...old.messages.slice(0, at), ...page.messages], more: at > 0 || past.prompts.length > 0 ? old.more : page.more };
-    this.set({ ...this.now, ...trim(conv, past, this.floor()) });
+    this.set({ ...this.now, ...trim(conv, past, this.floors()) });
   }
 
   private event(ev: CvEvent) {
@@ -95,22 +95,30 @@ export class LiveConversation {
     const next = applyCv(conv, ev);
     if (next === conv) return;
     // `reset`: the transcript was replaced (`/clear`, a rewind): nothing of the old one counts any more.
-    this.set({ ...this.now, ...(ev.k === "reset" ? { conv: next, past: NO_PAST } : trim(next, past, this.floor())) });
+    this.set({ ...this.now, ...(ev.k === "reset" ? { conv: next, past: NO_PAST } : trim(next, past, this.floors())) });
   }
 
-  private floor() {
-    return this.floors.size ? Math.min(...this.floors.values()) : Infinity;
+  private floors(): Floors {
+    const f = { read: Infinity, drawn: Infinity };
+    for (const v of this.views.values()) {
+      const k = v.reading ? "read" : "drawn";
+      f[k] = Math.min(f[k], v.from);
+    }
+    return f;
   }
-  /** `view` shows messages from `i` on and its reader is further up; null: it follows the end. */
-  keep(view: object, i: number | null) {
-    if (i === null) this.floors.delete(view);
-    else this.floors.set(view, i);
+  /** `view` draws messages from `from` on (null: it is gone); `reading`: its reader is further up, not at the end. */
+  keep(view: object, from: number | null, reading: boolean) {
+    if (from === null) this.views.delete(view);
+    else this.views.set(view, { from, reading });
   }
 
   loadOlder = async () => {
     const { conv, loadingOlder } = this.now;
     const first = conv.messages[0];
     if (!first || !conv.more || loadingOlder) return;
+    // A view that follows the end fills its pane from what is in memory. A long run of steps is one line
+    // there however much is loaded: asked for more and more, it would only be trimmed again.
+    if (conv.messages.length >= MAX_MESSAGES && ![...this.views.values()].some((v) => v.reading)) return;
     this.set({ ...this.now, loadingOlder: true });
     let next: Live = this.now;
     try {

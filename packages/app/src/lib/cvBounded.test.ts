@@ -27,10 +27,10 @@ test("a long conversation is trimmed where a piece starts, and says there is mor
 });
 
 test("what the reader looks at stays", () => {
-  const c = trim(conv(range(0, 600)), NO_PAST, 50);
+  const c = trim(conv(range(0, 600)), NO_PAST, { read: 50, drawn: 550 });
   assert.ok(c.conv.messages[0]!.i <= 50);
   // Not for ever: days of messages under a place nobody came back to.
-  assert.ok(trim(conv(range(0, 6000)), NO_PAST, 50).conv.messages.length < 200);
+  assert.ok(trim(conv(range(0, 6000)), NO_PAST, { read: 50, drawn: 5900 }).conv.messages.length < 200);
 });
 
 test("the rewind list is the same whether its messages are in memory or not", () => {
@@ -97,6 +97,41 @@ test("thousands of live messages leave the conversation short, and older ones co
   // Prompts that are in memory again are not kept twice.
   assert.ok(live.get().past.prompts.every((p) => p.i < ids(live)[0]!));
   off();
+});
+
+test("one long run of steps is not loaded and trimmed in a circle", async () => {
+  // Nothing but calls and results after a first text: one row at the end, however much is loaded.
+  const step = (i: number): CvMessage =>
+    i % 2 ? at(3 * i + 2, 1e9) : at(3 * i, 1e9);
+  const only = (i: number) => ({ ...step(i), i, id: `m${i}` });
+  const calls: number[] = [];
+  let on: Handlers | null = null;
+  const pages = (from: number, to: number) => Array.from({ length: to - from }, (_, n) => only(from + n));
+  const client = {
+    attachCv: (_sid: string, h: Handlers) => ((on = h), () => void (on = null)),
+    req: async (r: { p: { before: number } }) => (calls.push(r.p.before), { messages: pages(Math.max(0, r.p.before - 120), r.p.before), more: r.p.before > 120 }),
+  } as unknown as DaemonClient;
+  const live = conversationOf(client, "s", 1);
+  live.mount();
+  on!.reset({ ...page(0, 0), messages: pages(1000, 1120), more: true } as CvAttachResult);
+  const view = {};
+  // The view at the end: it draws the one row and asks for more as long as its pane is not full.
+  const draw = async () => {
+    live.keep(view, ids(live)[0]!, false);
+    await live.loadOlder();
+  };
+  for (let n = 0; n < 6; n++) await draw();
+  for (let i = 1120; i < 1720; i++) {
+    on!.event({ k: "upsert", message: only(i) });
+    await draw();
+  }
+  assert.ok(calls.length <= 4, `${calls.length} requests`);
+  assert.ok(ids(live).length <= 901 && unbroken(ids(live)));
+  // Someone who scrolls up gets what is before it.
+  const before = calls.length;
+  live.keep(view, ids(live)[0]!, true);
+  await live.loadOlder();
+  assert.equal(calls.length, before + 1);
 });
 
 test("a reconnect continues the conversation; a long gap starts it anew", () => {

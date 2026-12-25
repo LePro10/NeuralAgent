@@ -34,8 +34,8 @@ export interface ChatScrollProps {
   entries: Entry[];
   /** The first prompt answers messages that left memory (`withPrompt`): there is more under it. */
   headless?: boolean;
-  /** Told the first message on screen while the reader is further up, null while they follow the end. */
-  keep?: (from: number | null) => void;
+  /** Told the first message that is drawn, and whether the reader is further up (or follows the end). */
+  keep?: (from: number | null, reading: boolean) => void;
   /** Another conversation (or after a reconnect reset): start at its end. */
   resetKey: string;
   more: boolean;
@@ -69,6 +69,8 @@ interface Rows {
   shown: TurnSlice[];
   /** Changes when rows are added or removed on top. */
   firstKey: string | null;
+  /** The view follows the end. */
+  pinned: boolean;
   /** Rows above the drawn ones; whether there are some below. */
   above: number;
   below: boolean;
@@ -89,13 +91,14 @@ function useRows(p: ChatScrollProps, following: () => boolean): Rows {
   const first = units[from];
 
   const { keep } = p;
-  const floor = pinned || !first ? null : first.i;
-  useLayoutEffect(() => keep?.(floor), [keep, floor]);
+  const floor = first ? first.i : null;
+  useLayoutEffect(() => keep?.(floor, !pinned), [keep, floor, pinned]);
 
   return {
     turns,
     shown,
     firstKey: first ? `${turns[first.turn]!.key} ${first.key}` : null,
+    pinned,
     above: from,
     below: to < units.length,
     up: () => {
@@ -214,12 +217,11 @@ const OwnScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function OwnScro
   const under = useUnderDock(p.dock, !p.more && rows.above === 0);
   const stick = useStickToBottom(model.current, {
     fit: under.fit,
-    count: p.entries.length,
+    entries: p.entries,
     firstKey: rows.firstKey,
-    lastKey: p.entries[p.entries.length - 1]?.key ?? null,
     resetKey: p.resetKey,
   });
-  useNear(stick.scroller, top, p.more || rows.above > 0, rows.up, `${rows.firstKey} ${rows.above} ${p.loadingOlder}`);
+  useNear(stick.scroller, top, p.more || rows.above > 0, rows.up, `${rows.firstKey} ${rows.above} ${p.loadingOlder} ${rows.pinned}`);
   useNear(stick.scroller, end, rows.below, rows.down, rows.shown);
   useImperativeHandle(ref, () => ({ toBottom: stick.toBottom }), [stick.toBottom]);
   const label = stick.unseen > 0 ? `${stick.unseen} new` : p.working ? "Claude is working" : "";
@@ -280,7 +282,7 @@ const ShellScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function Shell
   const follow = useRef(p.onFollow);
   follow.current = p.onFollow;
   useImperativeHandle(ref, () => ({ toBottom: () => follow.current?.() }), []);
-  useNear(root, top, p.more || rows.above > 0, rows.up, `${rows.firstKey} ${rows.above} ${p.loadingOlder}`);
+  useNear(root, top, p.more || rows.above > 0, rows.up, `${rows.firstKey} ${rows.above} ${p.loadingOlder} ${rows.pinned}`);
   useNear(root, end, rows.below, rows.down, rows.shown);
 
   // The line at the top edge is remembered while the document still shows the old state, and put back

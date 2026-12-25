@@ -15,6 +15,8 @@
  * - Never follow while a finger (or the scrollbar) is held; the follow waits for the release.
  */
 
+import { lastIndex } from "../../lib/last.ts";
+
 export const NEAR_END = 8;
 /** An unexplained move up by more than this (px) is the reader's. */
 const JUMP = 48;
@@ -173,4 +175,17 @@ export function firstVisible(n: number, at: (i: number) => { top: number; height
     } else lo = mid + 1;
   }
   return ans;
+}
+
+/**
+ * How many entries came at the end since `was`: those after the newest one that is still there, less
+ * what stood after it before (the sent message, swapped for the transcript's own). Older ones that
+ * are loaded on top, or leave memory there, do not count.
+ */
+export function arrived(was: readonly { key: string }[], now: readonly { key: string }[]): number {
+  for (let n = 0; n < Math.min(was.length, 20); n++) {
+    const at = lastIndex(now, (e) => e.key === was[was.length - 1 - n]!.key);
+    if (at >= 0) return Math.max(0, now.length - 1 - at - n);
+  }
+  return 0;
 }
