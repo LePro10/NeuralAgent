@@ -9,31 +9,12 @@ body { margin: 0; background: var(--fg-window, Canvas); }
 
 /* The mark (Mark.tsx): ink, one point in the accent. The kit sizes it. */
 svg.na-frame-mark.na-frame-mark { width: 30px; height: 30px; margin: -4px; }
-.na-frame-mark path { fill: none; stroke: var(--fg-label); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.na-frame-mark path { fill: none; stroke: var(--fg-label); stroke-linecap: round; stroke-linejoin: round; }
 .na-frame-mark circle { fill: var(--fg-label); }
 .na-frame-mark .na-frame-mark__accent { fill: var(--fg-accent); }
 
-/* On the narrowest screens the name, Download and the menu do not fit side by side. */
-@media (max-width: 339px) { .fg-site .na-frame-get.na-frame-get { display: none; } }
-
-/* A bar as wide as the screen is no lens: the kit's glass would bend light along the screen's edges and draw a box there. Plain blur with the page's tone instead. */
-.fg-site .fg-site-header--bar .fg-site-header__bar.fg-material {
-  -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
-  backdrop-filter: blur(22px) saturate(1.5) !important;
-  background: color-mix(in srgb, var(--fg-window) 34%, transparent) !important;
-  border-image-source: none !important; /* longhand: the minifier empties the short one */
-}
-
-/* The menu lies over headlines: more body than clear glass has. */
-.fg-portal .fg-poured .fg-popover.fg-popover { background: color-mix(in srgb, var(--fg-window) 62%, transparent); corner-shape: superellipse(1.5); }
-@media (prefers-reduced-transparency: reduce) {
-  .fg-site .fg-site-header--bar .fg-site-header__bar.fg-material { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--fg-window) !important; }
-  .fg-portal .fg-poured .fg-popover.fg-popover { background: var(--fg-window); }
-}
-
-/* On a narrow screen: two lines for the menu (the kit's lone chevron does not say what it opens). */
-.fg-site .fg-site-header--bar .fg-menu-anchor .fg-button__icon svg { display: none; }
-.fg-site .fg-site-header--bar .fg-menu-anchor .fg-button__icon::before { content: ""; width: 20px; height: 9px; border-block: 2px solid var(--fg-label); }
+/* The menu's sign on a narrow page: two lines. */
+.na-frame-menu { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
 /* Footer fine print: the licence link reads as part of the line, not as a call to action. */
 .na-frame-legal a { color: inherit; text-decoration: underline; text-decoration-color: var(--fg-separator); text-underline-offset: 0.2em; }

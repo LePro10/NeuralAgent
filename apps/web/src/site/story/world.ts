@@ -56,6 +56,7 @@ export function frameSrc(view: DemoView, scene: DemoScene, appearance?: "light" 
   const p = new URLSearchParams({ view, embed: "1", scene });
   if (appearance) p.set("appearance", appearance);
   if (view === "desk") p.set("traffic", "0");
+  p.set("edge", "alerts"); // like the stills (site-posters.mjs): on the stage, light means "this one asks"
   return `/demo/?${p}`;
 }
 

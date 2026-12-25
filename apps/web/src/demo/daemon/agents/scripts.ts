@@ -25,7 +25,7 @@ export function testOutput(sim: Sim, root: string): string[] {
 
 // ───────────────────────────── billing-api ─────────────────────────────
 
-export const RETRY_PROMPT = "Failed webhook deliveries are silently dropped. Add retries with exponential backoff and put events that give up in a dead-letter table.";
+export const RETRY_PROMPT = "Failed webhooks are silently dropped. Retry with backoff, then keep them in a dead-letter table.";
 
 export const webhookRetries: TaskFn = (sim, cwd) => [
   { k: "think", text: "The handler writes the event and returns. If the database update throws, the provider will retry on its side but we lose the event in between. I should look at the handler and the schema before deciding where retries belong.", ms: 2600 },
@@ -33,7 +33,7 @@ export const webhookRetries: TaskFn = (sim, cwd) => [
   { k: "read", path: "src/routes/webhooks.ts" },
   { k: "read", path: "src/db/schema.sql" },
   { k: "search", pattern: "retry|backoff", path: "src", hits: [] },
-  { k: "say", text: "There is no retry logic anywhere yet. The plan: a small `withRetry` helper with exponential backoff and jitter, a `webhook_dead` table for events that run out of attempts, and both wired into the handler." },
+  { k: "say", text: "No retry logic yet. The plan: a small `withRetry` helper with backoff and jitter, and a `webhook_dead` table, both wired into the handler." },
   {
     k: "todo",
     items: [

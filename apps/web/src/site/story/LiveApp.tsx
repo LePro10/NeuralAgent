@@ -1,8 +1,10 @@
 // The running app in the story's window: an iframe of /demo/ at the app's real size, scaled to its box. It lies under the
 // still of the same moment (Screen.tsx); the story takes the still away when the app shows the same thing.
 //
-// The frame is inert until the visitor arms it (a mouse rests on it, a tap): an inert iframe cannot take the keyboard, and
-// without this Tab and Space would stop reaching the page (WCAG 2.1.2).
+// Until the visitor arms it (a mouse rests on it, a tap) the frame is out of the way of the keyboard and of screen readers:
+// `tabIndex=-1` keeps Tab out of its document, `aria-hidden` its text, and the app may not focus itself (hook). Otherwise Tab
+// and Space would stop reaching the page (WCAG 2.1.2). Not `inert`: nothing in an inert document can be hit, so the app's
+// question would count as covered and take no answer until a moment after the mouse came (components/ask/look.ts).
 //
 // Scroll guard. The demo page sets `overscroll-behavior: none`, so a wheel turned over a live frame would trap the
 // page. Rules: the iframe ignores the pointer until a mouse rests on it (touch always scrolls the page); a wheel over a
@@ -95,7 +97,7 @@ export function LiveApp({ src, title, shown, onReady }: Props) {
       true,
     );
     // The app focuses its question and its fields by itself. Here it may do so only after the visitor has pressed into it,
-    // or it would take the keyboard away from the page (an inert frame does not stop a script).
+    // or it would take the keyboard away from the page (nothing else stops a script).
     const proto = (doc.defaultView as (Window & typeof globalThis) | null)?.HTMLElement.prototype;
     if (proto) {
       const focus = proto.focus;
@@ -166,7 +168,7 @@ export function LiveApp({ src, title, shown, onReady }: Props) {
       }}
       onPointerLeave={release}
     >
-      <iframe ref={el} title={title} src={src} onLoad={onLoad} allow="clipboard-write" tabIndex={-1} inert={!armed} data-armed={armed ? "" : undefined} />
+      <iframe ref={el} title={title} src={src} onLoad={onLoad} allow="clipboard-write" tabIndex={-1} aria-hidden={!armed} data-armed={armed ? "" : undefined} />
     </div>
   );
 }

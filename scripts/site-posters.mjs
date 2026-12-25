@@ -172,13 +172,14 @@ async function shoot(shot) {
   page.on("console", (m) => m.type() === "error" && !/ReadPixels|GPU stall/.test(m.text()) && errors.push(m.text()));
   try {
     await page.clock.setFixedTime(NOW);
-    await page.goto(`${base.replace(/\/$/, "")}/demo/?embed=1&view=${phone ? "phone" : shot.view}&scene=${shot.scene}&seed=${seed}&hold=1&split=${v.split ?? ""}&traffic=0&appearance=${shot.scheme}`, { waitUntil: "load" });
+    await page.goto(`${base.replace(/\/$/, "")}/demo/?embed=1&view=${phone ? "phone" : shot.view}&scene=${shot.scene}&seed=${seed}&hold=1&split=${v.split ?? ""}&traffic=0&edge=alerts&appearance=${shot.scheme}`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__naDemoFrame, null, { timeout: 30000 });
     await page.evaluate(() => window.__naDemoFrame.ready);
     if (shot.to) await page.evaluate((to) => window.__naDemoFrame.navigate(to), shot.to);
     // The app's own launch layer and its first layout.
     await page.waitForFunction(() => ((l) => !l || l.dataset.phase === "gone")(document.getElementById("na-launch")), null, { timeout: 15000 });
     await page.waitForTimeout(1600);
+    if (shot.targets.includes("allow") && shot.name.includes("-ask")) await page.evaluate(() => window.__naDemoFrame.act("ask"));
     if (shot.act && !(await page.evaluate((a) => window.__naDemoFrame.act(a), shot.act))) throw new Error(`act ${JSON.stringify(shot.act)}: not on screen (demo/acts.ts)`);
     await page.evaluate(() => document.fonts?.ready);
     await page.waitForTimeout(shot.act ? 1500 : 700);
