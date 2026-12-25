@@ -230,9 +230,9 @@ html[data-stage] .na-boot {
 
 /* The same window and the same phone as on the landing. */
 .stage-device[data-view="desk"], .stage-device[data-view="desk"] .stage-screen { border-radius: 20px; }
-.stage-device[data-view="desk"] { box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.16)), 0 32px 80px -16px rgb(8 16 32 / 0.42); } /* token-ok: a window's shadow on a photograph */
+.stage-device[data-view="desk"] { box-shadow: var(--na-window-shadow); }
 .stage-device[data-view="phone"], .stage-device[data-view="phone"] .stage-screen { border-radius: 40px; }
-.stage-device[data-view="phone"] { box-shadow: 0 0 0 7px #111, 0 0 0 8px rgb(255 255 255 / 0.18), 0 40px 90px -10px rgb(4 10 24 / 0.6); } /* token-ok: the device's own edge */
+.stage-device[data-view="phone"] { box-shadow: var(--na-phone-shadow); }
 .stage[data-full="true"] .stage-well {
   padding: 0;
 }

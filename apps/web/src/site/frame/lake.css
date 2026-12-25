@@ -10,3 +10,9 @@
   [data-fg-theme="light"] .na-lake { background-image: url(/lake/tall-light.webp); }
   [data-fg-theme="dark"] .na-lake { background-image: url(/lake/tall-dark.webp); }
 }
+
+/* The edge and the shadow of the things that stand in it: the app's window and the phone. */
+:root {
+  --na-window-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.16)), 0 2px 6px rgb(8 16 32 / 0.12), 0 32px 80px -16px rgb(8 16 32 / 0.42); /* token-ok: a shadow on a photograph */
+  --na-phone-shadow: 0 0 0 7px #111, 0 0 0 8px rgb(255 255 255 / 0.18), 0 40px 90px -10px rgb(4 10 24 / 0.6); /* token-ok: a device's own edge */
+}

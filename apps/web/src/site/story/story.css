@@ -39,7 +39,7 @@
 
 /* ── the window ── */
 .story-room { position: relative; }
-.story-win { position: relative; aspect-ratio: 1080 / 675; border-radius: 20px; pointer-events: auto; background: var(--fg-window); box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.16)), 0 2px 6px rgb(8 16 32 / 0.12), 0 32px 80px -16px rgb(8 16 32 / 0.42); }
+.story-win { position: relative; aspect-ratio: 1080 / 675; border-radius: 20px; pointer-events: auto; background: var(--fg-window); box-shadow: var(--na-window-shadow); }
 .shots, .live, .shots img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .shots, .live { overflow: hidden; border-radius: inherit; }
 .shots img { display: block; object-fit: cover; object-position: 0 0; -webkit-user-select: none; user-select: none; }
@@ -50,12 +50,12 @@
 /* The Allow button of the still, pressable where it is drawn. */
 .story-allow { position: absolute; z-index: 2; margin: 0; padding: 0; border: 0; border-radius: 999px; background: transparent; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .story-allow::after { content: ""; position: absolute; inset: -6px; } /* a finger's size */
-@media (hover: hover) { .story-allow:hover { background: rgb(255 255 255 / 0.12); } }
-.story-allow:active { background: rgb(0 0 0 / 0.14); }
+@media (hover: hover) { .story-allow:hover { background: color-mix(in srgb, white 14%, transparent); } }
+.story-allow:active { background: color-mix(in srgb, black 14%, transparent); }
 .story-allow:focus-visible { outline: 3px solid var(--fg-focus-ring-color); outline-offset: 3px; }
 
 /* ── the phone: the same height as the window, over the two panes that are done ── */
-.story-phone { position: absolute; top: 3.5%; right: 6.5%; height: 97%; aspect-ratio: 360 / 740; border-radius: 40px; background: var(--fg-window); visibility: hidden; pointer-events: auto; box-shadow: 0 0 0 7px var(--fg-site-bezel, #111), 0 0 0 8px rgb(255 255 255 / 0.18), 0 40px 90px -10px rgb(4 10 24 / 0.6); will-change: transform; } /* token-ok: the device's own edge */
+.story-phone { position: absolute; top: 3.5%; right: 6.5%; height: 97%; aspect-ratio: 360 / 740; border-radius: 40px; background: var(--fg-window); visibility: hidden; pointer-events: auto; box-shadow: var(--na-phone-shadow); will-change: transform; }
 
 /* The chapters as text, for a screen reader: the caption on stage shows one at a time. */
 .story-text { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; list-style: none; }
@@ -76,7 +76,7 @@
   .story-line { font-size: 1rem; line-height: 1.4; text-wrap: pretty; }
   .story-room { height: var(--pane-h); }
   .story-win { width: calc(var(--pane) / 0.3893); aspect-ratio: 900 / 520; border-radius: 18px; will-change: transform; }
-  .story-phone { top: 0; right: auto; left: 0; right: 0; margin-inline: auto; width: var(--pane); height: auto; aspect-ratio: 360 / 540; border-radius: 28px; box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)), 0 -10px 60px rgb(4 10 24 / 0.4); }
+  .story-phone { top: 0; right: auto; left: 0; right: 0; margin-inline: auto; width: var(--pane); height: auto; aspect-ratio: 360 / 540; border-radius: 28px; box-shadow: var(--na-window-shadow); }
   .story-stage { overflow: clip; }
 }
 

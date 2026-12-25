@@ -12,7 +12,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The scroll has rested for this long before the app is rebuilt for another moment: that work never runs under a scroll. */
 const REST = 420;
-let lastScroll = 0;
+let lastScroll = -1e9;
 if (typeof window !== "undefined") addEventListener("scroll", () => (lastScroll = performance.now()), { passive: true });
 
 export interface Live {
@@ -38,10 +38,17 @@ export function useLive(want: ShotName, scheme: Scheme, o: { on: boolean; hold: 
   useEffect(() => {
     if (!o.on || src || saveData()) return;
     let off = () => {};
-    const go = () => (off = whenIdle(() => void hostWorld().then((w) => w && setSrc(frameSrc("desk", "work", look.current))), 4000));
+    let wait = 0;
+    // Starting an app takes the browser a quarter of a second in one piece: never under a scroll.
+    const start = () => {
+      if (performance.now() - lastScroll < 1500) return void (wait = window.setTimeout(start, 500));
+      void hostWorld().then((w) => w && setSrc(frameSrc("desk", "work", look.current)));
+    };
+    const go = () => (off = whenIdle(start, 4000));
     const t = setTimeout(() => (document.readyState === "complete" ? go() : addEventListener("load", go, { once: true })), 900);
     return () => {
       clearTimeout(t);
+      clearTimeout(wait);
       removeEventListener("load", go);
       off();
     };

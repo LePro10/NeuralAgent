@@ -20,12 +20,9 @@ svg.na-frame-mark.na-frame-mark { width: 30px; height: 30px; margin: -4px; }
 .na-frame-legal a { color: inherit; text-decoration: underline; text-decoration-color: var(--fg-separator); text-underline-offset: 0.2em; }
 .na-frame-legal a:hover { text-decoration-color: currentColor; }
 
-/* A page of the frame that is a calm document (legal, 404): a column in the page's own gutters. */
-.na-frame-page { padding-block: clamp(72px, 12vw, 128px) clamp(56px, 8vw, 96px); }
-
 /* A picture of the app, wherever a page shows one: the window's own edge and shadow. */
-.na-window { display: block; width: 100%; height: auto; border-radius: clamp(10px, 1.7cqi, 20px); background: var(--fg-window); box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.16)), 0 2px 6px rgb(8 16 32 / 0.1), 0 28px 64px -20px rgb(8 16 32 / 0.36); } /* token-ok: a device's edge and its shadow on a photograph */
-.na-phone { display: block; width: 100%; height: auto; border-radius: clamp(26px, 3cqi, 38px); background: var(--fg-window); box-shadow: 0 0 0 6px #111, 0 0 0 7px rgb(255 255 255 / 0.18), 0 28px 64px -12px rgb(4 10 24 / 0.5); } /* token-ok: a device's edge and its shadow on a photograph */
+.na-window { display: block; width: 100%; height: auto; border-radius: clamp(10px, 1.7cqi, 20px); background: var(--fg-window); box-shadow: var(--na-window-shadow); }
+.na-phone { display: block; width: 100%; height: auto; border-radius: clamp(26px, 3cqi, 38px); background: var(--fg-window); box-shadow: var(--na-phone-shadow); }
 .na-still { overflow: hidden; }
 .na-still img { display: block; width: 100%; height: auto; }
 .na-still--part { position: relative; display: block; width: 100%; border-radius: 22px; box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.18)), 0 18px 44px -18px rgb(8 16 32 / 0.34); } /* token-ok: as above */
