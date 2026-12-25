@@ -28,6 +28,7 @@ pub const UNREAD: Duration = Duration::from_millis(300);
 const COMING: Duration = Duration::from_millis(1200);
 
 pub const OPEN: &str = "Claude is asking something. Answer that first";
+const STUCK: &str = "Claude is not reacting. Your answer is typed and counts as soon as it goes on";
 pub const CHANGED: &str = "Claude asks something else now. Look again and answer that one";
 
 fn conflict(m: &str) -> ApiError {
@@ -65,6 +66,8 @@ pub struct Asks {
     dialogs: u64,
     /// Someone typed into the terminal while this dialog was open.
     typed: bool,
+    /// The screen's count when an answer was typed that the CLI did not react to.
+    stuck: Option<u64>,
 }
 
 /// Text without whitespace, box lines and anything invisible: how wrapped screen text compares with the original.
@@ -280,9 +283,15 @@ impl Asks {
         self.unsure = false;
     }
 
+    /// Another request that waits would look just like this on the screen.
+    fn twin(&self, p: &CvPrompt) -> bool {
+        self.shown().is_some_and(|a| self.open.iter().any(|b| b.n != a.n && fit(p, b).is_some_and(|f| f.0 > 0)))
+    }
+
     /// Someone typed into the terminal itself.
     pub fn typed(&mut self) {
         self.typed = self.since.is_some();
+        self.stuck = None;
     }
 
     /// Looks at the dialog on the screen (None: there is none) and finds the request it is about.
@@ -406,6 +415,7 @@ impl Core {
 
     /// The dialog an answer is for: open, the one the client saw, and old enough to have been read.
     pub(crate) async fn ask_checked(&self, sid: &Id, pty: &Pty, want: Option<&str>) -> Result<CvPrompt, ApiError> {
+        self.ask_awake(sid, pty).await?;
         let p = self.ask_same(sid, pty, want).await?.ok_or_else(|| conflict("No question is open any more"))?;
         if self.ask_age(sid) < UNREAD {
             return Err(conflict("This question has only just appeared. Read it, then answer"));
@@ -425,37 +435,79 @@ impl Core {
         self.cv_known_tail(sid).map_or(Duration::MAX, |t| self.cv_asks(&t, |a| a.age(Instant::now())))
     }
 
-    /// Types the keys that answer `p`, and waits until the CLI took them.
+    /// Types the keys that answer `p`, once, and waits until the dialog is gone. A key that seems to
+    /// have no effect may still lie in the CLI's input: typed again, it would answer the next request.
     async fn ask_press(&self, sid: &Id, pty: &Pty, p: &CvPrompt, o: &CvOption) -> Result<(), ApiError> {
         let seq = pty.seq();
         pick_keys(pty, p, o).await?;
+        self.ask_gone(sid, pty, seq, |now| {
+            // A tick: the dialog stays, its box changes.
+            let ticked = o.checked.is_some() && now.options.iter().any(|x| x.n == o.n && x.label == o.label && x.checked != o.checked);
+            now.id == p.id && !ticked
+        })
+        .await
+    }
+
+    /// Waits until the screen shows something else than the dialog that was answered (`open`: it is
+    /// still there). `seq`: the screen's count before the key. Ok means it is gone, nothing less.
+    pub(crate) async fn ask_gone(&self, sid: &Id, pty: &Pty, seq: u64, open: impl Fn(&CvPrompt) -> bool) -> Result<(), ApiError> {
+        let tail = self.cv_known_tail(sid);
         for step in 1..=60u32 {
             pause(25).await;
-            let now = self.ask_now(sid, pty).await;
-            let Some(now) = now.filter(|n| n.id == p.id) else { return Ok(()) };
-            if o.checked.is_some() {
-                // A tick: the dialog stays, its box changes.
-                if step >= 12 || now.options.iter().any(|x| x.n == o.n && x.label == o.label && x.checked != o.checked) {
-                    return Ok(());
-                }
-                continue;
-            }
-            if pty.seq() != seq {
-                if step >= 12 {
-                    // It drew something, and the words are the same: most likely the next request, with the same
-                    // end on the screen. Never type into that; it gets a new identity and is asked anew.
-                    if let Some(t) = self.cv_known_tail(sid) {
-                        self.cv_asks(&t, Asks::leave);
-                    }
-                    self.ask_now(sid, pty).await;
-                    return Ok(());
-                }
-            } else if step == 28 {
-                // Not a sign of life in 0.7 s: the dialog was too young to listen.
-                pick_keys(pty, p, o).await?;
+            let Some(now) = self.ask_now(sid, pty).await.filter(|p| open(p)) else { return Ok(()) };
+            // One that looks the same waited behind this one: what stands there now is the second.
+            if step >= 12
+                && pty.seq() != seq
+                && let Some(t) = &tail
+                && self.cv_asks(t, |a| a.twin(&now) && (a.leave(), true).1)
+            {
+                self.ask_now(sid, pty).await;
+                return Ok(());
             }
         }
-        Err(err(ErrorCode::Unavailable, "Claude did not take the answer. Try again"))
+        // Has it read the key? It drew something since, or it draws anew when its window changes.
+        let before = seq;
+        if pty.seq() == seq {
+            let (cols, rows) = pty.size();
+            let _ = pty.resize(cols, rows.saturating_sub(1), false);
+            pause(60).await;
+            let _ = pty.resize(cols, rows, false);
+        }
+        for _ in 0..30 {
+            pause(40).await;
+            if pty.seq() != before {
+                pause(200).await;
+                if !self.ask_now(sid, pty).await.is_some_and(|p| open(&p)) {
+                    return Ok(());
+                }
+                // It lives and still asks. Whether that is the old request or the same one again cannot
+                // be told: it gets a new identity and is read again.
+                if let Some(t) = &tail {
+                    self.cv_asks(t, Asks::leave);
+                }
+                self.ask_now(sid, pty).await;
+                return Err(err(ErrorCode::Unavailable, "Claude still asks this. Read it again, then answer"));
+            }
+        }
+        if let Some(t) = &tail {
+            self.cv_asks(t, |a| a.stuck = Some(pty.seq()));
+        }
+        Err(err(ErrorCode::Unavailable, STUCK))
+    }
+
+    /// The CLI has not moved since an answer was typed: another key would pile up behind that one.
+    async fn ask_awake(&self, sid: &Id, pty: &Pty) -> Result<(), ApiError> {
+        let Some(t) = self.cv_known_tail(sid) else { return Ok(()) };
+        match self.cv_asks(&t, |a| a.stuck) {
+            None => Ok(()),
+            Some(seq) if seq == pty.seq() => Err(err(ErrorCode::Unavailable, STUCK)),
+            Some(_) => {
+                // It has just woken up: let it act on what lies there, then look.
+                pause(250).await;
+                self.cv_asks(&t, |a| a.stuck = None);
+                Ok(())
+            }
+        }
     }
 
     /// `CvAction::Answer`.
@@ -508,14 +560,10 @@ impl Core {
                 pause(120).await;
                 match self.ask_now(sid, pty).await {
                     Some(now) if field_of(p, &now, at) && now.options[at].selected => {
+                        let seq = pty.seq();
                         put(pty, b"\r")?;
+                        self.ask_gone(sid, pty, seq, |x| field_of(p, x, at)).await?;
                         self.watch_answered(sid);
-                        for _ in 0..40 {
-                            pause(25).await;
-                            if !self.ask_now(sid, pty).await.is_some_and(|x| field_of(p, &x, at)) {
-                                break;
-                            }
-                        }
                         Ok(())
                     }
                     _ => Err(conflict(CHANGED)),
@@ -528,17 +576,14 @@ impl Core {
 
     /// `CvAction::Interrupt`: Esc. In a dialog it is an answer ("no"), so it names the dialog it means.
     pub(crate) async fn ask_escape(&self, sid: &Id, pty: &Pty, want: Option<&str>) -> Result<(), ApiError> {
+        self.ask_awake(sid, pty).await?;
         let p = self.ask_same(sid, pty, want).await?;
+        let seq = pty.seq();
         put(pty, b"\x1b")?;
-        self.watch_answered(sid);
         if let Some(p) = p {
-            for _ in 0..40 {
-                pause(25).await;
-                if self.ask_now(sid, pty).await.is_none_or(|n| n.id != p.id) {
-                    break;
-                }
-            }
+            self.ask_gone(sid, pty, seq, |n| n.id == p.id).await?;
         }
+        self.watch_answered(sid);
         Ok(())
     }
 
@@ -547,6 +592,7 @@ impl Core {
         if want.is_empty() && self.ask_coming(sid) {
             return Err(conflict(OPEN));
         }
+        self.ask_awake(sid, pty).await?;
         self.ask_same(sid, pty, Some(want)).await?;
         put(pty, keys.as_bytes())?;
         if !want.is_empty() {

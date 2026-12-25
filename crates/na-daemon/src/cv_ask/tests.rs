@@ -324,6 +324,12 @@ while True:
         async fn answer(&self, n: &str, id: Option<&str>) -> Result<(), ApiError> {
             self.core.ask_answer(&self.sid, &self.pty, n, None, None, id).await
         }
+        #[cfg(unix)]
+        fn signal(&self, s: &str) {
+            // By the path of this rig's own script: nothing else runs with it.
+            let mine = self.dir.join("cli.py").to_string_lossy().into_owned();
+            assert!(std::process::Command::new("/usr/bin/pkill").args([s, "-f", &mine]).status().unwrap().success());
+        }
         /// What the stand-in got; it writes a key down a moment after it was sent.
         async fn keys(&self) -> String {
             pause(100).await;
@@ -385,12 +391,60 @@ while True:
     async fn the_same_end_on_the_screen_is_never_answered_twice() {
         let tail = (0..40).map(|i| format!("echo {i}")).collect::<Vec<_>>().join("\n");
         // Taller than the screen: both show the same rows.
-        let Some(r) = Rig::new("tail", &[&format!("npm test\n{tail}"), &format!("rm -rf two\n{tail}")]).await else { return };
+        let two = [format!("npm test\n{tail}"), format!("rm -rf two\n{tail}")];
+        for hooks in [true, false] {
+            let Some(r) = Rig::new(&format!("tail{hooks}"), &[&two[0], &two[1]]).await else { return };
+            let mut p = r.read().await;
+            if hooks {
+                two.iter().for_each(|c| r.core.cv_hook(&r.sid, "PermissionRequest", &hook(c)));
+                p = r.now().await.unwrap();
+            }
+            let got = r.answer("1", p.id.as_deref()).await;
+            // Without the hooks nobody can tell it from the first one: it is not called answered.
+            assert_eq!(got.is_ok(), hooks, "{got:?}");
+            assert_eq!(r.keys().await, "1|", "typed once");
+            let next = r.now().await.unwrap();
+            assert_eq!(next.title, p.title);
+            assert_ne!(next.id, p.id, "it is read again, hooks {hooks} {got:?}");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[cfg(unix)]
+    async fn an_answer_is_typed_once_however_long_the_cli_stands_still() {
+        let Some(r) = Rig::new("stall", &["npm test", "rm -rf two"]).await else { return };
         let p = r.read().await;
-        r.answer("1", p.id.as_deref()).await.unwrap();
+        r.signal("-STOP");
+        let (core, sid, pty, id) = (r.core.clone(), r.sid.clone(), r.pty.clone(), p.id.clone());
+        let first = tokio::spawn(async move { core.ask_answer(&sid, &pty, "1", None, None, id.as_deref()).await });
+        assert_eq!(first.await.unwrap().unwrap_err().code, ErrorCode::Unavailable, "it is not called answered");
+        // Again, and every other way to type: nothing piles up behind the first key.
+        assert!(r.answer("1", p.id.as_deref()).await.is_err());
+        assert!(r.core.ask_escape(&r.sid, &r.pty, p.id.as_deref()).await.is_err());
+        assert!(r.core.ask_keys(&r.sid, &r.pty, "1", p.id.as_deref().unwrap()).await.is_err());
+        r.signal("-CONT");
+        pause(500).await;
         assert_eq!(r.keys().await, "1|");
-        let next = r.now().await.unwrap();
-        assert_eq!(next.title, p.title);
-        assert_ne!(next.id, p.id, "it is a new request");
+        let next = r.read().await;
+        assert!(next.title.contains("rm -rf two"));
+        r.answer("2", next.id.as_deref()).await.unwrap();
+        assert_eq!(r.keys().await, "1|2|");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[cfg(unix)]
+    async fn a_short_stall_is_waited_out() {
+        for ms in [400, 1000, 1900] {
+            let Some(r) = Rig::new(&format!("short{ms}"), &["npm test", "rm -rf two"]).await else { return };
+            let p = r.read().await;
+            r.signal("-STOP");
+            let (core, sid, pty, id) = (r.core.clone(), r.sid.clone(), r.pty.clone(), p.id.clone());
+            let first = tokio::spawn(async move { core.ask_answer(&sid, &pty, "1", None, None, id.as_deref()).await });
+            pause(ms).await;
+            r.signal("-CONT");
+            first.await.unwrap().unwrap();
+            assert_eq!(r.keys().await, "1|", "after {ms} ms");
+            assert!(r.now().await.unwrap().title.contains("rm -rf two"));
+        }
     }
 }

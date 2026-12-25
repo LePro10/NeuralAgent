@@ -240,6 +240,7 @@ pub fn fingerprint(p: &CvPrompt) -> String {
     for o in &p.options {
         eat(&o.n);
         eat(&norm(&o.label));
+        eat(&norm(o.description.as_deref().unwrap_or("")));
     }
     format!("{h:016x}")
 }
