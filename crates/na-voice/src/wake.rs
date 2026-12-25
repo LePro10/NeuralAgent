@@ -11,6 +11,7 @@ use anyhow::{Context, Result};
 use sherpa_onnx::{KeywordSpotter, KeywordSpotterConfig, OnlineRecognizer, OnlineRecognizerConfig, OnlineStream};
 
 use crate::SAMPLE_RATE;
+use crate::gate::Gate;
 use crate::stt::{file, tokens};
 
 /// "Hey Neural" in the model's BPE pieces (from its `bpe.model`), with the near misses the
@@ -29,11 +30,13 @@ pub struct WakeConfig {
     pub threads: i32,
     /// Also listen with the loose path (see the module docs).
     pub loose: bool,
+    /// Rest while the room is quiet (gate.rs). Both paths cost 13 % of a core without it.
+    pub gate: bool,
 }
 
 impl Default for WakeConfig {
     fn default() -> Self {
-        Self { keywords: HEY_NEURAL.into(), threshold: 0.25, score: 1.5, threads: 1, loose: true }
+        Self { keywords: HEY_NEURAL.into(), threshold: 0.25, score: 1.5, threads: 1, loose: true, gate: true }
     }
 }
 
@@ -41,6 +44,7 @@ pub struct Wake {
     kws: KeywordSpotter,
     stream: OnlineStream,
     loose: Option<Loose>,
+    gate: Option<Gate>,
 }
 
 /// The loose path: the spotter's model as a recognizer, and what "Hey Neural" may look like in
@@ -77,7 +81,7 @@ impl Wake {
         } else {
             None
         };
-        Ok(Self { kws, stream, loose })
+        Ok(Self { kws, stream, loose, gate: config.gate.then(Gate::default) })
     }
 
     /// Forgets everything heard so far (after a call: the spotter starts on fresh audio).
@@ -86,10 +90,22 @@ impl Wake {
         if let Some(l) = self.loose.as_mut() {
             l.s = l.r.create_stream();
         }
+        self.gate = self.gate.as_ref().map(|_| Gate::default());
     }
 
     /// Feeds microphone audio; returns the keyword name when one was heard.
     pub fn push(&mut self, samples: &[f32]) -> Option<String> {
+        let gated;
+        let samples = match self.gate.as_mut() {
+            Some(g) => {
+                gated = g.push(samples);
+                if gated.is_empty() {
+                    return None;
+                }
+                &gated
+            }
+            None => samples,
+        };
         let mut heard = None;
         self.stream.accept_waveform(SAMPLE_RATE, samples);
         while self.kws.is_ready(&self.stream) {

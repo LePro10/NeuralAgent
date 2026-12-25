@@ -2,7 +2,7 @@
 //!
 //! `wake_vad <corpus dir> <kws model dir> <silero_vad.onnx>`
 //! Env: THRESHOLD, SCORE (defaults: `WakeConfig::default()`), TAIL / NOISE (silence after each
-//! clip, seconds / level), LOOSE=0 (spotter only), KEYWORDS (a keywords file to try instead),
+//! clip, seconds / level), LOOSE=0 (spotter only), GATE=0 (no rest in silence), KEYWORDS (a keywords file to try instead),
 //! LEARN (comma-separated clip ids to learn the pronunciation from first).
 
 use std::path::PathBuf;
@@ -20,8 +20,13 @@ fn main() -> Result<()> {
     let tsv = std::fs::read_to_string(corpus.join("sentences.tsv")).context("sentences.tsv")?;
     let env = |k: &str, d: f32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
     let base = WakeConfig::default();
-    let mut config =
-        WakeConfig { threshold: env("THRESHOLD", base.threshold), score: env("SCORE", base.score), loose: env("LOOSE", 1.0) > 0.0, ..base };
+    let mut config = WakeConfig {
+        threshold: env("THRESHOLD", base.threshold),
+        score: env("SCORE", base.score),
+        loose: env("LOOSE", 1.0) > 0.0,
+        gate: env("GATE", 1.0) > 0.0,
+        ..base
+    };
     if let Ok(file) = std::env::var("KEYWORDS") {
         config.keywords = std::fs::read_to_string(file)?.trim().to_string();
     }
