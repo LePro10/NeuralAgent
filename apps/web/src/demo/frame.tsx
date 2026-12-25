@@ -72,8 +72,17 @@ function lightTerminals(): void {
   };
 }
 
+/**
+ * The app makes its alert sounds with Web Audio and opens the device at the first press, which takes the browser 100 to 200 ms.
+ * A demo inside a page is silent: without the constructor the app plays nothing (lib/alerts.ts) and the press costs nothing.
+ */
+function silence(): void {
+  if (window.parent !== window) (window as { AudioContext?: unknown }).AudioContext = undefined;
+}
+
 export async function bootFrame(q: URLSearchParams): Promise<void> {
   holdFocus();
+  silence();
   lightTerminals();
   const view: DemoView = parseView(q.get("view"));
   const scene = parseScene(q.get("scene")) ?? "grid";
