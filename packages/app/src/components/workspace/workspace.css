@@ -65,7 +65,8 @@
   display: flex;
   flex: 1;
   min-height: 0;
-  padding: 0 var(--na-wall-x) var(--na-wall-bottom);
+  /* A wall of tiles starts under the toolbar (each has a header of its own). */
+  padding: var(--fg-shell-toolbar-h) var(--na-wall-x) var(--na-wall-bottom);
   outline: none;
 }
 
@@ -119,7 +120,16 @@
 /* A zoomed pane covers the wall; the others stay mounted (their terminals keep their state). */
 .na-tile[data-zoomed] {
   position: absolute;
-  inset: 0 var(--na-wall-x) var(--na-wall-bottom);
+  inset: var(--fg-shell-toolbar-h) var(--na-wall-x) var(--na-wall-bottom);
+  z-index: 3;
+}
+
+/* A pane that has the workspace to itself reaches from the top of the window to its bottom, level
+   with the sidebar; the toolbar floats on it and is its header. Out of the flow like a zoomed one,
+   so the panes behind a zoom keep their size. */
+.na-tile[data-alone] {
+  position: absolute;
+  inset: var(--na-wall-x) var(--na-wall-x) var(--na-wall-bottom);
   z-index: 3;
 }
 
@@ -226,6 +236,15 @@
   .na-pane__veil {
     display: none;
   }
+}
+
+/* How far the header reaches into the pane: its own row, or the window's toolbar over it. */
+.na-pane {
+  --na-head: 40px;
+}
+
+.na-pane[data-alone] {
+  --na-head: calc(var(--fg-shell-toolbar-h) - var(--na-wall-x));
 }
 
 /* The sidebar's glass fill (AppShell's panel at its translucency), without the blur: the window's
@@ -357,6 +376,36 @@
   flex: none;
 }
 
+/* The title: bare on the pane; on a pill of glass while a chat runs under it (underHead.ts; in the
+   window's toolbar the shell says so). In a tile the pill is concentric with the pane's corner like
+   the capsule at the other end. */
+.na-pane__name.fg-toolbar-title {
+  flex: 0 1 auto;
+  height: 30px;
+  margin-inline-start: -9px;
+  padding-inline: 10px;
+}
+
+.na-pane__name .fg-toolbar-title__text {
+  gap: 6px;
+}
+
+.na-pane[data-under][data-size='l'] .na-pane__name .fg-toolbar-title__glass.fg-material {
+  opacity: 1;
+  visibility: visible;
+}
+
+.na-wsbar__pane .na-pane__name.fg-toolbar-title {
+  height: 38px;
+  margin-inline-start: 0;
+  padding-inline: 14px;
+}
+
+.na-wsbar__pane .na-pane__title {
+  color: var(--fg-label);
+  font-size: var(--fg-text-subhead);
+}
+
 .na-pane__fill {
   flex: 1;
   min-width: 4px;
@@ -372,7 +421,8 @@
   gap: 6px;
 }
 
-.na-pane[data-focused] .na-pane__actions {
+.na-pane[data-focused] .na-pane__actions,
+.na-wsbar__tools .na-pane__actions {
   display: flex;
 }
 
@@ -444,6 +494,33 @@
   position: relative;
   flex: 1;
   min-height: 0;
+}
+
+/* Where there is room a chat fills the whole tile and runs on under the header, which floats on it
+   (claude.css leaves the first line room). In a small tile three pieces of glass over scraps of text
+   are noise: the header keeps a row of its own there, with one hairline while text is under it.
+   Terminals, files and previews always start under the header. */
+.na-pane[data-chat][data-size='l'] .na-pane__head {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+}
+
+.na-pane[data-chat]:not([data-size='l']) {
+  --na-head: 0px;
+}
+
+.na-pane:not([data-size='l']) .na-pane__head {
+  box-shadow: 0 1px 0 0 transparent;
+  transition: box-shadow var(--fg-duration-fast) var(--fg-ease-out);
+}
+
+.na-pane[data-under]:not([data-size='l']) .na-pane__head {
+  box-shadow: 0 1px 0 0 var(--fg-separator);
+}
+
+.na-pane[data-alone]:not([data-chat]) .na-pane__body {
+  padding-top: var(--na-head);
 }
 
 .na-pane__state {
@@ -564,11 +641,6 @@ body[data-pane-drag] * {
   overflow: hidden;
 }
 
-.na-wsbar__tabs[data-single] {
-  flex-shrink: 0;
-  min-width: 0;
-}
-
 /* fluid-goo gap: Tabs has no toolbar look; its baseline hairline belongs under a page's tabs. */
 .na-wsbar__tabs .fg-tabs {
   box-shadow: none;
@@ -630,7 +702,26 @@ body[data-pane-drag] * {
   }
 }
 
-.na-wsbar__add,
+/* The lone pane's header, in two places: its title leads, its controls stand before the window's. */
+.na-wsbar__pane {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.na-wsbar__tools {
+  display: flex;
+  flex: none;
+}
+
+.na-wsbar__tools .na-pane__actions {
+  gap: 8px;
+}
+
+.na-wsbar__name {
+  flex: 0 1 auto;
+}
+
 .na-wsbar__group,
 .na-wsbar > .fg-menu-anchor {
   flex: none;

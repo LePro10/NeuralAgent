@@ -1,6 +1,7 @@
 // Places a shell offers to the page inside it (D96). A page does not know which shell it sits
 // in: it renders `<InToolbar>` / `<Docked>` and the shell decides where that lands.
 //  - toolbar: the desktop window's toolbar row (the workspace puts its tabs and actions there).
+//    `HeadSlot`: the place in it where a pane that has the window to itself puts its header.
 //  - dock: the phone shell's dock under the conversation (the chat puts its composer there, so
 //    the shell can keep the transcript glued to it while the keyboard moves).
 import { createContext, useContext, useMemo, type ReactNode } from "react";
@@ -24,6 +25,9 @@ export function ShellSlotsProvider({ toolbar = null, dock = null, children }: Pa
   const value = useMemo(() => ({ toolbar: t, dock: d }), [t, d]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
+
+/** Where a pane that fills the workspace shows its header (the workspace's toolbar), else null. */
+export const HeadSlot = createContext<{ title: HTMLElement | null; tools: HTMLElement | null } | null>(null);
 
 export const useShellSlots = () => useContext(Ctx);
 

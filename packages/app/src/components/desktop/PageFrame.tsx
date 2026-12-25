@@ -6,10 +6,11 @@
 //   eyebrow              → a quiet second word next to the title
 //   heading, header      → the top of the content
 //   children             → Fluid Goo's `Page` (gutter that grows with the window, width cap),
-//                          inside the one scroll container of the page
+//                          inside the one scroll container of the page, which is as tall as the
+//                          window: it runs on under the toolbar's glass
 //
 // The old light props (`place`, `signal`, `ambient*`, `reveal`) are not drawn: the window has one light.
-import { ChevronLeftIcon, Page as GooPage, ToolbarButton } from "fluid-goo";
+import { ChevronLeftIcon, Page as GooPage, ToolbarButton, ToolbarTitle, useAppShellScrollEdge } from "fluid-goo";
 import { useNavBack, type PageProps } from "@neuralagent/ui";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -27,14 +28,12 @@ export interface FrameHost {
   top: string | null;
   enter: (id: string) => void;
   leave: (id: string) => void;
-  /** Content is under the toolbar: the window draws its hairline. */
-  setScrolled: (scrolled: boolean) => void;
 }
 
 export const FrameHostContext = createContext<FrameHost | null>(null);
 
-/** The page's name in the toolbar: headline weight, with an optional quiet second word. */
-export function ToolbarTitle({ title, detail }: { title: ReactNode; detail?: ReactNode }) {
+/** The page's name in the toolbar: headline weight, with an optional quiet second word. Goes into the library's `ToolbarTitle`. */
+export function TitleText({ title, detail }: { title: ReactNode; detail?: ReactNode }) {
   return (
     <h1 className="na-bar__title">
       <span className="na-bar__title-text">{title}</span>
@@ -58,19 +57,8 @@ export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, h
   }, [enter, leave, id]);
   const speaking = !!host && host.top === id;
 
-  // The toolbar's hairline follows this page's scroll position.
-  const setScrolled = host?.setScrolled;
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el || !setScrolled || !speaking) return;
-    const on = () => setScrolled(el.scrollTop > 2);
-    on();
-    el.addEventListener("scroll", on, { passive: true });
-    return () => {
-      el.removeEventListener("scroll", on);
-      setScrolled(false);
-    };
-  }, [setScrolled, speaking]);
+  // The title stands on a pill of glass while this page's content runs under it.
+  useAppShellScrollEdge(scroller, speaking);
 
   const first = useRef(true);
   useEffect(() => {
@@ -98,7 +86,9 @@ export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, h
                 {back.label}
               </ToolbarButton>
             )}
-            <ToolbarTitle title={title} detail={eyebrow} />
+            <ToolbarTitle>
+              <TitleText title={title} detail={eyebrow} />
+            </ToolbarTitle>
           </>,
           host.lead,
         )}
