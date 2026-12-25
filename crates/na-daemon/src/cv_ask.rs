@@ -265,7 +265,7 @@ impl Asks {
                 self.leave();
             }
             self.print = print;
-            self.since = Some(now);
+            self.since.get_or_insert(now);
             self.dialogs += 1;
         }
         let best = self.open.iter().filter_map(|a| fit(p, a).map(|f| (f, a))).max_by(|x, y| {
@@ -311,8 +311,7 @@ impl Asks {
 
     /// How long the request has been there to be read.
     pub fn age(&self, now: Instant) -> Duration {
-        let first = self.since.unwrap_or(now);
-        now.saturating_duration_since(self.shown().map_or(first, |a| a.at.min(first)))
+        self.since.map_or(Duration::ZERO, |t| now.saturating_duration_since(t))
     }
 
     /// A hook announced a dialog that is not on the screen yet.
