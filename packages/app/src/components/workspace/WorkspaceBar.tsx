@@ -287,7 +287,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
           placement="bottom-end"
           items={agentItems}
           trigger={
-            <Button variant={start ? "soft" : "primary"} size="sm" leadingIcon={<PlusIcon />} aria-label={newLabel ? undefined : "New agent"} title={`New agent (${shortcut("newAgent")} opens a new pane with the choice)`} data-tour="new-agent">
+            <Button variant="primary" size="sm" leadingIcon={<PlusIcon />} aria-label={newLabel ? undefined : "New agent"} title={`New agent (${shortcut("newAgent")} opens a new pane with the choice)`} data-tour="new-agent">
               {newLabel ? "New agent" : undefined}
             </Button>
           }

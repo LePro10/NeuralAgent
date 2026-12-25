@@ -170,9 +170,9 @@ function NewAgent({ prominent }: { prominent?: boolean }) {
       aria-label="New agent"
       placement={prominent ? "bottom-start" : "bottom-end"}
       items={items}
-      // In the toolbar it stays quiet: the one filled thing is the answer a row waits for.
+      // The same rank as in a workspace's toolbar: one action, one look.
       trigger={
-        <Button variant={prominent ? "primary" : "soft"} size={prominent ? "md" : "sm"} leadingIcon={<PlusIcon />}>
+        <Button variant="primary" size={prominent ? "md" : "sm"} leadingIcon={<PlusIcon />}>
           New agent
         </Button>
       }
