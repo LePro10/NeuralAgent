@@ -406,23 +406,23 @@ export const Transcript = memo(function Transcript({ entries, turns, shown, runn
     <GalleryContext.Provider value={galleryApi}>
       <ViewContext.Provider value={view}>
         <OpenedContext.Provider value={opened}>
-        <ToolRegister tools={claudeCodeTools}>
-          <AgentTranscript empty={empty} className="cc-transcript">
-            {shown.map(({ t, ...part }) => {
-              const tail = t === newest;
-              // Keyed as one: turns enter and leave on top while someone reads. Counted by place, every
-              // turn below would be built anew, the reader's line and the steps they opened with it.
-              return (
-                <Fragment key={t.key}>
-                  {part.whole && t.user?.sep != null && <Divider label={sepLabel(t.user.sep)} spacing={2} />}
-                  <TurnView t={t} {...part} tail={tail} running={tail ? running : NONE} working={tail && working} waiting={tail && waiting} activity={tail ? (activity ?? null) : null} runBar={runBar} todos={tail && atEnd && view.todosOpen ? todos : null} />
-                </Fragment>
-              );
-            })}
-            {/* Working before anything was said in this view (a resumed session): the line still shows. */}
-            {turns.length === 0 && activity && <LiveLine activity={activity} runBar={runBar} />}
-          </AgentTranscript>
-        </ToolRegister>
+          <ToolRegister tools={claudeCodeTools}>
+            <AgentTranscript empty={empty} className="cc-transcript">
+              {shown.map(({ t, ...part }) => {
+                const tail = t === newest;
+                // Keyed as one: turns enter and leave on top while someone reads. Counted by place, every
+                // turn below would be built anew, the reader's line and the steps they opened with it.
+                return (
+                  <Fragment key={t.key}>
+                    {part.whole && t.user?.sep != null && <Divider label={sepLabel(t.user.sep)} spacing={2} />}
+                    <TurnView t={t} {...part} tail={tail} running={tail ? running : NONE} working={tail && working} waiting={tail && waiting} activity={tail ? (activity ?? null) : null} runBar={runBar} todos={tail && atEnd && view.todosOpen ? todos : null} />
+                  </Fragment>
+                );
+              })}
+              {/* Working before anything was said in this view (a resumed session): the line still shows. */}
+              {turns.length === 0 && activity && <LiveLine activity={activity} runBar={runBar} />}
+            </AgentTranscript>
+          </ToolRegister>
         </OpenedContext.Provider>
         {start >= 0 && <Viewer pics={viewerPics} start={start} onClose={() => setAt(null)} />}
       </ViewContext.Provider>
