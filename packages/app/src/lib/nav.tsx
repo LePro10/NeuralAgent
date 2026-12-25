@@ -3,19 +3,9 @@
 import { ClockArrowCirclepathIcon, FolderIcon, GaugeIcon, GearIcon, SparklesIcon, SquareGrid2x2Icon, type IconProps } from "fluid-goo";
 import type { ComponentType } from "react";
 import { isArchived, type ArchivedFeature } from "./archive";
-import { SETTINGS_PAGE } from "./settingsRoute";
+import { PAGE, type PageId } from "./pages";
 
-/** Reserved ids in `useUi().workspace`; any other value is a workspace id. */
-export const PAGE = {
-  neural: "__neural",
-  agents: "__agents",
-  history: "__history",
-  usage: "__usage",
-  settings: SETTINGS_PAGE,
-  /** Not a page: starts "Add workspace". */
-  add: "__add",
-} as const;
-export type PageId = (typeof PAGE)[keyof typeof PAGE];
+export { PAGE, type PageId };
 
 /** The page shown when nothing was picked. */
 export const HOME = PAGE.agents;

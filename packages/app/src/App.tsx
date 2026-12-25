@@ -1,5 +1,5 @@
 import { toast, useLayoutMode } from "@neuralagent/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LaunchScreen } from "./components/LaunchScreen";
 import { UpdateDialog } from "./components/UpdateDialog";
 import { StartMoments } from "./components/tour/StartMoments";
@@ -8,14 +8,17 @@ import { CallScreen } from "./components/CallScreen";
 import { rowOnScreen } from "./components/desktop/attention";
 import { DesktopApp, useShownWorkspace } from "./components/desktop/DesktopApp";
 import { PhoneApp } from "./components/phone/PhoneApp";
+import { openSection } from "./components/SettingsPage";
 import { ChangesSheet } from "./components/ChangesSheet";
 import { AddWorkspaceSheet } from "./components/AddWorkspace";
 import { FolderBrowserSheet } from "./components/FolderBrowser";
 import { endCall, holdCall, startCall, useCall } from "./lib/call";
+import { deskPlaceOf, phonePlaceOf } from "./lib/handover";
 import { openAgentOnDesktop } from "./lib/openAgent";
 import { phoneRouter, usePhoneNav } from "./lib/phoneRoute";
 import { ALERT_TEXT, alertNotice, chime, useAlerts, wantsNotify, wantsSound } from "./lib/alerts";
 import { alertsFor, storedScope } from "./lib/notifyScope";
+import { closeSettings, openSettings } from "./lib/settingsRoute";
 import { useClient, useDaemon, usePlatform, useUi } from "./lib/store";
 import type { HudCallState } from "./lib/platform";
 import { useUpdateWatch } from "./lib/updates";
@@ -76,6 +79,36 @@ function useLongDisconnect(ms = 2500) {
 }
 
 /**
+ * A window made narrow or wide again shows the other shell: it opens where the one before stood
+ * (lib/handover.ts). A layout effect: the new shell never paints the place it remembered itself.
+ */
+function useHandover(phone: boolean) {
+  const client = useClient();
+  const was = useRef(phone);
+  useLayoutEffect(() => {
+    if (was.current === phone) return;
+    was.current = phone;
+    const { workspace: page, setWorkspace } = useUi.getState();
+    if (phone) {
+      phoneRouter().go(phonePlaceOf({ page, layout: page ? client.state?.layouts[page] : undefined, settings: openSection() }));
+      return closeSettings();
+    }
+    const { tab, stack } = usePhoneNav.getState();
+    const to = deskPlaceOf({ tab, stack });
+    closeSettings();
+    if (!to) return;
+    if ("settings" in to) openSettings(to.settings ?? undefined);
+    else if ("page" in to) setWorkspace(to.page);
+    // A phone turned on its side only looks: which tab is in front is the computer's (lib/openAgent.ts).
+    else if (window.matchMedia("(pointer: fine)").matches) openAgentOnDesktop(client, setWorkspace, to.agent);
+    else {
+      const ws = client.state?.sessions[to.agent]?.workspace_id;
+      if (ws) setWorkspace(ws);
+    }
+  }, [phone, client]);
+}
+
+/**
  * The app: what every surface shares (alerts, calls, the tray, notification taps, the sheets
  * that open from anywhere), around one of two shells: the desktop window
  * (components/desktop/DesktopApp.tsx) or the phone (components/phone/PhoneApp.tsx).
@@ -95,6 +128,7 @@ export function App() {
   const phoneRef = useRef(phone);
   phoneRef.current = phone;
   const current = useShownWorkspace();
+  useHandover(phone);
 
   // "Hey Neural": the same call as "Call Neural" (the call screen stays over any page, and the
   // window plays the answers while it is hidden). What was said with the wake word comes first.

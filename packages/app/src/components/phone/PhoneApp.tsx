@@ -27,7 +27,7 @@ import { phoneRouter, routeKey, usePhoneNav, type Route, type Tab } from "../../
 import { takeSettingsSection, useSettingsRoute } from "../../lib/settingsRoute";
 import { ShellSlotsProvider } from "../../lib/shellSlots";
 import { sessionStateOf } from "../../lib/status";
-import { useClient, useDaemon } from "../../lib/store";
+import { useClient, useDaemon, usePlatform } from "../../lib/store";
 import { FilePage, FilesFolderPage } from "../files/PhoneFiles";
 import { HistoryPage } from "../HistoryPage";
 import { NeuralPage } from "../NeuralPage";
@@ -173,6 +173,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   useKeyboardVar();
   useScrollMemory();
   useTerminalFont();
+  const lights = usePlatform().trafficLights;
   const tab = usePhoneNav((s) => s.tab);
   const stack = usePhoneNav((s) => s.stack);
   const inbox = useInbox();
@@ -253,7 +254,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   };
 
   return (
-    <div className="na-phone-root" data-mode="phone">
+    <div className="na-phone-root" data-mode="phone" data-lights={lights || undefined}>
       <OfflineContext.Provider value={disconnected}>
         <MotionConfig reducedMotion="user">
           <Surface portal={layer} mode="phone">

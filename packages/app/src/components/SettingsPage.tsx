@@ -214,6 +214,8 @@ export function PhoneSettingsSection({ id: asked, detail }: { id: string; detail
 
 /** The section the dialog showed last, for as long as the app runs. */
 let lastSection: SectionId = "appearance";
+/** The section on screen, while the dialog is open. */
+export const openSection = (): SectionId | undefined => (useSettingsRoute.getState().open ? lastSection : undefined);
 
 /**
  * Settings pours out of the account row at the sidebar's foot and back into it, however it was asked
