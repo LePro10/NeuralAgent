@@ -60,6 +60,26 @@ node scripts/dev/env.mjs down                  # stops exactly what `up` started
 - `montage.mjs out.png [--tile 240] a.png b.png …`: one labelled contact sheet. Review the
   montage first (cheap), open single shots only where something looks off.
 
+## Speed: does it get slower with time?
+
+`perf.mjs` runs the built desktop UI against a made-up daemon (`perf/daemon.mjs`: no CLI, no files, no real data) whose
+agents have already written thousands of messages, so an app that "has been open for a week" exists after seconds. Every
+number must be the same for a short and a long conversation, and before and after the window is aged.
+
+```sh
+node scripts/dev/perf.mjs length --panes 1,6 --messages 100,1000   # cost of a live message, a key press, a frame
+node scripts/dev/perf.mjs age                                       # one window, thousands of messages and switches
+node scripts/dev/perf.mjs memory                                    # macOS: in the system's own WebView
+node scripts/dev/perf.mjs profile --engine chromium --panes 6 --messages 1000   # where the time goes, by function
+node scripts/dev/perf.mjs --build /tmp/before                       # build this checkout's UI into a folder …
+node scripts/dev/perf.mjs length --dist /tmp/before                 # … and measure it (to compare two versions)
+```
+
+- About a minute per suite; it uses port 1461 (`--port`). The columns are explained at the top of the script.
+- Only a quiet machine gives numbers worth keeping, and only one run at a time.
+- Memory counts in `memory` only. A page driven by Playwright also grows by what its inspector keeps (some 50 KB per message).
+- A conversation of 1 000 messages in more than 6 panes does not finish on versions before 2026-12-25; that is the bug it was written for.
+
 ## Web remote and push (relay + daemon + browser)
 ```
 pnpm --filter @neuralagent/web build

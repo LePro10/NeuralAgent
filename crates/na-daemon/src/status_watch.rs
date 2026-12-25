@@ -20,6 +20,9 @@ use na_protocol::AgentStatus;
 /// No sign of work for this long (no moving spinner, no footer hint, no new text in the
 /// conversation): the turn is over.
 pub const CALM: Duration = Duration::from_secs(8);
+/// The app itself answered the dialog (or pressed Esc) and nothing has moved for this long since:
+/// it was dismissed. An allowed tool draws its spinner within that time.
+pub const ANSWERED: Duration = Duration::from_millis(1500);
 /// A spinner that moved for this long: Claude works.
 pub const SPIN: Duration = Duration::from_secs(2);
 /// A status this young is not turned into "working": right after a hook the screen still shows
@@ -45,6 +48,8 @@ pub struct Look {
     pub menu: bool,
     /// A menu was on screen at some point while the session has been waiting.
     pub menu_was_seen: bool,
+    /// How long ago the app answered the dialog that was open (`Watch::answered`).
+    pub answered_for: Option<Duration>,
 }
 
 /// What one look reads off the screen (`cv_screen`, `cv_action::menu_now`).
@@ -74,6 +79,7 @@ pub struct Watch {
     print: Option<u64>,
     changed: Option<Instant>,
     menu_seen: bool,
+    answered: Option<Instant>,
     /// When the screen was last read.
     pub looked: Option<Instant>,
 }
@@ -90,8 +96,14 @@ impl Watch {
             print: None,
             changed: None,
             menu_seen: false,
+            answered: None,
             looked: None,
         }
+    }
+
+    /// The app sent an answer to the open dialog.
+    pub fn answered(&mut self, now: Instant) {
+        self.answered = Some(now);
     }
 
     /// Takes one look: what the screen shows and the status now.
@@ -122,6 +134,10 @@ impl Watch {
             self.spinning_since = None;
         }
         self.menu_seen = status == AgentStatus::Waiting && (self.menu_seen || menu);
+        // Over with the wait, or with the next question.
+        if status != AgentStatus::Waiting || (menu && self.answered.is_some_and(|t| now.duration_since(t) >= ANSWERED)) {
+            self.answered = None;
+        }
         let last = [self.moved, self.busy_last, self.changed].into_iter().flatten().max();
         Look {
             spinning_for: self.spinning_since.map(|t| now.duration_since(t)),
@@ -129,6 +145,7 @@ impl Watch {
             calm_for: now.duration_since(last.unwrap_or(self.born)),
             menu,
             menu_was_seen: self.menu_seen,
+            answered_for: self.answered.map(|t| now.duration_since(t)),
         }
     }
 }
@@ -154,6 +171,10 @@ pub fn correct(status: AgentStatus, in_status: Duration, look: Look, background:
         // The dialog was there and is gone, and nothing runs: it was dismissed. Only when the
         // menu was seen at all: a dialog this code cannot read must not lose its "needs you".
         AgentStatus::Waiting if calm && look.menu_was_seen => Some(AgentStatus::Idle),
+        // The app answered it, so there is nothing to guess: Deny and Esc fire no hook.
+        AgentStatus::Waiting if !look.menu && look.calm_for >= ANSWERED && look.answered_for.is_some_and(|d| d >= ANSWERED) => {
+            Some(AgentStatus::Idle)
+        }
         // Claude started a turn by itself, or the hook that says so never came.
         AgentStatus::Done | AgentStatus::Idle | AgentStatus::Error if spinning || hinted => Some(AgentStatus::Working),
         _ => None,
@@ -301,6 +322,36 @@ mod tests {
         assert_eq!(correct(AgentStatus::Working, S(35), look, false), None);
         let look = looks(&mut w, t0, 35, 5, AgentStatus::Working, quiet);
         assert_eq!(correct(AgentStatus::Working, S(40), look, false), Some(AgentStatus::Idle));
+    }
+
+    #[test]
+    fn a_denied_question_stops_needing_you_after_a_moment() {
+        let ask = |_| Shown { menu: true, print: 5, ..Default::default() };
+        let t0 = Instant::now();
+        let mut w = Watch::new(t0);
+        looks(&mut w, t0, 0, 5, AgentStatus::Waiting, ask);
+        w.answered(t0 + S(5));
+        // "Rejected" appears, then nothing: 2 s after the last change, not 8.
+        let look = looks(&mut w, t0, 5, 1, AgentStatus::Waiting, quiet);
+        assert_eq!(correct(AgentStatus::Waiting, S(5), look, false), None);
+        let look = looks(&mut w, t0, 6, 2, AgentStatus::Waiting, quiet);
+        assert_eq!(correct(AgentStatus::Waiting, S(7), look, false), Some(AgentStatus::Idle));
+
+        // Allowed: the spinner moves, so it is work.
+        let mut w = Watch::new(t0);
+        looks(&mut w, t0, 0, 5, AgentStatus::Waiting, ask);
+        w.answered(t0 + S(5));
+        for i in 5..20 {
+            let look = looks(&mut w, t0, i, 1, AgentStatus::Waiting, |i| Shown { spinner: moving(i).0, ..Default::default() });
+            assert_ne!(correct(AgentStatus::Waiting, S(i), look, false), Some(AgentStatus::Idle), "second {i}");
+        }
+
+        // The answer opened the next question: it still needs you.
+        let mut w = Watch::new(t0);
+        looks(&mut w, t0, 0, 5, AgentStatus::Waiting, ask);
+        w.answered(t0 + S(5));
+        let look = looks(&mut w, t0, 5, 10, AgentStatus::Waiting, ask);
+        assert_eq!((correct(AgentStatus::Waiting, S(15), look, false), look.answered_for), (None, None));
     }
 
     #[test]

@@ -238,11 +238,29 @@ pub enum QueueOp {
 }
 
 pub fn queue_op(v: &Value) -> Option<QueueOp> {
-    let content = v["content"].as_str().map(str::to_string);
-    // Background task notices are queued too; they are not something the user typed.
-    if content.as_deref().is_some_and(|c| c.trim_start().starts_with('<')) {
+    // Background task notices and the CLI's own lines are queued too; the user typed none of them.
+    // They come in tags of two words (`<task-notification>`, `<teammate-message …>`).
+    let raw = v["content"].as_str();
+    let tag = |c: &str| {
+        c.trim_start()
+            .strip_prefix('<')
+            .is_some_and(|r| r.split(|x: char| !x.is_ascii_lowercase() && x != '-').next().is_some_and(|n| n.contains('-')))
+    };
+    if raw.is_some_and(tag) {
         return None;
     }
+    // A long message is a paste for the CLI, in a wrap of its own.
+    let content = raw.map(|c| match split_pasted(c) {
+        Some(blocks) => blocks
+            .into_iter()
+            .filter_map(|b| match b {
+                CvBlock::Text { text } | CvBlock::Pasted { text, .. } => Some(text),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+        None => c.to_string(),
+    });
     match v["operation"].as_str()? {
         "enqueue" => content.filter(|c| !c.trim().is_empty()).map(QueueOp::Add),
         "dequeue" | "remove" | "popAll" => Some(QueueOp::Take(content)),
@@ -458,6 +476,13 @@ mod tests {
         assert_eq!(queue_op(&json!({ "operation": "enqueue", "content": "next" })), Some(QueueOp::Add("next".into())));
         assert_eq!(queue_op(&json!({ "operation": "enqueue", "content": "<task-notification>…" })), None);
         assert_eq!(queue_op(&json!({ "operation": "dequeue" })), Some(QueueOp::Take(None)));
+        let long = "please\n<pasted_content id=\"x\">\nl1\nl2\n</pasted_content id=\"x\">";
+        assert_eq!(queue_op(&json!({ "operation": "enqueue", "content": long })), Some(QueueOp::Add("please\nl1\nl2".into())));
+        assert_eq!(queue_op(&json!({ "operation": "remove", "content": long })), Some(QueueOp::Take(Some("please\nl1\nl2".into()))));
+        assert_eq!(
+            queue_op(&json!({ "operation": "enqueue", "content": "<div> is not closed" })),
+            Some(QueueOp::Add("<div> is not closed".into()))
+        );
         let (mut todos, mut pending) = (vec![], vec![]);
         apply_todo(
             &mut todos,

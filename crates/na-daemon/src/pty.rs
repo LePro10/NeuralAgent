@@ -242,7 +242,10 @@ impl Pty {
         Ok(())
     }
 
-    pub fn resize(&self, cols: u16, rows: u16) -> Result<()> {
+    /// `rewrap`: long lines wrap into the new width, like in any terminal window. Not for agents'
+    /// screens: they redraw themselves by going up as many lines as they printed at the old width,
+    /// and rewrapped lines would leave ghosts of the old frame.
+    pub fn resize(&self, cols: u16, rows: u16, rewrap: bool) -> Result<()> {
         let (cols, rows) = (cols.clamp(10, 1000), rows.clamp(2, 500));
         {
             let mut t = self.term.lock();
@@ -250,7 +253,12 @@ impl Pty {
             if (r.get(), c.get()) == (rows, cols) {
                 return Ok(());
             }
-            t.parser.screen_mut().set_size(nz(rows, 24), nz(cols, 80));
+            if rewrap && c.get() != cols && !t.parser.screen().alternate_screen() {
+                let hooks = std::mem::take(t.parser.callbacks_mut());
+                t.parser = rewrapped(t.parser.screen(), rows, cols, hooks);
+            } else {
+                t.parser.screen_mut().set_size(nz(rows, 24), nz(cols, 80));
+            }
         }
         if let Some(m) = self.master.lock().as_ref() {
             m.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })?;
@@ -306,6 +314,61 @@ impl Pty {
     }
 }
 
+/// The same terminal at another width. `set_size` cuts every line at a narrower one for good, and
+/// the view repaints from here: text printed in a wide pane stayed cut after it had been narrow.
+fn rewrapped(screen: &vt100::Screen, rows: u16, cols: u16, hooks: Hooks) -> vt100::Parser<Hooks> {
+    let (old_rows, old_cols) = (screen.size().0.get(), screen.size().1.get());
+    let (row, col) = screen.cursor_position();
+    let last = screen.rows(0, old_cols).enumerate().filter(|(_, r)| !r.trim_end().is_empty()).map(|(i, _)| i as u16).last().unwrap_or(0);
+    let below = old_rows - 1 - last.max(row);
+    let trimmed = |mut s: String| {
+        for _ in 0..below {
+            while s.ends_with("\x1b[m") {
+                s.truncate(s.len() - 3);
+            }
+            if s.ends_with('\n') {
+                s.pop();
+            }
+        }
+        s.replace('\n', "\r\n")
+    };
+    let mut all = String::new();
+    let mut state = vt100::capture::BasicFormattedCaptureState::new();
+    let _ = screen.write_contents_formatted_basic(&mut all, vt100::capture::BasicFormattedCaptureRange::Full(&mut state));
+
+    let mut p = vt100::Parser::new_with_callbacks(nz(rows, 24), nz(cols, 80), SCROLLBACK, hooks);
+    p.process(trimmed(all).as_bytes());
+    if screen.scrollback_len() > 0 && below > 0 {
+        // A cleared screen stays cleared: what had scrolled away does not come back into view.
+        let mut shown = vt100::Parser::new(nz(500, 500), nz(cols, 80), 0);
+        shown.process(trimmed(screen.contents_formatted_basic()).as_bytes());
+        let free = rows.saturating_sub(shown.screen().cursor_position().0 + 1);
+        if free > 0 {
+            p.process(format!("{}\x1b[{free}A", "\n".repeat(free.into())).as_bytes());
+        }
+    }
+    // The cursor stands in the same place of the same line, wherever that line wraps now.
+    let line_start = |s: &vt100::Screen, mut r: u16| {
+        while r > 0 && s.row_wrapped(r - 1) {
+            r -= 1;
+        }
+        r
+    };
+    let below_it = (row..last).filter(|r| !screen.row_wrapped(*r)).count();
+    let at = (row - line_start(screen, row)) * old_cols + col;
+    let mut start = line_start(p.screen(), p.screen().cursor_position().0);
+    for _ in 0..below_it {
+        start = line_start(p.screen(), start.saturating_sub(1));
+    }
+    p.process(format!("\x1b[{};{}H", (start + at / cols).min(rows - 1) + 1, at % cols + 1).as_bytes());
+    if screen.hide_cursor() {
+        p.process(b"\x1b[?25l");
+    }
+    p.process(screen.attributes_formatted().as_bytes());
+    p.process(screen.input_mode_formatted().as_bytes());
+    p
+}
+
 fn snapshot(screen: &vt100::Screen) -> String {
     let mut out = String::from("\x1b[0m\x1b[H\x1b[2J\x1b[3J");
     if screen.alternate_screen() {
@@ -342,6 +405,64 @@ mod tests {
         assert_eq!(q.screen().scrollback_len(), p.screen().scrollback_len());
         q.screen_mut().set_scrollback(100);
         assert!(q.screen().contents().starts_with("line 0"));
+    }
+
+    #[test]
+    fn a_narrow_pane_does_not_cut_the_text_for_good() {
+        let at = |rows, cols| vt100::Parser::new_with_callbacks(nz(rows, 24), nz(cols, 80), SCROLLBACK, Hooks::default());
+        let text = |p: &vt100::Parser<Hooks>| p.screen().contents().trim_end().to_string();
+        let long = "cargo test -p neuralagentd --lib status_watch::tests::a_long_name";
+        let mut p = at(10, 80);
+        p.process(format!("\x1b[32m$\x1b[0m {long}\r\nok\r\n$ ").as_bytes());
+        let narrow = rewrapped(p.screen(), 10, 30, Hooks::default());
+        assert_eq!(narrow.screen().size().1.get(), 30);
+        assert_eq!(
+            narrow.screen().rows(0, 30).take(4).collect::<Vec<_>>().concat().replace(' ', ""),
+            format!("${long}ok").replace(' ', "")
+        );
+        assert_eq!(narrow.screen().cursor_position().1, 2);
+        let wide = rewrapped(narrow.screen(), 10, 80, Hooks::default());
+        assert_eq!(text(&wide), text(&p));
+        assert_eq!(wide.screen().cursor_position(), p.screen().cursor_position());
+
+        // A half typed command that wraps, the cursor at its end and inside it, both ways.
+        let typed = "x".repeat(60);
+        for back in [0u16, 25] {
+            let mut p = at(10, 40);
+            p.process(format!("one\r\n$ {typed}").as_bytes());
+            let end = 62 - back;
+            p.process(format!("\x1b[{};{}H", 2 + end / 40, end % 40 + 1).as_bytes());
+            let wide = rewrapped(p.screen(), 10, 80, Hooks::default());
+            assert_eq!(wide.screen().cursor_position(), (1, end), "wide, {back} back");
+            let narrow = rewrapped(p.screen(), 10, 25, Hooks::default());
+            assert_eq!(narrow.screen().cursor_position(), (1 + end / 25, end % 25), "narrow, {back} back");
+        }
+
+        // The cursor above other lines (a progress display).
+        let mut p = at(10, 40);
+        p.process(format!("a\r\nb\r\n{typed}\r\nc\x1b[2;2H\x1b[?25l").as_bytes());
+        let wide = rewrapped(p.screen(), 10, 80, Hooks::default());
+        assert_eq!((wide.screen().cursor_position(), wide.screen().hide_cursor()), ((1, 1), true));
+
+        // Cleared with history above: the history stays above.
+        let mut p = at(5, 40);
+        for i in 0..12 {
+            p.process(format!("line {i}\r\n").as_bytes());
+        }
+        p.process(b"\x1b[H\x1b[2Jfresh\r\n$ ");
+        let narrow = rewrapped(p.screen(), 5, 20, Hooks::default());
+        assert_eq!(text(&narrow), "fresh\n$");
+        assert_eq!(narrow.screen().cursor_position(), (1, 2));
+
+        // A full screen that scrolls: the last lines stay in view.
+        let mut p = at(5, 40);
+        for i in 0..12 {
+            p.process(format!("line {i}\r\n").as_bytes());
+        }
+        p.process(b"$ ls");
+        let narrow = rewrapped(p.screen(), 5, 20, Hooks::default());
+        assert_eq!(text(&narrow), text(&p));
+        assert_eq!(narrow.screen().cursor_position(), p.screen().cursor_position());
     }
 
     #[test]
