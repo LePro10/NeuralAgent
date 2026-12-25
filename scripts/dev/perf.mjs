@@ -2,15 +2,19 @@
 // the built desktop UI runs against a synthetic daemon (perf/daemon.mjs) whose agents have already
 // written thousands of messages, and every number below must be the same at the start and at the end.
 //
-//   node scripts/dev/perf.mjs                       # both suites in WebKit (like the Mac app), about a minute
+//   node scripts/dev/perf.mjs                       # length and age in WebKit, about two minutes
 //   node scripts/dev/perf.mjs length|age [--engine chromium]
+//   node scripts/dev/perf.mjs memory                # macOS: the system's own WebView, about a minute
 //   node scripts/dev/perf.mjs --build /tmp/before   # only build the UI of this checkout into a folder
 //   node scripts/dev/perf.mjs --dist /tmp/before    # measure a folder built before (compare two versions)
 //
 // Suites
 //   length  cost of a live message for conversations of 100 / 1 000 / 5 000 messages in 1 / 6 / 12 panes
 //   age     one window with 12 agents (tabs, two workspaces, terminals) that is "aged": thousands of
-//           live messages and hundreds of tab and workspace switches, measured before and after
+//           live messages and tab and workspace switches, measured before and after
+//   memory  the same window in the system's WebView, without a browser's inspector: does what is over
+//           leave memory? (Under Playwright a page also grows by what its inspector keeps, some 50 KB
+//           per message, so growth of the MB column in `age` proves nothing.)
 //
 // Columns
 //   ms/msg    CPU time of the page's process per live message (script, style, layout, paint, GC),
@@ -37,6 +41,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { launchBrowser, ROOT, sleep } from "./lib.mjs";
 import { FakeDaemon } from "./perf/daemon.mjs";
+import { memoryOf, openWebView } from "./perf/webview.mjs";
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
@@ -257,7 +262,7 @@ const HEAD = ["".padEnd(34), " ms/msg", "calm %", "      key", "    frame", "  n
 
 // ───────────── suites ─────────────
 
-const results = { engine: o.engine, length: [], age: [] };
+const results = { engine: o.engine, length: [], age: [], memory: [] };
 const errors = [];
 
 async function length(browser, dist) {
@@ -327,6 +332,46 @@ async function age(browser, dist) {
   await w.close();
 }
 
+/** Rounds of live messages and switches in the system's WebView; memory and the time of a switch after each. */
+async function memory(dist) {
+  if (!mac) return console.log("\nmemory: macOS only (it runs in the system's WebView)");
+  console.log(`\nmemory (system WebView): 12 agents in 4 tabs of 2 workspaces\n${"".padEnd(34)} heap MB  all MB   nodes  switch ms (median / worst)`);
+  const d = await new FakeDaemon({ dist, port: Number(o.port), walls: HOUSE, messages: 120 }).start();
+  const w = await openWebView(`http://127.0.0.1:${o.port}/dev.html#port=${o.port}&token=perf`, `localStorage.setItem("neuralagent.ui", ${JSON.stringify(JSON.stringify({ state: { workspace: "a", worktrees: false, claudeView: true }, version: 0 }))})`);
+  const sids = [...d.convs.keys()];
+  const shells = Object.values(d.state.sessions).filter((s) => s.profile_id === "shell");
+  const go = (ws, tab) =>
+    w.js(`const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+      const at = [...document.querySelectorAll(".na-desk .fg-nav__item")].find((e) => e.textContent.includes("Project ${ws}"));
+      if (at && !at.matches("[aria-current], .is-active, [data-active]")) at.click();
+      await frame();
+      [...document.querySelectorAll('[role="tab"]')].find((e) => e.textContent.trim() === "${tab}")?.click();
+      await frame(); await frame(); return 1;`);
+  try {
+    await sleep(3000);
+    let n = 0;
+    for (let round = 0; round <= 5; round++) {
+      const ms = [];
+      for (let i = 0; round > 0 && i < 24; i++, n++) {
+        for (const s of sids) d.live(s);
+        for (const s of shells) d.term(s.id);
+        const t = performance.now();
+        await go(...HOUSE.map((h) => [h.ws, h.tab])[n % 4]);
+        ms.push(performance.now() - t);
+      }
+      await sleep(1500);
+      const m = memoryOf(w.pid);
+      const nodes = Number(await w.js(`return document.getElementsByTagName("*").length`));
+      ms.sort((a, b) => a - b);
+      results.memory.push({ switches: n, ...m, nodes, median: ms[ms.length >> 1], worst: ms.at(-1) });
+      console.log(`${(n ? `${n} switches, ${n * sids.length} steps` : "opened").padEnd(34)} ${f0(m.heap).padStart(7)} ${f0(m.all).padStart(7)} ${f0(nodes).padStart(7)}  ${ms.length ? `${f0(ms[ms.length >> 1])} / ${f0(ms.at(-1))}` : ""}`);
+    }
+  } finally {
+    w.close();
+    await d.stop();
+  }
+}
+
 /** Self time per function and per kind of browser work while messages stream in. */
 async function profile(browser, dist) {
   const panes = list(o.panes)[0];
@@ -377,13 +422,14 @@ if (o.build) {
   const suites = positionals.length ? positionals : ["length", "age"];
   const t0 = performance.now();
   if (suites.includes("profile")) o.engine = "chromium";
-  const browser = await launchBrowser(o.engine);
+  if (suites.includes("memory")) await memory(dist);
+  const browser = suites.some((s) => s !== "memory") ? await launchBrowser(o.engine) : null;
   try {
     if (suites.includes("profile")) await profile(browser, dist);
     if (suites.includes("length")) await length(browser, dist);
     if (suites.includes("age")) await age(browser, dist);
   } finally {
-    await browser.close();
+    await browser?.close();
   }
   if (errors.length) console.log(`\npage errors:\n${[...new Set(errors)].join("\n")}`);
   if (o.json) writeFileSync(o.json, JSON.stringify(results, null, 1));
