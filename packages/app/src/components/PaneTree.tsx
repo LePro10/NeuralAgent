@@ -17,7 +17,8 @@ export interface TreeCtx {
   zoomed?: string;
   /** The pane that has the workspace to itself: the window's toolbar is its header. */
   alone: string | null;
-  webgl: boolean;
+  /** Panes that draw without WebGL (webglBudget.ts). */
+  plain: ReadonlySet<string>;
   /** Pane ids in reading order (⌘1 … ⌘9). */
   order: string[];
   /** The number a pane's header adds when another pane's agent has the same name (twins.ts). */
@@ -60,7 +61,7 @@ export function PaneTree({ node, ctx }: { node: LayoutNode; ctx: TreeCtx }) {
           focused={ctx.focused === node.id}
           zoomed={zoomed}
           alone={ctx.alone === node.id}
-          webgl={ctx.webgl}
+          webgl={!ctx.plain.has(node.id)}
           index={ctx.order.indexOf(node.id)}
           twin={ctx.twins.get(node.id)}
           actions={ctx.actions(node.id)}

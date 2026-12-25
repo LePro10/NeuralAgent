@@ -19,15 +19,16 @@ import { PaneTree, type TreeCtx } from "./PaneTree";
 import { isAppShortcut } from "./TerminalView";
 import { NewTabDialog } from "./workspace/NewTab";
 import { DragGhost } from "./workspace/PaneDrag";
+import { useDaemon } from "../lib/store";
 import { takeRequest, useWorkspaceRequest } from "./workspace/requests";
 import { useSeen } from "./workspace/useSeen";
+import { agentShowsChat, useClaudeChat } from "./workspace/ClaudeViewSwitch";
 import { twinNumbers } from "./workspace/twins";
+import { overWebgl } from "./workspace/webglBudget";
 import { WallFlag, WallShownContext } from "./workspace/wallShown";
-import { sessionsOf, useWorkspace, type Ask } from "./workspace/useWorkspace";
+import { useWorkspace, type Ask } from "./workspace/useWorkspace";
 import { TAB_PREFIX, WorkspaceBar } from "./workspace/WorkspaceBar";
 
-/** WebGL contexts are limited per page; above this many mounted terminals they draw with the DOM renderer. */
-export const WEBGL_MAX = 12;
 /** How long a wall that came back keeps its transitions off (workspace.css `[data-back]`). */
 const BACK_MS = 250;
 
@@ -60,8 +61,19 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
     const ids = new Set(keep.split(" "));
     return layout && tab ? layout.tabs.filter((t) => t.id === tab.id || ids.has(t.id)) : [];
   }, [layout, tab, keep]);
-  // One tab alone may have more terminals than WebGL allows (a zoomed tab shows one).
-  const webglFor = (t: Tab) => shared || kept.length > 1 || (t.zoomed ? 1 : sessionsOf(t).length) <= WEBGL_MAX;
+  // One tab alone may have more agents than WebGL allows (webglBudget.ts); as a string, so it holds.
+  const profiles = useDaemon((c) => c.state?.profiles);
+  const appChat = useClaudeChat();
+  const plainFor = (t: Tab) => {
+    if (shared || kept.length > 1) return "";
+    const agents = panes(t.root).filter((p) => p.content.kind === "terminal");
+    const isChat = (id: string) => {
+      const c = agents.find((p) => p.id === id)!.content;
+      const s = c.kind === "terminal" ? sessions?.[c.session] : undefined;
+      return !!s && profiles?.find((p) => p.id === s.profile_id)?.engine === "claude" && agentShowsChat(s.id, appChat);
+    };
+    return overWebgl(agents.map((p) => p.id), isChat).join(" ");
+  };
   const order = useMemo(() => (tab ? orderOf(tab) : []), [tab]);
   // A tab switch, a split, a zoom or new sizes resize the panes' scrollers: no scrollbar flashes (R12).
   useSettling(null, tab ? `${tab.id}|${tab.zoomed ?? ""}|${shapeOf(tab.root)}` : "");
@@ -148,7 +160,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
               wall={t.id === tab.id ? wall : undefined}
               workspaceId={workspaceId}
               sessions={sessions}
-              webgl={webglFor(t)}
+              plain={plainFor(t)}
               actionsFor={actionsFor}
               onSizes={onSizes}
             />
@@ -193,7 +205,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
  * (workspace.css `.na-ws__wall[data-behind]`), exactly as it was: its focused pane stays the
  * focused one and only loses the keyboard (wallShown.ts), so nothing in it changes on a switch.
  */
-function TabWall({ tab, tabs, front, alone, wall, workspaceId, sessions, webgl, actionsFor, onSizes }: {
+function TabWall({ tab, tabs, front, alone, wall, workspaceId, sessions, plain, actionsFor, onSizes }: {
   tab: Tab;
   /** All tabs of the workspace: agents with one name are numbered through, as in the sidebar. */
   tabs: Tab[];
@@ -203,7 +215,8 @@ function TabWall({ tab, tabs, front, alone, wall, workspaceId, sessions, webgl, 
   wall: RefObject<HTMLDivElement | null> | undefined;
   workspaceId: string;
   sessions: Record<string, Session | undefined> | undefined;
-  webgl: boolean;
+  /** The panes over the WebGL budget, space-separated. */
+  plain: string;
   actionsFor: TreeCtx["actions"];
   onSizes: TreeCtx["onSizes"];
 }) {
@@ -216,8 +229,8 @@ function TabWall({ tab, tabs, front, alone, wall, workspaceId, sessions, webgl, 
   }, [tabs, sessions]);
   const ctx = useMemo<TreeCtx>(() => {
     const twins = new Map<string, number>(JSON.parse(names || "[]"));
-    return { workspaceId, focused: tab.focused, zoomed: tab.zoomed, alone, webgl, order: orderOf(tab), twins, actions: actionsFor, onSizes };
-  }, [tab, alone, workspaceId, webgl, actionsFor, onSizes, names]);
+    return { workspaceId, focused: tab.focused, zoomed: tab.zoomed, alone, plain: new Set(plain.split(" ")), order: orderOf(tab), twins, actions: actionsFor, onSizes };
+  }, [tab, alone, workspaceId, plain, actionsFor, onSizes, names]);
   // Set before paint, so the pane that gets the keyboard has it in the frame the wall shows.
   const [shown] = useState(() => new WallFlag(front));
   const box = useRef<HTMLDivElement | null>(null);
