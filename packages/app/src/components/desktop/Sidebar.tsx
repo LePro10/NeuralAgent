@@ -89,11 +89,12 @@ export function SidebarHead({ onSearch }: { onSearch: () => void }) {
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
 /** A workspace's or an agent's name in its row; while renaming, the same text edits where it stands. */
-function RowName({ name, hint = name, what, className, renaming, onRename }: { name: string; hint?: string; what: string; className: string; renaming: boolean; onRename: (name: string | null) => void }) {
+function RowName({ name, nth, hint = name, what, className, renaming, onRename }: { name: string; nth?: number; hint?: string; what: string; className: string; renaming: boolean; onRename: (name: string | null) => void }) {
   if (!renaming)
     return (
       <span className={className} title={hint}>
         {name}
+        {nth && <span className="na-side__nth"> {nth}</span>}
       </span>
     );
   return (
@@ -213,6 +214,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
                       <RowName
                         className="na-side__agent"
                         name={a.title}
+                        nth={a.nth}
                         what="Agent name"
                         renaming={renaming === AGENT_ROW + a.id}
                         onRename={(name) => {

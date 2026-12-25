@@ -7,6 +7,7 @@
 import type { AgentStatus, DaemonClient, Session, Workspace, WorkspaceLayout } from "@neuralagent/protocol";
 import { buildInbox } from "../../lib/inbox.ts";
 import { activeTab, panes } from "../../lib/layout.ts";
+import { twinNumbers } from "../workspace/twins.ts";
 
 type State = NonNullable<DaemonClient["state"]>;
 
@@ -45,6 +46,8 @@ export interface AgentRow {
   title: string;
   profile: string;
   mark: RowMark | undefined;
+  /** Its number when an earlier agent of the workspace has the same name (twins.ts). */
+  nth?: number;
 }
 
 /**
@@ -55,10 +58,23 @@ export function agentRows(layout: WorkspaceLayout | undefined, sessions: Session
   const order = new Map<string, number>();
   for (const t of layout?.tabs ?? []) for (const p of panes(t.root)) if (p.content.kind === "terminal") order.set(p.content.session, order.size);
   const at = (s: Session) => order.get(s.id) ?? Infinity;
-  return sessions
+  const rows = sessions
     .filter((s) => order.has(s.id) || s.alive)
     .sort((a, b) => (at(a) === at(b) ? a.started_at - b.started_at : at(a) - at(b)))
     .map((s) => ({ id: s.id, title: s.title, profile: s.profile_id, mark: rowMark([s], seen.has(s.id)) }));
+  const nth = twinNumbers(rows.map((r) => r.id), (id) => rows.find((r) => r.id === id)?.title);
+  return rows.map((r) => ({ ...r, nth: nth.get(r.id) }));
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+/** Session id -> its number among the agents of its workspace with the same name (the second and later). */
+export function agentNumbers(state: { sessions: Record<string, Session | undefined>; layouts: Record<string, WorkspaceLayout | undefined> } | null | undefined): Map<string, number> {
+  const by = new Map<string, Session[]>();
+  for (const s of Object.values(state?.sessions ?? {})) if (s) by.set(s.workspace_id, [...(by.get(s.workspace_id) ?? []), s]);
+  const out = new Map<string, number>();
+  for (const [w, list] of by) for (const r of agentRows(state?.layouts[w], list, NONE)) if (r.nth) out.set(r.id, r.nth);
+  return out;
 }
 
 /** The agent whose pane has the keyboard in this workspace (the sidebar's selected row). */

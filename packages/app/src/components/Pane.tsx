@@ -37,6 +37,7 @@ import {
   XmarkIcon,
   planLight,
   useLightPhase,
+  useContextMenu,
 } from "fluid-goo";
 import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -155,7 +156,8 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   useUnderHead(wrap, chat && ready, inToolbar);
 
   // The one loud thing: the edge light for an agent that needs you (orange) or failed (red pulse).
-  const state = session ? sessionStateOf(session.status, session.alive) : undefined;
+  // A plain terminal that opens is not work: no light for its first seconds.
+  const state = session && !(profile?.engine === "shell" && session.status === "starting") ? sessionStateOf(session.status, session.alive) : undefined;
   const plan = planLight(useAiLight(), useLightPhase(state));
   const win = useWindowState();
   const failure = session?.status === "error" ? `${session.id}:${session.status_since}` : null;
@@ -175,6 +177,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   }, [failure, lit]);
   const attention = session && (session.status === "error" ? "failed" : session.status === "waiting" && session.alive ? "needs" : undefined);
 
+  const where = useDaemon((c) => (alone ? c.state?.workspaces.find((w) => w.id === workspaceId)?.name : undefined));
   const title = paneTitle(content, session);
   const restart = () => session && client.req({ m: "session_restart", p: { id: session.id } }).catch(() => {});
   const menu = () =>
@@ -201,6 +204,9 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   ) : (
     <PlusIcon />
   );
+
+  // A right-click on the header is the "…" menu, as on tabs and sidebar rows.
+  const context = useContextMenu<null>({ items: menu, longPress: false, disabled: !sid, "aria-label": `More for ${title}` });
 
   // The header's gestures: drag the pane by it; a double-click zooms (and must not select the
   // words around the header either).
@@ -259,6 +265,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
           {twin}
         </span>
       )}
+      {alone && where && <span className="na-pane__where">{where}</span>}
       {/* A chat's run bar says the status itself (claude.css hides this one then): until the
           chat is built the header waits, or the title would jump as the status leaves. */}
       {session && SAYS.has(session.status) && (session.alive || session.status === "error") && (ready || !(isClaude && claudeView)) && (
@@ -286,12 +293,13 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
     >
       <section className="na-pane__surface" aria-label={title}>
         {!hosted && !alone && (
-          <header className="na-pane__head" {...gestures}>
+          <header className="na-pane__head" {...gestures} onContextMenu={context.getTriggerProps(null).onContextMenu}>
             {name}
             <span className="na-pane__fill" />
             {controls}
           </header>
         )}
+        {context.menu}
         {inToolbar && slot.title && !isLauncher && createPortal(name, slot.title)}
         {inToolbar && slot.tools && !isLauncher && createPortal(controls, slot.tools)}
         <div className="na-pane__body">

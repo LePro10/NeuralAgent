@@ -133,8 +133,11 @@
   z-index: 3;
 }
 
+/* `opacity` too: a control that sets its own `visibility: visible` (a composer's Stop) showed through. */
 .na-tile[data-behind] {
   visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* The divider is the gap itself, with a wider grip zone; its grip shows on hover and focus. */
@@ -412,6 +415,18 @@
   height: 38px;
   margin-inline-start: 0;
   padding-inline: 14px;
+}
+
+/* Where this agent works: the sidebar says it, so only while that is tucked away. */
+.na-pane__where {
+  display: none;
+  flex: none;
+  color: var(--fg-label-secondary);
+  font-weight: var(--fg-weight-regular);
+}
+
+.na-desk.is-sidebar-collapsed .na-wsbar__pane .na-pane__where {
+  display: inline;
 }
 
 .na-wsbar__pane .na-pane__title {

@@ -127,6 +127,11 @@
     white-space: nowrap;
   }
 
+  .na-agent-row__nth {
+    color: var(--fg-label-tertiary);
+    font-variant-numeric: tabular-nums;
+  }
+
   .na-agent-row__mark {
     grid-area: mark;
     display: grid;
@@ -343,6 +348,12 @@
 
     .na-board .na-list:not([data-section='needs']) .na-agent-row__head {
       grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) var(--fg-space-12) var(--fg-space-4);
+      grid-template-areas: 'open line time mark';
+    }
+
+    /* An agent that waits without a known question stands on the same columns; Answer closes the line. */
+    .na-board .na-agent-row[data-state='waiting'] .na-agent-row__body:not(:has(.na-ask__text)) > .na-agent-row__head {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) auto var(--fg-space-4);
       grid-template-areas: 'open line time mark';
     }
 

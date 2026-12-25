@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DaemonClient, LayoutNode, Profile, Session, Workspace, WorkspaceLayout } from "@neuralagent/protocol";
-import { agentRows, attention, attentionLabel, canMove, failureKey, focusedAgent, moveWorkspace, nextAway, rowMark, sortWorkspaces, visibleSessions } from "./attention.ts";
+import { agentNumbers, agentRows, attention, attentionLabel, canMove, failureKey, focusedAgent, moveWorkspace, nextAway, rowMark, sortWorkspaces, visibleSessions } from "./attention.ts";
 
 type State = NonNullable<DaemonClient["state"]>;
 
@@ -155,6 +155,14 @@ test("a workspace's agents stand in reading order, those without a pane last", (
   assert.deepEqual(rows.map((r) => r.id), [c.id, a.id, b.id]);
   assert.deepEqual(rows.map((r) => r.mark), [undefined, undefined, "needs"]);
   assert.deepEqual(agentRows(undefined, [], new Set()), []);
+});
+
+test("agents with one name are numbered through the workspace, tab by tab", () => {
+  const [a, b, c, other] = [s("idle", { title: "Codex" }), s("idle", { title: "codex" }), s("idle", { title: "Codex" }), s("idle", { title: "Codex", workspace_id: "w2" })];
+  const l = layout([{ id: "t1", root: pane("p1", b.id) }, { id: "t2", root: split(pane("p2", c.id), pane("p3", a.id)) }]);
+  const state = { sessions: Object.fromEntries([a, b, c, other].map((x) => [x.id, x])), layouts: { w1: l } };
+  assert.deepEqual([...agentNumbers(state)], [[c.id, 2], [a.id, 3]]);
+  assert.equal(agentNumbers(null).size, 0);
 });
 
 test("the focused agent is the one whose pane has the keyboard", () => {
