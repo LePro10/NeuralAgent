@@ -1,6 +1,6 @@
 // The stage for the checks of a yes: a test daemon with stand-in Claude sessions (cli.mjs), the UI
 // in a browser, and the requests they ask. See scripts/dev/README.md, "A yes to an agent".
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect, daemonBin, daemonInfo, DEV, launchBrowser, openPage, sleep, testHome } from "../lib.mjs";
 
@@ -10,6 +10,19 @@ export const PORT = process.env.NA_ASK_PORT ?? 1476;
 const R = `${HOME}-cli`;
 const KNOWN = join(HOME, "ask-setup.json");
 
+/** One check at a time per home: two would answer each other's cards. */
+export function alone() {
+  const lock = join(HOME, "ask-running.pid");
+  const other = existsSync(lock) ? Number(readFileSync(lock, "utf8")) : 0;
+  try {
+    if (other) process.kill(other, 0);
+  } catch {
+    rmSync(lock, { force: true });
+  }
+  if (existsSync(lock)) throw new Error(`another check is running on ${HOME} (pid ${other})`);
+  writeFileSync(lock, String(process.pid));
+  process.on("exit", () => rmSync(lock, { force: true }));
+}
 /** One project with one agent, one with four (a wall of panes). Made once per home. */
 export async function stage() {
   if (existsSync(KNOWN)) return JSON.parse(readFileSync(KNOWN, "utf8"));

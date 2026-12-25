@@ -13,6 +13,7 @@ import * as k from "./kit.mjs";
 const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { engine: { type: "string", default: "chromium" }, only: { type: "string" } } });
 const group = positionals[0] ?? "press";
 const { sleep, ctl, bash, edit, plan, ask, other } = k;
+k.alone();
 const S = await k.stage();
 const sid = S.one.sids[0];
 const spoken = "say it like this";
