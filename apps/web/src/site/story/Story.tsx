@@ -8,8 +8,8 @@
 //   4  changes  the diff
 //
 // Native scrolling only: the stage is `position: sticky`, a chapter lasts about 70 % of a screen, and wherever one stops, a
-// chapter is complete. Two things follow the scroll itself: the phone's way in and out, and on a narrow page the look along
-// the window (a 900 px window on a 360 px screen). Both only write `transform`, and only while the page scrolls.
+// chapter is complete. One thing follows the scroll itself: on a narrow page the look along the window (a 900 px window on a
+// 360 px screen). It only writes `transform`, and only while the page scrolls.
 import { SegmentedControl } from "fluid-goo";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMedia, useScheme } from "./hooks";
@@ -33,21 +33,21 @@ const CHAPTERS: Chapter[] = [
     id: "start",
     label: "Start",
     title: "Start an agent. Then another.",
-    text: "Claude Code, Codex, OpenCode or Gemini CLI, each in its own pane of the same project.",
+    text: "Each works in its own pane of the same project.",
     alt: "The New agent menu is open over three working agents: Terminal, Claude Code, Codex, Gemini CLI, OpenCode, and a switch for an own worktree per agent.",
   },
   {
     id: "asks",
     label: "Asks",
     title: "One asks. You see it at once.",
-    text: "The others are done. This one waits for you, in orange. Press Allow.",
+    text: "It waits for you, in orange. Press Allow.",
     alt: "Two agents are done. The pane of Claude Code is orange and asks to run the command pnpm test, with the buttons Deny and Allow.",
   },
   {
     id: "phone",
     label: "Phone",
     title: "Answer from your phone.",
-    text: "The same question, end-to-end encrypted. Remote access is by invitation for now.",
+    text: "The same question, end-to-end encrypted. By invitation for now.",
     alt: "The phone app in front of the window shows the same agent with the same question.",
   },
   {
@@ -58,10 +58,14 @@ const CHAPTERS: Chapter[] = [
     alt: "The changes of the project: eight files, and the open diff of src/routes/webhooks.ts.",
   },
 ];
-const ALLOWED = { title: "One press. It goes on.", text: "Claude Code runs the tests, in the session it was in." };
+/** What the caption says once the question is answered, at the window and on the phone. */
+const ALLOWED: Record<number, { title: string; text: string }> = {
+  2: { title: "One press. It goes on.", text: "Claude Code runs the tests, in the session it was in." },
+  3: { title: "Answered there. It goes on here.", text: "One agent, two screens. By invitation for now." },
+};
 
 /** The whole window fits: a wide page, or a phone held sideways (caption beside it, story.css). */
-const WIDE = "(min-width: 960px), (min-width: 600px) and (max-height: 520px)";
+const WIDE = "(min-width: 720px), (min-width: 600px) and (max-height: 520px)";
 
 /** Where the chapters start, in chapter lengths from the moment the stage stands. The phone's is a little longer. */
 const START = [0.1, 1, 2, 3.25] as const;
@@ -126,14 +130,14 @@ export function Story({ hero }: { hero: ReactNode }) {
       if (!w || !ph) return;
       if (wide) {
         w.style.transform = "";
-        // Out of the pane that asks, and back into it.
-        const v = still ? Number(n === 3) : part(p, 2, 0.42) - part(p, 3.02, 0.23);
+        // The phone comes out of the pane that asks and goes back into it (story.css moves it: a stop never leaves it half way).
+        const v = Number(n === 3);
         const [ax, ay, aw, ah] = rect("desk", "ask", "allow") ?? ([0.4, 0.7, 0.1, 0.1] as Rect);
         const dx = (ax + aw / 2) * w.offsetWidth - (ph.offsetLeft + ph.offsetWidth / 2);
         const dy = (ay + ah / 2) * w.offsetHeight - (ph.offsetTop + ph.offsetHeight / 2);
         ph.style.transform = `translate3d(${dx * (1 - v)}px, ${dy * (1 - v)}px, 0) scale(${mix(0.16, 1, v)})`;
-        ph.style.opacity = String(clamp(v * 7));
-        ph.style.visibility = v > 0 ? "visible" : "hidden";
+        ph.style.opacity = String(v);
+        ph.toggleAttribute("data-on", v > 0);
       } else {
         const view = w.parentElement!.clientWidth;
         const look = (r: Rect | null) => {
@@ -145,10 +149,10 @@ export function Story({ hero }: { hero: ReactNode }) {
         const menu = look(rect("slim", "menu", "menu"));
         const t = still ? Number(n === 1) : part(p, p0 + 0.05, first - p0 - 0.05) - part(p, 0.78, 0.26);
         w.style.transform = `translate3d(${mix(pane, menu, t)}px, 0, 0)`;
-        const v = still ? Number(n >= 3) : part(p, 1.94, 0.3);
+        const v = Number(n >= 3);
         ph.style.opacity = "";
         ph.style.transform = `translate3d(0, ${(1 - v) * innerHeight}px, 0)`;
-        ph.style.visibility = v > 0 ? "visible" : "hidden";
+        ph.toggleAttribute("data-on", v > 0);
       }
     };
     const ask = () => void (raf ||= requestAnimationFrame(run));
@@ -187,11 +191,12 @@ export function Story({ hero }: { hero: ReactNode }) {
   };
 
   const c = CHAPTERS[Math.max(0, beat - 1)]!;
-  const said = beat === 2 && pressed ? ALLOWED : c;
+  const said = (allowed && ALLOWED[beat]) || c;
   const lit = live.shown === shot;
-  const hot = (v: View, on: boolean) => {
+  /** Allow, where the picture shows it. `app`: the running app is on, its own button takes the mouse. */
+  const hot = (v: View, on: boolean, app = false) => {
     const r = rect(v, "ask", "allow");
-    return on && r ? <button type="button" className="story-allow" aria-label="Allow pnpm test" style={{ left: `${r[0] * 100}%`, top: `${r[1] * 100}%`, width: `${r[2] * 100}%`, height: `${r[3] * 100}%` }} onClick={() => setPressed(true)} /> : null;
+    return on && r ? <button type="button" className="story-allow" data-app={app ? "" : undefined} aria-label="Allow pnpm test" style={{ left: `${r[0] * 100}%`, top: `${r[1] * 100}%`, width: `${r[2] * 100}%`, height: `${r[3] * 100}%` }} onClick={() => setPressed(true)} /> : null;
   };
 
   return (
@@ -220,21 +225,22 @@ export function Story({ hero }: { hero: ReactNode }) {
                 </p>
               </div>
               {wide && (
+                <div className="story-steps" onFocus={(e) => beat === 0 && e.target.matches(":focus-visible") && go(1)}>
                 <SegmentedControl
-                  className="story-steps"
                   aria-label="Steps"
                   size="sm"
                   options={CHAPTERS.map((x) => ({ value: x.id, label: x.label }))}
                   value={c.id}
                   onValueChange={(id: string) => go(CHAPTERS.findIndex((x) => x.id === id) + 1)}
                 />
+                </div>
               )}
             </div>
             <div className="story-room">
               <div className="story-win" ref={win}>
                 {live.src && <LiveApp src={live.src} title="NeuralAgent, running in your browser on a simulated computer" shown={lit} onReady={live.onReady} />}
                 <Screen view={view} name={shot} scheme={scheme} alt={beat === 0 ? "The NeuralAgent window: Claude Code as a chat, Codex and OpenCode in terminals, all three at work in one project." : c.alt} eager hidden={lit} />
-                {hot(view, beat === 2 && !allowed && !lit)}
+                {hot(view, beat === 2 && !allowed, lit)}
               </div>
               <div className="story-phone" ref={phone}>
                 {near && <Screen key={hand} view={hand} name={onPhone} scheme={scheme} alt="" />}

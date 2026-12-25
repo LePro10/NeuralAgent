@@ -42,7 +42,8 @@ function holdFocus(): void {
   protos.forEach((p) => {
     p.focus = function () {};
   });
-  const release = () => {
+  const release = (e: Event) => {
+    if (!e.isTrusted) return; // a scene's own press (acts.ts) is not the visitor's
     protos.forEach((p, i) => {
       p.focus = original[i]!;
     });

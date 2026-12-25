@@ -20,8 +20,8 @@ function Line({ text }: { text: string }) {
 
 /** The app at the head of a group. */
 const PICTURE: Record<string, ReactNode> = {
-  claude: <Still view="desk" name="ask" alt="Claude Code as a chat: its edits as lines with the count of changes, and a question that waits for Allow or Deny. Codex and OpenCode are done next to it." />,
-  files: <Still view="desk" name="files" alt="The changes of a project: the branch, eight files with their lines added and removed, next to the agents" />,
+  claude: <Still view="desk" name="ask" narrow={{ view: "slim", name: "ask", target: "claude" }} alt="Claude Code as a chat: its edits as lines with the count of changes, and a question that waits for Allow or Deny. Codex and OpenCode are done next to it." />,
+  files: <Still view="desk" name="files" narrow={{ view: "short", name: "review" }} alt="The changes of a project: the branch, eight files with their lines added and removed, next to the agents" />,
 };
 
 function Groups() {
@@ -98,7 +98,7 @@ export function Features() {
         <PageHead
           title="Everything it does."
           lead="Run many coding agents on your own computer, and answer them from your phone."
-          picture={<Still view="desk" name="agents" eager alt="The Agents page: one agent needs you and shows Allow and Deny, three are working, four have finished." />}
+          picture={<Still view="desk" name="agents" narrow={{ view: "slim", name: "work", target: "claude" }} eager alt="The Agents page: one agent needs you and shows Allow and Deny, three are working, four have finished." />}
         />
         <Groups />
         <Roster />

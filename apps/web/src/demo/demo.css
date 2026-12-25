@@ -267,7 +267,7 @@ html[data-stage] .na-boot {
 @media (max-width: 479px) {
   .stage-brand span { display: none; }
   .stage-brand { min-width: 44px; justify-content: center; }
-  .stage-bar .stage-get { display: none; }
+  .stage .stage-bar .stage-get { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

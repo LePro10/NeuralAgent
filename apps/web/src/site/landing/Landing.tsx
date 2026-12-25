@@ -10,7 +10,7 @@ import "./landing.css";
 
 export function Landing() {
   return (
-    <SiteFrame current="/">
+    <SiteFrame current="/" className="lp-page">
       <main id="main">
         <Story hero={<Hero />} />
         <Get />

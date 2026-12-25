@@ -91,9 +91,18 @@ export function LiveApp({ src, title, shown, onReady }: Props) {
     if (!doc) return;
     doc.addEventListener(
       "pointerdown",
-      () => void (engaged.current = true),
+      (e) => void (e.isTrusted && (engaged.current = true)), // not the story's own presses (demo/acts.ts)
       true,
     );
+    // The app focuses its question and its fields by itself. Here it may do so only after the visitor has pressed into it,
+    // or it would take the keyboard away from the page (an inert frame does not stop a script).
+    const proto = (doc.defaultView as (Window & typeof globalThis) | null)?.HTMLElement.prototype;
+    if (proto) {
+      const focus = proto.focus;
+      proto.focus = function (this: HTMLElement, o?: FocusOptions) {
+        if (engaged.current) focus.call(this, o);
+      };
+    }
     doc.addEventListener(
       "keydown",
       (e) => {

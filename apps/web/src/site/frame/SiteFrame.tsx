@@ -21,7 +21,7 @@
  *   className  extra class on the `SitePage` root.
  *
  * What the frame gives you: the system-blue accent (`var(--fg-accent)` / `--fg-system-blue`, the app's accent) on the
- * whole page, `SiteHeader variant="island"`: a glass island that floats over the page (mark + NeuralAgent, Overview · Features · Security · Changelog with the
+ * whole page, `SiteHeader variant="bar"`: a glass bar over the page, every link always there (mark + NeuralAgent, Overview · Features · Security · Changelog with the
  * current one marked, a "Download" pill), the footer (columns from `site/content.ts` FRAME_FOOTER, meta = real version
  * from the release manifest · platforms · AGPL-3.0, `SiteAppearance`), `#hash` gliding under the header (including the
  * hash in the URL on load), cookieless visit counting.
@@ -85,12 +85,13 @@ export function SiteFrame({ children, current, maxWidth, className }: SiteFrameP
     <FluidApp accent={FRAME_ACCENT} toaster={false}>
       <SitePage className={className} accent={FRAME_ACCENT} maxWidth={maxWidth}>
         <SiteHeader
-          variant="island"
+          variant="bar"
           spy={false}
           brand="NeuralAgent"
           logo={<FrameMark />}
           brandHref="/"
           links={FRAME_NAV.map((l) => ({ label: l.label, href: l.href, current: bare(l.match) === here }))}
+          menuLabel="Menu"
           actions={
             <ButtonLink className="na-frame-get" size="sm" href="/download/">
               Download

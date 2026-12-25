@@ -2,7 +2,7 @@
 // `target` shows a part of it: a thing the script measured by name (targets.gen.json), so a change of the app's layout moves
 // the crop with the next run of the script and no position lives in the site's code.
 import type { CSSProperties } from "react";
-import { useScheme } from "../story/hooks";
+import { useMedia, useScheme } from "../story/hooks";
 import { rect, shotSrc, SIZE, type StillName, type View } from "../story/shots";
 
 const PAD = 14;
@@ -13,11 +13,15 @@ export interface StillProps {
   alt: string;
   target?: string;
   className?: string;
+  /** What a phone's page shows instead: a window 360 px wide is a stamp, a part of it at its real size is not. */
+  narrow?: Pick<StillProps, "view" | "name" | "target">;
   /** In the first screen: fetched at once. */
   eager?: boolean;
 }
 
-export function Still({ view, name, alt, target, className = "", eager }: StillProps) {
+export function Still({ narrow, ...all }: StillProps) {
+  const small = useMedia("(max-width: 599px)");
+  const { view, name, alt, target, className = "", eager } = small && narrow ? { ...all, target: undefined, ...narrow } : all;
   const scheme = useScheme();
   const { w, h } = SIZE[view];
   const img = <img src={shotSrc(view, name, scheme)} alt={alt} width={w} height={h} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" draggable={false} />;

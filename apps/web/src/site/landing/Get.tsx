@@ -23,7 +23,7 @@ export function Get() {
       </h2>
       <div className="gt__cols">
         <div className="gt__you">
-          <p className="lp-lead">{phone ? "It runs on your computer: macOS, Windows or Linux. Send yourself the link." : "Free, open source, and the same app on every computer."}</p>
+          <p className="lp-lead">{phone ? "It runs on your computer: macOS, Windows or Linux. Send yourself the link." : "Free and open source, for macOS, Windows and Linux."}</p>
           {phone ? (
             <SendToComputer size="lg" variant="primary" />
           ) : (
