@@ -219,6 +219,7 @@ export default async ({ p, shot, sleep, tap, phone, home, args }) => {
     await sleep(400);
   }
   if (want("search")) {
+    await p.getByRole("button", { name: "Search files" }).first().click();
     await p.getByPlaceholder("Filter or search").fill("model");
     await sleep(1200);
     await shot("07-search");

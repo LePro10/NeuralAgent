@@ -1,15 +1,18 @@
-// Files explorer (D67), desktop: a pane next to the agents. The folder on the leading side, the
-// open file beside it; a narrow pane shows one at a time. Where it is (folder and file) lives in the
-// layout (`PaneContent::Files`), so it comes back after a restart. Styles: files.css.
+// Files explorer (D67), desktop: a pane next to the agents. One row of controls (back, the path down
+// to the open file, search and view options, the file's own actions, the pane's), then the content to
+// the edges: the folder on the leading side, the open file beside it; a narrow pane shows one at a
+// time. Where it is (folder and file) lives in the layout (`PaneContent::Files`), so it comes back
+// after a restart. Styles: files.css.
 import type { FileListing } from "@neuralagent/protocol";
-import { ChevronLeftIcon, GlassGroup, GlassGroupButton, SidebarLeftIcon, cx } from "fluid-goo";
+import { Button, ChevronLeftIcon, SidebarLeftIcon } from "fluid-goo";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useDaemon } from "../../lib/store";
 import type { PaneChrome } from "../workspace/paneChrome";
 import { useFileActions } from "./actions";
 import { FileViewer } from "./FileViewer";
 import { Crumbs, FolderView, crumbsFor } from "./FolderView";
-import { dirOf } from "./model";
+import { baseName, dirOf } from "./model";
 
 const TWO_COLUMNS = 620;
 
@@ -26,7 +29,7 @@ export function FilesPane({
   file?: string;
   onNavigate: (to: { path: string; file?: string }) => void;
   onFocus?: () => void;
-  /** In a pane, the path row is the pane's header: its controls at the end, its gestures on the row (workspace/paneChrome.ts). */
+  /** In a pane, the control row is the pane's header: its controls at the end, its gestures on the row (workspace/paneChrome.ts). */
   chrome?: PaneChrome;
 }) {
   const ws = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId));
@@ -35,6 +38,9 @@ export function FilesPane({
   const [wide, setWide] = useState(true);
   const [folded, setFolded] = useState(false);
   const [listing, setListing] = useState<FileListing | null>(null);
+  // Where the folder's and the file's controls go in the one row (they live with their own state).
+  const [folderSlot, setFolderSlot] = useState<HTMLElement | null>(null);
+  const [fileSlot, setFileSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -44,50 +50,58 @@ export function FilesPane({
   }, []);
 
   const root = listing?.root ?? ws?.path ?? path;
-  const crumbs = crumbsFor(listing, path, root, ws?.name ?? "Files");
   // Paths from the daemon are resolved (`/tmp` → `/private/tmp`); compare those.
   const here = listing?.path ?? path;
-  const up = here !== root ? () => onNavigate({ path: dirOf(here) }) : undefined;
-  const onListing = useCallback((l: FileListing | null) => setListing(l), []);
   const showFolder = wide ? !(folded && file) : !file;
   const showFile = !!file && (wide || !showFolder);
+  const up = here !== root ? () => onNavigate({ path: dirOf(here), file: wide ? file : undefined }) : undefined;
+  const onListing = useCallback((l: FileListing | null) => setListing(l), []);
+  // The path ends in the open file; its folder parts lead back to their folder.
+  const folders = crumbsFor(listing, path, root, ws?.name ?? "Files");
+  const crumbs = file ? [...folders, { name: baseName(file), path: file }] : folders;
+  // Back: a narrow pane leaves the file, else one folder up.
+  const back = !wide && file ? () => onNavigate({ path }) : up;
 
   return (
     <div ref={box} className="na-files" onPointerDown={onFocus}>
       <div className="na-files__head" data-in-pane={chrome ? "" : undefined} onPointerDown={chrome?.onPointerDown} onMouseDown={chrome?.onMouseDown} onDoubleClick={chrome?.onDoubleClick}>
-        {/* The pane header's kind of button: a small glass drop (like the pane's capsule). */}
-        {!wide && file ? (
-          <GlassGroup size="sm" className="na-files__tool">
-            <GlassGroupButton icon={<ChevronLeftIcon />} aria-label="Back to the folder" title="Back to the folder" onClick={() => onNavigate({ path })} />
-          </GlassGroup>
-        ) : (
-          wide &&
-          file && (
-            <GlassGroup size="sm" className="na-files__tool">
-              <GlassGroupButton
-                icon={<SidebarLeftIcon />}
-                active={!folded}
-                aria-pressed={!folded}
-                aria-label={folded ? "Show the folder" : "Hide the folder"}
-                title={folded ? "Show the folder" : "Hide the folder"}
-                onClick={() => setFolded(!folded)}
-              />
-            </GlassGroup>
-          )
+        {wide && file && (
+          <Button
+            size="sm"
+            variant="ghost"
+            leadingIcon={<SidebarLeftIcon />}
+            aria-pressed={!folded}
+            aria-label={folded ? "Show the folder" : "Hide the folder"}
+            title={folded ? "Show the folder" : "Hide the folder"}
+            onClick={() => setFolded(!folded)}
+          />
         )}
-        <Crumbs crumbs={crumbs} onGo={(p) => onNavigate({ path: p })} />
+        <Button
+          size="sm"
+          variant="ghost"
+          className="na-files__back"
+          leadingIcon={<ChevronLeftIcon />}
+          disabled={!back}
+          aria-label={!wide && file ? "Back to the folder" : "Up one folder"}
+          title={!wide && file ? "Back to the folder" : "Up one folder"}
+          onClick={back}
+        />
+        <Crumbs crumbs={crumbs} onGo={(p) => onNavigate({ path: p, file: wide ? file : undefined })} />
+        <div ref={setFolderSlot} className="na-files__slot na-files__slot--folder" />
+        <div ref={setFileSlot} className="na-files__slot" />
         {chrome?.tools}
       </div>
       <div className="na-files__split">
         {showFolder && (
-          <div className={cx("na-files__side", showFile && "na-files__side--narrow")}>
+          <div className={showFile ? "na-files__side na-files__side--narrow" : "na-files__side"}>
             <FolderView
               path={path}
               phone={false}
+              slot={folderSlot}
               actions={actions}
               selected={file}
               onListing={onListing}
-              onOpenFolder={(p) => onNavigate({ path: p })}
+              onOpenFolder={(p) => onNavigate({ path: p, file: wide ? file : undefined })}
               onOpenFile={(e) => onNavigate({ path, file: e.path })}
               onUp={up}
             />
@@ -98,17 +112,21 @@ export function FilesPane({
             <FileViewer
               key={file}
               path={file!}
+              workspaceId={workspaceId}
               phone={false}
               actions={actions}
-              chrome={({ title, eyebrow, tools, body }) => (
+              chrome={({ eyebrow, tools, body }) => (
                 <>
-                  <div className="na-file__head">
-                    <div className="na-file__title">
-                      <p className="na-file__name">{title}</p>
-                      {eyebrow && <p className="na-file__facts">{eyebrow}</p>}
-                    </div>
-                    <div className="na-file__tools">{tools}</div>
-                  </div>
+                  {fileSlot &&
+                    createPortal(
+                      <>
+                        <span className="na-file__facts" title={eyebrow}>
+                          {eyebrow}
+                        </span>
+                        {tools}
+                      </>,
+                      fileSlot,
+                    )}
                   <div className="na-file__body">{body}</div>
                 </>
               )}

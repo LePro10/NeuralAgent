@@ -228,3 +228,11 @@ export function termToken(path: string): string {
   const p = path.replace(CONTROL, "?");
   return /^[\w./~+@%:,=-]+$/.test(p) ? p : `'${p.replace(/'/g, `'\\''`)}'`;
 }
+
+/** Which way a change of folder goes: "in" (deeper), "out" (back up) or neither. */
+export function moveBetween(from: string | undefined, to: string): "in" | "out" | undefined {
+  if (!from || from === to) return undefined;
+  if (to.startsWith(`${from}/`)) return "in";
+  if (from.startsWith(`${to}/`)) return "out";
+  return undefined;
+}

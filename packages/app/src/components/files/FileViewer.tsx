@@ -7,6 +7,7 @@ import type { FileEntry } from "@neuralagent/protocol";
 import { RequestError } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
 import {
+  ArrowTriangleBranchIcon,
   Banner,
   Button,
   CheckmarkIcon,
@@ -34,14 +35,16 @@ import { useBackCloses } from "../phone/overlay";
 import type { FileActions, Fetch } from "./actions";
 import { saveText } from "./api";
 import { CodeView } from "./CodeView";
-import { useFile } from "./hooks";
-import { MAX_MEDIA, MAX_TEXT, formatDate, formatSize, langOf, lineCount } from "./model";
+import { useFile, useFolder } from "./hooks";
+import { showFileChange } from "../ChangesSheet";
+import { MAX_MEDIA, MAX_TEXT, dirOf, formatDate, formatSize, langOf, lineCount } from "./model";
 import { useFilePrefs } from "./prefs";
 
 /** How the viewer is framed: a phone page or the desktop pane's right side. */
 export type ViewerChrome = (p: { title: string; eyebrow: string; tools: ReactNode; body: ReactNode; editing: boolean }) => ReactNode;
 
-export function FileViewer({ path, phone, actions, chrome }: { path: string; phone: boolean; actions: FileActions; chrome: ViewerChrome }) {
+export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path: string; workspaceId: string; phone: boolean; actions: FileActions; chrome: ViewerChrome }) {
+  const changed = useChangedState(path);
   const client = useClient();
   const platform = usePlatform();
   const { file, error, progress, loadAll, fetchBlob, reload, replace } = useFile(path);
@@ -129,6 +132,7 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
       </NavigationBarGroup>
     ) : (
       <NavigationBarGroup>
+        {changed && <NavigationBarButton icon={<ArrowTriangleBranchIcon />} aria-label="Show changes" onClick={() => showFileChange(workspaceId, entry.path)} />}
         {canEdit && <NavigationBarButton icon={<PencilIcon />} aria-label="Edit" onClick={edit} />}
         <Menu aria-label={`More for ${name}`} items={more} trigger={<NavigationBarButton icon={<EllipsisIcon />} aria-label={`More for ${name}`} />} />
       </NavigationBarGroup>
@@ -144,6 +148,11 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
     </>
   ) : (
     <>
+      {changed && (
+        <Button size="sm" variant="ghost" leadingIcon={<ArrowTriangleBranchIcon />} aria-label="Show changes" title="Show changes" onClick={() => showFileChange(workspaceId, entry.path)}>
+          Changes
+        </Button>
+      )}
       {canEdit && <Button size="sm" variant="ghost" leadingIcon={<PencilIcon />} aria-label="Edit" title="Edit" onClick={edit} />}
       <Menu aria-label={`More for ${name}`} items={more} trigger={<Button size="sm" variant="ghost" leadingIcon={<EllipsisIcon />} aria-label={`More for ${name}`} title="More" />} />
     </>
@@ -274,6 +283,12 @@ export function FileViewer({ path, phone, actions, chrome }: { path: string; pho
       />
     </>
   );
+}
+
+/** True when git says the file differs from the last commit (its folder's listing, kept from the list). */
+function useChangedState(path: string): boolean {
+  const { listing } = useFolder(dirOf(path), true);
+  return !!listing?.entries.find((e) => e.path === path || e.name === path.slice(path.lastIndexOf("/") + 1))?.git;
 }
 
 /** Files the viewer cannot show (or too big to fetch): what you can do with them instead. */
