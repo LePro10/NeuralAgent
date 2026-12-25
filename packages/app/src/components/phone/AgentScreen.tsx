@@ -181,9 +181,10 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
     if (a === "close") session.alive ? setClosing(true) : void close();
   };
 
-  // The run island: only while there is something to say.
+  // The run island: only while there is something to say. A chat says it in its prompt bar and its
+  // cards; what is left for the island there is an agent that is gone (it has Restart).
   const run: RunState | null = !session ? null : session.status === "error" ? "error" : !session.alive ? null : session.status === "waiting" ? "paused" : session.status === "working" || session.status === "starting" ? "running" : null;
-  const shown = run !== null && !layer;
+  const shown = run !== null && !layer && !(chat && docks && session?.alive);
   const kept = useKept(shown, 320);
   const last = useRef<RunState>("running");
   if (run) last.current = run;

@@ -1,0 +1,123 @@
+/*
+ * The prompt bar: one piece of glass. The words on top, everything that acts on them in one row
+ * inside the same glass: "+", mode and model at the start; what Claude does right now, the
+ * context, the microphone and Send or Stop at the end.
+ *
+ * The library draws a round "+", a field and a row under it. The field is the glass that grows,
+ * wears the light, holds the question card and the send button, so it stays exactly that: here it
+ * keeps room for the row at its foot (`--cc-row`), and the "+" and the row stand in it.
+ * (library-asks.md A15 asks for this as a layout of the kit; then this file goes.)
+ */
+@layer components {
+  .cc-composer {
+    /* Its own query container: on a phone it stands in the shell's dock, outside the chat's. */
+    container: cc-composer / inline-size;
+    --cc-row: 40px;
+    --cc-round: 28px;
+    --cc-edge: 6px;
+    /* While Claude works the glow is here, where you act; the pane around it keeps a line (workspace.css). */
+    --fg-ai-reach: 0.7;
+  }
+  .cc-composer .fg-composer { position: relative; }
+  .cc-composer .fg-composer .fg-composer__field { border-radius: 20px; padding-block-end: var(--cc-row); transition: padding var(--fg-duration-goo) var(--fg-ease-out), box-shadow var(--fg-duration-fast) var(--fg-ease-out); }
+  .cc-composer .fg-composer__input { padding-inline: 16px; padding-block: 12px 6px; }
+
+  /* "+" is a symbol in the glass, not a second glass beside it. */
+  .cc-composer .fg-composer__plus { position: absolute; inset-inline-start: var(--cc-edge); inset-block-end: var(--cc-edge); z-index: 3; }
+  .cc-composer .fg-composer__round.fg-material {
+    width: var(--cc-round);
+    height: var(--cc-round);
+    border-image: none;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: var(--fg-label-secondary);
+  }
+  .cc-composer .fg-composer__round.fg-material::before, .cc-composer .fg-composer__round.fg-material::after { display: none; }
+  .cc-composer .fg-composer__round.fg-material:is(:hover, [aria-expanded='true']) { background: var(--fg-fill-tertiary); color: var(--fg-label); }
+  .cc-composer .fg-composer__round.fg-material:focus-visible { box-shadow: var(--fg-focus-ring); }
+  .cc-composer .fg-composer__round > svg { width: 18px; height: 18px; }
+
+  .cc-composer .fg-agent-composer .fg-composer .fg-composer__footer {
+    position: relative;
+    z-index: 2;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+    gap: 2px;
+    height: var(--cc-row);
+    margin-block-start: calc(-1 * var(--cc-row));
+    padding-inline: calc(var(--cc-edge) + var(--cc-round) + 2px) calc(var(--cc-edge) + 30px + 4px);
+  }
+  .cc-composer .fg-cc-composer__controls { gap: 2px; }
+  .cc-composer .fg-agent-composer__footer-end { gap: 2px; min-width: 0; }
+  /* The pills are words in the glass; only what deserves a second look (a mode that asks nothing) keeps its tint. */
+  .cc-composer .fg-cc-pill { --fg-cc-pill-h: var(--cc-round); --fg-cc-pill-px: 8px; }
+  .cc-composer .fg-cc-pill:not(.fg-cc-pill--warning, .fg-cc-pill--danger, :hover, :active, [aria-expanded='true']) { --fg-cc-pill-fill: transparent; }
+  .cc-composer .fg-cc-pill__window { background: var(--fg-cc-pill-fill, transparent); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .cc-composer .fg-composer__trailing { right: var(--cc-edge); bottom: 5px; }
+
+  /* Send has its place from the start (faint until there is something to send): nothing moves at the first letter. */
+  .cc-composer .fg-composer__send:not(.is-visible) { visibility: visible !important; opacity: 0.4 !important; scale: 1 !important; } /* (the kit hides it inline) */
+  .cc-composer .fg-composer__send:not(.is-visible) > * { filter: grayscale(1); }
+  /* What runs, what is left, what hears you, what sends. */
+  .cc-composer .cc-mic { order: 2; }
+
+  /* What Claude does right now, beside Stop. */
+  .cc-run { display: flex; flex: 0 1 auto; align-items: baseline; gap: var(--fg-space-2); min-width: 0; padding-inline: var(--fg-space-2); color: var(--fg-label-secondary); font-size: var(--fg-text-footnote); white-space: nowrap; }
+  .cc-run__step { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .cc-run__clock { flex: none; font-variant-numeric: tabular-nums; }
+  .cc-run__say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* While Claude asks, the card and the field under it are all there is: no row, no "+", and no
+     Stop (Deny, Cancel and Escape are the card's own ways out). */
+  .cc-composer .fg-composer[data-gate] .fg-composer__field { padding-block-end: 0; }
+  .cc-composer .fg-composer[data-gate] :is(.fg-composer__plus, .fg-composer__footer) { visibility: hidden; }
+  .cc-composer .fg-composer[data-gate] .fg-composer__trailing:has(> .is-stop) { display: none; }
+  .cc-composer .fg-composer[data-gate] .fg-composer__footer { height: 0; margin: 0; }
+  .cc-composer .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 50px; padding-block: 10px 9px; }
+  .cc-composer .fg-composer[data-gate] .fg-composer__text { box-shadow: inset 0 1px 0 var(--fg-separator); }
+  /* One "allow for the session" stands on the buttons' line, not on a row of its own with a lone
+     circle at the far end (library-asks.md A16). */
+  @container cc-composer (min-width: 541px) {
+    .cc-composer .fg-ask__always:has(> :only-child) { width: fit-content; max-width: calc(100% - 220px); }
+    .cc-composer .fg-ask__always:has(> :only-child) .fg-ask__option { flex-direction: row-reverse; gap: var(--fg-space-2); }
+    .cc-composer .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions { margin-block-start: -52px; pointer-events: none; }
+    .cc-composer .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions > * { pointer-events: auto; }
+  }
+
+  /* What waits above the bar (queued messages, a banner, background work) has the bar's edges. */
+  .cc-composer .fg-agent-composer .fg-agent-composer__above { padding-inline: 0; }
+
+  @container cc-composer (max-width: 540px) {
+    .cc-run__step { display: none; }
+  }
+  /* The mode keeps its symbol and tone; its name stays in the button's label and its list. */
+  @container cc-composer (max-width: 420px) {
+    .cc-composer .fg-cc-composer__controls > .fg-cc-adaptive-anchor:first-child { flex: none; min-width: 0; }
+    .cc-composer .fg-cc-composer__controls > .fg-cc-adaptive-anchor:first-child :is(.fg-cc-pill__label, .fg-cc-pill__chevron) { display: none; }
+    .cc-composer .fg-cc-composer__controls > .fg-cc-adaptive-anchor:has(> .fg-cc-model-picker) { flex-shrink: 1; max-width: none; }
+    .cc-composer .fg-cc-model-picker .fg-cc-pill__chevron { display: none; }
+  }
+  /* A resting small tile: one line, "+" and the words. A click brings the row. */
+  @container cc-composer (max-width: 420px) {
+    .cc-composer--rest .fg-composer:not([data-gate]) .fg-composer__field { padding-block-end: 0; }
+    .cc-composer--rest .fg-composer:not([data-gate]) .fg-composer__input { padding-inline: 40px 44px; padding-block: 9px; }
+    .cc-composer--rest .fg-composer__footer { visibility: hidden; }
+    .cc-composer--rest .fg-composer:not([data-gate]) .fg-composer__send:not(.is-visible) { opacity: 0 !important; }
+  }
+  /* The narrowest tile: the run's clock and the model's name need the room; how full the context is
+     shows again when it matters. */
+  @container cc-composer (max-width: 300px) {
+    .cc-composer .fg-cc-composer__controls + .fg-agent-composer__footer-end:has(.cc-run) .fg-cc-context-gauge:not(.is-warning, .is-danger) { display: none; }
+    .cc-run { padding-inline: 2px; }
+  }
+
+  /* A finger: the same bar, taller. */
+  @media (pointer: coarse) {
+    .cc-composer { --cc-row: 46px; --cc-round: 36px; --cc-edge: 5px; }
+    .cc-composer .fg-composer .fg-composer__field { border-radius: 22px; }
+    .cc-composer .fg-composer__trailing { bottom: 7px; right: 7px; }
+    .cc-composer .fg-composer__round > svg { width: 20px; height: 20px; }
+  }
+}

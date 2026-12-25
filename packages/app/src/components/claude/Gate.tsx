@@ -44,7 +44,6 @@ export interface GateInput {
   prompt: CvPrompt | null;
   /** The tool call waiting for this answer, if any. */
   pending: Use | null;
-  cwd: string;
   /** Touch: the keyboard stays down while it asks, a diff is one tap away. */
   phone: boolean;
   /** This view has the keyboard: only then the ask takes focus and number keys. */
@@ -66,7 +65,7 @@ export interface Gate {
 
 const NO_GATE: Gate = { node: undefined, placeholder: undefined, send: () => false };
 
-export function useGate({ sid, prompt, pending, cwd, phone, focused, meta }: GateInput): Gate {
+export function useGate({ sid, prompt, pending, phone, focused, meta }: GateInput): Gate {
   const client = useClient();
   const rel = useRel();
   const live = serverActions(meta);
@@ -132,7 +131,7 @@ export function useGate({ sid, prompt, pending, cwd, phone, focused, meta }: Gat
       once(() => answer(opt(scope?.value ?? perm.allow)));
     };
     return {
-      node: <PermissionGate key={key} v={perm} cwd={cwd} phone={phone} autoFocus={auto} onAnswer={onAnswer} />,
+      node: <PermissionGate key={key} v={perm} phone={phone} autoFocus={auto} onAnswer={onAnswer} />,
       placeholder,
       send: (text) => (perm.deny ? (deny(text), true) : false),
     };
@@ -317,10 +316,9 @@ export function useGate({ sid, prompt, pending, cwd, phone, focused, meta }: Gat
   };
 }
 
-function PermissionGate({ v, cwd, phone, autoFocus, onAnswer }: { v: PermissionView; cwd: string; phone: boolean; autoFocus: boolean; onAnswer: (a: AskPermissionAnswer) => void }) {
+function PermissionGate({ v, phone, autoFocus, onAnswer }: { v: PermissionView; phone: boolean; autoFocus: boolean; onAnswer: (a: AskPermissionAnswer) => void }) {
   const use = useMemo((): Use | null => (v.edit ? { k: "tool_use", id: "gate", name: v.edit.name, input: v.edit.input } : null), [v.edit]);
   const diff = use ? <EditBody use={use} /> : null;
-  const folder = cwd.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
   return (
     <AgentAsk
       presentation="gate"
@@ -338,7 +336,6 @@ function PermissionGate({ v, cwd, phone, autoFocus, onAnswer }: { v: PermissionV
       input={v.input || undefined}
       detail={diff ? phone ? <Change>{diff}</Change> : diff : v.boxed ? <TerminalOutput text={v.boxed} maxLines={10} /> : undefined}
       reason={v.reason || undefined}
-      cwd={folder || undefined}
       alwaysOptions={v.always}
       onAnswer={onAnswer}
     />

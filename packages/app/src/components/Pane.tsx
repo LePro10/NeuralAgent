@@ -266,9 +266,8 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
         </span>
       )}
       {alone && where && <span className="na-pane__where">{where}</span>}
-      {/* A chat's run bar says the status itself (claude.css hides this one then): until the
-          chat is built the header waits, or the title would jump as the status leaves. */}
-      {session && SAYS.has(session.status) && (session.alive || session.status === "error") && (ready || !(isClaude && claudeView)) && (
+      {/* A chat that has the room says all this itself, in its prompt bar and its cards. */}
+      {session && SAYS.has(session.status) && (session.alive || session.status === "error") && !(chat && (alone || size === "l")) && (
         <AgentStatus className="na-pane__status" status={session.status} alive={session.alive} since={session.status_since} variant={size === "l" || (size === "m" && !!attention) ? "pill" : "dot"} />
       )}
     </ToolbarTitle>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { callPhrase, runState, runStep, type RunInput } from "./runPhrase.ts";
+import { clock, callPhrase, runState, runStep, type RunInput } from "./runPhrase.ts";
 import type { Use } from "./toolText.ts";
 
 const use = (name: string, input: Record<string, unknown> = {}): Use => ({ k: "tool_use", id: `t-${name}`, name, input }) as Use;
@@ -39,4 +39,11 @@ test("calls read as short phrases", () => {
   assert.equal(callPhrase(use("Task", { description: "Find where search is wired" })), "Find where search is wired");
   assert.equal(callPhrase(use("mcp__linear__get_issue", { id: "1" })), "Asking linear");
   assert.equal(callPhrase(use("Mystery")), "Working");
+});
+
+test("the clock reads the same for a minute and for a two-hour turn", () => {
+  assert.equal(clock(-5), "0:00");
+  assert.equal(clock(42_900), "0:42");
+  assert.equal(clock(725_000), "12:05");
+  assert.equal(clock(7_100_000), "1:58:20");
 });

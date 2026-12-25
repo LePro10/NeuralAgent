@@ -255,11 +255,17 @@
 /* An agent under its workspace: its name on one line, a step quieter than the workspace's until it
    is the one with the keyboard. */
 .na-side__agent {
-  display: block;
-  overflow: hidden;
+  display: flex;
+  gap: 0.35em;
   color: var(--fg-label-secondary);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A long name is cut, its number never: it is all that tells two agents of one name apart. */
+.na-side__agent > .na-side__words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .na-side__nav .fg-nav__item.is-active .na-side__agent {
@@ -272,6 +278,7 @@
 
 /* The number of an agent whose name is taken (as in its pane's header). */
 .na-side__nth {
+  flex: none;
   color: var(--fg-label-tertiary);
   font-variant-numeric: tabular-nums;
 }

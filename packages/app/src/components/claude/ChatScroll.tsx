@@ -17,7 +17,7 @@
 import type { CvMessage } from "@neuralagent/protocol";
 import { ArrowDownIcon, Button, useMobileShell } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
-import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { holdLine, moved } from "./anchor";
 import type { Entry } from "./entries";
 import { RenderWindow, slice, unitsOf, type TurnSlice } from "./renderWindow";
@@ -59,6 +59,8 @@ export interface ChatScrollProps {
   onFollow?: () => void;
   /** After the last entry ("This session has ended"). */
   bottom?: ReactNode;
+  /** The prompt bar's place over the conversation's foot (a pane): the last line ends above it. */
+  dock?: HTMLElement | null;
 }
 
 /** The rows to draw, and how they become more. */
@@ -137,6 +139,40 @@ function Column(p: ChatScrollProps & { rows: Rows; top: (el: HTMLDivElement | nu
   );
 }
 
+/**
+ * The conversation runs under the prompt bar, a piece of glass over its foot. An empty box as tall
+ * as the bar ends the column, so the last line stands above it; as the bar grows (a second line, a
+ * question) the box grows in the same frame and the view follows its end, like for any new line.
+ * Written straight on the elements: a variable on the chat would restyle every row, every frame.
+ */
+function useUnderDock(dock: HTMLElement | null | undefined, scroller: HTMLElement | null) {
+  const foot = useRef<HTMLDivElement>(null);
+  const jump = useRef<HTMLButtonElement>(null);
+  const tall = useRef(0);
+  const write = useCallback(() => {
+    const h = `${tall.current}px`;
+    if (foot.current) foot.current.style.height = h;
+    if (jump.current) jump.current.style.marginBottom = h;
+    if (scroller) scroller.style.scrollPaddingBottom = h;
+  }, [scroller]);
+  useLayoutEffect(() => {
+    tall.current = dock?.offsetHeight ?? 0;
+    write();
+    if (!dock || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => {
+      tall.current = e?.borderBoxSize?.[0]?.blockSize ?? dock.offsetHeight;
+      write();
+    });
+    ro.observe(dock);
+    return () => ro.disconnect();
+  }, [dock, write]);
+  const jumpRef = useCallback((el: HTMLButtonElement | null) => {
+    jump.current = el;
+    if (el) el.style.marginBottom = `${tall.current}px`;
+  }, []);
+  return { foot, jumpRef };
+}
+
 const OwnScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function OwnScroll(p, ref) {
   const model = useRef<StickModel>(null!);
   model.current ??= new StickModel();
@@ -149,6 +185,7 @@ const OwnScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function OwnScro
     lastKey: p.entries[p.entries.length - 1]?.key ?? null,
     resetKey: p.resetKey,
   });
+  const under = useUnderDock(p.dock, stick.scroller);
   useNear(stick.scroller, top, p.more || rows.above > 0, rows.up, `${rows.firstKey} ${rows.above} ${p.loadingOlder}`);
   useNear(stick.scroller, end, rows.below, rows.down, rows.shown);
   useImperativeHandle(ref, () => ({ toBottom: stick.toBottom }), [stick.toBottom]);
@@ -158,10 +195,11 @@ const OwnScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function OwnScro
       <div ref={stick.scrollerRef} className="cc-scroll" data-empty={p.entries.length === 0 ? "" : undefined} data-bars={classicBars() ? "classic" : undefined}>
         <div ref={stick.contentRef} className="cc-column">
           <Column {...p} rows={rows} top={setTop} end={setEnd} />
+          <div ref={under.foot} aria-hidden className="cc-foot" />
         </div>
       </div>
       {!stick.pinned && (
-        <Button variant="glass" size="sm" className="cc-jump" leadingIcon={<ArrowDownIcon size={14} weight="semibold" />} aria-label={label ? `${label}, scroll to the latest` : "Scroll to the latest"} onClick={() => stick.toBottom({ smooth: true })}>
+        <Button ref={under.jumpRef} variant="glass" size="sm" className="cc-jump" leadingIcon={<ArrowDownIcon size={14} weight="semibold" />} aria-label={label ? `${label}, scroll to the latest` : "Scroll to the latest"} onClick={() => stick.toBottom({ smooth: true })}>
           {stick.unseen > 0 ? label : null}
         </Button>
       )}

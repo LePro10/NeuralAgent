@@ -24,8 +24,9 @@ import type { Gate } from "./Gate";
 import { fastOf } from "./metaInfo";
 import { ADVISORS, advisorValue, DEFAULT_EFFORT, MODES, modeOf } from "./models";
 import type { Step } from "./promptState";
+import { RunNote } from "./RunNote";
 import { SEND_NOW, TAKE_BACK } from "./queue";
-import { errorTitle, type LastError } from "./transcriptData";
+import type { LastError } from "./transcriptData";
 import { flash, type ChatSession } from "./useChatSession";
 import { useDictation } from "./useDictation";
 import { useEndedAt, useStripItems } from "./useWork";
@@ -291,8 +292,6 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     { id: "files", label: "Files", icon: <DocTextIcon />, onSelect: () => anyFile.current?.click() },
     // A phone's row holds five drops: pasting is the keyboard's own there, and `!` is typed.
     ...(phone ? [] : [{ id: "paste", label: "Paste from the clipboard", icon: <SquareAndArrowDownIcon />, onSelect: () => void pasteButton() }]),
-    // Little room: the microphone moves out of the footer, so the mode keeps its name.
-    ...(narrow ? [{ id: "dictate", label: "Dictate", icon: <MicIcon />, onSelect: dict.toggle }] : []),
     ...(phone ? [] : [{ id: "shell", label: "Shell command", icon: <ChevronLeftForwardslashChevronRightIcon />, onSelect: () => (chat.setText("!"), field.current?.focus()) }]),
     { id: "terminal", label: "Open the terminal", icon: <MacwindowIcon />, onSelect: () => onTerminal("") },
   ];
@@ -305,21 +304,16 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     ...(c.state === "uploading" && c.progress !== undefined ? { progress: Math.min(0.99, c.progress) } : {}),
   }));
 
-  // ── the banner: dictation, a limit that blocks the next message, or what the draft is ──
-  // (Any other error is the turn's own line in the transcript: said once.)
+  // ── the banner: dictation, or what the draft is ──
+  // An error is the turn's own line in the transcript: said once. A limit that blocks the next
+  // message also says in the empty field when to write it.
   const limit = error && (error.code === "rate_limit" || error.code === "overloaded") ? error : null;
-  const [dismissed, setDismissed] = useState<unknown>(null);
+  const resets = limit && /resets?\s+([^·\n(]*)/i.exec(limit.text)?.[1]?.trim();
   let banner: ReactNode;
   if (dict.recording || dict.busy)
     banner = (
       <SessionBanner tone="info" actions={dict.recording ? [{ label: "Stop", onClick: dict.toggle }] : undefined}>
         {dict.recording ? "Listening" : "Writing down what you said"}
-      </SessionBanner>
-    );
-  else if (limit && dismissed !== limit)
-    banner = (
-      <SessionBanner tone="warning" detail={/resets?\b[^·\n]*/i.exec(limit.text)?.[0]?.trim()} onDismiss={() => setDismissed(limit)}>
-        {errorTitle(limit.code)}
       </SessionBanner>
     );
   else if (chat.note) banner = <SessionBanner tone="info">Memory note: Claude adds this to the project's CLAUDE.md</SessionBanner>;
@@ -352,7 +346,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     </span>
   ));
 
-  const placeholder = (gate.placeholder ?? (empty ? "How can I help you today?" : busy ? "Queue another message" : "Reply to Claude"));
+  const placeholder = (gate.placeholder ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
 
   return (
     <div
@@ -378,7 +372,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         light
         look={composerLight ? "intelligence" : "accent"}
         placeholder={placeholder}
-        compactPlaceholder={gate.placeholder ?? "Reply"}
+        compactPlaceholder={gate.placeholder ?? (resets ? `Limit resets ${resets}` : "Reply")}
         banner={banner}
         // commands and files
         commands={commandList}
@@ -442,8 +436,11 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         onRewindOpenChange={chat.setRewindOpen}
         onRewind={onRewind}
         footerEnd={
-          // fluid-goo gap: AgentComposer and ClaudeCodeComposer do not pass ChatComposer's `onDictate` on, so the microphone sits here as a pill.
-          narrow ? undefined : <ComposerPill size="sm" ghost chevron={false} tone={dict.recording ? "danger" : "neutral"} aria-label={dict.recording ? "Stop dictating" : "Dictate"} aria-pressed={dict.recording} disabled={dict.busy} icon={<MicIcon size={15} />} onClick={dict.toggle} />
+          <>
+            <RunNote />
+            {/* Always there: a second thought is dictated into a draft or while Claude works (the kit's own microphone gives its place to Send). */}
+            <ComposerPill className="cc-mic" size="sm" ghost chevron={false} tone={dict.recording ? "danger" : "neutral"} aria-label={dict.recording ? "Stop dictating" : "Dictate"} aria-pressed={dict.recording} disabled={dict.busy} icon={<MicIcon size={15} />} onClick={dict.toggle} />
+          </>
         }
       />
 

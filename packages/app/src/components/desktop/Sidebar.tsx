@@ -93,7 +93,7 @@ function RowName({ name, nth, hint = name, what, className, renaming, onRename }
   if (!renaming)
     return (
       <span className={className} title={hint}>
-        {name}
+        <span className="na-side__words">{name}</span>
         {nth && <span className="na-side__nth"> {nth}</span>}
       </span>
     );

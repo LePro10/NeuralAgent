@@ -18,7 +18,7 @@ import { last } from "../../lib/last";
 import { usePhoneNav } from "../../lib/phoneRoute";
 import { sessionStateOf } from "../../lib/status";
 import { Docked, useShellSlots } from "../../lib/shellSlots";
-import { useClient } from "../../lib/store";
+import { useClient, useDaemon } from "../../lib/store";
 import { KeyBar } from "../KeyBar";
 import { TerminalView } from "../TerminalView";
 import { useOnScreen } from "../workspace/onScreen";
@@ -31,9 +31,8 @@ import { lastTurn, latestTodo, openTools, pendingUse, type Entry } from "./entri
 import { filesOf } from "./files";
 import { useGate } from "./Gate";
 import { ImageSidContext } from "./Images";
-import { modelName } from "./models";
-import { RunBar } from "./RunBar";
 import { runStep, type RunInput } from "./runPhrase";
+import { RunContext } from "./RunNote";
 import { usePublishRunStep } from "./useRunStep";
 import { usePendingPrompt } from "./pending";
 import { TasksContext, type AgentRef } from "./Subagents";
@@ -89,6 +88,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   const [terminal, setTerminal] = useState<string | null>(null);
   const scroll = useRef<ChatScrollHandle>(null);
   const root = useRef<HTMLDivElement>(null);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
 
   // Narrow: from the view's own width (a 320 px pane on a wide screen is narrow).
   const [narrow, setNarrow] = useState(false);
@@ -173,7 +173,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
 
   // ── what outlives the composer, and what Claude asks ──
   const chat = useChatSession({ sid, meta: conv.meta, busy: working, phone, entries, area: root });
-  const gate = useGate({ sid, prompt, pending: open, cwd: session.cwd, phone, focused: keys, meta: conv.meta });
+  const gate = useGate({ sid, prompt, pending: open, phone, focused: keys, meta: conv.meta });
   const asking = gate.node !== undefined;
   // Every live pane keeps its composer (an unfocused one rests without its blur, its light stays); a click there takes the keyboard.
   const showComposer = session.alive;
@@ -196,13 +196,11 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   const failed = error !== null;
   const askingKind = asking ? (prompt?.kind ?? "permission") : null;
   const writing = lastPiece?.t === "text";
-  // One object per change of what the run bar says (RunBar is memoised on it).
+  // One object per change of what the prompt bar says about the run (only RunNote reads it).
   const runInput: RunInput = useMemo(() => ({ working, asking: askingKind, pending: open, writing, word, failed }), [working, askingKind, open, writing, word, failed]);
+  const run = useMemo(() => ({ input: runInput, turnStart }), [runInput, turnStart]);
   // The phone's island says the same phrase (`useRunStep`).
   usePublishRunStep(sid, session.alive ? runStep(runInput) : undefined);
-  const liveRef = useRef(live);
-  liveRef.current = live;
-  const stopRun = useCallback(() => void act(client, sid, liveRef.current, { k: "interrupt" }, [{ write: "\x1b" }]).catch((e: Error) => flash(e.message)), [client, sid]);
 
   // The newest todo list opens with the CLI's Ctrl+T.
   const [todosOpen, setTodosOpen] = useState(false);
@@ -236,7 +234,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
         Claude has not picked up your message yet
       </TranscriptNotice>
     ) : null, [sent.stall, openTerminal]);
-  const folder = session.cwd.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
+  const project = useDaemon((c) => c.state?.workspaces.find((w) => w.id === session.workspace_id)?.name) ?? session.cwd.split(/[\/]/).filter(Boolean).pop();
   // Ended before a word was said: what happened, not a greeting (the CLI failed to start, say).
   const endedEarly = !session.alive && empty;
   const greeting = useMemo(() => endedEarly ? (
@@ -248,9 +246,10 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
     </div>
   ) : (
     <div className="cc-empty">
-      <ChatGreeting title={greetingWord()} description={[conv.meta.model && modelName(conv.meta.model), folder].filter(Boolean).join(" · ") || undefined} suggestions={[]} />
+      {/* While Claude asks (trust this folder?) the card is the only question. */}
+      {!asking && <ChatGreeting icon={false} title={project ? `What should Claude do in ${project}?` : "What should Claude do?"} description={session.worktree ? `Works on its own branch, ${session.worktree.branch}` : undefined} suggestions={[]} />}
     </div>
-  ), [endedEarly, session, conv.meta.model, folder]);
+  ), [endedEarly, session, project, asking]);
 
   const composer = showComposer ? (
     <Composer
@@ -280,6 +279,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   const view = (
     <NarrowContext.Provider value={narrow}>
       <TasksContext.Provider value={tasksApi}>
+        <RunContext.Provider value={run}>
         <div
           ref={root}
           className={docked ? "cc-view cc-view--shell" : "cc-view"}
@@ -296,7 +296,6 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
           }}
         >
           <div className="cc-body">
-            {!docked && session.alive && <RunBar key={`${sid}|${session.started_at}`} input={runInput} turnStart={turnStart} onStop={stopRun} />}
             <ChatScroll
               ref={scroll}
               entries={entries}
@@ -310,7 +309,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
               working={working}
               waiting={asking}
               activity={activity}
-              // A pane's run bar or the phone's island says the state: the turn keeps only its thinking line.
+              // The prompt bar says the state: the turn keeps only its thinking line.
               runBar
               empty={conv.ready ? greeting : null}
               todosOpen={hasTodos ? todosOpen : undefined}
@@ -320,13 +319,14 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
               shell={docked}
               onFollow={follow}
               // On the phone the shell says it (its stopped banner sits in the dock).
+              dock={dock}
               bottom={!session.alive && !docked ? (endedEarly ? null : ENDED) : stalled}
             />
 
             {docked ? (
               <Docked>{composer}</Docked>
             ) : composer ? (
-              <div className="cc-dock" style={phone ? { paddingBottom: keyboard.open ? 8 : "max(10px, var(--safe-bottom))" } : undefined}>
+              <div ref={setDock} className="cc-dock" style={phone ? { paddingBottom: keyboard.open ? 8 : "max(10px, var(--safe-bottom))" } : undefined}>
                 <div className="cc-dock__inner">{composer}</div>
               </div>
             ) : null}
@@ -354,6 +354,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
 
           <TaskOutput sid={sid} task={output} onClose={() => setOutput(null)} />
         </div>
+        </RunContext.Provider>
       </TasksContext.Provider>
     </NarrowContext.Provider>
   );
@@ -378,14 +379,6 @@ const failedOf = (s: Session) => s.status === "error" || (s.exit_code !== undefi
 function endedWhy(s: Session): string | undefined {
   const code = s.exit_code !== undefined && s.exit_code !== 0 ? `Exit code ${s.exit_code}` : "";
   return [s.last_line?.trim(), code].filter(Boolean).join(" · ") || undefined;
-}
-
-function greetingWord(): string {
-  const h = new Date().getHours();
-  if (h < 5) return "Up late?";
-  if (h < 12) return "Good morning";
-  if (h < 18) return "Good afternoon";
-  return "Good evening";
 }
 
 /** The end of a shell's or monitor's output, refreshed while it runs (`cv_task_output`). */
