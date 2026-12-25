@@ -17,11 +17,13 @@ function b64(chunks: Int16Array[]): string {
   return btoa(s);
 }
 
-export function useDictation(client: DaemonClient, onText: (t: string) => void, onError: (m: string) => void) {
+/** `onLate`: the words of a recording whose view is gone (another tab, a session that ended). They are never dropped. */
+export function useDictation(client: DaemonClient, onText: (t: string) => void, onError: (m: string) => void, onLate: (t: string) => void) {
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const rec = useRef<{ stop: () => Int16Array[] } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const here = useRef(true);
 
   const stop = useCallback(async () => {
     clearTimeout(timer.current);
@@ -34,14 +36,14 @@ export function useDictation(client: DaemonClient, onText: (t: string) => void, 
     setBusy(true);
     try {
       const res = await client.req<TranscribeResult>({ m: "transcribe", p: { audio: b64(chunks) } });
-      if (res.text.trim()) onText(res.text.trim());
+      if (res.text.trim()) (here.current ? onText : onLate)(res.text.trim());
       else onError("Nothing was understood.");
     } catch (e) {
       onError((e as Error).message || "Transcription failed");
     } finally {
       setBusy(false);
     }
-  }, [client, onText, onError]);
+  }, [client, onText, onError, onLate]);
 
   const start = useCallback(async () => {
     try {
@@ -68,15 +70,15 @@ export function useDictation(client: DaemonClient, onText: (t: string) => void, 
     }
   }, [onError, stop]);
 
-  useEffect(() => () => void rec.current?.stop(), []);
-
-  /** Stops listening and forgets what was said. */
-  const cancel = useCallback(() => {
-    clearTimeout(timer.current);
-    rec.current?.stop();
-    rec.current = null;
-    setRecording(false);
+  const end = useRef(stop);
+  end.current = stop;
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      void end.current();
+    };
   }, []);
 
-  return { recording, busy, cancel, toggle: () => (recording ? void stop() : busy ? undefined : void start()) };
+  return { recording, busy, stop: () => void stop(), toggle: () => (recording ? void stop() : busy ? undefined : void start()) };
 }

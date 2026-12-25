@@ -5,11 +5,12 @@
  * (a pasted image from the app shell, "Send to agent" from Files, an OS file drop, "Rewind to
  * here" from a message). `ClaudeView` always runs this hook; the composer only draws it.
  */
-import type { CvMeta } from "@neuralagent/protocol";
+import { RequestError, type CvMeta } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useClient, usePlatform } from "../../lib/store";
 import { takeInsert } from "../files/send";
+import { forgetOld, type Held, joinDraft, readDraft, settleHeld, writeDraft } from "./draftStore";
 import { typedMode, type RewindRequest } from "./actions";
 import { recentPrompts } from "./composerData";
 import type { Entry } from "./entries";
@@ -35,6 +36,19 @@ export interface Chip {
 }
 
 const drafts = new Map<string, string>();
+/** Messages on their way to Claude, per session: back in the field unless he gets them. */
+const outbox = new Map<string, Held[]>();
+forgetOld();
+/** The first look at a session after a reload: its draft and what was on its way. */
+function restore(sid: string): void {
+  if (drafts.has(sid) || outbox.has(sid)) return;
+  const d = readDraft(sid);
+  drafts.set(sid, d?.text ?? "");
+  outbox.set(sid, (d?.held ?? []).map((h) => ({ ...h, unsure: Date.now() })));
+  if (d?.note) notes.set(sid, true);
+  const chips = (d?.chips ?? []).map((c): Chip => ({ id: `a${chipId++}`, name: c.name, size: c.size, url: "", file: new File([], c.name), state: "done", ...(c.path ? { path: c.path } : {}), ...(c.text ? { text: c.text } : {}) }));
+  if (chips.length && !attached.has(sid)) attached.set(sid, chips);
+}
 /** The draft's attachments, per session: a chat drawn again (another tab, the terminal and back) still has them. */
 const attached = new Map<string, Chip[]>();
 /** The draft is a memory note (`# ` was typed, not pasted). */
@@ -44,8 +58,15 @@ const queues = new Map<string, Queued[]>();
 /** Modes this session has shown (bypass / don't ask only exist when Claude was started with them). */
 const seenModes = new Map<string, Set<string>>();
 let chipId = 1;
+let heldId = 1;
+const norm = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
 
 export const flash = (m: string) => void toast(m, { tone: "danger" });
+/** Why something did not go out: that Claude asks something first is news, not an error. */
+export const refused = (e: unknown): void => {
+  const code = (e as { code?: string } | null)?.code;
+  void toast(e instanceof Error && e.message ? e.message : "That did not work. Try again.", { tone: code === "conflict" || code === "bad_request" ? "neutral" : "danger" });
+};
 
 const joined = (t: string, more: string) => `${t}${t && !/\s$/.test(t) ? " " : ""}${more} `;
 
@@ -76,17 +97,28 @@ export interface ChatSession {
   queued: Queued[];
   /** A memory note went out: the field is a message again, its files stay. */
   noteDone: () => void;
-  noteQueued: (text: string, words: string) => void;
-  /** The queued messages go back into the draft. */
-  takeBack: () => void;
+  /** Returns how to take it back (it was refused). */
+  noteQueued: (text: string, words: string) => () => void;
+  /**
+   * Before a message goes out (`text`, typed as `words`): it is kept, over a reload too, until
+   * Claude has it. `back`: it was refused; the words and files return to the field. `taken`: the
+   * CLI has it. `done`: it was an answer and landed.
+   */
+  hold: (text: string, words: string) => { taken: () => void; done: () => void; back: (why: unknown) => void };
+  /** These queued messages left the CLI: they go back into the draft. */
+  takeBack: (list: Queued[]) => void;
   modes: ReadonlySet<string>;
   /** "Rewind to here" was asked for on a message. */
   rewindOpen: boolean;
   setRewindOpen: (open: boolean) => void;
 }
 
-export function useChatSession({ sid, meta, busy, phone, entries, area }: {
+export function useChatSession({ sid, meta, busy, alive, ready, phone, entries, area }: {
   sid: string;
+  /** The session runs. */
+  alive: boolean;
+  /** The conversation is loaded. */
+  ready: boolean;
   meta: CvMeta;
   busy: boolean;
   phone: boolean;
@@ -96,16 +128,19 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
 }): ChatSession {
   const client = useClient();
   const platform = usePlatform();
-  const [text, setTextState] = useState(() => drafts.get(sid) ?? "");
+  const [text, setTextState] = useState(() => (restore(sid), drafts.get(sid) ?? ""));
   const [note, setNote] = useState(() => notes.get(sid) ?? false);
   const [chips, setChips] = useState<Chip[]>(() => attached.get(sid) ?? []);
   const [queue, setQueue] = useState<Queued[]>(() => queues.get(sid) ?? []);
+  const [held, setHeld] = useState<Held[]>(() => outbox.get(sid) ?? []);
   const [rewindOpen, setRewindOpen] = useState(false);
   const [, bump] = useState(0);
   const shown = useRef(chips);
   shown.current = chips;
   const last = useRef(text);
   last.current = text;
+  const noted = useRef(note);
+  noted.current = note;
   /** Uploads go one after another: seven photos at once only made all seven slow (and time out together). */
   const uploads = useRef<Promise<void>>(Promise.resolve());
   /** The running uploads' Stop: removing a chip stops its upload (and the computer drops the part). */
@@ -126,10 +161,23 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
   const insert = useCallback((more: string) => setText(joined(last.current, more)), [setText]);
 
   useEffect(() => {
-    if (text) drafts.set(sid, text);
-    else drafts.delete(sid);
+    drafts.set(sid, text);
     notes.set(sid, note);
   }, [sid, text, note]);
+  useEffect(() => void outbox.set(sid, held), [sid, held]);
+  // On this device's disk: a moment after the last letter, and at once when the page goes away.
+  useEffect(() => {
+    const save = () =>
+      writeDraft(sid, {
+        text,
+        ...(note ? { note } : {}),
+        chips: chips.filter((c) => c.path || c.text).map(({ name, size, path, text }) => ({ name, size, path, text })),
+        held: held.map(({ id, text, words, at, accepted, note }) => ({ id, text, words, at, accepted, note })),
+      });
+    const t = setTimeout(save, 250);
+    window.addEventListener("pagehide", save);
+    return () => (clearTimeout(t), save(), window.removeEventListener("pagehide", save));
+  }, [sid, text, note, chips, held]);
   useEffect(() => void queues.set(sid, queue), [sid, queue]);
   useEffect(() => void (chips.length ? attached.set(sid, chips) : attached.delete(sid)), [sid, chips]);
   useEffect(() => {
@@ -144,7 +192,7 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
   // ── queue: drop chips that arrived in the transcript, or once the turn has been over a while ──
   const sentPrompts = useMemo(() => recentPrompts(entries), [entries]);
   useEffect(() => {
-    if (sentPrompts.length) setQueue((q) => reconcile(q, sentPrompts));
+    if (sentPrompts.length) (setQueue((q) => reconcile(q, sentPrompts)), setHeld((h) => reconcile(h, sentPrompts)));
   }, [sentPrompts]);
   useEffect(() => {
     if (busy) return;
@@ -286,14 +334,66 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
 
   const noteQueued = useCallback((t: string, words: string) => {
     const files = shown.current;
-    setQueue((q) => addQueued(q, t, Date.now(), files.length ? { words, files } : {}));
+    const id = `h${heldId++}`;
+    setQueue((q) => addQueued(q, t, Date.now(), { id, ...(files.length ? { words, files } : {}) }));
+    return () => setQueue((q) => q.filter((x) => x.id !== id));
   }, []);
-  const takeBack = useCallback(() => {
-    setText([last.current.trim(), ...queuedNow.current.map((x) => x.words ?? bare(x.text))].filter(Boolean).join("\n"));
-    const back = queuedNow.current.flatMap((x) => (x.files ?? []) as Chip[]);
-    if (back.length) setChips((c) => [...c, ...back.map((b) => ({ ...b, url: b.url ? URL.createObjectURL(b.file) : "" }))]);
-    setQueue([]);
-  }, [setText]);
+  /** Messages that did not reach Claude, back in the field with their files. */
+  const giveBack = useCallback(
+    (list: readonly Queued[], first = false) => {
+      if (!list.length) return;
+      const words = list.map((x) => x.words ?? bare(x.text));
+      setText(first ? joinDraft(words, last.current) : [last.current.trim(), ...words].filter(Boolean).join("\n"));
+      const files = list.flatMap((x) => (x.files ?? []) as Chip[]);
+      if (files.length) setChips((c) => [...c, ...files.map((b) => ({ ...b, url: b.url ? URL.createObjectURL(b.file) : "" }))]);
+    },
+    [setText],
+  );
+  const hold = useCallback(
+    (text: string, words: string) => {
+      const item: Held = { id: `h${heldId++}`, text: text.trim(), words, at: Date.now(), accepted: false, files: shown.current, ...(noted.current ? { note: true } : {}) };
+      const drop = () => setHeld((h) => h.filter((x) => x.id !== item.id));
+      setHeld((h) => [...h, item]);
+      return {
+        taken: () => setHeld((h) => h.map((x) => (x.id === item.id ? { ...x, accepted: true } : x))),
+        done: drop,
+        back: (e: unknown) => {
+          // A lost connection says nothing about the message: it may be with Claude.
+          if (!(e instanceof RequestError) && /lost/.test(String((e as Error)?.message))) return setHeld((h) => h.map((x) => (x.id === item.id ? { ...x, unsure: Date.now() } : x)));
+          drop();
+          giveBack([item], true);
+          if (item.note) setNote(true);
+        },
+      };
+    },
+    [giveBack],
+  );
+  const takeBack = useCallback(
+    (list: Queued[]) => {
+      giveBack(list);
+      const ids = new Set(list.map((x) => norm(x.text)));
+      setHeld((h) => h.filter((x) => !ids.has(norm(x.text))));
+      setQueue((q) => q.filter((x) => !list.includes(x)));
+    },
+    [giveBack],
+  );
+  // What was sent and never seen: it goes back when the session ends, or when a reload or a lost
+  // connection cut it off. (After the end the transcript may still bring the last one.)
+  useEffect(() => {
+    if (!ready || !held.length) return;
+    const look = () => {
+      const { back, keep } = settleHeld(held, { alive, queued: queuedNow.current.map((x) => x.text), now: Date.now() });
+      if (keep.length === held.length) return;
+      setHeld((h) => h.filter((x) => keep.includes(x) || !held.includes(x)));
+      giveBack(back, true);
+    };
+    if (alive) {
+      const t = setInterval(look, 1000);
+      return () => clearInterval(t);
+    }
+    const t = setTimeout(look, 1200);
+    return () => clearTimeout(t);
+  }, [alive, ready, held, giveBack]);
   const modes = seenModes.get(sid) ?? NO_MODES;
   const shownModes = modes.size;
   // One object per change, so the composer can be memoised on it.
@@ -315,12 +415,13 @@ export function useChatSession({ sid, meta, busy, phone, entries, area }: {
       noteDone,
       queued,
       noteQueued,
+      hold,
       takeBack,
       modes: shownModes ? new Set(modes) : NO_MODES,
       rewindOpen,
       setRewindOpen,
     }),
-    [text, setText, insert, note, chips, addFiles, addPaste, unfold, outgoing, retryChip, removeChip, sent, noteDone, queued, noteQueued, takeBack, modes, shownModes, rewindOpen],
+    [text, setText, insert, note, chips, addFiles, addPaste, unfold, outgoing, retryChip, removeChip, sent, noteDone, queued, noteQueued, hold, takeBack, modes, shownModes, rewindOpen],
   );
 }
 

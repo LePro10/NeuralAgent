@@ -1,7 +1,7 @@
 // One agent as a row, the same on the phone and on the desktop's Agents page (AgentList.tsx): the
 // agent's mark and title, the time, and one line about it (what it asks, what it does now, why it
-// failed, what it said). An agent that asks yes or no is answered right under its question;
-// anything richer (a question with options, a plan) is answered on its screen.
+// failed, what it said). An agent that asks yes or no is answered right here when the whole request
+// fits into its row; anything longer or richer (a change, a question, a plan) on its screen.
 //
 // Rows have no box: everything stands on the list's one left edge. A row's state is the library's
 // status symbol, in the same column on every row (the sidebar's vocabulary); the only filled thing
@@ -12,15 +12,20 @@
 import type { CvPrompt, Session } from "@neuralagent/protocol";
 import { haptic } from "@neuralagent/ui";
 import { AgentStatusSymbol, Button, EllipsisIcon, Menu, SwipeActions, useContextMenu, type MenuEntry, type SwipeAction } from "fluid-goo";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { humanError } from "../../lib/agentReason";
 import { agentSays, shortAgo } from "../../lib/agentui";
 import { sessionStateOf } from "../../lib/status";
 import { useClient, useDaemon } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
 import { rowMark } from "../desktop/attention";
+import { Exact } from "../ask/Exact";
+import { identityOf } from "../ask/identity";
+import { useAskGuard } from "../ask/useAskGuard";
+import { act, guarded, serverActions } from "../claude/actions";
+import { refused } from "../claude/useChatSession";
 import { useBackCloses } from "../phone/overlay";
-import { promptQuestion, quickAnswer } from "../phone/quickAnswer";
+import { promptQuestion, quickAnswer, type QuickAnswer } from "../phone/quickAnswer";
 import { saidLine, workingLine } from "./said";
 
 export interface AgentRowProps {
@@ -104,71 +109,92 @@ export function AgentRow({ s, project, nth, now, touch, live, menu, swipe, onOpe
   );
 }
 
-/** The CLI's menu of one agent, live (only the menu; the transcript is not kept). */
-function usePrompt(sid: string, on: boolean): CvPrompt | null | undefined {
+/** The CLI's menu of one agent, live (only the menu; the transcript is not kept). `live`: the daemon plays answers itself. */
+function usePrompt(sid: string, on: boolean): { prompt: CvPrompt | null | undefined; live: boolean } {
   const client = useClient();
   const [prompt, setPrompt] = useState<CvPrompt | null | undefined>(undefined);
+  const [live, setLive] = useState(false);
   useEffect(() => {
     if (!on) return setPrompt(undefined);
     return client.attachCv(sid, {
-      reset: (r) => setPrompt(r.prompt ?? null),
+      reset: (r) => (setPrompt(r.prompt ?? null), setLive(serverActions(r.meta))),
       event: (ev) => {
         if (ev.k === "prompt") setPrompt(ev.prompt ?? null);
       },
     });
   }, [client, sid, on]);
-  return prompt;
+  return useMemo(() => ({ prompt, live }), [prompt, live]);
 }
 
 /**
- * Under a waiting agent: what it asks, and Allow / Deny when the question is a plain yes or no.
- * Anything else (several options, a plan, free text) is answered on the agent's screen.
+ * Under a waiting agent: what it asks, and Allow / Deny when that is a plain yes or no that stands
+ * here whole. Anything else (a longer command, a change, options, a plan) is answered on the
+ * agent's screen. The same rules as the card in the chat: `useAskGuard`, and an answer names the
+ * request it is for.
  */
 function Ask({ s, said, live, touch, onOpen }: { s: Session; said: string; live: boolean; touch: boolean; onOpen: () => void }) {
-  const size = touch ? undefined : "sm";
   const client = useClient();
-  const prompt = usePrompt(s.id, live);
-  const [sent, setSent] = useState(false);
-  const quick = quickAnswer(prompt);
+  const { prompt, live: plays } = usePrompt(s.id, live);
+  const guard = guarded(client);
+  const [sent, setSent] = useState<string | null>(null);
+  const quick = useMemo(() => quickAnswer(prompt, guard), [prompt, guard]);
+  const id = useMemo(() => (prompt ? identityOf(prompt, guard).key : null), [prompt, guard]);
   const question = (prompt && promptQuestion(prompt)) || said;
+  // Nothing is asked any more: what comes next is a new question, even with the same words.
+  useEffect(() => {
+    if (prompt === null) setSent(null);
+  }, [prompt]);
   const choose = (n: string) => {
     haptic("select");
-    setSent(true);
-    client.write(s.id, n);
+    setSent(id);
+    const action = { k: "answer" as const, n, ...(prompt?.id ? { prompt_id: prompt.id } : {}) };
+    act(client, s.id, plays, action, [{ write: n }]).catch((e: unknown) => (setSent(null), refused(e)));
   };
-  // A new question after the answer: ask again. By its words, not by the object: the same menu
-  // sent once more must not bring the buttons back (a second tap would answer the next question).
-  const asked = prompt ? `${prompt.title}\n${prompt.options.map((o) => o.label).join("\n")}` : "";
-  useEffect(() => setSent(false), [asked]);
   return (
     <div className="na-ask">
-      {question && <p className="na-ask__text">{question}</p>}
-      {sent ? (
-        <p className="na-ask__sent" role="status">
-          Sent
-        </p>
+      {sent !== null && sent === id ? (
+        <>
+          {question && <p className="na-ask__text">{question}</p>}
+          <p className="na-ask__sent" role="status">
+            Sent
+          </p>
+        </>
+      ) : quick ? (
+        <Quick key={id} quick={quick} size={touch ? undefined : "sm"} choose={choose} />
       ) : (
-        // The buttons answer; they must not start the row's swipe or its menu.
-        <div className="na-ask__actions" onPointerDown={(e) => e.stopPropagation()}>
-          {quick ? (
-            <>
-              <Button variant="primary" size={size} onClick={() => choose(quick.allow)}>
-                Allow
-              </Button>
-              {quick.deny && (
-                <Button variant="soft" size={size} onClick={() => choose(quick.deny!)}>
-                  Deny
-                </Button>
-              )}
-            </>
-          ) : (
-            // It only opens the agent, as a tap on the row does: Allow is the one that acts.
-            <Button variant="soft" size={size} onClick={onOpen}>
+        <>
+          {question && <p className="na-ask__text">{question}</p>}
+          <div className="na-ask__actions" onPointerDown={(e) => e.stopPropagation()}>
+            {/* It only opens the agent, as a tap on the row does: Allow is the one that acts. */}
+            <Button variant="soft" size={touch ? undefined : "sm"} onClick={onOpen}>
               Answer
             </Button>
-          )}
-        </div>
+          </div>
+        </>
       )}
+    </div>
+  );
+}
+
+/** One request, whole, and its yes and no. Keyed by the request: another one starts anew. */
+function Quick({ quick, size, choose }: { quick: QuickAnswer; size?: "sm"; choose: (n: string) => void }) {
+  return (
+    <div className="na-ask__quick" {...useAskGuard({})}>
+      <p className="na-ask__what">
+        <Exact text={quick.what} />
+      </p>
+      {quick.note && <p className="na-ask__note">{quick.note}</p>}
+      {/* The buttons answer; they must not start the row's swipe or its menu. */}
+      <div className="na-ask__actions" data-ask-actions onPointerDown={(e) => e.stopPropagation()}>
+        <Button variant="primary" size={size} onClick={() => choose(quick.allow)}>
+          Allow
+        </Button>
+        {quick.deny && (
+          <Button variant="soft" size={size} onClick={() => choose(quick.deny!)}>
+            Deny
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

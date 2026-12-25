@@ -6,6 +6,7 @@
 import { CommandLine, DiffView, TerminalOutput, TodoList, ToolStep } from "fluid-goo";
 import { useMemo } from "react";
 import { sourceOf, withoutSources } from "../../lib/cvImages";
+import { plainExact } from "../ask/exactText";
 import { useRel } from "./cwd";
 import type { Pic } from "./Images";
 import { changeHunks, inputOf, metaOf, str, todosOf, type Res, type Row, type Todo, type Use } from "./toolText";
@@ -50,9 +51,13 @@ export function ChangeDiff({ hunks, path, maxHeight }: { hunks: Row[][]; path?: 
   return <DiffView {...diff} path={path} hideHeader mode="unified" maxHeight={maxHeight ?? (lines > 40 ? "24em" : undefined)} />;
 }
 
-export function EditBody({ use, res }: { use: Use; res?: Res }) {
+/** `exact`: a change that waits for a yes: characters nobody would see are named. */
+export function EditBody({ use, res, exact = false }: { use: Use; res?: Res; exact?: boolean }) {
   const rel = useRel();
-  const hunks = useMemo(() => changeHunks(use, res), [use.id, res]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hunks = useMemo(() => {
+    const all = changeHunks(use, res);
+    return exact ? all.map((h) => h.map((r) => ({ ...r, text: plainExact(r.text) }))) : all;
+  }, [use.id, res, exact]); // eslint-disable-line react-hooks/exhaustive-deps
   const input = inputOf(use);
   return <ChangeDiff hunks={hunks} path={rel(str(input.file_path ?? input.notebook_path))} />;
 }

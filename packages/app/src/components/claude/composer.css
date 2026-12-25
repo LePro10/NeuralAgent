@@ -80,14 +80,18 @@
   /* While Claude asks, the card and the field under it are all there is: no row, no "+", and no
      Stop (Deny, Cancel and Escape are the card's own ways out). */
   .cc-composer .fg-composer[data-gate] .fg-composer__field { padding-block-end: 0; }
-  .cc-composer .fg-composer[data-gate] :is(.fg-composer__plus, .fg-composer__footer) { visibility: hidden; opacity: 0; transition: none; }
+  .cc-composer .fg-composer[data-gate] .fg-composer__plus, .cc-composer .fg-composer[data-gate] .fg-composer__footer { visibility: hidden; transition: none; }
+  .cc-composer .fg-composer[data-gate] .fg-composer__plus { opacity: 0; }
+  /* (The microphone stays: an answer can be spoken, and what is being said is never cut off.) */
+  .cc-composer .fg-composer[data-gate] .cc-mic { visibility: visible; }
+  .cc-composer .fg-composer[data-gate] .fg-composer__footer * { pointer-events: none; }
+  .cc-composer .fg-composer[data-gate] .fg-composer__footer .cc-mic { pointer-events: auto; }
   /* The answered card closes first, then its row comes back (they would cross on the way).
      A small tile that was clicked grows first in the same way: until its row stands there, the
      click's second half still lands in the field. */
   .cc-composer .fg-composer :is(.fg-composer__plus, .fg-composer__footer) { transition: opacity 140ms ease-out 180ms, visibility 0s 180ms; }
   .cc-composer .fg-composer[data-gate] .fg-composer__trailing:has(> .is-stop) { display: none; }
-  .cc-composer .fg-composer[data-gate] .fg-composer__footer { height: 0; margin: 0; }
-  .cc-composer .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 50px; padding-block: 10px 9px; }
+  .cc-composer .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 88px; padding-block: 10px 9px; }
   .cc-composer .fg-composer[data-gate] .fg-composer__text { box-shadow: inset 0 1px 0 var(--fg-separator); }
   /* A long draft makes room for the question: three lines of it stay in view. */
   .cc-composer .fg-composer[data-gate] .fg-composer__input { max-height: 86px; overflow-y: auto !important; }

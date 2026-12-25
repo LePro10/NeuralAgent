@@ -9,27 +9,27 @@
  */
 import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
 import { ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
-import { useAiLight } from "@neuralagent/ui";
+import { toast, useAiLight } from "@neuralagent/ui";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, SessionBanner, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useClient, usePlatform } from "../../lib/store";
-import { act, armRewind, cycleMode, interrupt, memoryPrompt, rewindDistance, rewindSteps, runKeys, sendPrompt, serverActions, shellSteps } from "./actions";
+import { act, armRewind, cycleMode, guarded, interrupt, memoryPrompt, pressKey, rewindDistance, rewindSteps, runKeys, sendPrompt, serverActions, shellSteps } from "./actions";
 import { commandLine, mergeCommands, opensDialog, saveRecent, type Command } from "./commands";
 import { activityRows, checkpointRows, commandOptions, contextData, effortRows, findCommand, kitControl, modelRows, modelValue, rewindWhat, shownModes, usageData } from "./composerData";
 import { useNarrow, useRel } from "./cwd";
 import { NO_PAST, type Past } from "./bounded";
 import type { Entry } from "./entries";
+import { putInDraft } from "../files/send";
 import { filesOf, pastedImages, readClipboardFiles } from "./files";
 import type { Gate } from "./Gate";
 import { fastOf } from "./metaInfo";
 import { ADVISORS, advisorValue, DEFAULT_EFFORT, MODES, modeOf } from "./models";
 import type { Step } from "./promptState";
 import { RunNote } from "./RunNote";
-import { noteTyped } from "./Gate";
 import { bare, SEND_NOW, takeBackKeys } from "./queue";
 import type { LastError } from "./transcriptData";
 import { readable } from "./toolText";
-import { flash, type ChatSession } from "./useChatSession";
+import { flash, refused, type ChatSession } from "./useChatSession";
 import { useDictation } from "./useDictation";
 import { useEndedAt, useStripItems } from "./useWork";
 import { canStop, kindOf } from "./work";
@@ -45,6 +45,8 @@ function usePending<T>(actual: T, ms = 6000): [T, (next: T) => void] {
   }, [pending, ms]);
   return [pending ? pending.v : actual, (v) => setPending({ v })];
 }
+
+const say = (m: string) => void toast(m, { tone: "neutral" });
 
 const KIT_MODES = new Map(claudeCodeModes.map((m) => [m.value, m]));
 /** Commands the kit's composer runs itself once it has their props (`advisors`, `onRename`). */
@@ -69,10 +71,11 @@ export interface ComposerProps {
   empty: boolean;
   /** What Claude asks right now. */
   gate: Gate;
+  field: RefObject<HTMLTextAreaElement | null>;
   /** A command that needs the terminal UI was sent, or the owner asked for the terminal. */
   onTerminal: (why: string) => void;
-  /** A line went to the CLI while it was idle; `show`: it starts a turn (drawn at once as the owner's message). */
-  onSent: (text: string, show: boolean) => void;
+  /** A line goes to the CLI while it is idle; `show`: it starts a turn (drawn at once as the owner's message). Returns how to take it back. */
+  onSent: (text: string, show: boolean) => () => void;
   onSubmitted: () => void;
   /** Opens a subagent's transcript. */
   onAgent: (task: CvTask) => void;
@@ -86,7 +89,7 @@ export interface ComposerProps {
 }
 
 /** Memoised: it draws when something in it changes, not on every line Claude writes. */
-export const Composer = memo(function Composer({ session, meta, chat, history, error, tasks, busy, phone, focused, keys, empty, gate, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
+export const Composer = memo(function Composer({ session, meta, chat, history, error, tasks, busy, phone, focused, keys, empty, gate, field, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
   // The AI light as in Fluid Goo's Claude Code example: the field wears the Intelligence look and,
   // while Claude works, the light poured from the send button. The chat's (or the phone shell's)
   // `IntelligenceContext` decides the rest from Settings → Appearance (design.ts). It never
@@ -99,17 +102,34 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   const narrow = useNarrow();
   const live = serverActions(meta);
   const asking = gate.node !== undefined;
-  const field = useRef<HTMLTextAreaElement>(null);
   const photos = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const anyFile = useRef<HTMLInputElement>(null);
   const modeNow = useRef(meta.mode);
   modeNow.current = meta.mode;
 
-  const prompt = useCallback((t: string) => sendPrompt(client, sid, t).catch((e: Error) => flash(e.message)), [client, sid]);
-  const stop = () => void act(client, sid, live, { k: "interrupt" }, [{ write: "\x1b" }]).catch((e: Error) => flash(e.message));
+  /** Keys an older daemon gets one by one are done before the next line goes out. */
+  const typing = useRef<Promise<unknown>>(Promise.resolve());
+  const line = useCallback((t: string) => typing.current.then(() => sendPrompt(client, sid, t)), [client, sid]);
+  const prompt = useCallback((t: string) => void line(t).catch(refused), [line]);
+  /**
+   * Words go to Claude. They are his once the CLI has them: until then they are kept, and a refusal
+   * (he asks something first, the session ended) puts them back into the field, files and all.
+   */
+  const deliver = (text: string, words: string, show: boolean) => {
+    const held = chat.hold(text, words);
+    const unshow = busy ? chat.noteQueued(text, words) : onSent(text, show);
+    line(text).then(held.taken, (e) => (unshow(), held.back(e), refused(e)));
+  };
+  // Escape and Stop: while Claude asks they answer the card, and only when it has been seen.
+  const stop = () => {
+    if (asking) return gate.dismiss();
+    interrupt(client, sid, live).catch((e: { code?: string }) => e.code !== "conflict" && refused(e));
+  };
   // The field is cleared after a send: a line that could not go out comes back.
   const keep = (text: string) => queueMicrotask(() => chat.setText(text));
+  /** While Claude asks, only an answer goes out. */
+  const first = (text: string) => (say("Answer Claude first. Your words stay here."), keep(text));
 
   // ── commands: the daemon's list (built-ins, custom commands, skills) over our catalogue ──
   const [daemonCommands, setDaemonCommands] = useState<CvCommand[]>([]);
@@ -128,13 +148,16 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   const [confirm, setConfirm] = useState<{ c: Command; line: string } | null>(null);
 
   /** A command line goes to the CLI; one that opens a terminal menu brings the terminal up. */
-  const runLine = (line: string, c?: Command) => {
-    const name = /^\/([\w:.-]+)/.exec(line)?.[1];
+  const runLine = (text: string, c?: Command, words = text) => {
+    if (asking) return first(text);
+    const name = /^\/([\w:.-]+)/.exec(text)?.[1];
     if (name) saveRecent(name);
-    void prompt(line);
-    if (opensDialog(line, commands) || (c?.kind === "native" && !line.includes(" "))) onTerminal(`/${name ?? ""}`);
+    const held = chat.hold(text, words);
+    let unshow = () => {};
+    if (opensDialog(text, commands) || (c?.kind === "native" && !text.includes(" "))) onTerminal(`/${name ?? ""}`);
     // A skill or custom command starts a turn: shown at once; the rest only waits to be seen in the transcript.
-    else if (!busy) onSent(line, (c ?? (name ? findCommand(commands, name) : undefined))?.kind === "prompt");
+    else if (!busy) unshow = onSent(text, (c ?? (name ? findCommand(commands, name) : undefined))?.kind === "prompt");
+    line(text).then(held.done, (e) => (unshow(), held.back(e), refused(e)));
     onSubmitted();
   };
 
@@ -144,12 +167,13 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     // Model, effort, fast, context, usage, tasks, rewind, advisor, rename: the composer's own control,
     // when it has one (it calls back below, and that types the command into the CLI).
     if ((kitControl(c) || KIT_OWN.has(c.name)) && info.builtIn) return void saveRecent(c.name);
+    if (asking) return first(chat.text || commandLine(c, args)), true;
     // A custom command or a skill takes the files along; a built-in one leaves them for the next message.
     const files = c.kind === "prompt" && !chat.uploading && !broken && chat.chips.length > 0;
     const line = files ? chat.outgoing(commandLine(c, args), true) : commandLine(c, args);
-    if (files) chat.sent();
     if (c.confirm) return setConfirm({ c, line }), true;
-    runLine(line, c);
+    runLine(line, c, commandLine(c, args));
+    if (files) chat.sent();
     return true;
   };
 
@@ -164,29 +188,32 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     if (!t) return;
     if (asking) {
       // While Claude asks, a message is the answer: the reason to deny, the feedback on a plan.
-      if (!gate.send(t)) return keep(text);
+      if (gate.placeholder === undefined) return first(text);
+      const went = gate.send(t);
+      // (The card came a moment ago: this Enter was not meant for it. The next one is.)
+      if (!went) return keep(text);
+      const held = chat.hold(t, words);
+      went.then(held.done, held.back);
     } else if (chat.note) {
       // A note is words: files stay for the next message.
       const body = words.replace(/^#\s*/, "");
       if (!body) return keep(text);
-      void prompt(memoryPrompt(body));
-      if (busy) chat.noteQueued(body, body);
-      else onSent(memoryPrompt(body), true);
+      deliver(memoryPrompt(body), text, true);
       chat.noteDone();
       return onSubmitted();
     } else if (words.startsWith("/")) {
-      runLine(t);
+      runLine(t, undefined, words);
     } else {
-      void prompt(t);
-      if (busy) chat.noteQueued(t, words);
-      else onSent(t, true);
+      deliver(t, words, true);
     }
     chat.sent();
     onSubmitted();
   };
   const onBash = (command: string) => {
     if (!command.trim()) return;
-    void act(client, sid, live, { k: "shell", command: command.trim() }, shellSteps(command)).catch((e: Error) => flash(e.message));
+    if (asking) return first(`!${command}`);
+    const held = chat.hold(`!${command.trim()}`, `!${command}`);
+    act(client, sid, live, { k: "shell", command: command.trim() }, shellSteps(command)).then(held.done, (e) => (held.back(e), refused(e)));
     onSubmitted();
   };
 
@@ -200,7 +227,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
       if (live) await client.cvAction(sid, { k: "set_mode", mode: target });
       else if (!(await cycleMode(client, sid, cur, target, MODES.length + 1))) flash(`${modeOf(target).label} isn't available in this session.`);
     } catch (e) {
-      flash((e as Error).message);
+      refused(e);
     } finally {
       setSwitching(null);
     }
@@ -211,11 +238,12 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   );
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // Shift+Tab is the CLI's own key: one press, one step of its cycle.
-    // (Not while Claude asks: there the same key says yes to an edit.)
-    if (e.key.length === 1) noteTyped();
-    if (e.key === "Tab" && e.shiftKey && !asking && e.currentTarget.getAttribute("aria-expanded") !== "true") {
+    // While Claude asks it is the browser's: back to the card, but not straight out of the cycling.
+    if (e.key === "Tab" && e.shiftKey && e.currentTarget.getAttribute("aria-expanded") !== "true") {
+      if (asking) return void ((e.repeat || !gate.may()) && e.preventDefault());
       e.preventDefault();
-      client.write(sid, "\x1b[Z");
+      // (In a dialog this key says yes. A daemon that knows refuses it there; the card is on its way.)
+      pressKey(client, sid, "\x1b[Z").catch(() => {});
     }
     // Pictures alone are a message too (library-asks.md A20: the kit's Send wants words).
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !chat.text.trim() && chat.chips.length) {
@@ -231,14 +259,14 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   const [fast, showFast] = usePending(fastNow ?? false);
   const models = useMemo(() => modelRows(meta), [meta]);
   const efforts = useMemo(effortRows, []);
-  const setModel = (m: string) => (showModel(m), void act(client, sid, live, { k: "model", model: m }, [{ prompt: `/model ${m}` }]).catch((e: Error) => flash(e.message)));
-  const setEffort = (l: string) => (showEffort(l), void act(client, sid, live, { k: "effort", level: l }, [{ prompt: `/effort ${l}` }]).catch((e: Error) => flash(e.message)));
+  const setModel = (m: string) => (showModel(m), void act(client, sid, live, { k: "model", model: m }, [{ prompt: `/model ${m}` }]).catch(refused));
+  const setEffort = (l: string) => (showEffort(l), void act(client, sid, live, { k: "effort", level: l }, [{ prompt: `/effort ${l}` }]).catch(refused));
   // Advisor and ultracode: the CLI's own commands (they save the choice in Claude Code's settings, as typed ones do).
   const [advisor, showAdvisor] = usePending<string | null>(advisorValue(meta.advisor));
   const [ultracode, showUltracode] = usePending(meta.ultracode ?? false);
   const setAdvisor = (a: string | null) => (showAdvisor(a), void prompt(a ? `/advisor ${a}` : "/advisor off"));
   const setUltracode = (on: boolean) => (showUltracode(on), void prompt(`/effort ultracode ${on ? "on" : "off"}`));
-  const setFast = (on: boolean) => (showFast(on), void act(client, sid, live, { k: "fast", on }, [{ prompt: on ? "/fast on" : "/fast off" }]).catch((e: Error) => flash(e.message)));
+  const setFast = (on: boolean) => (showFast(on), void act(client, sid, live, { k: "fast", on }, [{ prompt: on ? "/fast on" : "/fast off" }]).catch(refused));
 
   // ── context, usage ──
   const context = useMemo(() => contextData(meta), [meta]);
@@ -261,7 +289,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
             ? "Ask Claude to stop the loop."
             : "This one cannot be stopped from here.",
       );
-    void client.cvAction(sid, { k: "stop_task", id }).catch((e: Error) => flash(e.message));
+    void client.cvAction(sid, { k: "stop_task", id }).catch(refused);
   };
   const onActivityOpen = (id: string) => {
     const t = taskOf(id);
@@ -283,15 +311,15 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     if (distance === null) return flash("That message is no longer in the conversation.");
     const what = rewindWhat(action);
     const steps: Step[] = [...(busy ? [{ wait: 350 } as Step] : []), ...rewindSteps(distance)];
-    // The daemon's action knows four choices; "summarize up to here" is played by the client's keys.
-    const byDaemon = live && what !== "summarize-up-to";
-    if (busy && !byDaemon) interrupt(client, sid);
+    // An older daemon's action knows four choices; "summarize up to here" is played by the client's keys there.
+    const byDaemon = live && (what !== "summarize-up-to" || guarded(client));
+    if (busy && !byDaemon) client.write(sid, "\x1b");
     if (!byDaemon) armRewind(sid, what);
-    void (byDaemon ? act(client, sid, true, { k: "rewind", message_id: id, what }, steps) : runKeys(client, sid, steps)).catch((e: Error) => flash(e.message));
+    (byDaemon ? act(client, sid, true, { k: "rewind", message_id: id, what }, steps) : runKeys(client, sid, steps)).catch(refused);
   };
 
   // ── dictation ──
-  const dict = useDictation(client, (t) => chat.insert(t), flash);
+  const dict = useDictation(client, (t) => chat.insert(t), flash, (t) => putInDraft(sid, t));
 
   // ── attachments ──
   const pick = (files: FileList | null) => chat.addFiles(Array.from(files ?? []));
@@ -331,28 +359,56 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   let banner: ReactNode;
   if (chat.note) banner = <SessionBanner tone="info">Memory note: Claude adds this to the project's CLAUDE.md</SessionBanner>;
 
-  // Focus comes back to the field when an ask is answered, and when this pane takes the keyboard.
+  // A card never takes the keys, and it leaves none behind: what had them may be gone with the bar's
+  // row (a pill, the microphone) or with the answered card. Then they are the field's.
   const wasAsking = useRef(asking);
   useEffect(() => {
-    if (wasAsking.current && !asking && keys && !phone) field.current?.focus();
+    const was = wasAsking.current;
     wasAsking.current = asking;
-  }, [asking, keys, phone]);
+    if (was === asking || !keys || phone) return;
+    const a = document.activeElement;
+    const bar = field.current?.closest(".cc-composer");
+    if (!a || a === document.body || (bar?.contains(a) && !a.closest(".fg-ask"))) field.current?.focus({ preventScroll: true });
+  }, [asking, keys, phone, field]);
+  // …and letters typed while nothing has the keys start a message, never an answer.
+  useEffect(() => {
+    if (!asking || !keys || phone) return;
+    const on = (e: globalThis.KeyboardEvent) => {
+      if (e.target === document.body && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) field.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("keydown", on, true);
+    return () => window.removeEventListener("keydown", on, true);
+  }, [asking, keys, phone, field]);
   // Every pane keeps its composer: the keys follow the pane that takes the keyboard (and come
   // back to it with its tab or workspace).
   const wasKeys = useRef(keys);
   useEffect(() => {
     const field_ = field.current;
-    if (keys && !wasKeys.current && !phone && !asking && field_ && !field_.contains(document.activeElement)) field_.focus({ preventScroll: true });
+    // (Not out of the card's own field, which the same click may have chosen.)
+    if (keys && !wasKeys.current && !phone && field_ && !document.activeElement?.closest(".fg-ask")) field_.focus({ preventScroll: true });
     if (!keys && field_ && document.activeElement === field_) field_.blur();
     wasKeys.current = keys;
-  }, [keys, phone, asking]);
+  }, [keys, phone, field]);
 
+  // They come back into the field once they have left the CLI's queue: in both places they would go out twice.
+  const taking = useRef(false);
+  const takeBack = () => {
+    if (asking) return say("Answer Claude first, then take it back.");
+    if (taking.current) return;
+    taking.current = true;
+    const list = chat.queued;
+    const left = guarded(client) ? client.cvAction(sid, { k: "take_back" }) : runKeys(client, sid, takeBackKeys(list.map((q) => q.text)));
+    typing.current = left.catch(() => {});
+    left
+      .then(() => (chat.takeBack(list), field.current?.focus()), refused)
+      .finally(() => void (taking.current = false));
+  };
   const queue = chat.queued.map((q, i) => (
     <span key={q.id} className="cc-queued">
       <span className="cc-queued__text">{q.words?.trim() || (q.files as { name: string }[] | undefined)?.map((f) => f.name).join(", ") || readable(bare(q.text))}</span>
       {i === 0 && busy && (
         // A narrow row keeps its room for the message: the arrow alone says "send".
-        <ComposerPill size="sm" ghost chevron={false} aria-label="Send now" icon={narrow ? <ArrowUpIcon size={14} /> : undefined} onClick={() => void act(client, sid, live, { k: "send_queued_now" }, [{ write: SEND_NOW }]).catch((e: Error) => flash(e.message))}>
+        <ComposerPill size="sm" ghost chevron={false} aria-label="Send now" icon={narrow ? <ArrowUpIcon size={14} /> : undefined} onClick={() => void act(client, sid, live, { k: "send_queued_now" }, [{ write: SEND_NOW }]).catch(refused)}>
           {narrow ? null : "Send now"}
         </ComposerPill>
       )}
@@ -373,7 +429,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     if (strip) strip.scrollLeft = strip.scrollWidth;
   }, [files]);
   const alone = files > 0 && !chat.uploading && !chat.text.trim() ? `Say something about ${files === 1 ? "it" : "them"}, or press Enter to send` : undefined;
-  const placeholder = (gate.placeholder ?? (dict.recording ? "Speak, then press the microphone again" : undefined) ?? alone ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
+  const placeholder = ((dict.recording ? "Speak, then press the microphone again" : undefined) ?? gate.placeholder ?? alone ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
 
   return (
     <div
@@ -389,11 +445,12 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         if (e.key !== "Escape" || !dict.recording) return;
         e.preventDefault();
         e.stopPropagation();
-        dict.cancel();
+        // What was said is written down; it is one selection away from gone.
+        dict.stop();
       }}
       // The whole glass is the field: a press between the controls puts the cursor into it.
       onMouseDown={(e) => {
-        if (asking || !(e.target as HTMLElement).matches?.(".fg-composer__field, .fg-composer__text")) return;
+        if (!(e.target as HTMLElement).matches?.(".fg-composer__field, .fg-composer__text")) return;
         e.preventDefault();
         field.current?.focus();
       }}
@@ -418,7 +475,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         state={asking ? "waiting-for-approval" : busy ? "busy" : "idle"}
         onInterrupt={stop}
         gate={gate.node}
-        autoFocus={keys && !phone && !asking}
+        autoFocus={keys && !phone}
         light
         look={composerLight ? "intelligence" : "accent"}
         placeholder={placeholder}
@@ -453,7 +510,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         ultracode={ultracode}
         onUltracodeChange={setUltracode}
         // Ctrl+B sends what runs in the foreground to the background; Ctrl+T folds the checklist.
-        onBackgroundRequest={() => void act(client, sid, live, { k: "background" }, [{ write: "\x02" }]).catch((e: Error) => flash(e.message))}
+        onBackgroundRequest={() => void act(client, sid, live, { k: "background" }, [{ write: "\x02" }]).catch(refused)}
         onTodoToggle={onTodoToggle}
         onRename={(name) => runLine(name.trim() ? `/rename ${name.trim()}` : "/rename")}
         // context, usage
@@ -471,11 +528,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         onPasteFiles={chat.addFiles}
         // the queue: the CLI takes all queued messages back at once
         queue={queue}
-        onQueueRemove={() => {
-          void runKeys(client, sid, takeBackKeys(chat.queued.map((q) => q.text)));
-          chat.takeBack();
-          field.current?.focus();
-        }}
+        onQueueRemove={takeBack}
         removeQueuedLabel="Take back into the field"
         // background work
         activity={activity}

@@ -15,6 +15,13 @@ export function takeInsert(sid: string): string | undefined {
   return t;
 }
 
+/** Adds words to an agent's next message: now if its composer is open, else when it next opens. */
+export function putInDraft(sid: string, words: string): void {
+  const was = pending.get(sid);
+  pending.set(sid, was ? `${was} ${words}` : words);
+  window.dispatchEvent(new Event("na-insert-text"));
+}
+
 /** The live agents of a workspace that can take a path, the ones waiting for you first. */
 export function agentsFor(state: State | null | undefined, workspaceId: string | undefined): Session[] {
   if (!state) return [];
@@ -49,9 +56,7 @@ export async function sendPathTo(
   const claude = profiles?.find((p) => p.id === session.profile_id)?.engine === "claude";
   if (claude && showsChat(session.id, opts.appChat, opts.phone)) {
     const token = pathToken(path.replace(CONTROL, "?"));
-    const was = pending.get(session.id);
-    pending.set(session.id, was ? `${was} ${token}` : token);
-    window.dispatchEvent(new Event("na-insert-text"));
+    putInDraft(session.id, token);
     return "composer";
   }
   await client.req({ m: "term_write", p: { sid: session.id, data: `${termToken(path)} ` } });

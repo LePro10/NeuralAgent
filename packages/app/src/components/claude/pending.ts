@@ -67,8 +67,8 @@ export interface PendingPrompt {
   messages: CvMessage[];
   pending: Pending | null;
   stall: Stall;
-  /** A message went to the CLI. `show`: draw it as the owner's message. */
-  add: (text: string, show: boolean) => void;
+  /** A message went to the CLI. `show`: draw it as the owner's message. Returns how to take it back (it was refused). */
+  add: (text: string, show: boolean) => () => void;
 }
 
 export function usePendingPrompt(sid: string, messages: CvMessage[], meta: CvMeta, alive: boolean): PendingPrompt {
@@ -90,9 +90,11 @@ export function usePendingPrompt(sid: string, messages: CvMessage[], meta: CvMet
     (text: string, show: boolean) => {
       const at = Date.now();
       setNow(at);
-      set({ id: `local:${seq++}`, text: text.trim(), at, after: newestPrompt(newest.current), show });
+      const id = `local:${seq++}`;
+      set({ id, text: text.trim(), at, after: newestPrompt(newest.current), show });
+      return () => store.get(sid)?.id === id && set(null);
     },
-    [set],
+    [set, sid],
   );
 
   const done = !!pending && (!alive || taken(pending, messages, meta));

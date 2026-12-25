@@ -8,6 +8,8 @@ import { useState } from "react";
 import { awayLine, neuralOf, type Away } from "../../lib/neural";
 import { clock } from "../../lib/agentui";
 import { useClient, useDaemon } from "../../lib/store";
+import { Exact } from "../ask/Exact";
+import { useAskGuard } from "../ask/useAskGuard";
 import { neuralReq } from "./NeuralPanel";
 
 /** The line above a message Neural wrote on its own: it reads as a report, not an answer. */
@@ -37,7 +39,9 @@ export function PendingCards() {
 function PendingCard({ p }: { p: NeuralPending }) {
   const client = useClient();
   const [decision, setDecision] = useState<"approved" | "denied" | null>(null);
+  const guard = useAskGuard({});
   return (
+    <div {...guard}>
     <ConfirmCard
       title={p.title}
       detail="Neural asks before it does this."
@@ -48,8 +52,9 @@ function PendingCard({ p }: { p: NeuralPending }) {
         void neuralReq(client, { m: "neural_confirm", p: { id: p.id, allow: d === "approved" } });
       }}
     >
-      <span className="block font-mono whitespace-pre-wrap break-words">{p.detail}</span>
+      <span className="block font-mono whitespace-pre-wrap break-words"><Exact text={p.detail} /></span>
     </ConfirmCard>
+    </div>
   );
 }
 

@@ -174,8 +174,9 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   }, [client, sid, session.alive, session.started_at, terminal]);
 
   // ── what outlives the composer, and what Claude asks ──
-  const chat = useChatSession({ sid, meta: conv.meta, busy: working, phone, entries, area: root });
-  const gate = useGate({ sid, prompt, pending: open, phone, focused: keys, meta: conv.meta });
+  const chat = useChatSession({ sid, meta: conv.meta, busy: working, alive: session.alive, ready: conv.ready, phone, entries, area: root });
+  const field = useRef<HTMLTextAreaElement>(null);
+  const gate = useGate({ sid, prompt, pending: open, phone, focused: keys, field, meta: conv.meta });
   const asking = gate.node !== undefined;
   // Every live pane keeps its composer (an unfocused one rests without its blur, its light stays); a click there takes the keyboard.
   const showComposer = session.alive;
@@ -267,6 +268,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
       keys={keys}
       empty={empty}
       gate={gate}
+      field={field}
       onTerminal={showTerminal}
       onSent={sent.add}
       onSubmitted={follow}

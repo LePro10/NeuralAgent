@@ -220,6 +220,11 @@
     line-clamp: 3;
   }
 
+  /* A request that can be answered right here stands here whole: nothing is cut. */
+  .na-ask__quick { display: grid; gap: var(--fg-space-3); min-width: 0; }
+  .na-ask__what { margin: 0; padding: 10px var(--fg-space-3); border-radius: var(--fg-radius-md); background: var(--fg-well); color: var(--fg-label); font-family: var(--fg-font-mono); font-size: var(--fg-text-footnote); line-height: var(--fg-leading-footnote); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .na-ask__note { margin: 0; color: var(--fg-label-secondary); font-size: var(--fg-text-footnote); line-height: var(--fg-leading-footnote); overflow-wrap: anywhere; }
+
   .na-ask__actions {
     display: flex;
     position: relative;

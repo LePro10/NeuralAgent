@@ -29,14 +29,14 @@ function same(q: Queued, reported: string): boolean {
   return t === norm(q.text) || (q.words !== undefined && !!q.files?.length && t === norm(q.words));
 }
 
-export function addQueued(list: Queued[], text: string, now: number, more: Pick<Queued, "words" | "files"> = {}): Queued[] {
+export function addQueued(list: Queued[], text: string, now: number, more: Partial<Pick<Queued, "id" | "words" | "files">> = {}): Queued[] {
   const t = text.trim();
   if (!t) return list;
   return [...list, { id: `q${++seq}`, text: t, at: now, ...more }];
 }
 
 /** Drop entries that arrived as user messages (the CLI may join several into one). */
-export function reconcile(list: Queued[], users: { text: string; ts: number }[]): Queued[] {
+export function reconcile<Q extends Queued>(list: Q[], users: { text: string; ts: number }[]): Q[] {
   if (!list.length) return list;
   const recent = users.map((u) => ({ raw: u.text, text: norm(bare(u.text)), ts: u.ts }));
   const next = list.filter((q) => {
