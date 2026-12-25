@@ -2,14 +2,14 @@
 
 Logo: https://github.com/LePro10/neuralmarke (gerueste/agent.json)
 
-**One calm place for all your AI coding agents.** Run Claude Code, Codex, Gemini CLI, OpenCode and
-nine more side by side on your own computer, talk to them, and answer their questions from your
+**Run your coding agents side by side.** Run Claude Code, Codex, Gemini CLI, OpenCode and
+nine more on your own computer, talk to them, and answer their questions from your
 phone. Free and open source, for macOS, Windows, Linux and Android.
 
 **[Download](https://agent.neuralhub.dev/download/)** · **[Try the live demo](https://agent.neuralhub.dev/)** ·
 [Changelog](https://agent.neuralhub.dev/changelog)
 
-[![The NeuralAgent desktop app: four coding agents working side by side in a grid of terminal panes](apps/web/public/demo/desk-grid-dark.webp)](https://agent.neuralhub.dev/)
+[![The NeuralAgent desktop app: several coding agents working side by side](apps/web/public/demo/desk-work-dark.webp)](https://agent.neuralhub.dev/)
 
 ## What it does
 - **Side by side.** Every agent gets its own persistent terminal pane. Layouts are saved per

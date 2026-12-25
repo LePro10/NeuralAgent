@@ -12,11 +12,31 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ## [Unreleased]
 
 ### New
-- **Connect your own NeuralCore (optional).** If you run NeuralCore, add its address and an access token and "Ask NeuralCore…" appears in the command palette: search your notes or mail, open a hit. Without it nothing changes and nothing shows.
-- **"Continue with Neural" at sign-in**, shown only on relays that have a Neural sign-in server set up.
+- **Real glass on the Mac** (macOS 26 and later): menus, bars and dialogs bend what is behind them.
+- **A new prompt bar and chat.** One piece of glass with every control in a fixed place; the conversation runs on behind it. Questions come as one card, files and long pastes as chips.
+- **Your agents by name** in the sidebar and in Cmd+K, which also starts agents and opens files. Cmd+J jumps to the next one that needs you.
+- **New website:** one window on one scene. Scroll through a job in the app and press Allow yourself.
+- **Connect your own NeuralCore (optional)** and search your notes or mail from the command palette. Without it nothing changes.
+- **"Continue with Neural" at sign-in**, only on relays that have a Neural sign-in server set up.
 
 ### Improved
-- **Autopilot and its connectors are removed for good.** They were already switched off since 0.7.0; the code, the saved autopilot data handling and the Chrome extension are gone.
+- **A permission counts only when you meant it:** only on a card you had a moment to read, and only for the request it showed.
+- **A calmer window.** A single agent gets all of it; in a wall the one that needs you stands out.
+- One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
+- The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
+- The app's logo now appears everywhere in the app, from the menu bar to the launch screen.
+- Much less memory and processor use over a day, also while it only listens for "Hey Neural".
+- Codex and other agents without hooks show "needs you" when a menu on their screen asks something.
+- **Autopilot and its connectors are removed for good** (switched off since 0.7.0).
+
+### Fixed
+- **Chats no longer get slower the longer the app is open**, with long conversations, pictures or many agents.
+- Zooming no longer stalls with more than twelve agents; closing and splitting panes no longer shrinks them.
+- The cursor stays in the message field after you send, and a new card no longer takes the keys while you type.
+- Pictures reach Claude as pictures, and messages you take back are not sent later.
+- Terminal: no black boxes behind dim or italic text, readable inverse text, long lines survive a narrow pane.
+- After Deny, "needs you" goes away in about two seconds.
+- An ended chat scrolls on the phone, and opening a file no longer pushes the window sideways.
 
 ## [0.7.1] - 2026-12-12
 

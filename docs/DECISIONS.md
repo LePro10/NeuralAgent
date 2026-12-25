@@ -1406,3 +1406,91 @@ otherwise (`docs/notes/neuralcore.md`). Sign-in: "Continue with Neural" is a gen
 the relay, shown only when configured. Alternatives rejected: keep Autopilot shelved (dead weight in a public
 repo); a settings form for the Core token (it would make the feature visible to everyone).
 
+## D104 — One answer, one request: a yes to an agent counts only when it was meant (2026-12-25)
+- **Why**: a card could appear where the message field was, take the keys while somebody typed, take
+  the second press of a double click, or show one command while the CLI's dialog asked another.
+- **What**: every request has an identity (`CvPrompt.id`); the daemon (`cv_ask.rs`) refuses an answer
+  for any other request, checks the screen right before it types and afterwards whether the CLI took
+  it. In the app one guard (`components/ask/`) serves every card that answers an agent: a press counts
+  only if it began after the card stood there, unchanged and in one place, for a short moment; a held
+  key never counts; a press that came too early makes the card wait again. The card takes no keys by
+  itself: Enter acts on the focused button, Cmd+Enter (Ctrl+Enter) is the one key for the main button,
+  and typing goes to the message field. A request that is not whole says so (`cut`).
+  `scripts/dev/ask/check.mjs` attacks all of it against a stand-in CLI.
+- The waiting times are still being tuned on another branch.
+- **Alternatives rejected**: match answers by the command's text (two long commands with the same end
+  counted as one); guard only the chat card (the Agents page and Neural answer too); lock the message
+  field while a card is open (a draft there becomes the answer on Enter, as in the CLI).
+
+## D105 — Design direction: one sheet of glass over the agents' work (2026-12-25)
+- **Why**: two headers over one pane, boxes in boxes, and the same fact said twice (run bar, status,
+  several lights). Seven full glows in a wall hid the orange one.
+- **What**: work goes to the edges; a control is glass only where work runs under it; colour says one
+  thing: this one needs you. The window ground is even. A lone pane has no header of its own, its title
+  and controls are the toolbar. The sidebar lists the open workspace's agents. One list starts an agent.
+  The prompt bar is one piece of glass whose parts never move; what Claude asks grows out of it.
+  **Partly revises D99**: the pane header capsule is gone for a lone pane (every Claude pane keeps its
+  composer). **Partly revises D100**: working is a line at the pane's edge and a glow at the prompt bar,
+  quieter in small tiles (by size, never by focus); orange takes the whole pane; the run bar over the
+  chat is removed (the phone keeps its status island for an agent that is gone or a terminal).
+  **Amends D102**: see D108.
+- **Alternatives rejected**: terminals under a floating toolbar (full-screen programs own every row); no
+  toolbar in a workspace (nothing left to drag the window by); a wallpaper by default; an animated zoom
+  (built and filmed: shimmer and blank frames); a full glow on both pane and bar (two lights for one
+  fact); only making the run bar smaller.
+
+## D106 — A conversation costs the same however long it is (2026-12-25)
+- **Why**: the app got slower the longer it was open ([notes/performance.md](notes/performance.md)).
+- **What**: the live conversation lives outside React and is bounded (300 messages, trimmed to 180;
+  older ones load again while scrolling up), only the rows near the view are drawn, hidden panes do no
+  chat work (status, questions and alerts come from session events), and all panes share one frame that
+  leaves the page time between two rounds.
+- **Alternatives rejected**: keep everything and only memoise (cost still grows with length); a frame
+  and timer per pane (12 panes at 4 fps). Cost: copying a very long turn and select-all hold only the
+  loaded part.
+
+## D107 — Real glass on the Mac through a private WebKit switch (2026-12-25)
+- **Why**: WebKit ignores `backdrop-filter: url()`, so nothing bent in the Mac app. It can draw Apple's
+  Liquid Glass inside a page, but only with a private web view preference (`useSystemAppearance`).
+- **What**: `apps/desktop/src-tauri/src/glass.rs` sets it for every web view, only if this WebKit knows
+  it; Fluid Goo 0.22.1 then picks the native material by itself (macOS 26+).
+- **Risks**: private API. It can vanish or change with a macOS update (the app then shows its painted
+  glass), and it rules out the Mac App Store. `NEURALAGENT_GLASS=0` turns it off.
+- **Alternatives rejected**: ship Chromium with CEF (alpha in Tauri) or Electron (about 340-400 MB
+  installed instead of 66, a second shell, more updates); keep painted glass only.
+
+## D108 — The website is one stage with the real app on it (2026-12-25)
+Supersedes the landing part of D102.
+- **Why**: sections with drawn panes described the app and looked like any other page; the app itself
+  should be in front and its ease visible.
+- **What**: `apps/web/src/site/story/`: one window on one lake; the scroll position picks a chapter, a
+  chapter is a scene of the demo world. Stills from the app carry the story on every device; on a wide
+  screen with a mouse the running demo loads when the page is idle. No CSS imitation of the app. The
+  other pages share the lake head, bar and left edge.
+- **Alternatives rejected**: a grid of tilted windows, a film of the app, an abstract background, the
+  kit's island header. **Costs**: about 1.5 MB more after the page is idle on a computer (not on phones
+  or with data saver); stills must be rendered again after every visible change of the app.
+
+## D109 — One logo, everywhere (2026-12-25)
+- **Why**: the app icon carried the Neural logo ("Impuls"), the UI still drew the older "N".
+- **What**: one mark from `packages/ui/ui/lib/neuralmarke.ts`, always on its tile (without it the beads
+  fall apart under 28 px), with the drawing chosen by size (below 40 px, below 64 px, above). The
+  website keeps its own look of the shape (no tile, ink).
+- **Alternatives rejected**: the bare mark in small places; importing the whole kit into the admin for
+  it (93 KB more).
+
+## D110 — The wake word listens only when there is something to hear (2026-12-25)
+- **Why**: two networks ran on every piece of audio, silence too (13 % of a core for as long as the app
+  was open).
+- **What**: `crates/na-voice/src/gate.rs` lets audio through when it is 3 dB over the room's own noise,
+  with 1 s from before. In the lab: no more false wakes, not fewer words heard (synthetic clips).
+- **Alternatives rejected**: a 6 dB threshold (stayed shut on speech near a fan); leave it as it was.
+  Not tried with a real voice and microphone.
+
+## D111 — Agents without hooks can need you (2026-12-25)
+- **Why**: only agents with hooks ever became "waiting"; a Codex question went unnoticed.
+- **What**: the daemon reads a selection menu on such an agent's screen and marks it "needs you", with
+  the question as the notice, once per question and not for a menu its user opened.
+- **Alternatives rejected**: any list on screen counts (sent, typed or quoted lists are no question).
+  Tried with stand-in scripts, not with the real Codex or Gemini.
+
