@@ -241,9 +241,11 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   // The field is gone with the session: words in it are still here to be read and copied.
   const unsent = session.alive ? "" : chat.text.trim();
   const leftWords = useMemo(() => unsent ? (
-    <TranscriptNotice kind="info" detail={<span className="cc-unsent">{unsent}</span>} action={{ label: "Copy", onClick: () => void copyText(unsent).then((ok) => toast(ok ? "Copied" : "Could not copy", ok ? undefined : { tone: "danger" })) }}>
-      This session has ended. These words were not sent
-    </TranscriptNotice>
+    <div className="cc-unsent">
+      <TranscriptNotice kind="info" detail={<span className="cc-unsent__words">{unsent}</span>} action={{ label: "Copy", onClick: () => void copyText(unsent).then((ok) => toast(ok ? "Copied" : "Could not copy", ok ? undefined : { tone: "danger" })) }}>
+        These words were not sent
+      </TranscriptNotice>
+    </div>
   ) : null, [unsent]);
   const project = useDaemon((c) => c.state?.workspaces.find((w) => w.id === session.workspace_id)?.name) ?? session.cwd.split(/[\/]/).filter(Boolean).pop();
   // Ended before a word was said: what happened, not a greeting (the CLI failed to start, say).

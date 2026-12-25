@@ -180,7 +180,7 @@ function Ask({ s, said, live, touch, onOpen }: { s: Session; said: string; live:
 function Quick({ quick, size, choose }: { quick: QuickAnswer; size?: "sm"; choose: (n: string) => void }) {
   return (
     <div className="na-ask__quick" {...useAskGuard({})}>
-      <p className="na-ask__what">
+      <p className="na-ask__text na-ask__what">
         <Exact text={quick.what} />
       </p>
       {quick.note && <p className="na-ask__note">{quick.note}</p>}
