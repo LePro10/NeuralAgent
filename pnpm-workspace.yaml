@@ -3,3 +3,6 @@ packages:
   - packages/*
 minimumReleaseAgeExclude:
   - fluid-goo@0.20.0
+
+overrides:
+  fluid-goo: file:/tmp/fg-pack/fluid-goo-0.22.0.tgz # TEMP until 0.22.0 is on npm

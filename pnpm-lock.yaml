@@ -162,6 +162,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  fluid-goo: file:/tmp/fg-pack/fluid-goo-0.22.0.tgz
+
 importers:
 
   .:
@@ -271,8 +274,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       fluid-goo:
-        specifier: 0.20.0
-        version: 0.20.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: file:/tmp/fg-pack/fluid-goo-0.22.0.tgz
+        version: file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^1.63.0
         version: 1.63.0(@types/react@19.3.0)(react@19.3.1)
@@ -332,8 +335,8 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0
       fluid-goo:
-        specifier: 0.20.0
-        version: 0.20.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: file:/tmp/fg-pack/fluid-goo-0.22.0.tgz
+        version: file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^1.63.0
         version: 1.63.0(@types/react@19.3.0)(react@19.3.1)
@@ -388,8 +391,8 @@ importers:
   packages/ui:
     dependencies:
       fluid-goo:
-        specifier: 0.20.0
-        version: 0.20.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: file:/tmp/fg-pack/fluid-goo-0.22.0.tgz
+        version: file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^1.61.0
         version: 1.63.0(@types/react@19.3.0)(react@19.3.1)
@@ -1063,8 +1066,9 @@ packages:
       picomatch:
         optional: true
 
-  fluid-goo@0.20.0:
-    resolution: {integrity: sha512-hzaZJKQRSmAOcbXpgz7TSPJFKWAKC5g3URM4VJpUlEtatcqtQ9pi+hIZUfIIrCU/9NyhYFydWAhq4x9kwlzeZQ==}
+  fluid-goo@file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz:
+    resolution: {integrity: sha512-bwGFuFEouOQEJYBV6nwDwMctJZBf9KoY6CIWp9RGWYzCsGyFRUXpp1AaZDoJFCc6/YrHV25ZZNcMwZGfgEBXPg==, tarball: file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz}
+    version: 0.22.0
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -1096,6 +1100,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
@@ -2106,7 +2111,7 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  fluid-goo@0.20.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  fluid-goo@file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
