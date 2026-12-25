@@ -4,7 +4,6 @@
 .dl-main { display: grid; gap: var(--fg-space-3); justify-items: start; min-height: 7.5rem; }
 .dl-btns { display: flex; flex-wrap: wrap; gap: var(--fg-space-3); align-items: center; }
 .dl-small { max-width: 38rem; }
-.dl-file { font-family: var(--fg-font-mono); font-size: 0.92em; overflow-wrap: anywhere; }
 .dl-state { margin: 0; font-family: var(--fg-font-display); font-size: var(--fg-text-title2); font-weight: var(--fg-weight-semibold); letter-spacing: -0.02em; }
 .dl-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--fg-space-2); }
 .dl-chips a { display: inline-flex; gap: 6px; align-items: baseline; min-height: 44px; align-items: center; padding: 0 16px; border-radius: var(--fg-radius-full); background: var(--fg-fill-tertiary); color: inherit; text-decoration: none; font-weight: var(--fg-weight-medium); }
@@ -38,10 +37,11 @@
 .dl-row__go { grid-area: go; align-self: center; color: var(--fg-accent); font-weight: var(--fg-weight-medium); }
 @media (hover: hover) { .dl-row:hover .dl-row__name { color: var(--fg-accent); } }
 @container fg-site (min-width: 820px) {
-  .dl-row { grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 4fr) auto; grid-template-areas: "name detail file go"; align-items: center; gap: 24px; }
+  .dl-row { grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 4fr) 5.5rem; grid-template-areas: "name detail file go"; align-items: center; gap: 24px; }
   .dl-row__file { margin-top: 0; }
+  .dl-row__go { text-align: right; }
 }
-.dl-stable { margin-top: var(--fg-space-5); }
+.pg-note.dl-stable { margin-top: var(--fg-space-5); }
 
 .dl-cmd { margin: clamp(24px, 4cqi, 40px) 0 var(--fg-space-4); max-width: 46rem; }
 

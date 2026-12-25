@@ -20,7 +20,7 @@ button.rounded-full:has(svg.lucide-phone) {
   display: none !important;
 }
 
-/* ── boot: the stage page shows the still of its scene from the first paint (index.html picks it) ── */
+/* ── boot ── */
 
 .na-boot {
   display: none;
@@ -28,16 +28,8 @@ button.rounded-full:has(svg.lucide-phone) {
 html[data-stage] #na-launch {
   display: none !important;
 }
-html[data-stage] #root:has(> .na-boot) {
-  background: var(--boot-poster, none) center / contain no-repeat var(--color-bg);
-}
-html[data-stage~="full"] #root:has(> .na-boot) {
-  background-position: center top;
-  background-size: cover;
-}
-html[data-stage^="phone"]:not([data-stage~="full"]) #root:has(> .na-boot) {
-  background-size: auto min(844px, 86vh);
-}
+/* The boot page is the lake alone: the bar and the window come with the stage a moment later. */
+html[data-stage] #root:has(> .na-boot) { background: var(--na-lake-tint); }
 html[data-stage] .na-boot {
   position: fixed;
   left: 50%;
@@ -55,25 +47,6 @@ html[data-stage] .na-boot {
 
 /* ── frame (the app itself) ── */
 
-/* A Mac window's traffic lights, drawn where the real app leaves room for them. */
-.demo-lights {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 60;
-  display: flex;
-  gap: 8px;
-  padding: 14px 0 0 16px;
-  pointer-events: none;
-}
-.demo-lights i {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--color-fill-4);
-  box-shadow: inset 0 0 0 0.5px var(--color-line-2);
-}
-
 /* ── stage (the full-screen /demo/ page) ── */
 
 .stage {
@@ -89,7 +62,6 @@ html[data-stage] .na-boot {
   grid-template-rows: auto auto minmax(0, 1fr);
   /* The notch and the sides of a landscape phone; the bottom is handed to the app inside the frame. */
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
-  background: var(--fg-window);
   color: var(--fg-label);
   font-family: var(--fg-font-sans);
 }
@@ -117,23 +89,17 @@ html[data-stage] .na-boot {
   gap: 12px;
   min-width: 0;
   min-height: 56px;
-  padding: 6px 16px;
-  background: var(--fg-window);
-  border-bottom: 1px solid var(--fg-separator);
+  padding: 8px 24px 6px;
 }
 .stage-bar > * {
   flex: 0 0 auto;
-}
-.stage-grow {
-  flex: 1 1 0;
-  min-width: 0;
 }
 .stage-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  margin-right: 4px;
+  margin-right: auto;
   border-radius: var(--fg-radius-md);
   color: var(--fg-label);
   font-size: var(--fg-text-callout);
@@ -142,33 +108,18 @@ html[data-stage] .na-boot {
   text-decoration: none;
 }
 .stage-brand svg {
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
 }
+.na-frame-mark path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.na-frame-mark circle { fill: currentColor; }
+.na-frame-mark .na-frame-mark__accent { fill: var(--fg-accent); }
 .stage-brand:focus-visible {
   outline: 2px solid var(--fg-accent);
   outline-offset: 2px;
 }
 .stage-scene {
-  min-width: 11.5rem;
-}
-.stage-inline {
-  display: none;
-  align-items: center;
-  gap: 12px;
-}
-.stage-narrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-@media (min-width: 1180px) {
-  .stage-inline {
-    display: flex;
-  }
-  .stage-narrow {
-    display: none;
-  }
+  min-width: 10.5rem;
 }
 
 /* What this is, in one quiet line (and the computer behind the phone, in the phone view). */
@@ -176,14 +127,11 @@ html[data-stage] .na-boot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 6px 16px;
-  padding: 8px 16px;
-  background: var(--fg-window);
-  color: var(--fg-label-secondary);
-  font-size: var(--fg-text-footnote);
+  gap: 2px 20px;
+  padding: 0 24px 4px;
+  color: var(--fg-label);
+  font-size: var(--fg-text-subheadline);
   line-height: 1.4;
-  text-align: center;
 }
 .stage-info p {
   margin: 0;
@@ -204,28 +152,13 @@ html[data-stage] .na-boot {
 .stage-host[data-tone="flash"] i {
   background: var(--fg-system-orange);
 }
-.stage-try {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.stage-try > span {
-  color: var(--fg-label-tertiary);
-  font-size: var(--fg-text-footnote);
-  margin-right: 2px;
-}
-
 .stage-well {
   position: relative;
   display: grid;
   place-items: center;
   min-width: 0;
   min-height: 0;
-  padding: 20px;
-  overflow: hidden;
-  background: var(--fg-window);
+  padding: 14px 24px 28px;
 }
 .stage-sr {
   position: absolute;
@@ -295,25 +228,11 @@ html[data-stage] .na-boot {
   box-shadow: 0 0 0 1px var(--color-line-2);
 }
 
-.stage-device[data-view="desk"] {
-  border-radius: var(--radius-sheet);
-  overflow: hidden;
-  box-shadow:
-    var(--shadow-float),
-    0 0 0 1px var(--color-line-2);
-}
-/* A phone: a bezel in the ink colour (so it reads on dark and on light), a hairline at the glass, a deep shadow. */
-.stage-device[data-view="phone"] {
-  border-radius: 48px;
-  box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--color-ink) 38%, transparent),
-    0 0 0 9px color-mix(in oklab, var(--color-ink) 17%, var(--color-bg)),
-    0 0 0 10px color-mix(in oklab, var(--color-ink) 34%, transparent),
-    0 36px 70px -18px color-mix(in oklab, var(--color-ink) 42%, transparent);
-}
-.stage-device[data-view="phone"] .stage-screen {
-  border-radius: 48px;
-}
+/* The same window and the same phone as on the landing. */
+.stage-device[data-view="desk"], .stage-device[data-view="desk"] .stage-screen { border-radius: 20px; }
+.stage-device[data-view="desk"] { box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.16)), 0 32px 80px -16px rgb(8 16 32 / 0.42); } /* token-ok: a window's shadow on a photograph */
+.stage-device[data-view="phone"], .stage-device[data-view="phone"] .stage-screen { border-radius: 40px; }
+.stage-device[data-view="phone"] { box-shadow: 0 0 0 7px #111, 0 0 0 8px rgb(255 255 255 / 0.18), 0 40px 90px -10px rgb(4 10 24 / 0.6); } /* token-ok: the device's own edge */
 .stage[data-full="true"] .stage-well {
   padding: 0;
 }
@@ -323,59 +242,6 @@ html[data-stage] .na-boot {
 }
 .stage[data-full="true"] .stage-screen {
   border-radius: 0;
-}
-
-/* The phone's status bar, island and home indicator (a picture; the app keeps clear of them). */
-.phone-chrome {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  color: var(--color-ink);
-  pointer-events: none;
-}
-.phone-status {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 47px;
-  padding: 6px 30px 0 34px;
-  font-size: 15px;
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.01em;
-}
-.phone-island {
-  position: absolute;
-  top: 11px;
-  left: 50%;
-  width: 112px;
-  height: 32px;
-  border-radius: 16px;
-  background: color-mix(in oklab, var(--color-bg) 12%, black);
-  transform: translateX(-50%);
-}
-.phone-icons {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.phone-icons svg {
-  height: 12px;
-  width: auto;
-}
-.phone-home {
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  width: 134px;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--color-ink);
-  opacity: 0.8;
-  transform: translateX(-50%);
 }
 
 /* A phone held sideways: every pixel of height goes to the app. */
@@ -388,51 +254,20 @@ html[data-stage] .na-boot {
   }
 }
 @media (max-height: 700px) {
-  .stage-host,
-  .stage-try {
+  .stage-host {
     display: none;
   }
 }
 
 @media (max-width: 899px) {
-  .stage-bar {
-    gap: 8px;
-    padding: 4px 12px;
-  }
-  .stage-scene {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-  .stage-grow {
-    display: none;
-  }
+  .stage-bar { gap: 8px; padding: 4px 12px; }
+  .stage-info { padding-inline: 12px; font-size: var(--fg-text-footnote); }
+  .stage-scene { min-width: 0; }
 }
 @media (max-width: 479px) {
-  /* One scrolling line of chips instead of a wrapped block; the brand is just the close mark. */
-  .stage-try {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    width: 100%;
-    margin: 0 -16px;
-    padding: 2px 16px;
-    box-sizing: border-box;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .stage-try::-webkit-scrollbar {
-    display: none;
-  }
-  .stage-try > * {
-    flex: 0 0 auto;
-  }
-  .stage-brand span {
-    display: none;
-  }
-  .stage-brand {
-    min-width: 44px;
-    justify-content: center;
-    margin-right: 0;
-  }
+  .stage-brand span { display: none; }
+  .stage-brand { min-width: 44px; justify-content: center; }
+  .stage-bar .stage-get { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

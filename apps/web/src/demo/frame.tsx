@@ -214,13 +214,6 @@ export async function bootFrame(q: URLSearchParams): Promise<void> {
       <DesignRoot>
         <App />
       </DesignRoot>
-      {traffic && (
-        <div className="demo-lights" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
-      )}
     </DaemonProvider>,
   );
 

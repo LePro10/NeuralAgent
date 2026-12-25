@@ -1,0 +1,12 @@
+/* The place the app stands in on every page. One lake, twice: dawn in light, night in dark (public/lake; CC0 photographs by
+   Greg Zaal and Jarod Guest, Poly Haven). The colour is the top of the picture's
+   sky: it stands there until the picture has come, and above it where a page's head is taller. */
+:root { --na-lake-tint: light-dark(#a6bcd9, #32363f); } /* token-ok: the photograph's own tone */
+.na-lake { background: var(--na-lake-tint) center 42% / cover no-repeat; }
+[data-fg-theme="light"] .na-lake { background-image: url(/lake/wide-light.webp); }
+[data-fg-theme="dark"] .na-lake { background-image: url(/lake/wide-dark.webp); }
+@media (max-width: 959px) and (orientation: portrait) {
+  :root { --na-lake-tint: light-dark(#95accc, #1f252f); } /* token-ok: the photograph's own tone */
+  [data-fg-theme="light"] .na-lake { background-image: url(/lake/tall-light.webp); }
+  [data-fg-theme="dark"] .na-lake { background-image: url(/lake/tall-dark.webp); }
+}

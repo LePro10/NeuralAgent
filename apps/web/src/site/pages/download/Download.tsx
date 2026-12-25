@@ -229,7 +229,7 @@ function Primary({ rel, main, arch }: { rel: Rel; main: string | null; arch: Mac
   const file = href ? fileName(href) : "";
   const otherMac = main === "mac" ? "mac-intel" : main === "mac-intel" ? "mac" : null;
   const label = os === "android" ? "Get the Android app" : `Download for ${rel.osLabel}`;
-  const facts = [`Version ${latest!.version}`, shortDate(latest!.pub_date), kind?.detail].filter(Boolean).join(" · ");
+  const facts = `Version ${latest!.version}, ${shortDate(latest!.pub_date)}. ${(kind?.detail ?? "").replace(" · ", ", ")}.`;
 
   let hint: ReactNode = null;
   if (os === "mac" && main) hint = <>Not notarized yet: the Terminal command below installs it without the macOS prompt.</>;
@@ -250,7 +250,7 @@ function Primary({ rel, main, arch }: { rel: Rel; main: string | null; arch: Mac
         <ButtonLink size="lg" variant="glass" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it here</ButtonLink>
       </div>
       {href && kind ? (
-        <p className="pg-note dl-small">{facts}{file && <> · <span className="dl-file">{file}</span></>}</p>
+        <p className="pg-note dl-small">{facts}</p>
       ) : os === "ios" ? null : (
         <p className="pg-note dl-small">{os === "other" ? "Pick your system below." : `No ${rel.osLabel} build in this release.`} Every build is listed under the fold.</p>
       )}

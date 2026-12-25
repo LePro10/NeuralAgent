@@ -7,6 +7,7 @@
 }
 .nf-links a {
   display: grid;
+  align-content: start;
   gap: 2px;
   padding: var(--fg-space-4) 0;
   min-height: 44px;

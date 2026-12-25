@@ -3,6 +3,7 @@
 // Never import site/base.css, site/foundation.css or anything from site/ui/index (the old foundation) next to this.
 import "fluid-goo/styles.css";
 import "./frame.css";
+import "./lake.css";
 import { countVisits } from "../ui/hit";
 
 /**
