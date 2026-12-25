@@ -162,9 +162,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-overrides:
-  fluid-goo: file:/tmp/fg-pack/fluid-goo-0.22.0.tgz
-
 importers:
 
   .:
@@ -274,8 +271,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       fluid-goo:
-        specifier: file:/tmp/fg-pack/fluid-goo-0.22.0.tgz
-        version: file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.22.0
+        version: 0.22.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^1.63.0
         version: 1.63.0(@types/react@19.3.0)(react@19.3.1)
@@ -335,8 +332,8 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0
       fluid-goo:
-        specifier: file:/tmp/fg-pack/fluid-goo-0.22.0.tgz
-        version: file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.22.0
+        version: 0.22.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^1.63.0
         version: 1.63.0(@types/react@19.3.0)(react@19.3.1)
@@ -391,8 +388,8 @@ importers:
   packages/ui:
     dependencies:
       fluid-goo:
-        specifier: file:/tmp/fg-pack/fluid-goo-0.22.0.tgz
-        version: file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.22.0
+        version: 0.22.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^1.61.0
         version: 1.63.0(@types/react@19.3.0)(react@19.3.1)
@@ -1066,9 +1063,8 @@ packages:
       picomatch:
         optional: true
 
-  fluid-goo@file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz:
-    resolution: {integrity: sha512-bwGFuFEouOQEJYBV6nwDwMctJZBf9KoY6CIWp9RGWYzCsGyFRUXpp1AaZDoJFCc6/YrHV25ZZNcMwZGfgEBXPg==, tarball: file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz}
-    version: 0.22.0
+  fluid-goo@0.22.0:
+    resolution: {integrity: sha512-fjKQmqrFZKQOGvldItakb8D/8b1vlLCHWF697/LqsQUVjtyyCj0fh7sn6r9Kat1Qa4/eewdNAnapAbkRhEFi9w==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -2111,7 +2107,7 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  fluid-goo@file:../../../../tmp/fg-pack/fluid-goo-0.22.0.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  fluid-goo@0.22.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
