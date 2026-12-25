@@ -7,6 +7,7 @@ import { usePhoneNav } from "../../lib/phoneRoute";
 import { useOpenAgent } from "../../lib/openAgent";
 import { useDaemon } from "../../lib/store";
 import { AgentList } from "../agents/AgentList";
+import { boardOf } from "../agents/board";
 import { StartRows } from "../agents/StartRows";
 import { useOffline } from "./ConnectionBanner";
 import { NewAgentMenu } from "./NewAgentMenu";
@@ -22,6 +23,7 @@ export function useInbox(project?: string): Inbox {
 
 export function AgentsInbox() {
   const inbox = useInbox();
+  const board = useMemo(() => boardOf(inbox), [inbox]);
   const loaded = useHasState();
   const retap = usePhoneNav((s) => (s.tab === "agents" ? s.retap : 0));
   const openAgent = useOpenAgent();
@@ -65,9 +67,11 @@ export function AgentsInbox() {
             label="Agents"
             onOpen={openAgent}
             sections={[
-              { id: "needs", label: "Needs you", items: inbox.needs },
+              { id: "needs", label: "Needs you", items: board.needs },
+              { id: "failed", label: "Failed", items: board.failed },
               { id: "working", label: "Working", items: inbox.working },
-              { id: "finished", label: "Finished", items: inbox.done, folds: true },
+              // What was not looked at first, so folding never hides it.
+              { id: "finished", label: "Finished", items: [...board.finished, ...board.others], folds: true },
             ]}
           />
           {!offline && <StartRows onStarted={(s) => openAgent(s.id)} />}

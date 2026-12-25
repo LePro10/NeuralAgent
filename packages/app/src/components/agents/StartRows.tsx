@@ -7,7 +7,8 @@ import { launchable } from "../../lib/profiles";
 import { useDaemon, useUi } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
 import { sortWorkspaces } from "../desktop/attention";
-import { agentFor, orderAgents, readLast, recentProjects } from "./start";
+import { choiceDetails, dedupeAgents } from "../workspace/agents";
+import { agentFor, lastFirst, readLast, recentProjects } from "./start";
 import { useStartAgent } from "./useStartAgent";
 
 interface Row {
@@ -17,9 +18,6 @@ interface Row {
   label: string;
   detail?: string;
 }
-
-/** What tells two agents of the same name apart: their command line ("claude --model haiku"). */
-export const commandLine = (p: Profile) => [p.command.split("/").pop() ?? p.command, ...p.args].join(" ").trim();
 
 /** Projects offered across the computer, and agents in one project ("+" has all of them). */
 const PROJECTS = 3;
@@ -34,17 +32,16 @@ export function StartRows({ workspaceId, onStarted }: { workspaceId?: string; on
   const { start, starting } = useStartAgent(onStarted);
 
   const rows = useMemo<Row[]>(() => {
-    const agents = launchable(profiles, catalog);
+    const agents = dedupeAgents(launchable(profiles, catalog));
     const last = readLast();
     if (workspaceId) {
-      const names = new Map<string, number>();
-      for (const p of agents) names.set(p.name, (names.get(p.name) ?? 0) + 1);
-      return orderAgents(agents, last.by?.[workspaceId] ?? last.profile).slice(0, AGENTS).map((p) => ({
+      const details = choiceDetails(agents);
+      return lastFirst(agents, last.by?.[workspaceId] ?? last.profile).slice(0, AGENTS).map((p) => ({
         key: p.id,
         workspace: workspaceId,
         profile: p,
         label: p.name,
-        detail: (names.get(p.name) ?? 0) > 1 ? commandLine(p) : undefined,
+        detail: details[p.id],
       }));
     }
     return recentProjects(sortWorkspaces(workspaces), Object.values(sessions ?? {}), last, PROJECTS).flatMap((w) => {

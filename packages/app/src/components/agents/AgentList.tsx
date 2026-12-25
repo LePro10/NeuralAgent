@@ -12,7 +12,7 @@ import { fold } from "./board";
 import { AgentRow } from "./rows";
 
 export interface AgentSection {
-  id: "needs" | "working" | "finished" | "others";
+  id: "needs" | "failed" | "working" | "finished" | "others";
   label: string;
   items: InboxItem[];
   /** A long one shows its newest rows and "Show 23 more" (board.ts `fold`). */

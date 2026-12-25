@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { saidLine, workingLine } from "./said.ts";
+import { liveWords, saidLine, workingLine } from "./said.ts";
 
 const s = { title: "Fix the flaky auth tests" };
 
@@ -25,4 +25,12 @@ test("a working agent says what it does now", () => {
   assert.equal(workingLine(s), "Reading Button.tsx");
   assert.equal(workingLine({ ...s, last_line: undefined }), "Check the forms");
   assert.equal(workingLine({ title: "x" }), "");
+  assert.equal(workingLine({ ...s, last_line: "* Working (12s - esc to interrupt)" }), "Check the forms");
+});
+
+test("a working line keeps its words, not its counters", () => {
+  assert.equal(liveWords("✻ Pondering… (29s · ↓ 1.2k tokens)"), "Pondering…");
+  assert.equal(liveWords("* Working (12s - esc to interrupt)"), "Working");
+  assert.equal(liveWords("✻ Pondering…… (4s · ↓ 1.2k tok"), "Pondering…");
+  assert.equal(liveWords("Running tests (unit)"), "Running tests (unit)");
 });

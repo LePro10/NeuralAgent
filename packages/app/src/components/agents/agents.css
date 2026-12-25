@@ -1,7 +1,7 @@
 /*
  * Agents as lists (AgentList.tsx, rows.tsx, StartRows.tsx), on the phone and on the desktop's
  * Agents page. No boxes: headings, titles, lines and answers stand on one left edge; colour lives
- * on the row's own edge, outside that column. Colours, radii and type come from the tokens.
+ * in the status symbol. Colours, radii and type come from the tokens.
  */
 @layer components {
   .na-agents {
@@ -11,7 +11,7 @@
     min-width: 0;
   }
 
-  /* The rows run to the list's edges (the edge light); their text is inset by the gutter. */
+  /* The rows run to the list's edges (press and hover); their text is inset by the gutter. */
   .na-agents,
   .na-list {
     --na-gutter: var(--fg-space-4);
@@ -38,10 +38,6 @@
     font-weight: var(--fg-weight-regular);
   }
 
-  .na-list[data-section='needs'] > .na-list__heading {
-    color: var(--fg-system-orange);
-  }
-
   .na-list__rows {
     margin: 0;
     padding: 0;
@@ -64,40 +60,6 @@
     pointer-events: none;
   }
 
-  /* The light on the row's edge. Still: nothing moves in a list at rest. */
-  .na-agent-row::before {
-    content: '';
-    position: absolute;
-    z-index: 2;
-    inset-block: var(--fg-space-2);
-    inset-inline-start: 0;
-    width: 3px;
-    border-radius: var(--fg-radius-full);
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .na-agent-row:is([data-state='working'], [data-state='starting'])::before {
-    background: linear-gradient(var(--fg-ai-p1), var(--fg-ai-p2), var(--fg-ai-p3), var(--fg-ai-p4));
-    opacity: 0.55;
-  }
-
-  .na-agent-row[data-state='waiting']::before {
-    background: var(--fg-system-orange);
-    box-shadow: 0 0 10px 1px var(--fg-system-orange);
-    opacity: 1;
-  }
-
-  .na-agent-row[data-state='error']::before {
-    background: var(--fg-system-red);
-    opacity: 1;
-  }
-
-  /* Only "needs you" is loud: a wash from that edge, gone before it could read as a box. */
-  .na-agent-row[data-state='waiting'] .na-agent-row__body {
-    background: linear-gradient(to right, color-mix(in srgb, var(--fg-system-orange) 14%, transparent), transparent 62%);
-  }
-
   .na-agent-row__body {
     display: flex;
     position: relative;
@@ -112,8 +74,8 @@
   /* Title and time on one line, what it says under them. */
   .na-agent-row__head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'open time' 'line line';
+    grid-template-columns: minmax(0, 1fr) auto var(--fg-space-4);
+    grid-template-areas: 'open time mark' 'line line line';
     align-items: center;
     column-gap: var(--fg-space-3);
     row-gap: var(--fg-space-1);
@@ -165,12 +127,10 @@
     white-space: nowrap;
   }
 
-  .na-agent-row__unread {
-    flex: none;
-    width: var(--fg-space-2);
-    height: var(--fg-space-2);
-    border-radius: var(--fg-radius-full);
-    background: var(--fg-accent);
+  .na-agent-row__mark {
+    grid-area: mark;
+    display: grid;
+    place-items: center;
   }
 
   .na-agent-row__time {
@@ -203,19 +163,11 @@
     font-weight: var(--fg-weight-regular);
   }
 
-  .na-agent-row__word {
-    font-weight: var(--fg-weight-semibold);
-  }
-
-  .na-agent-row[data-state='error'] .na-agent-row__word {
-    color: var(--fg-system-red);
-  }
-
   /* With a mouse the menu button takes the time's place. */
   .na-agent-row__more {
     position: absolute;
     top: var(--fg-space-2);
-    inset-inline-end: var(--fg-space-2);
+    inset-inline-end: calc(var(--na-gutter) + var(--fg-space-5));
     opacity: 0;
   }
 
@@ -353,8 +305,8 @@
     }
 
     .na-board .na-list:not([data-section='needs']) .na-agent-row__head {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) var(--fg-space-7);
-      grid-template-areas: 'open line time';
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) var(--fg-space-12) var(--fg-space-4);
+      grid-template-areas: 'open line time mark';
     }
 
     .na-board .na-list:not([data-section='needs']) .na-agent-row__line {

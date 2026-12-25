@@ -33,6 +33,8 @@ import { HistoryPage } from "../HistoryPage";
 import { NeuralPage } from "../NeuralPage";
 import { PhoneSettingsRoot, PhoneSettingsSection } from "../SettingsPage";
 import { UsagePage } from "../UsagePage";
+import { failureKey } from "../desktop/attention";
+import type { Inbox } from "../../lib/inbox";
 import { AgentScreen, type AgentBody } from "./AgentScreen";
 import { AgentsInbox, useInbox } from "./AgentsInbox";
 import { OfflineContext, useConnectionWords } from "./ConnectionBanner";
@@ -146,6 +148,20 @@ function PaneScope({ id, children }: { id: string; children: ReactNode }) {
   return <>{children}</>;
 }
 
+/**
+ * What the Agents tab's badge counts. A failure has been looked at once the list (the Agents tab's
+ * root) or its own screen showed it, as on the desktop (DesktopApp).
+ */
+function useBadge(inbox: Inbox, listShown: boolean, sid: string | null) {
+  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
+  const failed = useMemo(() => inbox.needs.filter((i) => i.s.status === "error").map((i) => i.s), [inbox]);
+  useEffect(() => {
+    const keys = failed.filter((s) => listShown || s.id === sid).map(failureKey);
+    setSeen((old) => (keys.every((k) => old.has(k)) ? old : new Set([...old, ...keys])));
+  }, [failed, listShown, sid]);
+  return { waiting: inbox.needs.length - failed.length, broken: failed.filter((s) => !seen.has(failureKey(s))).length };
+}
+
 // ───────────── the app ─────────────
 
 const TAB_IDS = PHONE_TABS.map((t) => t.id);
@@ -173,7 +189,8 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   const sid = top?.k === "agent" ? top.sid : null;
   const session = useDaemon((c) => (sid ? c.state?.sessions[sid] : undefined));
   // Another agent waits for you while this one is open: Back says so.
-  const others = sid ? inbox.needs.some((i) => i.id !== sid) : false;
+  const others = sid ? inbox.needs.some((i) => i.id !== sid && i.s.status !== "error") : false;
+  const { waiting, broken } = useBadge(inbox, tab === "agents" && stack.length === 0, sid);
 
   // The page under the top one names Back.
   const under = useDaemon((c) => {
@@ -205,7 +222,9 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
     label,
     icon: <Icon />,
     href: `#/${id}`,
-    badge: id === "agents" && inbox.counts.needs ? inbox.counts.needs : undefined,
+    // The sidebar's rule: orange, how many wait; with nobody waiting, red, the failures not looked at.
+    badge: id === "agents" ? waiting || broken || undefined : undefined,
+    badgeTone: waiting ? "warning" : "danger",
   }));
 
   // The AI light as chosen in Settings → Appearance, place by place (design.ts; default: all on):

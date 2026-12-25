@@ -1,7 +1,7 @@
 // The desktop's Agents page: the phone's inbox (lib/inbox.ts) laid out for a big screen. Same
 // sections and words; "Finished" keeps only what finished and was not looked at yet, the rest
 // (ready, ended) goes to a quiet "Other agents" that folds when it is long. A project filter narrows
-// everything except "Needs you": with the page open nothing else calls you (the toolbar's capsule
+// everything except "Needs you" and "Failed": with the page open nothing else calls you (the toolbar's capsule
 // stays away), so a filter must never hide an agent that waits for you.
 // Pure, so it is unit-tested (board.test.ts); the page only renders it.
 import type { Workspace } from "@neuralagent/protocol";
@@ -9,8 +9,10 @@ import type { Inbox, InboxItem } from "../../lib/inbox.ts";
 import { sortWorkspaces } from "../desktop/attention.ts";
 
 export interface Board {
-  /** Waiting for an answer, or failed: in every project. */
+  /** Waiting for your answer: in every project. */
   needs: InboxItem[];
+  /** Stopped with an error: in every project. Never counted as "needs you". */
+  failed: InboxItem[];
   working: InboxItem[];
   /** Done and not looked at yet (looking at it turns it to "Ready"). */
   finished: InboxItem[];
@@ -23,7 +25,8 @@ const finished = (i: InboxItem) => i.s.alive && i.s.status === "done";
 export function boardOf(inbox: Inbox, project?: string): Board {
   const mine = (i: InboxItem) => !project || i.s.workspace_id === project;
   return {
-    needs: inbox.needs,
+    needs: inbox.needs.filter((i) => i.s.status !== "error"),
+    failed: inbox.needs.filter((i) => i.s.status === "error"),
     working: inbox.working.filter(mine),
     finished: inbox.done.filter((i) => mine(i) && finished(i)),
     others: inbox.done.filter((i) => mine(i) && !finished(i)),

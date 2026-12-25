@@ -11,8 +11,8 @@ import { useCatalogSheet, useClient, useDaemon, usePlatform, useUi } from "../..
 import { addWorkspaceFlow } from "../AddWorkspace";
 import { AgentLogo } from "../AgentLogo";
 import { sortWorkspaces } from "../desktop/attention";
-import { orderAgents, readLast } from "../agents/start";
-import { commandLine } from "../agents/StartRows";
+import { readLast } from "../agents/start";
+import { choiceDetails, dedupeAgents, orderAgents } from "../workspace/agents";
 import { useStartAgent } from "../agents/useStartAgent";
 import { useBackCloses } from "./overlay";
 
@@ -44,9 +44,9 @@ export function NewAgentMenu({ trigger, workspaceId }: { trigger: ReactNode; wor
   const last = readLast();
   const has = (id?: string) => (id && workspaces.some((w) => w.id === id) ? id : undefined);
   const project = workspaces.find((w) => w.id === (has(workspaceId) ?? has(picked) ?? has(last.project) ?? workspaces[0]?.id));
-  const agents = orderAgents(launchable(profiles, catalog), (project && last.by?.[project.id]) ?? last.profile);
-  const names = new Map<string, number>();
-  for (const p of agents) names.set(p.name, (names.get(p.name) ?? 0) + 1);
+  // The one fixed order of every launcher: an agent keeps its place.
+  const agents = orderAgents(dedupeAgents(launchable(profiles, catalog)));
+  const details = choiceDetails(agents);
 
   const addFolder = () =>
     void addWorkspaceFlow(client, platform).then((w) => {
@@ -85,13 +85,13 @@ export function NewAgentMenu({ trigger, workspaceId }: { trigger: ReactNode; wor
         // Where it starts stands first: the one thing to check before the tap.
         ...(workspaceId
           ? [{ heading: `Start in ${project.name}` }]
-          : [{ label: `In ${project.name}`, icon: <FolderIcon />, keepOpen: true, onSelect: () => setChoosing(true) }, { separator: true as const }]),
+          : [{ label: <span className="na-menu__change">In {project.name}<small>Change</small></span>, icon: <FolderIcon />, keepOpen: true, onSelect: () => setChoosing(true) }, { separator: true as const }]),
         ...agents.map((p) => ({
           label:
-            (names.get(p.name) ?? 0) > 1 ? (
+            details[p.id] ? (
               <span className="na-menu__two">
                 {p.name}
-                <small>{commandLine(p)}</small>
+                <small>{details[p.id]}</small>
               </span>
             ) : (
               p.name

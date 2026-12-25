@@ -1,6 +1,6 @@
 // Desktop: the Agents page, the app's start page. It answers one question: who wants me, what are
 // they all doing, and it lets me answer without leaving. One reading column: "Needs you" first, with
-// the question and Allow / Deny in place; "Working" with what each does now; "Finished" (done, not
+// the question and Allow / Deny in place; then "Failed"; "Working" with what each does now; "Finished" (done, not
 // looked at yet); then the quiet rest, folded when long; then a one-tap start. The same rows as the
 // phone (agents/AgentList.tsx). A row opens the agent in its workspace. With agents in many projects
 // a filter in the toolbar narrows the lists; it never hides who needs you (agents/board.ts).
@@ -100,6 +100,7 @@ export function AgentsDashboard() {
             note={board.needs.length === 0 && <p className="na-board__calm">Nothing needs you right now</p>}
             sections={[
               { id: "needs", label: "Needs you", items: board.needs },
+              { id: "failed", label: "Failed", items: board.failed },
               { id: "working", label: "Working", items: board.working },
               { id: "finished", label: "Finished", items: board.finished },
               { id: "others", label: "Other agents", items: board.others, folds: true },
@@ -169,8 +170,9 @@ function NewAgent({ prominent }: { prominent?: boolean }) {
       aria-label="New agent"
       placement={prominent ? "bottom-start" : "bottom-end"}
       items={items}
+      // In the toolbar it stays quiet: the one filled thing is the answer a row waits for.
       trigger={
-        <Button variant="primary" size={prominent ? "md" : "sm"} leadingIcon={<PlusIcon />}>
+        <Button variant={prominent ? "primary" : "soft"} size={prominent ? "md" : "sm"} leadingIcon={<PlusIcon />}>
           New agent
         </Button>
       }
