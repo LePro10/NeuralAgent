@@ -45,7 +45,7 @@ export function Palette({ open, onOpenChange, pages, workspaces, markOf, shown, 
   const core = useCoreAvailable();
   const sessions = useDaemon((c) => (open ? c.state?.sessions : undefined));
   const profiles = useDaemon((c) => c.state?.profiles);
-  const choices = useAgentChoices(shown?.id ?? "");
+  const choices = useAgentChoices();
   const agents = useMemo(() => {
     const rank = { needs: 0, failed: 1, working: 2, done: 3 } as const;
     const of = (s: Session) => rowMark([s], false);

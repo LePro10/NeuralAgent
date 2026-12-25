@@ -5,6 +5,7 @@ import { UpdateDialog } from "./components/UpdateDialog";
 import { StartMoments } from "./components/tour/StartMoments";
 import { AgentCatalog } from "./components/AgentCatalog";
 import { CallScreen } from "./components/CallScreen";
+import { rowOnScreen } from "./components/desktop/attention";
 import { DesktopApp, useShownWorkspace } from "./components/desktop/DesktopApp";
 import { PhoneApp } from "./components/phone/PhoneApp";
 import { ChangesSheet } from "./components/ChangesSheet";
@@ -175,7 +176,10 @@ export function App() {
       const title = s?.title ?? "Agent";
       if (wantsSound(mode)) chime(ev.kind);
       if (looking) {
-        toast(`${title}: ${ALERT_TEXT[ev.kind]}`, {
+        // It comes loose from that agent's row (or its workspace's) and goes back there.
+        toast(title, {
+          detail: ALERT_TEXT[ev.kind],
+          from: () => rowOnScreen(ev.session_id, s?.workspace_id),
           actionLabel: "Open",
           undo: () => (phoneRef.current ? phoneRouter().openAgent(ev.session_id) : setOpening(ev.session_id)),
           tone: ev.kind === "error" ? "danger" : undefined,

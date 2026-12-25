@@ -1,10 +1,11 @@
-// "Add workspace": a library Dialog that asks where the project is and lets you pick its folder.
+// "Add workspace": a library Dialog that opens on the folders of this computer. That is what nearly
+// everybody wants, so nothing is asked first.
 //
-//   where    this computer or another computer over SSH (the hosts used before, then the ones
-//            from ~/.ssh/config, or a new one)
-//   browse   the folders of that computer through the daemon, in this dialog: quick places
-//            (where your projects are, home, recent workspaces, the usual project folders) and
-//            the folder tree. On this computer the app's system dialog is one button away.
+//   browse   a computer's folders through the daemon: quick places (where your projects are, home,
+//            recent workspaces, the usual project folders) and the folder tree. On this computer the
+//            app's system dialog is one button away.
+//   hosts    behind "Another computer…": the SSH hosts used before, then the ones from
+//            ~/.ssh/config, or a new one; picking one shows its folders
 //
 // R8: "This computer" used to open the system's folder dialog at once. macOS's open panel takes
 // 0.7-1.6 s to build and slide in (measured with a bare AppKit probe, research-local/round-
@@ -84,7 +85,8 @@ export async function changeFolderFlow(client: Client, platform: Platform, w: Wo
   }
 }
 
-type Step = { kind: "where" } | { kind: "browse"; ssh?: SshHost };
+/** The folders come first: this computer's, and behind "Another computer…" the ones over SSH. */
+type Step = { kind: "hosts" } | { kind: "browse"; ssh?: SshHost };
 
 /** Mounted once (App.tsx); opens while `addWorkspaceFlow` waits for an answer. */
 export function AddWorkspaceSheet() {
@@ -93,20 +95,17 @@ export function AddWorkspaceSheet() {
   const platform = usePlatform();
   const workspaces = useDaemon((c) => c.state?.workspaces);
   const open = resolve !== null;
-  const [step, setStep] = useState<Step>({ kind: "where" });
+  const [step, setStep] = useState<Step>({ kind: "browse" });
   const [known, setKnown] = useState<SshKnown[]>([]);
   const [text, setText] = useState("");
   const [form, setForm] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setStep({ kind: "where" });
+    setStep({ kind: "browse" });
     setText("");
     setForm(false);
     client.req<SshKnown[]>({ m: "ssh_hosts" }).then(setKnown, () => setKnown([]));
-    // This computer's places, ahead of the click that shows them.
-    localRoots = client.req<FsRoots>({ m: "fs_roots", p: {} });
-    localRoots.catch(() => (localRoots = null));
   }, [open, client]);
 
   // Hosts used before come first, then the ones from ~/.ssh/config.
@@ -131,37 +130,14 @@ export function AddWorkspaceSheet() {
       open={open}
       onOpenChange={(o) => !o && done(null)}
       size="md"
-      title={step.kind === "where" ? "Add a workspace" : "Choose the project folder"}
+      title={step.kind === "hosts" ? "Another computer" : "Choose a project folder"}
       description={
-        step.kind === "where"
-          ? "A workspace is a project folder. The agents you start there run side by side in panes."
-          : step.ssh
-            ? `On ${sshLabel(step.ssh)}`
-            : "On this computer"
-      }
-      footer={
-        step.kind === "where" ? (
-          <Button variant="soft" onClick={() => done(null)}>
-            Cancel
-          </Button>
-        ) : undefined
+        step.kind === "hosts" ? "Its agents run there, over your own ssh." : step.ssh ? `On ${sshLabel(step.ssh)}` : "Its agents run side by side in one workspace."
       }
     >
-      {step.kind === "where" ? (
+      {step.kind === "hosts" ? (
         <div className="na-add">
-          <SettingsGroup>
-            <SettingRow
-              icon={<FolderIcon />}
-              iconColor="blue"
-              label="This computer"
-              description="Browse its folders"
-              onClick={() => setStep({ kind: "browse" })}
-            />
-          </SettingsGroup>
-          <SettingsGroup
-            title="Another computer (SSH)"
-            footer="NeuralAgent connects with your own ssh, so your keys and ~/.ssh/config apply. Nothing to install there."
-          >
+          <SettingsGroup footer="Your keys and ~/.ssh/config apply. Nothing to install there.">
             {hosts.map((h) => (
               <SettingRow key={sshLabel(h.host)} icon={<DisplayIcon />} iconColor="green" label={sshLabel(h.host)} description={h.detail} onClick={() => setStep({ kind: "browse", ssh: h.host })} />
             ))}
@@ -192,11 +168,17 @@ export function AddWorkspaceSheet() {
               <SettingRow icon={<PlusIcon />} iconColor="gray" label="New SSH connection" description="user@host, or a name from ~/.ssh/config" onClick={() => setForm(true)} />
             )}
           </SettingsGroup>
+          <div className="na-add__foot">
+            <Button variant="soft" onClick={() => setStep({ kind: "browse" })}>
+              Back
+            </Button>
+          </div>
         </div>
       ) : (
         <Browse
+          key={step.ssh ? sshLabel(step.ssh) : ""}
           ssh={step.ssh}
-          onBack={() => setStep({ kind: "where" })}
+          onHosts={() => setStep({ kind: "hosts" })}
           onPick={(path) => done({ kind: "path", path, ssh: step.ssh })}
           system={!step.ssh && platform.pickFolder ? { label: platform.trafficLights ? "Choose in Finder…" : "Choose in a window…", pick: () => done({ kind: "native" }) } : undefined}
         />
@@ -216,11 +198,8 @@ const NEEDS_FDA = "Needs Full Disk Access on the Mac";
 const lastPart = (p: string) => p.replace(/\/+$/, "").split("/").pop() || p;
 const parentOf = (p: string) => p.replace(/\/+$/, "").replace(/\/[^/]*$/, "") || "/";
 
-/** This computer's `fs_roots`, asked for when the dialog opens. */
-let localRoots: Promise<FsRoots> | null = null;
-
 /** The folders of a computer through the daemon: quick places, then the tree under the chosen place. */
-function Browse({ ssh, onBack, onPick, system }: { ssh?: SshHost; onBack: () => void; onPick: (path: string) => void; system?: { label: string; pick: () => void } }) {
+function Browse({ ssh, onHosts, onPick, system }: { ssh?: SshHost; onHosts: () => void; onPick: (path: string) => void; system?: { label: string; pick: () => void } }) {
   const client = useClient();
   const workspaces = useDaemon((c) => c.state?.workspaces);
   const [roots, setRoots] = useState<FsRoots | null>(null);
@@ -228,6 +207,8 @@ function Browse({ ssh, onBack, onPick, system }: { ssh?: SshHost; onBack: () => 
   const [place, setPlace] = useState<string | null>(null);
   const [tree, setTree] = useState<TreeNode[] | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  // The home folder is only where the list starts: it counts as the choice once its chip was pressed.
+  const [meant, setMeant] = useState(false);
   const on = ssh ? { ssh } : {};
 
   const nodesOf = (l: Listing): TreeNode[] =>
@@ -252,7 +233,7 @@ function Browse({ ssh, onBack, onPick, system }: { ssh?: SshHost; onBack: () => 
   const usual = recent[0] && parentOf(recent[0].path);
 
   useEffect(() => {
-    (!ssh && localRoots ? localRoots : client.req<FsRoots>({ m: "fs_roots", p: on })).then(
+    client.req<FsRoots>({ m: "fs_roots", p: on }).then(
       (r) => {
         setRoots(r);
         setPlace(usual && usual !== r.home && usual.startsWith(r.home) ? usual : r.home);
@@ -287,7 +268,7 @@ function Browse({ ssh, onBack, onPick, system }: { ssh?: SshHost; onBack: () => 
         ...roots.projects.filter((p) => !p.needs_fda).map((p) => ({ value: p.path, label: p.name, icon: <FolderIcon /> })),
       ].filter((p, i, all) => all.findIndex((q) => q.value === p.value) === i)
     : [];
-  const target = picked ?? place;
+  const target = picked ?? (place !== roots?.home || meant ? place : null);
 
   if (failed)
     return (
@@ -299,8 +280,8 @@ function Browse({ ssh, onBack, onPick, system }: { ssh?: SshHost; onBack: () => 
           description={ssh ? `${failed} If it asks for a password, add it anyway: the first terminal there asks once, then everything works.` : failed}
           actions={
             <>
-              <Button variant="soft" onClick={onBack}>
-                Back
+              <Button variant="soft" onClick={onHosts}>
+                {ssh ? "Back" : "Another computer…"}
               </Button>
               {ssh && <Button onClick={() => onPick("~")}>Add anyway</Button>}
             </>
@@ -312,7 +293,7 @@ function Browse({ ssh, onBack, onPick, system }: { ssh?: SshHost; onBack: () => 
   return (
     <div className="na-add">
       {places.length > 0 && (
-        <ChipGroup type="single" size="sm" aria-label="Places" value={place ?? undefined} onValueChange={(v) => v && setPlace(v)} options={places} />
+        <ChipGroup type="single" size="sm" aria-label="Places" value={place ?? undefined} onClick={() => setMeant(true)} onValueChange={(v) => v && setPlace(v)} options={places} />
       )}
       <div className="na-add__tree">
         {tree === null ? (
@@ -337,8 +318,8 @@ function Browse({ ssh, onBack, onPick, system }: { ssh?: SshHost; onBack: () => 
         )}
       </div>
       <div className="na-add__foot">
-        <Button variant="soft" onClick={onBack}>
-          Back
+        <Button variant={ssh ? "soft" : "plain"} onClick={onHosts}>
+          {ssh ? "Back" : "Another computer…"}
         </Button>
         {system && (
           <Button variant="plain" onClick={system.pick}>
@@ -347,7 +328,7 @@ function Browse({ ssh, onBack, onPick, system }: { ssh?: SshHost; onBack: () => 
         )}
         <span className="na-add__space" />
         <Button disabled={!target} onClick={() => target && onPick(target)}>
-          Add “{target ? lastPart(target) : "…"}”
+          {target ? `Add “${lastPart(target)}”` : "Add"}
         </Button>
       </div>
     </div>

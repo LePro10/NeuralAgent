@@ -1,141 +1,96 @@
-// Agents as rows of Fluid Goo's SessionList, the same on the phone (phone/AgentList.tsx) and on the
-// desktop's Agents page (AgentsDashboard.tsx): the agent's mark and title, project, time, the one
-// status mark, and a line of what the agent said. An agent that asks yes or no is answered right in
-// its row; anything richer (a question with options, a plan) opens its screen.
+// One agent as a row, the same on the phone and on the desktop's Agents page (AgentList.tsx): the
+// agent's mark and title, the time, and one line about it (what it asks, what it does now, why it
+// failed, what it said). An agent that asks yes or no is answered right under its question;
+// anything richer (a question with options, a plan) is answered on its screen.
 //
-// A row wears the AI light of its agent's pane, so the list tells at a glance who works and who
-// needs you, and stays calm with many rows lit (agents.css): a faint, still spectrum while it
-// works, orange while it waits for you, a steady red while it has failed (off when the AI light is
-// off in Settings → Appearance). A finished agent you have not looked at yet is "unread" (the
-// list's blue dot and bold title).
+// Rows have no box: everything stands on the list's one left edge. Colour sits outside the text, on
+// the row's own edge (agents.css): orange where it needs you, red where it failed, a faint spectrum
+// while it works (off with the AI light in Settings → Appearance).
+//
+// The row's menu: right click or touch and hold, Shift+F10; a swipe on touch; a button on hover
+// with a mouse.
 import type { CvPrompt, Session } from "@neuralagent/protocol";
-import { haptic, useAiLight } from "@neuralagent/ui";
-import { Button, IntelligenceLight, type IntelligenceTone, type SessionListItem, type SessionState } from "fluid-goo";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { haptic } from "@neuralagent/ui";
+import { Button, EllipsisIcon, Menu, SwipeActions, useContextMenu, type MenuEntry, type SwipeAction } from "fluid-goo";
+import { useEffect, useState } from "react";
 import { humanError } from "../../lib/agentReason";
-import { agentSays } from "../../lib/agentui";
-import type { InboxItem } from "../../lib/inbox";
+import { agentSays, shortAgo } from "../../lib/agentui";
 import { sessionStateOf } from "../../lib/status";
 import { useClient, useDaemon } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
+import { useBackCloses } from "../phone/overlay";
 import { promptQuestion, quickAnswer } from "../phone/quickAnswer";
-import { saidLine } from "./said";
+import { saidLine, workingLine } from "./said";
 
-/** How many waiting rows may follow their CLI's menu live (each is a conversation subscription). */
-const LIVE_ANSWERS = 4;
+export interface AgentRowProps {
+  s: Session;
+  /** The project's name, left out where the list is one project's. */
+  project?: string;
+  now: number;
+  /** A finger: swipe for Stop and Close. A mouse: the menu button on hover. */
+  touch: boolean;
+  /** Follow this agent's menu live (each is a conversation subscription). */
+  live: boolean;
+  menu: MenuEntry[];
+  swipe: SwipeAction[];
+  onOpen: () => void;
+}
 
-/**
- * The rows for some agents. `showProject` names the project under the title (left out where the
- * list is one project's). One call per list: it counts the live answers.
- */
-export function useAgentRows(showProject: (s: Session) => boolean): (items: InboxItem[]) => SessionListItem[] {
-  const profiles = useDaemon((c) => c.state?.profiles);
-  const workspaces = useDaemon((c) => c.state?.workspaces);
+export function AgentRow({ s, project, now, touch, live, menu, swipe, onOpen }: AgentRowProps) {
+  const profile = useDaemon((c) => c.state?.profiles.find((p) => p.id === s.profile_id));
   const notices = useDaemon((c) => c.state?.orchestrator?.messages);
-  return (items) => {
-    let live = 0;
-    return items.map(({ s }) => {
-      const said = saidLine(s, agentSays(s, notices));
-      const waiting = s.alive && s.status === "waiting";
-      const profile = profiles?.find((p) => p.id === s.profile_id);
-      const claude = profile?.engine === "claude";
-      const status = sessionStateOf(s.status, s.alive);
-      let preview: ReactNode = said || undefined;
-      // A Claude agent's menu comes live (its question, Allow / Deny); others say what they said.
-      if (waiting && (said || claude)) preview = <Ask s={s} said={said} live={claude && live++ < LIVE_ANSWERS} />;
-      else if (s.status === "error") preview = humanError(said || saidLine(s, s.last_line ?? "")).text;
-      return {
-        id: s.id,
-        title: (
-          <>
-            <RowLight status={status} />
-            {profile && <AgentLogo profile={profile} size={15} className="na-row__logo" />}
-            {s.title}
-          </>
-        ),
-        folder: showProject(s) ? workspaces?.find((w) => w.id === s.workspace_id)?.name : undefined,
-        status,
-        updatedAt: s.status_since,
-        // Finished and not looked at yet (D97): the list's own "something new here".
-        unread: s.alive && s.status === "done",
-        preview,
-      };
-    });
-  };
-}
+  const { getTriggerProps, menu: popup, open: popped, close } = useContextMenu<Session>({ items: menu, "aria-label": `More for ${s.title}` });
+  // Android's Back closes the menu first.
+  useBackCloses(popped, close);
+  const state = sessionStateOf(s.status, s.alive);
+  const working = state === "working" || state === "starting";
+  const waiting = state === "waiting";
+  const failed = state === "error";
+  // Only a working agent shows its screen's last line; at rest that is shell and CLI furniture.
+  // And what a waiting one was asked earlier is not its question.
+  const said = saidLine(s, agentSays({ ...s, last_line: undefined, prompt: state === "waiting" ? undefined : s.prompt }, notices));
+  const line = waiting ? "" : failed ? humanError(said || saidLine(s, s.last_line ?? "")).text : working ? workingLine(s) : said;
+  const word = failed ? "Failed" : state === "ended" ? "Ended" : "";
 
-/**
- * The AI light on an agent's row: Fluid Goo's IntelligenceLight on the row's edge, as on its pane.
- * fluid-goo gap: a SessionList item has no slot on the row itself, so this sits in the title (a
- * hidden anchor) and puts the light into the row element (the light reads its host's corners; the
- * row clips it). It glows up in place: a list that comes into view must not pour ten lights at once.
- * Unlike a pane's light (one red pulse, then off), a failed row stays lit: the list is where you
- * look for what went wrong.
- */
-const ROW_TONE: Partial<Record<SessionState, IntelligenceTone>> = { working: "run", waiting: "attention", error: "error" };
-
-function RowLight({ status }: { status: SessionState }) {
-  const anchor = useRef<HTMLSpanElement>(null);
-  const [host, setHost] = useState<HTMLElement | null>(null);
-  // The row element can only be found once it is in the document (and a row that moves to another
-  // section may be a new element): looked up after every render; an unchanged host does not re-render.
-  useLayoutEffect(() => setHost(anchor.current?.closest<HTMLElement>(".fg-session-list__row") ?? null));
-  const settings = useAiLight();
-  const tone = ROW_TONE[status];
-  const on = settings.window !== "off" && !!tone;
-  return (
-    <>
-      <span ref={anchor} hidden />
-      {host && createPortal(<IntelligenceLight active={on} variant="edge" tone={tone ?? "run"} palette={settings.palette} entrance="glow" className="na-row__light" />, host)}
-    </>
+  const body = (
+    <div className="na-agent-row__body">
+      {/* The menu's presses are the head's alone: an answer button must not take part in them. */}
+      <div className="na-agent-row__head" {...getTriggerProps(s)}>
+        {/* The button covers the row (agents.css); the answers stand above it. */}
+        <button type="button" className="na-agent-row__open" onClick={onOpen}>
+          {profile && <AgentLogo profile={profile} size={16} />}
+          <span className="na-agent-row__title">{s.title}</span>
+          {s.alive && s.status === "done" && <span className="na-agent-row__unread" role="img" aria-label="New" />}
+        </button>
+        <span className="na-agent-row__time">{shortAgo(s.status_since, now)}</span>
+        <span className="fg-visually-hidden">{waiting ? "Needs you" : working ? "Working" : ""}</span>
+        {(project || word || line) && (
+          <p className="na-agent-row__line">
+            {[project, word && <span key="w" className="na-agent-row__word">{word}</span>, line].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))}
+          </p>
+        )}
+      </div>
+      {waiting && <Ask s={s} said={said} live={live && profile?.engine === "claude"} onOpen={onOpen} />}
+    </div>
   );
-}
 
-// fluid-goo gap: SessionList remembers "that was a swipe" until the row's next click (`swiped.current`
-// in SessionList.tsx), and a touch swipe fires no click, so the next tap on that row does nothing.
-// After a sideways touch drag that no click followed, one click the list does not act on clears it.
-export function useSwipeTap() {
-  const list = useRef<HTMLDivElement>(null);
-  const quiet = useRef(false);
-  useEffect(() => {
-    const el = list.current;
-    if (!el) return;
-    let drag: { x: number; y: number; row: HTMLElement; side: boolean | null } | null = null;
-    let clicked = false;
-    const down = (e: PointerEvent) => {
-      const t = e.target as Element;
-      const row = t.closest<HTMLElement>(".fg-session-list__row");
-      // The answer buttons keep their touches to themselves: the row never sees those.
-      drag = row && e.pointerType !== "mouse" && !t.closest(".na-ask__actions") ? { x: e.clientX, y: e.clientY, row, side: null } : null;
-    };
-    // The same axis lock as the list's own: decided once, after 8 px.
-    const move = (e: PointerEvent) => {
-      if (!drag || drag.side !== null) return;
-      const dx = e.clientX - drag.x;
-      const dy = e.clientY - drag.y;
-      if (Math.hypot(dx, dy) >= 8) drag.side = Math.abs(dx) > Math.abs(dy);
-    };
-    const up = () => {
-      const d = drag;
-      drag = null;
-      if (!d?.side) return;
-      clicked = false;
-      setTimeout(() => {
-        if (clicked || !d.row.isConnected) return;
-        quiet.current = true;
-        d.row.click();
-        quiet.current = false;
-      });
-    };
-    const click = () => void (clicked = true);
-    const on = [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["click", click]] as const;
-    for (const [name, fn] of on) el.addEventListener(name, fn as EventListener, true);
-    return () => {
-      for (const [name, fn] of on) el.removeEventListener(name, fn as EventListener, true);
-    };
-  }, []);
-  return { list, quiet };
+  return (
+    <li className="na-agent-row" data-state={state}>
+      {touch ? (
+        <SwipeActions trailing={swipe} fullSwipe={false}>
+          {body}
+        </SwipeActions>
+      ) : (
+        <>
+          {body}
+          <div className="na-agent-row__more">
+            <Menu aria-label={`More for ${s.title}`} placement="bottom-end" items={menu} trigger={<Button size="sm" variant="plain" aria-label={`More for ${s.title}`}><EllipsisIcon /></Button>} />
+          </div>
+        </>
+      )}
+      {popup}
+    </li>
+  );
 }
 
 /** The CLI's menu of one agent, live (only the menu; the transcript is not kept). */
@@ -156,10 +111,9 @@ function usePrompt(sid: string, on: boolean): CvPrompt | null | undefined {
 
 /**
  * Under a waiting agent: what it asks, and Allow / Deny when the question is a plain yes or no.
- * Anything else (several options, a plan, free text) is answered on the agent's screen: the row
- * opens it.
+ * Anything else (several options, a plan, free text) is answered on the agent's screen.
  */
-function Ask({ s, said, live }: { s: Session; said: string; live: boolean }) {
+function Ask({ s, said, live, onOpen }: { s: Session; said: string; live: boolean; onOpen: () => void }) {
   const client = useClient();
   const prompt = usePrompt(s.id, live);
   const [sent, setSent] = useState(false);
@@ -174,7 +128,6 @@ function Ask({ s, said, live }: { s: Session; said: string; live: boolean }) {
   // sent once more must not bring the buttons back (a second tap would answer the next question).
   const asked = prompt ? `${prompt.title}\n${prompt.options.map((o) => o.label).join("\n")}` : "";
   useEffect(() => setSent(false), [asked]);
-  if (!question && !quick && !sent) return null;
   return (
     <div className="na-ask">
       {question && <p className="na-ask__text">{question}</p>}
@@ -183,19 +136,25 @@ function Ask({ s, said, live }: { s: Session; said: string; live: boolean }) {
           Sent
         </p>
       ) : (
-        quick && (
-          // The buttons answer; they must not open the row or start its swipe.
-          <div className="na-ask__actions" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-            <Button variant="primary" onClick={() => choose(quick.allow)}>
-              Allow
-            </Button>
-            {quick.deny && (
-              <Button variant="soft" onClick={() => choose(quick.deny!)}>
-                Deny
+        // The buttons answer; they must not start the row's swipe or its menu.
+        <div className="na-ask__actions" onPointerDown={(e) => e.stopPropagation()}>
+          {quick ? (
+            <>
+              <Button variant="primary" onClick={() => choose(quick.allow)}>
+                Allow
               </Button>
-            )}
-          </div>
-        )
+              {quick.deny && (
+                <Button variant="soft" onClick={() => choose(quick.deny!)}>
+                  Deny
+                </Button>
+              )}
+            </>
+          ) : (
+            <Button variant="soft" onClick={onOpen}>
+              Answer
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

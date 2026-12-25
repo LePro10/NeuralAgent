@@ -97,7 +97,7 @@ export default async ({ p, shot, sleep, tap, phone, home, req, args }) => {
     await p.reload();
     await sleep(3000);
     if (phone) {
-      await tap(p.locator(".fg-session-list__row").filter({ hasText: "Rewrite the README intro" }).first()).catch(() => {});
+      await tap(p.locator(".na-agent-row").filter({ hasText: "Rewrite the README intro" }).first()).catch(() => {});
       await sleep(2000);
     }
     const chat = p.getByRole("tab", { name: "Chat" }).first();

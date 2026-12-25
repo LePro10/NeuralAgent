@@ -47,12 +47,11 @@ import { writeClipboard } from "../../lib/clipboard";
 import { PAGE, type PageDef } from "../../lib/nav";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
-import { agentRows, canMove, focusedAgent, moveWorkspace, rowMark, visibleSessions, type AgentRow, type RowMark } from "./attention";
+import { AGENT_ROW, agentRows, attentionLabel, canMove, focusedAgent, moveWorkspace, rowMark, visibleSessions, type AgentRow, type RowMark } from "./attention";
 
 const MARK_LABEL: Record<RowMark, string> = { needs: AGENT_STATUS_LABEL.needs, failed: AGENT_STATUS_LABEL.failed, working: AGENT_STATUS_LABEL.working, done: AGENT_STATUS_LABEL.done };
 
 /** Agent rows and workspace rows share one list: an agent's value carries this prefix. */
-const AGENT = "agent:";
 
 const Mark = ({ mark }: { mark: RowMark }) => <AgentStatusSymbol status={mark} size="small" label={MARK_LABEL[mark]} />;
 
@@ -112,8 +111,8 @@ export interface SidebarNavProps {
   value: string;
   /** The workspace on screen (its finished agents count as looked at). */
   shown: string | undefined;
-  /** Agents that want you (the Agents row). */
-  counts: { agents: number };
+  /** Who waits for you, and what failed unseen (the Agents row). */
+  counts: { waiting: number; broken: number };
   onChange: (id: string) => void;
   /** An agent's row was picked: its pane comes to the front. */
   onAgent: (sid: string) => void;
@@ -167,7 +166,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     const alive = !!client.state?.sessions[id]?.alive;
     const send = (m: "session_restart" | "session_stop") => client.req({ m, p: { id } }).catch((e) => void toast.danger((e as Error).message));
     return [
-      { label: "Rename", icon: <PencilIcon />, onSelect: () => setRenaming(AGENT + id) },
+      { label: "Rename", icon: <PencilIcon />, onSelect: () => setRenaming(AGENT_ROW + id) },
       { separator: true },
       { label: "Restart", icon: <ArrowClockwiseIcon />, onSelect: () => void send("session_restart") },
       ...(alive ? [{ label: "Stop", icon: <StopFillIcon />, onSelect: () => void send("session_stop") }] : []),
@@ -176,13 +175,15 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
   // Right-click, touch and hold or Shift+F10 on a row.
   const rowMenu = (item: NavItem): ContextMenuEntry[] | undefined => {
     if (renaming === item.value) return undefined;
-    if (item.value.startsWith(AGENT)) return agentMenu(item.value.slice(AGENT.length));
+    if (item.value.startsWith(AGENT_ROW)) return agentMenu(item.value.slice(AGENT_ROW.length));
     const w = workspaces.find((x) => x.id === item.value);
     return w && menuFor(w);
   };
 
   const sections = useMemo<NavSection[]>(() => {
-    const count = (n: number, what: string) => (n > 0 ? <Badge tone="warning" size="sm" aria-label={`${n} ${what}`}>{n}</Badge> : undefined);
+    // Orange: how many wait for you. With nobody waiting, red: how many failed and were not looked at.
+    const { waiting, broken } = counts;
+    const badge = waiting || broken ? <Badge tone={waiting ? "warning" : "danger"} size="sm" aria-label={waiting ? attentionLabel(waiting, 0) : attentionLabel(0, broken)}>{waiting || broken}</Badge> : undefined;
     return [
       {
         id: "pages",
@@ -190,7 +191,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
           value: p.id,
           label: p.label,
           icon: <p.Icon />,
-          badge: p.id === PAGE.agents ? count(counts.agents, counts.agents === 1 ? "agent needs you" : "agents need you") : undefined,
+          badge: p.id === PAGE.agents ? badge : undefined,
         })),
       },
       {
@@ -207,13 +208,13 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
               badge: mark ? <Mark mark={mark} /> : undefined,
               children: agents.length
                 ? agents.map((a) => ({
-                    value: AGENT + a.id,
+                    value: AGENT_ROW + a.id,
                     label: (
                       <RowName
                         className="na-side__agent"
                         name={a.title}
                         what="Agent name"
-                        renaming={renaming === AGENT + a.id}
+                        renaming={renaming === AGENT_ROW + a.id}
                         onRename={(name) => {
                           setRenaming(null);
                           if (name && name !== a.title) client.req({ m: "session_rename", p: { id: a.id, title: name } }).catch((e) => void toast.danger((e as Error).message));
@@ -231,7 +232,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     ];
     // `update` and the setters are stable enough: rows are rebuilt when their data changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pages, workspaces, rows, profiles, counts.agents, renaming]);
+  }, [pages, workspaces, rows, profiles, counts.waiting, counts.broken, renaming]);
 
   // fluid-goo gap: a NavSection takes no attributes, so the tour's target is set on the section's element.
   const root = useRef<HTMLDivElement>(null);
@@ -241,8 +242,8 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
 
   // On a workspace the drop stands on the agent with the keyboard (the library unfolds the way to it).
   const focus = value && value === shown ? rows[value]?.focus : undefined;
-  const selected = focus && rows[value]?.agents.some((a) => a.id === focus) ? AGENT + focus : value;
-  const pick = (id: string) => (id.startsWith(AGENT) ? onAgent(id.slice(AGENT.length)) : onChange(id));
+  const selected = focus && rows[value]?.agents.some((a) => a.id === focus) ? AGENT_ROW + focus : value;
+  const pick = (id: string) => (id.startsWith(AGENT_ROW) ? onAgent(id.slice(AGENT_ROW.length)) : onChange(id));
 
   const shownRemoving = removing ?? lastRemoving.current;
   return (

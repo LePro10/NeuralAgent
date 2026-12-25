@@ -12,12 +12,10 @@ test("the agent started last in this workspace, else anywhere", () => {
   assert.equal(lastUsedProfile(undefined, "w1"), undefined);
 });
 
-test("the last used agent comes first, the others keep their order", () => {
-  const list = [{ id: "claude" }, { id: "codex" }, { id: "shell" }];
-  assert.deepEqual(orderAgents(list, "shell").map((p) => p.id), ["shell", "claude", "codex"]);
-  assert.deepEqual(orderAgents(list, "claude").map((p) => p.id), ["claude", "codex", "shell"]);
-  assert.deepEqual(orderAgents(list, "gone").map((p) => p.id), ["claude", "codex", "shell"]);
-  assert.deepEqual(orderAgents(list, undefined).map((p) => p.id), ["claude", "codex", "shell"]);
+test("agents keep one order, plain shells last", () => {
+  const list = [{ id: "shell", engine: "shell" }, { id: "claude", engine: "claude" }, { id: "codex", engine: "codex" }];
+  assert.deepEqual(orderAgents(list).map((p) => p.id), ["claude", "codex", "shell"]);
+  assert.deepEqual(orderAgents(list.slice(1)).map((p) => p.id), ["claude", "codex"]);
 });
 
 const p = (id: string, name: string, command: string, args: string[] = [], engine = "claude") => ({ id, name, engine, command, args, env: {} });

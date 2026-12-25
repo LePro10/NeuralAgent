@@ -76,7 +76,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   const openCatalog = useCatalogSheet((c) => c.setOpen);
   const { worktrees, setWorktrees } = useUi();
   const filesOk = useFilesSupported();
-  const agents = useAgentChoices(workspaceId);
+  const agents = useAgentChoices();
   const lastClicked = useRef<string | null>(null);
 
   // When the bar runs out of room the tabs give way first (they shrink to their minimum and
@@ -152,6 +152,8 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   });
 
   const count = panes(tab.root).length;
+  // Nothing runs here yet: the pane itself is the choice of agent, so the bar only names the place.
+  const start = lone && panes(tab.root).every((p) => p.content.kind === "empty");
   const changed = git?.changed ?? 0;
   const branchLabel = git ? `${git.branch}${changed ? ` · ${changed}` : ""}` : "";
   const gitTitle = git && `${git.branch}: ${changed === 1 ? "1 changed file" : `${changed || "no"} changed files`}. Show changes`;
@@ -197,7 +199,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
 
   return (
     <div ref={bar} className="na-wsbar">
-      {!tabbed && !lone && (
+      {!tabbed && (!lone || start) && (
         <ToolbarTitle className="na-wsbar__name">
           <TitleText title={name} />
         </ToolbarTitle>
@@ -252,7 +254,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
       {tabbed && (
         <GlassGroup bare size="md" className="na-wsbar__group">
           <Hint label="New tab" keys={combo(KEYS.newTab)}>
-            <GlassGroupButton icon={<PlusIcon />} aria-label="New tab" onClick={ops.addTab} />
+            <GlassGroupButton icon={<PlusIcon />} aria-label="New tab" data-new-tab onClick={ops.addTab} />
           </Hint>
         </GlassGroup>
       )}
@@ -275,7 +277,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
           aria-label="Layout"
           placement="bottom-end"
           items={layoutItems}
-          trigger={<GlassGroupButton icon={<SquareGrid2x2Icon />} aria-label="Layout" title="Layout" />}
+          trigger={<GlassGroupButton icon={<SquareGrid2x2Icon />} aria-label="Layout" title="Layout" data-new-tab={tabbed ? undefined : true} />}
         />
       </GlassGroup>
       {/* Out of reach, an agent cannot start (the window's banner says why). */}
@@ -285,7 +287,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
           placement="bottom-end"
           items={agentItems}
           trigger={
-            <Button variant="primary" size="sm" leadingIcon={<PlusIcon />} aria-label={newLabel ? undefined : "New agent"} title={`New agent (${shortcut("newAgent")} opens a new pane with the choice)`} data-tour="new-agent">
+            <Button variant={start ? "soft" : "primary"} size="sm" leadingIcon={<PlusIcon />} aria-label={newLabel ? undefined : "New agent"} title={`New agent (${shortcut("newAgent")} opens a new pane with the choice)`} data-tour="new-agent">
               {newLabel ? "New agent" : undefined}
             </Button>
           }

@@ -16,8 +16,8 @@ export default async ({ p, shot, sleep, go, tap, phone, args }) => {
   };
   // A row of a settings group (a project, "Files", a settings section).
   const row = (text) => p.getByRole("button", { name: new RegExp(text, "i") }).first();
-  // An agent in the inbox (Fluid Goo's SessionList).
-  const agent = (text) => (text ? p.locator(".fg-session-list__row").filter({ hasText: text }) : p.locator(".fg-session-list__row")).first();
+  // An agent in the inbox (agents/rows.tsx).
+  const agent = (text) => (text ? p.locator(".na-agent-row").filter({ hasText: text }) : p.locator(".na-agent-row")).first();
 
   if (want("agents")) { await go("Agents"); await shot("01-agents"); }
   if (want("new")) {
