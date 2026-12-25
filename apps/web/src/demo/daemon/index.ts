@@ -2,7 +2,8 @@
 // (disk, agents, Neural), speaks the protocol through `connect()` and can be steered with `play()`.
 
 import type { Transport } from "@neuralagent/protocol";
-import type { DemoScene, DemoSignal, DemoView, DemoWorld, WorldOptions } from "../api.ts";
+import { STORY, type DemoScene, type DemoSignal, type DemoView, type DemoWorld, type WorldOptions } from "../api.ts";
+import { setTone } from "./agents/style.ts";
 import { makeClock } from "./clock.ts";
 import { makeRng } from "./rng.ts";
 import { buildScene, startDirector } from "./scenes.ts";
@@ -13,12 +14,14 @@ export async function createWorld(opts: WorldOptions = {}): Promise<DemoWorld> {
   const realStart = opts.now ?? Date.now();
   const clock = makeClock({ start: realStart, auto: opts.auto ?? true });
   const sim = new Sim(clock, makeRng(opts.seed ?? 1), opts.latency ?? 6);
+  if (opts.split) sim.split = opts.split;
   let scene: DemoScene = opts.scene ?? "grid";
   let chain: Promise<void> = Promise.resolve();
   let disposed = false;
   const handles: Record<string, string> = {};
+  setTone(opts.appearance ?? "dark");
 
-  const rebuild = (next: DemoScene, signal: DemoSignal): Promise<void> => {
+  const rebuild = (next: DemoScene, signal: DemoSignal, hold = false): Promise<void> => {
     chain = chain.then(async () => {
       if (disposed) return;
       scene = next;
@@ -27,10 +30,12 @@ export async function createWorld(opts: WorldOptions = {}): Promise<DemoWorld> {
       await buildScene(sim, next, now);
       for (const k of Object.keys(handles)) delete handles[k];
       Object.assign(handles, sim.handles);
+      if (hold) clock.pause();
+      else clock.resume();
       sim.building = false;
       sim.live = true;
       for (const c of [...sim.conns]) if (c.subscribed) c.snapshot();
-      if (next !== "idle") startDirector(sim);
+      if (next !== "idle" && !STORY.includes(next)) startDirector(sim);
       sim.signal(signal);
       sim.signal({ type: "scene", scene: next });
       // The snapshot is out; the frames open their start page and the moment can be looked at.
@@ -53,7 +58,7 @@ export async function createWorld(opts: WorldOptions = {}): Promise<DemoWorld> {
     }
   });
 
-  await rebuild(scene, { type: "ready" });
+  await rebuild(scene, { type: "ready" }, opts.hold);
 
   const resolve = (name: string): string | null => {
     if (!name) return null;
@@ -68,8 +73,8 @@ export async function createWorld(opts: WorldOptions = {}): Promise<DemoWorld> {
       await chain;
       return new Conn(sim, view).transport;
     },
-    play(next) {
-      void rebuild(next, { type: "reset" });
+    play(next, o) {
+      void rebuild(next, { type: "reset" }, o?.hold);
     },
     reset() {
       void rebuild(scene, { type: "reset" });
@@ -106,6 +111,10 @@ export async function createWorld(opts: WorldOptions = {}): Promise<DemoWorld> {
       }
     },
     resolve,
+    setAppearance(a) {
+      // Every client attaches its terminals again after a snapshot, and gets them drawn in the new colours.
+      if (setTone(a)) for (const c of [...sim.conns]) if (c.subscribed) c.snapshot();
+    },
     summary() {
       const agents = Object.values(sim.state.sessions).filter((x) => x.alive && sim.profileOf(x.id)?.engine !== "shell");
       return { host: HOST.name, agents: agents.length, working: agents.filter((x) => x.status === "working" || x.status === "starting").length, waiting: agents.filter((x) => x.status === "waiting").length };

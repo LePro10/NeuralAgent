@@ -37,9 +37,19 @@ export type DemoScene =
   /** The overview: every agent of every project, one needing you, some working, some done. */
   | "agents"
   /** Everything calm: nobody working, nobody waiting. */
-  | "idle";
+  | "idle"
+  // The landing page's story: later and later moments of ONE session (same agents, same panes, same task), so that
+  // every number and row on screen agrees from one to the next.
+  /** Three agents side by side in billing-api, all at work. Claude is a chat. */
+  | "work"
+  /** The others are done; Claude asks "Allow `pnpm test`?". */
+  | "ask"
+  /** A moment after somebody pressed Allow: the tests run. */
+  | "answered"
+  /** Everybody is done; the changes of the project are open. */
+  | "review";
 
-export const SCENES: readonly DemoScene[] = ["grid", "permission", "phone", "neural", "files", "agents", "idle"];
+export const SCENES: readonly DemoScene[] = ["grid", "permission", "phone", "neural", "files", "agents", "idle", "work", "ask", "answered", "review"];
 
 /** The version the simulated computer and its app report (the site ships with this release). */
 export const DEMO_VERSION = typeof __NA_WEB__ !== "undefined" ? __NA_WEB__.version : "0.7.0"; // the workspace version, set at build time (vite.config.ts)
@@ -79,8 +89,11 @@ export interface DemoSummary {
 export interface DemoWorld {
   /** A new connection for one app instance. `view` decides what the daemon thinks the client is. */
   connect(view?: DemoView): Promise<Transport>;
-  /** Put the world into a scene (resets first, then plays). */
-  play(scene: DemoScene): void;
+  /**
+   * Put the world into a scene (resets first, then plays). `hold`: time stands still at the scene's moment until
+   * `clock.resume()`, so a live frame can take over from a poster of the same moment.
+   */
+  play(scene: DemoScene, opts?: { hold?: boolean }): void;
   /** Back to the seeded start. Connected apps get a fresh snapshot, ids stay the same. */
   reset(): void;
   /** Subscribe to signals. Returns the unsubscribe function. */
@@ -96,6 +109,8 @@ export interface DemoWorld {
   focus(agent: string): void;
   /** Resolve a handle ("claude-billing") or an id to a session id; null when unknown. */
   resolve(name: string): string | null;
+  /** The scheme the terminals are looked at in: the diffs of the CLIs have light and dark colours of their own. */
+  setAppearance(a: DemoAppearance): void;
   /** What the computer is doing right now, for a status line: how many agents work, how many wait for the visitor. */
   summary(): DemoSummary;
   /** Type `text` as the visitor would: to Neural (the default) or to one agent (handle or id). False when nobody can take it. */
@@ -113,6 +128,12 @@ export interface WorldOptions {
   now?: number;
   /** The scene to start in. Default "grid". */
   scene?: DemoScene;
+  /** See `DemoWorld.setAppearance`. Default "dark". */
+  appearance?: DemoAppearance;
+  /** Story scenes: how much of the window the first pane takes. Default 0.56; a narrow window wants a narrow chat. */
+  split?: number;
+  /** Start with the time standing still at the scene's moment (see `DemoWorld.play`). */
+  hold?: boolean;
   /** `false`: time only moves with `clock.advance` (tests). Default true. */
   auto?: boolean;
 }
@@ -165,6 +186,15 @@ export interface DemoLook {
   accent?: DemoAccent | null;
 }
 
+/** A press in the app, by what it does. Found by the app's own names (`data-tour`, labels), never by position. */
+export type DemoAct =
+  /** Desktop: the New agent menu. */
+  | "new-agent"
+  /** The changes of billing-api, with this file's diff open. */
+  | { diff: string }
+  /** Close what is open on top (Escape). */
+  | "close";
+
 /** `window.__naDemoFrame` inside each demo frame. */
 export interface DemoFrame {
   readonly view: DemoView;
@@ -172,6 +202,8 @@ export interface DemoFrame {
   readonly ready: Promise<void>;
   /** The page of this frame's layout that fits `to`: desktop sidebar page or phone route. */
   navigate(to: DemoRoute): void;
+  /** Do something in the app that is a press in the UI, not a page (demo/acts.ts). Resolves false when it is not on screen. */
+  act(a: DemoAct): Promise<boolean>;
   setLook(look: DemoLook): void;
   /** The world this frame talks to (shared with the parent page when it hosts one). */
   readonly world: DemoWorld;
@@ -197,7 +229,12 @@ export function sceneRoute(scene: DemoScene, view: DemoView): DemoRoute {
     case "neural":
       return "neural";
     case "files":
+    case "review":
       return { files: "billing-api" };
+    case "work":
+    case "ask":
+    case "answered":
+      return view === "desk" ? { agent: "claude-billing" } : "agents";
     case "agents":
       return "agents";
     case "idle":
@@ -206,7 +243,10 @@ export function sceneRoute(scene: DemoScene, view: DemoView): DemoRoute {
 }
 
 /** Whether the desktop layout shows Claude panes as Chat (the cards: Allow, diffs, todos) rather than the terminal. */
-export const sceneChat = (scene: DemoScene): boolean => scene === "permission" || scene === "phone" || scene === "files";
+export const sceneChat = (scene: DemoScene): boolean => scene === "permission" || scene === "phone" || scene === "files" || STORY.includes(scene);
+
+/** The scenes of the landing page's story, in order. */
+export const STORY: readonly DemoScene[] = ["work", "ask", "answered", "review"];
 
 const enc = encodeURIComponent;
 

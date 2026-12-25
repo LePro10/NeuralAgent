@@ -5,22 +5,38 @@ export interface Probe {
   msgs: any[];
   req(m: string, p?: unknown, ms?: number): Promise<any>;
   until(pred: () => boolean, ms?: number): Promise<void>;
+  /** Resolves when everything the daemon has sent up to now has arrived, however slow the machine is. */
+  drain(): Promise<void>;
   close(): void;
 }
 
-export const settle = (ms = 12) => new Promise<void>((r) => setTimeout(r, ms));
+const settle = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Open a connection, say hello, subscribe and wait for the snapshot. */
-/** `drive`: virtual time moves on while a request waits (handlers that sleep on the world clock). */
+/** Open a connection, say hello, subscribe and wait for the snapshot. `drive`: virtual time moves on while a request waits (handlers that sleep on the world clock). */
 export async function open(w: DemoWorld, view: DemoView = "desk", drive = false): Promise<Probe> {
   const tr = await w.connect(view);
   const msgs: any[] = [];
   const pending = new Map<number, (m: any) => void>();
   let id = 1;
+  let pings = 0;
+  const pongs = new Map<number, () => void>();
   tr.onmessage = (t: string) => {
     const m = JSON.parse(t);
     msgs.push(m);
     if (m.t === "res") pending.get(m.id)?.(m);
+    if (m.t === "pong") pongs.get(m.at)?.();
+  };
+  // The pipe is first in, first out and delivers one message per task: a fixed wait delivers fewer messages the busier
+  // the machine is. A ping's answer comes after everything sent before it. The task in front lets promise continuations
+  // of the last `advance` queue their messages first.
+  const drain = async () => {
+    await settle(0);
+    const at = -++pings; // never the time of a real ping
+    await new Promise<void>((resolve) => {
+      pongs.set(at, resolve);
+      tr.send(JSON.stringify({ t: "ping", at }));
+    });
+    pongs.delete(at);
   };
   const until = async (pred: () => boolean, ms = 3000) => {
     const t0 = Date.now();
@@ -47,7 +63,7 @@ export async function open(w: DemoWorld, view: DemoView = "desk", drive = false)
   tr.send(JSON.stringify({ t: "hello", v: 1, client: { kind: view === "desk" ? "desktop" : "web", name: "test" } }));
   tr.send(JSON.stringify({ t: "sub" }));
   await until(() => msgs.some((m) => m.t === "snapshot"));
-  return { msgs, req, until, close: () => tr.close() };
+  return { msgs, req, until, drain, close: () => tr.close() };
 }
 
 export const snapshotOf = (p: Probe) => p.msgs.find((m) => m.t === "snapshot").state;

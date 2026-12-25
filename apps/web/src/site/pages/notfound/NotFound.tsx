@@ -1,8 +1,9 @@
-// 404 on the Fluid Goo frame: calm and large. The closest known page is guessed, a few real links follow. Nothing animates.
+// 404 on the frame, like every page. The closest known page is guessed, a few real links follow. Nothing animates.
 import "./notfound.css";
 import { useMemo } from "react";
 import { ButtonLink } from "fluid-goo";
 import { SiteFrame } from "../../frame/SiteFrame";
+import { PageHead } from "../shared/PageHead";
 
 interface Hit { href: string; label: string; note: string }
 const BASE: Hit[] = [
@@ -66,26 +67,27 @@ export function NotFound() {
 
   return (
     <SiteFrame current="/404">
-      <main className="nf">
-        <h1 className="nf-title">Page not found</h1>
-        <p className="nf-lead">
-          {near ? (
-            <>
-              Nothing lives at <b>{path}</b>. Did you mean <a href={near.href}>{near.href}</a>?
-            </>
-          ) : (
-            <>Nothing lives at this address. The link may have moved or have a typo.</>
-          )}
-        </p>
-        <div className="nf-actions">
+      <main id="main">
+        <PageHead
+          title="Page not found"
+          lead={
+            near ? (
+              <>
+                Nothing lives at <b>{path}</b>. Did you mean <a href={near.href}>{near.href}</a>?
+              </>
+            ) : (
+              "Nothing lives at this address. The link may have moved or have a typo."
+            )
+          }
+        >
           <ButtonLink size="lg" href="/">
             Back to the start
           </ButtonLink>
           <ButtonLink size="lg" variant="glass" href="/demo/">
-            Try it live
+            Try the app here
           </ButtonLink>
-        </div>
-        <nav className="nf-links" aria-label="Where to go instead">
+        </PageHead>
+        <nav className="pg-col nf-links" aria-label="Where to go instead">
           {links.map((h) => (
             <a key={h.href} href={h.href}>
               <b>{h.label}</b>

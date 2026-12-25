@@ -2,19 +2,19 @@
 import { GITHUB } from "../content";
 
 /** The prompt that travels. */
-export const PLAIN = "Allow npm test?";
+export const PLAIN = "Allow pnpm test?";
 /**
- * AES-256-GCM of PLAIN (15 bytes + 16 byte tag), hex. Not made up: key = SHA-256("NeuralAgent site demo key"),
- * nonce = 96-bit counter 1, no associated data. Reproduce with WebCrypto: subtle.encrypt({ name: "AES-GCM", iv }, key, "Allow npm test?").
+ * AES-256-GCM of PLAIN (16 bytes + 16 byte tag), hex. Not made up: key = SHA-256("NeuralAgent site demo key"),
+ * nonce = 96-bit counter 1, no associated data. Reproduce with WebCrypto: subtle.encrypt({ name: "AES-GCM", iv }, key, "Allow pnpm test?").
  */
-export const CIPHER_HEX = "e1b2a579cfb9860848f637d8aa4b8abc13a9c4a3ece4af994e17f612da4766";
+export const CIPHER_HEX = "e1b2a579cfb9981655bb63c9bc4cc1251614aef5a6e7b52eb8c16f662509ea65";
 export const NONCE_HEX = "000000000000000000000001";
 
 /** "e1b2 a579 …" in groups of four. */
 export const group4 = (hex: string) => hex.replace(/(.{4})(?=.)/g, "$1 ");
 
 export const SEAL_STEPS = [
-  { n: "01", title: "It asks", text: "Claude Code wants to run npm test. NeuralAgent shows the prompt on your computer." },
+  { n: "01", title: "It asks", text: "Claude Code wants to run pnpm test. NeuralAgent shows the prompt on your computer." },
   { n: "02", title: "It is sealed", text: "Before it leaves, the prompt is encrypted with AES-256-GCM. The key comes from an X25519 handshake between your phone and your computer." },
   { n: "03", title: "The relay carries it", text: "It routes opaque envelopes between devices of the same account. It can read the address on the envelope, never the message." },
   { n: "04", title: "It opens on your phone", text: "Your phone decrypts it and shows Allow or Deny. Your answer travels back the same way." },

@@ -106,7 +106,7 @@ export function Changelog() {
               </ButtonLink>
               <p className="pg-note cl-latest">
                 Latest: {latest.version}{latest.date ? `, ${shortDate(latest.date)}` : ""}
-                {next && <> · <a href="#next">What comes next</a></>}
+                {next && <>. <a href="#next">What comes next</a></>}
               </p>
             </>
           )}

@@ -1,21 +1,18 @@
 #!/usr/bin/env node
-// Posters of the live demo: still WebP images of the real app, shown on the landing page while the live demo loads
-// (and always on phones). Starts nothing: pass the URL of a running Vite dev server (or a static server of the
-// built site) that serves /demo/. The pages pick the file of the visitor's colour scheme.
+// Stills of the live demo: WebP images of the real app for the website (the landing's story, /features/, /demo/, share cards).
+// Starts nothing: pass the URL of a running Vite dev server (or a static server of the built site) that serves /demo/.
 //
-//   node scripts/site-posters.mjs http://localhost:5394
-//   node scripts/site-posters.mjs http://localhost:5394 --only desk-hero-dark,phone-grid-light
+//   node scripts/site-posters.mjs http://localhost:5291
+//   node scripts/site-posters.mjs http://localhost:5291 --only desk-ask,phone-list
 //
-// Output: apps/web/public/demo/{desk,phone}-<name>-{light,dark}.webp for the names in SHOTS below:
-//   hero        desk: Claude as a chat beside two terminals, one question waiting (scene permission);
-//               phone: the inbox with "Needs you" (scene phone)         -> hero / ScrollZoom
-//   grid        four agents in a project (scene grid)                   -> LiveDemo "Panes"
-//   permission  Claude chat with a diff and the Allow card               -> LiveDemo "Chat"
-//   agents      every agent across the projects                         -> LiveDemo "Waits"
-//   files       changed files and the diff                              -> LiveDemo "Diffs"
-// Desk = 1280x800 css px, phone = 390x844, both at 2x; a file over its budget (--max-kb desk, --max-kb-phone) is
-// re-encoded smaller. The scenes are seeded and the browser clock fixed, so one checkout gives the same posters.
-// The demo is only used through its URL (demo/** is read-only here): view, scene, seed, appearance, traffic.
+// Run it again after every change of the app's look. It writes
+//   apps/web/public/demo/{desk,slim,phone,short}-<name>-{light,dark}.webp   the stills (list: SHOTS below)
+//   apps/web/src/site/story/targets.gen.json                     where the named things are in them (pane, Allow, menu, ...),
+//                                                                in fractions of the picture: the pages place on those
+// The scenes are seeded, the browser clock is fixed and the world stands still (`hold=1`), so one checkout gives the same
+// stills, and a live frame that starts with the same scene continues exactly from its still.
+// Everything is found by the app's own names (`data-tour`, roles, button labels). A target that is gone fails the run with
+// its name: fix the selector in TARGETS (or in demo/acts.ts), nothing else.
 //
 // Needs playwright-core with Chromium. Uses `cwebp` when installed (brew install webp), else Chromium's encoder.
 // Keep the disk in mind: screenshots stay in memory, nothing is written but the WebP files.
@@ -36,34 +33,61 @@ const flag = (name, dflt) => {
 };
 const base = args.find((a, i) => !a.startsWith("--") && !(args[i - 1] ?? "").startsWith("--"));
 if (!base) {
-  console.error("usage: node scripts/site-posters.mjs <vite-url> [--out dir] [--only a,b] [--max-kb 130] [--max-kb-phone 70] [--seed 7]");
+  console.error("usage: node scripts/site-posters.mjs <vite-url> [--out dir] [--only a,b] [--max-kb 190] [--max-kb-phone 80] [--seed 7]");
   process.exit(2);
 }
 const out = resolve(flag("out", join(root, "apps/web/public/demo")));
 const only = flag("only", "")
   .split(",")
   .filter(Boolean);
-const maxKbDesk = Number(flag("max-kb", "130"));
-const maxKbPhone = Number(flag("max-kb-phone", "70"));
+const maxKbDesk = Number(flag("max-kb", "190"));
+const maxKbSlim = 120;
+const maxKbPhone = Number(flag("max-kb-phone", "80"));
 const seed = flag("seed", "7");
 const NOW = new Date("2026-10-31T10:24:00+01:00");
 
-/** name -> what to shoot. `wait` is a text that must be visible (best effort), `ms` the extra settle time. */
+const RETRY = "src/routes/webhooks.ts";
+/** Desk = the app at its real size in the landing's stage; slim = the small window whose first pane is as wide as a phone (the
+ * stage on a phone moves along it); phone = the phone app; short = the same on a low screen (what a real phone shows of it on the page). `act` runs in the frame (DemoFrame.act). */
+const VIEW = { desk: { width: 1080, height: 675, dpr: 2.5 }, slim: { width: 900, height: 520, dpr: 2.5, split: 40 }, phone: { width: 360, height: 740, dpr: 2.5 }, short: { width: 360, height: 540, dpr: 2.5 } };
+/** name -> scene, where to go first, what to press, which targets to measure. */
 const BASE = [
-  { name: "desk-hero", view: "desk", scene: "permission", wait: /Do you want to proceed|Allow/i, ms: 3500 },
-  { name: "phone-hero", view: "phone", scene: "phone", ms: 3500 },
-  { name: "desk-grid", view: "desk", scene: "grid", ms: 6000 },
-  { name: "phone-grid", view: "phone", scene: "grid", ms: 6000 },
-  { name: "desk-permission", view: "desk", scene: "permission", wait: /Do you want to proceed|Allow/i, ms: 3500 },
-  { name: "phone-permission", view: "phone", scene: "permission", wait: /Do you want to proceed|Allow/i, ms: 3500 },
-  { name: "desk-agents", view: "desk", scene: "agents", ms: 3500 },
-  { name: "phone-agents", view: "phone", scene: "agents", ms: 3500 },
-  { name: "desk-files", view: "desk", scene: "files", ms: 3500 },
-  { name: "phone-files", view: "phone", scene: "files", ms: 3500 },
+  { name: "desk-work", scene: "work", targets: ["claude", "new-agent"] },
+  { name: "desk-menu", scene: "work", act: "new-agent", targets: ["menu", "new-agent"] },
+  { name: "desk-ask", scene: "ask", targets: ["claude", "allow", "prompt"] },
+  { name: "desk-answered", scene: "answered", targets: ["claude"] },
+  { name: "desk-review", scene: "review", act: { diff: RETRY }, targets: ["sheet"] },
+  { name: "desk-agents", scene: "agents", targets: [] },
+  { name: "desk-files", scene: "files", targets: [] },
+  { name: "slim-work", scene: "work", targets: ["claude"] },
+  { name: "slim-menu", scene: "work", act: "new-agent", targets: ["menu", "new-agent"] },
+  { name: "slim-ask", scene: "ask", targets: ["claude", "allow"] },
+  { name: "slim-answered", scene: "answered", targets: ["claude"] },
+  { name: "phone-work", scene: "work", to: "agents", targets: [] },
+  { name: "phone-list", scene: "ask", to: "agents", targets: ["allow"] },
+  { name: "phone-ask", scene: "ask", to: { agent: "claude-billing" }, targets: ["allow", "prompt"] },
+  { name: "phone-answered", scene: "answered", to: { agent: "claude-billing" }, targets: [] },
+  { name: "phone-review", scene: "review", to: { agent: "claude-billing" }, act: { diff: RETRY }, targets: [] },
+  { name: "short-ask", scene: "ask", to: { agent: "claude-billing" }, targets: ["allow"] },
+  { name: "short-answered", scene: "answered", to: { agent: "claude-billing" }, targets: [] },
+  { name: "short-review", scene: "review", to: { agent: "claude-billing" }, act: { diff: RETRY }, targets: [] },
 ];
-const SHOTS = BASE.flatMap((b) => ["light", "dark"].map((scheme) => ({ ...b, scheme, name: `${b.name}-${scheme}` })));
-
-const VIEW = { desk: { width: 1280, height: 800, touch: false }, phone: { width: 390, height: 844, touch: true } };
+/** How a target is found in the app (runs in the page). */
+const TARGETS = {
+  claude: () => document.querySelector('[data-tour="pane"]'),
+  "new-agent": () => document.querySelector('[data-tour="new-agent"]'),
+  // "Allow", with or without a key hint behind it ("Allow ↵"), never "Allow always".
+  allow: () => [...document.querySelectorAll("button")].find((b) => /^Allow(?![\s]*[a-z])/i.test(b.textContent.trim()) && b.getClientRects().length),
+  /** The whole question: the nearest box around Allow that also says who asks. */
+  prompt: () => {
+    let el = [...document.querySelectorAll("button")].find((b) => /^Allow(?![\s]*[a-z])/i.test(b.textContent.trim()) && b.getClientRects().length);
+    while (el && !/wants to/.test(el.textContent)) el = el.parentElement;
+    return el;
+  },
+  menu: () => document.querySelector('[role="menu"]'),
+  sheet: () => document.querySelector('[role="dialog"]'),
+};
+const SHOTS = BASE.flatMap((b) => ["light", "dark"].map((scheme) => ({ ...b, view: b.name.split("-")[0], scheme, id: b.name, name: `${b.name}-${scheme}` })));
 
 let chromium;
 try {
@@ -75,9 +99,10 @@ try {
 
 const hasCwebp = spawnSync("cwebp", ["-version"], { encoding: "utf8" }).status === 0;
 
+let encodes = 0;
 /** Encode PNG bytes to WebP below `maxKb`: lower the quality, then the size, until it fits. */
 async function encode(png, page, maxKb) {
-  const tmp = join(tmpdir(), `na-poster-${process.pid}`);
+  const tmp = join(tmpdir(), `na-poster-${process.pid}-${(encodes += 1)}`);
   mkdirSync(tmp, { recursive: true });
   const src = join(tmp, "in.png");
   const dst = join(tmp, "out.webp");
@@ -99,7 +124,7 @@ async function encode(png, page, maxKb) {
       return { data: run(50, 0.6), q: 50, scale: 0.6 };
     }
     // No cwebp: let Chromium do it.
-    const b64 = png.toString("base64");
+    const b64 = Buffer.from(png).toString("base64");
     const res = await page.evaluate(
       async ({ b64, maxBytes }) => {
         const img = new Image();
@@ -127,61 +152,67 @@ async function encode(png, page, maxKb) {
 
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
+const rects = {};
 let failed = 0;
-try {
-  for (const shot of SHOTS) {
-    if (only.length && !only.includes(shot.name)) continue;
-    const v = VIEW[shot.view];
-    const ctx = await browser.newContext({
-      viewport: { width: v.width, height: v.height },
-      deviceScaleFactor: 2,
-      isMobile: v.touch,
-      hasTouch: v.touch,
-      colorScheme: shot.scheme,
-      reducedMotion: "reduce",
-    });
-    const page = await ctx.newPage();
-    const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    page.on("console", (m) => {
-      if (m.type() === "error" && !/ReadPixels|GPU stall/.test(m.text())) errors.push(m.text());
-    });
-    try {
-      // Headless Chromium draws xterm's WebGL terminals at twice the size when the pixel ratio is 2
-      // (a software-GL quirk; real GPUs and WebKit are fine). The terminals fall back to the DOM
-      // renderer, which looks the same; the rest of the page keeps its WebGL.
-      await page.addInitScript(() => {
-        const get = HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext = function (type, attrs) {
-          if (type === "webgl2" && attrs && attrs.antialias === false && attrs.depth === false) return null;
-          return get.call(this, type, attrs);
-        };
-      });
-      await page.clock.setFixedTime(NOW);
-      const url = `${base.replace(/\/$/, "")}/demo/?embed=1&view=${shot.view}&scene=${shot.scene}&seed=${seed}&traffic=0&appearance=${shot.scheme}`;
-      await page.goto(url, { waitUntil: "load" });
-      await page.evaluate(() => window.__naDemoFrame?.ready);
-      if (shot.wait) await page.getByText(shot.wait).first().waitFor({ timeout: 20000 }).catch(() => {});
-      await page.waitForTimeout(shot.ms ?? 3000);
-      await page.evaluate(() => document.fonts?.ready);
-      const png = await page.screenshot({ type: "png" });
-      const maxKb = shot.view === "desk" ? maxKbDesk : maxKbPhone;
-      const enc = await encode(png, page, maxKb);
-      const file = join(out, `${shot.name}.webp`);
-      writeFileSync(file, enc.data);
-      const kb = (enc.data.length / 1024).toFixed(1);
-      const flagged = enc.data.length > maxKb * 1024 ? "  TOO BIG" : "";
-      console.log(`${shot.name.padEnd(18)} ${kb.padStart(7)} kB  q${enc.q}${enc.scale < 1 ? ` x${enc.scale.toFixed(1)}` : ""}${errors.length ? `  errors: ${errors.length}` : ""}${flagged}`);
-      if (errors.length) console.log("  ", errors.slice(0, 3).join(" | ").slice(0, 300));
-      if (flagged) failed++;
-    } catch (e) {
-      failed++;
-      console.error(`${shot.name}: ${e.message}`);
-    } finally {
-      await ctx.close();
+
+async function shoot(shot) {
+  const v = VIEW[shot.view];
+  const phone = shot.view === "phone" || shot.view === "short";
+  const ctx = await browser.newContext({
+    viewport: { width: v.width, height: v.height },
+    deviceScaleFactor: v.dpr,
+    isMobile: phone,
+    hasTouch: phone,
+    colorScheme: shot.scheme,
+    reducedMotion: "reduce",
+  });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && !/ReadPixels|GPU stall/.test(m.text()) && errors.push(m.text()));
+  try {
+    await page.clock.setFixedTime(NOW);
+    await page.goto(`${base.replace(/\/$/, "")}/demo/?embed=1&view=${phone ? "phone" : shot.view}&scene=${shot.scene}&seed=${seed}&hold=1&split=${v.split ?? ""}&traffic=0&appearance=${shot.scheme}`, { waitUntil: "load" });
+    await page.waitForFunction(() => window.__naDemoFrame, null, { timeout: 30000 });
+    await page.evaluate(() => window.__naDemoFrame.ready);
+    if (shot.to) await page.evaluate((to) => window.__naDemoFrame.navigate(to), shot.to);
+    // The app's own launch layer and its first layout.
+    await page.waitForFunction(() => ((l) => !l || l.dataset.phase === "gone")(document.getElementById("na-launch")), null, { timeout: 15000 });
+    await page.waitForTimeout(1600);
+    if (shot.act && !(await page.evaluate((a) => window.__naDemoFrame.act(a), shot.act))) throw new Error(`act ${JSON.stringify(shot.act)}: not on screen (demo/acts.ts)`);
+    await page.evaluate(() => document.fonts?.ready);
+    await page.waitForTimeout(shot.act ? 1500 : 700);
+    for (const t of shot.targets) {
+      const r = await page.evaluate(`((el) => { if (!el) return null; const r = el.getBoundingClientRect(); return [r.x / innerWidth, r.y / innerHeight, r.width / innerWidth, r.height / innerHeight].map((n) => Math.round(n * 1e4) / 1e4); })((${TARGETS[t]})())`);
+      if (!r) throw new Error(`target "${t}" is not on screen (TARGETS in this script)`);
+      if (shot.scheme === "light") (rects[shot.id] ??= {})[t] = r;
     }
+    const png = await page.screenshot({ type: "png" });
+    const maxKb = { desk: maxKbDesk, slim: maxKbSlim, phone: maxKbPhone, short: maxKbPhone }[shot.view];
+    const enc = await encode(png, page, maxKb);
+    writeFileSync(join(out, `${shot.name}.webp`), enc.data);
+    const big = enc.data.length > maxKb * 1024;
+    if (big) failed++;
+    console.log(`${shot.name.padEnd(22)} ${(enc.data.length / 1024).toFixed(1).padStart(6)} kB  q${enc.q}${enc.scale < 1 ? ` x${enc.scale.toFixed(1)}` : ""}${big ? "  TOO BIG" : ""}${errors.length ? `  errors: ${errors.slice(0, 3).join(" | ").slice(0, 300)}` : ""}`);
+  } catch (e) {
+    failed++;
+    console.error(`${shot.name}: ${e.message}`);
+  } finally {
+    await ctx.close();
   }
+}
+
+try {
+  // Two at a time: the whole set in about a minute without filling the machine.
+  const todo = SHOTS.filter((s) => !only.length || only.some((o) => s.name === o || s.id === o));
+  await Promise.all([0, 1].map(async () => { for (let s; (s = todo.shift()); ) await shoot(s); }));
 } finally {
   await browser.close();
 }
+const gen = join(root, "apps/web/src/site/story/targets.gen.json");
+mkdirSync(dirname(gen), { recursive: true });
+let known = {};
+try { known = JSON.parse(readFileSync(gen, "utf8")); } catch { /* first run */ }
+const next = Object.fromEntries(BASE.map((b) => [b.name, rects[b.name] ?? known[b.name] ?? {}]));
+writeFileSync(gen, `{\n${Object.entries(next).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(",\n")}\n}\n`);
 process.exit(failed ? 1 : 0);

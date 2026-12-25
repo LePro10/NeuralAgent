@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { SCENES, type DemoScene, type DemoSignal } from "../api.ts";
 import { createWorld } from "./index.ts";
-import { open, settle, snapshotOf } from "./harness.ts";
+import { open, snapshotOf } from "./harness.ts";
 
 const NOW = Date.UTC(2026, 9, 31, 12, 0, 0);
 /** The newest status of a session as one client saw it (snapshot, then events). */
@@ -17,7 +17,7 @@ function statusOf(c: Awaited<ReturnType<typeof open>>, sid: string): string {
 async function waiting(w: Awaited<ReturnType<typeof make>>, c: Awaited<ReturnType<typeof open>>, sid: string) {
   for (let i = 0; i < 40 && statusOf(c, sid) !== "waiting"; i++) {
     await w.clock.advance(1000);
-    await settle(4);
+    await c.drain();
   }
   assert.equal(statusOf(c, sid), "waiting", "Claude asks within 40 virtual seconds");
 }
@@ -65,7 +65,7 @@ test("events carry one strictly increasing seq, above the snapshot's", async () 
   const c = await open(w);
   const snap = c.msgs.find((m) => m.t === "snapshot");
   await w.clock.advance(40_000);
-  await settle(40);
+  await c.drain();
   const seqs = c.msgs.filter((m) => m.t === "ev").map((m) => m.seq);
   assert.ok(seqs.length > 5, `only ${seqs.length} events in 40 s`);
   assert.ok(seqs[0] > snap.seq);
@@ -88,7 +88,8 @@ test("two connections share one world; the answer of one reaches the other", asy
   assert.equal(statusOf(desk, sid), "waiting");
   const r = await phone.req("cv_action", { sid, action: { k: "answer", n: "1", prompt_id: a.r.prompt.id } });
   assert.ok(r.ok);
-  await settle(30);
+  await phone.drain();
+  await desk.drain();
   const answered = signals.find((s) => s.type === "prompt-answered");
   assert.ok(answered && answered.type === "prompt-answered");
   assert.equal(answered.by, "phone");
@@ -113,7 +114,7 @@ test("a Claude view that watched before a scene switch hears the new prompt", as
   const mark = phone.msgs.length;
   const a = await phone.req("cv_attach", { sid: w.resolve("claude-billing")!, features: ["tasks"] });
   assert.equal(a.r.prompt?.kind, "permission", "the new scene is already asking");
-  await settle(30);
+  await phone.drain();
   const kinds = phone.msgs.slice(mark).filter((m) => m.t === "cv" && m.sid === sid).map((m) => m.ev.k);
   assert.ok(kinds.includes("reset"), "the view is reset");
   assert.ok(kinds.includes("prompt"), "the open prompt follows the attach");
@@ -162,6 +163,18 @@ test("scenes reach their moments", async () => {
       assert.ok(all.filter((s) => s.status === "done").length >= 2, "some are done");
       assert.ok(new Set(all.map((s) => s.workspace_id)).size >= 3, "all three projects");
     },
+    work: (st, w) => {
+      for (const a of ["claude-billing", "codex-billing", "opencode-billing"]) assert.equal(st.sessions[w.resolve(a)!].status, "working", a);
+    },
+    ask: (st, w) => {
+      assert.equal(st.sessions[w.resolve("claude-billing")!].status, "waiting");
+      for (const a of ["codex-billing", "opencode-billing"]) assert.equal(st.sessions[w.resolve(a)!].status, "done", a);
+    },
+    answered: (st, w) => assert.equal(st.sessions[w.resolve("claude-billing")!].status, "working", "the tests run"),
+    review: (st, w) => {
+      assert.equal(st.sessions[w.resolve("claude-billing")!].status, "done");
+      assert.ok(st.workspaces.find((x: any) => x.name === "billing-api").git.changed > 0, "git has changes to show");
+    },
     idle: (st) => {
       const busy = Object.values<any>(st.sessions).filter((s) => s.status === "working" || s.status === "waiting");
       assert.equal(busy.length, 0);
@@ -174,6 +187,24 @@ test("scenes reach their moments", async () => {
     c.close();
     w.dispose();
   }
+});
+
+test("the landing's story is one session: hold stops its time until resume, Allow goes on", async () => {
+  const w = await createWorld({ now: NOW, latency: 0, scene: "ask", hold: true });
+  assert.equal(w.clock.paused, true);
+  const c = await open(w);
+  const sid = w.resolve("claude-billing")!;
+  w.clock.resume();
+  const a = await c.req("cv_attach", { sid, features: ["tasks"] });
+  assert.equal(a.r.prompt?.kind, "permission");
+  assert.ok((await c.req("cv_action", { sid, action: { k: "answer", n: "1", prompt_id: a.r.prompt.id } })).ok);
+  await c.drain();
+  assert.equal(statusOf(c, sid), "working");
+  w.play("work", { hold: true });
+  await c.until(() => c.msgs.filter((m) => m.t === "snapshot").length >= 2);
+  assert.equal(w.clock.paused, true);
+  assert.equal(w.resolve("claude-billing"), sid, "the same session, earlier");
+  w.dispose();
 });
 
 test("play() resets to a scene and connected clients get a fresh snapshot with the same ids", async () => {
@@ -198,7 +229,7 @@ test("alive for twelve minutes: no throw, bounded buffers, still talking", async
   const t0 = c.msgs.length;
   for (let i = 0; i < 12; i++) {
     await w.clock.advance(60_000);
-    await settle(8);
+    await c.drain();
   }
   assert.ok(c.msgs.length - t0 > 50, "events kept coming");
   const st = (await c.req("term_attach", { sid })).r;

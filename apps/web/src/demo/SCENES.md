@@ -7,7 +7,7 @@ pre-rolled in well under a second), then keeps it alive. Every connected frame g
 `frame.navigate({ agent: "claude-billing" })` and the handles below are stable across resets.
 
 ```ts
-const world = (window.__naDemo ??= await loadWorld({ scene: "grid" }));
+const world = (window.__naDemo ??= await loadWorld({ scene: "work" }));
 const off = world.on((s) => {
   if (s.type === "scene-ready" && s.scene === "permission") { /* the moment is on screen */ }
   if (s.type === "prompt-answered") console.log(s.allow, "by", s.by); // "desk" | "phone" | "world"
@@ -23,8 +23,8 @@ sent, frames on their start route), `client`, `agent-status`, `prompt-opened`, `
 
 | | size | layout | note |
 |---|---|---|---|
-| desk | 1280 x 800 css px (any width >= 900) | desktop | Claude panes show **Chat** only where the scene says so (the frame sets it); otherwise Terminal |
-| phone | 390 x 844 css px | phone (kind "web") | tabs Agents / Neural / Projects / Settings; send with the Send button (Enter is a newline on touch) |
+| desk | 1080 x 675 css px on the site (any width >= 900) | desktop, the sidebar closed below 1100 px | Claude panes show **Chat** only where the scene says so (the frame sets it); otherwise Terminal |
+| phone | 360 x 740 css px | phone (kind "web") | tabs Agents / Neural / Projects / Settings; send with the Send button (Enter is a newline on touch) |
 
 ## What every scene shares (the past)
 
@@ -44,7 +44,16 @@ Handles (for `navigate`, `resolve`, `focus`): `agent.claude-billing`, `agent.cod
 `agent.shell-billing`, `project.{billing-api,web-shop,docs-site}`.
 The four billing agents exist in grid, permission, phone, neural, idle (three in agents, one in files).
 
-### grid (hero)
+### work, ask, answered, review (the story of the landing, `STORY` in api.ts)
+Four moments of ONE session, so every number agrees from one to the next: Claude Code (webhook retries, as a chat in the
+large pane), Codex (idempotency keys) and OpenCode (refund tests) in billing-api.
+- **work**: all three are working. **ask**: the other two are done, Claude asks for `pnpm test`. **answered**: allowed, the tests run.
+  **review**: everything is done, the project's changes are open. Phone: `"agents"` (`review`: the project's files).
+- `play(scene, { hold: true })` (URL: `hold=1`) stops the world's clock at the moment itself, so a live frame continues from its still.
+- `DemoFrame.act("new-agent" | { diff: path } | "close")` presses things in the app by their names (acts.ts); it answers whether
+  the thing was there. `split=40` gives the large pane 40 % (the small window on phones).
+
+### grid
 - **Desk**: `{ project: "billing-api" }`. Tab "Agents": four terminals in a 2x2 grid, all working: Claude Code
   (webhook retries, writing a diff), Codex (idempotency keys, running tests), OpenCode (refund tests), Gemini CLI
   (README table). Branch chip, changes badge, sidebar with the activity marks. Ready after 16 s of virtual time.
@@ -53,7 +62,7 @@ The four billing agents exist in grid, permission, phone, neural, idle (three in
   after 2.5 virtual minutes so an untouched hero keeps flowing), then more agents start. Director after that.
 - Visitor can: type in any pane (Claude panes understand the requests below), answer the question, open Neural.
 
-### permission (chapter 2: it waits for you)
+### permission
 - **Desk**: `{ agent: "claude-billing" }`. Claude in the **Chat** view, a large pane on the left (`bigLeft`); Codex and
   OpenCode as terminals on the right, Gemini in a "Docs" tab. About 1 s after the scene is ready Claude shows the
   Allow card for `pnpm test`; the pane header and the sidebar switch to the waiting mark.
@@ -61,13 +70,13 @@ The four billing agents exist in grid, permission, phone, neural, idle (three in
 - Answer on either device: the card closes on both (`prompt-answered` with `by`), the tests run, Claude summarises.
 - Deny asks for a reason (optional); Claude reacts and offers the alternative.
 
-### phone (chapter 3: your phone is the remote)
+### phone
 - **Phone**: `"agents"`. The inbox: "Needs you" with Claude's question and Allow / Deny right on the row, "Working"
   with the other two, "Done" with the shop agents. Bottom tabs with the badge.
 - **Desk**: `{ project: "billing-api" }` (Chat view of Claude in the big pane, so the same card is visible).
 - Allow on the phone: the desk card disappears and its pane goes back to working (`prompt-answered.by === "phone"`).
 
-### neural (chapter 4: talk to Neural)
+### neural (shelved with the feature, D98: by URL only, the demo page does not offer it)
 - **Desk**: `"neural"`. Conversation (an earlier exchange, proactive reports), the **While you were away** card
   ("2 tasks done, 2 agents finished, 1 need input", Catch me up), a pending confirmation ("Start Gemini CLI in
   docs-site", Deny / Allow), the **Tasks** rail (running, blocked and done tasks with the note of what each agent is
@@ -84,7 +93,7 @@ The four billing agents exist in grid, permission, phone, neural, idle (three in
 - Races and build + review are scripted for web-shop: the reply says so when the goal is not the wishlist /
   the free-shipping hint.
 
-### files (chapter 6: files, changes, history)
+### files
 - **Desk**: `{ files: "billing-api" }`: the project with the changes sheet open (files, git status, a real diff of what
   Claude edited, ahead/behind). Claude is done; its transcript in the pane has the Edit diffs.
 - **Phone**: `{ files: "billing-api" }`: the Files page (folders, git dots). Tapping a file opens it; the Claude agent
@@ -120,8 +129,8 @@ A Claude pane answers what a visitor types (`claude/intent.ts` reads it, `claude
 
 ## Time and determinism
 
-Virtual clock (`world.clock`: pause, speed, advance). Same seed, same ids and texts. Posters: freeze the browser
-clock, run `scripts/dev/site-posters.mjs` (see `public/demo/`); every poster stays under 120 KB.
+Virtual clock (`world.clock`: pause, speed, advance). Same seed, same ids and texts. Stills: `scripts/site-posters.mjs`
+(freezes the browser's clock, holds the world, measures the named things into `site/story/targets.gen.json`).
 
 ## Known limits
 

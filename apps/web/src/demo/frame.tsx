@@ -5,6 +5,7 @@ import { App, DaemonProvider, DesignRoot, useUi, type Platform } from "@neuralag
 import { DaemonClient } from "@neuralagent/protocol";
 import { detectPlatform } from "@neuralagent/ui";
 import { createRoot } from "react-dom/client";
+import { act } from "./acts.ts";
 import { DEMO_VERSION, DESKTOP_PAGE, loadWorld, parseLook, parseScene, parseView, phoneHash, sceneChat, sceneRoute, type DemoFrame, type DemoLook, type DemoRoute, type DemoView, type DemoWorld } from "./api.ts";
 // Not part of the app's public exports: the demo steers the router and the theme directly.
 import { parseHash, phoneRouter } from "../../../../packages/app/src/lib/phoneRoute";
@@ -21,7 +22,8 @@ function hostWorld(): DemoWorld | undefined {
   }
 }
 
-function applyLook(look: DemoLook) {
+function applyLook(look: DemoLook, world?: DemoWorld) {
+  if (look.appearance) world?.setAppearance(look.appearance);
   const t = useTheme.getState();
   if (look.appearance) t.setAppearance(look.appearance);
   if (look.scheme) t.setScheme(look.scheme);
@@ -40,7 +42,8 @@ function holdFocus(): void {
   protos.forEach((p) => {
     p.focus = function () {};
   });
-  const release = () => {
+  const release = (e: Event) => {
+    if (!e.isTrusted) return; // a scene's own press (acts.ts) is not the visitor's
     protos.forEach((p, i) => {
       p.focus = original[i]!;
     });
@@ -69,12 +72,22 @@ function lightTerminals(): void {
   };
 }
 
+/**
+ * The app makes its alert sounds with Web Audio and opens the device at the first press, which takes the browser 100 to 200 ms.
+ * A demo inside a page is silent: without the constructor the app plays nothing (lib/alerts.ts) and the press costs nothing.
+ */
+function silence(): void {
+  if (window.parent !== window) (window as { AudioContext?: unknown }).AudioContext = undefined;
+}
+
 export async function bootFrame(q: URLSearchParams): Promise<void> {
   holdFocus();
+  silence();
   lightTerminals();
   const view: DemoView = parseView(q.get("view"));
   const scene = parseScene(q.get("scene")) ?? "grid";
   const seed = q.get("seed");
+  const look = parseLook(q);
   const root = document.documentElement;
   root.dataset.demoView = view;
   if (view === "phone") root.dataset.os = "ios";
@@ -124,14 +137,19 @@ export async function bootFrame(q: URLSearchParams): Promise<void> {
     view,
     ready,
     navigate,
-    setLook: (look: DemoLook) => applyLook(look),
+    act: (a) =>
+      ready.then(() => {
+        if (typeof a === "object" && !document.querySelector('[role="dialog"]')) useChanges.getState().show(resolveId("project", "billing-api"));
+        return act(a);
+      }),
+    setLook: (look: DemoLook) => applyLook(look, frameWorld),
     get world() {
       return frameWorld!;
     },
   } satisfies DemoFrame;
   window.__naDemoFrame = api;
 
-  const world = hostWorld() ?? (window.__naDemo ??= await loadWorld({ scene, ...(seed ? { seed: /^\d+$/.test(seed) ? Number(seed) : seed } : {}) }));
+  const world = hostWorld() ?? (window.__naDemo ??= await loadWorld({ scene, appearance: look.appearance, hold: q.get("hold") === "1", split: Number(q.get("split")) / 100 || undefined, ...(seed ? { seed: /^\d+$/.test(seed) ? Number(seed) : seed } : {}) }));
   frameWorld = world;
 
   // Where this scene starts the layout. The phone router reads its first page from the URL hash, which
@@ -199,22 +217,17 @@ export async function bootFrame(q: URLSearchParams): Promise<void> {
     trafficLights: traffic,
   };
 
+  // xterm measures its glyphs once, when a terminal opens: the font has to be there.
+  await Promise.all(["400", "700"].map((w) => document.fonts.load(`${w} 13px "IBM Plex Mono"`))).catch(() => {});
   createRoot(document.getElementById("root")!).render(
     <DaemonProvider client={c} platform={platform}>
       <DesignRoot>
         <App />
       </DesignRoot>
-      {traffic && (
-        <div className="demo-lights" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
-      )}
     </DaemonProvider>,
   );
 
   // The look is applied after the app has read the (seeded) theme store.
-  applyLook(parseLook(q));
+  applyLook(look, world);
   window.addEventListener("pagehide", () => c.close());
 }

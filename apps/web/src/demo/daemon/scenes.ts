@@ -3,7 +3,7 @@
 // played by really running the scripts on the virtual clock until the right moment.
 
 import type { Session } from "@neuralagent/protocol";
-import type { DemoScene } from "../api.ts";
+import { STORY, type DemoScene } from "../api.ts";
 import { RETRY_PROMPT, registerTask, type TaskFn } from "./agents/scripts.ts";
 import { createSession, promptSession } from "./agents/spawn.ts";
 import { Neural } from "./neural.ts";
@@ -14,6 +14,10 @@ const MIN = 60_000;
 const SEC = 1000;
 /** How far the four agents of the hero have come when the visitor arrives. */
 const GRID_MS = 16_000;
+
+/** The landing's story: how far the three are in `work`, and how long Claude ponders before it asks. */
+const STORY_MS = 14_500;
+const STORY_HOLD = 24_000;
 
 // Gemini's task in billing-api: a docs edit that fits next to the three code tasks.
 const documentEvents: TaskFn = () => [
@@ -98,11 +102,11 @@ function grid(sim: Sim, workspaceId: string, sids: string[], title: string) {
 }
 
 /** One big pane on the left (the agent you talk to), the others stacked on the right. */
-function bigLeft(sim: Sim, workspaceId: string, main: string, side: string[], title: string) {
+function bigLeft(sim: Sim, workspaceId: string, main: string, side: string[], title: string, share = 0.56) {
   const pane = (sid: string) => ({ type: "pane" as const, id: sim.id("pane"), content: { kind: "terminal" as const, session: sid } });
   const big = pane(main);
   const right = { type: "split" as const, id: sim.id("split"), dir: "column" as const, sizes: side.map(() => 1 / side.length), children: side.map(pane) };
-  const root = { type: "split" as const, id: sim.id("split"), dir: "row" as const, sizes: [0.56, 0.44], children: [big, right] };
+  const root = { type: "split" as const, id: sim.id("split"), dir: "row" as const, sizes: [share, 1 - share], children: [big, right] };
   const lay = sim.layoutOf(workspaceId);
   const tab = { id: sim.id("tab"), title, root, focused: big.id };
   sim.emit({ e: "layout_set", workspace_id: workspaceId, layout: { tabs: [...lay.tabs, tab], active_tab: lay.active_tab || tab.id } });
@@ -248,6 +252,26 @@ export async function buildScene(sim: Sim, scene: DemoScene, realNow: number): P
       else if (scene === "permission") await advanceUntil(sim, () => sim.marks.has("before-ask"), 90 * SEC);
       else await advanceUntil(sim, () => sim.session(claude.id)?.status === "waiting", 120 * SEC);
       if (scene === "neural") neuralQuestion(sim);
+      break;
+    }
+    case "work":
+    case "ask":
+    case "answered":
+    case "review": {
+      // One session, looked at later and later. Claude ponders before its tests, so the other two are done when it asks.
+      sim.holdAsk = STORY_HOLD;
+      const [claude, codex, opencode] = billingAgents(sim, ["claude", "codex", "opencode"]) as [Session, Session, Session];
+      bigLeft(sim, billing.id, claude.id, [codex.id, opencode.id], "Agents", sim.split);
+      await sim.clock.advance(STORY_MS);
+      const at = STORY.indexOf(scene);
+      if (at >= 1) await advanceUntil(sim, () => sim.session(claude.id)?.status === "waiting", 120 * SEC);
+      // Long enough for the two to be looked at: their panes are calm, only the question is lit.
+      if (at >= 1) await sim.clock.advance(2 * SEC);
+      if (at >= 2) {
+        sim.runs.get(claude.id)?.answer("1", "world");
+        await sim.clock.advance(1200);
+      }
+      if (at >= 3) await finish(sim, [claude.id], 4 * MIN);
       break;
     }
     case "agents": {

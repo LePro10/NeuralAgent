@@ -1,40 +1,36 @@
-// The full-screen /demo/ page: a slim toolbar, one line saying what this is, and one frame (desktop
-// window or phone) of the live demo. The world lives here (window.__naDemo) and the frame iframe uses
+// The full-screen /demo/ page: a slim bar, one line saying what this is, and one frame (window
+// or phone) of the live demo. The world lives here (window.__naDemo) and the frame iframe uses
 // it. Light on purpose: the app itself loads inside the iframe, behind a still of the same scene.
 //
-// Layouts: a room of at least 900 px shows the desktop window (or a phone with a bezel); anything
-// smaller, a phone held either way and a touch tablet below 1100 px get the app full-bleed in its
-// phone layout, with the toolbar condensed into Scene + Options.
+// Layouts: a room of at least 900 px shows the window (or a phone) standing on the site's lake; anything smaller, a phone held
+// either way and a touch tablet below 1100 px get the app itself over the whole screen, in its phone layout.
 import { createRoot } from "react-dom/client";
 import "fluid-goo/styles.css";
-import { Button, ButtonLink, CheckmarkIcon, EllipsisIcon, FluidApp, Menu, SegmentedControl, Select, XmarkIcon } from "fluid-goo";
+import { Button, ButtonLink, CheckmarkIcon, EllipsisIcon, FluidApp, Menu, SegmentedControl, Select } from "fluid-goo";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { loadWorld, parseLook, parseScene, parseView, SCENES, type DemoLook, type DemoScene, type DemoSummary, type DemoView, type DemoWorld } from "./api.ts";
+import "../site/frame/lake.css";
+import { FrameMark } from "../site/frame/Mark";
+import { loadWorld, parseLook, parseScene, parseView, type DemoLook, type DemoScene, type DemoSummary, type DemoView, type DemoWorld } from "./api.ts";
 
-const SCENE_NAMES: Record<DemoScene, string> = {
-  grid: "Agents at work",
-  permission: "Permission question",
-  phone: "Answer on the phone",
-  neural: "Talk to Neural",
-  files: "Files and changes",
-  agents: "All agents",
-  idle: "Quiet",
-};
-const SCHEME_LIST = ["night", "graphite", "midnight", "black", "dusk", "forest"] as const;
-/** The posters of the landing page, by scene (the still shown while the app starts). */
-const POSTER: Record<DemoScene, string> = { grid: "grid", permission: "permission", phone: "permission", neural: "neural", files: "files", agents: "agents", idle: "hero" };
-
-const DESK = { w: 1280, h: 800 };
-const PHONE = { w: 390, h: 844 };
-/** What a phone's own status bar and home indicator take, inside the bezel view (CSS px of the screen). */
-const PHONE_INSET = { top: 47, bottom: 34 };
-const NOTE = "Simulated computer. Nothing you do here leaves this page.";
-/** Things the simulated Neural and Claude answer well, one tap from any scene: the demo is scripted, so say what works. */
-const TRY: { label: string; text: string; to: string }[] = [
-  { label: "What are my agents doing?", text: "What are my agents doing?", to: "neural" },
-  { label: "Catch me up", text: "Catch me up", to: "neural" },
-  { label: "Explain the cart total", text: "Explain how the cart total is computed", to: "claude-shop" },
+/** What the visitor can pick; the other scenes of the world stay reachable by URL. */
+const PICK: { value: DemoScene; label: string }[] = [
+  { value: "work", label: "Three at work" },
+  { value: "ask", label: "One asks" },
+  { value: "review", label: "The changes" },
+  { value: "agents", label: "All agents" },
+  { value: "grid", label: "Four in terminals" },
+  { value: "idle", label: "Quiet" },
 ];
+/** The still of a scene (public/demo), shown while the app starts. index.html picks the same one for the first paint. */
+const POSTER: Record<DemoView, Partial<Record<DemoScene, string>>> = {
+  desk: { work: "desk-work", ask: "desk-ask", answered: "desk-answered", review: "desk-review", agents: "desk-agents", files: "desk-files" },
+  phone: { work: "phone-work", ask: "phone-list" },
+};
+
+/** The same window and the same phone as on the landing (scripts/site-posters.mjs). */
+const DESK = { w: 1080, h: 675 };
+const PHONE = { w: 360, h: 740 };
+const NOTE = "The real app on a simulated computer. Nothing you do here leaves this page.";
 const HINT = "Keyboard: press Shift+Escape, or Escape twice, to leave the demo and get back to the toolbar.";
 
 function useViewport() {
@@ -89,48 +85,6 @@ function useKeyboard(on: boolean) {
   return kb;
 }
 
-function Mark() {
-  return (
-    <svg viewBox="0 0 64 64" aria-hidden="true">
-      <rect x="8" y="8" width="10" height="48" rx="3" fill="currentColor" />
-      <rect x="20" y="9" width="12" height="14" rx="3" fill="currentColor" opacity="0.55" />
-      <rect x="26" y="25" width="12" height="14" rx="3" fill="var(--color-accent)" />
-      <rect x="32" y="41" width="12" height="14" rx="3" fill="currentColor" opacity="0.55" />
-      <rect x="46" y="8" width="10" height="48" rx="3" fill="currentColor" />
-    </svg>
-  );
-}
-
-/** The status bar of the phone in the bezel view: a picture of one, aria-hidden. */
-function PhoneChrome() {
-  return (
-    <div className="phone-chrome" aria-hidden="true">
-      <div className="phone-status">
-        <span>9:41</span>
-        <i className="phone-island" />
-        <span className="phone-icons">
-          <svg viewBox="0 0 18 12" fill="currentColor">
-            <rect x="0" y="8" width="3" height="4" rx="0.8" />
-            <rect x="5" y="5.5" width="3" height="6.5" rx="0.8" />
-            <rect x="10" y="3" width="3" height="9" rx="0.8" />
-            <rect x="15" y="0" width="3" height="12" rx="0.8" />
-          </svg>
-          <svg viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-            <path d="M1.5 4.2a9.5 9.5 0 0 1 13 0M4 7a6 6 0 0 1 8 0" />
-            <circle cx="8" cy="10" r="1" fill="currentColor" stroke="none" />
-          </svg>
-          <svg viewBox="0 0 27 12" fill="none">
-            <rect x="0.5" y="0.5" width="22" height="11" rx="3.2" stroke="currentColor" opacity="0.5" />
-            <rect x="2" y="2" width="19" height="8" rx="2" fill="currentColor" />
-            <rect x="24" y="4" width="2" height="4" rx="1" fill="currentColor" opacity="0.5" />
-          </svg>
-        </span>
-      </div>
-      <i className="phone-home" />
-    </div>
-  );
-}
-
 /** The computer behind the phone: what it is doing, and a word when the visitor's answer reaches it. */
 function HostStrip({ world }: { world: DemoWorld }) {
   const [sum, setSum] = useState<DemoSummary>(() => world.summary());
@@ -142,7 +96,7 @@ function HostStrip({ world }: { world: DemoWorld }) {
       setSum(world.summary());
       if (s.type === "agent-status" || s.type === "prompt-opened") names.set(s.agent, s.name);
       if (s.type === "prompt-answered") {
-        const who = s.by === "phone" ? "iPhone" : s.by === "desk" ? "Mac" : "Neural";
+        const who = s.by === "phone" ? "the phone" : "the computer";
         const agent = names.get(s.agent) ?? "The agent";
         setFlash(s.allow ? `Allowed on ${who}. ${agent} carries on at ${world.summary().host}.` : `Declined on ${who}. ${agent} stops.`);
         window.clearTimeout(timer);
@@ -193,14 +147,13 @@ function Stage({ q }: { q: URLSearchParams }) {
   // A phone (held either way) or a small touch tablet: the app fills the screen, no bezel.
   const compact = vw < 900 || vh < 500 || (coarse && vw < 1100);
   const [view, setView] = useState<DemoView>(parseView(q.get("view")));
-  const [scene, setScene] = useState<DemoScene>(parseScene(q.get("scene")) ?? "grid");
-  const [look, setLook] = useState<DemoLook>(() => ({ appearance: "dark", scheme: "night", ...parseLook(q) }));
+  const [scene, setScene] = useState<DemoScene>(parseScene(q.get("scene")) ?? "work");
+  const [look, setLook] = useState<DemoLook>(() => ({ appearance: document.documentElement.dataset.appearance === "dark" ? "dark" : "light", ...parseLook(q) }));
   const [world, setWorld] = useState<DemoWorld | null>(null);
   const [live, setLive] = useState(false);
   const [copied, setCopied] = useState(false);
   const [bottomInset, setBottomInset] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
-  const bar = useRef<HTMLElement>(null);
   const brand = useRef<HTMLAnchorElement>(null);
   const wellRef = useRef<HTMLElement>(null);
   const probe = useRef<HTMLDivElement>(null);
@@ -220,15 +173,6 @@ function Stage({ q }: { q: URLSearchParams }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // The stage follows the look too.
-  useEffect(() => {
-    const h = document.documentElement;
-    h.dataset.appearance = look.appearance ?? "dark";
-    h.dataset.scheme = look.scheme ?? "night";
-    if (look.accent) h.dataset.accent = look.accent;
-    else h.dataset.accent = ({ graphite: "graphite", midnight: "lilac", dusk: "ember", forest: "mint" } as Record<string, string>)[look.scheme ?? "night"] ?? "ice";
-  }, [look]);
 
   const push = useCallback((next: DemoLook) => {
     setLook(next);
@@ -251,35 +195,27 @@ function Stage({ q }: { q: URLSearchParams }) {
     };
   }, []);
 
-  // Size: the desktop window at 1280 x 800 (or all the room), scaled down when it does not fit; the
-  // phone at its own size; on a phone the app takes the whole room.
+  // Size: the window or the phone at its real size, up to a third larger where there is room, smaller where there is not;
+  // on a phone the app takes the whole screen.
   const size = useMemo(() => {
     const { w: rw, h: rh } = room;
     if (!rw || !rh) return { w: 0, h: 0, s: 1, full: compact };
     if (compact) return { w: rw, h: rh, s: 1, full: true };
-    if (shown === "phone") {
-      const s = Math.min(1, (rh - 28) / PHONE.h, (rw - 28) / PHONE.w);
-      return { ...PHONE, s, full: false };
-    }
-    const s = Math.min(1, rw / DESK.w, rh / DESK.h);
-    // Wide rooms: let the window use the room instead of staying a postage stamp.
-    if (rw >= 1420 && rh >= 880) return { w: Math.min(rw, 1760), h: Math.min(rh, 1100), s: 1, full: false };
-    return { ...DESK, s, full: false };
+    const d = shown === "phone" ? PHONE : DESK;
+    return { ...d, s: Math.min(shown === "phone" ? 1.1 : 1.35, rw / d.w, rh / d.h), full: false };
   }, [compact, shown, room]);
 
   const src = useMemo(() => {
-    const p = new URLSearchParams({ embed: "1", view: shown, scene });
-    for (const k of ["seed", "traffic"]) if (q.get(k)) p.set(k, q.get(k)!);
+    const p = new URLSearchParams({ embed: "1", view: shown, scene, traffic: "0" });
+    if (q.get("seed")) p.set("seed", q.get("seed")!);
     if (look.appearance) p.set("appearance", look.appearance);
-    if (look.scheme) p.set("scheme", look.scheme);
-    p.set("accent", look.accent ?? "scheme");
     return `${location.pathname}?${p}`;
     // The frame is reloaded by the view only; scene and look reach a running frame through the world.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, world]);
 
   // What a real phone would tell the app about its screen (safe areas, tokens.css honours these).
-  const insets = compact ? { top: 0, bottom: kb.h ? 0 : bottomInset } : shown === "phone" ? PHONE_INSET : { top: 0, bottom: 0 };
+  const insets = { top: 0, bottom: compact && !kb.h ? bottomInset : 0 };
   const applyInsets = useCallback(() => {
     try {
       const root = frame.current?.contentDocument?.documentElement;
@@ -342,18 +278,6 @@ function Stage({ q }: { q: URLSearchParams }) {
     window.__naDemo?.play(s);
   };
 
-  // A suggestion chip: open the page it belongs to, then say it for the visitor.
-  const tryIt = (t: (typeof TRY)[number]) => {
-    const w = window.__naDemo;
-    if (!w) return;
-    try {
-      frame.current?.contentWindow?.__naDemoFrame?.navigate(t.to === "neural" ? "neural" : { agent: t.to });
-    } catch {
-      /* the frame is still loading */
-    }
-    window.setTimeout(() => w.tell(t.text, t.to), 450);
-  };
-
   // "Back to site": the way the visitor came, so the landing keeps its scroll position and Back keeps working.
   const leave = (e: React.MouseEvent) => {
     try {
@@ -370,42 +294,12 @@ function Stage({ q }: { q: URLSearchParams }) {
   const share = async () => {
     const p = new URLSearchParams({ scene, view: shown });
     for (const k of ["seed"]) if (q.get(k)) p.set(k, q.get(k)!);
-    if (look.appearance !== "dark" || look.scheme !== "night" || look.accent) p.set("look", `${look.appearance ?? "dark"}.${look.scheme ?? "night"}.${look.accent ?? "scheme"}`);
     const ok = await copyText(`${location.origin}${location.pathname}?${p}`);
     setCopied(ok);
     if (ok) window.setTimeout(() => setCopied(false), 1800);
   };
 
-  const appearance = look.appearance ?? "dark";
-  const scheme = look.scheme ?? "night";
-  const cap = (x: string) => x[0]!.toUpperCase() + x.slice(1);
-  const appearanceOptions = [
-    { value: "dark", label: "Dark" },
-    { value: "light", label: "Light" },
-  ] as const;
-  const schemeOptions = SCHEME_LIST.map((x) => ({ value: x, label: cap(x) }));
-  const sceneOptions = SCENES.map((x) => ({ value: x, label: SCENE_NAMES[x] }));
-  const deviceOptions = [
-    { value: "desk", label: "Desktop" },
-    { value: "phone", label: "Phone" },
-  ] as const;
-
-  // Wide: the controls sit in the bar. Narrow: one Menu carries them (the same functions).
-  const inline = (
-    <>
-      <SegmentedControl size="sm" aria-label="Appearance" options={appearanceOptions} value={appearance} onValueChange={(a) => push({ ...look, appearance: a })} />
-      <Select size="sm" aria-label="Colour scheme" options={schemeOptions} value={scheme} onValueChange={(v) => push({ ...look, scheme: v, accent: null })} />
-      <Button variant="ghost" size="sm" onClick={() => void share()}>
-        {copied ? "Link copied" : "Copy link"}
-      </Button>
-      <Button variant="ghost" size="sm" onClick={() => play(scene)}>
-        Replay
-      </Button>
-      <ButtonLink size="sm" href="/download/">
-        Get NeuralAgent
-      </ButtonLink>
-    </>
-  );
+  const appearance = look.appearance ?? "light";
   const check = <CheckmarkIcon />;
   const menu = (
     <Menu
@@ -413,55 +307,50 @@ function Stage({ q }: { q: URLSearchParams }) {
       trigger={<Button variant="glass" size="sm" leadingIcon={<EllipsisIcon />} aria-label="Options" />}
       items={[
         { heading: "Appearance" },
-        ...appearanceOptions.map((o) => ({ label: o.label, icon: appearance === o.value ? check : undefined, onSelect: () => push({ ...look, appearance: o.value }) })),
-        { heading: "Colour scheme" },
-        ...SCHEME_LIST.map((x) => ({ label: cap(x), icon: scheme === x ? check : undefined, onSelect: () => push({ ...look, scheme: x, accent: null }) })),
+        ...(["light", "dark"] as const).map((a) => ({ label: a === "light" ? "Light" : "Dark", icon: appearance === a ? check : undefined, onSelect: () => push({ ...look, appearance: a }) })),
         { separator: true as const },
-        { label: copied ? "Link copied" : "Copy link", onSelect: () => void share() },
-        { label: "Replay the scene", onSelect: () => play(scene) },
-        { separator: true as const },
-        { heading: NOTE },
+        { label: "Start the scene again", onSelect: () => play(scene) },
+        { label: copied ? "Link copied" : "Copy a link to this scene", onSelect: () => void share() },
       ]}
     />
   );
+  // A scene that came by URL is in the list as well, so the menu always says what is on.
+  const scenes = PICK.some((x) => x.value === scene) ? PICK : [...PICK, { value: scene, label: "From the link" }];
 
   const style = { "--stage-h": kb.h ? `${kb.h}px` : undefined, "--stage-top": kb.h ? `${kb.top}px` : undefined } as React.CSSProperties;
-  const posterOk = look.appearance === "dark" && look.scheme === "night";
-  const posterUrl = posterOk ? `url(/demo/${shown === "phone" ? "phone" : "desk"}-${POSTER[scene]}.webp)` : undefined;
+  const still = POSTER[shown][scene];
+  const posterUrl = still && !compact ? `url(/demo/${still}-${appearance}.webp)` : undefined;
 
   return (
     <FluidApp accent="var(--fg-system-blue)" theme={appearance} toaster={false}>
-    <div className="stage" data-full={size.full} data-kb={kb.h ? "open" : "closed"} style={style}>
+    <div className="stage na-lake" data-full={size.full} data-kb={kb.h ? "open" : "closed"} style={style}>
       <div ref={probe} className="stage-probe" aria-hidden="true" />
-      <header className="stage-bar" ref={bar}>
-        <a ref={brand} className="stage-brand" href="/" onClick={leave} aria-label={compact ? "Close the demo and go back to the site" : "NeuralAgent: back to the site"}>
-          {compact ? <XmarkIcon aria-hidden /> : <Mark />}
-          <span>{compact ? "Close" : "NeuralAgent"}</span>
+      <header className="stage-bar">
+        <a ref={brand} className="stage-brand" href="/" onClick={leave} aria-label="NeuralAgent: back to the site">
+          <FrameMark />
+          <span>NeuralAgent</span>
         </a>
-        {!compact && <SegmentedControl size="sm" aria-label="Device" options={deviceOptions} value={shown} onValueChange={(v) => setView(v)} />}
-        <Select className="stage-scene" size="sm" aria-label="Scene" options={sceneOptions} value={scene} onValueChange={(v) => play(v)} />
-        <div className="stage-grow" />
-        <div className="stage-inline">{inline}</div>
-        <div className="stage-narrow">
-          <ButtonLink size="sm" href="/download/">
-            Get it
-          </ButtonLink>
-          {menu}
-        </div>
+        {!compact && (
+          <SegmentedControl
+            size="sm"
+            aria-label="Device"
+            options={[
+              { value: "desk", label: "Computer" },
+              { value: "phone", label: "Phone" },
+            ]}
+            value={shown}
+            onValueChange={(v: string) => setView(v as DemoView)}
+          />
+        )}
+        <Select className="stage-scene" size="sm" aria-label="Scene" options={scenes} value={scene} onValueChange={(v) => play(v)} />
+        {menu}
+        <ButtonLink className="stage-get" size="sm" href="/download/">
+          Download
+        </ButtonLink>
       </header>
       <div className="stage-info">
         <p className="stage-note">{NOTE}</p>
-        {world && shown === "phone" && <HostStrip world={world} />}
-        {world && (
-          <div className="stage-try" role="group" aria-label="Things to try">
-            <span aria-hidden="true">Try</span>
-            {TRY.map((t) => (
-              <Button key={t.label} variant="soft" size="sm" onClick={() => tryIt(t)}>
-                {t.label}
-              </Button>
-            ))}
-          </div>
-        )}
+        {world && shown === "phone" && !compact && <HostStrip world={world} />}
       </div>
       <main className="stage-well" ref={wellRef}>
         <div className="stage-device" data-view={shown} style={{ "--w": size.w, "--h": size.h, "--s": size.s } as React.CSSProperties}>
@@ -476,7 +365,6 @@ function Stage({ q }: { q: URLSearchParams }) {
             {world && sized && (
               <iframe ref={frame} key={shown} onLoad={onLoad} title={shown === "desk" ? "NeuralAgent desktop demo" : "NeuralAgent phone demo"} aria-describedby="stage-hint" src={src} allow="clipboard-write" />
             )}
-            {!compact && shown === "phone" && <PhoneChrome />}
           </div>
         </div>
         <p id="stage-hint" className="stage-sr">

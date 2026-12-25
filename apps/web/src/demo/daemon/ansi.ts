@@ -118,3 +118,10 @@ export function fromBase64(b64: string): string {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new TextDecoder().decode(bytes);
 }
+
+/** `s` cut to `cols` visible characters, colours left alone. */
+export function clipTo(s: string, cols: number): string {
+  let seen = 0;
+  // eslint-disable-next-line no-control-regex
+  return width(s) <= cols ? s : s.replace(/\x1b\[[0-9;]*m|[\s\S]/gu, (t) => (t[0] === "\x1b" ? t : ++seen < cols ? t : seen === cols ? "…" : ""));
+}

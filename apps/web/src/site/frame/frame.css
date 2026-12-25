@@ -7,13 +7,46 @@ html.fg-root { font-size: 16px; }
 body { margin: 0; background: var(--fg-window, Canvas); }
 #root { min-height: 100svh; }
 
-/* The mark (the pane N): panes in ink, the accent pane in the accent. The kit sizes it. */
-.na-frame-mark rect { fill: var(--fg-label); }
-.na-frame-mark rect.na-frame-mark__accent { fill: var(--fg-accent); }
+/* The mark (Mark.tsx): ink, one point in the accent. The kit sizes it. */
+svg.na-frame-mark.na-frame-mark { width: 30px; height: 30px; margin: -4px; }
+.na-frame-mark path { fill: none; stroke: var(--fg-label); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.na-frame-mark circle { fill: var(--fg-label); }
+.na-frame-mark .na-frame-mark__accent { fill: var(--fg-accent); }
+
+/* On the narrowest screens the name, Download and the menu do not fit side by side. */
+@media (max-width: 339px) { .fg-site .na-frame-get.na-frame-get { display: none; } }
+
+/* A bar as wide as the screen is no lens: the kit's glass would bend light along the screen's edges and draw a box there. Plain blur with the page's tone instead. */
+.fg-site .fg-site-header--bar .fg-site-header__bar.fg-material {
+  -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
+  backdrop-filter: blur(22px) saturate(1.5) !important;
+  background: color-mix(in srgb, var(--fg-window) 34%, transparent) !important;
+  border-image-source: none !important; /* longhand: the minifier empties the short one */
+}
+
+/* The menu lies over headlines: more body than clear glass has. */
+.fg-portal .fg-poured .fg-popover.fg-popover { background: color-mix(in srgb, var(--fg-window) 62%, transparent); corner-shape: superellipse(1.5); }
+@media (prefers-reduced-transparency: reduce) {
+  .fg-site .fg-site-header--bar .fg-site-header__bar.fg-material { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--fg-window) !important; }
+  .fg-portal .fg-poured .fg-popover.fg-popover { background: var(--fg-window); }
+}
+
+/* On a narrow screen: two lines for the menu (the kit's lone chevron does not say what it opens). */
+.fg-site .fg-site-header--bar .fg-menu-anchor .fg-button__icon svg { display: none; }
+.fg-site .fg-site-header--bar .fg-menu-anchor .fg-button__icon::before { content: ""; width: 20px; height: 9px; border-block: 2px solid var(--fg-label); }
 
 /* Footer fine print: the licence link reads as part of the line, not as a call to action. */
 .na-frame-legal a { color: inherit; text-decoration: underline; text-decoration-color: var(--fg-separator); text-underline-offset: 0.2em; }
 .na-frame-legal a:hover { text-decoration-color: currentColor; }
 
-/* A page of the frame that is a calm document (legal, 404): a column in the page's own gutters. */
-.na-frame-page { padding-block: clamp(72px, 12vw, 128px) clamp(56px, 8vw, 96px); }
+/* A picture of the app, wherever a page shows one: the window's own edge and shadow. */
+.na-window { display: block; width: 100%; height: auto; border-radius: clamp(10px, 1.7cqi, 20px); background: var(--fg-window); box-shadow: var(--na-window-shadow); }
+.na-phone { display: block; width: 100%; height: auto; border-radius: clamp(26px, 3cqi, 38px); background: var(--fg-window); box-shadow: var(--na-phone-shadow); }
+.na-still { overflow: hidden; }
+.na-still img { display: block; width: 100%; height: auto; }
+.na-still--part { position: relative; display: block; width: 100%; border-radius: 22px; box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.18)), 0 18px 44px -18px rgb(8 16 32 / 0.34); } /* token-ok: as above */
+/* The part fills the box: --x and --y count in widths and heights of the box, --s is the picture's width in boxes. */
+.na-still--part img { position: absolute; left: calc(var(--x) * -100%); top: calc(var(--y) * -100%); width: calc(var(--s) * 100%); }
+
+/* One focus ring for every plain link. */
+:where(.fg-site) a:focus-visible { outline: 3px solid var(--fg-focus-ring-color); outline-offset: 3px; border-radius: 6px; }

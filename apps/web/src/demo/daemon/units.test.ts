@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createWorld } from "./index.ts";
 import { Cancelled, makeClock, makeScope } from "./clock.ts";
 import { counts, hunks, unified } from "./diff.ts";
-import { open, settle, snapshotOf } from "./harness.ts";
+import { open, snapshotOf } from "./harness.ts";
 import { makeRng } from "./rng.ts";
 import { strip } from "./ansi.ts";
 import { Vfs, join, normalize } from "./vfs.ts";
@@ -116,11 +116,10 @@ async function shellOut(cmd: string, wait: RegExp) {
     let out = "";
     for (let i = 0; i < 60 && !wait.test(strip(out)); i++) {
       await w.clock.advance(500);
-      await settle(4);
+      await c.drain();
       out = read();
     }
-    // The reply arrives in several chunks: let the rest land before reading it (a busy machine delivers late).
-    await settle(40);
+    await c.drain();
     return strip(read());
   } finally {
     c.close();
@@ -147,9 +146,8 @@ test("terminal stream: snapshot plus the chunks after it equals a fresh snapshot
   c.msgs.length = 0;
   for (let i = 0; i < 6; i++) {
     await w.clock.advance(1000);
-    await settle(6);
+    await c.drain();
   }
-  await settle(60); // a busy machine delivers the last chunks late
   const chunks = c.msgs.filter((m) => m.t === "term" && m.sid === sid && m.seq > first.r.seq);
   for (let i = 1; i < chunks.length; i++) assert.ok(chunks[i].seq > chunks[i - 1].seq, "chunk seq grows");
   const rebuilt = first.r.snapshot + chunks.map((m) => decode(m.d)).join("");
