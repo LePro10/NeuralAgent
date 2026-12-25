@@ -167,3 +167,40 @@
   --fg-translucency: 0;
   background-color: var(--fg-surface-raised);
 }
+
+/* Add workspace (AddWorkspace.tsx): rows with a bare symbol, not one coloured square per row. */
+.na-add .fg-setting__icon {
+  background: none !important;
+  box-shadow: none;
+  color: var(--fg-label-secondary);
+  font-size: 18px;
+}
+
+/* Ask NeuralCore (CoreDialog.tsx): the field, what to search, then the hits. */
+.na-core {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fg-space-3);
+  min-width: 0;
+}
+.na-core__status {
+  display: flex;
+  gap: var(--fg-space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+}
+.na-core__text {
+  max-height: 280px;
+  margin: 0;
+  overflow: auto;
+  color: var(--fg-label);
+  font-size: var(--fg-text-subhead);
+  line-height: var(--fg-leading-relaxed);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}

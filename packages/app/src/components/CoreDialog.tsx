@@ -1,7 +1,7 @@
 // "Ask NeuralCore": the optional link to the user's own NeuralCore (docs/notes/neuralcore.md).
 // Nothing here is reachable unless the connected daemon advertises "neuralcore", which it only
 // does when a Core URL and token are configured. Search notes or mail, open a hit to read it.
-import { Button, Dialog, EmptyState, SettingRow, SettingsGroup, Spinner, TextField } from "fluid-goo";
+import { Banner, Dialog, SearchField, SegmentedControl, SettingRow, SettingsGroup, Spinner } from "fluid-goo";
 import { useState } from "react";
 import { create } from "zustand";
 import { useClient, useDaemon } from "../lib/store";
@@ -73,26 +73,37 @@ export function CoreDialog() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => useCoreDialog.setState({ open: o })} size="md" title="Ask NeuralCore" description="Search your notes or your mail in your own NeuralCore.">
+    <Dialog open={open} onOpenChange={(o) => useCoreDialog.setState({ open: o })} size="md" title="Ask NeuralCore">
       <form
+        className="na-core"
         onSubmit={(e) => {
           e.preventDefault();
-          void run("notes");
+          void run(kind);
         }}
       >
-        <TextField autoFocus label="Search" value={q} onChange={(e) => setQ(e.currentTarget.value)} placeholder="a few words" autoCorrect="off" spellCheck={false} />
-        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-          <Button type="submit" disabled={!q.trim() || busy}>
-            Search notes
-          </Button>
-          <Button variant="soft" disabled={!q.trim() || busy} onClick={() => void run("mail")}>
-            Search mail
-          </Button>
-          {busy && <Spinner />}
-        </div>
+        <SearchField autoFocus aria-label="Search your NeuralCore" placeholder={kind === "notes" ? "Search your notes" : "Search your mail"} value={q} onChange={(e) => setQ(e.currentTarget.value)} onClear={() => (setQ(""), setHits(null), setText(null))} autoCorrect="off" spellCheck={false} />
+        <SegmentedControl<"notes" | "mail">
+          size="sm"
+          aria-label="Search in"
+          options={[
+            { value: "notes", label: "Notes" },
+            { value: "mail", label: "Mail" },
+          ]}
+          value={kind}
+          onValueChange={(k) => (setKind(k), setHits(null), setText(null), void run(k))}
+        />
+        {busy && (
+          <p className="na-core__status" role="status">
+            <Spinner size="sm" aria-hidden /> Asking your NeuralCore…
+          </p>
+        )}
+        {error && (
+          <Banner tone="danger" size="sm">
+            {error}
+          </Banner>
+        )}
+        {hits && hits.length === 0 && !error && !busy && <p className="na-core__status">Nothing found. Try other words.</p>}
       </form>
-      {error && <p role="alert">{error}</p>}
-      {hits && hits.length === 0 && !error && <EmptyState title="Nothing found" description="Try other words." />}
       {hits && hits.length > 0 && (
         <SettingsGroup>
           {hits.map((h) => (
@@ -100,7 +111,7 @@ export function CoreDialog() {
           ))}
         </SettingsGroup>
       )}
-      {text && <pre style={{ whiteSpace: "pre-wrap", maxHeight: 280, overflow: "auto" }}>{text.body}</pre>}
+      {text && <pre className="na-core__text">{text.body}</pre>}
     </Dialog>
   );
 }
