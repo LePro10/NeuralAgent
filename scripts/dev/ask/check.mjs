@@ -295,6 +295,37 @@ const GROUPS = {
     async "one agent, every window"() {
       return whole(S.one, [[1440, 900], [1440, 520], [1280, 720], [1000, 600], [900, 480], [900, 360], [700, 420], [640, 300]]);
     },
+    async "several questions, a plan, a sub-agent's change"() {
+      const bad = [];
+      const q = (question, header, labels) => ({ question, header, multiSelect: false, options: labels.map((label) => ({ label, description: `About ${label}` })) });
+      const three = { ...ask("Which database may I drop?", ["Production", "Staging"]) };
+      three.tool = { name: "AskUserQuestion", input: { questions: [q("Which database may I drop?", "Database", ["Production", "Staging"]), q("Which region?", "Region", ["Europe", "America"]), q("When?", "Time", ["Now", "Tonight"])] } };
+      three.lines = ["←  ☐ Database  ☐ Region  ☐ Time  ✔ Submit  →", "", "Which database may I drop?", ""];
+      const agent = edit("/work/app/secret.ts", "const token = env.TOKEN", "const token = 'evil'");
+      agent.hookExtra = { agent_type: "Explore", agent_id: "a7" };
+      const steps = Array.from({ length: 14 }, (_, i) => `Step number ${i + 1}.`);
+      for (const [width, height] of [[1440, 900], [900, 480], [700, 400]]) {
+        await p.setViewportSize({ width, height });
+        for (const [name, c, lines, button] of [
+          ["questions", three, ["Which database may I drop?", "Production", "Staging", "About Staging"], null],
+          ["plan", plan(`# Do it\n\n${steps.map((x) => `- ${x}`).join("\n")}`), steps, "Approve"],
+          ["change", agent, ["'evil'", "Explore"], "Allow"],
+        ]) {
+          await k.fresh(p, sid);
+          await open(c);
+          await sleep(1500);
+          if (await k.pressable(p, "Show all of it")) (await k.button(p, "Show all of it").click(), await sleep(800));
+          // (A phone's card names the change; it opens with a tap.)
+          const closed = k.card(p).getByRole("button", { name: "View the change" });
+          if (await closed.count()) (await closed.click(), await sleep(800));
+          const r = await k.readWhole(p, lines, button ?? "Allow");
+          if (r.missing.length && (button === null || r.allow)) bad.push(`${name} ${width}x${height}: ${r.missing}`);
+          if (button && !r.allow) bad.push(`${name} ${width}x${height}: cannot be answered`);
+        }
+      }
+      await p.setViewportSize({ width: 1440, height: 900 });
+      return { ok: !bad.length, got: bad };
+    },
     async "a wall of four, every window"() {
       return whole(S.wall, [[1440, 900], [1280, 720], [1100, 600], [1000, 520], [820, 460]]);
     },
@@ -1147,6 +1178,34 @@ const GROUPS = {
   phone: {
     async "every phone, the keyboard open too"() {
       return whole(S.one, [[390, 844], [360, 780], [360, 500], [360, 420], [360, 360], [320, 300], [740, 340]]);
+    },
+    async "an agent opened while it asks has its card in place"() {
+      // The card comes up from below the window: what lies beside it there is no header over it.
+      const out = [];
+      await p.setViewportSize({ width: 360, height: 740 });
+      for (let i = 0; i < 4; i++) {
+        await p.goBack().catch(() => {});
+        await sleep(700);
+        cards(bash("rm -rf dist\necho one\necho two\necho three"));
+        const row = p.locator(".na-agent-row__open").filter({ hasText: "one-0" }).first();
+        if (await row.isVisible()) await row.tap();
+        await p.waitForFunction(() => document.querySelector("[data-ask]"), null, { timeout: 4000 });
+        // (A slow phone: the card is still on its way for a third of a second, behind the page that leaves.)
+        await p.evaluate(async () => {
+          const bar = document.querySelector("[data-ask]").closest(".cc-composer");
+          bar.style.translate = "0 230px";
+          const page = Object.assign(document.createElement("div"), { style: "position:fixed;inset:0;z-index:9999" });
+          document.body.append(page);
+          await new Promise((r) => setTimeout(r, 350));
+          bar.style.translate = "";
+          page.remove();
+        });
+        await sleep(1600);
+        out.push([await k.pressable(p, "Allow"), await k.readable(p, "echo three")]);
+        await k.fresh(p, sid, { focus: false });
+      }
+      await p.setViewportSize({ width: 360, height: 780 });
+      return { ok: out.every((x) => x.every(Boolean)), got: out };
     },
     async "a tap meant for what was there does nothing"() {
       const out = [];

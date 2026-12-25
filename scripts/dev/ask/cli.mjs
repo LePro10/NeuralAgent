@@ -61,7 +61,7 @@ async function next() {
   hl = 0;
   own = null;
   if (c.tool) call(c);
-  if (c.hook !== false && c.tool && !["AskUserQuestion", "ExitPlanMode"].includes(c.tool.name)) await hook("PermissionRequest", { tool_name: c.tool.name, tool_input: c.tool.input, tool_use_id: c.id });
+  if (c.hook !== false && c.tool && !["AskUserQuestion", "ExitPlanMode"].includes(c.tool.name)) await hook("PermissionRequest", { tool_name: c.tool.name, tool_input: c.tool.input, tool_use_id: c.id, ...c.hookExtra });
   card = c;
   log({ shown: c.id });
   draw();

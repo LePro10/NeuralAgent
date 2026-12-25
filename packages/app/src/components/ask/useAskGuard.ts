@@ -45,6 +45,8 @@ const WHOLE_MS = 150;
 /** Less than half a button is not another place (the card swings a little as it opens). */
 const SLID = 16;
 const NEAR = 12;
+/** A pane's header is no higher than this. */
+const ROOF_MAX = 120;
 /** When somebody last pressed where this card stands now, before it `came`, or pressed Enter anywhere. */
 function pressedOn(r: DOMRect, came: number): number {
   const on = presses.filter((p) => p.t < came && p.x >= r.left - NEAR && p.x <= r.right + NEAR && p.y >= r.top - NEAR && p.y <= r.bottom + NEAR);
@@ -205,17 +207,24 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       }
       if (root.style.getPropertyValue("--fg-gate-max-h") !== max) root.style.setProperty("--fg-gate-max-h", max);
     };
-    /** The header of the pane, found by what lies on the card's upper edge and hangs from the pane's. */
+    /**
+     * The header of the pane: a low box that hangs from the pane's upper edge, in front of what the
+     * card stands in. Looked for there, not at the card: it is the same wherever the card is on its
+     * way, and a layer as tall as the window is none.
+     */
     const findRoof = () => {
       const r = root.getBoundingClientRect();
-      const upper = home.getBoundingClientRect().top;
-      for (const x of [r.left + 12, r.left + r.width / 2, r.right - 12]) {
-        let el = document.elementFromPoint(x, r.top + 4);
-        if (!el || root.contains(el) || el.contains(root) || composer?.contains(el) || el.closest(LAYER)) continue;
-        while (el.parentElement && !el.parentElement.contains(root)) el = el.parentElement;
-        const b = el.getBoundingClientRect();
-        if (b.top <= Math.min(r.top, upper + 24) && b.bottom < r.bottom - 60) roof = Math.max(roof, b.bottom);
-      }
+      const upper = Math.max(0, home.getBoundingClientRect().top);
+      let low = 0;
+      for (const y of [8, 28, 48])
+        for (const x of [r.left + 12, r.left + r.width / 2, r.right - 12]) {
+          let el = document.elementFromPoint(x, upper + y);
+          if (!el || root.contains(el) || el.contains(root) || composer?.contains(el) || el.closest(LAYER)) continue;
+          while (el.parentElement && !el.parentElement.contains(root)) el = el.parentElement;
+          const b = el.getBoundingClientRect();
+          if (b.height <= ROOF_MAX && b.top <= upper + 24) low = Math.max(low, b.bottom);
+        }
+      return low;
     };
 
     const now = () => {
@@ -227,14 +236,14 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       if (here !== place) {
         // Another size: whatever did not fit may fit now.
         const first = place === "";
-        [place, roof, short, settled] = [here, 0, null, t];
+        [place, short, settled] = [here, null, t];
         delete root.dataset.scrolls;
         if (!first && roomNow.current === "tight") setRoom((roomNow.current = "here"));
         if (!first && roomNow.current === "none") setRoom((roomNow.current = "open"));
       }
+      roof = gate ? findRoof() : 0;
       fit();
       const l = look(root);
-      if (l.cover) findRoof();
       if (gate && l.more.length) root.dataset.scrolls = "";
       const folded = roomNow.current === "tight" || roomNow.current === "none";
       tellMore(root, folded ? null : l);

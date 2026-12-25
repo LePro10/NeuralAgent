@@ -101,7 +101,11 @@ writes down every key it gets; that log is the verdict, not what the page shows.
 CLAUDE_CONFIG_DIR=/tmp/na-ask-cli/claude node scripts/dev/env.mjs up --home /tmp/na-ask --port 1476
 node scripts/dev/ask/check.mjs press                 # acts that were not meant for the card
 node scripts/dev/ask/check.mjs show                  # the whole request, and only this one
-node scripts/dev/ask/check.mjs words                 # drafts, reasons, commands, dictation
+node scripts/dev/ask/check.mjs sizes                 # windows, tiles: Allow only where every line can be read
+node scripts/dev/ask/check.mjs covers                # palette, dialogs, strange boxes, sliding, sleep, impatience
+node scripts/dev/ask/check.mjs options               # options in the CLI's words, unknown and long ones too
+node scripts/dev/ask/check.mjs drafts                # what stood in the field stays a draft; the key hint
+node scripts/dev/ask/check.mjs words                 # reasons, commands, dictation, sent and lost words
 node scripts/dev/ask/check.mjs places                # a wall, two windows, the list, a lost connection
 node scripts/dev/ask/check.mjs more --engine webkit  # attacks nobody had reported
 node scripts/dev/ask/check.mjs phone                 # touch (Chromium)
@@ -109,6 +113,11 @@ node scripts/dev/ask/check.mjs hands                 # and it stays quick: twent
 node scripts/dev/ask/check.mjs protocol              # what the daemon refuses, without a browser
 node scripts/dev/env.mjs down --home /tmp/na-ask
 ```
+
+`sizes` knows nothing of the card's inside: it turns the wheel over it and notes which lines came
+into view. When the card changes, keep it that way: a check that asks the app whether everything can
+be read believes the app. `cli.mjs` can stand still (`stall`), wraps long options like the real CLI
+and takes any option words, so a new kind of hole is a new line in a list, not a new case.
 
 `--only a,b` runs the cases whose names contain one of the words. Run it after any change to
 `components/ask`, `components/claude/Gate.tsx` or `Composer.tsx`, `agents/rows.tsx`,
