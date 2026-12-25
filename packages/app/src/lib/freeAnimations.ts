@@ -9,6 +9,8 @@
 interface Played extends EventTarget {
   effect: { getTiming: () => { fill?: string } } | null;
   playState: string;
+  /** "removed": a later one that holds its pose took this one's place. */
+  replaceState?: string;
 }
 
 /** Lets go of `a`'s keyframes once it is over; one that holds its last pose keeps them until it is cancelled. */
@@ -16,7 +18,7 @@ export function freeWhenOver<A extends Played>(a: A): A {
   const over = () =>
     // Whoever plays it hears of the end first.
     setTimeout(() => {
-      const holds = a.playState === "finished" && /forwards|both/.test(a.effect?.getTiming().fill ?? "");
+      const holds = a.playState === "finished" && a.replaceState !== "removed" && /forwards|both/.test(a.effect?.getTiming().fill ?? "");
       if (!holds && (a.playState === "finished" || a.playState === "idle")) a.effect = null;
     });
   for (const e of ["finish", "cancel", "remove"]) a.addEventListener(e, over);

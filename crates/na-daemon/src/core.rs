@@ -457,7 +457,9 @@ impl Core {
             }
             Request::TermResize { sid, cols, rows } => {
                 let pty = self.pty(&sid)?;
-                pty.resize(cols, rows).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+                // Agents (and an install, which draws progress bars) paint their screen again themselves.
+                let shell = self.read(|s| s.sessions.get(&sid).is_some_and(|x| x.profile_id == "shell"));
+                pty.resize(cols, rows, shell).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
                 let (c, r) = pty.size();
                 self.update_session(&sid, |s| {
                     s.cols = c;
@@ -1260,6 +1262,29 @@ impl Core {
             let active = last_output.is_some_and(|t| t.elapsed() < Duration::from_millis(1200));
             let quiet = last_output.is_some_and(|t| t.elapsed() > Duration::from_millis(2500));
             let shell = s.profile_id == "shell" || s.profile_id.starts_with(crate::profiles::INSTALL_PREFIX);
+            // Agents without hooks for it (Codex and the others) say on their screen that they ask.
+            // Working: read once the screen stands still. Waiting: it lasts as long as the menu does,
+            // also while someone moves through it. Idle or done, and the user just typed something: a
+            // menu now is one he opened himself (`/model`); it is not work, so it never becomes a question.
+            let look = s.status_source != StatusSource::Hooks
+                && !shell
+                && match s.status {
+                    AgentStatus::Working => !active,
+                    AgentStatus::Waiting => true,
+                    AgentStatus::Idle | AgentStatus::Done => self
+                        .live
+                        .lock()
+                        .get(&id)
+                        .is_some_and(|l| !l.prompted && l.entered.is_some_and(|t| t.elapsed() < Duration::from_secs(20))),
+                    _ => false,
+                };
+            let question = if look { crate::cv_action::menu_now(&pty.screen_text()) } else { None };
+            if let Some(q) = question {
+                if s.status == AgentStatus::Working {
+                    self.transition(&id, AgentStatus::Waiting, Some(question_line(&q.title)), |x| x.last_line = line.clone());
+                }
+                continue;
+            }
             let next = match s.status_source {
                 // Hooks own the status; output only ends the start phase.
                 StatusSource::Hooks => match s.status {
@@ -1274,6 +1299,8 @@ impl Core {
                     }
                     (AgentStatus::Starting, _) => AgentStatus::Starting,
                     (_, true) if prompted || shell => AgentStatus::Working,
+                    // The question is gone from the screen, and what took its place is output.
+                    (AgentStatus::Waiting, true) => AgentStatus::Working,
                     (AgentStatus::Working, false) if quiet => {
                         if shell {
                             AgentStatus::Idle
@@ -1310,6 +1337,13 @@ impl Core {
             l.ask = None;
         }
         true
+    }
+
+    /// The app answered the dialog on a session's screen (`status_watch::ANSWERED`).
+    pub(crate) fn watch_answered(&self, id: &Id) {
+        if let Some(l) = self.live.lock().get_mut(id) {
+            l.watch.answered(Instant::now());
+        }
     }
 
     /// What the screen of a hooks-driven (Claude) session says its status should be, if not the
@@ -1502,6 +1536,14 @@ fn line_due(sent: Option<Instant>, now: Instant) -> bool {
 /// Enter typed in the terminal counts as a prompt when the output is still going two seconds
 /// later (an agent without hooks answering), not for the echo of an empty Enter. Only for a
 /// short while after the key: later output has nothing to do with it.
+/// What a dialog asks, for the notice: its last line with a question mark, else the line right above
+/// the options. (Without a box around the dialog, `title` starts with older output.)
+fn question_line(title: &str) -> String {
+    let lines: Vec<&str> = title.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("```")).collect();
+    let line = lines.iter().rev().find(|l| l.ends_with('?')).or(lines.last()).copied().unwrap_or("needs your answer");
+    line.chars().take(200).collect()
+}
+
 fn typed_prompt(entered: Option<Instant>, last_output: Option<Instant>) -> bool {
     let Some(at) = entered else { return false };
     let ago = at.elapsed();
@@ -1638,6 +1680,14 @@ fn slug(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_notice_says_what_the_dialog_asks() {
+        let t = "agent ready\nstep 8\n\nWould you like to run the following command?\n\n$ rm -rf build";
+        assert_eq!(super::question_line(t), "Would you like to run the following command?");
+        assert_eq!(super::question_line("Pick a model\n```\n"), "Pick a model");
+        assert_eq!(super::question_line(""), "needs your answer");
+    }
+
     #[test]
     fn a_changing_screen_line_goes_out_at_most_every_line_every() {
         use std::time::{Duration, Instant};

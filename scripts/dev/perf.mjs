@@ -14,7 +14,8 @@
 //           live messages and tab and workspace switches, measured before and after
 //   memory  the same window in the system's WebView, without a browser's inspector: does what is over
 //           leave memory? (Under Playwright a page also grows by what its inspector keeps, some 50 KB
-//           per message, so growth of the MB column in `age` proves nothing.)
+//           per message, so growth of the MB column in `age` proves nothing.) It rises at first while
+//           conversations fill up to their bound; what counts is that it levels off.
 //
 // Columns
 //   ms/msg    CPU time of the page's process per live message (script, style, layout, paint, GC),
@@ -360,6 +361,7 @@ async function memory(dist) {
         ms.push(performance.now() - t);
       }
       await sleep(1500);
+      await w.gc(); // what waits for the collector is not a leak: without this two runs differ by 200 MB
       const m = memoryOf(w.pid);
       const nodes = Number(await w.js(`return document.getElementsByTagName("*").length`));
       ms.sort((a, b) => a - b);
