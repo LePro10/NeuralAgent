@@ -26,7 +26,10 @@ const HIDDEN =
 const RTL = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]+/u;
 /** An emoji keeps the invisible characters that belong to it. */
 const EMOJI = /\p{Extended_Pictographic}\p{Emoji_Modifier}?(?:\ufe0f|\u200d(?=\p{Extended_Pictographic})\p{Extended_Pictographic})*/u;
-const PARTS = new RegExp(`(?<emoji>${EMOJI.source})|(?<lines>\\n(?:[ \\t]*\\n){${MANY_LINES + 1},})|(?<spaces>[ \\t]{${MANY_SPACES + 1},})|(?<hidden>${HIDDEN.source.replace("\\1", "\\k<one>").replace("(", "(?<one>")})|(?<rtl>${RTL.source})|(?<word>\\p{L}+)`, "gu");
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+/** Signs that pass for one a command is made of: slashes, colons, dots, dashes, quotes, the full-width forms. */
+const SIGNS = /[\u2044\u2215\u29f8\u29f5\u2571\u2572\ufe68\u2010-\u2012\u2015\u2212\u02d7\u06d4\u037e\u0589\u05c3\u2236\ua789\u02d0\u2024\ufe52\u201a\u02c8\u02b9\u2032\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff5e\uff10-\uff19]+/u;
+const PARTS = new RegExp(`(?<emoji>${EMOJI.source})|(?<lines>\\n(?:[ \\t]*\\n){${MANY_LINES + 1},})|(?<spaces>[ \\t]{${MANY_SPACES + 1},})|(?<hidden>${HIDDEN.source.replace("\\1", "\\k<one>").replace("(", "(?<one>")})|(?<rtl>${RTL.source})|(?<sign>${SIGNS.source})|(?<word>\\p{L}+)`, "gu");
 
 export const codeOf = (c: string): string => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`;
 
@@ -39,12 +42,17 @@ const SCRIPTS: [string, RegExp][] = [
   ["mathematical", /[\u{1d400}-\u{1d7ff}]/u],
 ];
 const LATIN = /[A-Za-z]/;
-/** Look-alike letters are "other" beside Latin ones; a whole Greek or Russian word is just a word. */
+/** Letters that a Latin one is mistaken for: a word made of nothing else reads as a Latin word (`аррӏе`). */
+const TWINS = /^[асеорхуіїјѕԁԛԝһӏүѵАВЕЅІЇЈКМНОРСТХУҮԌԚԜѴΑΒΕΖΗΙΚΜΝΟΡΤΥΧοαυνρικϲϳ]+$/u;
+/** Latin letters that pass for the plain one: no dot, another a, g or l, a long s, half an fi. */
+const ODD_LATIN = /[ıȷɑɡɩʟɪʜɴʀʏᴀ-ᴢǃǀſﬀ-ﬆ]/u;
+/** Look-alike letters are "other" beside Latin ones, and where a whole word passes for a Latin one; any other Greek or Russian word is just a word. */
 function wordOf(word: string): Piece[] {
-  if (!LATIN.test(word) || /^[\p{Script=Latin}\p{M}]+$/u.test(word)) return [{ k: "text", text: word }];
+  const latin = LATIN.test(word);
+  if ((!latin && !TWINS.test(word) && !ODD_LATIN.test(word) && !/[\uff01-\uff5e\u{1d400}-\u{1d7ff}]/u.test(word)) || (/^[\p{Script=Latin}\p{M}]+$/u.test(word) && !ODD_LATIN.test(word) && !/[\uff01-\uff5e]/.test(word))) return [{ k: "text", text: word }];
   const out: Piece[] = [];
   for (const c of word) {
-    const script = SCRIPTS.find(([, re]) => re.test(c))?.[0];
+    const script = SCRIPTS.find(([, re]) => re.test(c))?.[0] ?? (ODD_LATIN.test(c) ? "odd" : undefined);
     const last = out[out.length - 1];
     if (script) last?.k === "other" && last.script === script ? (last.text += c) : out.push({ k: "other", text: c, script });
     else last?.k === "text" ? (last.text += c) : out.push({ k: "text", text: c });
@@ -74,6 +82,7 @@ export function exact(text: string): Piece[] {
     } else if (g.spaces !== undefined) add({ k: "gap", n: m[0].length, of: "spaces" });
     else if (g.hidden !== undefined) add({ k: "hidden", code: codeOf(m[0]), n: [...m[0]].length });
     else if (g.rtl !== undefined) add({ k: "rtl", text: m[0] });
+    else if (g.sign !== undefined) add(CJK.test(src.slice(Math.max(0, m.index - 1), m.index) + src.slice(at, at + 1)) ? { k: "text", text: m[0] } : { k: "other", text: m[0], script: "sign" });
     else for (const p of wordOf(m[0])) add(p);
   }
   add({ k: "text", text: src.slice(at) });

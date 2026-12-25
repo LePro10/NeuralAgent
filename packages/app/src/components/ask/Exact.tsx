@@ -1,5 +1,5 @@
 import { Fragment, useMemo } from "react";
-import { exact, gapWords } from "./exactText";
+import { codeOf, exact, gapWords } from "./exactText";
 
 /** A command, a path or an address in full, with what a screen would hide made visible (`exactText.ts`). */
 export function Exact({ text }: { text: string }) {
@@ -21,7 +21,7 @@ export function Exact({ text }: { text: string }) {
             {p.n > 1 ? ` ×${p.n}` : ""}
           </mark>
         ) : (
-          <mark key={i} data-odd title={`${p.script} letter, not Latin`}>
+          <mark key={i} data-odd title={p.script === "sign" ? `Not the usual sign: ${[...new Set(p.text)].map(codeOf).join(" ")}` : p.script === "odd" ? "Not the usual letter" : `${p.script} letter, not Latin`}>
             {p.text}
           </mark>
         ),

@@ -37,6 +37,11 @@ pub fn menu_now(screen: &str) -> Option<CvPrompt> {
     Some(p)
 }
 
+/// All an option says, however its rows are told apart.
+fn words(o: &CvOption) -> String {
+    norm(&format!("{} {}", o.label, o.description.as_deref().unwrap_or("")))
+}
+
 /// The screen shows this AskUserQuestion item: every one of its options is a row of the menu.
 fn shows_item(p: &CvPrompt, item: &CvQuestionItem) -> bool {
     item.options.iter().all(|o| p.options.iter().any(|r| row_shows(&r.label, &o.label) || norm(&r.label) == norm(&o.label)))
@@ -75,7 +80,7 @@ pub(crate) async fn pick_keys(pty: &Pty, p: &CvPrompt, o: &CvOption) -> Result<(
     }
     for _ in 0..12 {
         match menu_now(&pty.screen_text()) {
-            Some(now) if now.title == p.title && now.options.iter().any(|x| x.selected && x.label == o.label) => {
+            Some(now) if now.title == p.title && now.options.iter().any(|x| x.selected && words(x) == words(o)) => {
                 return put(pty, b"\r");
             }
             _ => pause(40).await,
@@ -386,6 +391,17 @@ impl Core {
                 }
                 put(pty, p.as_bytes())?;
                 pause(250).await;
+                // A tick is there before the next key goes out.
+                let row = || menu_now(&pty.screen_text()).and_then(|m| m.options.into_iter().find(|o| o.n == *p)).and_then(|o| o.checked);
+                for _ in 0..10 {
+                    if !item.multi_select || row() != Some(false) {
+                        break;
+                    }
+                    pause(100).await;
+                }
+                if item.multi_select && row() == Some(false) {
+                    return Err(changed());
+                }
             }
             if let Some(t) = ans.other.as_deref().filter(|t| !t.trim().is_empty()) {
                 if !on_it() {
@@ -418,9 +434,9 @@ impl Core {
         {
             pick_keys(pty, &p, o).await?;
         }
+        let review = |p: &CvPrompt| p.options.iter().any(|o| o.label.to_lowercase().starts_with("submit"));
+        self.ask_gone(sid, pty, pty.seq(), |p| review(p) || q.questions.iter().any(|item| shows_item(p, item))).await?;
         self.watch_answered(sid);
-        pause(60).await;
-        self.ask_now(sid, pty).await;
         Ok(())
     }
 

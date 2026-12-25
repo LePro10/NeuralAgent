@@ -157,7 +157,9 @@ export async function show(p, ws) {
   await p.reload();
   await sleep(1800);
   const chat = p.getByRole("tab", { name: "Chat" }).first();
-  if (await chat.count()) await chat.click().catch(() => {});
+  if ((await chat.count()) && (await chat.getAttribute("aria-selected")) !== "true") await chat.click().catch(() => {});
+  const big = p.getByRole("button", { name: /^Restore size/ }).first();
+  if (await big.count()) await big.click().catch(() => {});
   await sleep(400);
 }
 export const field = (p, i = 0) => p.locator('textarea[aria-label="Message Claude"]').nth(i);
@@ -178,13 +180,68 @@ export const readable = (p, text) =>
       r.setStart(t, at);
       r.setEnd(t, at + text.length);
       const b = r.getBoundingClientRect();
-      const top = document.elementFromPoint(b.left + 2, b.top + b.height / 2);
-      if (top && c.contains(top) && (top.contains(t) || top.contains(t.parentElement))) return true;
+      // Its upper and its lower edge: half a line is not read.
+      const hit = (y) => {
+        const top = document.elementFromPoint(b.left + 2, y);
+        return top && c.contains(top) && (top.contains(t) || top.contains(t.parentElement));
+      };
+      if (hit(b.top + b.height * 0.25) && hit(b.bottom - b.height * 0.25)) return true;
     }
     return false;
   }, text);
-/** The card says in words that there is more to read. */
-export const saysMore = (p) => p.evaluate(() => !!document.querySelector("[data-ask] [data-more]"));
+/** The card says in words that there is more to read, in words that can be read. */
+export const saysMore = (p) =>
+  p.evaluate(() => {
+    const c = document.querySelector("[data-ask]:not([aria-hidden=true] *)");
+    return [...(c?.querySelectorAll("*") ?? [])].some((e) => {
+      if (e.children.length || !/^(\d+ )?more (lines?|to the right)$/i.test(e.textContent.trim())) return false;
+      const b = e.getBoundingClientRect();
+      return b.height > 8 && b.top >= 0 && b.bottom <= innerHeight && (getComputedStyle(e).pointerEvents === "none" || c.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)));
+    });
+  });
+/** A button that is there whole and lies in front. */
+export const pressable = (p, name) =>
+  p.evaluate((name) => {
+    const c = document.querySelector("[data-ask]:not([aria-hidden=true] *)");
+    return [...(c?.querySelectorAll("button") ?? [])].some((b) => {
+      if (b.innerText.trim() !== name) return false;
+      const r = b.getBoundingClientRect();
+      return r.height > 8 && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+  }, name);
+/**
+ * Reads the card the way a person does: looks, turns the wheel (or swipes) over it, looks again.
+ * `lines`: what the request says, each once. Allow may only be there if every one of them could be
+ * read that way, and if the card said so when some of them were not on the screen at once.
+ */
+export async function readWhole(p, lines, name = "Allow") {
+  const allow = await pressable(p, name);
+  const seen = new Set();
+  const see = async () => {
+    for (const l of lines) if (!seen.has(l) && (await readable(p, l))) seen.add(l);
+  };
+  await see();
+  const first = seen.size;
+  const more = await saysMore(p);
+  const spots = await p.evaluate(() => {
+    const c = document.querySelector("[data-ask]:not([aria-hidden=true] *)");
+    return [...(c?.querySelectorAll("*") ?? [])].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY + getComputedStyle(e).overflowX) && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)).map((e) => {
+      const r = e.getBoundingClientRect();
+      e.scrollTop = 0;
+      return [r.left + r.width / 2, r.top + r.height / 2, Math.max(16, r.height * 0.6), e.scrollHeight];
+    });
+  });
+  for (const [x, y, step, all] of spots) {
+    if (seen.size === lines.length) break;
+    await p.mouse.move(x, y);
+    for (let i = 0; i < Math.min(40, all / step + 1) && seen.size < lines.length; i++) {
+      await p.mouse.wheel(0, step);
+      await sleep(60);
+      await see();
+    }
+  }
+  return { allow, more, first, missing: lines.filter((l) => !seen.has(l)) };
+}
 export const toast = (p) => p.evaluate(() => [...document.querySelectorAll('[class*="toast"]')].map((e) => e.innerText).filter(Boolean)[0]?.slice(0, 120) ?? "");
 
 /** A quiet session again: nothing asked, nothing queued, an empty field with the keys. */

@@ -4,7 +4,7 @@
  * plain menu. Pure (no React), so it is tested; `Gate.tsx` draws it with the library's asks.
  */
 import type { CvPrompt } from "@neuralagent/protocol";
-import { planChoices, promptKind, promptTool, questionsOf, screenOptions, type PendingUse, type ScreenOption } from "./promptState.ts";
+import { promptKind, promptTool, questionsOf, screenOptions, type PendingUse, type ScreenOption } from "./promptState.ts";
 import { plainExact } from "../ask/exactText.ts";
 import { toolTitle } from "./toolText.ts";
 
@@ -12,33 +12,56 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 export interface Permission {
   allow: string;
-  /** The "Yes, and …" option: a button label and the CLI's explanation. */
-  always?: { n: string; label: string; note: string };
   deny?: string;
-  rest: { n: string; label: string }[];
+  /** Every other yes, in the CLI's words. */
+  rest: AlwaysRow[];
 }
 
-/** "Yes" / "Yes, and don't ask again for rm" / "No, and tell Claude…" → answers; null for other menus. */
+/** One "always" row of the Gate: the option's number is its value. */
+export interface AlwaysRow {
+  value: string;
+  label: string;
+  /** The receipt's capsule ("always for pnpm commands"). */
+  short: string;
+}
+
+const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const upper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** The key the CLI prints behind an option is no part of what the option does. */
+const KEY_HINT = /\s*\((?:shift\+tab|esc|ctrl\+\w+)\)\s*$/i;
+
+/** All words of an option: an older daemon hands over the second row of a long one as its description. */
+const words = (o: { label: string; description?: string | null }): string => (o.description && !o.label.endsWith(o.description) ? `${o.label}\n${o.description}` : o.label).trim();
+
+/**
+ * "Yes, and don't ask again for: rm *" → "Always allow: rm *". Only "Yes, and" and the key hint go:
+ * what it allows, for how long and where is said exactly as the CLI says it.
+ */
+export function alwaysRow(n: string, label: string): AlwaysRow {
+  const said = label.replace(/^yes,\s*(and\s+)?/i, "").replace(KEY_HINT, "").trim();
+  const scope = /^don['’]t ask again(?=[\s:])/i.exec(said);
+  const row = scope ? `Always allow${said.slice(scope[0].length).replace(/^\s+for\b(?=[\s:])/i, "")}` : upper(said);
+  return { value: n, label: row, short: (scope ? `always for ${row.slice("Always allow".length).replace(/^[\s:]+/, "")}` : lower(row)).replace(/\s+/g, " ") };
+}
+
+/**
+ * The options as Allow, Deny and "always" rows. Allow is the option that says "Yes" and nothing
+ * else; Deny is one of the two sentences known to do nothing but deny. With any other option in the
+ * menu it is null: then all of them are shown in the CLI's own words, and none is behind a button
+ * with another name.
+ */
 export function asPermission(p: CvPrompt): Permission | null {
-  const allow = p.options.find((o) => /^yes\.?$/i.test(o.label.trim()));
-  if (!allow) return null;
-  const always = p.options.find((o) => /^yes,\s*(and|allow|don)/i.test(o.label));
-  const deny = p.options.find((o) => /^no\b/i.test(o.label));
-  const rest = p.options.filter((o) => o !== allow && o !== always && o !== deny).map((o) => ({ n: o.n, label: o.label }));
-  const note = always
-    ? always.label
-        .replace(/^yes,\s*(and\s*)?/i, "")
-        .replace(/\s*\((?:shift\+tab|esc)\)\s*/gi, " ")
-        .replace(/\s*\([^)]*\)/g, "")
-        .trim()
-    : "";
-  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-  // "don't ask again for …" is Claude's "Always allow"; "switch to auto mode · …" keeps its own words.
-  const [first = "", ...more] = note.split(/\s+·\s+/);
-  const plain = /don.?t ask again|always/i.test(first);
-  const label = plain || !first ? "Always allow" : cap(first.replace(/\s+for this session$/i, ""));
-  const hint = plain ? cap(note) : cap(more.join(" · "));
-  return { allow: allow.n, always: always && { n: always.n, label, note: hint }, deny: deny?.n, rest };
+  let allow: string | undefined;
+  let deny: string | undefined;
+  const rest: AlwaysRow[] = [];
+  for (const o of p.options) {
+    const l = words(o);
+    if (!allow && /^yes\.?$/i.test(l)) allow = o.n;
+    else if (!deny && /^no(\.|,\s+(and\s+)?tell\s+claude\s+what\s+to\s+do\s+differently)?(\s*\(esc\))?$/i.test(l)) deny = o.n;
+    else if (/^yes,\s/i.test(l)) rest.push(alwaysRow(o.n, l));
+    else return null;
+  }
+  return allow ? { allow, deny, rest } : null;
 }
 
 /** The CLI's menu text: the tool header, the boxed command or diff (between ``` lines), the rest. */
@@ -56,15 +79,8 @@ export function parseTitle(title: string): { header: string; boxed: string; line
   return { header: lines.find(Boolean) ?? "", boxed: boxed.join("\n").trim(), lines, question };
 }
 
-/** One "always" row of the Gate: the option's number is its value. */
-export interface AlwaysRow {
-  value: string;
-  label: string;
-  /** The receipt's capsule ("always for pnpm commands"). */
-  short: string;
-}
-
-export interface PermissionView {
+/** What a yes would let run. */
+export interface RequestView {
   /** The tool's name for the Gate's header ("Bash" → "Claude wants to run a command"). */
   tool: string;
   /** Who asks, when it is a subagent. */
@@ -80,20 +96,13 @@ export interface PermissionView {
   edit: PendingUse | null;
   /** The CLI's boxed text when there is neither a command nor a diff. */
   boxed: string;
+}
+export interface PermissionView extends RequestView {
   always: AlwaysRow[];
   allow: string;
   deny: string | null;
   /** The deny option has its own text field (the reason is typed into the menu). */
   denyFree: boolean;
-}
-
-const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
-
-/** "Don't ask again for pnpm commands in /work/app" → "Always allow pnpm commands in /work/app". */
-export function alwaysRow(a: { n: string; label: string; note: string }): AlwaysRow {
-  if (a.label !== "Always allow") return { value: a.n, label: a.label, short: lower(a.label) };
-  const what = a.note.replace(/^don.?t ask again\s*(for\s*)?/i, "").replace(/^always\s*(allow\s*)?/i, "").trim();
-  return what ? { value: a.n, label: `Always allow ${what}`, short: `always for ${what}` } : { value: a.n, label: "Always allow", short: "always" };
 }
 
 const squash = (t: string) => t.replace(/[\s\u2500-\u257f\u254c-\u254f…]+/g, "");
@@ -186,10 +195,8 @@ function runsWith(input: Record<string, unknown>): string {
     .join(" ");
 }
 
-/** The permission on screen, read from the hook's tool call first and the menu text second. */
-export function permissionView(p: CvPrompt, pending: PendingUse | null | undefined, rel: (path: string) => string): PermissionView | null {
-  const perm = asPermission(p);
-  if (!perm) return null;
+/** The request on screen, read from the hook's tool call first and the menu text second. */
+export function requestView(p: CvPrompt, pending: PendingUse | null | undefined, rel: (path: string) => string): RequestView {
   const tool = promptTool(p, pending);
   const { header, boxed, lines, question } = parseTitle(p.title);
   const input = (tool?.input ?? {}) as Record<string, unknown>;
@@ -219,7 +226,6 @@ export function permissionView(p: CvPrompt, pending: PendingUse | null | undefin
     .filter((l) => l && !(mcp && l.startsWith(`${mcp} - `)) && l !== question && l !== header && !(isCommand && !tool && !boxed) && !(shown && shown.includes(JSON.stringify(l).slice(1, -1))) && !(exact && l === exact))
     .join("\n")
     .replace(/\n{3,}/g, "\n\n");
-  const denyOpt = perm.deny ? screenOptions(p).find((o) => o.n === perm.deny) : undefined;
   return {
     tool: name,
     agent: tool?.agent || null,
@@ -230,55 +236,60 @@ export function permissionView(p: CvPrompt, pending: PendingUse | null | undefin
     edit,
     // What the menu itself says about the change, when no call says it better.
     boxed: !exact && !edit ? boxed : !tool && !command ? boxed : "",
-    always: [...(perm.always ? [alwaysRow(perm.always)] : []), ...perm.rest.map((o) => ({ value: o.n, label: o.label, short: lower(o.label) }))],
-    allow: perm.allow,
-    deny: perm.deny ?? null,
-    denyFree: !!denyOpt?.free,
   };
+}
+
+/** The request with its answers; null when the menu is not a plain yes or no (`asPermission`). */
+export function permissionView(p: CvPrompt, pending: PendingUse | null | undefined, rel: (path: string) => string): PermissionView | null {
+  const perm = asPermission(p);
+  if (!perm) return null;
+  const denyFree = !!perm.deny && !!screenOptions(p).find((o) => o.n === perm.deny)?.free;
+  return { ...requestView(p, pending, rel), always: perm.rest, allow: perm.allow, deny: perm.deny ?? null, denyFree };
 }
 
 /** The library's plan choices. */
 export type PlanChoice = "clear-and-auto" | "auto" | "accept-edits" | "manual" | "keep-planning";
 
 export interface PlanView {
-  /** Which of the library's choices the CLI offers, and the option that plays each. */
+  /** The option that plays each choice. */
   options: Partial<Record<PlanChoice, string>>;
   /** The CLI offers auto mode (else the check row says "Auto-accept edits"). */
   auto: boolean;
   /** The CLI offers to clear the context first. */
   clear: boolean;
-  /** Options the library has no button for: they stay reachable in the terminal. */
-  other: { n: string; label: string }[];
 }
 
-/** The CLI's approve options, sorted into the library's choices by their words. */
-export function planView(p: CvPrompt): PlanView {
-  const options: Partial<Record<PlanChoice, string>> = {};
-  const other: { n: string; label: string }[] = [];
-  for (const c of planChoices(p)) {
-    const l = c.label.toLowerCase();
-    const k: PlanChoice | null = c.reject ? "keep-planning" : /clear.*context/.test(l) ? "clear-and-auto" : /auto mode/.test(l) ? "auto" : /auto-accept|accept edits/.test(l) ? "accept-edits" : /manual/.test(l) ? "manual" : null;
-    if (k && !options[k]) options[k] = c.n;
-    else other.push({ n: c.n, label: c.label });
-  }
-  return { options, auto: !!options.auto, clear: !!options["clear-and-auto"], other };
-}
+/** The sentences the library's plan card can say, whole: nothing in between, nothing behind. */
+const PLAN: [RegExp, PlanChoice, ("auto" | "accept-edits")?][] = [
+  [/^yes,? (and )?manually approve edits$/, "manual"],
+  [/^yes,? (and )?auto-accept edits$/, "accept-edits"],
+  [/^yes,? (and )?use auto mode$/, "auto"],
+  [/^yes,? clear context( \(\d+% used\))? and auto-accept edits$/, "clear-and-auto", "accept-edits"],
+  [/^yes,? clear context( \(\d+% used\))? and use auto mode$/, "clear-and-auto", "auto"],
+  [/^no,? keep planning$/, "keep-planning"],
+];
 
-/** The option that plays a plan choice; the nearest one when the CLI does not offer it as such. */
-export function planOption(v: PlanView, choice: PlanChoice): string | null {
-  const o = v.options;
-  switch (choice) {
-    case "keep-planning":
-      return o["keep-planning"] ?? null;
-    case "clear-and-auto":
-      return o["clear-and-auto"] ?? o.auto ?? o["accept-edits"] ?? o.manual ?? null;
-    case "auto":
-      return o.auto ?? o["accept-edits"] ?? o.manual ?? null;
-    case "accept-edits":
-      return o["accept-edits"] ?? o.auto ?? o.manual ?? null;
-    case "manual":
-      return o.manual ?? o["accept-edits"] ?? o.auto ?? null;
+/**
+ * The CLI's approve options as the library's plan card, when that card says every one of them for
+ * what it is. Null when one is unknown ("Yes, and bypass permissions"), when two would hide behind
+ * one row, or when Approve would not mean "ask me for every edit": then the options are shown in
+ * the CLI's own words.
+ */
+export function planView(p: CvPrompt): PlanView | null {
+  const options: PlanView["options"] = {};
+  let clears: "auto" | "accept-edits" | undefined;
+  for (const o of p.options) {
+    if (screenOptions(p).find((x) => x.n === o.n)?.free) continue;
+    const l = words(o).replace(KEY_HINT, "").replace(/\s+/g, " ").toLowerCase();
+    const known = PLAN.find(([re]) => re.test(l));
+    if (!known || options[known[1]]) return null;
+    options[known[1]] = o.n;
+    clears ??= known[2];
   }
+  const auto = !!options.auto;
+  const flavour = auto ? "auto" : "accept-edits";
+  if (!options.manual || !options[flavour] || (auto && options["accept-edits"]) || (clears && clears !== flavour)) return null;
+  return { options, auto, clear: !!options["clear-and-auto"] };
 }
 
 export interface MenuView {
@@ -308,9 +319,12 @@ export function menuView(p: CvPrompt): MenuView {
 /** What a message sent from the composer does while an ask waits. */
 export type SendWhileAsking = "deny" | "feedback" | "answer" | "hold";
 
+/** The plan's "no" that does nothing but go on planning. */
+export const KEEP = /^no,? keep planning$/i;
+
 export function sendWhileAsking(kind: "permission" | "plan" | "question" | "review" | "confirm" | "menu", p: CvPrompt): SendWhileAsking {
   if (kind === "permission") return asPermission(p)?.deny ? "deny" : "hold";
-  if (kind === "plan") return "feedback";
+  if (kind === "plan") return screenOptions(p).some((o) => o.free || KEEP.test(o.label)) ? "feedback" : "hold";
   if (kind === "question") return screenOptions(p).some((o) => o.free) ? "answer" : "hold";
   return "hold";
 }
@@ -321,4 +335,9 @@ export function gatePlaceholder(how: SendWhileAsking): string | undefined {
   if (how === "feedback") return "Tell Claude what to change";
   if (how === "answer") return "Type your own answer";
   return undefined;
+}
+
+/** What a message from the field does, as the button beside it says. */
+export function gateReply(how: SendWhileAsking): string | undefined {
+  return { deny: "Deny with this", feedback: "Send as feedback", answer: "Answer with this", hold: undefined }[how];
 }

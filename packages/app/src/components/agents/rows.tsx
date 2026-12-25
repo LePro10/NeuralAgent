@@ -19,6 +19,7 @@ import { sessionStateOf } from "../../lib/status";
 import { useClient, useDaemon } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
 import { rowMark } from "../desktop/attention";
+import { AskRoom } from "../ask/AskRoom";
 import { Exact } from "../ask/Exact";
 import { identityOf } from "../ask/identity";
 import { useAskGuard } from "../ask/useAskGuard";
@@ -178,8 +179,9 @@ function Ask({ s, said, live, touch, onOpen }: { s: Session; said: string; live:
 
 /** One request, whole, and its yes and no. Keyed by the request: another one starts anew. */
 function Quick({ quick, size, choose }: { quick: QuickAnswer; size?: "sm"; choose: (n: string) => void }) {
+  const guard = useAskGuard({});
   return (
-    <div className="na-ask__quick" {...useAskGuard({})}>
+    <div className="na-ask__quick" {...guard.props}>
       <p className="na-ask__text na-ask__what">
         <Exact text={quick.what} />
       </p>
@@ -195,6 +197,7 @@ function Quick({ quick, size, choose }: { quick: QuickAnswer; size?: "sm"; choos
           </Button>
         )}
       </div>
+      <AskRoom guard={guard} size={size} />
     </div>
   );
 }

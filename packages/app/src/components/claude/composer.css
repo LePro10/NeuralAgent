@@ -74,9 +74,6 @@
   .cc-run__clock { flex: none; font-variant-numeric: tabular-nums; }
   .cc-run__say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-  /* What is asked for is there in full: a command wraps and keeps its lines instead of running off
-     to the side behind a fade (library-asks.md A22). Past twelve lines it scrolls; the half line shows it. */
-  .cc-composer .fg-ask__input { max-height: calc(12.5 * var(--fg-leading-footnote) + 10px); overflow: hidden auto; white-space: pre-wrap; overflow-wrap: anywhere; }
   /* While Claude asks, the card and the field under it are all there is: no row, no "+", and no
      Stop (Deny, Cancel and Escape are the card's own ways out). */
   .cc-composer .fg-composer[data-gate] .fg-composer__field { padding-block-end: 0; }
@@ -86,11 +83,21 @@
   .cc-composer .fg-composer[data-gate] .cc-mic { visibility: visible; }
   .cc-composer .fg-composer[data-gate] .fg-composer__footer * { pointer-events: none; }
   .cc-composer .fg-composer[data-gate] .fg-composer__footer .cc-mic { pointer-events: auto; }
+  /* Words in the field while Claude asks: what sending them does stands on its button, instead of
+     the circle that means "send a message". A narrow bar gives it a row of its own. */
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__trailing { display: none; }
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__footer { padding-inline-end: var(--cc-edge); }
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__footer .cc-reply { visibility: visible; order: 3; flex: none; pointer-events: auto; }
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 200px; }
+  .cc-reply__key { margin-inline-start: var(--fg-space-1); color: var(--fg-label-secondary); }
+  @container cc-composer (max-width: 540px) {
+    .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__field { padding-block-end: var(--cc-row); }
+    .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 16px; }
+  }
   /* The answered card closes first, then its row comes back (they would cross on the way).
      A small tile that was clicked grows first in the same way: until its row stands there, the
      click's second half still lands in the field. */
   .cc-composer .fg-composer :is(.fg-composer__plus, .fg-composer__footer) { transition: opacity 140ms ease-out 180ms, visibility 0s 180ms; }
-  .cc-composer .fg-composer[data-gate] .fg-composer__trailing:has(> .is-stop) { display: none; }
   .cc-composer .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 88px; padding-block: 10px 9px; }
   .cc-composer .fg-composer[data-gate] .fg-composer__text { box-shadow: inset 0 1px 0 var(--fg-separator); }
   /* A long draft makes room for the question: three lines of it stay in view. */
@@ -100,8 +107,8 @@
   @container cc-composer (min-width: 541px) {
     .cc-composer .fg-ask__always:has(> :only-child) { width: fit-content; max-width: calc(100% - 220px); }
     .cc-composer .fg-ask__always:has(> :only-child) .fg-ask__option { flex-direction: row-reverse; gap: var(--fg-space-2); }
-    .cc-composer .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions { margin-block-start: -52px; pointer-events: none; }
-    .cc-composer .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions > * { pointer-events: auto; }
+    .cc-composer [data-room="here"]:not([data-scrolls]) .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions { margin-block-start: -52px; pointer-events: none; }
+    .cc-composer [data-room="here"]:not([data-scrolls]) .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions > * { pointer-events: auto; }
   }
 
   /* What waits above the bar (queued messages, a banner, background work) has the bar's edges. */
