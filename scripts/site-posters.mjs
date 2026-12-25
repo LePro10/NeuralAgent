@@ -76,10 +76,11 @@ const BASE = [
 const TARGETS = {
   claude: () => document.querySelector('[data-tour="pane"]'),
   "new-agent": () => document.querySelector('[data-tour="new-agent"]'),
-  allow: () => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Allow" && b.getClientRects().length),
+  // "Allow", with or without a key hint behind it ("Allow ↵"), never "Allow always".
+  allow: () => [...document.querySelectorAll("button")].find((b) => /^Allow(?![\s]*[a-z])/i.test(b.textContent.trim()) && b.getClientRects().length),
   /** The whole question: the nearest box around Allow that also says who asks. */
   prompt: () => {
-    let el = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Allow" && b.getClientRects().length);
+    let el = [...document.querySelectorAll("button")].find((b) => /^Allow(?![\s]*[a-z])/i.test(b.textContent.trim()) && b.getClientRects().length);
     while (el && !/wants to/.test(el.textContent)) el = el.parentElement;
     return el;
   },
