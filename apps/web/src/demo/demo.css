@@ -441,3 +441,7 @@ html[data-stage] .na-boot {
     transition: none;
   }
 }
+
+/* xterm's DOM renderer (the demo runs without WebGL) measures its glyphs inside the terminal and corrects the difference
+   to the cell. The app's tracking is inherited there and ended up as extra width: every full row lost its last letter. */
+.xterm { letter-spacing: 0; }

@@ -163,6 +163,18 @@ test("scenes reach their moments", async () => {
       assert.ok(all.filter((s) => s.status === "done").length >= 2, "some are done");
       assert.ok(new Set(all.map((s) => s.workspace_id)).size >= 3, "all three projects");
     },
+    work: (st, w) => {
+      for (const a of ["claude-billing", "codex-billing", "opencode-billing"]) assert.equal(st.sessions[w.resolve(a)!].status, "working", a);
+    },
+    ask: (st, w) => {
+      assert.equal(st.sessions[w.resolve("claude-billing")!].status, "waiting");
+      for (const a of ["codex-billing", "opencode-billing"]) assert.equal(st.sessions[w.resolve(a)!].status, "done", a);
+    },
+    answered: (st, w) => assert.equal(st.sessions[w.resolve("claude-billing")!].status, "working", "the tests run"),
+    review: (st, w) => {
+      assert.equal(st.sessions[w.resolve("claude-billing")!].status, "done");
+      assert.ok(st.workspaces.find((x: any) => x.name === "billing-api").git.changed > 0, "git has changes to show");
+    },
     idle: (st) => {
       const busy = Object.values<any>(st.sessions).filter((s) => s.status === "working" || s.status === "waiting");
       assert.equal(busy.length, 0);
@@ -175,6 +187,24 @@ test("scenes reach their moments", async () => {
     c.close();
     w.dispose();
   }
+});
+
+test("the landing's story is one session: hold stops its time until resume, Allow goes on", async () => {
+  const w = await createWorld({ now: NOW, latency: 0, scene: "ask", hold: true });
+  assert.equal(w.clock.paused, true);
+  const c = await open(w);
+  const sid = w.resolve("claude-billing")!;
+  w.clock.resume();
+  const a = await c.req("cv_attach", { sid, features: ["tasks"] });
+  assert.equal(a.r.prompt?.kind, "permission");
+  assert.ok((await c.req("cv_action", { sid, action: { k: "answer", n: "1", prompt_id: a.r.prompt.id } })).ok);
+  await c.drain();
+  assert.equal(statusOf(c, sid), "working");
+  w.play("work", { hold: true });
+  await c.until(() => c.msgs.filter((m) => m.t === "snapshot").length >= 2);
+  assert.equal(w.clock.paused, true);
+  assert.equal(w.resolve("claude-billing"), sid, "the same session, earlier");
+  w.dispose();
 });
 
 test("play() resets to a scene and connected clients get a fresh snapshot with the same ids", async () => {

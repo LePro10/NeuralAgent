@@ -11,7 +11,7 @@ import { Button, ButtonLink, CheckmarkIcon, EllipsisIcon, FluidApp, Menu, Segmen
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadWorld, parseLook, parseScene, parseView, SCENES, type DemoLook, type DemoScene, type DemoSummary, type DemoView, type DemoWorld } from "./api.ts";
 
-const SCENE_NAMES: Record<DemoScene, string> = {
+const SCENE_NAMES: Partial<Record<DemoScene, string>> = {
   grid: "Agents at work",
   permission: "Permission question",
   phone: "Answer on the phone",
@@ -22,7 +22,7 @@ const SCENE_NAMES: Record<DemoScene, string> = {
 };
 const SCHEME_LIST = ["night", "graphite", "midnight", "black", "dusk", "forest"] as const;
 /** The posters of the landing page, by scene (the still shown while the app starts). */
-const POSTER: Record<DemoScene, string> = { grid: "grid", permission: "permission", phone: "permission", neural: "neural", files: "files", agents: "agents", idle: "hero" };
+const POSTER: Partial<Record<DemoScene, string>> = { grid: "grid", permission: "permission", phone: "permission", neural: "neural", files: "files", agents: "agents", idle: "hero" };
 
 const DESK = { w: 1280, h: 800 };
 const PHONE = { w: 390, h: 844 };

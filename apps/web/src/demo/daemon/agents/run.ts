@@ -4,7 +4,7 @@
 
 import type { CvBlock, CvMessage, CvMeta, CvOption, CvPrompt, CvQuestionItem, CvTask, CvTodo } from "@neuralagent/protocol";
 import type { DemoActor } from "../../api.ts";
-import { COLOR, ERASE_LINE, RESET, SPINNER, bold, dim, paint, strip as stripAnsi } from "../ansi.ts";
+import { COLOR, ERASE_LINE, RESET, SPINNER, bold, clipTo, dim, paint, strip as stripAnsi } from "../ansi.ts";
 import { Cancelled, makeScope, type Scope } from "../clock.ts";
 import { CvSession } from "../claude/cv.ts";
 import { counts, hunks } from "../diff.ts";
@@ -458,7 +458,7 @@ export class Run {
   }
 
   private resultTerm(lines: string[], max = 5) {
-    this.term.write(resultLines(this.st, lines, max).map((l) => l + "\r\n").join(""));
+    this.term.write((cols) => resultLines(this.st, lines, max).map((l) => clipTo(l, cols) + "\r\n").join(""));
   }
 
   private async exec(b: Beat) {
@@ -633,7 +633,7 @@ export class Run {
         this.tool(isNew ? st.verbs.write : st.verbs.edit, this.rel(path));
         if (isNew) this.resultTerm([`Wrote ${plural(after.split("\n").length - 1, "line")} to ${this.rel(path)}`, ...after.split("\n").slice(0, 6).map((l, i) => dim(`${num(i + 1)}  `) + l)], 8);
         else {
-          this.resultTerm([`Updated ${this.rel(path)} with ${plural(c.additions, "addition")} and ${plural(c.deletions, "removal")}`]);
+          this.resultTerm([[c.additions && `Added ${plural(c.additions, "line")}`, c.deletions && `removed ${plural(c.deletions, "line")}`].filter(Boolean).join(", ")]);
           this.term.write((cols) => diffLines(st, before ?? "", after, 6, cols).map((l) => l + "\r\n").join(""));
         }
         this.term.write("\r\n");

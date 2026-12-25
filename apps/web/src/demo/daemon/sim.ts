@@ -40,6 +40,8 @@ export class Sim {
   marks = new Set<string>();
   /** Virtual ms Claude spends "pondering" before its first question (the grid scene: the question belongs to the next chapter). */
   holdAsk = 0;
+  /** Share of the first pane in the story's scenes (a world option, kept over resets). */
+  split = 0.56;
   /** Voice models of Settings → Voice (downloads are simulated); null = untouched. */
   models: ModelInfo[] | null = null;
   /** Settings → System: "Restart service" counts and moves the start time, so the page shows it happened. */
