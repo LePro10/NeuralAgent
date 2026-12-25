@@ -35,12 +35,11 @@
 // --shot out.png (the window at the end). Numbers are only worth something on a quiet machine.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { platform } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { launchBrowser, ROOT, sleep } from "./lib.mjs";
+import { buildUi } from "./perf/build.mjs";
 import { FakeDaemon } from "./perf/daemon.mjs";
 import { memoryOf, openWebView } from "./perf/webview.mjs";
 
@@ -65,13 +64,6 @@ const SECS = Number(o.secs);
 const RATE = 40;
 
 // ───────────── the page ─────────────
-
-async function build(dir, minify = true) {
-  const desktop = join(ROOT, "apps/desktop");
-  const vite = await import(pathToFileURL(createRequire(join(desktop, "package.json")).resolve("vite")).href);
-  await vite.build({ root: desktop, configFile: join(desktop, "vite.config.ts"), logLevel: "error", build: { minify, outDir: dir, emptyOutDir: true, rollupOptions: { input: { dev: join(desktop, "dev.html") } } } });
-  return dir;
-}
 
 /** Runs before the app: counts frames, timers and socket messages, and measures keys. */
 function probe() {
@@ -417,10 +409,10 @@ async function profile(browser, dist) {
 }
 
 if (o.build) {
-  await build(o.build);
+  await buildUi(o.build);
   console.log(`built ${o.build}`);
 } else {
-  const dist = o.dist ?? (await build(join(mkdtempSync("/tmp/na-perf-"), "dist"), !positionals.includes("profile")));
+  const dist = o.dist ?? (await buildUi(join(mkdtempSync("/tmp/na-perf-"), "dist"), !positionals.includes("profile")));
   const suites = positionals.length ? positionals : ["length", "age"];
   const t0 = performance.now();
   if (suites.includes("profile")) o.engine = "chromium";

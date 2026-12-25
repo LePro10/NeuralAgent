@@ -34,13 +34,15 @@ function answer(r, k) {
 /**
  * One made-up conversation. `step()` returns the next upserts a daemon would send: Claude's text and
  * tool call, then the result; a new prompt every `promptEvery` messages (real long sessions have
- * 7-40 prompts in 1 000-2 700 messages: turns are long).
+ * 7-40 prompts in 1 000-2 700 messages: turns are long). `steps`: no words between the calls, so the
+ * whole turn is one run of steps.
  */
 export class Conversation {
-  constructor(seed, { promptEvery = 60 } = {}) {
+  constructor(seed, { promptEvery = 60, steps = false } = {}) {
     this.r = rng(seed * 7919 + 17);
     this.seed = seed;
     this.promptEvery = promptEvery;
+    this.steps = steps;
     this.msgs = [];
     this.off = 0;
     this.n = 0;
@@ -61,7 +63,7 @@ export class Conversation {
       return [this.push({ id: `u${id}`, role: "user", checkpoint: true, blocks: [{ k: "text", text: `${words(r, 12 + ((r() * 30) | 0))}?` }] })];
     }
     const file = `/work/app/src/${WORDS[(r() * WORDS.length) | 0]}/${WORDS[(r() * WORDS.length) | 0]}.ts`;
-    const kind = k % 40 === 20 ? "Agent" : k % 40 === 30 ? "Shot" : ["Read", "Bash", "Edit", "Grep", "Bash", "Edit", "Read"][k % 7];
+    const kind = this.steps ? ["Read", "Bash", "Grep"][k % 3] : k % 40 === 20 ? "Agent" : k % 40 === 30 ? "Shot" : ["Read", "Bash", "Edit", "Grep", "Bash", "Edit", "Read"][k % 7];
     const tool = `toolu_${id}`;
     const text = { k: "text", text: answer(r, k) };
     const out = [];
@@ -93,7 +95,7 @@ export class Conversation {
       use = { name: "Read", input: { file_path: "/work/app/shot.png" } };
       res.images = [{ id: `img${id}`, media_type: "image/png", bytes: 80_000, w: 1440, h: 900 }];
     }
-    const m = this.push({ id: `m${id}`, role: "assistant", model: "claude-opus-5-6", blocks: k % 3 === 0 ? [text] : [{ k: "thinking", text: "", ms: 900 }, text] });
+    const m = this.push({ id: `m${id}`, role: "assistant", model: "claude-opus-5-6", blocks: this.steps ? [] : k % 3 === 0 ? [text] : [{ k: "thinking", text: "", ms: 900 }, text] });
     out.push({ ...m });
     m.blocks = [...m.blocks, { k: "tool_use", id: tool, ...use }];
     out.push({ ...m });
@@ -219,7 +221,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 export class FakeDaemon {
-  constructor({ dist, port, walls, messages = 100, promptEvery }) {
+  constructor({ dist, port, walls, messages = 100, promptEvery, steps }) {
     this.dist = dist;
     this.port = port;
     this.state = makeState(walls);
@@ -232,7 +234,7 @@ export class FakeDaemon {
     this.calls = {};
     this.convs = new Map();
     let i = 0;
-    for (const s of Object.values(this.state.sessions)) if (s.profile_id === "claude") this.convs.set(s.id, new Conversation(++i, { promptEvery }).grow(messages));
+    for (const s of Object.values(this.state.sessions)) if (s.profile_id === "claude") this.convs.set(s.id, new Conversation(++i, { promptEvery, steps }).grow(messages));
     this.meta = (sid) => ({ model: "claude-opus-5-6", effort: "high", mode: "default", transcript: `${sid}.jsonl`, actions: true, busy: this.state.sessions[sid]?.status === "working", activity: "✻ Pondering… (3s · esc to interrupt)", context_tokens: 90_000, context_window: 200_000, context_pct: 45 });
   }
 

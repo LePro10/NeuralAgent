@@ -20,7 +20,7 @@
 import type { CvBlock, CvMessage } from "@neuralagent/protocol";
 import { AgentActivity, AgentMessage, AgentTranscript, AgentTurn, AskReceipt, Button, ChatAction, ClockArrowCirclepathIcon, CopyIcon, CheckmarkIcon, Divider, DocTextIcon, ToolRegister, ToolStep, type AgentActivityState, type AskAnswer } from "fluid-goo";
 import { AdvisorNote, claudeCodeTools, type AdvisorNoteStatus } from "fluid-goo/claude-code";
-import { createContext, memo, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, memo, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { last } from "../../lib/last";
 import { canRewind } from "./actions";
 import { entryCache, gallery, isStopNote, latestTodo, sepLabel, textOf, toEntries, usesOf, type Entry, type Piece, type Turn } from "./entries";
@@ -29,6 +29,7 @@ import { copyText, Markdown, useExternalLinks } from "./Markdown";
 import { BlockNote, SystemEntry } from "./Notices";
 import { EditRows, StepRun, ToolRow } from "./Steps";
 import { modelName } from "./models";
+import { OpenedContext, useOpened, type Opened } from "./opened";
 import type { Row, TurnSlice } from "./renderWindow";
 import { AgentCards } from "./Subagents";
 import { Output, picName, picsOf, Todos } from "./tools";
@@ -68,13 +69,15 @@ function TodoStep({ use }: { use: Use }) {
   const todos = todosOf(use);
   const done = todos.filter((t) => t.status === "completed").length;
   const latest = use.id === view.latestTodo;
+  const [open, setOpen] = useOpened(use.id);
   return (
     <ToolStep
       tool="TodoWrite"
       title="Updated the tasks"
       meta={`${done} of ${todos.length}`}
       // The newest list follows the composer's Ctrl+T; older ones stay folded until opened.
-      {...(latest ? { open: view.todosOpen, onOpenChange: view.setTodosOpen } : {})}
+      open={latest ? view.todosOpen : open}
+      onOpenChange={latest ? view.setTodosOpen : setOpen}
     >
       <Todos todos={todos} />
     </ToolStep>
@@ -83,12 +86,13 @@ function TodoStep({ use }: { use: Use }) {
 
 function PlanStep({ use, res }: { use: Use; res?: Res }) {
   const plan = str(inputOf(use).plan);
+  const [open, setOpen] = useOpened(use.id);
   const r = planReceipt(use, res);
   // Open: the plan is in the Gate. Decided: the plan stays readable, and one line says how it went.
   if (!r) return null;
   return (
     <>
-      <ToolStep tool="ExitPlanMode" title={<>Plan: {planTitle(plan)}</>}>
+      <ToolStep tool="ExitPlanMode" title={<>Plan: {planTitle(plan)}</>} open={open} onOpenChange={setOpen}>
         {plan ? <Markdown text={plan} compact /> : undefined}
       </ToolStep>
       <AskReceipt answer={receipt({ ...r, title: undefined })} />
@@ -368,23 +372,30 @@ export const Transcript = memo(function Transcript({ entries, turns, shown, runn
   const viewerPics = useMemo((): Pic[] => items.map((g) => ({ img: g.img, caption: g.caption })), [items]);
   const start = at ? items.findIndex((g) => g.key === at) : -1;
   const newest = turns[turns.length - 1];
+  const [opened] = useState<Opened>(() => new Set());
 
   return (
     <GalleryContext.Provider value={galleryApi}>
       <ViewContext.Provider value={view}>
+        <OpenedContext.Provider value={opened}>
         <ToolRegister tools={claudeCodeTools}>
           <AgentTranscript empty={empty} className="cc-transcript">
             {shown.map(({ t, ...part }) => {
               const tail = t === newest;
-              return [
-                part.whole && t.user?.sep != null ? <Divider key={`${t.key}:sep`} label={sepLabel(t.user.sep)} spacing={2} /> : null,
-                <TurnView key={t.key} t={t} {...part} tail={tail} running={tail ? running : NONE} working={tail && working} waiting={tail && waiting} activity={tail ? (activity ?? null) : null} runBar={runBar} />,
-              ];
+              // Keyed as one: turns enter and leave on top while someone reads. Counted by place, every
+              // turn below would be built anew, the reader's line and the steps they opened with it.
+              return (
+                <Fragment key={t.key}>
+                  {part.whole && t.user?.sep != null && <Divider label={sepLabel(t.user.sep)} spacing={2} />}
+                  <TurnView t={t} {...part} tail={tail} running={tail ? running : NONE} working={tail && working} waiting={tail && waiting} activity={tail ? (activity ?? null) : null} runBar={runBar} />
+                </Fragment>
+              );
             })}
             {/* Working before anything was said in this view (a resumed session): the line still shows. */}
             {turns.length === 0 && activity && <LiveLine activity={activity} runBar={runBar} />}
           </AgentTranscript>
         </ToolRegister>
+        </OpenedContext.Provider>
         {start >= 0 && <Viewer pics={viewerPics} start={start} onClose={() => setAt(null)} />}
       </ViewContext.Provider>
     </GalleryContext.Provider>

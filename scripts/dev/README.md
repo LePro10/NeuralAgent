@@ -80,6 +80,16 @@ node scripts/dev/perf.mjs length --dist /tmp/before                 # … and me
 - Memory counts in `memory` only. A page driven by Playwright also grows by what its inspector keeps (some 50 KB per message).
 - A conversation of 1 000 messages in more than 6 panes does not finish on versions before 2026-12-25; that is the bug it was written for.
 
+`chat-scroll.mjs` checks with the same daemon that a long chat holds still under its reader: 960 messages up and down by
+wheel, each message on screen must move by the step and nothing else; an opened step stays open; a long run of steps does
+not load in a circle; Ctrl+T finds a to-do list that left memory; chats behind a zoomed pane draw nothing. WebKit and Chromium, about
+two minutes, exit code 1 on a fault. Run it after any change in `components/claude` that touches rows, keys, scrolling or memory.
+
+```sh
+node scripts/dev/chat-scroll.mjs                          # everything, both engines
+node scripts/dev/chat-scroll.mjs reader --engine webkit   # one check, one engine (--dist <folder> for another build)
+```
+
 ## Web remote and push (relay + daemon + browser)
 ```
 pnpm --filter @neuralagent/web build
