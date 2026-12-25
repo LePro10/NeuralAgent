@@ -69,6 +69,7 @@
 
   /* What Claude does right now, beside Stop. */
   .cc-run { display: flex; flex: 0 1 auto; align-items: baseline; gap: var(--fg-space-2); min-width: 0; padding-inline: var(--fg-space-2); color: var(--fg-label-secondary); font-size: var(--fg-text-footnote); white-space: nowrap; }
+  .cc-hears[data-on] { color: var(--fg-danger-text); }
   .cc-run__step { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .cc-run__clock { flex: none; font-variant-numeric: tabular-nums; }
   .cc-run__say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

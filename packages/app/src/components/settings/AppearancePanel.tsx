@@ -2,7 +2,7 @@
 // accent tints the window, when the AI light shows, and (desktop app) the interface size. All of
 // it is saved on this device: the look in `packages/ui/ui/lib/design.ts`, light/dark in
 // `lib/theme.ts`, the size in `lib/zoom.ts`.
-import { EDGE_LIGHTS, FLUID_ACCENTS, RUN_BAR_LIGHTS, fluidAccentColor, haptic, setAiLight, setFluidPrefs, useFluidPrefs, type EdgeLight, type RunBarLight } from "@neuralagent/ui";
+import { EDGE_LIGHTS, FLUID_ACCENTS, RUN_BAR_LIGHTS, fluidAccentColor, haptic, setAiLight, setFluidPrefs, useFluidPrefs, useLayoutMode, type EdgeLight, type RunBarLight } from "@neuralagent/ui";
 import { ArrowUpIcon, Button, CircleLefthalfFilledIcon, ColorPicker, Glass, MoonIcon, SegmentedControl, SettingRow, SettingsGroup, Slider, SunIcon } from "fluid-goo";
 import { WALLPAPERS, useWallpaper } from "@neuralagent/ui";
 import { usePlatform } from "../../lib/store";
@@ -77,6 +77,7 @@ function GlassSample() {
 }
 
 export function AppearancePanel() {
+  const phone = useLayoutMode() === "phone";
   const nav = useSettingsNav();
   const wallpaper = useWallpaper();
   const appearance = useTheme((t) => t.appearance) ?? "system";
@@ -154,15 +155,17 @@ export function AppearancePanel() {
 
       <SettingsGroup title="AI light" footer="Shows what an agent is doing. “Only alerts” keeps it for agents that need you or failed.">
         <LightPreview light={light} />
-        <SelectRow stack
-          anchor="light"
-          label="Run bar"
-          description="Over a chat; the island on a phone"
-          keywords={["glow", "light", "island", "status", "rgb", "apple intelligence"]}
-          value={light.runBar}
-          options={RUN_BAR_OPTIONS}
-          onChange={(runBar) => setAiLight({ runBar })}
-        />
+        {phone && (
+          <SelectRow stack
+            anchor="light"
+            label="Status island"
+            description="Over an agent's terminal"
+            keywords={["glow", "light", "island", "status", "rgb", "apple intelligence"]}
+            value={light.runBar}
+            options={RUN_BAR_OPTIONS}
+            onChange={(runBar) => setAiLight({ runBar })}
+          />
+        )}
         <SelectRow stack
           anchor="light-edge"
           label="Pane edge"

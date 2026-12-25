@@ -311,19 +311,14 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     ...(c.state === "uploading" && c.progress !== undefined ? { progress: Math.min(0.99, c.progress) } : {}),
   }));
 
-  // ── the banner: dictation, or what the draft is ──
+  // ── the banner: what the draft is ──
   // An error is the turn's own line in the transcript: said once. A limit that blocks the next
   // message also says in the empty field when to write it.
   const limit = error && (error.code === "rate_limit" || error.code === "overloaded") ? error : null;
   const resets = limit && /resets?\s+([^·\n(]*)/i.exec(limit.text)?.[1]?.trim();
+  const hears = dict.recording ? "Listening" : dict.busy ? "Writing it down" : null;
   let banner: ReactNode;
-  if (dict.recording || dict.busy)
-    banner = (
-      <SessionBanner tone="info" actions={dict.recording ? [{ label: "Stop", onClick: dict.toggle }] : undefined}>
-        {dict.recording ? "Listening" : "Writing down what you said"}
-      </SessionBanner>
-    );
-  else if (chat.note) banner = <SessionBanner tone="info">Memory note: Claude adds this to the project's CLAUDE.md</SessionBanner>;
+  if (chat.note) banner = <SessionBanner tone="info">Memory note: Claude adds this to the project's CLAUDE.md</SessionBanner>;
 
   // Focus comes back to the field when an ask is answered, and when this pane takes the keyboard.
   const wasAsking = useRef(asking);
@@ -367,7 +362,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     if (strip) strip.scrollLeft = strip.scrollWidth;
   }, [files]);
   const alone = files > 0 && !chat.uploading && !chat.text.trim() ? `Say something about ${files === 1 ? "it" : "them"}, or press Enter to send` : undefined;
-  const placeholder = (gate.placeholder ?? alone ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
+  const placeholder = (gate.placeholder ?? (dict.recording ? "Speak, then press the microphone again" : undefined) ?? alone ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
 
   return (
     <div
@@ -474,7 +469,8 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         onRewind={onRewind}
         footerEnd={
           <>
-            <RunNote />
+            {/* Dictation says itself where the run does: a line over the bar would move everything. */}
+            {hears ? <span role="status" className="cc-run cc-hears" data-on={dict.recording || undefined}>{hears}</span> : <RunNote />}
             {/* Always there: a second thought is dictated into a draft or while Claude works (the kit's own microphone gives its place to Send). */}
             <ComposerPill className="cc-mic" size="sm" ghost chevron={false} tone={dict.recording ? "danger" : "neutral"} aria-label={dict.recording ? "Stop dictating" : "Dictate"} aria-pressed={dict.recording} disabled={dict.busy} icon={<MicIcon size={15} />} onClick={dict.toggle} />
           </>
