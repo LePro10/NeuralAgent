@@ -38,10 +38,12 @@ export function agentFor<T extends { id: string; engine: string }>(list: T[], pr
   return list.find((p) => p.id === by) ?? orderAgents(list, last.profile)[0];
 }
 
-/** The projects to offer a start in: the last used one, then by their agents' latest activity, then as listed. */
-export function recentProjects<W extends { id: string }>(workspaces: W[], sessions: { workspace_id: string; status_since: number }[], last: Last, n: number): W[] {
+/** The projects to offer a start in: the last used one, then by their agents' latest start, then as listed. */
+export function recentProjects<W extends { id: string }>(workspaces: W[], sessions: { workspace_id: string; started_at: number }[], last: Last, n: number): W[] {
   const seen = new Map<string, number>();
-  for (const s of sessions) seen.set(s.workspace_id, Math.max(s.status_since, seen.get(s.workspace_id) ?? 0));
+  // By when agents were started, not by their status: a row must not move under the finger
+  // while its agents work.
+  for (const s of sessions) seen.set(s.workspace_id, Math.max(s.started_at, seen.get(s.workspace_id) ?? 0));
   const at = (w: W) => (w.id === last.project ? Infinity : (seen.get(w.id) ?? 0));
   return workspaces.map((w, i) => [w, i] as const).sort(([a, i], [b, j]) => at(b) - at(a) || i - j).slice(0, n).map(([w]) => w);
 }

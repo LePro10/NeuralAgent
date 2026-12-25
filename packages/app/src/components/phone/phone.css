@@ -312,6 +312,11 @@
     box-shadow: none;
   }
 
+  /* The screen's edge says "needs you" without tinting what is read: the haze stays thin. */
+  .na-phone[data-space='agent'] > .fg-mobile-shell__light[data-tone='attention'] .fg-ai-light__pour {
+    opacity: 0.55;
+  }
+
   /* The dock: what stands on the composer (a notice) first, then whatever the body docks. */
   .na-dock {
     position: relative;

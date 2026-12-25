@@ -7,6 +7,7 @@ const s = { title: "Fix the flaky auth tests" };
 test("a row says what the agent said, not the protocol or its own title", () => {
   assert.equal(saidLine(s, "  Ran the suite: 2 failures left.  "), "Ran the suite: 2 failures left.");
   assert.equal(saidLine(s, "PermissionRequest"), "");
+  assert.equal(saidLine(s, "[1] 44221"), "");
   assert.equal(saidLine(s, "Fix the flaky auth tests"), "");
   assert.equal(saidLine(s, "fix the flaky"), "");
   assert.equal(saidLine(s, ""), "");

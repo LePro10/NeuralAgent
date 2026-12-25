@@ -31,8 +31,11 @@ export function NewAgentMenu({ trigger, workspaceId }: { trigger: ReactNode; wor
   const [choosing, setChoosing] = useState(false);
   const show = (on: boolean) => {
     setOpen(on);
-    // Back to the agents once it has poured back.
-    if (on) setChoosing(false);
+    // A fresh choice each time: the agents, in the project used last.
+    if (on) {
+      setChoosing(false);
+      setPicked(undefined);
+    }
   };
   useBackCloses(open, () => show(false));
   const { start } = useStartAgent((s: Session) => openAgent(s.id));
@@ -47,14 +50,19 @@ export function NewAgentMenu({ trigger, workspaceId }: { trigger: ReactNode; wor
 
   const addFolder = () =>
     void addWorkspaceFlow(client, platform).then((w) => {
-      if (w) setPicked(w.id);
+      if (!w) return;
+      // Back in the menu, in the new project: one tap starts there.
+      setPicked(w.id);
+      setChoosing(false);
+      setOpen(true);
     });
   const folder: MenuEntry = { label: "Add a project folder", icon: <FolderBadgePlusIcon />, onSelect: addFolder };
 
   // An (empty) block of our own makes the panel grow and shrink with what it holds.
   const reshape: MenuEntry = { content: null };
+  const install: MenuEntry = { label: "Install agents…", icon: <DownloadIcon />, onSelect: () => openCatalog(true) };
   const items: MenuEntry[] = !project
-    ? [folder]
+    ? [folder, install]
     : choosing
       ? [
           reshape,
@@ -93,7 +101,7 @@ export function NewAgentMenu({ trigger, workspaceId }: { trigger: ReactNode; wor
         })),
         { separator: true },
         ...(project.git ? [{ label: "Own worktree", checked: worktrees, keepOpen: true, onSelect: () => setWorktrees(!worktrees) }] : []),
-        { label: "Install agents…", icon: <DownloadIcon />, onSelect: () => openCatalog(true) },
+        install,
       ];
 
   return <Menu aria-label="New agent" placement="bottom-end" open={open} onOpenChange={show} items={items} trigger={trigger} />;

@@ -46,25 +46,29 @@ export function AgentRow({ s, project, now, touch, live, menu, swipe, onOpen }: 
   const working = state === "working" || state === "starting";
   const waiting = state === "waiting";
   const failed = state === "error";
-  const said = saidLine(s, agentSays(s, notices));
+  // Only a working agent shows its screen's last line; at rest that is shell and CLI furniture.
+  const said = saidLine(s, agentSays({ ...s, last_line: undefined }, notices));
   const line = waiting ? "" : failed ? humanError(said || saidLine(s, s.last_line ?? "")).text : working ? workingLine(s) : said;
   const word = failed ? "Failed" : state === "ended" ? "Ended" : "";
 
   const body = (
-    <div className="na-agent-row__body" {...getTriggerProps(s)}>
-      {/* The button covers the row (agents.css); the answers stand above it. */}
-      <button type="button" className="na-agent-row__open" onClick={onOpen}>
-        {profile && <AgentLogo profile={profile} size={16} />}
-        <span className="na-agent-row__title">{s.title}</span>
-        {s.alive && s.status === "done" && <span className="na-agent-row__unread" role="img" aria-label="New" />}
+    <div className="na-agent-row__body">
+      {/* The menu's presses are the head's alone: an answer button must not take part in them. */}
+      <div className="na-agent-row__head" {...getTriggerProps(s)}>
+        {/* The button covers the row (agents.css); the answers stand above it. */}
+        <button type="button" className="na-agent-row__open" onClick={onOpen}>
+          {profile && <AgentLogo profile={profile} size={16} />}
+          <span className="na-agent-row__title">{s.title}</span>
+          {s.alive && s.status === "done" && <span className="na-agent-row__unread" role="img" aria-label="New" />}
+        </button>
         <span className="na-agent-row__time">{shortAgo(s.status_since, now)}</span>
-      </button>
-      <span className="fg-visually-hidden">{waiting ? "Needs you" : working ? "Working" : ""}</span>
-      {(project || word || line) && (
-        <p className="na-agent-row__line">
-          {[project, word && <span key="w" className="na-agent-row__word">{word}</span>, line].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))}
-        </p>
-      )}
+        <span className="fg-visually-hidden">{waiting ? "Needs you" : working ? "Working" : ""}</span>
+        {(project || word || line) && (
+          <p className="na-agent-row__line">
+            {[project, word && <span key="w" className="na-agent-row__word">{word}</span>, line].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))}
+          </p>
+        )}
+      </div>
       {waiting && <Ask s={s} said={said} live={live && profile?.engine === "claude"} onOpen={onOpen} />}
     </div>
   );

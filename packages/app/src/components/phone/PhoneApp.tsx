@@ -211,16 +211,19 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   // The AI light as chosen in Settings → Appearance, place by place (design.ts; default: all on):
   // the island = the run bar, the composer, the screen edge = a pane's edge.
   const light = useAiLight();
-  // On an agent's screen one light leads. While it works that is the prompt field; the screen's
-  // edge is for what is about you (orange, red), and the island above only says the status. With
-  // the prompt field's light off, the edge keeps the whole run as chosen.
+  // On an agent's screen one light leads. While it works that is the prompt field, while it wants
+  // you (orange, red) the screen's edge; the island above only says the status. With the leading
+  // place off in Settings, the other one keeps its light as chosen.
+  const wants = session?.status === "waiting" || session?.status === "error";
+  const edge = light.window !== "off";
   const agentLight = useMemo(
     () => ({
       ...light,
-      window: light.window !== "off" && light.composer ? ("alerts" as const) : light.window,
-      runBar: light.runBar === "hidden" ? light.runBar : light.window !== "off" || light.composer ? ("plain" as const) : light.runBar,
+      window: edge && light.composer ? ("alerts" as const) : light.window,
+      composer: light.composer && !(wants && edge),
+      runBar: light.runBar === "hidden" ? light.runBar : edge || light.composer ? ("plain" as const) : light.runBar,
     }),
-    [light],
+    [light, wants, edge],
   );
 
   // Back in the bar and the swipe: the page leaves at once, the history follows.

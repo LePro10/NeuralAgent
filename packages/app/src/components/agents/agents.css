@@ -109,7 +109,19 @@
     user-select: none;
   }
 
+  /* Title and time on one line, what it says under them. */
+  .na-agent-row__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'open time' 'line line';
+    align-items: center;
+    column-gap: var(--fg-space-3);
+    row-gap: var(--fg-space-1);
+    min-width: 0;
+  }
+
   .na-agent-row__open {
+    grid-area: open;
     display: flex;
     align-items: center;
     gap: var(--fg-space-2);
@@ -162,14 +174,14 @@
   }
 
   .na-agent-row__time {
-    flex: none;
-    margin-inline-start: auto;
+    grid-area: time;
     color: var(--fg-label-secondary);
     font-size: var(--fg-text-footnote);
     font-variant-numeric: tabular-nums;
   }
 
   .na-agent-row__line {
+    grid-area: line;
     display: -webkit-box;
     margin: 0;
     overflow: hidden;
@@ -331,6 +343,38 @@
     max-width: 720px;
     margin-inline: auto;
     padding-block-end: var(--fg-space-8);
+  }
+
+  /* With a mouse a row that asks nothing is one line: what goes on now and what is over are
+     read down two columns, and sixteen agents fit a window. */
+  @container (min-width: 640px) {
+    .na-board .na-list:not([data-section='needs']) .na-agent-row__body {
+      padding-block: var(--fg-space-2);
+    }
+
+    .na-board .na-list:not([data-section='needs']) .na-agent-row__head {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) var(--fg-space-7);
+      grid-template-areas: 'open line time';
+    }
+
+    .na-board .na-list:not([data-section='needs']) .na-agent-row__line {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+
+    .na-board .na-list:not([data-section='needs']) .na-agent-row__time {
+      justify-self: end;
+    }
+
+    .na-board .na-agent-row__open {
+      font-size: var(--fg-text-subhead);
+      line-height: var(--fg-leading-subhead);
+    }
+
+    .na-board .na-start {
+      min-height: 40px;
+      font-size: var(--fg-text-subhead);
+    }
   }
 
   .na-board__calm {

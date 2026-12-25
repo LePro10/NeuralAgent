@@ -22,12 +22,12 @@ test("a project remembers its own agent", () => {
   assert.equal(agentFor([], "web", {}), undefined);
 });
 
-test("projects: the last used, then the recently active, then the list's order", () => {
+test("projects: the last used, then the recently started, then the list's order", () => {
   const ws = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }];
   const sessions = [
-    { workspace_id: "c", status_since: 10 },
-    { workspace_id: "b", status_since: 5 },
-    { workspace_id: "c", status_since: 1 },
+    { workspace_id: "c", started_at: 10 },
+    { workspace_id: "b", started_at: 5 },
+    { workspace_id: "c", started_at: 1 },
   ];
   assert.deepEqual(recentProjects(ws, sessions, { project: "d" }, 3).map((w) => w.id), ["d", "c", "b"]);
   assert.deepEqual(recentProjects(ws, [], {}, 2).map((w) => w.id), ["a", "b"]);
