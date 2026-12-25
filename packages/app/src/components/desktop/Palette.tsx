@@ -1,11 +1,18 @@
-// The command palette (⌘K), on Fluid Goo's `CommandPalette`: jump to a workspace or a page,
-// open a Settings section directly, or start something. The Claude view has its own, separate
+// The command palette (⌘K), on Fluid Goo's `CommandPalette`: go to an agent by its name, start one
+// in the workspace on screen, jump to a workspace or a page, open a Settings section directly.
+// Agents that want you come first. The Claude view has its own, separate
 // palette for slash commands (components/claude).
-import type { Workspace } from "@neuralagent/protocol";
+import type { Session, Workspace } from "@neuralagent/protocol";
 import { useCoreAvailable, openCoreDialog } from "../CoreDialog";
-import { ArrowUpCircleIcon, CommandPalette, FolderBadgePlusIcon, FolderIcon, GearIcon, InternaldriveIcon, IphoneIcon, PaintbrushIcon, PuzzlepieceExtensionIcon, SidebarLeftIcon, type CommandItem } from "fluid-goo";
+import { AGENT_STATUS_LABEL, ArrowRightIcon, ArrowUpCircleIcon, CommandPalette, FolderBadgePlusIcon, FolderIcon, GearIcon, InternaldriveIcon, IphoneIcon, PaintbrushIcon, PuzzlepieceExtensionIcon, SidebarLeftIcon, type CommandItem } from "fluid-goo";
 import { useMemo } from "react";
 import { type PageDef } from "../../lib/nav";
+import { useDaemon } from "../../lib/store";
+import { AgentLogo } from "../AgentLogo";
+import { useAgentChoices } from "../EmptyPane";
+import { choiceDetails } from "../workspace/agents";
+import { requestAgent } from "../workspace/requests";
+import { rowMark } from "./attention";
 
 /** Settings sections the palette reaches directly. */
 const SETTINGS_SHORTCUTS = [
@@ -22,17 +29,58 @@ export interface PaletteProps {
   workspaces: Workspace[];
   /** What a workspace's row says ("Needs you", "Working", …), shown next to its name. */
   markOf: (w: Workspace) => string | undefined;
+  /** The workspace on screen: agents start there. */
+  shown: Workspace | undefined;
   onGo: (id: string) => void;
+  onAgent: (sid: string) => void;
+  /** The next agent that wants you; missing while none does. */
+  onNext?: () => void;
   onSettings: (section?: string) => void;
   onAddWorkspace: () => void;
   sidebarShown: boolean;
   onToggleSidebar: () => void;
 }
 
-export function Palette({ open, onOpenChange, pages, workspaces, markOf, onGo, onSettings, onAddWorkspace, sidebarShown, onToggleSidebar }: PaletteProps) {
+export function Palette({ open, onOpenChange, pages, workspaces, markOf, shown, onGo, onAgent, onNext, onSettings, onAddWorkspace, sidebarShown, onToggleSidebar }: PaletteProps) {
   const core = useCoreAvailable();
+  const sessions = useDaemon((c) => (open ? c.state?.sessions : undefined));
+  const profiles = useDaemon((c) => c.state?.profiles);
+  const choices = useAgentChoices(shown?.id ?? "");
+  const agents = useMemo(() => {
+    const rank = { needs: 0, failed: 1, working: 2, done: 3 } as const;
+    const of = (s: Session) => rowMark([s], false);
+    return Object.values(sessions ?? {})
+      .filter((s) => workspaces.some((w) => w.id === s.workspace_id))
+      .map((s) => ({ s, mark: of(s), n: rank[of(s) ?? "done"] }))
+      .sort((a, b) => a.n - b.n || b.s.status_since - a.s.status_since);
+  }, [sessions, workspaces]);
+  const details = choiceDetails(choices);
   const items = useMemo<CommandItem[]>(
     () => [
+      ...agents.map(({ s, mark }) => ({
+        id: `agent-${s.id}`,
+        group: "Agents",
+        label: s.title,
+        keywords: [workspaces.find((w) => w.id === s.workspace_id)?.name ?? "", profiles?.find((p) => p.id === s.profile_id)?.name ?? "", mark ? AGENT_STATUS_LABEL[mark] : ""],
+        icon: <AgentLogo profile={profiles?.find((p) => p.id === s.profile_id)} size={16} tone="mono" />,
+        description: [mark && AGENT_STATUS_LABEL[mark], workspaces.find((w) => w.id === s.workspace_id)?.name].filter(Boolean).join(" · "),
+        onSelect: () => onAgent(s.id),
+      })),
+      ...(onNext ? [{ id: "next-agent", group: "Actions", label: "Next agent that needs you", keywords: ["waiting", "failed", "jump"], icon: <ArrowRightIcon />, shortcut: "mod+j", onSelect: onNext }] : []),
+      ...(shown
+        ? choices.map((p) => ({
+            id: `start-${p.id}`,
+            group: "Actions",
+            label: `New ${p.name}`,
+            keywords: ["start", "agent", "new", p.engine, shown.name],
+            icon: <AgentLogo profile={p} size={16} tone="mono" />,
+            description: [details[p.id], shown.name].filter(Boolean).join(" · "),
+            onSelect: () => {
+              onGo(shown.id);
+              requestAgent(shown.id, p);
+            },
+          }))
+        : []),
       ...workspaces.map((w) => ({
         id: `ws-${w.id}`,
         group: "Workspaces",
@@ -51,8 +99,8 @@ export function Palette({ open, onOpenChange, pages, workspaces, markOf, onGo, o
     ],
     // The callbacks are recreated each render and do the same thing: the data decides.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [workspaces, pages, sidebarShown, core, workspaces.map(markOf).join("|")],
+    [agents, profiles, choices, shown?.id, !!onNext, workspaces, pages, sidebarShown, core, workspaces.map(markOf).join("|")],
   );
   // The window's own key handler opens it (shortcuts.ts: a focused terminal keeps plain Ctrl+K).
-  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} hotkey={false} placeholder="Jump to a workspace or page…" aria-label="Command palette" />;
+  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} hotkey={false} placeholder="Find an agent, or start one…" aria-label="Command palette" />;
 }

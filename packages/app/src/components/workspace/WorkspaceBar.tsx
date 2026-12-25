@@ -1,6 +1,12 @@
 // The workspace's part of the window toolbar (DesktopApp's slot, via <InToolbar>):
 //
-//   [tabs] [+]  · · · drag space · · ·  [⎇ branch · changes | files | layout ▾]  [+ New agent ▾]
+//   [name | tabs + | the lone pane's header]  · · · drag space · · ·  [⎇ changes | files | layout ▾]  [+ New agent ▾]
+//
+// One tab needs no tab strip: the workspace's name stands there. A pane that has the workspace to
+// itself (one pane in one tab, or a zoomed one) has no header row of its own: its title and its
+// controls stand here (`HeadSlot`), and its chat runs on under this glass to the top of the window.
+// Over a wall nothing lies under the bar, so its symbols stand on the window itself (`bare`): glass
+// with nothing behind it is a grey pill.
 //
 // A tab says at most one thing about its agents: a mark when one of them needs you (orange) or
 // failed (red), and only while the tab is not in front (in front, the pane itself says it).
@@ -16,14 +22,15 @@ import {
   ColumnsIcon,
   DownloadIcon,
   FolderIcon,
+  GlassGroup,
+  GlassGroupButton,
   Kbd,
   Menu,
   PencilIcon,
   PlusIcon,
   SquareGrid2x2Icon,
   Tabs,
-  ToolbarButton,
-  ToolbarGroup,
+  ToolbarTitle,
   Tooltip,
   XmarkIcon,
   useContextMenu,
@@ -32,6 +39,7 @@ import {
 } from "fluid-goo";
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { panes } from "../../lib/layout";
+import { TitleText } from "../desktop/PageFrame";
 import { useCatalogSheet, useChanges, useDaemon, useUi } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
 import { useAgentChoices } from "../EmptyPane";
@@ -49,10 +57,18 @@ export const TAB_PREFIX = "na-wstab";
 const tabIdOf = (el: Element | null) => el?.closest("[role=tab]")?.id.slice(`${TAB_PREFIX}-tab-`.length) ?? null;
 
 
-export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: WorkspaceApi }) {
+export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
+  workspaceId: string;
+  api: WorkspaceApi;
+  /** A pane has the workspace to itself: it fills the two places below with its header. */
+  lone: boolean;
+  setTitle: (el: HTMLElement | null) => void;
+  setTools: (el: HTMLElement | null) => void;
+}) {
   const { layout, tab, ops } = api;
   const bar = useRef<HTMLDivElement>(null);
   const width = useElementWidth(bar);
+  const name = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.name) ?? "";
   const git = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.git);
   const sessions = useWorkspaceSessions(workspaceId);
   const showChanges = useChanges((c) => c.show);
@@ -74,7 +90,7 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
   useLayoutEffect(() => {
     foldedAt.current = [];
     setFold(0);
-  }, [tabCount, branchKey]);
+  }, [tabCount, branchKey, lone]);
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el || width === 0) return;
@@ -145,6 +161,7 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
   // Short enough never to scroll (a desktop menu stops at 360 px, and a menu that scrolls flashes
   // its scrollbar under the pointer): no headings, and the tab's other actions live on the tab
   // (right-click; double-click renames, "+" adds one).
+  const tabbed = layout.tabs.length > 1;
   const layoutItems: MenuEntry[] = [
     { label: "Split right", icon: <ColumnsIcon />, shortcut: shortcut("splitRight"), onSelect: () => ops.split("row") },
     { label: "Split down", icon: <RowsIcon />, shortcut: shortcut("splitDown"), onSelect: () => ops.split("column") },
@@ -157,7 +174,7 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
       onSelect: () => ops.arrange(n),
     })),
     { separator: true },
-    { label: "Close tab", icon: <XmarkIcon />, danger: true, onSelect: () => ops.closeTab(tab) },
+    { label: "New tab…", icon: <PlusIcon />, shortcut: shortcut("newTab"), onSelect: ops.addTab },
   ];
   const details = choiceDetails(agents);
   const agentItems: MenuEntry[] = [
@@ -180,9 +197,15 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
 
   return (
     <div ref={bar} className="na-wsbar">
+      {!tabbed && !lone && (
+        <ToolbarTitle className="na-wsbar__name">
+          <TitleText title={name} />
+        </ToolbarTitle>
+      )}
+      {lone && <div ref={setTitle} className="na-wsbar__pane" />}
+      {tabbed && (
       <div
         className="na-wsbar__tabs"
-        data-single={layout.tabs.length === 1 || undefined}
         onContextMenuCapture={(e) => {
           lastClicked.current = tabIdOf(e.target as Element);
           marked.current?.removeAttribute("data-na-context");
@@ -224,31 +247,37 @@ export function WorkspaceBar({ workspaceId, api }: { workspaceId: string; api: W
           }}
         />
       </div>
+      )}
       {context.menu}
-      <Hint label="New tab" keys={combo(KEYS.newTab)}>
-        <ToolbarButton className="na-wsbar__add" icon={<PlusIcon />} aria-label="New tab" onClick={ops.addTab} />
-      </Hint>
-      <span className="na-wsbar__space" />
-      <ToolbarGroup aria-label="Workspace" className="na-wsbar__group">
+      {tabbed && (
+        <GlassGroup bare size="md" className="na-wsbar__group">
+          <Hint label="New tab" keys={combo(KEYS.newTab)}>
+            <GlassGroupButton icon={<PlusIcon />} aria-label="New tab" onClick={ops.addTab} />
+          </Hint>
+        </GlassGroup>
+      )}
+      <span className="na-wsbar__space" data-tauri-drag-region />
+      {lone && <div ref={setTools} className="na-wsbar__tools" />}
+      <GlassGroup role="group" aria-label="Workspace" size="md" bare={!lone} className="na-wsbar__group">
         {git && (
           <Hint label={gitTitle ?? ""}>
-            <ToolbarButton icon={<ArrowTriangleBranchIcon />} aria-label={gitTitle ?? undefined} onClick={() => showChanges(workspaceId)}>
+            <GlassGroupButton icon={<ArrowTriangleBranchIcon />} aria-label={gitTitle ?? undefined} onClick={() => showChanges(workspaceId)}>
               {wide ? <span className="na-wsbar__branch">{branchLabel}</span> : changed ? <span className="na-wsbar__count">{changed}</span> : undefined}
-            </ToolbarButton>
+            </GlassGroupButton>
           </Hint>
         )}
         {filesOk && (
           <Hint label="Files of this project">
-            <ToolbarButton icon={<FolderIcon />} aria-label="Files" onClick={ops.openFiles} />
+            <GlassGroupButton icon={<FolderIcon />} aria-label="Files" onClick={ops.openFiles} />
           </Hint>
         )}
         <Menu
-          aria-label="Layout and tab"
+          aria-label="Layout"
           placement="bottom-end"
           items={layoutItems}
-          trigger={<ToolbarButton icon={<SquareGrid2x2Icon />} aria-label="Layout" title="Layout and tab" />}
+          trigger={<GlassGroupButton icon={<SquareGrid2x2Icon />} aria-label="Layout" title="Layout" />}
         />
-      </ToolbarGroup>
+      </GlassGroup>
       {/* Out of reach, an agent cannot start (the window's banner says why). */}
       {!offline && (
         <Menu

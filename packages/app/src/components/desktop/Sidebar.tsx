@@ -3,13 +3,18 @@
 //   SidebarNav   the pages, then the workspaces (Fluid Goo's `NavList`: one selection drop)
 //   SidebarFoot  the account (opens Settings) and the version / Update (pinned below the rows)
 //
-// A row says at most one thing about status: Agents carries how many agents want you, a
-// workspace carries one mark for its most urgent state (attention.ts), in the vocabulary of
-// `components/status/AgentStatus`.
-import type { Workspace } from "@neuralagent/protocol";
+// The sidebar is the list of your agents: a workspace opens to its agents by name, and a click goes
+// to that agent's pane. The one selection drop stands on the agent that has the keyboard. The
+// workspace you open unfolds and stays so (a row never leaves from under the pointer); the chevron
+// folds it.
+// A row says at most one thing about status: Agents carries how many agents want you, an agent
+// its own mark, a folded workspace the most urgent one of its agents (attention.ts), in the
+// vocabulary of `components/status/AgentStatus`.
+import type { Session, Workspace } from "@neuralagent/protocol";
 import {
   AGENT_STATUS_LABEL,
   AgentStatusSymbol,
+  ArrowClockwiseIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   Badge,
@@ -26,13 +31,14 @@ import {
   PencilIcon,
   PinFillIcon,
   SearchField,
+  StopFillIcon,
   TrashIcon,
   toast,
-  useContextMenu,
   type ContextMenuEntry,
+  type NavItem,
   type NavSection,
 } from "fluid-goo";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type SyntheticEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { AccountRow } from "../AccountRow";
 import { addWorkspaceFlow, changeFolderFlow } from "../AddWorkspace";
 import { BrandMark } from "../BrandMark";
@@ -40,9 +46,15 @@ import { UpdateBadge } from "../UpdateBadge";
 import { writeClipboard } from "../../lib/clipboard";
 import { PAGE, type PageDef } from "../../lib/nav";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
-import { canMove, moveWorkspace, rowMark, type RowMark } from "./attention";
+import { AgentLogo } from "../AgentLogo";
+import { agentRows, canMove, focusedAgent, moveWorkspace, rowMark, visibleSessions, type AgentRow, type RowMark } from "./attention";
 
 const MARK_LABEL: Record<RowMark, string> = { needs: AGENT_STATUS_LABEL.needs, failed: AGENT_STATUS_LABEL.failed, working: AGENT_STATUS_LABEL.working, done: AGENT_STATUS_LABEL.done };
+
+/** Agent rows and workspace rows share one list: an agent's value carries this prefix. */
+const AGENT = "agent:";
+
+const Mark = ({ mark }: { mark: RowMark }) => <AgentStatusSymbol status={mark} size="small" label={MARK_LABEL[mark]} />;
 
 /** Brand and search. `onSearch` opens the command palette (it grows out of the field). */
 export function SidebarHead({ onSearch }: { onSearch: () => void }) {
@@ -77,19 +89,18 @@ export function SidebarHead({ onSearch }: { onSearch: () => void }) {
 
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
-/** A workspace's name in its row; while renaming, the same text edits where it stands. */
-function WorkspaceName({ w, renaming, onRename }: { w: Workspace; renaming: boolean; onRename: (name: string | null) => void }) {
-  const path = w.ssh ? `${w.ssh.host}:${w.path}` : w.path;
+/** A workspace's or an agent's name in its row; while renaming, the same text edits where it stands. */
+function RowName({ name, hint = name, what, className, renaming, onRename }: { name: string; hint?: string; what: string; className: string; renaming: boolean; onRename: (name: string | null) => void }) {
   if (!renaming)
     return (
-      <span className="na-side__ws" title={path}>
-        {w.name}
+      <span className={className} title={hint}>
+        {name}
       </span>
     );
   return (
     // The row behind is a button: keys and clicks in the field stay in the field.
     <span className="na-side__rename" onClick={stop} onPointerDown={stop} onKeyDown={stop} onKeyUp={stop}>
-      <InlineEdit defaultValue={w.name} defaultEditing required maxLength={80} aria-label="Workspace name" onValueChange={(name) => onRename(name.trim() || null)} onEditingChange={(editing) => !editing && onRename(null)} />
+      <InlineEdit defaultValue={name} defaultEditing required maxLength={80} aria-label={what} onValueChange={(next) => onRename(next.trim() || null)} onEditingChange={(editing) => !editing && onRename(null)} />
     </span>
   );
 }
@@ -104,14 +115,34 @@ export interface SidebarNavProps {
   /** Agents that want you (the Agents row). */
   counts: { agents: number };
   onChange: (id: string) => void;
+  /** An agent's row was picked: its pane comes to the front. */
+  onAgent: (sid: string) => void;
   /** Missing while the computer is out of reach: adding cannot work then. */
   onAdd?: () => void;
 }
 
-export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, onAdd }: SidebarNavProps) {
+export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, onAgent, onAdd }: SidebarNavProps) {
   const client = useClient();
   const platform = usePlatform();
-  const sessions = useDaemon((c) => c.state?.sessions);
+  const profiles = useDaemon((c) => c.state?.profiles);
+  // What the rows show, as one string: a session that only changed its text or its clock (every
+  // second while it works) does not build the list again.
+  const rowsKey = useDaemon((c) => {
+    const st = c.state;
+    if (!st) return "{}";
+    const by = new Map<string, Session[]>();
+    for (const s of Object.values(st.sessions)) by.set(s.workspace_id, [...(by.get(s.workspace_id) ?? []), s]);
+    return JSON.stringify(
+      Object.fromEntries(
+        st.workspaces.map((w) => {
+          const list = by.get(w.id) ?? [];
+          const seen = w.id === shown ? visibleSessions(st.layouts[w.id]) : new Set<string>();
+          return [w.id, { mark: rowMark(list, w.id === shown), agents: agentRows(st.layouts[w.id], list, seen), focus: focusedAgent(st.layouts[w.id]) }];
+        }),
+      ),
+    );
+  });
+  const rows = useMemo(() => JSON.parse(rowsKey) as Record<string, { mark?: RowMark; agents: AgentRow[]; focus?: string }>, [rowsKey]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Workspace | null>(null);
   // The dialog keeps the name while it leaves.
@@ -132,28 +163,22 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     { separator: true },
     { label: "Remove…", icon: <TrashIcon />, danger: true, onSelect: () => setRemoving(w) },
   ];
-  const menu = useContextMenu<Workspace>({ items: menuFor, "aria-label": "Workspace" });
-
-  // fluid-goo gap: NavList rows take no handlers, so the right-click menu is found from the row
-  // the event came from (`li[data-value]`) and opened on that row.
-  const rowOf = (target: EventTarget): { el: HTMLElement; w: Workspace } | null => {
-    const li = target instanceof Element ? target.closest<HTMLElement>("li[data-value]") : null;
-    const w = li && workspaces.find((x) => x.id === li.dataset.value);
-    const el = li?.querySelector<HTMLElement>("button") ?? li;
-    return w && el ? { el, w } : null;
+  const agentMenu = (id: string): ContextMenuEntry[] => {
+    const alive = !!client.state?.sessions[id]?.alive;
+    const send = (m: "session_restart" | "session_stop") => client.req({ m, p: { id } }).catch((e) => void toast.danger((e as Error).message));
+    return [
+      { label: "Rename", icon: <PencilIcon />, onSelect: () => setRenaming(AGENT + id) },
+      { separator: true },
+      { label: "Restart", icon: <ArrowClockwiseIcon />, onSelect: () => void send("session_restart") },
+      ...(alive ? [{ label: "Stop", icon: <StopFillIcon />, onSelect: () => void send("session_stop") }] : []),
+    ];
   };
-  const onContextMenu = (e: MouseEvent) => {
-    const row = rowOf(e.target);
-    if (!row || renaming === row.w.id) return;
-    e.preventDefault();
-    menu.openFor(row.el, row.w);
-  };
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (!((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu")) return;
-    const row = rowOf(e.target);
-    if (!row) return;
-    e.preventDefault();
-    menu.openFor(row.el, row.w);
+  // Right-click, touch and hold or Shift+F10 on a row.
+  const rowMenu = (item: NavItem): ContextMenuEntry[] | undefined => {
+    if (renaming === item.value) return undefined;
+    if (item.value.startsWith(AGENT)) return agentMenu(item.value.slice(AGENT.length));
+    const w = workspaces.find((x) => x.id === item.value);
+    return w && menuFor(w);
   };
 
   const sections = useMemo<NavSection[]>(() => {
@@ -173,13 +198,32 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
         label: "Workspaces",
         items: [
           ...workspaces.map((w) => {
-            const mark = rowMark(Object.values(sessions ?? {}).filter((s) => s.workspace_id === w.id), w.id === shown);
+            const { mark, agents = [] } = rows[w.id] ?? {};
             return {
               value: w.id,
-              label: <WorkspaceName w={w} renaming={renaming === w.id} onRename={(name) => (name && name !== w.name && void update(w.id, { name }), setRenaming(null))} />,
+              label: <RowName className="na-side__ws" name={w.name} hint={w.ssh ? `${w.ssh.host}:${w.path}` : w.path} what="Workspace name" renaming={renaming === w.id} onRename={(name) => (name && name !== w.name && void update(w.id, { name }), setRenaming(null))} />,
               icon: w.ssh ? <InternaldriveIcon /> : <FolderIcon />,
               activeIcon: w.ssh ? undefined : <FolderFillIcon />,
-              badge: mark ? <AgentStatusSymbol status={mark} size="small" label={MARK_LABEL[mark]} /> : undefined,
+              badge: mark ? <Mark mark={mark} /> : undefined,
+              children: agents.length
+                ? agents.map((a) => ({
+                    value: AGENT + a.id,
+                    label: (
+                      <RowName
+                        className="na-side__agent"
+                        name={a.title}
+                        what="Agent name"
+                        renaming={renaming === AGENT + a.id}
+                        onRename={(name) => {
+                          setRenaming(null);
+                          if (name && name !== a.title) client.req({ m: "session_rename", p: { id: a.id, title: name } }).catch((e) => void toast.danger((e as Error).message));
+                        }}
+                      />
+                    ),
+                    icon: <AgentLogo profile={profiles?.find((p) => p.id === a.profile)} size={14} tone="mono" />,
+                    badge: a.mark ? <Mark mark={a.mark} /> : undefined,
+                  }))
+                : undefined,
             };
           }),
         ],
@@ -187,7 +231,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     ];
     // `update` and the setters are stable enough: rows are rebuilt when their data changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pages, workspaces, sessions, shown, counts.agents, renaming]);
+  }, [pages, workspaces, rows, profiles, counts.agents, renaming]);
 
   // fluid-goo gap: a NavSection takes no attributes, so the tour's target is set on the section's element.
   const root = useRef<HTMLDivElement>(null);
@@ -195,17 +239,21 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     root.current?.querySelectorAll(".fg-nav__group")[1]?.setAttribute("data-tour", "workspaces");
   });
 
+  // On a workspace the drop stands on the agent with the keyboard (the library unfolds the way to it).
+  const focus = value && value === shown ? rows[value]?.focus : undefined;
+  const selected = focus && rows[value]?.agents.some((a) => a.id === focus) ? AGENT + focus : value;
+  const pick = (id: string) => (id.startsWith(AGENT) ? onAgent(id.slice(AGENT.length)) : onChange(id));
+
   const shownRemoving = removing ?? lastRemoving.current;
   return (
-    <div ref={root} className="na-side__nav" data-tour="sidebar" onContextMenu={onContextMenu} onKeyDown={onKeyDown}>
-      <NavList aria-label="Main" sections={sections} value={value} onValueChange={onChange} />
+    <div ref={root} className="na-side__nav" data-tour="sidebar">
+      <NavList aria-label="Main" sections={sections} value={selected} onValueChange={pick} itemContextMenu={rowMenu} contextMenuLabel="Row actions" expandLabel="Show its agents" collapseLabel="Hide its agents" />
       {/* Not a row of the list: it is an action, and the selection must not travel to it. */}
       {onAdd && (
         <Button variant="ghost" size="sm" className="na-side__add" leadingIcon={<FolderBadgePlusIcon />} onClick={onAdd}>
           Add workspace
         </Button>
       )}
-      {menu.menu}
       <Dialog
         open={!!removing}
         onOpenChange={(open) => !open && setRemoving(null)}

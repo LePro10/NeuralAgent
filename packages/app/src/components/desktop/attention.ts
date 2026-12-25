@@ -28,6 +28,35 @@ export function rowMark(sessions: Session[], open: boolean): RowMark | undefined
 /** Pinned first, then the order the person gave them. */
 export const sortWorkspaces = (list: Workspace[] | undefined): Workspace[] => [...(list ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order);
 
+/** One agent's row under its workspace: what it is called, how it is, whether its pane has the keyboard. */
+export interface AgentRow {
+  id: string;
+  title: string;
+  profile: string;
+  mark: RowMark | undefined;
+}
+
+/**
+ * The agents of a workspace in reading order (tab by tab, pane by pane), then any without a pane.
+ * `seen`: agents on screen; a finished one there has been looked at and says nothing.
+ */
+export function agentRows(layout: WorkspaceLayout | undefined, sessions: Session[], seen: ReadonlySet<string>): AgentRow[] {
+  const order = new Map<string, number>();
+  for (const t of layout?.tabs ?? []) for (const p of panes(t.root)) if (p.content.kind === "terminal") order.set(p.content.session, order.size);
+  const at = (s: Session) => order.get(s.id) ?? Infinity;
+  return sessions
+    .filter((s) => order.has(s.id) || s.alive)
+    .sort((a, b) => (at(a) === at(b) ? a.started_at - b.started_at : at(a) - at(b)))
+    .map((s) => ({ id: s.id, title: s.title, profile: s.profile_id, mark: rowMark([s], seen.has(s.id)) }));
+}
+
+/** The agent whose pane has the keyboard in this workspace (the sidebar's selected row). */
+export function focusedAgent(layout: WorkspaceLayout | undefined): string | undefined {
+  const tab = layout && activeTab(layout);
+  const pane = tab && panes(tab.root).find((p) => p.id === tab.focused);
+  return pane?.content.kind === "terminal" ? pane.content.session : undefined;
+}
+
 /** Sessions whose pane is on screen: the front tab of the shown workspace (a zoomed pane hides its neighbours). */
 export function visibleSessions(layout: WorkspaceLayout | undefined): Set<string> {
   const tab = layout && activeTab(layout);
