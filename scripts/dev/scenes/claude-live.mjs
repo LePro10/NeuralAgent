@@ -39,7 +39,7 @@ async function openChat({ p, sleep, phone, tap, home, wsName }) {
   await p.reload();
   await sleep(3000);
   if (phone) {
-    const row = p.locator(".fg-session-list__row").first();
+    const row = p.locator(".na-agent-row").first();
     if (await row.count()) await tap(row).catch(() => {});
     await sleep(2000);
   }

@@ -1,133 +1,406 @@
 /*
- * The desktop's Agents page (AgentsDashboard.tsx): Fluid Goo's SessionList on opaque cards (the
- * surface, as a pane tile). This file only places the two lists and gives the rows what the
- * library has no part for (an answer under a row). Colours, radii and type come from the tokens.
+ * Agents as lists (AgentList.tsx, rows.tsx, StartRows.tsx), on the phone and on the desktop's
+ * Agents page. No boxes: headings, titles, lines and answers stand on one left edge; colour lives
+ * on the row's own edge, outside that column. Colours, radii and type come from the tokens.
  */
-
-/* What goes on now, then what is over: one column at reading width; side by side when the page is
-   wide enough for two lists of ~500 px (a 1440 px window), so all three answers sit above the fold. */
-.na-board {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: var(--fg-space-5);
-  max-width: 920px;
-  margin-bottom: var(--fg-space-8);
-}
-
-@container (min-width: 1060px) {
-  .na-board--two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-width: none;
+@layer components {
+  .na-agents {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fg-space-6);
+    min-width: 0;
   }
-}
 
-/* ───────────── agents as rows (rows.tsx), on the phone (.na-agents) and here (.na-board) ───────────── */
+  /* The rows run to the list's edges (the edge light); their text is inset by the gutter. */
+  .na-agents,
+  .na-list {
+    --na-gutter: var(--fg-space-4);
+  }
 
-/* The agent's mark before its title: which CLI it is, at a glance. */
-.na-row__logo {
-  display: inline-block;
-  margin-inline-end: var(--fg-space-2);
-  vertical-align: -2px;
-}
+  .na-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
 
-/* The row's AI light sits under the row's text and never takes a tap. */
-.na-row__light {
-  pointer-events: none;
-}
+  .na-list__heading,
+  .na-list__note {
+    margin: 0;
+    padding: 0 var(--na-gutter) var(--fg-space-1);
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-footnote);
+    font-weight: var(--fg-weight-semibold);
+    line-height: var(--fg-leading-footnote);
+  }
 
-/* Calm with many rows lit (nine working agents must still read as a list, not a wall of glow):
-   working is a faint, still spectrum along the edge (the drift paused: the shimmering "Working"
-   says it moves); needs you is the clear orange; failed a steady red, held without the pulse so a
-   list that comes back into view does not flash. The root's opacity is the library's on/off. */
-.fg-ai-light.na-row__light[data-tone='run'] .fg-ai-light__pour {
-  opacity: 0.34;
-}
+  .na-list__note {
+    padding-block: var(--fg-space-2) 0;
+    font-weight: var(--fg-weight-regular);
+  }
 
-.fg-ai-light.na-row__light[data-tone='run'] .fg-ai-light__field,
-.fg-ai-light.na-row__light[data-tone='run'] .fg-ai-light__field > i,
-.fg-ai-light.na-row__light[data-tone='run'] .fg-ai-light__field::before,
-.fg-ai-light.na-row__light[data-tone='run'] .fg-ai-light__field::after {
-  animation-play-state: paused;
-}
+  .na-list[data-section='needs'] > .na-list__heading {
+    color: var(--fg-system-orange);
+  }
 
-.fg-ai-light.na-row__light[data-tone='attention'] .fg-ai-light__pour {
-  opacity: 0.78;
-}
+  .na-list__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 
-.fg-ai-light.na-row__light[data-tone='error'] .fg-ai-light__hold {
-  opacity: 0.5;
-  animation: none;
-}
+  /* ───────────── one row ───────────── */
 
-/* fluid-goo gap: "Ready" (an agent that waits for its next task) draws the dashed "pending"
-   circle, which reads as loading next to "Working". In a list the word says it alone; the rows
-   that work wear the light. */
-.fg-session-list .fg-session-status--ready .fg-session-status__symbol {
-  display: none;
-}
+  .na-agent-row {
+    position: relative;
+    min-width: 0;
+  }
 
-/* fluid-goo gap: a SessionList row has no place for an action under its text; its preview is
-   clamped to two lines. An answer in the row needs the box unclamped. */
-.na-board .fg-session-list__preview:has(> .na-ask),
-.na-agents .fg-session-list__preview:has(> .na-ask) {
-  display: block;
-  overflow: visible;
-}
+  .na-agent-row + .na-agent-row::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    inset-inline: var(--na-gutter);
+    border-top: 0.5px solid var(--fg-separator);
+    pointer-events: none;
+  }
 
-.na-ask {
-  display: grid;
-  gap: var(--fg-space-3);
-  min-width: 0;
-  padding-block: var(--fg-space-1) var(--fg-space-2);
-}
+  /* The light on the row's edge. Still: nothing moves in a list at rest. */
+  .na-agent-row::before {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    inset-block: var(--fg-space-2);
+    inset-inline-start: 0;
+    width: 3px;
+    border-radius: var(--fg-radius-full);
+    opacity: 0;
+    pointer-events: none;
+  }
 
-.na-ask__text {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--fg-label);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-}
+  .na-agent-row:is([data-state='working'], [data-state='starting'])::before {
+    background: linear-gradient(var(--fg-ai-p1), var(--fg-ai-p2), var(--fg-ai-p3), var(--fg-ai-p4));
+    opacity: 0.55;
+  }
 
-.na-ask__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--fg-space-2);
-}
+  .na-agent-row[data-state='waiting']::before {
+    background: var(--fg-system-orange);
+    box-shadow: 0 0 10px 1px var(--fg-system-orange);
+    opacity: 1;
+  }
 
-.na-ask__sent {
-  margin: 0;
-  color: var(--fg-label-secondary);
-}
+  .na-agent-row[data-state='error']::before {
+    background: var(--fg-system-red);
+    opacity: 1;
+  }
 
-/* "Nothing needs you right now": the place of the first section, said quietly. */
-.na-board__calm {
-  margin: 0;
-  padding: 10px 12px 4px 34px;
-  color: var(--fg-label-secondary);
-  font-size: var(--fg-text-footnote);
-  font-weight: var(--fg-weight-semibold);
-  line-height: var(--fg-leading-footnote);
-}
+  /* Only "needs you" is loud: a wash from that edge, gone before it could read as a box. */
+  .na-agent-row[data-state='waiting'] .na-agent-row__body {
+    background: linear-gradient(to right, color-mix(in srgb, var(--fg-system-orange) 14%, transparent), transparent 62%);
+  }
 
-/* "Show 23 more", on the card's foot, in line with the rows' text. */
-.na-board__card .fg-card__footer {
-  padding-inline: 22px;
-}
+  .na-agent-row__body {
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    gap: var(--fg-space-1);
+    min-width: 0;
+    padding: var(--fg-space-3) var(--na-gutter);
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
 
-.na-board__filter {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  /* Title and time on one line, what it says under them. */
+  .na-agent-row__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'open time' 'line line';
+    align-items: center;
+    column-gap: var(--fg-space-3);
+    row-gap: var(--fg-space-1);
+    min-width: 0;
+  }
 
-/* No agents yet: the empty state in the middle of what is left of the window. */
-.na-board__empty {
-  display: grid;
-  place-items: center;
-  min-height: 60vh;
+  .na-agent-row__open {
+    grid-area: open;
+    display: flex;
+    align-items: center;
+    gap: var(--fg-space-2);
+    min-width: 0;
+    min-height: var(--fg-space-6);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fg-label);
+    font: inherit;
+    font-size: var(--fg-text-body);
+    line-height: var(--fg-leading-body);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .na-agent-row__open::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .na-agent-row__open:focus-visible {
+    outline: none;
+  }
+
+  .na-agent-row__open:focus-visible::after {
+    border-radius: var(--fg-radius-md);
+    box-shadow: inset var(--fg-focus-ring);
+  }
+
+  .na-agent-row__open > svg {
+    flex: none;
+  }
+
+  .na-agent-row__title {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: var(--fg-weight-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .na-agent-row__unread {
+    flex: none;
+    width: var(--fg-space-2);
+    height: var(--fg-space-2);
+    border-radius: var(--fg-radius-full);
+    background: var(--fg-accent);
+  }
+
+  .na-agent-row__time {
+    grid-area: time;
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-footnote);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .na-agent-row__line {
+    grid-area: line;
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-subhead);
+    line-height: var(--fg-leading-subhead);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .na-list[data-section='others'] .na-agent-row__line {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
+  .na-list[data-section='others'] .na-agent-row__title {
+    font-weight: var(--fg-weight-regular);
+  }
+
+  .na-agent-row__word {
+    font-weight: var(--fg-weight-semibold);
+  }
+
+  .na-agent-row[data-state='error'] .na-agent-row__word {
+    color: var(--fg-system-red);
+  }
+
+  /* With a mouse the menu button takes the time's place. */
+  .na-agent-row__more {
+    position: absolute;
+    top: var(--fg-space-2);
+    inset-inline-end: var(--fg-space-2);
+    opacity: 0;
+  }
+
+  .na-agent-row__more:has([aria-expanded='true']),
+  .na-agent-row__more:focus-within,
+  .na-agent-row:hover > .na-agent-row__more {
+    opacity: 1;
+  }
+
+  .na-agent-row:has(> .na-agent-row__more:is(:focus-within, :has([aria-expanded='true']))) .na-agent-row__time,
+  .na-agent-row:has(> .na-agent-row__more):hover .na-agent-row__time {
+    visibility: hidden;
+  }
+
+  @media (hover: hover) {
+    .na-agent-row:hover {
+      background: var(--fg-fill-quaternary);
+    }
+  }
+
+  /* ───────────── an answer under a row ───────────── */
+
+  .na-ask {
+    display: grid;
+    gap: var(--fg-space-3);
+    min-width: 0;
+    padding-block-start: var(--fg-space-1);
+  }
+
+  .na-ask__text {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--fg-label);
+    font-size: var(--fg-text-body);
+    line-height: var(--fg-leading-body);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .na-ask__actions {
+    display: flex;
+    position: relative;
+    z-index: 1;
+    flex-wrap: wrap;
+    gap: var(--fg-space-2);
+    justify-self: start;
+  }
+
+  .na-ask__actions > * {
+    min-height: var(--fg-hit-min, 44px);
+    min-width: 96px;
+  }
+
+  .na-ask__sent {
+    margin: 0;
+    color: var(--fg-label-secondary);
+  }
+
+  /* ───────────── start an agent ───────────── */
+
+  .na-start {
+    display: flex;
+    align-items: center;
+    gap: var(--fg-space-3);
+    width: 100%;
+    min-height: 52px;
+    padding: var(--fg-space-2) var(--na-gutter);
+    border: 0;
+    background: none;
+    color: var(--fg-label);
+    font: inherit;
+    font-size: var(--fg-text-body);
+    line-height: var(--fg-leading-body);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .na-start:active {
+    background: var(--fg-fill-tertiary);
+  }
+
+  .na-start:disabled {
+    opacity: 0.5;
+  }
+
+  .na-start > svg {
+    flex: none;
+  }
+
+  .na-start__label {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .na-start__detail {
+    flex: 0 1 auto;
+    max-width: 45%;
+    overflow: hidden;
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-subhead);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .na-start__go {
+    display: grid;
+    flex: none;
+    color: var(--fg-accent);
+    place-items: center;
+  }
+
+  /* ───────────── the desktop's Agents page: one reading column ───────────── */
+
+  .na-board {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fg-space-6);
+    width: 100%;
+    max-width: 720px;
+    margin-inline: auto;
+    padding-block-end: var(--fg-space-8);
+  }
+
+  /* With a mouse a row that asks nothing is one line: what goes on now and what is over are
+     read down two columns, and sixteen agents fit a window. */
+  @container (min-width: 640px) {
+    .na-board .na-list:not([data-section='needs']) .na-agent-row__body {
+      padding-block: var(--fg-space-2);
+    }
+
+    .na-board .na-list:not([data-section='needs']) .na-agent-row__head {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) var(--fg-space-7);
+      grid-template-areas: 'open line time';
+    }
+
+    .na-board .na-list:not([data-section='needs']) .na-agent-row__line {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+
+    .na-board .na-list:not([data-section='needs']) .na-agent-row__time {
+      justify-self: end;
+    }
+
+    .na-board .na-agent-row__open {
+      font-size: var(--fg-text-subhead);
+      line-height: var(--fg-leading-subhead);
+    }
+
+    .na-board .na-start {
+      min-height: 40px;
+      font-size: var(--fg-text-subhead);
+    }
+  }
+
+  .na-board__calm {
+    margin: 0;
+    padding-inline: var(--fg-space-4);
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-subhead);
+  }
+
+  .na-list__more {
+    align-self: start;
+    min-height: var(--fg-hit-min, 44px);
+    margin-inline-start: var(--fg-space-1);
+  }
+
+  .na-board__filter {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* No agents yet: the empty state in the middle of what is left of the window. */
+  .na-board__empty {
+    display: grid;
+    place-items: center;
+    min-height: 60vh;
+  }
 }

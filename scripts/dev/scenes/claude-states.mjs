@@ -65,8 +65,8 @@ async function openChatView({ p, tap, sleep, phone, workspaceId }) {
   await p.reload();
   await sleep(3000);
   if (phone) {
-    // The agent's row in the phone's inbox (Fluid Goo's SessionList, components/phone/AgentList.tsx).
-    const row = p.locator(".fg-session-list__row").filter({ hasText: "Rewrite the README intro" }).first();
+    // The agent's row in the phone's inbox (components/agents/rows.tsx).
+    const row = p.locator(".na-agent-row").filter({ hasText: "Rewrite the README intro" }).first();
     await tap((await row.count()) ? row : p.getByText("Rewrite the README intro").first()).catch(() => {});
     await sleep(2000);
   }
