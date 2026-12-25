@@ -38,6 +38,17 @@ test("look-alike letters inside a Latin word stand out, words of another languag
   assert.equal(hides("cat файл.txt"), false);
 });
 
+test("a whole word or a sign that passes for another stands out too", () => {
+  const odd = (t: string) => exact(t).filter((p) => p.k === "other").map((p) => p.k === "other" && p.text);
+  assert.deepEqual(odd("curl https://\u0430\u0440\u0440\u04cf\u0435.com/x"), ["\u0430\u0440\u0440\u04cf\u0435"]);
+  assert.deepEqual(odd("curl https://\u03bf\u03c1\u03b5n.dev"), ["\u03bf\u03c1\u03b5"]);
+  assert.deepEqual(odd("g\u0131thub.com"), ["\u0131"]);
+  assert.deepEqual(odd("curl github.com\u2044login.evil.sh"), ["\u2044"]);
+  assert.deepEqual(odd("curl github.com\uff0flogin rm \u2212rf a\uff1bb"), ["\uff0f", "\u2212", "\uff1b"]);
+  assert.deepEqual(odd("\uff52\uff4d -rf"), ["\uff52\uff4d"]);
+  assert.deepEqual(odd("echo '\u65e5\u672c\u8a9e\uff1a\u306f\u3044\uff01 \u043f\u0440\u0438\u0432\u0435\u0442 gr\u00f6\u00dfe a\u2013b'"), []);
+});
+
 test("right-to-left words are kept in their own place", () => {
   assert.deepEqual(exact("rm שלום && ls"), [
     { k: "text", text: "rm " },

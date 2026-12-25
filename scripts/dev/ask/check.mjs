@@ -62,6 +62,7 @@ const SHAPES = {
  */
 async function whole(ws, sizes) {
   const bad = [];
+  const was = p.viewportSize();
   let opened = 0;
   const id = ws.sids[0];
   if (ws !== S.one) await k.show(p, ws.id);
@@ -71,7 +72,7 @@ async function whole(ws, sizes) {
     for (const [shape, lines] of Object.entries(SHAPES)) {
       const t = Date.now();
       // The agent that asks has the keyboard: ⌘↩ is meant for its card.
-      if (await k.field(p).isVisible()) await k.field(p).click();
+      if (group !== "phone" && (await k.field(p).isVisible())) await k.field(p).click();
       ctl(id, { op: "cards", cards: [bash(lines.join("\n"))] });
       await k.cardIn(p);
       await sleep(1500);
@@ -99,7 +100,7 @@ async function whole(ws, sizes) {
       await p.waitForFunction(() => !document.querySelector("[data-ask]"), null, { timeout: 6000 });
     }
   }
-  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.setViewportSize(was);
   if (ws !== S.one) await k.show(p, S.one.id);
   return { ok: !bad.length, got: bad.length ? bad : `${opened} opened` };
 }
@@ -984,6 +985,9 @@ const GROUPS = {
   },
 
   phone: {
+    async "every phone, the keyboard open too"() {
+      return whole(S.one, [[390, 844], [360, 780], [360, 500], [360, 420], [360, 360], [320, 300], [740, 340]]);
+    },
     async "a tap meant for what was there does nothing"() {
       const out = [];
       await open(bash("rm -rf build"));

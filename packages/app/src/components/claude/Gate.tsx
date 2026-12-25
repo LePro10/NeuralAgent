@@ -26,8 +26,9 @@ import { identityOf } from "../ask/identity";
 import { AskRoom } from "../ask/AskRoom";
 import { useAskGuard, type GuardHandle, type GuardOptions } from "../ask/useAskGuard";
 import { act, guarded, pressKey, runKeys, serverActions, takeRewind } from "./actions";
-import { believed, fitsPlan, gatePlaceholder, menuView, permissionView, planOption, planView, sendWhileAsking, type PermissionView, type SendWhileAsking } from "./asks";
+import { believed, fitsPlan, gatePlaceholder, gateReply, KEEP, menuView, type MenuView, parseTitle, permissionView, planView, requestView, sendWhileAsking, type RequestView, type PermissionView, type SendWhileAsking } from "./asks";
 import { useRel } from "./cwd";
+import { Markdown } from "./Markdown";
 import { currentQuestion, denyKeys, freeTextKeys, NEXT_TAB, pickKeys, planFeedbackKeys, planText, promptKind, questionsOf, screenOptions } from "./promptState";
 import { rememberReceipt } from "./receipts";
 import { EditBody } from "./tools";
@@ -79,16 +80,22 @@ export interface GateInput {
   phone: boolean;
   /** This view has the keyboard: ⌘↩ answers here. */
   focused: boolean;
+  /** Words stand in the message field: ⌘↩ would not say what it means, so it is off. */
+  words: boolean;
   /** The message field: letters typed on the card go there. */
   field: RefObject<HTMLTextAreaElement | null>;
   meta?: CvMeta;
 }
 
 export interface Gate {
+  /** The request that stands there; another one, another id. */
+  id: string | null;
   /** The ask, for the composer's `gate` slot; undefined when nothing is asked. */
   node: ReactNode | undefined;
   /** What the field says while the ask waits. */
   placeholder: string | undefined;
+  /** What sending the field's words would do, as a button says it ("Deny with this"). */
+  reply: string | undefined;
   /**
    * A message sent from the composer while the ask waits: it goes out as the answer. Rejects when
    * the answer did not land (the words belong back in the field). Null: not now (the card has only
@@ -101,12 +108,15 @@ export interface Gate {
   may: () => boolean;
 }
 
-const NO_GATE: Gate = { node: undefined, placeholder: undefined, send: () => null, dismiss: () => {}, may: () => true };
+const NO_GATE: Gate = { id: null, node: undefined, placeholder: undefined, reply: undefined, send: () => null, dismiss: () => {}, may: () => true };
+
+/** The card scrolls, and says so: nothing in it is folded. */
+const ALL = 100_000;
 
 /** The request is longer than what the daemon could read, or it cannot tell which one this is. */
 const CUT = <strong className="na-ask-cut">The app may not show all of this. Open the terminal to read the whole request.</strong>;
 
-export function useGate({ sid, prompt: raw, pending: newest, phone, focused, field, meta }: GateInput): Gate {
+export function useGate({ sid, prompt: raw, pending: newest, phone, focused, words, field, meta }: GateInput): Gate {
   const client = useClient();
   const rel = useRel();
   const live = serverActions(meta);
@@ -147,7 +157,7 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
   const perm = useMemo(() => (prompt && kind === "permission" ? permissionView(prompt, prompt.tool ? null : pending, rel) : null), [prompt, kind, pending, rel]);
   const handle = useRef<GuardHandle | null>(null);
   const focusField = useCallback(() => field.current, [field]);
-  const guardOf: GuardOptions = { field: focusField, keys: focused && !phone, handle };
+  const guardOf: GuardOptions = { field: focusField, keys: focused && !phone, words, handle };
   if (!prompt || !kind || key === null || skip === prompt || gone === key || gone === ask) return NO_GATE;
 
   // `prompt_id`: the request the card shows, so the daemon refuses the answer when the terminal
@@ -176,9 +186,29 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
   const opt = (n: string) => prompt.options.find((o) => o.n === n) ?? { n };
   const escape = () => act(client, sid, live, { k: "interrupt", prompt_id: prompt.id ?? "" }, [{ write: "\x1b" }]);
   const dismiss = () => tap(once(escape, ask!));
-  const out = { may: () => handle.current?.may() ?? false, dismiss: () => void (handle.current?.may() && dismiss()) };
+  const out = { id: key, may: () => handle.current?.may() ?? false, dismiss: () => void (handle.current?.may() && dismiss()) };
   const how: SendWhileAsking = sendWhileAsking(kind === "permission" && !perm ? "menu" : kind, prompt);
   const placeholder = gatePlaceholder(how);
+  const reply = gateReply(how);
+
+  /** The options as they are, one to choose and send. Nothing is chosen before somebody chose it. */
+  const menuAnswers = (menu: MenuView, chosen: number | null) => ({
+    options: menu.options.map((o) => ({ id: String(o.index), label: plainExact(o.label), description: o.description ? plainExact(o.description) : undefined })),
+    selection: "single" as const,
+    defaultValue: chosen === null ? null : String(chosen),
+    allowText: menu.free ? ("other" as const) : (false as const),
+    otherId: menu.free ? String(menu.free.index) : undefined,
+    otherLabel: menu.free?.label,
+    onAnswer: (a: AskQuestionAnswer) => {
+      const one = a.answers[0];
+      const id = typeof one?.value === "string" ? one.value : null;
+      const text = one?.text.trim();
+      if (menu.free && text && (id === null || id === String(menu.free.index))) return tap(once(() => answer(prompt.options[menu.free!.index]!, text)));
+      if (id !== null) tap(once(() => answer(prompt.options[Number(id)]!)));
+    },
+    onSkip: dismiss,
+    skipLabel: "Cancel",
+  });
 
   // ── permission ──
   if (kind === "permission" && perm) {
@@ -201,6 +231,7 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
       ...out,
       node: <PermissionGate key={key} id={key} v={perm} cut={prompt.cut === true} phone={phone} guard={guardOf} onAnswer={onAnswer} />,
       placeholder,
+      reply,
       send: (text) => (perm.deny ? typed(() => deny(text)) : null),
     };
   }
@@ -212,16 +243,37 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
     const view = planView(prompt);
     const free = screenOptions(prompt).find((o) => o.free);
     const feedback = (text: string) => {
-      const no = view.options["keep-planning"];
+      const no = prompt.options.find((o) => KEEP.test(o.label.trim()))?.n;
       if (live && (free?.n ?? no)) return once(() => answer(opt((free?.n ?? no)!), text));
       const steps = planFeedbackKeys(prompt, text);
       return steps ? once(() => runKeys(client, sid, steps)) : null;
     };
+    const own = plan ? plan.replace(/^\s*#+\s.*\n+/, "") || plan : "";
+    // An option the plan card has no words for: all of them stand there as the CLI wrote them.
+    if (!view)
+      return {
+        ...out,
+        node: (
+          <Ask
+            key={key}
+            guard={guardOf}
+            presentation="gate"
+            data-ask="plan"
+            numberKeys={false}
+            title={plan ? planTitle(plan) : "Claude has a plan"}
+            context={plan ? <Markdown text={own} compact /> : <>{plainExact(prompt.title)}{CUT}</>}
+            {...menuAnswers(menuView(prompt), null)}
+          />
+        ),
+        placeholder,
+        reply,
+        send: (text) => typed(() => feedback(text)),
+      };
     const onAnswer = (a: AskPlanAnswer) => {
       if (a.choice === "keep-planning" && a.feedback?.trim()) return tap(feedback(a.feedback.trim()));
-      const n = planOption(view, a.choice);
+      const n = view.options[a.choice];
       if (n) tap(once(() => answer(opt(n))));
-      else dismiss();
+      else if (a.choice === "keep-planning") dismiss();
     };
     return {
       ...out,
@@ -234,13 +286,14 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
           data-ask="plan"
           // The plan's own first heading is its title: said once.
           title={plan ? planTitle(plan) : undefined}
-          plan={plan ? plan.replace(/^\s*#+\s.*\n+/, "") || plan : `${plainExact(prompt.title)}\n\n**This is what the terminal shows. A long plan has more above.**`}
+          plan={own || `${plainExact(prompt.title)}\n\n**This is what the terminal shows. A long plan has more above.**`}
           autoModeAvailable={view.auto}
           offerClearContext={view.clear}
           onAnswer={onAnswer}
         />
       ),
       placeholder,
+      reply,
       send: (text) => typed(() => feedback(text)),
     };
   }
@@ -270,6 +323,7 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
         />
       ),
       placeholder: one ? "Type your own answer" : "Or answer in your own words",
+      reply: "Answer with this",
       // One question: the words are its answer. Several: they answer all of them, so the dialog goes and Claude reads the message.
       send: (text) => typed(() => (one ? reply([{ labels: [], other: text }]) : once(() => escape().then(() => runKeys(client, sid, [{ wait: guard ? 0 : 450 }, { prompt: text }])), ask!))),
     };
@@ -328,6 +382,7 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
           />
         ),
         placeholder,
+      reply,
         send,
       };
     }
@@ -349,6 +404,7 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
         />
       ),
       placeholder,
+      reply,
       send,
     };
   }
@@ -356,7 +412,7 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
   // ── any other menu (confirm, the review step, CLI dialogs): its options in the CLI's words ──
   const menu = menuView(prompt);
   const ids = menu.options.map((o) => ({ id: String(o.index), label: plainExact(o.label), description: o.description }));
-  const boxed = menu.context ? <TerminalOutput text={plainExact(menu.context)} maxLines={8} wrap /> : undefined;
+  const boxed = menu.context ? <TerminalOutput text={plainExact(menu.context)} maxLines={ALL} wrap /> : undefined;
   const context = prompt.cut ? <>{boxed}{CUT}</> : boxed;
   if (menu.checks) {
     const checked = menu.options.filter((o) => o.checked).map((o) => String(o.index));
@@ -386,9 +442,15 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
         />
       ),
       placeholder: undefined,
+      reply: undefined,
       send: () => null,
     };
   }
+  // Only "Submit answers" is chosen from the start: that step repeats what somebody just answered.
+  const chosen = kind === "review" ? (menu.options.find((o) => o.selected)?.index ?? null) : null;
+  // A permission whose options are not a plain yes or no: the request itself, and the CLI's words under it.
+  const request = kind === "permission" ? requestView(prompt, prompt.tool ? null : pending, rel) : null;
+  const { header, question } = parseTitle(prompt.title);
   return {
     ...out,
     node: (
@@ -398,35 +460,43 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, fie
         presentation="gate"
         data-ask="menu"
         numberKeys={false}
-        title={plainExact(menu.title)}
-        context={context}
-        options={ids}
-        selection="single"
-        defaultValue={menu.options.find((o) => o.selected)?.index.toString() ?? null}
-        allowText={menu.free ? "other" : false}
-        otherId={menu.free ? String(menu.free.index) : undefined}
-        otherLabel={menu.free?.label}
-        onAnswer={(a: AskQuestionAnswer) => {
-          const one = a.answers[0];
-          const id = typeof one?.value === "string" ? one.value : null;
-          const text = one?.text.trim();
-          if (menu.free && text && (id === null || id === String(menu.free.index))) return tap(once(() => answer(prompt.options[menu.free!.index]!, text)));
-          if (id !== null) tap(once(() => answer(prompt.options[Number(id)]!)));
-        }}
-        onSkip={dismiss}
-        skipLabel="Cancel"
+        title={plainExact(request ? question || header : menu.title)}
+        eyebrow={request ? [request.agent, header].filter(Boolean).join(" · ") : undefined}
+        context={request ? <RequestBody id={key} v={request} cut={prompt.cut === true} phone={phone} /> : context}
+        {...menuAnswers(menu, chosen)}
       />
     ),
     placeholder: undefined,
+    reply: undefined,
     send: () => null,
   };
 }
 
-function PermissionGate({ id, v, cut, phone, guard, onAnswer }: { id: string; v: PermissionView; cut: boolean; phone: boolean; guard: GuardOptions; onAnswer: (a: AskPermissionAnswer) => void }) {
+/** The exact thing in the well; an edit's change sits under it (one tap away on a phone). */
+function useBody(id: string, v: RequestView, phone: boolean): ReactNode {
   // (The id is the request's: a diff is worked out once per id.)
   const use = useMemo((): Use | null => (v.edit ? { k: "tool_use", id: `gate:${id}`, name: v.edit.name, input: v.edit.input } : null), [v.edit, id]);
   const diff = use ? <EditBody use={use} exact /> : null;
-  const body = diff ? phone ? <Change>{diff}</Change> : diff : v.boxed ? <TerminalOutput text={plainExact(v.boxed)} maxLines={10} /> : null;
+  const body = diff ? phone ? <Change>{diff}</Change> : diff : v.boxed ? <TerminalOutput text={plainExact(v.boxed)} maxLines={ALL} wrap /> : null;
+  return v.input || body ? (
+    <>
+      {v.input && <ExactInput text={v.input} />}
+      {body}
+    </>
+  ) : undefined;
+}
+
+function RequestBody({ id, v, cut, phone }: { id: string; v: RequestView; cut: boolean; phone: boolean }) {
+  return (
+    <>
+      <div className="fg-ask__well">{useBody(id, v, phone)}</div>
+      {v.reason}
+      {cut && CUT}
+    </>
+  );
+}
+
+function PermissionGate({ id, v, cut, phone, guard, onAnswer }: { id: string; v: PermissionView; cut: boolean; phone: boolean; guard: GuardOptions; onAnswer: (a: AskPermissionAnswer) => void }) {
   return (
     <Ask
       guard={guard}
@@ -440,15 +510,7 @@ function PermissionGate({ id, v, cut, phone, guard, onAnswer }: { id: string; v:
           {v.verb} <code>{v.target}</code>
         </>
       }
-      // the exact thing in the well; an edit's change sits under it (one tap away on a phone)
-      detail={
-        v.input || body ? (
-          <>
-            {v.input && <ExactInput text={v.input} />}
-            {body}
-          </>
-        ) : undefined
-      }
+      detail={useBody(id, v, phone)}
       reason={
         v.reason || cut ? (
           <>

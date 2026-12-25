@@ -8,7 +8,7 @@
  * component may unmount when its pane loses focus.
  */
 import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
-import { ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
+import { Button, ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
 import { toast, useAiLight } from "@neuralagent/ui";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, SessionBanner, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
@@ -179,7 +179,18 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
 
   // ── send ──
   const broken = chat.chips.some((c) => c.state === "error");
-  const onSubmit = (text: string) => {
+  /**
+   * What stood in the field when Claude asked was meant for something else: Enter does not make it
+   * the answer, only the button that says so. Words begun after that (the field was empty once
+   * while this card stood there) are the answer to it.
+   */
+  const has = chat.text.trim() !== "" || chat.chips.length > 0;
+  const draft = useRef<{ id: string | null; before: boolean }>({ id: null, before: false });
+  if (draft.current.id !== gate.id) draft.current = { id: gate.id, before: gate.id !== null && has };
+  else if (!has) draft.current.before = false;
+  const enterAnswers = !draft.current.before && chat.text.trim() !== "";
+  /** `said`: from the button that names it. */
+  const onSubmit = (text: string, said = false) => {
     const words = text.trim();
     if (chat.uploading) return flash("Wait for the attachments to finish uploading."), keep(text);
     if (broken) return flash("A file did not upload. Try it again or remove it."), keep(text);
@@ -189,6 +200,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     if (asking) {
       // While Claude asks, a message is the answer: the reason to deny, the feedback on a plan.
       if (gate.placeholder === undefined) return first(text);
+      if (!said && !enterAnswers) return say(`Not sent. “${gate.reply}” sends it as your answer.`), keep(text);
       const went = gate.send(t);
       // (The card came a moment ago: this Enter was not meant for it. The next one is.)
       if (!went) return keep(text);
@@ -206,6 +218,8 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     } else {
       deliver(t, words, true);
     }
+    // (The field empties itself after its own Enter.)
+    if (said) chat.setText("");
     chat.sent();
     onSubmitted();
   };
@@ -433,6 +447,8 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     </span>
   ));
 
+  /** While Claude asks, words in the field go out by a button that says what they do. */
+  const reply = asking && has ? gate.reply : undefined;
   const [preview, setPreview] = useState<string | null>(null);
   /** A chip opens: a pasted text goes back into the field, a picture is shown large. */
   const openChip = (chip: HTMLElement) => {
@@ -452,6 +468,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   return (
     <div
       className={focused ? "cc-composer" : "cc-composer cc-composer--rest"}
+      data-reply={reply ? "" : undefined}
       // (library-asks.md A20: the kit's composer does not pass ChatComposer's `onAttachmentOpen` on.)
       onClick={(e) => {
         const t = e.target as HTMLElement;
@@ -557,6 +574,12 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
             {hears ? <span role="status" className="cc-run cc-hears" data-on={dict.recording || undefined}>{hears}</span> : <RunNote />}
             {/* Always there: a second thought is dictated into a draft or while Claude works (the kit's own microphone gives its place to Send). */}
             <ComposerPill className="cc-mic" size="sm" ghost chevron={false} tone={dict.recording ? "danger" : "neutral"} aria-label={dict.recording ? "Stop dictating" : "Dictate"} aria-pressed={dict.recording} disabled={dict.busy} icon={<MicIcon size={15} />} onClick={dict.toggle} />
+            {reply && (
+              <Button className="cc-reply" size="sm" onClick={() => onSubmit(chat.text, true)}>
+                {reply}
+                {enterAnswers && !phone && <span className="cc-reply__key">↩</span>}
+              </Button>
+            )}
           </>
         }
       />

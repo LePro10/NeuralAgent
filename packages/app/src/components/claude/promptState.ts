@@ -206,19 +206,9 @@ export function planFeedbackKeys(p: CvPrompt, feedback: string): Step[] | null {
   const opts = screenOptions(p);
   const free = opts.find((o) => o.free);
   if (free) return freeTextKeys(free.n, feedback);
-  const no = opts.find((o) => /^no\b/i.test(o.label));
+  const no = opts.find((o) => /^no,? keep planning$/i.test(o.label));
   return no ? denyKeys(no.n, feedback, false) : null;
 }
-
-/** Plan approval buttons in the CLI's words; the first "Yes" is the primary one. */
-export function planChoices(p: CvPrompt): { n: string; label: string; primary: boolean; reject: boolean }[] {
-  const opts = screenOptions(p).filter((o) => !o.free);
-  const firstYes = opts.find((o) => /^yes\b/i.test(o.label));
-  return opts.map((o) => ({ n: o.n, label: planLabel(o.label), primary: o === firstYes, reject: /^no\b/i.test(o.label) }));
-}
-
-/** "Yes, and auto-accept edits (shift+tab)" → "Yes, and auto-accept edits". */
-export const planLabel = (l: string) => l.replace(/\s*\((?:shift\+tab|esc|ctrl\+\w+)\)\s*$/i, "").trim();
 
 /** Next question tab (multi-select questions do not move on by themselves). */
 export const NEXT_TAB = "\x1b[C";

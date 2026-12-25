@@ -83,6 +83,17 @@
   .cc-composer .fg-composer[data-gate] .cc-mic { visibility: visible; }
   .cc-composer .fg-composer[data-gate] .fg-composer__footer * { pointer-events: none; }
   .cc-composer .fg-composer[data-gate] .fg-composer__footer .cc-mic { pointer-events: auto; }
+  /* Words in the field while Claude asks: what sending them does stands on its button, instead of
+     the circle that means "send a message". A narrow bar gives it a row of its own. */
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__trailing { display: none; }
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__footer { padding-inline-end: var(--cc-edge); }
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__footer .cc-reply { visibility: visible; order: 3; flex: none; pointer-events: auto; }
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 200px; }
+  .cc-reply__key { margin-inline-start: var(--fg-space-1); color: var(--fg-label-secondary); }
+  @container cc-composer (max-width: 540px) {
+    .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__field { padding-block-end: var(--cc-row); }
+    .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 16px; }
+  }
   /* The answered card closes first, then its row comes back (they would cross on the way).
      A small tile that was clicked grows first in the same way: until its row stands there, the
      click's second half still lands in the field. */

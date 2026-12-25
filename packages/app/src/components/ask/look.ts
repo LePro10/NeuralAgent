@@ -21,7 +21,7 @@ export const readable = (l: Look): boolean => !l.lost && !l.away && !l.tight && 
 /** Three lines: with less, a long request is a peephole. */
 const MIN_SEEN = 54;
 /** A descender may be cut, a line may not. */
-const SLACK = 0.3;
+const SLACK = 0.15;
 /** The answers are measured on their own; the hint is ours. */
 export const ACTIONS = ".fg-ask__actions, [data-ask-actions]";
 const NOT_TEXT = `${ACTIONS}, [data-ask-hint], script, style`;

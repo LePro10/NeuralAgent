@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { act, armRewind, inputMode, resolveInput, typedMode, isRewindable, type Keys, rewindDistance, rewindOption, rewindSteps, serverActions, shellSteps, takeRewind } from "../components/claude/actions.ts";
 import { contextOf, money, shortTokens, span, tasksRunning } from "../components/claude/metaInfo.ts";
 import { CATALOGUE, catalogued, commandLine, mergeCommands, opensDialog, paletteSections, pushRecent, scoreCommand, searchCommands } from "../components/claude/commands.ts";
-import { checkState, currentQuestion, denyKeys, pickKeys, tabKeys, planChoices, planFeedbackKeys, promptKind, questionsOf, screenOptions } from "../components/claude/promptState.ts";
+import { checkState, currentQuestion, denyKeys, pickKeys, tabKeys, planFeedbackKeys, promptKind, questionsOf, screenOptions } from "../components/claude/promptState.ts";
 import { addQueued, expire, reconcile, shownQueue } from "../components/claude/queue.ts";
 
 const opt = (n: string, label: string, selected = false) => ({ n, label, selected });
@@ -129,7 +129,7 @@ test("questions: input, tabs, checkboxes, free text", () => {
   assert.deepEqual(checkState("Plain"), { label: "Plain" });
 });
 
-test("keys: deny with a reason, plan feedback, plan choices", () => {
+test("keys: deny with a reason, plan feedback", () => {
   assert.deepEqual(denyKeys("3", "", false), [{ write: "3" }]);
   assert.deepEqual(denyKeys("3", " use pnpm ", false), [{ write: "3" }, { wait: 450 }, { prompt: "use pnpm" }]);
   assert.deepEqual(denyKeys("3", "a\nb", true), [{ write: "3" }, { wait: 250 }, { write: "a b" }, { wait: 80 }, { write: "\r" }]);
@@ -137,11 +137,6 @@ test("keys: deny with a reason, plan feedback, plan choices", () => {
   assert.deepEqual(planFeedbackKeys(plan, "smaller steps")?.[0], { write: "4" });
   const plain = { title: "", options: [opt("1", "Yes", true), opt("2", "No, keep planning")] };
   assert.deepEqual(planFeedbackKeys(plain, "x"), [{ write: "2" }, { wait: 450 }, { prompt: "x" }]);
-  const ch = planChoices(plan);
-  assert.equal(ch.length, 3);
-  assert.equal(ch[0]!.label, "Yes, and auto-accept edits");
-  assert.equal(ch[0]!.primary, true);
-  assert.equal(ch[2]!.reject, true);
 });
 
 test("queue: add, reconcile against the transcript, expire, daemon list wins", () => {
