@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createWorld } from "./index.ts";
-import { open, settle, snapshotOf, type Probe } from "./harness.ts";
+import { open, snapshotOf, type Probe } from "./harness.ts";
 import { matchNeural, projectOf, taskOf } from "./neural-brain.ts";
 
 const NOW = Date.UTC(2026, 9, 31, 12, 0, 0);
@@ -49,7 +49,7 @@ async function tell(w: Awaited<ReturnType<typeof createWorld>>, c: Probe, text: 
   const r = await c.req("orch_send", { text });
   assert.equal(r.ok, true);
   await w.clock.advance(ms);
-  await settle(5);
+  await c.drain();
 }
 
 /** The orchestrator thread as the daemon holds it (a fresh connection's snapshot). */
@@ -119,7 +119,7 @@ test("neural: asks before it starts something, Allow does it, Deny does not", as
     assert.ok(pending, "the scene has a question waiting");
     await c.req("neural_confirm", { id: pending.id, allow: true });
     await w.clock.advance(3000);
-    await settle(3);
+    await c.drain();
     const allowed = await neuralOf(w);
     assert.equal(allowed.n.pending.length, 0);
     assert.equal(allowed.sessions.length, first.sessions.length + 1);
@@ -133,7 +133,7 @@ test("neural: asks before it starts something, Allow does it, Deny does not", as
     const first = await neuralOf(b.w);
     await b.c.req("neural_confirm", { id: first.n.pending[0].id, allow: false });
     await b.w.clock.advance(1500);
-    await settle(3);
+    await b.c.drain();
     const denied = await neuralOf(b.w);
     assert.equal(denied.n.pending.length, 0);
     assert.equal(denied.sessions.length, first.sessions.length);

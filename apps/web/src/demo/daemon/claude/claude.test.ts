@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createWorld } from "../index.ts";
-import { open, settle, snapshotOf, type Probe } from "../harness.ts";
+import { open, snapshotOf, type Probe } from "../harness.ts";
 import { matchIntent, topicOf } from "./intent.ts";
 
 const NOW = Date.UTC(2026, 9, 31, 12, 0, 0);
@@ -52,7 +52,7 @@ async function ask(c: Probe, w: Awaited<ReturnType<typeof createWorld>>, sid: st
   await c.req("session_prompt", { id: sid, text });
   for (let t = 0; t < ms; t += 500) {
     await w.clock.advance(500);
-    await settle(1);
+    await c.drain();
     const a = await c.req("cv_attach", { sid });
     if (!a.r.meta.busy && !a.r.prompt) return a.r;
     if (a.r.prompt) return a.r;
@@ -102,7 +102,7 @@ test("claude: Allow edits the file and the tests run", async () => {
   let a = res;
   for (let i = 0; i < 160; i++) {
     await w.clock.advance(500);
-    await settle(1);
+    await c.drain();
     a = (await c.req("cv_attach", { sid })).r;
     if (a.prompt) await c.req("cv_action", { sid, action: { k: "answer", n: "1", prompt_id: a.prompt.id } });
     else if (!a.meta.busy) break;
@@ -129,7 +129,7 @@ test("claude: something it cannot do is said in character, with options that wor
   let a = res;
   for (let i = 0; i < 160; i++) {
     await w.clock.advance(500);
-    await settle(1);
+    await c.drain();
     a = (await c.req("cv_attach", { sid })).r;
     if (a.prompt) await c.req("cv_action", { sid, action: { k: "answer", n: "1", prompt_id: a.prompt.id } });
     else if (!a.meta.busy && toolsOf(a.messages).includes("Bash")) break;
