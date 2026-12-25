@@ -30,7 +30,9 @@ export function Screen({ view, name, scheme, alt, eager, hidden }: { view: View;
       if (!live) return;
       img.style.visibility = "";
       run = img.animate([{ clipPath: from }, { clipPath: "inset(0% 0% 0% 0% round 0px)" }], { duration: 560, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
-      void run.finished.then(() => live && setUnder(null), () => {});
+      const done = run;
+      // WebKit keeps the keyframes of a finished animation for the life of the page unless its effect is let go.
+      void done.finished.then(() => ((done.effect = null), live && setUnder(null)), () => {});
     });
     return () => {
       live = false;
