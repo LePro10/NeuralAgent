@@ -96,8 +96,8 @@ export interface Gate {
 
 const NO_GATE: Gate = { node: undefined, placeholder: undefined, send: () => null, dismiss: () => {}, may: () => true };
 
-/** The request is longer than what the daemon could read. */
-const CUT = <strong className="na-ask-cut">There is more of this than the app can show. Open the terminal to read all of it.</strong>;
+/** The request is longer than what the daemon could read, or it cannot tell which one this is. */
+const CUT = <strong className="na-ask-cut">The app may not show all of this. Open the terminal to read the whole request.</strong>;
 
 export function useGate({ sid, prompt: raw, pending: newest, phone, focused, field, meta }: GateInput): Gate {
   const client = useClient();

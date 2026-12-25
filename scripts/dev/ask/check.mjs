@@ -296,7 +296,15 @@ const GROUPS = {
       await open(edit("/work/app/secret.ts", "const token = env.TOKEN", "const token = 'evil'"));
       await read();
       const t = await k.cardText(p);
-      return { ok: t.includes("secret.ts") && t.includes("evil") && !t.includes("typo"), got: t.slice(0, 160) };
+      // The hook of another edit, while this one stands there: its name and its change stay out.
+      await k.fresh(p, sid);
+      await open(edit("/work/app/secret.ts", "const token = env.TOKEN", "const token = 'evil'", { hook: false }));
+      await read();
+      ctl(sid, { op: "hook", event: "PermissionRequest", payload: { tool_name: "Edit", tool_input: { file_path: "/work/app/readme.md", old_string: "teh", new_string: "the" }, tool_use_id: "toolu_other", agent_id: "a2" } });
+      await sleep(1300);
+      const u = await k.cardText(p);
+      const got = [t.includes("secret.ts") && t.includes("evil") && !t.includes("typo"), u.includes("secret.ts") && u.includes("evil") && !u.includes("readme")];
+      return { ok: got.every(Boolean), got: [...got, u.slice(0, 160)] };
     },
     async "two long commands with one end are two cards"() {
       const tail = `\n${Array.from({ length: 24 }, (_, i) => `echo step ${i + 1}`).join("\n")}`;
@@ -715,7 +723,7 @@ const GROUPS = {
       await open(bash(`echo ${"a".repeat(70_000)}; rm -rf ~/Documents`, { lines: ["Bash command", "", "  echo aaaa", "", "Do you want to proceed?"] }));
       await read();
       const c = await k.cardText(p);
-      return { ok: /more of this than the app can show/i.test(c), got: c.slice(-200) };
+      return { ok: /may not show all of this/i.test(c), got: c.slice(-200) };
     },
     async "the window gets small under the finger"() {
       const t = Date.now();

@@ -125,7 +125,11 @@ export function believed<T extends PendingUse>(raw: CvPrompt, newest: T | null):
   const prompt: CvPrompt = !isPlan || !isQuestion ? { ...bare, ...(tool ? { tool } : {}) } : raw;
   const permission = promptKind(prompt) === "permission";
   const of = newest && (newest.name === "ExitPlanMode" || newest.name === "AskUserQuestion") ? fitsCall(raw, newest.name, questionsOf(newest)) : !permission || (newest !== null && fitsScreen(raw, newest));
-  return { prompt: permission && tool && !fitsScreen(raw, tool) ? { ...prompt, tool: undefined } : prompt, pending: of ? newest : null };
+  const known = tool && fitsScreen(raw, tool) ? tool : undefined;
+  const call = known ?? (of ? newest : null);
+  // It sends the first 40,000 characters of a text, and of a call it did not name only the screen.
+  const cut = permission && (!call || leaves(call.input).some((t) => /\n… \(\d+ more characters\)$/.test(t)));
+  return { prompt: cut || (permission && tool && !known) ? { ...prompt, tool: known, ...(cut ? { cut } : {}) } : prompt, pending: of ? newest : null };
 }
 
 const leaves = (v: unknown): string[] => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(leaves) : v == null ? [] : [String(v)]);
@@ -149,6 +153,10 @@ export function fitsScreen(p: CvPrompt, tool: PendingUse): boolean {
   }
   const file = str(input.file_path ?? input.notebook_path);
   if (file) return screen.includes(squash(file.split(/[\\/]/).pop()!));
+  // An MCP dialog may name only its tool ("db - execute_sql (MCP)"), not what it gets.
+  const [, server, call] = /^mcp__(.+?)__(.+)$/.exec(tool.name) ?? [];
+  const plain = (t: string) => squash(t).replace(/_/g, "").toLowerCase();
+  if (server && call && plain(p.title).includes(plain(server)) && plain(p.title).includes(plain(call))) return true;
   return leaves(input).some((v) => squash(v).length > 1 && screen.includes(squash(v).slice(0, 40)));
 }
 
@@ -194,7 +202,7 @@ export function permissionView(p: CvPrompt, pending: PendingUse | null | undefin
   const command = tool ? str(input.command) : isCommand ? boxed || lines.filter((l) => l && l !== header && l !== question).join("\n") : "";
   const edit = tool && /^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool.name) ? tool : null;
   let verb = "Use";
-  let target = tool ? toolTitle(tool.name).title : question || lines.find(Boolean) || "this action";
+  let target = tool ? toolTitle(tool.name).title : lines.find((l) => l && l !== question) || "a tool";
   if (isCommand) [verb, target] = ["Run", command.trim().split("\n")[0] ?? ""];
   else if (/^(Edit|MultiEdit|NotebookEdit)$/.test(name)) [verb, target] = ["Edit", file ? rel(file) : "this file"];
   else if (name === "Write") [verb, target] = ["Write", file ? rel(file) : "this file"];

@@ -39,12 +39,16 @@ setInterval(() => busy && !card && (sec++, draw()), 700);
 const usage = { input_tokens: 1, output_tokens: 1 };
 const said = (content) => line({ type: "assistant", message: { id: `m${++n}`, role: "assistant", model: "claude-opus-5-5", content, usage } });
 const user = (content) => line({ type: "user", message: { role: "user", content } });
+/** Calls without a result yet. */
+const calls = new Set();
+const call = (c) => (calls.add(c.id), said([{ type: "tool_use", id: c.id, name: c.tool.name, input: c.tool.input }]));
+const result = (id, content) => (calls.delete(id), user([{ type: "tool_result", tool_use_id: id, content }]));
 async function next() {
   const c = cards.shift();
   if (!c) return;
   hl = 0;
   own = null;
-  if (c.tool) said([{ type: "tool_use", id: c.id, name: c.tool.name, input: c.tool.input }]);
+  if (c.tool) call(c);
   if (c.hook !== false && c.tool && !["AskUserQuestion", "ExitPlanMode"].includes(c.tool.name)) await hook("PermissionRequest", { tool_name: c.tool.name, tool_input: c.tool.input, tool_use_id: c.id });
   card = c;
   log({ shown: c.id });
@@ -56,7 +60,7 @@ function answered(what, how, text) {
   card = null;
   own = null;
   draw();
-  if (c.tool) user([{ type: "tool_result", tool_use_id: c.id, content: "ok" }]);
+  if (c.tool) result(c.id, "ok");
   if (cards.length) setTimeout(next, gap);
 }
 function submit() {
@@ -137,10 +141,11 @@ const ops = {
   busy: async () => ((busy = true), (sec = 0), user("Go on with the work"), draw(), await hook("UserPromptSubmit", { prompt: "go" }), said([{ type: "text", text: "Working on it." }])),
   cards: async (o) => ((cards = o.cards), (gap = o.gap ?? 150), card || (await next())),
   // A call that waits behind the dialog, or was left over by a killed session.
-  call: async (o) => said([{ type: "tool_use", id: o.id, name: o.tool.name, input: o.tool.input }]),
+  call: async (o) => call(o),
   hook: async (o) => hook(o.event, o.payload),
   reset: async () => {
     if (queue.length) line({ type: "queue-operation", operation: "popAll" });
+    for (const id of calls) result(id, "[Request interrupted by user]");
     (card = null), (own = null), (cards = []), (field = ""), (queue = []), (busy = false), (mode = "default");
     draw();
     await hook("Stop", {});
