@@ -35,7 +35,7 @@ function answer(r, k) {
  * One made-up conversation. `step()` returns the next upserts a daemon would send: Claude's text and
  * tool call, then the result; a new prompt every `promptEvery` messages (real long sessions have
  * 7-40 prompts in 1 000-2 700 messages: turns are long). `steps`: no words between the calls, so the
- * whole turn is one run of steps.
+ * whole turn is one run of steps (or of one kind of them: "Edit").
  */
 export class Conversation {
   constructor(seed, { promptEvery = 60, steps = false } = {}) {
@@ -63,7 +63,7 @@ export class Conversation {
       return [this.push({ id: `u${id}`, role: "user", checkpoint: true, blocks: [{ k: "text", text: `${words(r, 12 + ((r() * 30) | 0))}?` }] })];
     }
     const file = `/work/app/src/${WORDS[(r() * WORDS.length) | 0]}/${WORDS[(r() * WORDS.length) | 0]}.ts`;
-    const kind = this.steps ? ["Read", "Bash", "Grep"][k % 3] : k % 40 === 20 ? "Agent" : k % 40 === 30 ? "Shot" : ["Read", "Bash", "Edit", "Grep", "Bash", "Edit", "Read"][k % 7];
+    const kind = this.steps ? (this.steps === true ? ["Read", "Bash", "Grep"][k % 3] : this.steps) : k % 40 === 20 ? "Agent" : k % 40 === 30 ? "Shot" : ["Read", "Bash", "Edit", "Grep", "Bash", "Edit", "Read"][k % 7];
     const tool = `toolu_${id}`;
     const text = { k: "text", text: answer(r, k) };
     const out = [];

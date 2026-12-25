@@ -9,6 +9,7 @@
 //   reader   960 messages, up in steps of 225 px until rows far below have made room and history was
 //            loaded, then down to the end: every message on screen moves by the step and by nothing else
 //            (so the one at any fixed line is the one that belongs there), and nothing is called "new"
+//   phone    the same at 390 px, where the shell scrolls the chat
 //   opened   a step the reader opened stays open while short turns come and old ones leave on top
 //   steps    a long run of steps without a word does not load history in a circle
 //   todos    Ctrl+T shows the to-do list also when the call that wrote it has left memory
@@ -31,7 +32,12 @@ const say = (ok, name, detail) => {
 
 /** Runs in the page: what stands where. */
 function probe() {
-  const box = () => document.querySelector(".na-pane[data-focused] .cc-scroll") ?? document.querySelector(".cc-scroll");
+  /** What scrolls the chat: its own box in a pane, the shell's on a phone. */
+  const box = () => {
+    let n = document.querySelector(".na-pane[data-focused] .cc-transcript") ?? document.querySelector(".cc-transcript");
+    while (n && !/auto|scroll/.test(getComputedStyle(n).overflowY)) n = n.parentElement;
+    return n;
+  };
   window.__chat = {
     look() {
       const s = box();
@@ -55,16 +61,17 @@ function probe() {
 }
 
 let close = async () => {};
-async function open(browser, dist, opts, more) {
+async function open(browser, dist, opts, more, size = { width: 1100, height: 800 }) {
   const d = await new FakeDaemon({ dist, port: PORT, walls: [{ ws: "a", tab: "main", chats: 1 }], ...opts }).start();
   more?.(d);
-  const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 }, deviceScaleFactor: 1, colorScheme: "light" });
+  const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 1, colorScheme: "light" });
   close = async () => ((close = async () => {}), await ctx.close(), await d.stop());
   const p = await ctx.newPage();
   // (Not a fault: an observer that changes a size it observes is told again in the next frame.)
   p.on("pageerror", (e) => /ResizeObserver loop/.test(e.message) || say(false, "page error", e.message.slice(0, 200)));
   await p.addInitScript(probe);
   await p.goto(`http://127.0.0.1:${PORT}/dev.html#port=${PORT}&token=perf`);
+  if (size.width < 600) await p.getByText("Agent main-1").first().click();
   await p.waitForSelector(".cc-view .fg-agent-turn, .cc-lead > *", { timeout: 20_000 });
   await sleep(700);
   const sids = [...d.convs.keys()];
@@ -135,8 +142,26 @@ const suites = {
     await w.close();
   },
 
+  async phone(browser, dist) {
+    const w = await open(browser, dist, { messages: 960, promptEvery: 14 }, null, { width: 390, height: 800 });
+    await w.p.mouse.move(195, 350);
+    for (const [name, dy, most] of [["up", -STEP, 220], ["down", STEP, 300]]) {
+      const wrong = [];
+      let n = 0;
+      let rows = 0;
+      for (let full = 0; n < most; n++) {
+        const r = await wheel(w, dy);
+        if (r.wrong) wrong.push(`step ${n + 1} ${r.wrong}`);
+        rows = Math.max(rows, r.b.rows);
+        if (dy < 0 ? rows >= 230 && ++full > 40 : r.b.end < 2 && r.edge) break;
+      }
+      say(!wrong.length && rows > 230, `phone ${name}`, `${wrong.length} of ${n + 1} steps wrong, up to ${rows} rows drawn${wrong.length ? `; ${wrong.slice(0, 3).join("; ")}` : ""}`);
+    }
+    await w.close();
+  },
+
   async opened(browser, dist) {
-    for (const [name, opts, rounds] of [["short turns", { messages: 60, promptEvery: 4 }, 12], ["a run that grows and folds", { messages: 3, promptEvery: 1e9, steps: true }, 8]]) {
+    for (const [name, opts, rounds] of [["short turns", { messages: 60, promptEvery: 4 }, 12], ["a run that grows and folds", { messages: 3, promptEvery: 1e9, steps: true }, 8], ["edits that grow and fold", { messages: 3, promptEvery: 1e9, steps: "Edit" }, 10]]) {
       const w = await open(browser, dist, opts);
       const sid = w.sids[0];
       const step = await w.p.locator(".cc-transcript .fg-tool-step button[aria-expanded=false]:visible").last().elementHandle();
