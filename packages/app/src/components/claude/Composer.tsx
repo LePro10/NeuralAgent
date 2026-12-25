@@ -575,7 +575,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
             {/* Always there: a second thought is dictated into a draft or while Claude works (the kit's own microphone gives its place to Send). */}
             <ComposerPill className="cc-mic" size="sm" ghost chevron={false} tone={dict.recording ? "danger" : "neutral"} aria-label={dict.recording ? "Stop dictating" : "Dictate"} aria-pressed={dict.recording} disabled={dict.busy} icon={<MicIcon size={15} />} onClick={dict.toggle} />
             {reply && (
-              <Button className="cc-reply" size="sm" onClick={() => onSubmit(chat.text, true)}>
+              <Button className="cc-reply" size="sm" variant="soft" onClick={() => onSubmit(chat.text, true)}>
                 {reply}
                 {enterAnswers && !phone && <span className="cc-reply__key">↩</span>}
               </Button>

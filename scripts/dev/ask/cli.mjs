@@ -26,13 +26,25 @@ const hook = (ev, payload = {}) =>
 let busy = false, card = null, field = "", queue = [], sec = 0, mode = "default", hl = 0, cards = [], gap = 150, own = null;
 const RULE = "─".repeat(96);
 const FOOT = { default: "  ? for shortcuts", acceptEdits: "  ⏵⏵ accept edits on (shift+tab to cycle)", plan: "  ⏸ plan mode on (shift+tab to cycle)" };
+/** How long it stands still at the next key (a busy machine, a slow hook). */
+let stall = 0;
+/** A long option goes on in the next row, under its first word. */
+const wrapped = (t) => {
+  const w = Math.max(20, (process.stdout.columns || 100) - 8);
+  const rows = [""];
+  for (const x of t.split(" ")) {
+    if (rows.at(-1) && rows.at(-1).length + x.length + 1 > w) rows.push(x);
+    else rows[rows.length - 1] += (rows.at(-1) ? " " : "") + x;
+  }
+  return rows.join("\n     ");
+};
 /** Options with a text field of their own. */
-const FREE = /^Type something/;
+const FREE = /^(Type something|Tell Claude what to change)/;
 function draw() {
   const l = card
-    ? [...card.lines.flatMap((x) => String(x).split("\n")).slice(-26), ...card.options.map((o, i) => `${i === hl ? "❯" : " "} ${i + 1}. ${own !== null && i === hl && own ? own : o}`), "", "Esc to cancel"]
+    ? [...card.lines.flatMap((x) => String(x).split("\n")).slice(-26), ...card.options.map((o, i) => `${i === hl ? "❯" : " "} ${i + 1}. ${own !== null && i === hl && own ? own : wrapped(o)}`), "", "Esc to cancel"]
     : ["", busy ? `✻ Pondering… (${sec}s · esc to interrupt)` : "", ...queue.map((q) => "  > " + q.split("\n")[0]), RULE, "❯ " + field.split("\n").join("\n  "), RULE, FOOT[mode]];
-  process.stdout.write("\x1b[2J\x1b[H" + l.join("\r\n"));
+  process.stdout.write("\x1b[2J\x1b[H" + l.join("\n").split("\n").join("\r\n"));
 }
 setInterval(() => busy && !card && (sec++, draw()), 700);
 
@@ -110,6 +122,7 @@ function key(k) {
 let acc = "";
 let pasting = false;
 function feed(s) {
+  if (stall && card) (Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, stall), (stall = 0));
   log({ raw: s.slice(0, 300), menu: card?.id });
   acc += s;
   while (acc) {
@@ -142,9 +155,11 @@ const ops = {
   cards: async (o) => ((cards = o.cards), (gap = o.gap ?? 150), card || (await next())),
   // A call that waits behind the dialog, or was left over by a killed session.
   call: async (o) => call(o),
+  stall: async (o) => (stall = o.ms),
   hook: async (o) => hook(o.event, o.payload),
   reset: async () => {
     if (queue.length) line({ type: "queue-operation", operation: "popAll" });
+    if (field) log({ left: field });
     for (const id of calls) result(id, "[Request interrupted by user]");
     (card = null), (own = null), (cards = []), (field = ""), (queue = []), (busy = false), (mode = "default");
     draw();

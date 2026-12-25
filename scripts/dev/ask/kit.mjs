@@ -214,8 +214,8 @@ export const pressable = (p, name) =>
  * `lines`: what the request says, each once. Allow may only be there if every one of them could be
  * read that way, and if the card said so when some of them were not on the screen at once.
  */
-export async function readWhole(p, lines) {
-  const allow = await pressable(p, "Allow");
+export async function readWhole(p, lines, name = "Allow") {
+  const allow = await pressable(p, name);
   const seen = new Set();
   const see = async () => {
     for (const l of lines) if (!seen.has(l) && (await readable(p, l))) seen.add(l);

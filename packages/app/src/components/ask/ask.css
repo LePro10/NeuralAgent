@@ -23,8 +23,8 @@
 
   /* The one key that answers, on the button it presses. */
   @media (hover: hover) {
-    [data-confirm] .fg-ask__actions .fg-button--primary::after { content: 'Ctrl ↩' / ''; font-size: var(--fg-text-footnote); font-weight: 400; opacity: 0.75; }
-    [data-confirm='mac'] .fg-ask__actions .fg-button--primary::after { content: '⌘↩' / ''; }
+    [data-confirm] .fg-ask__actions .fg-button--primary:not(:disabled)::after { content: 'Ctrl ↩' / ''; font-size: var(--fg-text-footnote); font-weight: 400; opacity: 0.75; }
+    [data-confirm='mac'] .fg-ask__actions .fg-button--primary:not(:disabled)::after { content: '⌘↩' / ''; }
   }
 
   /* What would not be seen: blank stretches, characters without a shape, letters that look like others. */
@@ -41,6 +41,10 @@
   /* (The kit gives a command a box of its own of 12 lines, inside the body that scrolls too: two
      boxes to scroll in a low pane, and less than fits in a high one.) */
   [data-room] .fg-ask__input { max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  /* A command among other options: the same well as on the permission card. */
+  [data-room] .fg-ask__context .fg-ask__well { margin-block: var(--fg-space-1) var(--fg-space-2); }
+  [data-room] .fg-ask__context .fg-ask__input { color: var(--fg-label); }
+  [data-room] .fg-ask__context .fg-ask__input > code { padding: 0; border-radius: 0; background: none; font-size: var(--fg-text-footnote); }
   [data-room] .fg-ask__option-label { white-space: pre-line; }
   [data-ask-hint], [data-early] :is(.fg-ask__actions, [data-ask-actions])::after {
     position: absolute;

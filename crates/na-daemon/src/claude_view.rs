@@ -1043,6 +1043,9 @@ fn is_border(l: &str) -> bool {
     t.is_empty() || t.chars().all(|c| "─━═╌╍┄┅┈┉│┃╭╮╰╯┌┐└┘├┤ -".contains(c))
 }
 
+/// So many rows one option may take besides its first.
+const OPTION_ROWS: usize = 12;
+
 /// The numbered menu at the bottom of the screen (permission, question, plan, `/model`, …).
 /// Only menus with a `❯` pointer count, so a numbered list in the assistant's output is not one.
 /// One row is highlighted, not each (`> 1. … > 2. …` is a quote), and a menu takes the place of the
@@ -1050,7 +1053,7 @@ fn is_border(l: &str) -> bool {
 pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
     let lines: Vec<&str> = screen.lines().collect();
     let last = lines.iter().rposition(|l| !is_border(l))?;
-    let from = last.saturating_sub(24);
+    let from = last.saturating_sub(48);
     // The last run of consecutive menu lines.
     let mut end = None;
     for i in (from..=last).rev() {
@@ -1061,22 +1064,28 @@ pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
     }
     let end = end?;
     let mut start = end;
+    // An option may go on for several rows, set in under its first word (a long command it would
+    // always allow, a description).
+    let goes_on = |l: &str| l.starts_with("   ") && !is_border(l);
     while start > from {
-        let prev = lines[start - 1];
-        if menu_line(prev).is_some() || (start >= 2 && menu_line(lines[start - 2]).is_some() && !is_border(prev) && prev.starts_with("   "))
-        {
-            start -= 1;
-        } else {
+        let set_in = lines[from..start].iter().rev().take(OPTION_ROWS).take_while(|l| menu_line(l).is_none() && goes_on(l)).count();
+        if start - set_in == from || menu_line(lines[start - set_in - 1]).is_none() {
             break;
         }
+        start -= set_in + 1;
     }
     let more = |o: &mut CvOption, l: &str| {
         let d = l.trim().trim_matches('│').trim();
         o.description = Some(o.description.take().map_or_else(|| d.to_string(), |p| format!("{p}\n{d}")));
     };
     let mut options: Vec<CvOption> = vec![];
+    // The numbers stand under each other.
+    let mut column = None;
     for l in &lines[start..=end] {
-        if let Some((selected, n, label)) = menu_line(l) {
+        // (A row of an option's own words can look like an option: "… for: echo a" / "3. No".)
+        let at = l.chars().position(|c| c.is_ascii_digit()).unwrap_or(0);
+        let first = *column.get_or_insert(at);
+        if let Some((selected, n, label)) = menu_line(l).filter(|m| at <= first && m.1 == (options.len() + 1).to_string()) {
             let (checked, label) = cv_screen::checkbox(&label);
             let text = cv_screen::wants_text(&label).then_some(true);
             options.push(CvOption { n, label, selected, checked, text, ..Default::default() });
@@ -1086,10 +1095,12 @@ pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
         }
     }
     // The last option's lines end at the blank one before the footer.
-    for l in lines[end + 1..=last].iter().take_while(|l| l.starts_with("    ") && !is_border(l) && !cv_screen::input_field(l)) {
+    let mut foot = end + 1;
+    for l in lines[end + 1..=last].iter().take(OPTION_ROWS).take_while(|l| l.starts_with("    ") && !is_border(l) && !cv_screen::input_field(l)) {
         if let Some(o) = options.last_mut() {
             more(o, l);
         }
+        foot += 1;
     }
     // Set in like the menu, the field is the dialog's own (Codex: notes to an answer).
     let pointer = lines[start..=end].iter().find(|l| menu_line(l).is_some_and(|m| m.0)).map_or(0, |l| l.len() - l.trim_start().len());
@@ -1099,7 +1110,7 @@ pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
         return None;
     }
     // Only the footer (hints) may follow the options.
-    if lines[end + 1..=last].iter().filter(|l| !is_border(l)).count() > 3 {
+    if lines[foot..=last].iter().filter(|l| !is_border(l)).count() > 3 {
         return None;
     }
     // A dialog taller than the screen says so at its foot ("↑ 41 more lines"): this is its end only.
@@ -2384,6 +2395,12 @@ mod tests {
         );
         assert_eq!((p.options[2].label.as_str(), p.options[2].text), ("No, and tell Claude what\nto do differently (esc)", Some(true)));
         assert!(p.options.iter().all(|o| o.description.is_none()));
+        // However many rows it takes, the last option too, and whatever they look like.
+        let long = "Edit file\n\nDo you want to make this edit?\n❯ 1. Yes\n  2. Yes, and don't ask again for: echo one\n     3. No\n     two three\n     four\n     five\n  3. No, and tell Claude\n     what to do\n     differently\n     (esc)\n\n Esc to cancel";
+        let p = detect_prompt(long).unwrap();
+        assert_eq!(p.options.iter().map(|o| o.n.as_str()).collect::<Vec<_>>(), ["1", "2", "3"]);
+        assert_eq!(p.options[1].description.as_deref(), Some("3. No\ntwo three\nfour\nfive"));
+        assert_eq!(p.options[2].description.as_deref(), Some("what to do\ndifferently\n(esc)"));
         // Another scope is another request.
         let print = |s: &str| cv_screen::fingerprint(&detect_prompt(s).unwrap());
         assert_ne!(print(bash), print(&bash.replace("/very/long", "/very")));
