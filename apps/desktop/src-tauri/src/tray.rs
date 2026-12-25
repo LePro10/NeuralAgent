@@ -123,12 +123,8 @@ pub fn show_main(app: &AppHandle) {
 /// one colour the two would run together.
 fn mark(size: u32) -> Image<'static> {
     // Start, end and radius of each stroke on the logo's 48-unit grid; the dot has no length.
-    const STROKES: [((f32, f32), (f32, f32), f32); 4] = [
-        ((10., 14.), (19., 23.), 1.75),
-        ((19., 23.), (10., 32.), 1.75),
-        ((18., 32.), (30.5, 32.), 1.75),
-        ((39., 32.), (39., 32.), 4.4),
-    ];
+    const STROKES: [((f32, f32), (f32, f32), f32); 4] =
+        [((10., 14.), (19., 23.), 1.75), ((19., 23.), (10., 32.), 1.75), ((18., 32.), (30.5, 32.), 1.75), ((39., 32.), (39., 32.), 4.4)];
     // The square of the grid that is shown: the mark without the air its tile has around it.
     const LEFT: f32 = 6.5;
     const TOP: f32 = 4.5;
