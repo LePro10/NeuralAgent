@@ -8,6 +8,7 @@ import { useState } from "react";
 import { awayLine, neuralOf, type Away } from "../../lib/neural";
 import { clock } from "../../lib/agentui";
 import { useClient, useDaemon } from "../../lib/store";
+import { AskRoom } from "../ask/AskRoom";
 import { Exact } from "../ask/Exact";
 import { useAskGuard } from "../ask/useAskGuard";
 
@@ -40,7 +41,7 @@ function PendingCard({ p }: { p: NeuralPending }) {
   const [decision, setDecision] = useState<"approved" | "denied" | null>(null);
   const guard = useAskGuard({});
   return (
-    <div {...guard}>
+    <div {...guard.props}>
       <ConfirmCard
         title={p.title}
         detail="Neural asks before it does this."
@@ -59,6 +60,7 @@ function PendingCard({ p }: { p: NeuralPending }) {
           <Exact text={p.detail} />
         </span>
       </ConfirmCard>
+      <AskRoom guard={guard} />
     </div>
   );
 }

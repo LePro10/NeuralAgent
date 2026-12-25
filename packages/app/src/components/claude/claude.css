@@ -182,8 +182,6 @@
   .cc-dock::before { content: ""; position: absolute; inset: -20px 0 0; background: linear-gradient(to top, var(--fg-glass-tint) 12px, color-mix(in srgb, var(--fg-glass-tint) 70%, transparent) 50%, transparent); pointer-events: none; }
   .cc-foot { flex: none; }
   .cc-dock__inner { display: flex; flex-direction: column; gap: var(--fg-space-3); max-width: var(--cc-measure); margin-inline: auto; min-width: 0; }
-  /* A long diff scrolls inside the Gate's well, so the field under it stays on screen. */
-  .cc-dock .fg-permission__detail { max-height: min(232px, 32cqh); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--fg-radius-md); }
   /* An unfocused pane's composer rests: no blur, which costs a frame in a wall of panes. The lines
      still run under it, so it stands on the pane's own ground. In a small tile it is one line
      (composer.css). A click takes the keyboard. */

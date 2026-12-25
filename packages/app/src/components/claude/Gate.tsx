@@ -23,6 +23,7 @@ import { useClient } from "../../lib/store";
 import { ExactInput } from "../ask/Exact";
 import { openLinks, plainExact } from "../ask/exactText";
 import { identityOf } from "../ask/identity";
+import { AskRoom } from "../ask/AskRoom";
 import { useAskGuard, type GuardHandle, type GuardOptions } from "../ask/useAskGuard";
 import { act, guarded, pressKey, runKeys, serverActions, takeRewind } from "./actions";
 import { believed, fitsPlan, gatePlaceholder, menuView, permissionView, planOption, planView, sendWhileAsking, type PermissionView, type SendWhileAsking } from "./asks";
@@ -52,7 +53,13 @@ function Change({ children }: { children: ReactNode }) {
 
 /** One request on the glass, guarded (`useAskGuard.ts`): it never takes the focus by itself. */
 function Ask({ guard, ...props }: { guard: GuardOptions } & AgentAskProps) {
-  return <AgentAsk autoFocus={false} {...props} {...useAskGuard(guard)} />;
+  const g = useAskGuard(guard);
+  return (
+    <>
+      <AgentAsk autoFocus={false} {...props} {...g.props} />
+      <AskRoom guard={g} />
+    </>
+  );
 }
 
 /** What was chosen on the card, in the CLI's labels. */

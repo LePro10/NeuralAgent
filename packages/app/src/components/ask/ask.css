@@ -23,8 +23,8 @@
 
   /* The one key that answers, on the button it presses. */
   @media (hover: hover) {
-    .fg-ask[data-confirm] .fg-ask__actions .fg-button--primary::after { content: 'Ctrl ↩' / ''; font-size: var(--fg-text-footnote); font-weight: 400; opacity: 0.75; }
-    .fg-ask[data-confirm='mac'] .fg-ask__actions .fg-button--primary::after { content: '⌘↩' / ''; }
+    [data-confirm] .fg-ask__actions .fg-button--primary::after { content: 'Ctrl ↩' / ''; font-size: var(--fg-text-footnote); font-weight: 400; opacity: 0.75; }
+    [data-confirm='mac'] .fg-ask__actions .fg-button--primary::after { content: '⌘↩' / ''; }
   }
 
   /* What would not be seen: blank stretches, characters without a shape, letters that look like others. */
@@ -32,17 +32,18 @@
   .na-exact mark[data-odd] { background: color-mix(in oklab, var(--fg-warning) 22%, transparent); color: var(--fg-warning-text); }
   .na-ask-cut { display: block; margin-block-start: var(--fg-space-1); color: var(--fg-warning-text); font-weight: 500; }
 
-  /* It scrolls: said in words at its edge, until the end has been in view. */
-  :is(.fg-ask__body, .fg-ask__input, .fg-diff__body)[data-more]::after {
-    content: attr(data-more);
-    display: block;
-    position: sticky;
-    inset-block-end: 4px;
-    inset-inline: 0;
-    z-index: 1;
+  /* Nothing of a request is folded away or faded out: it has one box that scrolls, and that is said
+     in words at its edge. (look.ts measures whether it holds; these rules only make it so.) */
+  [data-room] { position: relative; }
+  [data-room] :is(.fg-ask__title, .fg-ask__option-desc) { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; }
+  [data-room] .fg-ask__body { -webkit-mask-image: none; mask-image: none; }
+  [data-room].fg-ask--gate .fg-ask__head { flex: 0 1 auto; min-height: 0; max-height: 45%; overflow: hidden auto; scrollbar-width: none; }
+  [data-room] .fg-ask__option-label { white-space: pre-line; }
+  [data-ask-hint], [data-early] :is(.fg-ask__actions, [data-ask-actions])::after {
+    position: absolute;
+    z-index: 2;
     width: fit-content;
     height: 22px;
-    margin: -22px auto 0;
     padding-inline: 10px;
     border-radius: 11px;
     background: var(--fg-label);
@@ -54,5 +55,40 @@
     white-space: nowrap;
     pointer-events: none;
   }
-  .fg-ask__body[data-more] { -webkit-mask-image: none; mask-image: none; }
+  [data-ask-hint] { inset-inline: 0; margin-inline: auto; }
+  /* A press that came too soon is answered in words, over the button. */
+  [data-early] :is(.fg-ask__actions, [data-ask-actions]) { position: relative; }
+  [data-early] :is(.fg-ask__actions, [data-ask-actions])::after { content: 'Too soon. Press again'; inset-block-end: calc(100% + 6px); inset-inline-end: 0; }
+
+  /* No room for the request in its place: it says so, and the way to all of it stands where Allow would. */
+  [data-room='tight'] :is(.fg-ask__body, .na-ask__what, .na-ask__note) { display: none; }
+  :is([data-room='tight'], [data-room='none']) :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger):not([data-ask-own]) { display: none; }
+  :is([data-room='tight'], [data-room='none']) :is(.fg-ask__actions, [data-ask-actions])::before {
+    content: 'There is no room here to show all of it.';
+    flex: 1 1 100%;
+    color: var(--fg-label-secondary);
+    font-size: var(--fg-text-footnote);
+    line-height: var(--fg-leading-footnote);
+  }
+  [data-room='none'] :is(.fg-ask__actions, [data-ask-actions])::before { content: 'The window is too small to show all of it. Make it larger, or answer in the terminal.'; color: var(--fg-warning-text); }
+  /* Lifted over the window. */
+  :is([data-room='open'], [data-room='none']) {
+    position: fixed;
+    inset: auto;
+    inset-block-start: var(--na-over-top, 50dvh);
+    inset-inline-start: 50vw;
+    translate: -50% -50%;
+    width: min(720px, calc(100vw - 24px));
+    height: fit-content;
+    max-height: var(--fg-gate-max-h, calc(100dvh - 24px));
+    margin: 0;
+    padding: 0;
+    overflow: hidden auto;
+    border: 0;
+    border-radius: var(--fg-radius-xl);
+    background: var(--fg-surface-raised);
+    box-shadow: var(--fg-shadow-overlay, 0 24px 80px -16px color-mix(in srgb, black 50%, transparent)), 0 0 0 var(--fg-divider-size) var(--fg-separator);
+    color: var(--fg-label);
+  }
+  :is([data-room='open'], [data-room='none']) [data-ask-own='back'] { order: -1; margin-inline-end: auto; }
 }

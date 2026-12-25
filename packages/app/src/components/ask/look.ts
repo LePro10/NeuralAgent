@@ -1,0 +1,150 @@
+/**
+ * What of a card can be read at this moment, measured and not assumed: every line of its text
+ * against everything that cuts it off (whatever its class is called), and what the pointer would
+ * hit all over it. `useAskGuard.ts` asks before a press counts, and again at the press itself.
+ */
+
+export interface Look {
+  /** Lines nobody can bring into view: cut off by a box that does not scroll, or by the window. */
+  lost: number;
+  /** The card lies partly outside a page that scrolls. */
+  away: boolean;
+  /** Boxes of the card that scroll, and how many lines are still below (or beside) their edge. */
+  more: { box: HTMLElement; lines: number; side: boolean }[];
+  /** A scrolling box shows so little that reading in it is guesswork. */
+  tight: boolean;
+  /** Something lies on the card, or on the button that answers. */
+  covered: boolean;
+}
+export const readable = (l: Look): boolean => !l.lost && !l.away && !l.tight && !l.covered;
+
+/** Three lines: with less, a long request is a peephole. */
+const MIN_SEEN = 54;
+/** A descender may be cut, a line may not. */
+const SLACK = 0.3;
+/** The answers are measured on their own; the hint is ours. */
+export const ACTIONS = ".fg-ask__actions, [data-ask-actions]";
+const NOT_TEXT = `${ACTIONS}, [data-ask-hint], script, style`;
+
+interface Box {
+  el: HTMLElement | null;
+  top: number;
+  left: number;
+  right: number;
+  bottom: number;
+  x: "open" | "cut" | "scroll";
+  y: "open" | "cut" | "scroll";
+}
+const cuts = (overflow: string, over: boolean): Box["x"] => (overflow === "visible" ? "open" : (overflow === "auto" || overflow === "scroll") && over ? "scroll" : "cut");
+
+/** The window as it can be seen: without what the phone's keyboard covers, or a pinch leaves outside. */
+function windowBox(): Box {
+  const v = window.visualViewport;
+  const [left, top] = [v?.offsetLeft ?? 0, v?.offsetTop ?? 0];
+  return { el: null, left, top, right: left + (v?.width ?? window.innerWidth), bottom: top + (v?.height ?? window.innerHeight), x: "cut", y: "cut" };
+}
+const onTop = (el: Element) => {
+  try {
+    return el.matches(":popover-open");
+  } catch {
+    return false; // a browser without popovers
+  }
+};
+/** Everything that can cut off what is inside `el`, from the inside out. */
+function boxesOf(el: Element, known: Map<Element, Box[]>, view: Box): Box[] {
+  const have = known.get(el);
+  if (have) return have;
+  const up = onTop(el) || !el.parentElement ? [view] : boxesOf(el.parentElement, known, view);
+  const s = getComputedStyle(el);
+  let out = up;
+  if (s.overflowX !== "visible" || s.overflowY !== "visible") {
+    const h = el as HTMLElement;
+    const r = h.getBoundingClientRect();
+    const [left, top] = [r.left + h.clientLeft, r.top + h.clientTop];
+    out = [{ el: h, left, top, right: left + (h.clientWidth || r.width), bottom: top + (h.clientHeight || r.height), x: cuts(s.overflowX, h.scrollWidth > h.clientWidth + 1), y: cuts(s.overflowY, h.scrollHeight > h.clientHeight + 1) }, ...up];
+  }
+  known.set(el, out);
+  return out;
+}
+
+/** Every line of text in `root` against what cuts it off. */
+function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"> {
+  const known = new Map<Element, Box[]>();
+  const view = windowBox();
+  const more = new Map<HTMLElement, { below: Set<number>; side: Set<number> }>();
+  let lost = 0;
+  let away = false;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    const el = t.parentElement;
+    if (!el || !(t as Text).data.trim() || el.closest(NOT_TEXT)) continue;
+    const boxes = boxesOf(el, known, view);
+    // Said to a screen reader only: a box of a pixel.
+    if (boxes.some((b) => b.el && root.contains(b.el) && (b.right - b.left <= 2 || b.bottom - b.top <= 2) && getComputedStyle(b.el).position === "absolute")) continue;
+    range.selectNodeContents(t);
+    for (const r of range.getClientRects()) {
+      if (r.width < 1 || r.height < 1) continue;
+      let { top, bottom, left, right } = r;
+      for (const b of boxes) {
+        const mine = b.el !== null && root.contains(b.el);
+        const hidden = b.y !== "open" && (top < b.top - (bottom - top) * SLACK || bottom > b.bottom + (bottom - top) * SLACK);
+        // (An italic leans a little over its box.)
+        const beside = b.x !== "open" && (left < b.left - 3 || right > b.right + 3);
+        if (!hidden && !beside) continue;
+        if ((hidden && b.y === "cut") || (beside && b.x === "cut")) {
+          lost++;
+          break;
+        }
+        const s = b.el!;
+        // It scrolls, but not far enough: text that lies before the start of a box is never reached.
+        if ((hidden && top < b.top - s.scrollTop - 2) || (beside && left < b.left - Math.abs(s.scrollLeft) - 2 && getComputedStyle(s).direction !== "rtl")) {
+          lost++;
+          break;
+        }
+        if (!mine) {
+          away = true;
+          break;
+        }
+        const m = more.get(s) ?? { below: new Set(), side: new Set() };
+        more.set(s, m);
+        if (hidden && bottom > b.bottom) m.below.add(Math.round(top));
+        if (beside && right > b.right) m.side.add(Math.round(top));
+        // Once scrolled to, it stands somewhere in this box: all of the box has to be in view.
+        if (hidden) [top, bottom] = [b.top, b.bottom];
+        if (beside) [left, right] = [b.left, b.right];
+      }
+    }
+  }
+  const tight = [...more.keys()].some((s) => s.scrollHeight > s.clientHeight + 1 && s.clientHeight < MIN_SEEN);
+  return { lost, away, tight, more: [...more].filter(([, m]) => m.below.size || m.side.size).map(([box, m]) => ({ box, lines: m.below.size || m.side.size, side: !m.below.size })) };
+}
+
+/** Not part of the card, and not something the card lies in. */
+const foreign = (root: HTMLElement, x: number, y: number): boolean => {
+  const top = document.elementFromPoint(x, y);
+  return top === null || (!root.contains(top) && !top.contains(root));
+};
+/** Does anything lie on `el`, a point every few letters? */
+function coveredAt(root: HTMLElement, el: Element, step: number): boolean {
+  const v = windowBox();
+  const r = el.getBoundingClientRect();
+  const [l, t, rt, b] = [Math.max(r.left, v.left) + 3, Math.max(r.top, v.top) + 3, Math.min(r.right, v.right) - 3, Math.min(r.bottom, v.bottom) - 3];
+  if (rt <= l || b <= t) return true;
+  const [nx, ny] = [Math.min(20, Math.ceil((rt - l) / step)), Math.min(14, Math.ceil((b - t) / step))];
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) if (foreign(root, l + ((rt - l) * i) / nx, t + ((b - t) * j) / ny)) return true;
+  return false;
+}
+
+export function look(root: HTMLElement): Look {
+  const text = lines(root);
+  const row = root.querySelector(ACTIONS) ?? root;
+  const buttons = [...row.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().height > 0);
+  const v = windowBox();
+  // A button is there whole, or it is not there.
+  const cut = buttons.some((b) => {
+    const r = b.getBoundingClientRect();
+    return r.top < v.top - 1 || r.bottom > v.bottom + 1 || r.left < v.left - 1 || r.right > v.right + 1;
+  });
+  return { ...text, lost: text.lost + (cut ? 1 : 0), covered: coveredAt(root, root, 44) || buttons.some((b) => coveredAt(root, b, 14)) };
+}

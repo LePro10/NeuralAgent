@@ -1,39 +1,52 @@
 /**
  * One guard around every card that answers an agent: the chat's card, the row on the Agents page,
  * Neural's own requests. Nothing on the card acts unless the press began after the card was armed
- * (`arming.ts`); a held key never does. The card takes no keys by itself: letters typed on it go
- * to the message field, Enter acts only on the button or chosen option that has the focus, and
- * ⌘↩ (Ctrl+↩) is the one key for the main button, said on the button.
+ * (`arming.ts`), and the card is armed only while all of it can be read: `look.ts` measures that
+ * several times a second and again at the press. A held key never acts. The card takes no keys by
+ * itself: letters typed on it go to the message field, Enter acts only on the button or chosen
+ * option that has the focus, and ⌘↩ (Ctrl+↩) is the one key for the main button, said on the button
+ * while it works.
+ *
+ * Where the request does not fit, the main button gives way to "Show all of it", which lifts the
+ * card out of its place over the window (`AskRoom.tsx`). If that is not enough either, it cannot be
+ * allowed here.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { useOnScreen } from "../workspace/onScreen";
 import { armedAt, arming, press, type Arming } from "./arming";
+import { ACTIONS, look, readable, type Look } from "./look";
 
 export const isMac = () => typeof navigator !== "undefined" && /^(Mac|iP)/.test(navigator.platform);
 
 // ── the last presses in this window: one made just before a card came was not meant for it ──
 const presses: { x: number; y: number; t: number }[] = [];
-let confirmKey = -Infinity;
+/** A mouse or finger went down and its click has not come yet. */
+let pressing = false;
+let confirmKeys: number[] = [];
 if (typeof window !== "undefined") {
   window.addEventListener(
     "pointerdown",
     (e) => {
+      pressing = true;
       presses.push({ x: e.clientX, y: e.clientY, t: performance.now() });
       if (presses.length > 12) presses.shift();
     },
     { capture: true, passive: true },
   );
-  window.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (confirmKey = performance.now()), { capture: true, passive: true });
+  // (After the click itself has been handled; a press that ends in no click is over a moment after its end.)
+  const over = () => setTimeout(() => (pressing = false), 60);
+  for (const e of ["pointerup", "pointercancel", "click"]) window.addEventListener(e, over, { capture: true, passive: true });
+  window.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (confirmKeys = [...confirmKeys.slice(-7), performance.now()]), { capture: true, passive: true });
 }
 /** How long a card takes to grow to its buttons. */
 const OPENING_MS = 250;
 /** Less than half a button is not another place (the card swings a little as it opens). */
 const SLID = 16;
 const NEAR = 12;
-/** When somebody last pressed where this card stands now, or pressed Enter anywhere. */
-function pressedOn(r: DOMRect): number {
-  const on = presses.filter((p) => p.x >= r.left - NEAR && p.x <= r.right + NEAR && p.y >= r.top - NEAR && p.y <= r.bottom + NEAR);
-  return Math.max(confirmKey, ...on.map((p) => p.t));
+/** When somebody last pressed where this card stands now, before it `came`, or pressed Enter anywhere. */
+function pressedOn(r: DOMRect, came: number): number {
+  const on = presses.filter((p) => p.t < came && p.x >= r.left - NEAR && p.x <= r.right + NEAR && p.y >= r.top - NEAR && p.y <= r.bottom + NEAR);
+  return Math.max(...confirmKeys.filter((t) => t < came), ...on.map((p) => p.t), -Infinity);
 }
 
 /** What acts. Reading aids (`data-free`: show the rest, open the diff) and text fields are never held back. */
@@ -44,21 +57,26 @@ const control = (t: EventTarget): HTMLElement | null => {
   const el = (t as HTMLElement).closest<HTMLElement>(CONTROL);
   return el && !el.closest("[data-free]") ? el : null;
 };
-/** What can hold more than it shows. */
-const SCROLLERS = ".fg-ask__body, .fg-ask__input, .fg-diff__body";
-/** Says at the edge of whatever scrolls how much is still below. */
-function tellMore(root: HTMLElement): void {
-  for (const el of root.querySelectorAll<HTMLElement>(SCROLLERS)) {
-    const below = Math.round(el.scrollHeight - el.clientHeight - el.scrollTop);
-    const line = parseFloat(getComputedStyle(el.querySelector("code") ?? el).lineHeight) || 18;
-    const n = Math.max(1, Math.round(below / line));
-    const more = below <= 8 ? undefined : el.matches(".fg-ask__body") ? "More below" : `${n} more ${n === 1 ? "line" : "lines"}`;
-    if (more === undefined) delete el.dataset.more;
-    else if (el.dataset.more !== more) el.dataset.more = more;
+/** Says at the edge of the box that scrolls how much is still below. (The box itself is the library's: the hint lies on the card.) */
+function tellMore(root: HTMLElement, l: Look | null): void {
+  let hint = root.querySelector<HTMLElement>(":scope > [data-ask-hint]");
+  const m = l?.more.reduce<Look["more"][number] | null>((a, b) => (a && a.lines >= b.lines ? a : b), null);
+  if (!m) return hint?.remove();
+  if (!hint) {
+    hint = document.createElement("div");
+    hint.dataset.askHint = "";
+    root.append(hint);
   }
+  const words = m.side ? "More to the right" : `${m.lines} more ${m.lines === 1 ? "line" : "lines"}`;
+  if (hint.textContent !== words) hint.textContent = words;
+  const [r, c] = [root.getBoundingClientRect(), m.box.getBoundingClientRect()];
+  hint.style.insetBlockStart = `${Math.round(c.bottom - r.top - 28)}px`;
 }
 
-const PRIMARY = ".fg-ask__actions .fg-button--primary";
+const PRIMARY = ":is(.fg-button--primary, .fg-button--danger)";
+
+/** Where the whole request stands. `tight`: not here, it has to be opened. `none`: not even over the whole window. */
+export type Room = "here" | "tight" | "open" | "none";
 
 export interface GuardHandle {
   /** An act from outside the card (words sent from the field, Escape there) that answers it: does it count now? */
@@ -70,6 +88,8 @@ export interface GuardOptions {
   field?: () => HTMLTextAreaElement | null;
   /** ⌘↩ presses the main button: this card's view has the keyboard. */
   keys?: boolean;
+  /** Words stand in the field: ⌘↩ would not say what it means, so it does nothing and is not shown. */
+  words?: boolean;
   handle?: { current: GuardHandle | null };
 }
 
@@ -82,9 +102,22 @@ export interface GuardProps {
   "data-arming"?: "a" | "b";
   /** The key on the main button, for this keyboard. */
   "data-confirm"?: "mac" | "other";
+  "data-room": Room;
+  /** A press came too early. */
+  "data-early"?: "";
 }
 
-export function useAskGuard({ field, keys = false, handle }: GuardOptions): GuardProps {
+export interface AskGuard {
+  props: GuardProps;
+  room: Room;
+  /** The row of answers, once it is there. */
+  actions: HTMLElement | null;
+  /** Lifts the card over the window, and back. */
+  open: () => void;
+  close: () => void;
+}
+
+export function useAskGuard({ field, keys = false, words = false, handle }: GuardOptions): AskGuard {
   const onScreen = useOnScreen();
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const a = useRef<Arming>(arming(0, false));
@@ -102,54 +135,162 @@ export function useAskGuard({ field, keys = false, handle }: GuardOptions): Guar
   }, [root]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  const [room, setRoom] = useState<Room>("here");
+  const roomNow = useRef(room);
+  roomNow.current = room;
+  const [early, setEarly] = useState(false);
+  const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(calm.current), []);
+  /** Measures the card now, and notes since when it can be read. */
+  const measure = useRef<() => void>(() => {});
+
   const judge = useCallback(
     (held: boolean) => {
+      measure.current();
       const r = press(a.current, performance.now(), held);
       a.current = r.next;
-      if (!r.ok) tell();
+      if (!r.ok) {
+        tell();
+        // (While it cannot be read the card says why; a held key is nobody's impatience.)
+        if (!held && a.current.shown !== null) {
+          setEarly(true);
+          clearTimeout(calm.current);
+          calm.current = setTimeout(() => setEarly(false), 1600);
+        }
+      }
       return r.ok;
     },
     [tell],
   );
   if (handle) handle.current = { may: () => judge(false) };
 
-  // Seen from the moment it is on screen. Its buttons are watched: whatever moves them (the card
-  // opening, the keyboard, a longer draft) moves them under a finger that was on its way.
   useLayoutEffect(() => {
     if (!root) return;
-    const spot = root.querySelector(".fg-ask__actions, [data-ask-actions]") ?? root;
-    let at = spot.getBoundingClientRect();
-    let inView = at.bottom > 0 && at.top < window.innerHeight && at.height > 0;
-    const see = () => {
-      const now = inView && onScreen;
-      if (now === (a.current.shown !== null)) return;
-      // While the card opens, its buttons come last; its words are there from the first frame.
-      const t = performance.now();
-      a.current = { ...a.current, shown: !now ? null : t - came < OPENING_MS ? came : t };
-      tell();
-    };
+    const spot = root.querySelector(ACTIONS) ?? root;
+    const gate = root.matches(".fg-ask--gate");
+    const home = root.closest(".cc-view, .na-pane, main") ?? document.documentElement;
+    const composer = root.closest(".cc-composer");
     const came = performance.now();
-    a.current = arming(came, inView && onScreen, pressedOn(root.getBoundingClientRect()));
-    tell();
-    const io = new IntersectionObserver((e) => {
-      inView = e[e.length - 1]!.isIntersecting;
-      see();
-    });
-    io.observe(spot);
-    tellMore(root);
-    const scrolled = () => tellMore(root);
-    root.addEventListener("scroll", scrolled, { capture: true, passive: true });
-    let tick = 0;
-    const poll = setInterval(() => {
-      if (++tick % 3 === 0) tellMore(root);
+    let at = spot.getBoundingClientRect();
+    /** The last look at the clock: a gap means the computer or the window slept. */
+    let clock = Date.now();
+    /** What lies over the pane's upper edge (its header) ends here. */
+    let roof = 0;
+    let place = "";
+    /** Since when it does not fit. */
+    let short: number | null = null;
+    let settled = came;
+    a.current = arming(came, false, pressedOn(root.getBoundingClientRect(), came));
+
+    const placeOf = () => {
+      const [h, v] = [home.getBoundingClientRect(), window.visualViewport];
+      return [window.innerWidth, window.innerHeight, v?.height, v?.offsetTop, h.top, h.width, h.height].map((n) => Math.round(n ?? 0)).join();
+    };
+    /** Lets a card in the composer grow as far as its pane reaches, and no further. */
+    const fit = () => {
+      if (!gate) return;
+      const v = window.visualViewport;
+      let max = "";
+      if (roomNow.current === "open" || roomNow.current === "none") {
+        root.style.setProperty("--na-over-top", `${Math.round((v?.offsetTop ?? 0) + (v?.height ?? window.innerHeight) / 2)}px`);
+        max = `${Math.round((v?.height ?? window.innerHeight) - 24)}px`;
+      } else {
+        const top = Math.max(home.getBoundingClientRect().top, v?.offsetTop ?? 0, roof);
+        max = `min(70dvh, 560px, ${Math.max(96, Math.round(((composer ?? root).getBoundingClientRect().bottom - (composer ? composer.getBoundingClientRect().bottom - root.getBoundingClientRect().bottom : 0) - top - 24) / 4) * 4)}px)`;
+      }
+      if (root.style.getPropertyValue("--fg-gate-max-h") !== max) root.style.setProperty("--fg-gate-max-h", max);
+    };
+    /** The header of the pane, found by what lies on the card's upper edge. */
+    const findRoof = () => {
+      const r = root.getBoundingClientRect();
+      for (const x of [r.left + 12, r.left + r.width / 2, r.right - 12]) {
+        let el = document.elementFromPoint(x, r.top + 4);
+        if (!el || root.contains(el) || el.contains(root) || el.closest(LAYER)) continue;
+        while (el.parentElement && !el.parentElement.contains(root)) el = el.parentElement;
+        const b = el.getBoundingClientRect();
+        if (b.top <= r.top && b.bottom < r.bottom - 60) roof = Math.max(roof, b.bottom);
+      }
+    };
+
+    const now = () => {
+      const t = performance.now();
+      const wall = Date.now();
+      const slept = wall - clock > 1200;
+      clock = wall;
+      const here = placeOf();
+      if (here !== place) {
+        // Another size: whatever did not fit may fit now.
+        const first = place === "";
+        [place, roof, short, settled] = [here, 0, null, t];
+        delete root.dataset.scrolls;
+        if (!first && roomNow.current === "tight") setRoom((roomNow.current = "here"));
+        if (!first && roomNow.current === "none") setRoom((roomNow.current = "open"));
+      }
+      fit();
+      const l = look(root);
+      if (l.covered) findRoof();
+      if (gate && l.more.length) root.dataset.scrolls = "";
+      const folded = roomNow.current === "tight" || roomNow.current === "none";
+      tellMore(root, folded ? null : l);
+      // It does not fit: not a moment's matter (it opens, the pane grows), but settled so.
+      if (folded || !(l.lost || l.tight)) short = null;
+      else if (onScreen && t - settled > 450) {
+        short ??= t;
+        if (t - short > 200) setRoom((roomNow.current = roomNow.current === "open" ? "none" : "tight"));
+      }
       const r = spot.getBoundingClientRect();
-      if (Math.abs(r.top - at.top) < SLID && Math.abs(r.left - at.left) < SLID) return;
-      at = r;
-      a.current = { ...a.current, moved: performance.now() };
-      tell();
-    }, 80);
-    return () => (io.disconnect(), clearInterval(poll), root.removeEventListener("scroll", scrolled, true));
+      if (Math.abs(r.top - at.top) >= SLID || Math.abs(r.left - at.left) >= SLID) {
+        at = r;
+        a.current = { ...a.current, moved: t };
+      }
+      // (It grows into its place: what was pressed there just before counts for all of it.)
+      a.current = { ...a.current, before: Math.max(a.current.before, pressedOn(root.getBoundingClientRect(), came)) };
+      const seen = onScreen && !folded && readable(l);
+      const since = a.current.shown;
+      // While the card opens, its end comes last; its words are there from the first frame.
+      const shown = !seen ? null : since === null ? (!l.covered && t - came < OPENING_MS ? came : t) : slept ? t : since;
+      if (shown !== since) a.current = { ...a.current, shown };
+      if (shown !== since || a.current.moved === t) tell();
+    };
+    measure.current = now;
+    now();
+    tell();
+    // Another window may have lain on this one until now.
+    const front = () => {
+      if (a.current.shown !== null) (a.current = { ...a.current, shown: performance.now() }), tell();
+    };
+    window.addEventListener("focus", front);
+    root.addEventListener("scroll", now, { capture: true, passive: true });
+    window.addEventListener("resize", now);
+    const poll = setInterval(now, 80);
+    return () => {
+      clearInterval(poll);
+      window.removeEventListener("focus", front);
+      window.removeEventListener("resize", now);
+      root.removeEventListener("scroll", now, true);
+      root.querySelector(":scope > [data-ask-hint]")?.remove();
+      measure.current = () => {};
+    };
   }, [root, onScreen, tell]);
+
+  // Over the window it stands in the browser's top layer: nothing around it can cut it off there.
+  const over = room === "open" || room === "none";
+  useLayoutEffect(() => {
+    if (!root || !over || !root.showPopover) return;
+    root.setAttribute("popover", "manual");
+    root.showPopover();
+    measure.current();
+    return () => {
+      if (root.isConnected) root.hidePopover();
+      root.removeAttribute("popover");
+    };
+  }, [root, over]);
+  const open = useCallback(() => {
+    // The phone's keyboard gives its room to the request.
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    setRoom("open");
+  }, []);
+  const close = useCallback(() => setRoom("tight"), []);
 
   /** The press under way: did it start when it counted? */
   const down = useRef<{ ok: boolean; t: number } | null>(null);
@@ -176,24 +317,26 @@ export function useAskGuard({ field, keys = false, handle }: GuardOptions): Guar
       const now = performance.now();
       const began = down.current ?? (key.current && now - key.current.t < 10_000 ? key.current : null);
       down.current = key.current = null;
-      // No press seen here: it began before this card stood, or a screen reader clicks.
-      const late = presses[presses.length - 1];
-      const ok = began ? began.ok : late && now - late.t < 3000 ? false : judge(false);
+      // No press seen here. A finger or a mouse pressed somewhere else, before this card stood; or
+      // nothing was pressed at all: a screen reader or a switch clicks, and means this button.
+      const ok = began ? began.ok : !pressing && judge(false);
       if (ok) return;
       e.preventDefault();
       e.stopPropagation();
     },
     [judge],
   );
-  const primary = useCallback(() => root?.querySelector<HTMLButtonElement>(`${PRIMARY}:not(:disabled)`) ?? null, [root]);
+  const primary = useCallback(() => [...(root?.querySelectorAll<HTMLButtonElement>(`:is(${ACTIONS}) ${PRIMARY}:not(:disabled)`) ?? [])].find((b) => b.getBoundingClientRect().height > 0) ?? null, [root]);
   const go = useCallback(
     (held: boolean) => {
+      // "Show all of it" answers nothing.
+      if (roomNow.current === "tight") return held ? undefined : open();
       if (!judge(held)) return;
       own.current = true;
       primary()?.click();
       own.current = false;
     },
-    [judge, primary],
+    [judge, primary, open],
   );
 
   const onKeyDownCapture = useCallback(
@@ -203,6 +346,8 @@ export function useAskGuard({ field, keys = false, handle }: GuardOptions): Guar
       const stop = () => (e.preventDefault(), e.stopPropagation());
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) return stop(), go(e.repeat);
       if (t.matches(TEXT)) return;
+      // Lifted over the window, Escape puts it back; in its place it says no.
+      if (e.key === "Escape" && over) return stop(), close();
       if (e.key === "Escape") return judge(e.repeat) ? undefined : stop();
       // The library's plan card says yes to Shift+Tab; here the key only walks through the controls.
       if (e.key === "Tab") return e.shiftKey ? e.stopPropagation() : undefined;
@@ -224,25 +369,27 @@ export function useAskGuard({ field, keys = false, handle }: GuardOptions): Guar
       // A letter is the start of a message: the field takes it, and what follows.
       if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const f = field?.();
+        if (over) close();
         if (f) (e.stopPropagation(), f.focus({ preventScroll: true }));
         else stop();
       }
     },
-    [judge, go, primary, field],
+    [judge, go, primary, field, over, close],
   );
 
   // ⌘↩ from the field (when it is empty: words there are the answer) or from anywhere in this view.
   useEffect(() => {
-    if (!keys || !root) return;
+    if (!keys || !root || (words && !over)) return;
     const mac = isMac();
     const on = (e: globalThis.KeyboardEvent) => {
+      if (over && e.key === "Escape" && !root.contains(e.target as Node)) return e.preventDefault(), e.stopPropagation(), close();
       if (e.key !== "Enter" || e.shiftKey || e.altKey || e.isComposing || (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey)) return;
       const t = e.target instanceof HTMLElement ? e.target : document.body;
       if (root.contains(t)) return; // onKeyDownCapture
       const f = field?.();
       const home = root.closest(".cc-view") ?? root.closest(".cc-composer");
       if (!t.contains(root) && !home?.contains(t)) return;
-      if (t.closest(LAYER) || f?.value.trim() || (t !== f && t.matches(TEXT))) return;
+      if (t.closest(LAYER) || (!over && f?.value.trim()) || (t !== f && t.matches(TEXT))) return;
       const button = primary();
       if (!button) return;
       e.preventDefault();
@@ -254,15 +401,23 @@ export function useAskGuard({ field, keys = false, handle }: GuardOptions): Guar
     };
     window.addEventListener("keydown", on, true);
     return () => window.removeEventListener("keydown", on, true);
-  }, [keys, root, field, go, primary]);
+  }, [keys, words, over, root, field, go, primary, close]);
 
   const mac = useMemo(isMac, []);
   return {
-    ref: setRoot,
-    onPointerDownCapture,
-    onClickCapture,
-    onKeyDownCapture,
-    ...(wait ? { "data-arming": wait } : {}),
-    ...(keys ? { "data-confirm": mac ? ("mac" as const) : ("other" as const) } : {}),
+    room,
+    actions: root?.querySelector<HTMLElement>(ACTIONS) ?? null,
+    open,
+    close,
+    props: {
+      ref: setRoot,
+      onPointerDownCapture,
+      onClickCapture,
+      onKeyDownCapture,
+      "data-room": room,
+      ...(wait ? { "data-arming": wait } : {}),
+      ...(early ? { "data-early": "" as const } : {}),
+      ...(keys && (!words || over) ? { "data-confirm": mac ? ("mac" as const) : ("other" as const) } : {}),
+    },
   };
 }

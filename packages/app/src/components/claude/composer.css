@@ -75,8 +75,9 @@
   .cc-run__say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
   /* What is asked for is there in full: a command wraps and keeps its lines instead of running off
-     to the side behind a fade (library-asks.md A22). Past twelve lines it scrolls; the half line shows it. */
-  .cc-composer .fg-ask__input { max-height: calc(12.5 * var(--fg-leading-footnote) + 10px); overflow: hidden auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+     to the side behind a fade (library-asks.md A22). A tall one scrolls in the card's one box, which
+     grows as far as its pane has room (ask/useAskGuard.ts). */
+  .cc-composer .fg-ask__input { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
   /* While Claude asks, the card and the field under it are all there is: no row, no "+", and no
      Stop (Deny, Cancel and Escape are the card's own ways out). */
   .cc-composer .fg-composer[data-gate] .fg-composer__field { padding-block-end: 0; }
@@ -100,8 +101,8 @@
   @container cc-composer (min-width: 541px) {
     .cc-composer .fg-ask__always:has(> :only-child) { width: fit-content; max-width: calc(100% - 220px); }
     .cc-composer .fg-ask__always:has(> :only-child) .fg-ask__option { flex-direction: row-reverse; gap: var(--fg-space-2); }
-    .cc-composer .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions { margin-block-start: -52px; pointer-events: none; }
-    .cc-composer .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions > * { pointer-events: auto; }
+    .cc-composer [data-room="here"]:not([data-scrolls]) .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions { margin-block-start: -52px; pointer-events: none; }
+    .cc-composer [data-room="here"]:not([data-scrolls]) .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions > * { pointer-events: auto; }
   }
 
   /* What waits above the bar (queued messages, a banner, background work) has the bar's edges. */
