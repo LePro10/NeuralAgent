@@ -59,7 +59,7 @@ export function Get() {
         </ul>
       </div>
       <p className="lp-fine">
-        {latest ? `Version ${latest.version}. ` : ""}The phone apps are the remote for your computer. Remote access is by invitation for now. <a href="/download/">All downloads and notes</a>
+        {latest ? `Version ${latest.version}. ` : ""}The phone apps are the remote for your computer. Remote access is by invitation for now. <a href="/download/" style={{ whiteSpace: "nowrap" }}>All downloads and notes</a>
       </p>
     </section>
   );

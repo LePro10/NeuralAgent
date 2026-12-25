@@ -9,7 +9,9 @@
 }
 @media (min-width: 960px) { .lp-page { --fg-site-max: max(880px, var(--story-w)) !important; } } /* the kit writes its own inline */
 
+/* Clipped: the window's shadow ends with the lake instead of smudging the page below. `clip` keeps the stage sticky. */
 .story {
+  overflow: clip;
   /* The header floats over the picture: the story starts under it. */
   margin-top: calc(-1 * var(--na-header-h, 60px));
   position: relative;
