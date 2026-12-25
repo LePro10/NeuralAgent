@@ -12,6 +12,7 @@
 import { create } from "zustand";
 import { ALERT_TEXT, alertNotice, type AlertKind } from "./alertText.ts";
 import { DEFAULT_SOUND, isSound, playSound, type SoundId } from "./sounds.ts";
+import { Speaker } from "./speaker.ts";
 
 export { ALERT_TEXT, alertNotice, type AlertKind };
 export type AlertMode = "both" | "sound" | "notify" | "off";
@@ -61,36 +62,19 @@ export const wantsNotify = (m: AlertMode) => m === "both" || m === "notify";
 // One audio context for the chimes. Browsers only let it play after a tap or click on the page,
 // so the first one anywhere wakes it up. Between chimes it rests: a running context keeps the
 // computer's audio device and a render thread busy, day and night, for silence.
-let ctx: AudioContext | null = null;
-let rest: ReturnType<typeof setTimeout> | undefined;
-function audio(): AudioContext | null {
-  try {
-    ctx ??= new AudioContext();
-    if (ctx.state !== "running") void ctx.resume();
-    restIn(1);
-    return ctx;
-  } catch {
-    return null;
-  }
-}
-function restIn(seconds: number) {
-  clearTimeout(rest);
-  rest = setTimeout(() => void ctx?.suspend().catch(() => {}), seconds * 1000);
-}
+const speaker = new Speaker(() => new AudioContext());
 // Opening it stops the page for a moment (30 ms in WebKit, 165-400 in Chromium), so the press is
 // answered first. The page's permission to play outlasts the wait.
 function openLater() {
-  if (ctx || !wantsSound(useAlerts.getState().mode)) return;
+  if (speaker.open || !wantsSound(useAlerts.getState().mode)) return;
   // iPhone and iPad only let it play when it was opened in the touch itself.
-  if ("GestureEvent" in window && matchMedia("(pointer: coarse)").matches) void audio();
-  else if (typeof requestIdleCallback === "function") requestIdleCallback(() => void audio(), { timeout: 900 });
-  else setTimeout(() => void audio(), 400);
+  if ("GestureEvent" in window && matchMedia("(pointer: coarse)").matches) speaker.wake();
+  else if (typeof requestIdleCallback === "function") requestIdleCallback(() => speaker.wake(), { timeout: 900 });
+  else setTimeout(() => speaker.wake(), 400);
 }
 if (typeof window !== "undefined") window.addEventListener("pointerup", openLater, { capture: true });
 
 /** The chosen sound for `kind` (or `sound`, to try one in Settings). */
 export function chime(kind: AlertKind, sound: SoundId = useAlerts.getState().sound) {
-  const c = audio();
-  // The context's clock stands still while it wakes up, so the sound is not cut off at its start.
-  if (c) restIn(playSound(c, sound, kind) - c.currentTime + 1);
+  speaker.play((c) => playSound(c, sound, kind));
 }
