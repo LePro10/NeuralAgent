@@ -170,17 +170,29 @@ function CopyAction({ text }: { text: string }) {
 
 const imagesOf = (m: CvMessage) => m.blocks.filter((b): b is Extract<CvBlock, { k: "image" }> => b.k === "image");
 
+const pastedOf = (m: CvMessage) => m.blocks.filter((b): b is Extract<CvBlock, { k: "pasted" }> => b.k === "pasted");
+/**
+ * A message the CLI took as one paste: every long one, the owner's own words in front included. It
+ * is the message then and reads like one, cut after a few lines; null when there are words beside it.
+ */
+function soleText(m: CvMessage): string | null {
+  const pasted = pastedOf(m);
+  return pasted.length && !readable(textOf(m), imagesOf(m).length > 0).trim() ? pasted.map((b) => b.text).join("\n\n") : null;
+}
+
 const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
   const view = useContext(ViewContext);
   const images = imagesOf(m);
-  const text = readable(textOf(m), images.length > 0);
+  const pasted = soleText(m);
+  const text = readable(pasted ?? textOf(m), images.length > 0);
   const pics = useMemo((): Pic[] => images.flatMap((b, i) => (b.image ? [{ img: b.image, caption: `Image ${i + 1}` }] : [])), [m]); // eslint-disable-line react-hooks/exhaustive-deps
   const missing = images.length - pics.length;
   const shell = m.blocks.find((b): b is Extract<CvBlock, { k: "shell" }> => b.k === "shell");
-  const long = text.split("\n").length > CLAMP_LINES || text.length > 1200;
+  const lines = text.split("\n").length;
+  const long = lines > CLAMP_LINES || text.length > 1200;
   const [all, setAll] = useState(false);
   const mono = m.kind === "command" || (m.kind === "pending" && text.startsWith("/")) || !!shell;
-  const shown = shell ? `!${shell.command}` : text || (images.length ? "" : m.blocks.some((b) => b.k === "pasted") ? "Pasted text" : "");
+  const shown = shell ? `!${shell.command}` : text;
   return (
     <div className="cc-prompt">
       {pics.length > 0 && <Pictures pics={pics} size="tile" />}
@@ -193,7 +205,7 @@ const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
       )}
       {shown && (
         <div className="cc-prompt__row">
-          <div className={mono ? "cc-prompt__text cc-prompt__text--mono" : "cc-prompt__text"} data-clamped={long && !all ? "" : undefined}>
+          <div className={mono ? "cc-prompt__text cc-prompt__text--mono" : "cc-prompt__text"} data-clamped={long && !all ? (pasted && lines > 30 ? "few" : "") : undefined}>
             {shown}
           </div>
           {view.hover && (
@@ -211,7 +223,7 @@ const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
       )}
       {long && (
         <Button variant="plain" size="sm" className="cc-prompt__more" onClick={() => setAll(!all)}>
-          {all ? "Show less" : "Show more"}
+          {all ? "Show less" : lines > 30 ? `Show all ${lines} lines` : "Show more"}
         </Button>
       )}
     </div>
@@ -220,7 +232,7 @@ const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
 
 /** What the owner sent besides the words: pasted text and a `!` command's output, as the turn's first rows. */
 function PromptRows({ m }: { m: CvMessage }) {
-  const pasted = m.blocks.filter((b): b is Extract<CvBlock, { k: "pasted" }> => b.k === "pasted");
+  const pasted = soleText(m) === null ? pastedOf(m) : [];
   const shell = m.blocks.find((b): b is Extract<CvBlock, { k: "shell" }> => b.k === "shell");
   if (!pasted.length && !shell) return null;
   return (

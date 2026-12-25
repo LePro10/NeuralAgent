@@ -130,7 +130,8 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
     seen.observe(dock, { childList: true });
     return () => seen.disconnect();
   }, [dock, chat]);
-  const body: AgentBody = session && !(chat && docks) ? "fill" : "flow";
+  // (An ended chat has no composer to dock, but its conversation still scrolls with the page.)
+  const body: AgentBody = session && !(chat && (docks || !session.alive)) ? "fill" : "flow";
   useLayoutEffect(() => onBody(body), [body, onBody]);
 
   // A layer inside the body (a subagent's conversation) takes the bar over: its title, its Back.

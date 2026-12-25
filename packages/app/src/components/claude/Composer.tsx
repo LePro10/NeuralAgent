@@ -362,6 +362,10 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   };
   const shownChip = preview ? chat.chips.find((c) => c.id === preview) : undefined;
   const files = chat.chips.length;
+  useEffect(() => {
+    const strip = field.current?.closest(".cc-composer")?.querySelector(".fg-composer__attachments");
+    if (strip) strip.scrollLeft = strip.scrollWidth;
+  }, [files]);
   const alone = files > 0 && !chat.uploading && !chat.text.trim() ? `Say something about ${files === 1 ? "it" : "them"}, or press Enter to send` : undefined;
   const placeholder = (gate.placeholder ?? alone ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
 

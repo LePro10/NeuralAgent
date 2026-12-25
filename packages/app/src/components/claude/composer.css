@@ -132,7 +132,15 @@
     .cc-composer .fg-composer__round > svg { width: 20px; height: 20px; }
   }
 
-  .cc-composer .fg-composer__attachment { cursor: pointer; }
+  .cc-composer .fg-composer__attachment { flex: none; cursor: pointer; }
+  /* However many files: one line that scrolls sideways, the newest in view. A picture is its own
+     name; what has failed says so in words. */
+  .cc-composer .fg-composer__attachments { flex-wrap: nowrap; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .cc-composer .fg-composer__attachments::-webkit-scrollbar { display: none; }
+  .cc-composer .fg-composer__attachment:has(img):not([data-status='error']) { padding: 0; }
+  .cc-composer .fg-composer__attachment:has(img):not([data-status='error']) .fg-composer__attachment-thumb { width: 48px; height: 48px; border-radius: var(--fg-radius-md); }
+  .cc-composer .fg-composer__attachment:has(img):not([data-status='error']) .fg-composer__attachment-text { display: none; }
+  .cc-composer .fg-composer__attachment-text { padding-inline-end: 6px; }
   .cc-preview { display: block; max-width: 100%; max-height: 70svh; margin-inline: auto; border-radius: var(--fg-radius-md); }
   /* More words than the field shows: they fade at its edges instead of being cut through a line. */
   .cc-composer .fg-composer__input[style*="overflow-y: auto"] {

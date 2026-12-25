@@ -117,6 +117,7 @@
   .cc-prompt__text { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .cc-prompt__text--mono { font-family: var(--fg-font-mono); font-size: var(--fg-text-subhead); letter-spacing: 0; }
   .cc-prompt__text[data-clamped] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 12; line-clamp: 12; }
+  .cc-prompt__text[data-clamped='few'] { -webkit-line-clamp: 5; line-clamp: 5; }
   .cc-prompt__actions {
     display: flex;
     flex: none;
