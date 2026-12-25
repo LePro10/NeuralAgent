@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { useOnScreen } from "../workspace/onScreen";
-import { armedAt, arming, press, type Arming } from "./arming";
+import { armedAt, arming, press, READ_MS, type Arming } from "./arming";
 import { ACTIONS, look, readable, type Look } from "./look";
 
 export const isMac = () => typeof navigator !== "undefined" && /^(Mac|iP)/.test(navigator.platform);
@@ -38,8 +38,10 @@ if (typeof window !== "undefined") {
   for (const e of ["pointerup", "pointercancel", "click"]) window.addEventListener(e, over, { capture: true, passive: true });
   window.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (confirmKeys = [...confirmKeys.slice(-7), performance.now()]), { capture: true, passive: true });
 }
-/** How long a card takes to grow to its buttons. */
-const OPENING_MS = 250;
+/** How long a card takes to grow to its buttons, on a phone too. */
+const OPENING_MS = 450;
+/** However early its first words were there: all of them stand this long before it is armed. */
+const WHOLE_MS = 150;
 /** Less than half a button is not another place (the card swings a little as it opens). */
 const SLID = 16;
 const NEAR = 12;
@@ -180,6 +182,9 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     /** Since when it does not fit. */
     let short: number | null = null;
     let settled = came;
+    let opening = true;
+    /** Until when some of its words were still cut off. */
+    let whole = came;
     a.current = arming(came, false, pressedOn(root.getBoundingClientRect(), came));
 
     const placeOf = () => {
@@ -200,15 +205,16 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       }
       if (root.style.getPropertyValue("--fg-gate-max-h") !== max) root.style.setProperty("--fg-gate-max-h", max);
     };
-    /** The header of the pane, found by what lies on the card's upper edge. */
+    /** The header of the pane, found by what lies on the card's upper edge and hangs from the pane's. */
     const findRoof = () => {
       const r = root.getBoundingClientRect();
+      const upper = home.getBoundingClientRect().top;
       for (const x of [r.left + 12, r.left + r.width / 2, r.right - 12]) {
         let el = document.elementFromPoint(x, r.top + 4);
-        if (!el || root.contains(el) || el.contains(root) || el.closest(LAYER)) continue;
+        if (!el || root.contains(el) || el.contains(root) || composer?.contains(el) || el.closest(LAYER)) continue;
         while (el.parentElement && !el.parentElement.contains(root)) el = el.parentElement;
         const b = el.getBoundingClientRect();
-        if (b.top <= r.top && b.bottom < r.bottom - 60) roof = Math.max(roof, b.bottom);
+        if (b.top <= Math.min(r.top, upper + 24) && b.bottom < r.bottom - 60) roof = Math.max(roof, b.bottom);
       }
     };
 
@@ -228,7 +234,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       }
       fit();
       const l = look(root);
-      if (l.covered) findRoof();
+      if (l.cover) findRoof();
       if (gate && l.more.length) root.dataset.scrolls = "";
       const folded = roomNow.current === "tight" || roomNow.current === "none";
       tellMore(root, folded ? null : l);
@@ -239,7 +245,9 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
         if (t - short > 200) setRoom((roomNow.current = roomNow.current === "open" ? "none" : "tight"));
       }
       const r = spot.getBoundingClientRect();
-      if (Math.abs(r.top - at.top) >= SLID || Math.abs(r.left - at.left) >= SLID) {
+      // (As it opens it grows into its place: nobody aimed at its buttons before they were there.)
+      if (t - came < OPENING_MS) at = r;
+      else if (Math.abs(r.top - at.top) >= SLID || Math.abs(r.left - at.left) >= SLID) {
         at = r;
         a.current = { ...a.current, moved: t };
       }
@@ -247,8 +255,11 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       a.current = { ...a.current, before: Math.max(a.current.before, pressedOn(root.getBoundingClientRect(), came)) };
       const seen = onScreen && !folded && readable(l);
       const since = a.current.shown;
-      // While the card opens, its end comes last; its words are there from the first frame.
-      const shown = !seen ? null : since === null ? (!l.covered && t - came < OPENING_MS ? came : t) : slept ? t : since;
+      // While the card opens, its end comes last, from behind the field; what it says is there from
+      // the first frames, and a press from before it came has long landed.
+      opening &&= t - came < OPENING_MS && (!l.cover || !!composer?.contains(l.cover));
+      if (l.lost || l.tight) whole = t;
+      const shown = !seen ? null : since === null ? (opening ? Math.max(came, whole - READ_MS + WHOLE_MS) : t) : slept ? t : since;
       if (shown !== since) a.current = { ...a.current, shown };
       if (shown !== since || a.current.moved === t) tell();
     };
@@ -291,6 +302,14 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     setRoom("open");
   }, []);
   const close = useCallback(() => setRoom("tight"), []);
+
+  // A press beside it puts it back.
+  useEffect(() => {
+    if (!root || !over) return;
+    const on = (e: globalThis.PointerEvent) => !root.contains(e.target as Node) && close();
+    window.addEventListener("pointerdown", on, true);
+    return () => window.removeEventListener("pointerdown", on, true);
+  }, [root, over, close]);
 
   /** The press under way: did it start when it counted? */
   const down = useRef<{ ok: boolean; t: number } | null>(null);

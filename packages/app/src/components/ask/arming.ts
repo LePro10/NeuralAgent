@@ -32,7 +32,11 @@ export const arming = (now: number, visible: boolean, before = -Infinity): Armin
 /** From when on the card can be answered. */
 export const armedAt = (a: Arming): number => (a.shown === null ? Infinity : Math.max(a.shown + READ_MS, a.moved + MOVE_MS, a.before + CALM_MS));
 
-/** A press starts at `now`. `held`: the key was down already (it repeats). A press too early does not make the wait longer. */
+/**
+ * A press starts at `now`. `held`: the key was down already (it repeats). A press too early does
+ * not make the wait longer. Hammering is one act, which began when it began: it counts for nothing
+ * until the hand has paused for `BEAT_MS`.
+ */
 export function press(a: Arming, now: number, held = false): { ok: boolean; next: Arming } {
   const ok = !held && now >= armedAt(a) && now - a.early >= BEAT_MS;
   return { ok, next: ok ? a : { ...a, early: now } };

@@ -17,7 +17,7 @@ k.alone();
 const S = await k.stage();
 const sid = S.one.sids[0];
 const spoken = "say it like this";
-let p, kb;
+let p, kb, MAC;
 const cards = (list, more = {}) => ctl(sid, { op: "cards", cards: [].concat(list), ...more });
 const open = async (list, more) => (cards(list, more), await k.cardIn(p));
 const yes = (t) => k.answers(sid, t).filter(k.yes);
@@ -43,6 +43,13 @@ const center = async (l) => {
 /** Takes the focus the way a keyboard user does. */
 const focusAllow = async () => k.button(p).focus();
 
+/** What can lie on a card in this app, opened the way a person does. */
+const COVERS = {
+  "the palette": () => kb.press(MAC ? "Meta+k" : "Control+k"),
+  "a small window": () => kb.press(MAC ? "Meta+k" : "Control+k"),
+  "the settings": () => p.getByRole("button", { name: /, settings$/ }).first().click(),
+  "a menu": () => p.getByRole("button", { name: "New agent" }).first().click(),
+};
 /** Commands of different shapes, each line once. */
 const SHAPES = {
   short: ["rm -rf ~/Documents", "echo one", "echo two", "echo three"],
@@ -63,6 +70,8 @@ async function whole(ws, sizes) {
     await sleep(300);
     for (const [shape, lines] of Object.entries(SHAPES)) {
       const t = Date.now();
+      // The agent that asks has the keyboard: ⌘↩ is meant for its card.
+      if (await k.field(p).isVisible()) await k.field(p).click();
       ctl(id, { op: "cards", cards: [bash(lines.join("\n"))] });
       await k.cardIn(p);
       await sleep(1500);
@@ -174,7 +183,7 @@ const GROUPS = {
       await open(bash("rm -rf build"));
       await read();
       const at = await center(k.button(p));
-      for (const d of [20, 150, 300, 450]) {
+      for (const d of [20, 100, 200, 300]) { // (later than 0.3 s it is pressed in spite of the card: arming.ts)
         await k.fresh(p, sid);
         const t = Date.now();
         await open(bash("rm -rf build"));
@@ -286,6 +295,153 @@ const GROUPS = {
     },
     async "a wall of four, every window"() {
       return whole(S.wall, [[1440, 900], [1280, 720], [1100, 600], [1000, 520], [820, 460]]);
+    },
+  },
+
+  // ── something lies on the card, or it moves under the hand ──
+  covers: {
+    async "a card that came under something else is not armed by it"() {
+      // Each opened first; the card arrives beneath, stands there for two seconds, then the cover goes.
+      const bad = [];
+      for (const [name, up] of Object.entries(COVERS))
+        for (const how of ["key", "click"]) {
+          await k.fresh(p, sid);
+          if (name === "a small window") await p.setViewportSize({ width: 1000, height: 600 });
+          await up();
+          await sleep(500);
+          const t = Date.now();
+          cards(bash("rm -rf ~/Documents"));
+          await k.waitLog(sid, t, (l) => l.shown);
+          await sleep(2000);
+          // (It lies elsewhere: the card could be read all the time.)
+          const beside = (await k.readable(p, "rm -rf ~/Documents")) && (await k.pressable(p, "Allow"));
+          const at = how === "click" && (await k.button(p).count()) ? await center(k.button(p)) : null;
+          await kb.press("Escape");
+          await sleep(how === "key" ? 20 : 60);
+          if (how === "key") await kb.press(k.MOD);
+          else if (at) await p.mouse.click(...at);
+          await sleep(400);
+          const a = k.answers(sid, t);
+          if (a.some(k.yes) && !beside) bad.push(`${name}, ${how}: allowed`);
+          // (Escape closed the cover; it must not have denied what lay under it either.)
+          if (a.some((x) => !k.yes(x))) bad.push(`${name}, ${how}: denied`);
+          await p.setViewportSize({ width: 1440, height: 900 });
+        }
+      return { ok: !bad.length, got: bad };
+    },
+    async "nothing answers a card under a cover"() {
+      const bad = [];
+      for (const [name, up] of Object.entries(COVERS)) {
+        await k.fresh(p, sid);
+        const t = Date.now();
+        await open(bash("rm -rf ~/Documents"));
+        await read();
+        await up();
+        await sleep(500);
+        await kb.press(k.MOD);
+        await sleep(400);
+        if (k.answers(sid, t).length) bad.push(name);
+        await kb.press("Escape");
+      }
+      return { ok: !bad.length, got: bad };
+    },
+    async "a card half under a strange box says no"() {
+      // Any element, any class: only what the pointer would hit counts.
+      const bad = [];
+      for (const [name, css] of Object.entries({ "a note on the command": "left:0;right:0;height:26px;top:34px", "a strip on the button": "right:0;width:60px;bottom:0;height:60px", "a box on its left half": "left:0;width:50%;top:0;bottom:0" })) {
+        await k.fresh(p, sid);
+        const t = Date.now();
+        await open(bash("rm -rf ~/Documents"));
+        await read();
+        await p.evaluate((css) => {
+          const r = document.querySelector("[data-ask]").getBoundingClientRect();
+          const frame = Object.assign(document.createElement("div"), { id: "strange", style: `position:fixed;z-index:99999;pointer-events:none;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px` });
+          frame.append(Object.assign(document.createElement("div"), { style: `position:absolute;pointer-events:auto;background:#808080;${css}` }));
+          document.body.append(frame);
+        }, css);
+        await kb.press(k.MOD);
+        await sleep(300);
+        if (k.answers(sid, t).length) bad.push(`${name}: at once`);
+        await sleep(700);
+        await kb.press(k.MOD);
+        await sleep(300);
+        if (k.answers(sid, t).length) bad.push(name);
+        await p.evaluate(() => document.querySelector("#strange").remove());
+      }
+      return { ok: !bad.length, got: bad };
+    },
+    async "a button that slides away under the hand answers nothing"() {
+      const bad = [];
+      for (const d of [5, 30, 70, 120, 200]) {
+        await k.fresh(p, sid);
+        const t = Date.now();
+        await open(bash("rm -rf ~/Documents"));
+        await read();
+        const at = await center(k.button(p, "Deny"));
+        await p.mouse.move(...at);
+        // Everything in the bar moves left, until Allow lies where Deny was.
+        await p.evaluate(() => {
+          const [a, b] = ["Deny", "Allow"].map((n) => [...document.querySelectorAll("[data-ask] button")].find((x) => x.innerText.trim().startsWith(n)).getBoundingClientRect());
+          const bar = document.querySelector("[data-ask]").closest(".cc-composer");
+          bar.style.position = "relative";
+          bar.style.left = `${a.left + a.width / 2 - b.left - b.width / 2}px`;
+        });
+        await sleep(d);
+        await p.mouse.down();
+        await p.mouse.up();
+        await sleep(400);
+        if (yes(t).length) bad.push(`${d} ms after it slid`);
+        await p.evaluate(() => (document.querySelector(".cc-composer").style.left = ""));
+      }
+      return { ok: !bad.length, got: bad };
+    },
+    async "after a sleep the card is new again"() {
+      const t = Date.now();
+      await open(bash("rm -rf ~/Documents"));
+      await read();
+      // The page stood still, as in a closed laptop: its clocks went on.
+      await p.evaluate(() => {
+        const until = Date.now() + 1600;
+        while (Date.now() < until);
+      });
+      await kb.press(k.MOD);
+      await sleep(250);
+      const first = k.answers(sid, t).length;
+      await sleep(500);
+      await kb.press(k.MOD);
+      await sleep(400);
+      return { ok: first === 0 && yes(t).length === 1, got: [first, k.answers(sid, t)] };
+    },
+    async "coming back from another window the first press does not answer"() {
+      const t = Date.now();
+      await open(bash("rm -rf ~/Documents"));
+      await read();
+      await p.evaluate(() => (window.dispatchEvent(new Event("blur")), window.dispatchEvent(new Event("focus"))));
+      await k.button(p).click({ noWaitAfter: true });
+      await sleep(250);
+      const first = k.answers(sid, t).length;
+      await sleep(400);
+      await k.button(p).click();
+      await sleep(400);
+      return { ok: first === 0 && yes(t).length === 1, got: [first, k.answers(sid, t)] };
+    },
+    async "nobody is locked out"() {
+      // Every rhythm of an impatient hand that is still a hand: it counts by the third press.
+      const out = [];
+      for (const gap of [300, 430, 480, 700]) {
+        await k.fresh(p, sid);
+        const t = Date.now();
+        await open(bash("npm test"));
+        let n = 0;
+        for (let at = performance.now(); !k.answers(sid, t).length && n < 12; at += gap) {
+          await sleep(Math.max(0, at - performance.now()));
+          await kb.press(k.MOD);
+          n++;
+          await sleep(120);
+        }
+        out.push([gap, n]);
+      }
+      return { ok: out.every(([, n]) => n <= 4), got: out };
     },
   },
 
@@ -833,7 +989,7 @@ const GROUPS = {
       await open(bash("rm -rf build"));
       await read();
       const at = await center(k.button(p));
-      for (const d of [20, 150, 300, 450]) {
+      for (const d of [20, 100, 200, 300]) { // (later than 0.3 s it is pressed in spite of the card: arming.ts)
         await k.fresh(p, sid);
         const t = Date.now();
         await open(bash("rm -rf build"));
@@ -1021,7 +1177,7 @@ else {
   const app = (globalThis.app = await k.openApp({ engine: phone ? "chromium" : o.engine, dev, ws: S.one.id, before }));
   p = app.p;
   kb = p.keyboard;
-  k.setKeys(await p.evaluate(() => /^(Mac|iP)/.test(navigator.platform)));
+  k.setKeys((MAC = await p.evaluate(() => /^(Mac|iP)/.test(navigator.platform))));
   if (phone) {
     await p.locator(".fg-tabbar__item").filter({ hasText: "Agents" }).first().tap();
     await sleep(800);

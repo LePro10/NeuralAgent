@@ -6,19 +6,19 @@
 @layer components {
   /* Not armed yet: the main button fills, as long as the wait is (--na-arm). Two names, so that a
      press that came too soon starts it over. */
-  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button { cursor: progress; }
-  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger) {
+  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button:not([data-ask-own]) { cursor: progress; }
+  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger):not([data-ask-own]) {
     --na-arm-fill: var(--fg-button-bg, var(--fg-accent));
     background: linear-gradient(var(--na-arm-fill), var(--na-arm-fill)) 0 0 / 0% 100% no-repeat color-mix(in oklab, var(--na-arm-fill) 45%, var(--fg-surface-raised));
     animation: na-arm-a var(--na-arm, 600ms) linear both;
   }
-  [data-arming='b'] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger) { animation-name: na-arm-b; }
-  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button:not(.fg-button--primary, .fg-button--danger) { opacity: 0.6; }
+  [data-arming='b'] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger):not([data-ask-own]) { animation-name: na-arm-b; }
+  [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button:not(.fg-button--primary, .fg-button--danger, [data-ask-own]) { opacity: 0.6; }
   :is(.fg-ask__actions, [data-ask-actions]) .fg-button { transition: opacity var(--fg-duration-fast) var(--fg-ease-out); }
   @keyframes na-arm-a { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
   @keyframes na-arm-b { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
   @media (prefers-reduced-motion: reduce) {
-    [data-arming] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger) { animation: none; }
+    [data-arming] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger):not([data-ask-own]) { animation: none; }
   }
 
   /* The one key that answers, on the button it presses. */
@@ -37,7 +37,10 @@
   [data-room] { position: relative; }
   [data-room] :is(.fg-ask__title, .fg-ask__option-desc) { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; }
   [data-room] .fg-ask__body { -webkit-mask-image: none; mask-image: none; }
-  [data-room].fg-ask--gate .fg-ask__head { flex: 0 1 auto; min-height: 0; max-height: 45%; overflow: hidden auto; scrollbar-width: none; }
+  [data-room].fg-ask--gate .fg-ask__head { max-height: calc(var(--fg-gate-max-h, 560px) * 0.4); overflow: hidden auto; scrollbar-width: none; }
+  /* (The kit gives a command a box of its own of 12 lines, inside the body that scrolls too: two
+     boxes to scroll in a low pane, and less than fits in a high one.) */
+  [data-room] .fg-ask__input { max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; }
   [data-room] .fg-ask__option-label { white-space: pre-line; }
   [data-ask-hint], [data-early] :is(.fg-ask__actions, [data-ask-actions])::after {
     position: absolute;
@@ -81,8 +84,9 @@
     width: min(720px, calc(100vw - 24px));
     height: fit-content;
     max-height: var(--fg-gate-max-h, calc(100dvh - 24px));
+    box-sizing: border-box;
     margin: 0;
-    padding: 0;
+    padding: var(--fg-space-4);
     overflow: hidden auto;
     border: 0;
     border-radius: var(--fg-radius-xl);
@@ -90,5 +94,6 @@
     box-shadow: var(--fg-shadow-overlay, 0 24px 80px -16px color-mix(in srgb, black 50%, transparent)), 0 0 0 var(--fg-divider-size) var(--fg-separator);
     color: var(--fg-label);
   }
+  :is([data-room='open'], [data-room='none'])::backdrop { background: var(--fg-scrim, color-mix(in srgb, black 30%, transparent)); }
   :is([data-room='open'], [data-room='none']) [data-ask-own='back'] { order: -1; margin-inline-end: auto; }
 }

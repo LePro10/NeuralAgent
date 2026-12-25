@@ -157,7 +157,9 @@ export async function show(p, ws) {
   await p.reload();
   await sleep(1800);
   const chat = p.getByRole("tab", { name: "Chat" }).first();
-  if (await chat.count()) await chat.click().catch(() => {});
+  if ((await chat.count()) && (await chat.getAttribute("aria-selected")) !== "true") await chat.click().catch(() => {});
+  const big = p.getByRole("button", { name: /^Restore size/ }).first();
+  if (await big.count()) await big.click().catch(() => {});
   await sleep(400);
 }
 export const field = (p, i = 0) => p.locator('textarea[aria-label="Message Claude"]').nth(i);

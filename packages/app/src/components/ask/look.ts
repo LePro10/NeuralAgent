@@ -13,10 +13,10 @@ export interface Look {
   more: { box: HTMLElement; lines: number; side: boolean }[];
   /** A scrolling box shows so little that reading in it is guesswork. */
   tight: boolean;
-  /** Something lies on the card, or on the button that answers. */
-  covered: boolean;
+  /** What lies on the card, or on the button that answers. */
+  cover: Element | null;
 }
-export const readable = (l: Look): boolean => !l.lost && !l.away && !l.tight && !l.covered;
+export const readable = (l: Look): boolean => !l.lost && !l.away && !l.tight && !l.cover;
 
 /** Three lines: with less, a long request is a peephole. */
 const MIN_SEEN = 54;
@@ -120,20 +120,23 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
   return { lost, away, tight, more: [...more].filter(([, m]) => m.below.size || m.side.size).map(([box, m]) => ({ box, lines: m.below.size || m.side.size, side: !m.below.size })) };
 }
 
-/** Not part of the card, and not something the card lies in. */
-const foreign = (root: HTMLElement, x: number, y: number): boolean => {
+/** What is in front here, when it is neither part of the card nor something the card lies in. */
+const foreign = (root: HTMLElement, x: number, y: number): Element | null => {
   const top = document.elementFromPoint(x, y);
-  return top === null || (!root.contains(top) && !top.contains(root));
+  return top === null ? document.documentElement : !root.contains(top) && !top.contains(root) ? top : null;
 };
-/** Does anything lie on `el`, a point every few letters? */
-function coveredAt(root: HTMLElement, el: Element, step: number): boolean {
+/** Does anything lie here, a point every few letters? `inset`: round corners are not the card's own. */
+function coveredAt(root: HTMLElement, r: Pick<DOMRect, "left" | "top" | "right" | "bottom">, step: number, inset: number): Element | null {
   const v = windowBox();
-  const r = el.getBoundingClientRect();
-  const [l, t, rt, b] = [Math.max(r.left, v.left) + 3, Math.max(r.top, v.top) + 3, Math.min(r.right, v.right) - 3, Math.min(r.bottom, v.bottom) - 3];
-  if (rt <= l || b <= t) return true;
+  const [l, t, rt, b] = [Math.max(r.left, v.left) + inset, Math.max(r.top, v.top) + inset, Math.min(r.right, v.right) - inset, Math.min(r.bottom, v.bottom) - inset];
+  if (rt <= l || b <= t) return document.documentElement;
   const [nx, ny] = [Math.min(20, Math.ceil((rt - l) / step)), Math.min(14, Math.ceil((b - t) / step))];
-  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) if (foreign(root, l + ((rt - l) * i) / nx, t + ((b - t) * j) / ny)) return true;
-  return false;
+  for (let i = 0; i <= nx; i++)
+    for (let j = 0; j <= ny; j++) {
+      const on = foreign(root, l + ((rt - l) * i) / nx, t + ((b - t) * j) / ny);
+      if (on) return on;
+    }
+  return null;
 }
 
 export function look(root: HTMLElement): Look {
@@ -146,5 +149,8 @@ export function look(root: HTMLElement): Look {
     const r = b.getBoundingClientRect();
     return r.top < v.top - 1 || r.bottom > v.bottom + 1 || r.left < v.left - 1 || r.right > v.right + 1;
   });
-  return { ...text, lost: text.lost + (cut ? 1 : 0), covered: coveredAt(root, root, 44) || buttons.some((b) => coveredAt(root, b, 14)) };
+  // (Under the answers there is only the card's edge.)
+  const { left, top, right, bottom } = root.getBoundingClientRect();
+  const end = Math.max(...buttons.map((b) => b.getBoundingClientRect().bottom), top + 24);
+  return { ...text, lost: text.lost + (cut ? 1 : 0), cover: coveredAt(root, { left, top, right, bottom: Math.min(bottom, end + 12) }, 44, 12) ?? buttons.reduce<Element | null>((on, b) => on ?? coveredAt(root, b.getBoundingClientRect(), 14, 3), null) };
 }
