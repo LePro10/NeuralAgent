@@ -192,7 +192,7 @@ export function Story({ hero }: { hero: ReactNode }) {
 
   return (
     <div className="story" data-wide={wide ? "" : undefined} data-beat={beat}>
-      <div className="story-sky" aria-hidden />
+      <div className="story-sky na-lake" aria-hidden />
       <div className="story-hero">{hero}</div>
       <section className="story-track" ref={track} aria-label="The app, in four steps">
         <ol className="story-text">

@@ -54,17 +54,18 @@ const VIEW = { desk: { width: 1080, height: 675, dpr: 2.5 }, slim: { width: 900,
 const BASE = [
   { name: "desk-work", scene: "work", targets: ["claude", "new-agent"] },
   { name: "desk-menu", scene: "work", act: "new-agent", targets: ["menu", "new-agent"] },
-  { name: "desk-ask", scene: "ask", targets: ["claude", "allow"] },
+  { name: "desk-ask", scene: "ask", targets: ["claude", "allow", "prompt"] },
   { name: "desk-answered", scene: "answered", targets: ["claude"] },
   { name: "desk-review", scene: "review", act: { diff: RETRY }, targets: ["sheet"] },
   { name: "desk-agents", scene: "agents", targets: [] },
+  { name: "desk-files", scene: "files", targets: [] },
   { name: "slim-work", scene: "work", targets: ["claude"] },
   { name: "slim-menu", scene: "work", act: "new-agent", targets: ["menu", "new-agent"] },
   { name: "slim-ask", scene: "ask", targets: ["claude", "allow"] },
   { name: "slim-answered", scene: "answered", targets: ["claude"] },
   { name: "phone-work", scene: "work", to: "agents", targets: [] },
   { name: "phone-list", scene: "ask", to: "agents", targets: ["allow"] },
-  { name: "phone-ask", scene: "ask", to: { agent: "claude-billing" }, targets: ["allow"] },
+  { name: "phone-ask", scene: "ask", to: { agent: "claude-billing" }, targets: ["allow", "prompt"] },
   { name: "phone-answered", scene: "answered", to: { agent: "claude-billing" }, targets: [] },
   { name: "phone-review", scene: "review", to: { agent: "claude-billing" }, act: { diff: RETRY }, targets: [] },
   { name: "short-ask", scene: "ask", to: { agent: "claude-billing" }, targets: ["allow"] },
@@ -76,6 +77,12 @@ const TARGETS = {
   claude: () => document.querySelector('[data-tour="pane"]'),
   "new-agent": () => document.querySelector('[data-tour="new-agent"]'),
   allow: () => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Allow" && b.getClientRects().length),
+  /** The whole question: the nearest box around Allow that also says who asks. */
+  prompt: () => {
+    let el = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Allow" && b.getClientRects().length);
+    while (el && !/wants to/.test(el.textContent)) el = el.parentElement;
+    return el;
+  },
   menu: () => document.querySelector('[role="menu"]'),
   sheet: () => document.querySelector('[role="dialog"]'),
 };

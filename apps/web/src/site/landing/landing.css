@@ -12,7 +12,7 @@
 
 /* download */
 .gt { display: grid; gap: clamp(28px, 4cqi, 48px); }
-.gt__cols { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 8fr); gap: clamp(32px, 5cqi, 72px); align-items: start; }
+.gt__cols { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 9fr); gap: clamp(32px, 4.5cqi, 56px); align-items: start; }
 .gt__you { display: grid; justify-items: start; gap: 20px; }
 .gt__cmd { width: 100%; }
 .gt__list { margin: 0; padding: 0; list-style: none; }

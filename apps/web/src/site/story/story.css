@@ -11,22 +11,7 @@
   color: var(--fg-label);
 }
 
-/* One lake, twice: dawn in light, night in dark (public/lake, CC0 photographs by Greg Zaal and Jarod Guest, Poly Haven). */
-.story-sky {
-  grid-area: 1 / 1 / span 2;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100lvh;
-  background: var(--lake-tint) center 42% / cover no-repeat;
-}
-:root { --lake-tint: light-dark(#a9b5cf, #23273a); } /* token-ok: the picture's own middle tone, until it is there */
-[data-fg-theme="light"] .story-sky { background-image: url(/lake/wide-light.webp); }
-[data-fg-theme="dark"] .story-sky { background-image: url(/lake/wide-dark.webp); }
-@media (max-width: 959px) and (orientation: portrait) {
-  [data-fg-theme="light"] .story-sky { background-image: url(/lake/tall-light.webp); }
-  [data-fg-theme="dark"] .story-sky { background-image: url(/lake/tall-dark.webp); }
-}
+.story-sky { grid-area: 1 / 1 / span 2; position: sticky; top: 0; height: 100vh; height: 100lvh; }
 
 .story-hero, .story-track { grid-column: 1; position: relative; }
 .story-hero { grid-row: 1; align-self: start; padding: calc(var(--na-header-h, 60px) + 36px) var(--fg-site-gutter) 0; pointer-events: none; }

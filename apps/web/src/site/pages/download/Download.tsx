@@ -147,7 +147,7 @@ export function Download() {
             <li><b>Answer from anywhere.</b> Everything your agents show travels end-to-end encrypted. The relay passes sealed messages it cannot read. <a href="/security/">How it is sealed</a></li>
           </ol>
           <div className="pg-actions">
-            <ButtonLink size="md" variant="soft" href="/demo/?view=phone">Try the phone app live</ButtonLink>
+            <ButtonLink size="md" variant="soft" href="/demo/?view=phone">Try the phone app here</ButtonLink>
             <ButtonLink size="md" variant="plain" href="/app/">Open the web remote</ButtonLink>
           </div>
         </Column>
@@ -247,7 +247,7 @@ function Primary({ rel, main, arch }: { rel: Rel; main: string | null; arch: Mac
           <ButtonLink size="lg" href={href}>{label}</ButtonLink>
         ) : null}
         {phone && <SendToComputer />}
-        <ButtonLink size="lg" variant="glass" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it live</ButtonLink>
+        <ButtonLink size="lg" variant="glass" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it here</ButtonLink>
       </div>
       {href && kind ? (
         <p className="pg-note dl-small">{facts}{file && <> · <span className="dl-file">{file}</span></>}</p>

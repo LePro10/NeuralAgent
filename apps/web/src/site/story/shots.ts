@@ -11,11 +11,13 @@ export type ShotName = "work" | "menu" | "ask" | "answered" | "review";
 /** The app's size in each view, CSS px (VIEW in the script). */
 export const SIZE: Record<View, { w: number; h: number }> = { desk: { w: 1080, h: 675 }, slim: { w: 900, h: 520 }, phone: { w: 360, h: 740 }, short: { w: 360, h: 540 } };
 
-export const shotSrc = (view: View, name: ShotName | "agents" | "list", scheme: Scheme) => `/demo/${view}-${name}-${scheme}.webp`;
+/** Everything the script renders: the story's moments and a few more views for the other pages. */
+export type StillName = ShotName | "agents" | "list" | "files";
+export const shotSrc = (view: View, name: StillName, scheme: Scheme) => `/demo/${view}-${name}-${scheme}.webp`;
 
 /** x, y, width, height in fractions of the picture. */
 export type Rect = readonly [number, number, number, number];
-export function rect(view: View, name: ShotName | "list", target: string): Rect | null {
+export function rect(view: View, name: StillName, target: string): Rect | null {
   const r = (targets as unknown as Record<string, Record<string, number[]> | undefined>)[`${view}-${name}`]?.[target];
   return r?.length === 4 ? (r as unknown as Rect) : null;
 }
