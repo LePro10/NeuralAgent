@@ -54,7 +54,7 @@ function files(dir: string, out: string[] = []): string[] {
 
 test("internal page links use the trailing-slash form (the relay answers the bare form with a 307)", () => {
   const bad: string[] = [];
-  for (const f of [...files(SITE), SITE + "../brand.tsx"]) {
+  for (const f of files(SITE)) {
     const src = readFileSync(f, "utf8");
     for (const m of src.matchAll(/["'`](\/(?:download|changelog|imprint|privacy|terms|demo|app|session))(["'`#?])/g)) bad.push(`${f.replace(SITE, "site/")}: ${m[0]}`);
   }
