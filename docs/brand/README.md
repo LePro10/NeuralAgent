@@ -1,4 +1,12 @@
-# NeuralAgent brand concepts
+# NeuralAgent brand
+
+**The logo is "Impuls"** from the Neural logo system: https://github.com/LePro10/neuralmarke
+(`gerueste/agent.json`), in the app as `packages/ui/ui/lib/neuralmarke.ts`, always on its tile, drawn
+by size (D109). The concepts below and `neuralagent-mark.svg` / `neuralagent-icon.svg` show the older
+"N" and are history; `build-web-icons.mjs` still describes that geometry, do not run it over the
+current web icons.
+
+# Old concepts
 
 Each concept has a monochrome template mark (`concept-x.svg`, viewBox 0 0 64 64, `currentColor`) and a 1024 app icon (`concept-x-icon.svg`: superellipse tile, near-black `#080909` ground with a faint top light, mark in bright `#eef1ee` or ice `#b9d3ff`). Preview: `concepts.png` (1024 / 32 / 16 px).
 

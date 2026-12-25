@@ -62,3 +62,43 @@ Latency and CPU in A/B runs were within noise (short dictation 230-530 ms, 78 s 
 - P7: PTY scrollback compaction (vt100 keeps 32 B per cell, about 16 MB per full session).
 - P8: WebKit GPU/WebContent of the main window.
 - `LSEnvironment` was proven with a scratch bundle, not yet with a signed release build.
+
+## Speed over time (2026-12-25, D106)
+
+"The app gets slower the longer it is open" had four causes:
+1. Conversations were never trimmed and every message re-rendered all turns, hidden panes too
+   (1 pane, 100 to 1000 messages: key press to frame 132 to 274 ms, idle CPU 20 to 60 %).
+2. `height: 100%` inside an `aspect-ratio` box in nested flex columns made WebKit lay out every level
+   twice (2^depth): one layout 200 ms, a tab switch 8-14 s with pictures. Pictures now lie absolute.
+3. WebKit never frees the keyframes of a finished `element.animate()` (`effect = null` does). Fluid Goo
+   0.22.1 does that itself.
+4. A frame, a commit and a forced layout per pane plus a 100 ms timer each (12 panes at 40 messages/s:
+   4 fps). Now one shared frame.
+
+Also: the audio context rests between two sounds, hidden terminals draw nothing, and the wake word has
+a gate (D110; 13 % of a core before, 0.05 % in a quiet lab room after).
+
+Before (`94b79d0`) and after, same scenes, synthetic conversations, fluid-goo 0.22.0, on a machine with
+other work running:
+
+| Scene | before | after |
+| --- | --- | --- |
+| System WebView, 1 pane, key press median / p95 | 22 / 194 ms | 11 / 17 ms |
+| System WebView, 12 panes, key press median / p95 | 97 / 300 ms | 13 / 26 ms |
+| same: elements, page CPU | 34 468, 105 % | 6 614, 70 % |
+| WebKit, 1 pane, 100 / 1000 messages, key median | 114 / 236 ms | 25 / 26 ms |
+| same: elements | 5 620 / 24 037 | 1 048 / 1 174 |
+| Tab switch with pictures | 8-14 s | median 0.17-0.27 s |
+
+Memory (system WebView, 4 live panes, after a forced collection) levels off at about 420 MB up to 8000
+messages; the old build passed 550 MB after 3456 and kept rising. From 13 agents on a zoom stalled for
+about 2 s (one pane over the WebGL limit switched the whole tab): now 0.18 s at worst.
+
+### Measuring it
+- `node scripts/dev/perf.mjs` (suites `length`, `age`, `memory`, `profile`; header explains the
+  columns). Compare two versions with `--build <folder>` and `--dist <folder>`. Without a forced
+  garbage collection two runs can differ by 200 MB; numbers need a quiet machine.
+- `node scripts/dev/chat-scroll.mjs`: does a long chat hold still under its reader?
+
+Not measured: a full day in the real app, Windows, Linux, a real phone.
+

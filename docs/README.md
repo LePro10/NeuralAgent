@@ -21,7 +21,7 @@ Start with [`../AGENTS.md`](../AGENTS.md) (entry point, per-change routine, rule
 | File | Topic |
 |---|---|
 | [`notes/design-overhaul.md`](notes/design-overhaul.md) | Liquid motion, aurora, glass design system (0.2.0, D40). |
-| [`notes/claude-view.md`](notes/claude-view.md) | Chat view over the real Claude Code CLI (D41). |
+| [`notes/claude-view.md`](notes/claude-view.md) | Chat view over the real Claude Code CLI (D41); prompt bar, asking and long chats (D104-D106). |
 | [`notes/remote-host-control.md`](notes/remote-host-control.md) | Host settings, updates, models and calls from remotes (D42). |
 | [`notes/website.md`](notes/website.md) | The agent.neuralhub.dev website and the live demo (real app against a fake daemon in the browser, D79). |
 | [`notes/mobile-polish.md`](notes/mobile-polish.md) | The phone/Android polish round. |
@@ -35,9 +35,9 @@ Start with [`../AGENTS.md`](../AGENTS.md) (entry point, per-change routine, rule
 | [`notes/calls.md`](notes/calls.md) | Calls with Neural: start timeline, model warm-up policy, honest connection states, Android audio focus and ducking (D69, D70). |
 | [`notes/system-integration.md`](notes/system-integration.md) | macOS permissions (why prompts came back, Full Disk Access), the service host that keeps the service running, autostart at login/boot on macOS, Windows, Linux (D58-D60). |
 | [`notes/files.md`](notes/files.md) | Files explorer: desktop pane and phone pages, the daemon's `file_*` requests, roots and the home switch, path checks, audit, viewer and hand-offs (D67, D68). |
-| [`notes/performance.md`](notes/performance.md) | Memory: speech models on demand, one Parakeet per daemon, `MallocSpaceEfficient`, `ProcessType`, the lean HUD bundle, measurements and open points (D74, D75). |
+| [`notes/performance.md`](notes/performance.md) | Memory: speech models on demand, one Parakeet per daemon, `MallocSpaceEfficient`, `ProcessType`, the lean HUD bundle (D74, D75); speed over time, before/after numbers, `perf.mjs` and `chat-scroll.mjs` (D106). |
 | [`notes/insights.md`](notes/insights.md) | Admin dashboard, anonymous usage ping, problem reports, cookieless site counts, downloads per platform/country, admin push, retention (D81). |
 | [`notes/neuralcore.md`](notes/neuralcore.md) | The optional NeuralCore link (D103): setup, what it can ask, "Continue with Neural". Autopilot and connectors were removed (D103). |
 | [`notes/redesign.md`](notes/redesign.md) | The redesign on Fluid Goo (D96): principles, target structure per surface, build rules, how to check, stages. The brief for every agent that builds UI. |
 | [`notes/fluid-design.md`](notes/fluid-design.md) | The second design (Fluid Goo): the switch, `byDesign` and `X.fluid.tsx`, the token bridge, the rules for fluid twins and screens (D94). |
-| [`notes/website.md`](notes/website.md) | The website: structure (entries, pages, frame), adding a page, scroll-scene rules, posters and share cards, how to view and check it (D102). |
+| [`notes/website.md`](notes/website.md) | The website: structure (entries, pages, frame), adding a page, scroll-scene rules, posters and share cards, how to view and check it (D102, D108). |

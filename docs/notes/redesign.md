@@ -3,7 +3,8 @@
 Started 2026-12-09. Replaces [fluid-design.md](fluid-design.md) (D94, two designs with twins).
 The owner's brief: the app felt like a rusty prototype; the NeuralAgent design goes away, and the
 screens are not re-skinned but rethought and built from the Fluid Goo library
-([fluid-goo](https://github.com/Frech-Dachs/fluid-goo), pinned in `packages/ui/package.json`).
+([fluid-goo](https://github.com/Frech-Dachs/fluid-goo), pinned in `packages/ui/package.json`, 0.22.1 since
+2026-12-25; its real glass in the Mac app: D107). The direction since then: D105.
 
 This note is also **the brief for every agent that builds a part of it**. Read it fully, then
 your section of the two maps (git-ignored, written for this round):
@@ -17,10 +18,9 @@ stack, settings, the Claude Code kit, the AI light), and much markup was re-draw
 `fg-*` classes that later versions renamed. Motion that the library tunes came out half-wired.
 
 ## Principles (decide by these)
-1. **Calm until it is about you.** Nothing glows while agents simply work. A person often has
-   many panes open: the one that asks a question or failed must be the only thing that stands
-   out. Orange = needs you, red = failed, and only then a pane's edge lights
-   (`light.window: 'alerts'`). Working is said by a shimmering word, not by a border.
+1. **Calm until it is about you.** A person often has many panes open: the one that asks a
+   question or failed must stand out. Orange = needs you (the whole pane), red = failed. Working
+   is a line at the pane's edge and a glow at the prompt bar, quiet in small tiles (D105).
 2. **Whole frames, not twins.** Compose screens from the library's frames (`FluidApp`,
    `AppShell`, `MobileShell`, `PaneStack`, `NavigationBar`, `TabBar`, `Settings`, `AgentShell`
    parts, the Claude Code kit, `Tour`, `Changelog`) with a thin adapter from our data. Never
@@ -66,12 +66,10 @@ filter and the composer's glass would sit inside it. **Every Claude pane keeps i
 rests without light, blur or the pill row in tiles under 300 px, so a wall of 16 stays as fast
 as before, and a click on it focuses the pane and takes the keys.
 
-**Claude chat** (`components/claude/`): the kit's `ClaudeCodeComposer` (modes, model/effort/fast,
-commands, mentions, context gauge, activity tray, rewind, queue, attachments, dictation) with the
-**Gate** for questions, permissions and plans (the ask lives in the composer's glass; a reason to
-deny is typed in the composer). Transcript from `AgentTranscript`/`AgentTurn`/`ToolStep` with the
-kit's tool register, `SubagentCard`, `TranscriptNotice`. Our data layer stays (`useConversation`,
-`entries.ts`, `actions.ts`, `commands.ts`, `promptState.ts`).
+**Claude chat** (`components/claude/`): one glass prompt bar over the conversation (words on top;
+"+", mode, model, run, context, microphone, Send/Stop in fixed places), questions, permissions and
+plans grow out of it (the answer rule: D104). Transcript from the kit's turns and tool steps. Our
+data layer stays. No run bar over the chat (D105). Details: [claude-view.md](claude-view.md).
 
 **Phone** (`MobileShell` + `TabBar` + `PaneStack` + `NavigationBar`): tabs Agents, Neural,
 Projects, Settings; drill-down by push with swipe back; the agent screen has the composer in the

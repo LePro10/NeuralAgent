@@ -10,6 +10,21 @@
 - Verified in Chromium: dictation (fake mic wav, Parakeet) fills the composer; image paste uploads and inserts the host path, also through the relay (web remote, phone size). Headless WebKit hangs on the current web build before the host list (the original `web-remote.mjs` does too), so the scaling check used Chromium: resize events and tab back resend the PTY size, only the focused pane reclaims.
 - Not verified: real Gboard chip, Tauri window, WebKit remote.
 
+## The chat since 2026-12-25 (D104, D105, D106)
+Where the older sections below differ, this wins.
+- **Prompt bar** (`Composer.tsx`, `composer.css`, `RunNote.tsx`): one piece of glass, the conversation
+  runs on under it and under the toolbar. A tile at rest shows one line and Stop. Dictation says itself
+  in the row; the limit's reset time is the placeholder. There is no run bar.
+- **Files** are chips (pictures as thumbnails), never paths in the draft; a paste of 30 lines or 3000
+  characters is a chip that unfolds.
+- **Asking** (`Gate.tsx`, `asks.ts`, `components/ask/`): the command in full (scrolls when long), one card
+  for all questions (answered at once through `answer_question`), a typed reason denies. When a press
+  counts: D104.
+- **Long chats** (`conversationStore.ts`, `bounded.ts`, `renderWindow.ts`, `anchor.ts`): 300 messages in
+  memory, trimmed to 180, older ones load on scroll; only rows near the view are drawn; hidden panes
+  pause. Check with `scripts/dev/chat-scroll.mjs`.
+- Attack check for answers: `scripts/dev/ask/check.mjs`.
+
 ## Claude-style rebuild (UI)
 - Look: since the redesign (D96) the chat is built from Fluid Goo's Claude Code kit (`fluid-goo/claude-code`); its own styles are `packages/app/src/components/claude/claude.css`. The old `--cv-*` tokens and the serif face are gone.
 - Files: `ClaudeView.tsx` (layout, 768px column, greeting, activity, dock), `Transcript.tsx` (turns, user bubbles, thinking, copy row / long-press action sheet), `tools.tsx` (tool rows, groups "Read 3 files ›", diffs), `Markdown.tsx` (serif prose, tables, code blocks with copy), `PromptCard.tsx` (permission/question card), `Composer.tsx`, `Picker.tsx` (phone: ui `Sheet` re-dressed by `.cv-sheet`; desktop: a popover above the composer, kept to its width), `Spark.tsx`, `models.ts` (models, 5 efforts, 6 modes in Claude's words).
