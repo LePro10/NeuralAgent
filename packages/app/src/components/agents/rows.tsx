@@ -27,6 +27,8 @@ export interface AgentRowProps {
   s: Session;
   /** The project's name, left out where the list is one project's. */
   project?: string;
+  /** Its number when another agent of the project has the same name. */
+  nth?: number;
   now: number;
   /** A finger: swipe for Stop and Close. A mouse: the menu button on hover. */
   touch: boolean;
@@ -39,7 +41,7 @@ export interface AgentRowProps {
 
 const MARK_LABEL = { needs: "Needs you", failed: "Failed", working: "Working", done: "Done" };
 
-export function AgentRow({ s, project, now, touch, live, menu, swipe, onOpen }: AgentRowProps) {
+export function AgentRow({ s, project, nth, now, touch, live, menu, swipe, onOpen }: AgentRowProps) {
   const profile = useDaemon((c) => c.state?.profiles.find((p) => p.id === s.profile_id));
   const notices = useDaemon((c) => c.state?.orchestrator?.messages);
   const { getTriggerProps, menu: popup, open: popped, close } = useContextMenu<Session>({ items: menu, "aria-label": `More for ${s.title}` });
@@ -64,7 +66,10 @@ export function AgentRow({ s, project, now, touch, live, menu, swipe, onOpen }: 
         {/* The button covers the row (agents.css); the answers stand above it. */}
         <button type="button" className="na-agent-row__open" onClick={onOpen}>
           {profile && <AgentLogo profile={profile} size={16} />}
-          <span className="na-agent-row__title">{s.title}</span>
+          <span className="na-agent-row__title">
+            {s.title}
+            {nth && <span className="na-agent-row__nth"> {nth}</span>}
+          </span>
         </button>
         <span className="na-agent-row__time">{shortAgo(s.status_since, now)}</span>
         {/* With a mouse the menu button lies in the time's own cell, so nothing can cover it. */}

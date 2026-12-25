@@ -3,10 +3,11 @@
 import type { Session } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, ArrowUpForwardSquareIcon, Button, Dialog, PencilIcon, PromptDialog, StopFillIcon, TrashIcon, type MenuEntry, type SwipeAction } from "fluid-goo";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useNow } from "../../lib/agentui";
 import type { InboxItem } from "../../lib/inbox";
 import { useClient, useDaemon } from "../../lib/store";
+import { agentNumbers } from "../desktop/attention";
 import { useBackCloses } from "../phone/overlay";
 import { fold } from "./board";
 import { AgentRow } from "./rows";
@@ -34,6 +35,8 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
 }) {
   const client = useClient();
   const workspaces = useDaemon((c) => c.state?.workspaces);
+  const numbers = useDaemon((c) => JSON.stringify([...agentNumbers(c.state)]));
+  const nth = useMemo(() => new Map(JSON.parse(numbers) as [string, number][]), [numbers]);
   const now = useNow(15000);
   const [closing, setClosing] = useState<Session | null>(null);
   const [renaming, setRenaming] = useState<Session | null>(null);
@@ -87,6 +90,7 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
                   key={s.id}
                   s={s}
                   project={showProject(s) ? workspaces?.find((w) => w.id === s.workspace_id)?.name : undefined}
+                  nth={nth.get(s.id)}
                   now={now}
                   touch={touch}
                   live={s.alive && s.status === "waiting" && waiting++ < LIVE_ANSWERS}

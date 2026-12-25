@@ -10,6 +10,8 @@ const SCROLLER = ".cc-scroll";
 /** `chat`: the pane shows a chat now. `inToolbar`: its header is the window's toolbar, on screen. */
 export function useUnderHead(pane: RefObject<HTMLElement | null>, chat: boolean, inToolbar: boolean) {
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  // Counts the scrollers that went away (the chat was built again): look for the new one.
+  const [gone, setGone] = useState(0);
   useLayoutEffect(() => {
     const el = pane.current;
     if (!chat || !el) return setScroller(null);
@@ -19,11 +21,12 @@ export function useUnderHead(pane: RefObject<HTMLElement | null>, chat: boolean,
       return !!found;
     };
     if (find()) return;
+    setScroller(null);
     // The chat is built a moment after the pane's frame, and an empty one has no scroller yet.
     const wait = new MutationObserver(() => find() && wait.disconnect());
     wait.observe(el, { childList: true, subtree: true });
     return () => wait.disconnect();
-  }, [pane, chat]);
+  }, [pane, chat, gone]);
 
   useLayoutEffect(() => {
     const el = pane.current;
@@ -37,7 +40,11 @@ export function useUnderHead(pane: RefObject<HTMLElement | null>, chat: boolean,
     };
     read();
     scroller.addEventListener("scroll", read, { passive: true });
+    // A size observer also speaks when its element leaves the page.
+    const left = new ResizeObserver(() => !scroller.isConnected && setGone((n) => n + 1));
+    left.observe(scroller);
     return () => {
+      left.disconnect();
       scroller.removeEventListener("scroll", read);
       el.removeAttribute("data-under");
     };

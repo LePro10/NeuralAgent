@@ -270,6 +270,12 @@
   color: var(--fg-label-secondary);
 }
 
+/* The number of an agent whose name is taken (as in its pane's header). */
+.na-side__nth {
+  color: var(--fg-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
 /* An open workspace's agents say how they are; the workspace says it for them only while folded. */
 .na-side__nav .fg-nav__slot--parent:has(> .fg-nav__disclosure[aria-expanded='true']) .fg-nav__badge {
   visibility: hidden;

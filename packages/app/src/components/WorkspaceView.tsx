@@ -80,12 +80,18 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   const head = useMemo(() => ({ title: titleSlot, tools: toolsSlot }), [titleSlot, toolsSlot]);
 
-  // The palette asked for an agent here.
+  // The palette asked for something here.
   const asks = useWorkspaceRequest((s) => s.request?.workspaceId === workspaceId);
-  const ready = front && !!layout;
+  const ready = front && !!tab;
   useEffect(() => {
-    const request = asks && ready ? takeRequest(workspaceId) : null;
-    if (request) void ops.startAgent(request.start);
+    const asked = asks && ready ? takeRequest(workspaceId) : null;
+    if (!asked) return;
+    if ("start" in asked) void ops.startAgent(asked.start);
+    else if (asked.act === "files") ops.openFiles();
+    else if (asked.act === "zoom") actionsFor(tab!.focused).zoom();
+    else actionsFor(tab!.focused).split(asked.act === "split-right" ? "row" : "column");
+    // `tab` only names the focused pane at the moment of asking.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asks, ready, workspaceId, ops]);
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -136,6 +142,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
             <TabWall
               key={t.id}
               tab={t}
+              tabs={layout.tabs}
               front={front && t.id === tab.id}
               alone={t.id === tab.id ? alone : null}
               wall={t.id === tab.id ? wall : undefined}
@@ -186,8 +193,10 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
  * (workspace.css `.na-ws__wall[data-behind]`), exactly as it was: its focused pane stays the
  * focused one and only loses the keyboard (wallShown.ts), so nothing in it changes on a switch.
  */
-function TabWall({ tab, front, alone, wall, workspaceId, sessions, webgl, actionsFor, onSizes }: {
+function TabWall({ tab, tabs, front, alone, wall, workspaceId, sessions, webgl, actionsFor, onSizes }: {
   tab: Tab;
+  /** All tabs of the workspace: agents with one name are numbered through, as in the sidebar. */
+  tabs: Tab[];
   front: boolean;
   /** The pane that has the workspace to itself. */
   alone: string | null;
@@ -201,9 +210,10 @@ function TabWall({ tab, front, alone, wall, workspaceId, sessions, webgl, action
   // Two agents with the same name: their headers number them (as a string first, so a status
   // change of an agent does not hand the wall a new context).
   const names = useMemo(() => {
-    const title = new Map(panes(tab.root).map((p) => [p.id, p.content.kind === "terminal" ? sessions?.[p.content.session]?.title : undefined]));
-    return JSON.stringify([...twinNumbers(orderOf(tab), (id) => title.get(id))]);
-  }, [tab, sessions]);
+    const all = tabs.flatMap((t) => panes(t.root));
+    const title = new Map(all.map((p) => [p.id, p.content.kind === "terminal" ? sessions?.[p.content.session]?.title : undefined]));
+    return JSON.stringify([...twinNumbers(all.map((p) => p.id), (id) => title.get(id))]);
+  }, [tabs, sessions]);
   const ctx = useMemo<TreeCtx>(() => {
     const twins = new Map<string, number>(JSON.parse(names || "[]"));
     return { workspaceId, focused: tab.focused, zoomed: tab.zoomed, alone, webgl, order: orderOf(tab), twins, actions: actionsFor, onSizes };
