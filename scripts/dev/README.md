@@ -201,3 +201,36 @@ Voice E2E without speakers: a dev build with `NEURALAGENT_TEST_MIC=a.wav:b.wav`.
 and restarts the **real** app and daemon (log `/tmp/na-install.log`). For when CI cannot publish
 (`docs/RELEASING.md`). Your own session probably runs inside that daemon: start it detached
 (`nohup … >/dev/null 2>&1 &`) as the very last step; it waits 25 s (`DELAY`) before it stops anything.
+
+## The real window (macOS): `eyes.mjs`
+
+Screenshots, frame bursts and real input in the actual Tauri window: WKWebView, native glass, cold
+start. A browser cannot show these. The harness is `apps/desktop/src-tauri/src/eyes`: compiled only
+with `debug_assertions` on macOS, on only with `NEURALAGENT_EYES=1`, a non-release bundle identifier
+and a test home. It listens on a unix socket `<home>/eyes.sock` (mode 0600), never on a port.
+
+```sh
+node scripts/dev/eyes.mjs build                 # bundle "NeuralAgent Eyes" + service (debug)
+node scripts/dev/eyes.mjs up --name a           # home /tmp/na-eyes-a with a filled stage (--stage empty)
+node scripts/dev/eyes.mjs click Agents --name a # accessible name, css=…, xy=x,y
+node scripts/dev/eyes.mjs shot /tmp/x.png --name a
+node scripts/dev/eyes.mjs film /tmp/f --do 'click:Usage@200' --sheet --name a
+node scripts/dev/eyes.mjs firsts 'key:cmd+k' --back 'key:escape' --name a   # cold against third time
+node scripts/dev/eyes.mjs audit --name a        # clipping, overlap, contrast, targets, idle shifts
+node scripts/dev/eyes.mjs down --name a --purge
+```
+
+Also `hover key type scroll drag eval resize appearance wallpaper reload restart info errors`
+(header of the script; `import { attach } from "./eyes.mjs"` for checks of your own).
+
+- **How it sees:** the process photographs its own window (`CGWindowListCreateImage`, found at run
+  time), which needs no Screen Recording permission.
+- **How it acts:** `NSEvent`s handed to the web view, so the page gets trusted events, hover, focus
+  and a real gap between down and up.
+- **In the background:** the window stays behind everything, ignores the real mouse and never takes
+  focus. WebKit's occlusion detection is off and the window claims to be key and uncovered.
+- **UI without a Rust build:** `eyes.mjs ui <dir>` (vite build, seconds), `up --dist <dir>`, then `reload`.
+- **Limits:** no OS menus, dialogs, tray, notifications or listening pill; a picture takes some
+  tens of ms, so shorter glitches can be missed; frame times depend on the machine's load.
+
+Tests: `node --test scripts/dev/eyes/metrics.test.mjs`, `cargo test -p neuralagent-desktop eyes`.
