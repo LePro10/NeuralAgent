@@ -66,24 +66,26 @@ import { useWsUi } from "./workspace/wsUi";
 
 /** Header room, from the pane's own width: `l` with words, `m` symbols only, `s` the menu carries the rest. */
 type Size = "l" | "m" | "s";
-const sizeOf = (w: number): Size => (w >= 720 ? "l" : w >= 340 ? "m" : "s");
+/** `m` has room for the status word beside the title only from here on: under it the word left half a letter of the name. */
+type Step = Size | "mw";
+const stepOf = (w: number): Step => (w >= 720 ? "l" : w >= 520 ? "mw" : w >= 340 ? "m" : "s");
 
 /** The size each pane had when it was last on screen: a pane mounted again (its tab switched back to) starts there. */
-const lastSize = new Map<string, Size>();
+const lastSize = new Map<string, Step>();
 
 /**
  * The header's size, measured before the first paint (a layout effect); `null` until then, and
  * the capsule waits for it: built with the wide set of controls first, its glass group poured the
  * extra buttons out with motion on every tab switch (R3, the wobble).
  */
-function usePaneSize(ref: { current: HTMLElement | null }, paneId: string): Size | null {
-  const [size, setSize] = useState<Size | null>(() => lastSize.get(paneId) ?? null);
+function usePaneSize(ref: { current: HTMLElement | null }, paneId: string): Step | null {
+  const [size, setSize] = useState<Step | null>(() => lastSize.get(paneId) ?? null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const set = (w: number) => {
       if (w <= 0) return;
-      const s = sizeOf(w);
+      const s = stepOf(w);
       if (lastSize.size > 500) lastSize.clear();
       lastSize.set(paneId, s);
       setSize(s);
@@ -268,7 +270,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       {alone && where && <span className="na-pane__where">{where}</span>}
       {/* A chat that has the room says all this itself, in its prompt bar and its cards. */}
       {session && SAYS.has(session.status) && (session.alive || session.status === "error") && !(chat && (alone || size === "l")) && (
-        <AgentStatus className="na-pane__status" status={session.status} alive={session.alive} since={session.status_since} variant={size === "l" || (size === "m" && !!attention) ? "pill" : "dot"} />
+        <AgentStatus className="na-pane__status" status={session.status} alive={session.alive} since={session.status_since} variant={size === "l" || (measured === "mw" && !!attention) ? "pill" : "dot"} />
       )}
     </ToolbarTitle>
   );

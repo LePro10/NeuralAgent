@@ -139,22 +139,54 @@ function Column(p: ChatScrollProps & { rows: Rows; top: (el: HTMLDivElement | nu
   );
 }
 
+/** The air under the last line can give up this much (of 40 px), when the first message then stays whole. */
+const GIVE = 32;
+/** The least air between the header and that message. */
+const AIR = 6;
+
 /**
  * The conversation runs under the prompt bar, a piece of glass over its foot. An empty box as tall
  * as the bar ends the column, so the last line stands above it; as the bar grows (a second line, a
  * question) the box grows in the same frame and the view follows its end, like for any new line.
  * Written straight on the elements: a variable on the chat would restyle every row, every frame.
+ *
+ * `fit` (before every follow): a chat that has just begun and is a little too long takes that from
+ * the air above the bar. Else the header cut through the first message while there was room under
+ * the last line. `whole`: nothing older is left out above.
  */
-function useUnderDock(dock: HTMLElement | null | undefined, scroller: HTMLElement | null) {
+function useUnderDock(dock: HTMLElement | null | undefined, whole: boolean) {
   const foot = useRef<HTMLDivElement>(null);
   const jump = useRef<HTMLButtonElement>(null);
   const tall = useRef(0);
+  const given = useRef(0);
+  const place = useCallback(() => {
+    if (foot.current) foot.current.style.height = `${tall.current - given.current}px`;
+  }, []);
+  const fit = useCallback(
+    (view: HTMLElement) => {
+      const give = (px: number) => {
+        if (px === given.current) return;
+        given.current = px;
+        place();
+      };
+      give(0);
+      const over = view.scrollHeight - view.clientHeight;
+      if (!whole || over <= 0 || over > view.clientHeight) return;
+      const first = view.querySelector(".fg-agent-turn__head");
+      if (!first) return;
+      const clear = view.getBoundingClientRect().top + parseFloat(getComputedStyle(view).paddingTop);
+      const above = first.getBoundingClientRect().top + view.scrollTop - clear - AIR;
+      if (over <= above + GIVE) give(Math.min(GIVE, over));
+    },
+    [place, whole],
+  );
   const write = useCallback(() => {
     const h = `${tall.current}px`;
-    if (foot.current) foot.current.style.height = h;
+    place();
     if (jump.current) jump.current.style.marginBottom = h;
+    const scroller = foot.current?.parentElement?.parentElement;
     if (scroller) scroller.style.scrollPaddingBottom = h;
-  }, [scroller]);
+  }, [place]);
   useLayoutEffect(() => {
     tall.current = dock?.offsetHeight ?? 0;
     write();
@@ -170,7 +202,7 @@ function useUnderDock(dock: HTMLElement | null | undefined, scroller: HTMLElemen
     jump.current = el;
     if (el) el.style.marginBottom = `${tall.current}px`;
   }, []);
-  return { foot, jumpRef };
+  return { foot, jumpRef, fit };
 }
 
 const OwnScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function OwnScroll(p, ref) {
@@ -179,13 +211,14 @@ const OwnScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function OwnScro
   const rows = useRows(p, () => model.current.pinned);
   const [top, setTop] = useState<HTMLDivElement | null>(null);
   const [end, setEnd] = useState<HTMLDivElement | null>(null);
+  const under = useUnderDock(p.dock, !p.more && rows.above === 0);
   const stick = useStickToBottom(model.current, {
+    fit: under.fit,
     count: p.entries.length,
     firstKey: rows.firstKey,
     lastKey: p.entries[p.entries.length - 1]?.key ?? null,
     resetKey: p.resetKey,
   });
-  const under = useUnderDock(p.dock, stick.scroller);
   useNear(stick.scroller, top, p.more || rows.above > 0, rows.up, `${rows.firstKey} ${rows.above} ${p.loadingOlder}`);
   useNear(stick.scroller, end, rows.below, rows.down, rows.shown);
   useImperativeHandle(ref, () => ({ toBottom: stick.toBottom }), [stick.toBottom]);

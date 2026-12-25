@@ -17,6 +17,8 @@ export interface StickView {
 }
 
 export interface StickOptions {
+  /** Called before the view goes to its end: the last chance to change the content's height. */
+  fit?: (view: HTMLElement) => void;
   /** Number of entries (user messages, turns, notices): growth while unpinned counts as "new". */
   count: number;
   /** Key of the first drawn row: when it changes, rows were added or removed on top. */
@@ -40,15 +42,17 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
     setView((v) => (v.pinned === model.pinned && v.unseen === model.unseen && v.direction === model.direction ? v : { pinned: model.pinned, unseen: model.unseen, direction: model.direction }));
   }, [model]);
 
+  const { fit } = o;
   const follow = useCallback(() => {
     const s = elRef.current;
     if (!s || !model.shouldFollow()) return;
+    fit?.(s);
     const end = s.scrollHeight - s.clientHeight;
     if (Math.abs(s.scrollTop - end) > 0.5) {
       model.programmatic(now());
       s.scrollTop = s.scrollHeight;
     }
-  }, [model]);
+  }, [model, fit]);
 
   // DOM listeners: user intent, scrolling, release.
   useEffect(() => {
