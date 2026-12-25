@@ -172,23 +172,23 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const host = useMemo<FrameHost>(() => ({ lead, actions, top: frames.at(-1) ?? null, enter, leave }), [lead, actions, frames, enter, leave]);
   // A page that frames itself (Neural draws its own header; a workspace fills the toolbar) has no title here.
   const ownTitle = frames.length > 0 || page === PAGE.neural || !!current;
-  const fallbackTitle = page === "welcome" ? "Welcome" : (pageOf(page)?.label ?? "");
+  const fallbackTitle = pageOf(page)?.label ?? "";
 
   const body = !state ? null : page === "welcome" ? (
     <div className="na-welcome">
       <EmptyState
         illustration="agents"
-        title="Add your first workspace"
+        title="Start with a project"
         description={
           disconnected
             ? `You can add one once ${platform.kind === "desktop" ? "NeuralAgent's background service" : "your computer"} answers again.`
-            : "A workspace is a project folder. Agents you start there run side by side in panes, and keep running when you close the window."
+            : "Choose its folder. Agents you start there run side by side, and keep running when you close the window."
         }
         actions={
           // Out of reach, adding cannot work (the banner above says why).
           !disconnected && (
             <Button leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace()}>
-              Add workspace
+              Choose a folder…
             </Button>
           )
         }
