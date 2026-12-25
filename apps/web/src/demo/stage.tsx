@@ -5,7 +5,7 @@
 // Layouts: a room of at least 900 px shows the window (or a phone) standing on the site's lake; anything smaller, a phone held
 // either way and a touch tablet below 1100 px get the app itself over the whole screen, in its phone layout.
 import { createRoot } from "react-dom/client";
-import "fluid-goo/styles.css";
+import "fluid-goo/styles/site.css";
 import { Button, ButtonLink, CheckmarkIcon, EllipsisIcon, FluidApp, Menu, SegmentedControl, Select } from "fluid-goo";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../site/frame/lake.css";

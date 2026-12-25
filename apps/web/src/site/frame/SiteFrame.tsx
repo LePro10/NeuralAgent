@@ -1,5 +1,5 @@
 /**
- * SiteFrame: the one frame every page of the NeuralAgent website stands in (Fluid Goo 0.20).
+ * SiteFrame: the one frame every page of the NeuralAgent website stands in (Fluid Goo).
  *
  * ── Contract ─────────────────────────────────────────────────────────────────────────────────────────────────
  * Entry (e.g. `src/download.tsx`), and nothing else in it that touches CSS or the document:
@@ -39,7 +39,7 @@ import { useEffect, type ReactNode } from "react";
 import { ButtonLink, FluidApp, SiteAppearance, SiteFooter, SiteHeader, SitePage } from "fluid-goo";
 import { FRAME_FOOTER, FRAME_NAV, FRAME_PLATFORMS, GITHUB } from "../content";
 import { useRelease } from "../ui/release";
-import { FrameMark } from "./Mark";
+import { FrameMark, MenuMark } from "./Mark";
 
 /** The app's accent: Fluid Goo system blue. Same value the app's own DesignRoot hands to FluidApp. */
 export const FRAME_ACCENT = "var(--fg-system-blue)";
@@ -92,8 +92,9 @@ export function SiteFrame({ children, current, maxWidth, className }: SiteFrameP
           brandHref="/"
           links={FRAME_NAV.map((l) => ({ label: l.label, href: l.href, current: bare(l.match) === here }))}
           menuLabel="Menu"
+          menuIcon={<MenuMark />}
           actions={
-            <ButtonLink className="na-frame-get" size="sm" href="/download/">
+            <ButtonLink size="sm" href="/download/">
               Download
             </ButtonLink>
           }

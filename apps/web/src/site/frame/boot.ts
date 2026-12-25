@@ -1,7 +1,7 @@
 // First import of every entry on the Fluid Goo frame (see SiteFrame.tsx for the contract).
 // Order matters: the library's stylesheet first, then the frame's own (frame.css), then page CSS.
 // Never import site/base.css, site/foundation.css or anything from site/ui/index (the old foundation) next to this.
-import "fluid-goo/styles.css";
+import "fluid-goo/styles/site.css";
 import "./frame.css";
 import "./lake.css";
 import { countVisits } from "../ui/hit";
