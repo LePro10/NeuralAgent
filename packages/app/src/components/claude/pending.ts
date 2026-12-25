@@ -7,7 +7,7 @@
  * comes, the chat says why and offers the terminal instead of a silent blank.
  */
 import type { CvMessage, CvMeta } from "@neuralagent/protocol";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export interface Pending {
   id: string;
@@ -84,13 +84,15 @@ export function usePendingPrompt(sid: string, messages: CvMessage[], meta: CvMet
     },
     [sid],
   );
+  const newest = useRef(messages);
+  newest.current = messages;
   const add = useCallback(
     (text: string, show: boolean) => {
       const at = Date.now();
       setNow(at);
-      set({ id: `local:${seq++}`, text: text.trim(), at, after: newestPrompt(messages), show });
+      set({ id: `local:${seq++}`, text: text.trim(), at, after: newestPrompt(newest.current), show });
     },
-    [messages, set],
+    [set],
   );
 
   const done = !!pending && (!alive || taken(pending, messages, meta));

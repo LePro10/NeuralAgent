@@ -114,7 +114,7 @@ export function isRewindable(m: CvMessage): boolean {
 }
 
 /** 1 for the newest user message, 2 for the one before… (Up presses in the `/rewind` list). */
-export function rewindDistance(messages: CvMessage[], id: string): number | null {
+export function rewindDistance(messages: readonly CvMessage[], id: string): number | null {
   let n = 0;
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]!;
@@ -182,7 +182,7 @@ export function takeRewind(sid: string, options: { n: string; label: string }[],
 }
 
 /** Asks the composer of `sid` to open the rewind sheet for a message (I3's long-press menu calls this). */
-export function requestRewind(sid: string, messageId: string, messages: CvMessage[]) {
+export function requestRewind(sid: string, messageId: string, messages: readonly CvMessage[]) {
   const distance = rewindDistance(messages, messageId);
   if (distance === null) return false;
   const m = messages.find((x) => x.id === messageId || String(x.i) === messageId);

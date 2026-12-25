@@ -1,3 +1,5 @@
+// First: what the library animates from here on is freed when it is over.
+import "./lib/freeAnimations";
 export { App } from "./App";
 // The root every entry wraps the app in: Fluid Goo's provider in the fluid design (D94).
 export { DesignRoot } from "@neuralagent/ui";

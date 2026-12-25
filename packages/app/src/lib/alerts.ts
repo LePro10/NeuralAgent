@@ -59,21 +59,29 @@ export const wantsSound = (m: AlertMode) => m === "both" || m === "sound";
 export const wantsNotify = (m: AlertMode) => m === "both" || m === "notify";
 
 // One audio context for the chimes. Browsers only let it play after a tap or click on the page,
-// so the first one anywhere wakes it up.
+// so the first one anywhere wakes it up. Between chimes it rests: a running context keeps the
+// computer's audio device and a render thread busy, day and night, for silence.
 let ctx: AudioContext | null = null;
+let rest: ReturnType<typeof setTimeout> | undefined;
 function audio(): AudioContext | null {
   try {
     ctx ??= new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume();
+    if (ctx.state !== "running") void ctx.resume();
+    restIn(1);
     return ctx;
   } catch {
     return null;
   }
+}
+function restIn(seconds: number) {
+  clearTimeout(rest);
+  rest = setTimeout(() => void ctx?.suspend().catch(() => {}), seconds * 1000);
 }
 if (typeof window !== "undefined") window.addEventListener("pointerdown", () => void audio(), { once: true, capture: true });
 
 /** The chosen sound for `kind` (or `sound`, to try one in Settings). */
 export function chime(kind: AlertKind, sound: SoundId = useAlerts.getState().sound) {
   const c = audio();
-  if (c) playSound(c, sound, kind);
+  // The context's clock stands still while it wakes up, so the sound is not cut off at its start.
+  if (c) restIn(playSound(c, sound, kind) - c.currentTime + 1);
 }

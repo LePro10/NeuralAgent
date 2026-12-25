@@ -80,6 +80,14 @@ const fileOf = (p?: string) => p?.split(/[\\/]/).pop() || "";
 
 type Size = "full" | "lg" | "sm" | "tile";
 
+/**
+ * What is in a picture's box lies over it instead of in it. In the flow, `height: 100%` of a box that
+ * has its height from its aspect ratio makes WebKit lay out every flex box around it twice, each of
+ * them again for the next one in it: one screenshot in a pane cost 200 ms per layout, and a switch of
+ * tabs up to 13 seconds.
+ */
+const OVER: CSSProperties = { position: "absolute", inset: 0 };
+
 /** One picture as a thumbnail; `onOpen` opens the viewer. */
 export function Thumb({ pic, size, onOpen }: { pic: Pic; size: Size; onOpen: () => void }) {
   const phone = useLayoutMode() === "phone";
@@ -102,18 +110,18 @@ export function Thumb({ pic, size, onOpen }: { pic: Pic; size: Size; onOpen: () 
   return (
     <div ref={ref} style={style} className={`cc-img cc-img--${size}`}>
       {state.s === "ok" ? (
-        <button type="button" onClick={onOpen} aria-label={`Open ${label}`} className="cc-img__open">
-          <img src={state.l.url} alt={label} draggable={false} className={size === "full" || (!known && size === "lg") ? "cc-img__pic cc-img__pic--contain" : "cc-img__pic"} />
+        <button type="button" onClick={onOpen} aria-label={`Open ${label}`} className="cc-img__open" style={OVER}>
+          <img src={state.l.url} alt={label} draggable={false} style={OVER} className={size === "full" || (!known && size === "lg") ? "cc-img__pic cc-img__pic--contain" : "cc-img__pic"} />
         </button>
       ) : state.s === "error" ? (
-        <div className="cc-img__failed">
+        <div className="cc-img__failed" style={OVER}>
           {(size === "lg" || size === "full") && <span>{state.msg}</span>}
           <Button variant="plain" size="sm" leadingIcon={<ArrowClockwiseIcon size={13} />} onClick={retry} aria-label="Retry loading the image">
             {size !== "sm" && "Retry"}
           </Button>
         </div>
       ) : (
-        <div className="cc-img__loading" aria-label="Loading image" role="img" />
+        <div className="cc-img__loading" style={OVER} aria-label="Loading image" role="img" />
       )}
     </div>
   );

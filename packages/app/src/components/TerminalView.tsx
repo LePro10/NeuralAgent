@@ -10,6 +10,7 @@ import { Terminal, type ITheme } from "@xterm/xterm";
 import { ContextMenu, FLUID, cn, haptic, toast, useFluidPrefs, type MenuEntry } from "@neuralagent/ui";
 import { ClipboardPaste, Copy, ScrollText, TextSelect } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { clearCells } from "../lib/clearCells";
 import { copyFromProgram, copyWithToast, readClipboardText } from "../lib/clipboard";
 import { parseOsc52 } from "../lib/osc52";
 import { useClient, useDaemon, usePlatform } from "../lib/store";
@@ -23,8 +24,9 @@ const FONT = '"IBM Plex Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", m
 /** Fluid Goo's terminal palette (`--fg-terminal-*`, ANSI 0–15). The tokens are `light-dark()` /
  * `var()` expressions, so each is resolved to a plain colour through a probe element. */
 const FLUID_ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white", "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite"] as const;
-/** xterm parses no colour keywords: "transparent" reads as black. */
-const CLEAR = "rgba(0, 0, 0, 0)"; // token-ok (no colour: the pane's glass shows through)
+/** A colour at alpha 0: the pane's glass shows through, and inverse text, which xterm writes in the
+ * background's colour, still gets the page's. (xterm parses no keywords: "transparent" is black.) */
+const clear = (color: string) => `rgba(${(color.match(/^rgba?\(([^)]*)/)?.[1] ?? "").split(/[\s,/]+/).slice(0, 3).join(", ") || "0, 0, 0"}, 0)`; // token-ok (no colour)
 
 function fluidTheme(glass = false): ITheme {
   // The tokens are scoped to Fluid Goo's terminal surface.
@@ -38,7 +40,7 @@ function fluidTheme(glass = false): ITheme {
     return getComputedStyle(probe).color;
   };
   // In a pane the terminal draws no background of its own: the pane's glass shows through.
-  const out: ITheme = { background: glass ? CLEAR : v("bg"), foreground: v("fg"), cursor: v("cursor"), cursorAccent: v("bg"), selectionBackground: v("selection"), selectionInactiveBackground: v("selection-inactive") };
+  const out: ITheme = { background: glass ? clear(v("bg")) : v("bg"), foreground: v("fg"), cursor: v("cursor"), cursorAccent: v("bg"), selectionBackground: v("selection"), selectionInactiveBackground: v("selection-inactive") };
   FLUID_ANSI.forEach((key, i) => (out[key] = v(String(i))));
   scope.remove();
   return out;
@@ -105,7 +107,7 @@ const HOLD_MS = 450;
 export function isAppShortcut(e: KeyboardEvent): boolean {
   const mod = isMac() ? e.metaKey : e.ctrlKey && e.shiftKey;
   if (!mod) return false;
-  return /^(Digit[0-9]|KeyT|KeyW|KeyD|KeyN|KeyK|KeyB|Enter|BracketLeft|BracketRight|Comma|Backslash)$/.test(e.code);
+  return /^(Digit[0-9]|KeyT|KeyW|KeyD|KeyN|KeyK|KeyB|KeyJ|Enter|BracketLeft|BracketRight|Comma|Backslash)$/.test(e.code);
 }
 
 /** `touch`: phones type through the pane's input line; the terminal only shows output. `glass`: in a
@@ -289,6 +291,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
           gl.onContextLoss(() => gl.dispose());
           const before = new Set(el.querySelectorAll("canvas"));
           t.loadAddon(gl);
+          if (glass) clearCells(gl);
           glCanvas = [...el.querySelectorAll("canvas")].find((c) => !before.has(c));
         } catch (e) {
           console.warn("WebGL renderer unavailable, using DOM renderer", e);
@@ -510,7 +513,8 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
     >
       {/* Right-click menu (desktop); phones hold to open the text sheet instead. */}
       <ContextMenu items={menu} disabled={touch} className="h-full w-full" preview={<ScreenPeek term={term.current} />}>
-        <div ref={host} className="h-full w-full" />
+        {/* xterm measures its cells without letter spacing; inherited, it pushes full rows out of view. */}
+        <div ref={host} className="h-full w-full" style={{ letterSpacing: 0 }} />
       </ContextMenu>
       <TerminalTextSheet open={textOpen} text={text} onClose={() => setTextOpen(false)} />
     </div>

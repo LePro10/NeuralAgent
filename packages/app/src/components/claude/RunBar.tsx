@@ -24,6 +24,25 @@ function useRunClock(busy: boolean, turnStart: number | undefined) {
   return { on: seen !== null, startedAt: seen?.start, elapsed: seen?.end != null ? seen.end - seen.start : undefined };
 }
 
+/** A phrase stands at least this long: nobody reads faster, and the bar moves for each one. */
+const READ_MS = 700;
+
+/** `value`, but not more often than one can read it; a change of `now` (the bar's state) shows at once. */
+function useReadable<T>(value: T, now: unknown): T {
+  const [shown, setShown] = useState({ value, now });
+  const since = useRef(0);
+  const urgent = shown.now !== now;
+  useEffect(() => {
+    if (shown.value === value && !urgent) return;
+    const show = () => ((since.current = performance.now()), setShown({ value, now }));
+    const wait = since.current + READ_MS - performance.now();
+    if (urgent || wait <= 0) return show();
+    const t = setTimeout(show, wait);
+    return () => clearTimeout(t);
+  }, [value, now, urgent, shown]);
+  return urgent ? value : shown.value;
+}
+
 /** Its words, once (a new object per render re-rendered the bar on every render of the chat). */
 const LABELS = { states: { paused: "Needs you" }, bar: "What Claude is doing" };
 
@@ -31,13 +50,14 @@ const LABELS = { states: { paused: "Needs you" }, bar: "What Claude is doing" };
 export const RunBar = memo(function RunBar({ input, turnStart, onStop }: { input: RunInput; turnStart?: number; onStop?: () => void }) {
   const busy = input.working || !!input.asking;
   const clock = useRunClock(busy, turnStart);
-  if (!clock.on) return null;
   const state = runState(input);
+  const step = useReadable(runStep(input), state);
+  if (!clock.on) return null;
   return (
     <div className="cc-runbar">
       <RunStatusBar
         state={state}
-        step={runStep(input)}
+        step={step}
         startedAt={clock.startedAt}
         elapsed={busy ? undefined : clock.elapsed}
         labels={LABELS}

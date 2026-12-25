@@ -28,7 +28,7 @@ test("every prompt owns what Claude did for it; history that starts mid-turn han
   const es = toEntries([say("earlier"), user("one"), c, result(idOf(c)), say("done"), user("two"), say("ok")]);
   const ts = promptTurns(es);
   assert.deepEqual(ts.map((t) => (t.user ? "prompt" : "lead")), ["lead", "prompt", "prompt"]);
-  assert.ok(ts[0]!.key.startsWith("lead:"));
+  assert.equal(ts[0]!.key, "lead");
   assert.equal(ts[1]!.body.length, 1);
 });
 

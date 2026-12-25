@@ -11,12 +11,13 @@ import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
 import { ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
 import { useAiLight } from "@neuralagent/ui";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, SessionBanner, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useClient, usePlatform } from "../../lib/store";
 import { act, armRewind, cycleMode, interrupt, memoryPrompt, rewindDistance, rewindSteps, runKeys, sendPrompt, serverActions, shellSteps } from "./actions";
 import { commandLine, mergeCommands, opensDialog, saveRecent, type Command } from "./commands";
 import { activityRows, checkpointRows, commandOptions, contextData, effortRows, findCommand, kitControl, modelRows, modelValue, rewindWhat, shownModes, usageData } from "./composerData";
 import { useNarrow, useRel } from "./cwd";
+import { NO_PAST, type Past } from "./bounded";
 import type { Entry } from "./entries";
 import { filesOf, pastedImages, readClipboardFiles } from "./files";
 import type { Gate } from "./Gate";
@@ -24,7 +25,7 @@ import { fastOf } from "./metaInfo";
 import { ADVISORS, advisorValue, DEFAULT_EFFORT, MODES, modeOf } from "./models";
 import type { Step } from "./promptState";
 import { SEND_NOW, TAKE_BACK } from "./queue";
-import { errorTitle, lastError } from "./transcriptData";
+import { errorTitle, type LastError } from "./transcriptData";
 import { flash, type ChatSession } from "./useChatSession";
 import { useDictation } from "./useDictation";
 import { useEndedAt, useStripItems } from "./useWork";
@@ -50,7 +51,10 @@ export interface ComposerProps {
   session: Session;
   meta: CvMeta;
   chat: ChatSession;
-  entries: Entry[];
+  /** The conversation, only while the rewind list is open: nothing else in here needs it. */
+  history: { entries: Entry[]; past: Past } | null;
+  /** The error the last turn ended with. */
+  error: LastError | null;
   tasks: CvTask[];
   busy: boolean;
   phone: boolean;
@@ -78,7 +82,8 @@ export interface ComposerProps {
   onActivityOpenChange: (open: boolean) => void;
 }
 
-export function Composer({ session, meta, chat, entries, tasks, busy, phone, focused, keys, empty, gate, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
+/** Memoised: it draws when something in it changes, not on every line Claude writes. */
+export const Composer = memo(function Composer({ session, meta, chat, history, error, tasks, busy, phone, focused, keys, empty, gate, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
   // The AI light as in Fluid Goo's Claude Code example: the field wears the Intelligence look and,
   // while Claude works, the light poured from the send button. The chat's (or the phone shell's)
   // `IntelligenceContext` decides the rest from Settings → Appearance (design.ts). It never
@@ -249,10 +254,13 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
   };
 
   // ── rewind: the library's sheet over our checkpoints, played like `/rewind` ──
-  const checkpoints = useMemo(() => checkpointRows(entries, rel), [entries, rel]);
+  // Worked out while the list is open; it keeps the last one while it closes.
+  const known = useRef(history);
+  if (history) known.current = history;
+  const { entries, past } = known.current ?? NO_HISTORY;
+  const checkpoints = useMemo(() => checkpointRows(entries, rel, past), [entries, past, rel]);
   const onRewind = (id: string, action: RewindAction) => {
-    const messages = entries.flatMap((e) => (e.t === "user" ? [e.m] : []));
-    const distance = rewindDistance(messages, id);
+    const distance = rewindDistance(prompts(entries, past), id);
     if (distance === null) return flash("That message is no longer in the conversation.");
     const what = rewindWhat(action);
     const steps: Step[] = [...(busy ? [{ wait: 350 } as Step] : []), ...rewindSteps(distance)];
@@ -299,7 +307,6 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
 
   // ── the banner: dictation, a limit that blocks the next message, or what the draft is ──
   // (Any other error is the turn's own line in the transcript: said once.)
-  const error = useMemo(() => (busy ? null : lastError(entries)), [entries, busy]);
   const limit = error && (error.code === "rate_limit" || error.code === "overloaded") ? error : null;
   const [dismissed, setDismissed] = useState<unknown>(null);
   let banner: ReactNode;
@@ -458,4 +465,12 @@ export function Composer({ session, meta, chat, entries, tasks, busy, phone, foc
       <input ref={anyFile} type="file" multiple hidden onChange={(e) => (pick(e.target.files), (e.target.value = ""))} />
     </div>
   );
+});
+
+const NO_HISTORY: { entries: Entry[]; past: Past } = { entries: [], past: NO_PAST };
+
+/** The owner's messages, those that left memory included. */
+function prompts(entries: Entry[], past: Past) {
+  const ids = new Set(past.prompts.map((m) => m.id));
+  return [...past.prompts, ...entries.flatMap((e) => (e.t === "user" && !ids.has(e.m.id) ? [e.m] : []))];
 }

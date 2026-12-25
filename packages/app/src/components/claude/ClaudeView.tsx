@@ -9,22 +9,25 @@
  * dock and the shell's scroller is the conversation's) and the old phone frame (own scroller,
  * composer in place). The view sizes itself from its own width, never the viewport.
  */
-import type { CvTask, Session } from "@neuralagent/protocol";
+import type { CvMessage, CvTask, Session } from "@neuralagent/protocol";
 import { useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
 import { Button, ChatGreeting, Dialog, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { last } from "../../lib/last";
 import { usePhoneNav } from "../../lib/phoneRoute";
 import { sessionStateOf } from "../../lib/status";
 import { Docked, useShellSlots } from "../../lib/shellSlots";
 import { useClient } from "../../lib/store";
 import { KeyBar } from "../KeyBar";
 import { TerminalView } from "../TerminalView";
+import { useOnScreen } from "../workspace/onScreen";
 import { act, requestRewind, serverActions, STOP_AGENTS } from "./actions";
+import { withPrompt } from "./bounded";
 import { ChatScroll, type ChatScrollHandle } from "./ChatScroll";
 import { Composer } from "./Composer";
 import { CwdContext, NarrowContext } from "./cwd";
-import { lastTurn, latestTodo, openTools, pendingUse } from "./entries";
+import { lastTurn, latestTodo, openTools, pendingUse, type Entry } from "./entries";
 import { filesOf } from "./files";
 import { useGate } from "./Gate";
 import { ImageSidContext } from "./Images";
@@ -70,6 +73,7 @@ export function ClaudeView(props: ClaudeViewProps) {
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
+const ENDED = <p className="cc-ended">This session has ended.</p>;
 
 function Chat({ session, webgl, onFocus, focused = true, keys = focused }: ClaudeViewProps) {
   const sid = session.id;
@@ -80,7 +84,8 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   const shell = useMobileShell();
   /** The phone shell scrolls the conversation and holds the composer in its dock. */
   const docked = !!slots.dock;
-  const { conv, loadOlder, loadingOlder } = useConversation(sid, session.started_at);
+  // Behind another tab or workspace nothing is drawn; the conversation goes on (conversationStore.ts).
+  const { conv, past, loadOlder, loadingOlder, keep } = useConversation(sid, session.started_at, { paused: !useOnScreen() });
   const [terminal, setTerminal] = useState<string | null>(null);
   const scroll = useRef<ChatScrollHandle>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -96,7 +101,8 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   }, []);
 
   // A sent message shows at once; the transcript's own copy replaces it a moment later.
-  const sent = usePendingPrompt(sid, conv.messages, conv.meta, session.alive);
+  const messages = useMemo(() => withPrompt(conv.messages, past), [conv.messages, past]);
+  const sent = usePendingPrompt(sid, messages, conv.meta, session.alive);
   const entries = useEntries(sent.messages);
   const tail = useMemo(() => lastTurn(entries), [entries]);
 
@@ -173,10 +179,11 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   const showComposer = session.alive;
 
   // ── what Claude does right now: the last line of the running turn ──
-  const turnStart = useMemo(() => [...entries].reverse().find((e) => e.t === "user")?.m.ts, [entries]);
+  const turnStart = useMemo(() => last(entries, (e): e is Extract<Entry, { t: "user" }> => e.t === "user")?.m.ts, [entries]);
   const lastPiece = tail?.pieces[tail.pieces.length - 1];
-  const activity: Activity | null =
-    working && !prompt ? { state: openIds.size ? "working" : lastPiece?.t === "text" ? "writing" : "thinking", label: activityWord(conv.meta.activity) || undefined, startedAt: turnStart || undefined } : null;
+  const doing = !working || prompt ? null : openIds.size ? "working" : lastPiece?.t === "text" ? "writing" : "thinking";
+  const word = activityWord(conv.meta.activity);
+  const activity = useMemo((): Activity | null => (doing ? { state: doing, label: word || undefined, startedAt: turnStart || undefined } : null), [doing, word, turnStart]);
 
   // ── the AI light and the run bar, as in Fluid Goo's Claude Code example ──
   // Where it shows comes from Settings → Appearance (design.ts, default: everywhere). It depends
@@ -185,10 +192,10 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   const light = useAiLight();
   const lightStatus = asking ? "waiting" : working ? "working" : sessionStateOf(session.status, session.alive);
   const lightPlan = useLightPlan(light, lightStatus);
-  const failed = useMemo(() => !working && lastError(entries) !== null, [entries, working]);
+  const error = useMemo(() => (working ? null : lastError(entries)), [entries, working]);
+  const failed = error !== null;
   const askingKind = asking ? (prompt?.kind ?? "permission") : null;
   const writing = lastPiece?.t === "text";
-  const word = activityWord(conv.meta.activity);
   // One object per change of what the run bar says (RunBar is memoised on it).
   const runInput: RunInput = useMemo(() => ({ working, asking: askingKind, pending: open, writing, word, failed }), [working, askingKind, open, writing, word, failed]);
   // The phone's island says the same phrase (`useRunStep`).
@@ -207,8 +214,19 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   }, [shell]);
 
   const empty = conv.ready && sent.messages.length === 0;
-  const openTerminal = () => (onFocus(), setTerminal("menu"));
-  const stalled =
+  // Callbacks and nodes for the memoised transcript and composer: one identity while they mean the same.
+  const focus = useRef(onFocus);
+  focus.current = onFocus;
+  const openTerminal = useCallback(() => (focus.current(), setTerminal("menu")), []);
+  const showTerminal = useCallback((why: string) => setTerminal(why || "menu"), []);
+  const toggleTodos = useCallback(() => setTodosOpen((o) => !o), []);
+  const all = useRef<CvMessage[]>([]);
+  all.current = conv.messages;
+  const older = useRef(past);
+  older.current = past;
+  const rewind = useCallback((m: CvMessage) => (focus.current(), void requestRewind(sid, m.id, [...older.current.prompts, ...all.current])), [sid]);
+  const history = useMemo(() => (chat.rewindOpen ? { entries, past } : null), [chat.rewindOpen, entries, past]);
+  const stalled = useMemo(() =>
     sent.stall === "no-transcript" ? (
       <TranscriptNotice kind="info" detail="This agent may not be the Claude Code CLI, or it is still starting. Its terminal shows what happened." action={{ label: "Open the terminal", onClick: openTerminal }}>
         Nothing from Claude Code yet
@@ -217,11 +235,11 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
       <TranscriptNotice kind="info" detail="The terminal may be waiting for something." action={{ label: "Open the terminal", onClick: openTerminal }}>
         Claude has not picked up your message yet
       </TranscriptNotice>
-    ) : null;
+    ) : null, [sent.stall, openTerminal]);
   const folder = session.cwd.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
   // Ended before a word was said: what happened, not a greeting (the CLI failed to start, say).
   const endedEarly = !session.alive && empty;
-  const greeting = endedEarly ? (
+  const greeting = useMemo(() => endedEarly ? (
     <div className="cc-empty">
       {/* No "Open the terminal": an ended session's terminal can be empty; its last line is here. */}
       <TranscriptNotice kind={failedOf(session) ? "error" : "info"} detail={endedWhy(session)}>
@@ -232,14 +250,15 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
     <div className="cc-empty">
       <ChatGreeting title={greetingWord()} description={[conv.meta.model && modelName(conv.meta.model), folder].filter(Boolean).join(" · ") || undefined} suggestions={[]} />
     </div>
-  );
+  ), [endedEarly, session, conv.meta.model, folder]);
 
   const composer = showComposer ? (
     <Composer
       session={session}
       meta={conv.meta}
       chat={chat}
-      entries={entries}
+      history={history}
+      error={error}
       tasks={tasks.list}
       busy={working}
       phone={phone}
@@ -247,12 +266,12 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
       keys={keys}
       empty={empty}
       gate={gate}
-      onTerminal={(why) => setTerminal(why || "menu")}
+      onTerminal={showTerminal}
       onSent={sent.add}
       onSubmitted={follow}
       onAgent={openTask}
       onOutput={setOutput}
-      onTodoToggle={hasTodos ? () => setTodosOpen((o) => !o) : undefined}
+      onTodoToggle={hasTodos ? toggleTodos : undefined}
       activityOpen={activityOpen}
       onActivityOpenChange={setActivityOpen}
     />
@@ -281,6 +300,8 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
             <ChatScroll
               ref={scroll}
               entries={entries}
+              headless={messages !== conv.messages}
+              keep={keep}
               resetKey={`${sid}|${session.started_at}`}
               more={conv.more}
               loadingOlder={loadingOlder}
@@ -294,12 +315,12 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
               empty={conv.ready ? greeting : null}
               todosOpen={hasTodos ? todosOpen : undefined}
               onTodosOpen={setTodosOpen}
-              onRewind={session.alive ? (m) => (onFocus(), void requestRewind(sid, m.id, conv.messages)) : undefined}
+              onRewind={session.alive ? rewind : undefined}
               hover={!phone}
               shell={docked}
               onFollow={follow}
               // On the phone the shell says it (its stopped banner sits in the dock).
-              bottom={!session.alive && !docked ? endedEarly ? null : <p className="cc-ended">This session has ended.</p> : stalled}
+              bottom={!session.alive && !docked ? (endedEarly ? null : ENDED) : stalled}
             />
 
             {docked ? (
