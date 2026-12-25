@@ -38,10 +38,10 @@ import {
   type NavItem,
   type NavSection,
 } from "fluid-goo";
+import { LogoMark } from "@neuralagent/ui";
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { AccountRow } from "../AccountRow";
 import { addWorkspaceFlow, changeFolderFlow } from "../AddWorkspace";
-import { BrandMark } from "../BrandMark";
 import { UpdateBadge } from "../UpdateBadge";
 import { writeClipboard } from "../../lib/clipboard";
 import { PAGE, type PageDef } from "../../lib/nav";
@@ -60,7 +60,7 @@ export function SidebarHead({ onSearch }: { onSearch: () => void }) {
   return (
     <div className="na-side__head">
       <div className="na-side__brand" data-tauri-drag-region>
-        <BrandMark size={20} className="na-side__mark" />
+        <LogoMark size={20} />
         <span>NeuralAgent</span>
       </div>
       <div data-tour="search">

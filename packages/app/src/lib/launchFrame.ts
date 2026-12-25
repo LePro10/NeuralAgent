@@ -2,21 +2,13 @@
 // dev.html, the web remote /app/) by a Vite plugin, so it paints before any JavaScript runs: the
 // appearance/scheme/accent from localStorage, then the NeuralAgent mark centred on the window colour.
 // lib/launch.ts animates this same element and lifts it once the app is ready; the Android splash
-// (apps/android res/drawable/launch_mark_*.xml) draws the identical frame natively. See docs/notes/launch.md.
+// (apps/android res/drawable/launch_mark.xml) draws the identical frame natively. See docs/notes/launch.md.
 //
 // No <style> element and no `style="…"`: Tauri gives inline <style> tags a CSP nonce, which turns
 // off 'unsafe-inline' for the whole desktop page. Styles live in styles/launch.css, which the
 // production build links render-blocking in <head>, so they are there for the first paint.
 // Kept free of browser and React imports: the Vite configs import it.
-
-/** The mark's panes in the 64-unit grid of BrandMark. The middle one (index 2) carries the accent. */
-export const MARK_PANES = [
-  { x: 8, y: 8, w: 10, h: 48 },
-  { x: 20, y: 9, w: 12, h: 14 },
-  { x: 26, y: 25, w: 12, h: 14 },
-  { x: 32, y: 41, w: 12, h: 14 },
-  { x: 46, y: 8, w: 10, h: 48 },
-] as const;
+import { AGENT, FARBEN, svg } from "../../../ui/ui/lib/neuralmarke.ts";
 
 /** Rendered size of the mark (CSS px = Android dp). The native splash draws it the same size. */
 export const MARK_PX = 64;
@@ -39,17 +31,21 @@ export const THEME_SCRIPT =
   `if(${JSON.stringify(DESIGN_ACCENTS)}.indexOf(d.accent)>=0)h.style.setProperty("--fg-accent","var(--fg-system-"+d.accent+")");` +
   `if(typeof d.tint=="number"&&d.tint>=0&&d.tint<=1)h.style.setProperty("--fg-tint",String(d.tint))}catch(e){}`;
 
+/** The app icon at 64 px, exactly neuralmarke/dist/agent/svg/icon.svg, in one line. */
+const MARK = svg(AGENT, { stufe: "voll" }).replace(/\n/g, "");
+/** Its dot: the cursor of the prompt, the one part that moves. */
+const DOT = `<circle cx="${AGENT.punkt[0]}" cy="${AGENT.punkt[1]}" r="2.8" fill="${FARBEN.blau}"/>`;
+
+/** The two layers of the mark: the icon without its dot, and the dot alone. */
+export const MARK_LAYERS = [MARK.replace(DOT, ""), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" class="nl-dot">${DOT}</svg>`] as const;
+
 /**
  * The launch element: the mark on the window colour (no lights, no bloom: the window has one light,
- * and it comes with the app). The
- * mark's panes are plain elements, not SVG: their transforms then run on the compositor and stay
- * smooth while the app's script is still busy starting (SVG children animate on the main thread).
- * Their geometry is in styles/launch.css (a test keeps it equal to MARK_PANES).
+ * and it comes with the app). The dot is a drawing of its own above the still one: the opacity of a
+ * whole <svg> runs on the compositor and stays smooth while the app's script is still busy starting
+ * (what is inside an SVG animates on the main thread).
  */
-export const LAUNCH_MARKUP =
-  `<div id="na-launch" aria-hidden="true">` +
-  `<div class="nl-mark">${MARK_PANES.map((_, i) => (i === 2 ? '<i class="nl-a"></i>' : "<i></i>")).join("")}</div>` +
-  `</div>`;
+export const LAUNCH_MARKUP = `<div id="na-launch" aria-hidden="true"><div class="nl-mark">${MARK_LAYERS.join("")}</div></div>`;
 
 /** Where an entry page wants the frame: first thing in <body>. */
 export const LAUNCH_MARKER = "<!--launch-->";

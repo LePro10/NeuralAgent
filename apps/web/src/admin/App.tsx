@@ -1,6 +1,6 @@
 import { Button, EmptyState, Skeleton, SignOutIcon, NosignIcon, ExclamationmarkTriangleFillIcon } from "fluid-goo";
 import { useCallback, useEffect, useState } from "react";
-import { BrandMark } from "../brand";
+import { LogoMark } from "@neuralagent/ui";
 import { ApiError, api, finishSignIn, hasStoredSession, onSignedOut, restore, signOut, type Session } from "./api";
 import { Dashboard } from "./Dashboard";
 import { SignIn } from "./SignIn";
@@ -18,7 +18,7 @@ export function Screen({ children }: { children: React.ReactNode }) {
     <main className="na-admin-gate">
       <div className="na-admin-gate__column">
         <a href="/" className="na-admin-gate__brand" aria-label="NeuralAgent">
-          <BrandMark size={28} />
+          <LogoMark size={28} />
           <span>NeuralAgent</span>
         </a>
         {children}

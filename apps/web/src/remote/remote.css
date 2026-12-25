@@ -36,9 +36,6 @@
   line-height: var(--fg-leading-headline);
   text-decoration: none;
 }
-.na-remote__brand svg {
-  --color-accent: var(--fg-accent);
-}
 .na-remote__head {
   display: flex;
   flex-direction: column;

@@ -235,11 +235,6 @@
   user-select: none;
 }
 
-.na-side__mark {
-  flex: none;
-  color: var(--fg-label);
-}
-
 /* The search field only opens the palette: it reads as a field, and behaves as a button. */
 .na-side__search {
   cursor: pointer;

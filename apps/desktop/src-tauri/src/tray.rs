@@ -117,13 +117,23 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
-/// The NeuralAgent mark (two posts and three steps, as in `docs/brand/neuralagent-mark.svg`)
-/// drawn in black on transparent, `size` pixels square, with soft edges.
+/// The NeuralAgent mark (logo system "Impuls", `packages/ui/ui/lib/neuralmarke.ts`, its drawing
+/// for small sizes) in black on transparent, `size` pixels square, with soft edges: a template
+/// image, so there is no tile and no blue. The line ends a little before the dot here, because in
+/// one colour the two would run together.
 fn mark(size: u32) -> Image<'static> {
-    // x, y, width, height, radius on the 64-unit grid of the SVG.
-    const RECTS: [(f32, f32, f32, f32, f32); 5] =
-        [(8., 8., 10., 48., 3.), (46., 8., 10., 48., 3.), (20., 9., 12., 14., 3.), (26., 25., 12., 14., 3.), (32., 41., 12., 14., 3.)];
-    let scale = size as f32 / 64.0;
+    // Start, end and radius of each stroke on the logo's 48-unit grid; the dot has no length.
+    const STROKES: [((f32, f32), (f32, f32), f32); 4] = [
+        ((10., 14.), (19., 23.), 1.75),
+        ((19., 23.), (10., 32.), 1.75),
+        ((18., 32.), (30.5, 32.), 1.75),
+        ((39., 32.), (39., 32.), 4.4),
+    ];
+    // The square of the grid that is shown: the mark without the air its tile has around it.
+    const LEFT: f32 = 6.5;
+    const TOP: f32 = 4.5;
+    const SIDE: f32 = 38.;
+    let scale = size as f32 / SIDE;
     let mut rgba = vec![0u8; (size * size * 4) as usize];
     for py in 0..size {
         for px in 0..size {
@@ -131,8 +141,9 @@ fn mark(size: u32) -> Image<'static> {
             let mut hits = 0;
             for sy in 0..4 {
                 for sx in 0..4 {
-                    let (x, y) = ((px as f32 + (sx as f32 + 0.5) / 4.0) / scale, (py as f32 + (sy as f32 + 0.5) / 4.0) / scale);
-                    if RECTS.iter().any(|&(rx, ry, w, h, r)| inside(x, y, rx, ry, w, h, r)) {
+                    let x = LEFT + (px as f32 + (sx as f32 + 0.5) / 4.0) / scale;
+                    let y = TOP + (py as f32 + (sy as f32 + 0.5) / 4.0) / scale;
+                    if STROKES.iter().any(|&(a, b, r)| near(x, y, a, b, r)) {
                         hits += 1;
                     }
                 }
@@ -144,12 +155,10 @@ fn mark(size: u32) -> Image<'static> {
     Image::new_owned(rgba, size, size)
 }
 
-fn inside(x: f32, y: f32, rx: f32, ry: f32, w: f32, h: f32, r: f32) -> bool {
-    if x < rx || y < ry || x > rx + w || y > ry + h {
-        return false;
-    }
-    // Distance into the rounded corner, if the point is in a corner square.
-    let cx = x.clamp(rx + r, rx + w - r);
-    let cy = y.clamp(ry + r, ry + h - r);
-    (x - cx).powi(2) + (y - cy).powi(2) <= r * r
+/// Whether the point lies within `r` of the line from `a` to `b` (round ends).
+fn near(x: f32, y: f32, a: (f32, f32), b: (f32, f32), r: f32) -> bool {
+    let (vx, vy) = (b.0 - a.0, b.1 - a.1);
+    let len = vx * vx + vy * vy;
+    let t = if len > 0. { (((x - a.0) * vx + (y - a.1) * vy) / len).clamp(0., 1.) } else { 0. };
+    (x - a.0 - t * vx).powi(2) + (y - a.1 - t * vy).powi(2) <= r * r
 }

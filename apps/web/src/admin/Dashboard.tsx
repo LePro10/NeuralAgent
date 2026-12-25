@@ -17,8 +17,8 @@ import {
   TrayIcon,
   type NavSection,
 } from "fluid-goo";
+import { LogoMark } from "@neuralagent/ui";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { BrandMark } from "../brand";
 import { Activity } from "./Activity";
 import { ApiKeys } from "./ApiKeys";
 import { api, type Session } from "./api";
@@ -125,7 +125,7 @@ export function Dashboard({ session, onSignOut }: { session: Session; onSignOut:
       sidebarStyle="docked"
       sidebarHeader={
         <a href="/" className="na-admin__brand" aria-label="NeuralAgent">
-          <BrandMark size={22} />
+          <LogoMark size={22} />
           <span>NeuralAgent</span>
         </a>
       }

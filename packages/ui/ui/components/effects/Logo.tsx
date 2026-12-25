@@ -11,10 +11,15 @@
  */
 import { useEffect, useRef } from 'react';
 import { prefersReducedMotion } from '../../lib/motion';
-import { AGENT, svg, stufeFuer, type SvgOpt } from '../../lib/neuralmarke';
+import { AGENT, svg, stufeFuer, type Stufe, type SvgOpt } from '../../lib/neuralmarke';
 
-/** Detail level: the full logo (like icon.svg) from 24 px, the system's small-size rule below. */
-export const markeStufe = (px: number) => (px >= 24 ? 'voll' : stufeFuer(px));
+/**
+ * Detail level by size: below 40 px three strong strokes and the dot, below 64 px the beaded line
+ * without the grid, from 64 px the full drawing. The system itself goes to the beads at 24 px,
+ * which holds on a dense screen; on a plain one they run together into a grey line up to about
+ * 36 px (looked at 16 to 40 px, light and dark).
+ */
+export const markeStufe = (px: number): Stufe => (px < 40 ? 'mini' : stufeFuer(px));
 
 /** The logo as an SVG string (viewBox 48, fills its box). */
 export function markeSvg(px: number, opt: SvgOpt = {}) {

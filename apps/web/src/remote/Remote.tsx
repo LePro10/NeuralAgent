@@ -1,7 +1,7 @@
 import { App as AgentApp, bindCallAudio, DaemonProvider, HostUpdateWatcher, launch as launchScreen, LaunchNote, updateNotice, useClient, useDaemon, useLaunch, type Platform } from "@neuralagent/app";
 import { DaemonClient } from "@neuralagent/protocol";
 import { parsePairLink, type RelayDevice } from "@neuralagent/remote";
-import { Page, detectPlatform, toast } from "@neuralagent/ui";
+import { LogoMark, Page, detectPlatform, toast } from "@neuralagent/ui";
 import {
   ArrowClockwiseIcon,
   Banner,
@@ -24,7 +24,6 @@ import {
   WaveformPathEcgIcon,
 } from "fluid-goo";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BrandMark } from "../brand";
 import {
   disablePush,
   doneOpening,
@@ -62,7 +61,7 @@ function Screen({ title, lead, children, ready = true }: { title?: ReactNode; le
     <main className="na-remote">
       <div className="na-remote__column">
         <a href="/" className="na-remote__brand" aria-label="NeuralAgent">
-          <BrandMark size={28} />
+          <LogoMark size={28} />
           <span>NeuralAgent</span>
         </a>
         {(title || lead) && (

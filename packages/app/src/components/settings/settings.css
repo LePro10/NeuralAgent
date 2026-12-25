@@ -502,15 +502,10 @@
 }
 
 .na-set-about__mark {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
   margin-bottom: var(--fg-space-2);
-  border-radius: var(--fg-radius-lg);
-  background: var(--fg-surface-raised);
-  color: var(--fg-label);
-  box-shadow: inset 0 0 0 1px var(--fg-separator);
+  /* The tile's own corner; on the dark page it is the hairline that gives the tile its shape. */
+  border-radius: 22.4%;
+  box-shadow: 0 0 0 1px var(--fg-separator);
 }
 
 .na-set-about__name {

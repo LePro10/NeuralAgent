@@ -3,10 +3,10 @@
  * still: the first frame: the mark on Fluid Goo's window colour (`--fg-window`: its light and
  *        dark window grey tinted with the accent; the theme script sets the saved accent and tint
  *        before the first paint), so the app's window comes up under it without a colour step.
- * play:  ~0.6 s: the mark's panes pulse once, left bar to right bar.
- * wait:  still not ready: the accent pane breathes slowly (no spinner).
+ * play:  ~0.6 s: the mark's dot blinks once, as the cursor of the prompt it stands behind.
+ * wait:  still not ready: the dot breathes slowly (no spinner).
  * out:   the launch layer dissolves into the app while the mark grows towards you.
- * Only opacity and transform animate. Reduced motion: no pulse or breathing, a plain fade out.
+ * Only opacity and transform animate. Reduced motion: no blink or breathing, a plain fade out.
  */
 #na-launch {
   position: fixed;
@@ -20,25 +20,17 @@
   -webkit-user-select: none;
   user-select: none;
 }
-/* The mark: MARK_PANES (lib/launchFrame.ts) from its 64-unit grid, cropped to 8..56, at 64px. */
+/* The mark (the app icon) at 64px: two drawings, the still one and the dot over it. */
 #na-launch .nl-mark {
-  --u: calc(64px / 48);
   position: relative;
   width: 64px;
   height: 64px;
 }
-#na-launch .nl-mark i {
+#na-launch .nl-mark svg {
   position: absolute;
-  border-radius: calc(3 * var(--u));
-  background: var(--fg-label);
-}
-#na-launch .nl-mark i:nth-child(1) { left: calc(0 * var(--u)); top: calc(0 * var(--u)); width: calc(10 * var(--u)); height: calc(48 * var(--u)); }
-#na-launch .nl-mark i:nth-child(2) { left: calc(12 * var(--u)); top: calc(1 * var(--u)); width: calc(12 * var(--u)); height: calc(14 * var(--u)); }
-#na-launch .nl-mark i:nth-child(3) { left: calc(18 * var(--u)); top: calc(17 * var(--u)); width: calc(12 * var(--u)); height: calc(14 * var(--u)); }
-#na-launch .nl-mark i:nth-child(4) { left: calc(24 * var(--u)); top: calc(33 * var(--u)); width: calc(12 * var(--u)); height: calc(14 * var(--u)); }
-#na-launch .nl-mark i:nth-child(5) { left: calc(38 * var(--u)); top: calc(0 * var(--u)); width: calc(10 * var(--u)); height: calc(48 * var(--u)); }
-#na-launch .nl-mark .nl-a {
-  background: var(--fg-accent);
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 /* Text and buttons when the start takes long (LaunchNote): below the mark, the mark stays put. */
 #na-launch .nl-note {
@@ -56,14 +48,10 @@
 }
 
 /* play */
-#na-launch[data-phase="play"] .nl-mark i { animation: nl-pulse 0.56s cubic-bezier(0.34, 1.36, 0.64, 1) both; }
-#na-launch[data-phase="play"] .nl-mark i:nth-child(2) { animation-delay: 0.06s; }
-#na-launch[data-phase="play"] .nl-mark i:nth-child(3) { animation-delay: 0.12s; }
-#na-launch[data-phase="play"] .nl-mark i:nth-child(4) { animation-delay: 0.18s; }
-#na-launch[data-phase="play"] .nl-mark i:nth-child(5) { animation-delay: 0.24s; }
+#na-launch[data-phase="play"] .nl-dot { animation: nl-blink 0.6s linear both; }
 
 /* wait */
-#na-launch[data-phase="wait"] .nl-mark .nl-a { animation: nl-breathe 1.8s ease-in-out infinite; }
+#na-launch[data-phase="wait"] .nl-dot { animation: nl-breathe 1.8s ease-in-out infinite; }
 
 /* out: one fading layer; inside it only the mark moves (no nested opacity animations, which some
    Android WebViews composite wrongly, and nothing on the app itself, which would re-raster it). */
@@ -71,16 +59,16 @@
 #na-launch[data-phase="out"] .nl-mark { animation: nl-lift 0.42s cubic-bezier(0.32, 0.72, 0, 1) both; }
 
 @keyframes nl-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes nl-pulse { 0%, 100% { transform: none; } 38% { transform: scale(0.82); } }
+@keyframes nl-blink { 0%, 18%, 66%, 100% { opacity: 1; } 24%, 60% { opacity: 0; } }
 @keyframes nl-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 @keyframes nl-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes nl-lift { from { transform: none; } to { transform: scale(1.18); } }
 
-/* Reduced motion (system or the in-app switch): no pulse, no breathing; the exit still fades,
+/* Reduced motion (system or the in-app switch): no blink, no breathing; the exit still fades,
    briefly. The ID outranks the global `* { animation-duration: .01ms !important }`. */
 @media (prefers-reduced-motion: reduce) {
-  #na-launch[data-phase] .nl-mark i, #na-launch[data-phase] .nl-mark .nl-a, #na-launch[data-phase="out"] .nl-mark { animation: none !important; }
+  #na-launch[data-phase] .nl-dot, #na-launch[data-phase="out"] .nl-mark { animation: none !important; }
   #na-launch[data-phase="out"] { animation-duration: 0.22s !important; }
 }
-.reduce-motion #na-launch[data-phase] .nl-mark i, .reduce-motion #na-launch[data-phase] .nl-mark .nl-a, .reduce-motion #na-launch[data-phase="out"] .nl-mark { animation: none !important; }
+.reduce-motion #na-launch[data-phase] .nl-dot, .reduce-motion #na-launch[data-phase="out"] .nl-mark { animation: none !important; }
 .reduce-motion #na-launch[data-phase="out"] { animation-duration: 0.22s !important; }

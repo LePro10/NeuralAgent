@@ -1,6 +1,6 @@
 // The launch screen: one element (#na-launch, lib/launchFrame.ts) that is on screen from the first
 // paint of the page until the app is ready, the same on the desktop, in the browser and on Android.
-// It plays its short motion once, then waits (the accent pane breathes) and lifts as soon as
+// It plays its short motion once, then waits (the mark's dot breathes) and lifts as soon as
 // whoever shows real content calls `launch.done()`, but never before the motion has played.
 // While it is up nothing else is shown: no "Connecting…", no spinners, no "not connected" for a
 // start that is just slow. Only after `GRACE_MS` may a screen say what is wrong (LaunchNote).

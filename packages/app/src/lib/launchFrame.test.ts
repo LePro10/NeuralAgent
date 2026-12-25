@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { DESIGN_ACCENTS, LAUNCH_MARKER, LAUNCH_MARKUP, MARK_PANES, SCHEME_ACCENT, THEME_SCRIPT, launchFrame } from "./launchFrame.ts";
+import { FARBEN } from "../../../ui/ui/lib/neuralmarke.ts";
+import { DESIGN_ACCENTS, LAUNCH_MARKER, LAUNCH_MARKUP, MARK_LAYERS, SCHEME_ACCENT, THEME_SCRIPT, launchFrame } from "./launchFrame.ts";
 
 test("the inline theme script uses each scheme's own accent (lib/theme.ts SCHEMES)", () => {
   const theme = readFileSync(new URL("./theme.ts", import.meta.url), "utf8");
@@ -36,17 +37,24 @@ test("the theme script knows the same accents as the design settings", () => {
 
 test("the first frame has no inline styles (Tauri's CSP nonce would block all others)", () => {
   assert.doesNotMatch(LAUNCH_MARKUP, /style=|<style/);
-  assert.equal(LAUNCH_MARKUP.match(/<i[ >]/g)?.length, MARK_PANES.length);
+  assert.doesNotMatch(LAUNCH_MARKUP, /class="nm-/);
 });
 
-test("launch.css places the panes like MARK_PANES", () => {
-  const css = readFileSync(new URL("../styles/launch.css", import.meta.url), "utf8");
-  MARK_PANES.forEach((p, i) => {
-    const m = css.match(new RegExp(`i:nth-child\\(${i + 1}\\) \\{([^}]*)\\}`));
-    assert.ok(m, `pane ${i + 1}`);
-    const n = [...m[1].matchAll(/calc\((\d+) \* var\(--u\)\)/g)].map((x) => Number(x[1]));
-    assert.deepEqual(n, [p.x - 8, p.y - 8, p.w, p.h], `pane ${i + 1}`);
-  });
+test("the mark's dot is a layer of its own (the blink would show a second one under it)", () => {
+  const [still, dot] = MARK_LAYERS;
+  assert.ok(!still.includes(FARBEN.blau));
+  assert.equal(dot.split(`fill="${FARBEN.blau}"`).length, 2);
+});
+
+test("the Android splash draws the same mark at the same size", () => {
+  const xml = readFileSync(new URL("../../../../apps/android/android/app/src/main/res/drawable/launch_mark.xml", import.meta.url), "utf8");
+  const mark = MARK_LAYERS.join("");
+  // 288dp for 108 units: the 24-unit tile is 64dp.
+  assert.match(xml, /scaleX="0\.5" android:scaleY="0\.5" android:translateX="42" android:translateY="42"/);
+  for (const [, d] of mark.matchAll(/<path d="([^"]+)"/g)) assert.ok(xml.includes(`pathData="${d}"`), d);
+  const circles = [...mark.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)].map((m) => m.slice(1).map(Number) as [number, number, number]);
+  assert.equal(xml.match(/0 1,0/g)?.length, 2 * circles.length);
+  for (const [x, y, r] of circles) assert.ok(xml.includes(`"M${Number((x - r).toFixed(2))},${y}a${r},${r} 0 1,0`), `circle ${x},${y}`);
 });
 
 test("the plugin replaces the marker and leaves other pages alone", () => {

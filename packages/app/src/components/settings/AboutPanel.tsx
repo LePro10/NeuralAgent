@@ -14,12 +14,12 @@ import {
   SettingsGroup,
   SparklesIcon,
 } from "fluid-goo";
+import { LogoMark } from "@neuralagent/ui";
 import { useEffect } from "react";
 import { checkHostUpdate, installHostUpdate, useHostUpdate, watchHostUpdate } from "../../lib/host";
 import { requestTour } from "../../lib/settingsRoute";
 import { useClient, usePlatform } from "../../lib/store";
 import { applyUpdate, checkNow, openUpdateDialog, useUpdates } from "../../lib/updates";
-import { BrandMark } from "../BrandMark";
 import { CHANGELOG_URL } from "../ReleaseNotes";
 import { Controls, Stack, Value } from "./kit";
 
@@ -37,7 +37,7 @@ export function AboutPanel({ hostName }: { hostName: string | null }) {
     <Stack>
       <header className="na-set-about">
         <span className="na-set-about__mark">
-          <BrandMark size={34} />
+          <LogoMark size={64} />
         </span>
         <div className="na-set-about__name">NeuralAgent</div>
         {u.current && <div className="na-set-about__version">Version {u.current}</div>}

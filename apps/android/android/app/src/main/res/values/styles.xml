@@ -31,12 +31,12 @@
     <!-- The same, pinned to one appearance (NativePlugin.launchTheme, Android 13+). -->
     <style name="AppTheme.Launch.Dark" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/na_dark_bg</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/launch_mark_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/launch_mark</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
     <style name="AppTheme.Launch.Light" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/na_light_bg</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/launch_mark_light</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/launch_mark</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>
