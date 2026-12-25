@@ -19,6 +19,7 @@ import { PaneTree, type TreeCtx } from "./PaneTree";
 import { isAppShortcut } from "./TerminalView";
 import { NewTabDialog } from "./workspace/NewTab";
 import { DragGhost } from "./workspace/PaneDrag";
+import { useZoomMotion } from "./workspace/zoomMotion";
 import { takeRequest, useWorkspaceRequest } from "./workspace/requests";
 import { useSeen } from "./workspace/useSeen";
 import { twinNumbers } from "./workspace/twins";
@@ -66,13 +67,14 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
   // A tab switch, a split, a zoom or new sizes resize the panes' scrollers: no scrollbar flashes (R12).
   useSettling(null, tab ? `${tab.id}|${tab.zoomed ?? ""}|${shapeOf(tab.root)}` : "");
 
-  // One agent has the workspace to itself (one pane in one tab, or a zoomed one): it needs no header
-  // row under the toolbar, the toolbar is its header (WorkspaceBar.tsx, Pane.tsx). A preview and the
-  // files bring a toolbar of their own and keep it.
+  // One agent has the workspace to itself (one pane in one tab): it needs no header row under the
+  // toolbar, the toolbar is its header (WorkspaceBar.tsx, Pane.tsx). A preview and the files bring a
+  // toolbar of their own and keep it. A zoomed pane keeps its header: it grows with the pane, so the
+  // button that brings the wall back stays in the pane's corner, and nothing is built anew meanwhile.
   const alone = useMemo(() => {
     if (!layout || !tab || layout.tabs.length > 1) return null;
     const all = panes(tab.root);
-    const one = all.length === 1 ? all[0] : all.find((x) => x.id === tab.zoomed);
+    const one = all.length === 1 ? all[0] : undefined;
     return one && (one.content.kind === "terminal" || one.content.kind === "empty") ? one.id : null;
   }, [layout, tab]);
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
@@ -226,6 +228,7 @@ function TabWall({ tab, front, alone, wall, workspaceId, sessions, webgl, action
       el.removeAttribute("data-back");
     };
   }, [shown, front]);
+  useZoomMotion(box, tab.zoomed, front);
   const ref = (el: HTMLDivElement | null) => {
     box.current = el;
     if (wall) wall.current = el;

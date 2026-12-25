@@ -187,7 +187,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       zoomed,
       actions,
       compact: size === "s",
-      shown: { split: false, zoom: size !== "s" && (!alone || zoomed) },
+      shown: { split: false, zoom: size !== "s" && !alone },
       onRename: () => setRenaming(paneId),
       onChanges: () => session && showChanges(workspaceId, session.id),
     });
@@ -218,8 +218,9 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
     <div className="na-pane__actions" role="toolbar" aria-label={`${title}: pane`}>
       {isClaude && sid && size !== "s" && <ClaudeViewSwitch sid={sid} labels={size === "l"} />}
       {/* The same size in every header (a preview's address row sizes its own buttons to it). */}
-      <GlassGroup size={alone ? "md" : "sm"} className="na-pane__group">
-        {size !== "s" && (!alone || zoomed) && (
+      {/* Built anew for a zoom: the group's glass springs after its own place, and across the window that reads as a slide. */}
+      <GlassGroup key={String(zoomed)} size={alone ? "md" : "sm"} className="na-pane__group">
+        {size !== "s" && !alone && (
           <HeadButton label={zoomed ? "Restore size" : "Zoom"} keys={combo(KEYS.zoom)} icon={zoomed ? <ArrowsCompressIcon /> : <ArrowsExpandIcon />} onClick={actions.zoom} />
         )}
         {(session || !hosted) && (

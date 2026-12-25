@@ -3,7 +3,7 @@
 //   [name | tabs + | the lone pane's header]  · · · drag space · · ·  [⎇ changes | files | layout ▾]  [+ New agent ▾]
 //
 // One tab needs no tab strip: the workspace's name stands there. A pane that has the workspace to
-// itself (one pane in one tab, or a zoomed one) has no header row of its own: its title and its
+// itself (one pane in one tab) has no header row of its own: its title and its
 // controls stand here (`HeadSlot`), and its chat runs on under this glass to the top of the window.
 // Over a wall nothing lies under the bar, so its symbols stand on the window itself (`bare`): glass
 // with nothing behind it is a grey pill.

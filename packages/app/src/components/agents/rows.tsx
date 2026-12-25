@@ -75,7 +75,7 @@ export function AgentRow({ s, project, now, touch, live, menu, swipe, onOpen }: 
           </p>
         )}
       </div>
-      {waiting && <Ask s={s} said={said} live={live && profile?.engine === "claude"} onOpen={onOpen} />}
+      {waiting && <Ask s={s} said={said} live={live && profile?.engine === "claude"} touch={touch} onOpen={onOpen} />}
     </div>
   );
 
@@ -118,7 +118,8 @@ function usePrompt(sid: string, on: boolean): CvPrompt | null | undefined {
  * Under a waiting agent: what it asks, and Allow / Deny when the question is a plain yes or no.
  * Anything else (several options, a plan, free text) is answered on the agent's screen.
  */
-function Ask({ s, said, live, onOpen }: { s: Session; said: string; live: boolean; onOpen: () => void }) {
+function Ask({ s, said, live, touch, onOpen }: { s: Session; said: string; live: boolean; touch: boolean; onOpen: () => void }) {
+  const size = touch ? undefined : "sm";
   const client = useClient();
   const prompt = usePrompt(s.id, live);
   const [sent, setSent] = useState(false);
@@ -145,17 +146,17 @@ function Ask({ s, said, live, onOpen }: { s: Session; said: string; live: boolea
         <div className="na-ask__actions" onPointerDown={(e) => e.stopPropagation()}>
           {quick ? (
             <>
-              <Button variant="primary" onClick={() => choose(quick.allow)}>
+              <Button variant="primary" size={size} onClick={() => choose(quick.allow)}>
                 Allow
               </Button>
               {quick.deny && (
-                <Button variant="soft" onClick={() => choose(quick.deny!)}>
+                <Button variant="soft" size={size} onClick={() => choose(quick.deny!)}>
                   Deny
                 </Button>
               )}
             </>
           ) : (
-            <Button variant="primary" onClick={onOpen}>
+            <Button variant="primary" size={size} onClick={onOpen}>
               Answer
             </Button>
           )}
