@@ -11,7 +11,7 @@ import { Button, Dialog, EmptyState, PlusIcon, PromptDialog, getTabPanelProps } 
 import type { LayoutNode, Session, Tab } from "@neuralagent/protocol";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { order as orderOf, panes } from "../lib/layout";
-import { InToolbar } from "../lib/shellSlots";
+import { HeadSlot, InToolbar } from "../lib/shellSlots";
 import { useSettling } from "./desktop/settling";
 import { visibleSessions } from "./desktop/attention";
 import { useAgentChoices } from "./EmptyPane";
@@ -19,6 +19,7 @@ import { PaneTree, type TreeCtx } from "./PaneTree";
 import { isAppShortcut } from "./TerminalView";
 import { NewTabDialog } from "./workspace/NewTab";
 import { DragGhost } from "./workspace/PaneDrag";
+import { takeRequest, useWorkspaceRequest } from "./workspace/requests";
 import { useSeen } from "./workspace/useSeen";
 import { twinNumbers } from "./workspace/twins";
 import { WallFlag, WallShownContext } from "./workspace/wallShown";
@@ -65,6 +66,27 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
   // A tab switch, a split, a zoom or new sizes resize the panes' scrollers: no scrollbar flashes (R12).
   useSettling(null, tab ? `${tab.id}|${tab.zoomed ?? ""}|${shapeOf(tab.root)}` : "");
 
+  // One agent has the workspace to itself (one pane in one tab, or a zoomed one): it needs no header
+  // row under the toolbar, the toolbar is its header (WorkspaceBar.tsx, Pane.tsx). A preview and the
+  // files bring a toolbar of their own and keep it.
+  const alone = useMemo(() => {
+    if (!layout || !tab || layout.tabs.length > 1) return null;
+    const all = panes(tab.root);
+    const one = all.length === 1 ? all[0] : all.find((x) => x.id === tab.zoomed);
+    return one && (one.content.kind === "terminal" || one.content.kind === "empty") ? one.id : null;
+  }, [layout, tab]);
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
+  const head = useMemo(() => ({ title: titleSlot, tools: toolsSlot }), [titleSlot, toolsSlot]);
+
+  // The palette asked for an agent here.
+  const asks = useWorkspaceRequest((s) => s.request?.workspaceId === workspaceId);
+  const ready = front && !!layout;
+  useEffect(() => {
+    const request = asks && ready ? takeRequest(workspaceId) : null;
+    if (request) void ops.startAgent(request.start);
+  }, [asks, ready, workspaceId, ops]);
+
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
     if (!front || !tab || !isAppShortcut(e)) return;
@@ -103,16 +125,18 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
     <div className="na-ws" data-ws-behind={!front || undefined} inert={!front}>
       {front && (
         <InToolbar>
-          <WorkspaceBar workspaceId={workspaceId} api={api} />
+          <WorkspaceBar workspaceId={workspaceId} api={api} lone={!!alone} setTitle={setTitleSlot} setTools={setToolsSlot} />
         </InToolbar>
       )}
       {layout && tab ? (
+        <HeadSlot.Provider value={front ? head : null}>
         <div className="na-ws__walls">
           {kept.map((t) => (
             <TabWall
               key={t.id}
               tab={t}
               front={front && t.id === tab.id}
+              alone={t.id === tab.id ? alone : null}
               wall={t.id === tab.id ? wall : undefined}
               workspaceId={workspaceId}
               sessions={sessions}
@@ -122,6 +146,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
             />
           ))}
         </div>
+        </HeadSlot.Provider>
       ) : (
         <NoPanes workspaceId={workspaceId} onStart={(p) => void ops.startAgent(p)} />
       )}
@@ -160,9 +185,11 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
  * (workspace.css `.na-ws__wall[data-behind]`), exactly as it was: its focused pane stays the
  * focused one and only loses the keyboard (wallShown.ts), so nothing in it changes on a switch.
  */
-function TabWall({ tab, front, wall, workspaceId, sessions, webgl, actionsFor, onSizes }: {
+function TabWall({ tab, front, alone, wall, workspaceId, sessions, webgl, actionsFor, onSizes }: {
   tab: Tab;
   front: boolean;
+  /** The pane that has the workspace to itself. */
+  alone: string | null;
   wall: RefObject<HTMLDivElement | null> | undefined;
   workspaceId: string;
   sessions: Record<string, Session | undefined> | undefined;
@@ -178,8 +205,8 @@ function TabWall({ tab, front, wall, workspaceId, sessions, webgl, actionsFor, o
   }, [tab, sessions]);
   const ctx = useMemo<TreeCtx>(() => {
     const twins = new Map<string, number>(JSON.parse(names || "[]"));
-    return { workspaceId, focused: tab.focused, zoomed: tab.zoomed, webgl, order: orderOf(tab), twins, actions: actionsFor, onSizes };
-  }, [tab, workspaceId, webgl, actionsFor, onSizes, names]);
+    return { workspaceId, focused: tab.focused, zoomed: tab.zoomed, alone, webgl, order: orderOf(tab), twins, actions: actionsFor, onSizes };
+  }, [tab, alone, workspaceId, webgl, actionsFor, onSizes, names]);
   // Set before paint, so the pane that gets the keyboard has it in the frame the wall shows.
   const [shown] = useState(() => new WallFlag(front));
   const box = useRef<HTMLDivElement | null>(null);

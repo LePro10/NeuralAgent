@@ -5,10 +5,13 @@
 // status, and on the trailing side, while the pane is focused or hovered, its controls in one glass
 // capsule. The header drags the pane onto another one.
 //
+// A chat runs on under its header (the title stands on glass while text is under it); a terminal
+// starts below it, because every row of its grid counts. A pane that has the workspace to itself
+// has no header row at all: the window's toolbar is its header (`alone`, HeadSlot).
+//
 // Calm until it is about you: the focused pane only catches more light (its rim, a soft lift); a
 // pane whose agent needs you wears the orange edge light, a failed one a red pulse and a red
-// hairline. Nothing else lights a pane (the user's "AI light" choice can add the run light, or
-// switch it off).
+// hairline. A working one wears the run light (the user's "AI light" choice).
 import type { PaneContent, Session } from "@neuralagent/protocol";
 import { useAiLight } from "@neuralagent/ui";
 import { useCrowdedLights } from "./claude/lightBudget";
@@ -18,7 +21,6 @@ import {
   ArrowsExpandIcon,
   Banner,
   Button,
-  ColumnsIcon,
   EllipsisIcon,
   FolderIcon,
   GlassGroup,
@@ -30,12 +32,15 @@ import {
   Menu,
   PlusIcon,
   Spinner,
+  ToolbarTitle,
   Tooltip,
   XmarkIcon,
   planLight,
   useLightPhase,
 } from "fluid-goo";
-import { memo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { HeadSlot } from "../lib/shellSlots";
 import { sessionStateOf } from "../lib/status";
 import { useChanges, useClient, useDaemon } from "../lib/store";
 import { AgentLogo } from "./AgentLogo";
@@ -51,13 +56,14 @@ import { combo, KEYS } from "./workspace/keys";
 import { usePaneEntrance } from "./workspace/entrance";
 import { HEAD_CONTROLS, type PaneChrome } from "./workspace/paneChrome";
 import { startPaneDrag } from "./workspace/PaneDrag";
-import { RowsIcon, paneMenu, paneTitle, usePaneSession } from "./workspace/paneMenu";
+import { paneMenu, paneTitle, usePaneSession } from "./workspace/paneMenu";
+import { useUnderHead } from "./workspace/underHead";
 import type { PaneActions } from "./workspace/useWorkspace";
 import { useWallShown } from "./workspace/wallShown";
 import { useWindowState } from "./workspace/windowState";
 import { useWsUi } from "./workspace/wsUi";
 
-/** Header room, from the pane's own width: `l` everything, `m` symbols only, `s` the menu carries the rest. */
+/** Header room, from the pane's own width: `l` with words, `m` symbols only, `s` the menu carries the rest. */
 type Size = "l" | "m" | "s";
 const sizeOf = (w: number): Size => (w >= 720 ? "l" : w >= 340 ? "m" : "s");
 
@@ -106,6 +112,8 @@ export interface PaneProps {
   content: PaneContent;
   focused: boolean;
   zoomed: boolean;
+  /** It has the workspace to itself: the window's toolbar is its header. */
+  alone: boolean;
   webgl: boolean;
   /** Place in reading order (⌘1 … ⌘9), -1 when unknown. */
   index: number;
@@ -122,7 +130,7 @@ function sameContent(a: PaneContent, b: PaneContent) {
   return true;
 }
 
-export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, zoomed, webgl, index, twin, actions }: PaneProps) {
+export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, zoomed, alone, webgl, index, twin, actions }: PaneProps) {
   const client = useClient();
   const showChanges = useChanges((c) => c.show);
   const { sid, session, profile, isClaude, claudeView } = usePaneSession(content);
@@ -139,6 +147,12 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   // back); only the keyboard goes with the wall on screen (R19).
   const shown = useWallShown();
   const keys = focused && shown;
+
+  const slot = useContext(HeadSlot);
+  const inToolbar = alone && shown && !!slot;
+  // A chat runs on under the header; what has rows of its own to lose does not.
+  const chat = !!sid && !!session && claudeView;
+  useUnderHead(wrap, chat && ready, inToolbar);
 
   // The one loud thing: the edge light for an agent that needs you (orange) or failed (red pulse).
   const state = session ? sessionStateOf(session.status, session.alive) : undefined;
@@ -173,7 +187,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       zoomed,
       actions,
       compact: size === "s",
-      shown: { split: size === "l", zoom: size !== "s" },
+      shown: { split: false, zoom: size !== "s" && (!alone || zoomed) },
       onRename: () => setRenaming(paneId),
       onChanges: () => session && showChanges(workspaceId, session.id),
     });
@@ -204,24 +218,60 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
     <div className="na-pane__actions" role="toolbar" aria-label={`${title}: pane`}>
       {isClaude && sid && size !== "s" && <ClaudeViewSwitch sid={sid} labels={size === "l"} />}
       {/* The same size in every header (a preview's address row sizes its own buttons to it). */}
-      <GlassGroup size="sm" className="na-pane__group">
-        {size === "l" && <HeadButton label="Split right" keys={combo(KEYS.splitRight)} icon={<ColumnsIcon />} onClick={() => actions.split("row")} />}
-        {size === "l" && <HeadButton label="Split down" keys={combo(KEYS.splitDown)} icon={<RowsIcon />} onClick={() => actions.split("column")} />}
-        {size !== "s" && (
+      <GlassGroup size={alone ? "md" : "sm"} className="na-pane__group">
+        {size !== "s" && (!alone || zoomed) && (
           <HeadButton label={zoomed ? "Restore size" : "Zoom"} keys={combo(KEYS.zoom)} icon={zoomed ? <ArrowsCompressIcon /> : <ArrowsExpandIcon />} onClick={actions.zoom} />
         )}
-        {(session || (size !== "l" && !hosted)) && (
+        {(session || !hosted) && (
           <Menu aria-label={`More for ${title}`} placement="bottom-end" items={menu()} trigger={<GlassGroupButton icon={<EllipsisIcon />} aria-label="More" title="More" />} />
         )}
-        <HeadButton label={session?.alive ? "Stop and close" : "Close"} keys={combo(KEYS.close)} icon={<XmarkIcon />} onClick={actions.close} />
+        {!alone && <HeadButton label={session?.alive ? "Stop and close" : "Close"} keys={combo(KEYS.close)} icon={<XmarkIcon />} onClick={actions.close} />}
       </GlassGroup>
     </div>
+  );
+
+  const isLauncher = !sid && content.kind === "empty";
+  const name = (
+    <ToolbarTitle className="na-pane__name">
+      <span className="na-pane__symbol" aria-hidden>
+        {symbol}
+      </span>
+      <span className="na-pane__title" onDoubleClick={(e) => session && e.stopPropagation()}>
+        {session ? (
+          <InlineEdit
+            aria-label="Agent name"
+            activation="doubleClick"
+            value={session.title}
+            editing={renaming}
+            onEditingChange={(on) => setRenaming(on ? paneId : null)}
+            onValueChange={(next) => void client.req({ m: "session_rename", p: { id: session.id, title: next } }).catch(() => {})}
+            required
+            maxLength={120}
+            editLabel={() => "Rename the agent"}
+          />
+        ) : (
+          <span className="na-pane__title-text">{title}</span>
+        )}
+      </span>
+      {twin && (
+        <span className="na-pane__twin" aria-label={`number ${twin}`}>
+          {twin}
+        </span>
+      )}
+      {/* A chat's run bar says the status itself (claude.css hides this one then): until the
+          chat is built the header waits, or the title would jump as the status leaves. */}
+      {session && SAYS.has(session.status) && (session.alive || session.status === "error") && (ready || !(isClaude && claudeView)) && (
+        <AgentStatus className="na-pane__status" status={session.status} alive={session.alive} since={session.status_since} variant={size === "s" ? "dot" : "pill"} />
+      )}
+    </ToolbarTitle>
   );
 
   return (
     <div
       ref={wrap}
       className="na-pane"
+      data-alone={alone || undefined}
+      data-chat={chat || undefined}
       data-pane-id={paneId}
       data-tour={index === 0 ? "pane" : undefined}
       data-focused={focused || undefined}
@@ -234,42 +284,15 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       onPointerDownCapture={actions.focus}
     >
       <section className="na-pane__surface" aria-label={title}>
-        {!hosted && (
-        <header className="na-pane__head" {...gestures}>
-          <span className="na-pane__symbol" aria-hidden>
-            {symbol}
-          </span>
-          <span className="na-pane__title" onDoubleClick={(e) => session && e.stopPropagation()}>
-            {session ? (
-              <InlineEdit
-                aria-label="Agent name"
-                activation="doubleClick"
-                value={session.title}
-                editing={renaming}
-                onEditingChange={(on) => setRenaming(on ? paneId : null)}
-                onValueChange={(name) => void client.req({ m: "session_rename", p: { id: session.id, title: name } }).catch(() => {})}
-                required
-                maxLength={120}
-                editLabel={() => "Rename the agent"}
-              />
-            ) : (
-              <span className="na-pane__title-text">{title}</span>
-            )}
-          </span>
-          {twin && (
-            <span className="na-pane__twin" aria-label={`number ${twin}`}>
-              {twin}
-            </span>
-          )}
-          {/* A chat's run bar says the status itself (claude.css hides this one then): until the
-              chat is built the header waits, or the title would jump as the status leaves. */}
-          {session && SAYS.has(session.status) && (session.alive || session.status === "error") && (ready || !(isClaude && claudeView)) && (
-            <AgentStatus className="na-pane__status" status={session.status} alive={session.alive} since={session.status_since} variant={size === "s" ? "dot" : "pill"} />
-          )}
-          <span className="na-pane__fill" />
-          {controls}
-        </header>
+        {!hosted && !alone && (
+          <header className="na-pane__head" {...gestures}>
+            {name}
+            <span className="na-pane__fill" />
+            {controls}
+          </header>
         )}
+        {inToolbar && slot.title && createPortal(name, slot.title)}
+        {inToolbar && slot.tools && !isLauncher && createPortal(controls, slot.tools)}
         <div className="na-pane__body">
           {ready && <Body
             workspaceId={workspaceId}
@@ -297,7 +320,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       {dropEdge && <div className="na-pane__drop" data-edge={dropEdge} aria-hidden />}
     </div>
   );
-}, (a, b) => a.paneId === b.paneId && a.focused === b.focused && a.zoomed === b.zoomed && a.webgl === b.webgl && a.index === b.index && a.twin === b.twin && a.actions === b.actions && a.workspaceId === b.workspaceId && sameContent(a.content, b.content));
+}, (a, b) => a.paneId === b.paneId && a.focused === b.focused && a.zoomed === b.zoomed && a.alone === b.alone && a.webgl === b.webgl && a.index === b.index && a.twin === b.twin && a.actions === b.actions && a.workspaceId === b.workspaceId && sameContent(a.content, b.content));
 
 function PaneLabel({ symbol, title }: { symbol: ReactNode; title: string }) {
   return (
