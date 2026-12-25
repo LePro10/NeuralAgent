@@ -21,9 +21,9 @@ test("a tall pane asks for more, and keeps it", () => {
   const w = new RenderWindow();
   w.at(units(0, 200), true);
   w.up(units(0, 200), true);
-  assert.deepEqual(w.at(units(0, 200), true), { from: 200 - BASE - STEP, to: 200 });
+  assert.deepEqual(w.at(units(0, 200), true), { from: 200 - 2 * BASE, to: 200 });
   const later = w.at(units(0, 600), true);
-  assert.equal(600 - later.from, BASE + STEP);
+  assert.equal(600 - later.from, 2 * BASE);
 });
 
 test("a reader further up keeps their rows while new ones come and old ones leave memory", () => {

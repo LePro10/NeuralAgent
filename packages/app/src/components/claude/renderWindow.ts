@@ -14,12 +14,12 @@ import { lastIndex } from "../../lib/last.ts";
 import type { Piece, Turn } from "./entries.ts";
 import type { PromptTurn } from "./transcriptData.ts";
 
-/** Rows drawn at the end at first; it grows by itself until it fills the pane twice. */
-export const BASE = 24;
-/** Rows added at an edge. */
+/** Rows drawn at the end at first; it grows by as many until it fills the pane twice (a small pane needs few). */
+export const BASE = 10;
+/** Rows added at an edge while someone scrolls. */
 export const STEP = 32;
 /** How far the end may grow before the rows on top leave again (so that is not on every message). */
-export const SLACK = 24;
+export const SLACK = 10;
 /** Rows in the document at most while someone reads further up. */
 export const MAX = 240;
 
@@ -139,7 +139,7 @@ export class RenderWindow {
   /** The reader comes near the first row. */
   up(units: readonly Unit[], pinned: boolean) {
     const { from, to } = this.at(units, pinned);
-    const next = Math.max(0, from - STEP);
+    const next = Math.max(0, from - (pinned ? BASE : STEP));
     if (pinned) this.base = Math.min(MAX, Math.max(this.base, to - next));
     this.from = markOf(units[next]);
   }

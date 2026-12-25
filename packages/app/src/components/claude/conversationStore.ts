@@ -7,7 +7,7 @@
  * looked at again. So twelve agents cost what the visible ones cost.
  */
 import { applyCv, emptyConversation, fromAttach, prepend, type Conversation, type CvEvent, type CvHistoryResult, type DaemonClient } from "@neuralagent/protocol";
-import { browserClock, frameBatched } from "../../lib/frameBatch.ts";
+import { frameBatched } from "../../lib/frameBatch.ts";
 import { isPast, NO_PAST, trim, untrim, updatePast, type Past } from "./bounded.ts";
 
 export interface Live {
@@ -44,7 +44,7 @@ export class LiveConversation {
   subscribe = frameBatched((f) => {
     this.listeners.add(f);
     return () => void this.listeners.delete(f);
-  }, browserClock());
+  });
 
   private set(next: Live) {
     if (next === this.now) return;
