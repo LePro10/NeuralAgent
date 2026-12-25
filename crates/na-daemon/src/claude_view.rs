@@ -995,7 +995,10 @@ fn apply_status(meta: &mut CvMeta, v: &Value) -> bool {
 
 fn menu_line(line: &str) -> Option<(bool, String, String)> {
     let t = line.trim().trim_matches('│').trim();
-    let (selected, rest) = match t.strip_prefix('❯').or_else(|| t.strip_prefix('›')).or_else(|| t.strip_prefix('>')) {
+    // Gemini points with a `●`, always inside a box; without one that is a bullet in someone's text.
+    let boxed = line.trim_start().starts_with('│');
+    let pointer = t.strip_prefix(['❯', '›', '>']).or_else(|| if boxed { t.strip_prefix('●') } else { None });
+    let (selected, rest) = match pointer {
         Some(r) => (true, r.trim_start()),
         None => (false, t),
     };
@@ -1017,6 +1020,8 @@ fn is_border(l: &str) -> bool {
 
 /// The numbered menu at the bottom of the screen (permission, question, plan, `/model`, …).
 /// Only menus with a `❯` pointer count, so a numbered list in the assistant's output is not one.
+/// One row is highlighted, not each (`> 1. … > 2. …` is a quote), and a menu takes the place of the
+/// input field: with one below it, it is a message that was sent (`› 1. …`), shown above.
 pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
     let lines: Vec<&str> = screen.lines().collect();
     let last = lines.iter().rposition(|l| !is_border(l))?;
@@ -1055,7 +1060,11 @@ pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
             });
         }
     }
-    if options.len() < 2 || !options.iter().any(|o| o.selected) || options[0].n != "1" {
+    // Set in like the menu, the field is the dialog's own (Codex: notes to an answer).
+    let pointer = lines[start..=end].iter().find(|l| menu_line(l).is_some_and(|m| m.0)).map_or(0, |l| l.len() - l.trim_start().len());
+    let own = |l: &str| pointer >= 2 && l.len() - l.trim_start().len() == pointer;
+    let typed = lines[end + 1..=last].iter().any(|l| cv_screen::input_field(l) && !own(l));
+    if options.len() < 2 || options.iter().filter(|o| o.selected).count() != 1 || options[0].n != "1" || typed {
         return None;
     }
     // Only the footer (hints) may follow the options.

@@ -197,6 +197,35 @@ pub fn detect_menu(screen: &str) -> Option<CvPrompt> {
     Some(CvPrompt { title: title.join("\n"), options, ..Default::default() })
 }
 
+/// The line the user types into: a pointer at its start, with or without words behind it.
+pub fn input_field(l: &str) -> bool {
+    let t = row(l);
+    t.starts_with(['❯', '›']) || t == ">" || t.starts_with("> ")
+}
+
+/// Is the menu `p` one that an agent without hooks waits at? Its screen is all there is to go by, and
+/// a list typed into the input field looks just like a menu. A real one is the last thing on the
+/// screen, or says which key answers it: in a line below ("Press enter to confirm or esc to cancel")
+/// or in a row ("No, suggest changes (esc)").
+pub fn agent_waits(screen: &str, p: &CvPrompt) -> bool {
+    let key = |l: &str| {
+        let l = l.to_lowercase();
+        // "esc to interrupt", "(esc to cancel, 12s)": that is an agent at work.
+        let l = l.replace("esc to interrupt", "").replace("esc to cancel, ", "");
+        l.contains('↑') || l.split(|c: char| !c.is_alphanumeric()).any(|w| matches!(w, "enter" | "esc" | "escape"))
+    };
+    let Some(end) = p.options.last() else { return false };
+    let last = end.description.as_deref().and_then(|d| d.lines().last()).unwrap_or(&end.label);
+    let lines: Vec<&str> = screen.lines().collect();
+    let below = &lines[lines.iter().rposition(|l| l.contains(last)).map_or(0, |i| i + 1)..];
+    // (Numbered menus were asked this when they were read.)
+    if end.n.is_empty() && below.iter().any(|l| input_field(l)) {
+        return false;
+    }
+    let rule = |l: &str| row(l).chars().all(|c| "─━═╭╮╰╯┌┐└┘ ".contains(c));
+    below.iter().all(|l| rule(l)) || below.iter().any(|l| key(l)) || p.options.iter().any(|o| o.label.contains("(esc)"))
+}
+
 /// A prompt's fingerprint: its title and option labels as shown (not the highlighted row or the
 /// checkbox state), FNV-1a, hex. The same screen always gives the same id.
 pub fn fingerprint(p: &CvPrompt) -> String {
@@ -330,5 +359,80 @@ mod tests {
         assert_eq!(fingerprint(&m), fingerprint(&moved));
         assert_ne!(fingerprint(&m), fingerprint(&perm));
         assert_eq!(fingerprint(&m).len(), 16);
+    }
+
+    /// Screens of agents without hooks, as Codex 0.177 and Gemini CLI draw them (their own snapshot
+    /// tests), OpenCode 2.2 and Aider. `Some(n)`: it waits, with `n` options.
+    #[test]
+    fn an_agent_without_hooks_waits_at_a_menu_and_not_at_a_list() {
+        let ask = |s: &str| crate::cv_action::menu_now(s).filter(|p| agent_waits(s, p)).map(|p| p.options.len());
+        let codex = |s: &str| format!("{s}\n\n› Ask Codex to do anything\n\n  gpt-5.4-codex high · 87% context left");
+        let asks = [
+            (
+                "codex command",
+                "  Would you like to run the following command?\n\n  Reason: it writes outside the folder\n\n  $ touch /tmp/x\n\n› 1. Yes, proceed (y)\n  2. Yes, and don't ask again for commands that start with `touch` (p)\n  3. No, and tell Codex what to do differently (esc)\n\n  Press enter to confirm or esc to cancel",
+                3,
+            ),
+            (
+                "codex question",
+                "  Question 1/1 (1 unanswered)\n  Choose an option.\n\n  › 1. Option 1           First choice.\n    2. Option 2           Second choice.\n    3. None of the above  Optionally, add details in notes (tab)\n\n  tab to add notes | enter to submit answer | esc to interrupt",
+                3,
+            ),
+            (
+                "codex plan",
+                "  Implement this plan?\n\n\n› 1. Yes, implement this plan          Switch to Default and start coding\n  2. No, stay in Plan mode             Continue planning with the model\n\n  enter select · esc back",
+                2,
+            ),
+            (
+                "codex, highlight moved, a sent list above",
+                "› 1. fix the login\n  2. add a test\n\n• I need to run the tests.\n\n  Would you like to run the following command?\n\n  $ npm test\n\n  1. Yes, proceed (y)\n› 2. No, and tell Codex what to do differently (esc)\n\n  Press enter to confirm or esc to cancel",
+                2,
+            ),
+            (
+                "codex, no key line",
+                "  Chat paused as a precaution\n  Review what we detected before deciding to continue.\n\n› 1. Review findings\n  2. New chat\n  3. Resume another chat\n",
+                3,
+            ),
+            (
+                "codex, notes to an answer",
+                "  Choose an option.\n\n  › 1. Option 1  First choice.\n    2. Option 2  Second choice.\n\n  › Add notes\n\n  tab or esc to clear notes | enter to submit answer",
+                2,
+            ),
+            (
+                "gemini tool",
+                "╭──────────────────────────────────────╮\n│ ? Shell  touch x                     │\n│ Allow execution of [touch]?          │\n│                                      │\n│ ● 1. Allow once                      │\n│   2. Allow for this session          │\n│   3. No, suggest changes (esc)       │\n╰──────────────────────────────────────╯\n\n ~/shop   no sandbox   gemini-3-pro",
+                3,
+            ),
+            (
+                "gemini question",
+                "╭──────────────────────────────────────╮\n│ Select your preferred language:      │\n│                                      │\n│   1.  TypeScript                     │\n│ ● 2.  JavaScript                     │\n│                                      │\n│ Enter to submit · Esc to cancel      │\n╰──────────────────────────────────────╯",
+                2,
+            ),
+        ];
+        for (name, s, n) in asks {
+            assert_eq!(ask(s), Some(n), "{name}");
+        }
+        let lists = [
+            ("codex, a sent list", codex("› 1. fix the login\n  2. add a test\n\n• Done. Both are in.")),
+            ("codex, a sent list and nothing yet", codex("› 1. fix the login\n  2. add a test")),
+            ("codex, a list being typed", "• Done.\n\n› 1. fix the login\n  2. add a test\n\n  gpt-5.4-codex high · 87% context left".to_string()),
+            ("codex, a list being typed while it works", "• Working (12s • esc to interrupt)\n\n› 1. fix the login\n  2. add a test\n\n  tab to queue message".to_string()),
+            ("codex, a quote", codex("• You wrote:\n\n  > 1. fix the login\n  > 2. add a test")),
+            ("a quote at the very end, with a key", "You wrote:\n\n> 1. press enter\n> 2. press esc\n\nenter to send".to_string()),
+            ("gemini, a sent list", "▄▄▄▄▄▄▄▄▄▄▄▄\n > 1. fix the login\n   2. add a test\n▀▀▀▀▀▀▀▀▀▀▀▀\n╭──────────────────────────────╮\n│ > Type your message or @path │\n╰──────────────────────────────╯\n ~/shop   no sandbox   gemini-3-pro".to_string()),
+            ("gemini, a sent list, the field hidden", " > 1. fix the login\n   2. add a test\n\n⠏ Thinking... (esc to cancel, 12s)\n\n ~/shop   no sandbox   gemini-3-pro".to_string()),
+            ("gemini, a list as its answer", "✦ Two steps:\n\n● 1. fix the login\n  2. add a test\n\n > Type your message or @path (esc)".to_string()),
+            ("opencode, a sent list", "┃  1. fix the login\n┃  2. add a test\n\n   Done.\n\n┃\n┃  Build  GPT-5.4 OpenAI\n╹▀▀▀▀▀▀▀▀\n   tab agents  ctrl+p commands".to_string()),
+            ("aider, a pasted list", "> 1. fix the login\n> 2. add a test\n\nTokens: 2.1k sent, 310 received.\n────────────\n> ".to_string()),
+            ("aider, a list in two lines", "────────────\n> 1. fix the login\n  2. add a test\n\nTokens: 2.1k sent, 310 received.\n────────────\n> ".to_string()),
+        ];
+        for (name, s) in &lists {
+            assert_eq!(ask(s), None, "{name}");
+        }
+        // The chat (Claude) reads the same screens: a sent list above the field is no question there either.
+        assert!(
+            crate::cv_action::menu_now("❯ 1. fix the login\n  2. add a test\n\n⏺ Done.\n────────\n❯ \n────────\n  ? for shortcuts")
+                .is_none()
+        );
     }
 }

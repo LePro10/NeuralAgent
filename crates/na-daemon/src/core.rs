@@ -1278,7 +1278,7 @@ impl Core {
                         .is_some_and(|l| !l.prompted && l.entered.is_some_and(|t| t.elapsed() < Duration::from_secs(20))),
                     _ => false,
                 };
-            let question = if look { crate::cv_action::menu_now(&pty.screen_text()) } else { None };
+            let question = look.then(|| pty.screen_text()).and_then(|screen| agent_question(&screen));
             if let Some(q) = question {
                 if s.status == AgentStatus::Working {
                     self.transition(&id, AgentStatus::Waiting, Some(question_line(&q.title)), |x| x.last_line = line.clone());
@@ -1533,9 +1533,11 @@ fn line_due(sent: Option<Instant>, now: Instant) -> bool {
     sent.is_none_or(|t| now.saturating_duration_since(t) >= LINE_EVERY)
 }
 
-/// Enter typed in the terminal counts as a prompt when the output is still going two seconds
-/// later (an agent without hooks answering), not for the echo of an empty Enter. Only for a
-/// short while after the key: later output has nothing to do with it.
+/// What an agent without hooks asks on its screen (`cv_screen::agent_waits`).
+fn agent_question(screen: &str) -> Option<CvPrompt> {
+    crate::cv_action::menu_now(screen).filter(|p| crate::cv_screen::agent_waits(screen, p))
+}
+
 /// What a dialog asks, for the notice: its last line with a question mark, else the line right above
 /// the options. (Without a box around the dialog, `title` starts with older output.)
 fn question_line(title: &str) -> String {
@@ -1544,6 +1546,9 @@ fn question_line(title: &str) -> String {
     line.chars().take(200).collect()
 }
 
+/// Enter typed in the terminal counts as a prompt when the output is still going two seconds
+/// later (an agent without hooks answering), not for the echo of an empty Enter. Only for a
+/// short while after the key: later output has nothing to do with it.
 fn typed_prompt(entered: Option<Instant>, last_output: Option<Instant>) -> bool {
     let Some(at) = entered else { return false };
     let ago = at.elapsed();
