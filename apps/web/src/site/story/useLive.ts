@@ -87,6 +87,7 @@ export function useLive(want: ShotName, scheme: Scheme, o: { on: boolean; hold: 
       await sleep(600);
       if (!live) return;
       if (want === "menu" && !(await frame.act("new-agent"))) return;
+      if (want === "ask" && !(await frame.act("ask"))) return; // the still stays, and its own Allow works
       if (want === "review" && !(await frame.act({ diff: REVIEW_FILE }))) return;
       if (want === "menu" || want === "review") await sleep(900);
       if (!live) return;

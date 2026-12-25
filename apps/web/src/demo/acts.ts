@@ -27,6 +27,22 @@ function press(el: HTMLElement) {
 const button = (root: ParentNode, name: (label: string) => boolean) =>
   [...root.querySelectorAll<HTMLElement>("button, [role=button]")].find((b) => name(b.getAttribute("aria-label") ?? b.textContent ?? ""));
 
+/**
+ * The question on screen stands still and can be answered. It grows out of the message field, and the app counts a press only
+ * after a short moment on an unchanged card (`data-arming` while it waits): shown before that, the first press would do nothing.
+ */
+async function askStands(ms = 5000): Promise<boolean> {
+  let was = "";
+  for (const t0 = performance.now(); performance.now() - t0 < ms; await sleep(120)) {
+    const b = [...document.querySelectorAll("button")].find((x) => /^Allow(?!\s*[a-z])/i.test(x.textContent?.trim() ?? "") && x.getClientRects().length);
+    const r = b?.getBoundingClientRect();
+    const now = r && !b?.closest("[data-arming]") ? [r.x, r.y, r.width].map(Math.round).join() : "";
+    if (now && now === was) return true;
+    was = now;
+  }
+  return false;
+}
+
 export async function act(a: DemoAct): Promise<boolean> {
   if (a === "close") {
     dismissTopOverlay();
@@ -38,6 +54,7 @@ export async function act(a: DemoAct): Promise<boolean> {
     if (el.getAttribute("aria-expanded") !== "true") press(el);
     return !!(await find(() => document.querySelector('[role="menu"]')));
   }
+  if (a === "ask") return askStands();
   // The row of a changed file carries its path; the folder part may be a span of its own.
   const row = await find(() => button(document.querySelector('[role="dialog"]') ?? document, (n) => n.replace(/\s+/g, "").includes(a.diff)));
   if (!row) return false;

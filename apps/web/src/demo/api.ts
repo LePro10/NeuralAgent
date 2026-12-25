@@ -184,10 +184,14 @@ export interface DemoLook {
   scheme?: DemoScheme;
   /** `null`: the scheme's own accent. */
   accent?: DemoAccent | null;
+  /** "alerts": the app's own setting Appearance > Pane edge > Only alerts. A pane lights up only when it needs you. */
+  edge?: "alerts";
 }
 
 /** A press in the app, by what it does. Found by the app's own names (`data-tour`, labels), never by position. */
 export type DemoAct =
+  /** Nothing pressed: waits until the question on screen stands still and a press on Allow counts. */
+  | "ask"
   /** Desktop: the New agent menu. */
   | "new-agent"
   /** The changes of billing-api, with this file's diff open. */
@@ -307,5 +311,6 @@ export function parseLook(q: URLSearchParams): DemoLook {
     const ac = pick<DemoAccent>(accent, ACCENTS);
     if (ac) look.accent = ac;
   }
+  if (q.get("edge") === "alerts") look.edge = "alerts";
   return look;
 }

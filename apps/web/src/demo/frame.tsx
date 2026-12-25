@@ -3,7 +3,7 @@
 // its own). Exposes `window.__naDemoFrame` (see api.ts).
 import { App, DaemonProvider, DesignRoot, useUi, type Platform } from "@neuralagent/app";
 import { DaemonClient } from "@neuralagent/protocol";
-import { detectPlatform } from "@neuralagent/ui";
+import { detectPlatform, setAiLight } from "@neuralagent/ui";
 import { createRoot } from "react-dom/client";
 import { act } from "./acts.ts";
 import { DEMO_VERSION, DESKTOP_PAGE, loadWorld, parseLook, parseScene, parseView, phoneHash, sceneChat, sceneRoute, type DemoFrame, type DemoLook, type DemoRoute, type DemoView, type DemoWorld } from "./api.ts";
@@ -28,6 +28,7 @@ function applyLook(look: DemoLook, world?: DemoWorld) {
   if (look.appearance) t.setAppearance(look.appearance);
   if (look.scheme) t.setScheme(look.scheme);
   if (look.accent !== undefined) t.setAccent(look.accent);
+  if (look.edge) setAiLight({ window: look.edge });
 }
 
 /**
