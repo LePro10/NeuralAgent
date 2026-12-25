@@ -1,8 +1,9 @@
 /* /changelog/. Release rows on hairlines; the newest open, in readable type. Tokens only. */
 .cl { padding-bottom: clamp(48px, 8cqi, 112px); }
 .cl-latest a { color: var(--fg-accent); text-underline-offset: 0.2em; }
-.cl-list ol { list-style: none; margin: 0; padding: 0; max-width: 52rem; border-bottom: 1px solid var(--fg-separator); }
-.cl-rel { border-top: 1px solid var(--fg-separator); }
+.cl-list { padding-top: clamp(20px, 4cqi, 48px); }
+.cl-list ol { list-style: none; margin: 0; padding: 0; max-width: 52rem; }
+.cl-rel + .cl-rel { border-top: 1px solid var(--fg-separator); }
 .cl-rel > details > summary {
   list-style: none; cursor: pointer; min-height: 44px; padding-block: 22px;
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 16px; row-gap: 6px; align-items: baseline;

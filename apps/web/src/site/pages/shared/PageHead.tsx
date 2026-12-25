@@ -1,14 +1,20 @@
-// The head every sub-page starts with: a large title, a lead, optional actions. Calm, left-aligned, generous air.
+// The head every sub-page starts with: it stands on the same lake as the landing, the header floats over it. A large title, a
+// lead, optional actions, and a picture of the app that stands half on the lake and half on the page.
 import "./shared.css";
 import type { ReactNode } from "react";
 
-export function PageHead({ title, lead, children, id }: { title: ReactNode; lead?: ReactNode; children?: ReactNode; id?: string }) {
+export function PageHead({ title, lead, children, picture, id }: { title: ReactNode; lead?: ReactNode; children?: ReactNode; picture?: ReactNode; id?: string }) {
   return (
-    <header className="pg-head" id={id}>
-      <h1 className="pg-title">{title}</h1>
-      {lead && <p className="pg-lead">{lead}</p>}
-      {children && <div className="pg-actions">{children}</div>}
-    </header>
+    <>
+      <header className="pg-head na-lake" id={id} data-picture={picture ? "" : undefined}>
+        <div className="pg-head__in">
+          <h1 className="pg-title">{title}</h1>
+          {lead && <p className="pg-lead">{lead}</p>}
+          {children && <div className="pg-actions">{children}</div>}
+        </div>
+      </header>
+      {picture && <div className="pg-picture">{picture}</div>}
+    </>
   );
 }
 

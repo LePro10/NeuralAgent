@@ -2,7 +2,7 @@
 // command, the first start per system, what you need, the phone remote. States of the manifest: loading, ok, offline, empty.
 import "./download.css";
 import type { ReactNode } from "react";
-import { ButtonLink, CommandLine, Skeleton } from "fluid-goo";
+import { ButtonLink, CommandLine } from "fluid-goo";
 import { GITHUB, INSTALL_CMD, MAIL } from "../../content";
 import { SiteFrame } from "../../frame/SiteFrame";
 import { shortDate, useRelease, type Os } from "../../ui/release";
@@ -62,36 +62,41 @@ const NEEDS: [string, ReactNode][] = [
   ["Dictation", "A local speech model, downloaded once when you turn dictation on. Verified on macOS."],
 ];
 
+/** Before the manifest is here, and when it does not come: addresses that always answer with the newest build. */
+const NEWEST: Record<string, string> = Object.fromEntries(KINDS.map((k) => [k.kind, `/download/latest/${k.kind}`]));
+
 export function Download() {
   const rel = useRelease();
   const arch = useMacArch();
   const { latest, status, os } = rel;
-  const downloads = latest?.downloads ?? {};
-  const kinds = listKinds(downloads);
+  const kinds = listKinds(latest?.downloads ?? {});
   const ok = status === "ok" && !!latest && kinds.length > 0;
-  const main = ok ? primaryKind(os, arch, downloads) : null;
+  const downloads = ok ? latest.downloads : NEWEST;
+  const main = primaryKind(os, arch, downloads);
 
   return (
     <SiteFrame current="/download/">
       <main id="main" className="dl">
         <PageHead title="Download NeuralAgent." lead="Free and open source. It updates itself, and your agents keep running while it does.">
-          {status === "loading" ? <Pending /> : ok ? <Primary rel={rel} main={main} arch={arch} /> : <Unavailable empty={status === "ok"} />}
+          {status === "loading" || ok ? <Primary rel={rel} main={main} arch={arch} downloads={downloads} /> : <Unavailable empty={status === "ok"} />}
         </PageHead>
 
-        {ok && latest && (
+        {/* The list stands from the first paint: until the manifest is here (or when it does not come) its links go to
+            /download/latest/<kind>, which always answers with the newest build. */}
+        {!(status === "ok" && !ok) && (
           <Column id="all" className="dl-block" aria-labelledby="dl-all-h">
             <h2 id="dl-all-h" className="pg-h2">Every build.</h2>
-            <p className="pg-lead dl-sublead">Version {latest.version}, {shortDate(latest.pub_date)}. Straight from agent.neuralhub.dev.</p>
+            <p className="pg-lead dl-sublead">{latest && ok ? `Version ${latest.version}, ${shortDate(latest.pub_date)}. ` : "The newest version. "}Straight from agent.neuralhub.dev.</p>
             <ul className="dl-rows">
-              {kinds.map((k) => {
-                const href = latest.downloads[k.kind]!;
+              {(ok ? kinds : KINDS).map((k) => {
+                const href = downloads[k.kind]!;
                 const mine = main === k.kind || (k.os === os && os !== "other" && !main);
                 return (
                   <li key={k.kind}>
                     <a className="dl-row" href={href} data-mine={mine ? "" : undefined}>
                       <span className="dl-row__name">{k.name}{mine && <em>Your system</em>}</span>
                       <span className="dl-row__detail">{k.detail}</span>
-                      <code className="dl-row__file">{fileName(href)}</code>
+                      <code className="dl-row__file">{ok ? fileName(href) : "\u00a0"}</code>
                       <span className="dl-row__go">Download</span>
                     </a>
                   </li>
@@ -147,7 +152,7 @@ export function Download() {
             <li><b>Answer from anywhere.</b> Everything your agents show travels end-to-end encrypted. The relay passes sealed messages it cannot read. <a href="/security/">How it is sealed</a></li>
           </ol>
           <div className="pg-actions">
-            <ButtonLink size="md" variant="soft" href="/demo/?view=phone">Try the phone app live</ButtonLink>
+            <ButtonLink size="md" variant="soft" href="/demo/?view=phone">Try the phone app here</ButtonLink>
             <ButtonLink size="md" variant="plain" href="/app/">Open the web remote</ButtonLink>
           </div>
         </Column>
@@ -184,34 +189,14 @@ function FirstStart({ os }: { os: Os }) {
   );
 }
 
-/** Same shape as the loaded state, so the page does not jump when the manifest arrives. */
-function Pending() {
-  return (
-    <div className="dl-main" aria-busy="true">
-      <span className="dl-sr" role="status">Checking the latest release…</span>
-      <Skeleton width={240} height={48} shape="block" style={{ borderRadius: "var(--fg-radius-full)" }} />
-      <Skeleton width={280} height={14} />
-    </div>
-  );
-}
-
 /** The release server did not answer (`empty` false) or it answered with no builds (`empty` true). Only real alternatives. */
 function Unavailable({ empty }: { empty: boolean }) {
   return (
     <div className="dl-main" role="alert">
       <p className="dl-state">{empty ? "No builds are published yet." : "The release server did not answer."}</p>
       <p className="pg-note dl-small">
-        {empty ? "Builds appear here as soon as a release is published. Meanwhile the web remote runs in any browser." : "Check your connection and try again. Until the list loads, these links still work."}
+        {empty ? "Builds appear here as soon as a release is published. Meanwhile the web remote runs in any browser." : "The links below still go to the newest build. Or check your connection and try again."}
       </p>
-      {!empty && (
-        <ul className="dl-chips">
-          {KINDS.map((k) => (
-            <li key={k.kind}>
-              <a href={`/download/latest/${k.kind}`}>{k.name} <span>{k.detail.split(" · ")[0]!.replace(", Android 7.0 or later", "")}</span></a>
-            </li>
-          ))}
-        </ul>
-      )}
       <div className="dl-btns">
         {!empty && <ButtonLink size="lg" href={location.pathname} onClick={(e) => { e.preventDefault(); location.reload(); }}>Try again</ButtonLink>}
         <ButtonLink size="lg" variant="glass" href="/app/">Open the web remote</ButtonLink>
@@ -220,16 +205,16 @@ function Unavailable({ empty }: { empty: boolean }) {
   );
 }
 
-/** The visitor's own download, with the one thing they need to know before the first start. */
-function Primary({ rel, main, arch }: { rel: Rel; main: string | null; arch: MacArch }) {
+/** The visitor's own download, with the one thing they need to know before the first start. The button works before the
+ * manifest has come; only the version and the date are filled in then. */
+function Primary({ rel, main, arch, downloads }: { rel: Rel; main: string | null; arch: MacArch; downloads: Record<string, string> }) {
   const { latest, os, phone } = rel;
-  const downloads = latest!.downloads;
   const kind = KINDS.find((k) => k.kind === main);
   const href = main ? downloads[main] : undefined;
-  const file = href ? fileName(href) : "";
+  const file = latest && href ? fileName(href) : "NeuralAgent_*.AppImage";
   const otherMac = main === "mac" ? "mac-intel" : main === "mac-intel" ? "mac" : null;
   const label = os === "android" ? "Get the Android app" : `Download for ${rel.osLabel}`;
-  const facts = [`Version ${latest!.version}`, shortDate(latest!.pub_date), kind?.detail].filter(Boolean).join(" · ");
+  const facts = `${latest ? `Version ${latest.version}, ${shortDate(latest.pub_date)}.` : "The newest version."} ${(kind?.detail ?? "").replace(" · ", ", ")}.`;
 
   let hint: ReactNode = null;
   if (os === "mac" && main) hint = <>Not notarized yet: the Terminal command below installs it without the macOS prompt.</>;
@@ -247,10 +232,10 @@ function Primary({ rel, main, arch }: { rel: Rel; main: string | null; arch: Mac
           <ButtonLink size="lg" href={href}>{label}</ButtonLink>
         ) : null}
         {phone && <SendToComputer />}
-        <ButtonLink size="lg" variant="glass" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it live</ButtonLink>
+        <ButtonLink size="lg" variant="glass" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it here</ButtonLink>
       </div>
       {href && kind ? (
-        <p className="pg-note dl-small">{facts}{file && <> · <span className="dl-file">{file}</span></>}</p>
+        <p className="pg-note dl-small">{facts}</p>
       ) : os === "ios" ? null : (
         <p className="pg-note dl-small">{os === "other" ? "Pick your system below." : `No ${rel.osLabel} build in this release.`} Every build is listed under the fold.</p>
       )}

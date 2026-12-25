@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <script>try{var t=localStorage.getItem("fg-theme"),d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),h=document.documentElement;h.dataset.fgTheme=d?"dark":"light";h.style.colorScheme=d?"dark":"light"}catch(e){}</script>
+    <!-- The pictures of the first screen, asked for before any script has loaded (same choice as site/frame/lake.css). -->
+    <script>try{var s=document.documentElement.dataset.fgTheme,n=matchMedia("(max-width: 959px)").matches,p=n&&matchMedia("(orientation: portrait)").matches;["/lake/"+(p?"tall":"wide")+"-"+s+".webp","/demo/"+(matchMedia("(max-width: 599px)").matches?"slim-work":"desk-agents")+"-"+s+".webp"].forEach(function(u){var l=document.createElement("link");l.rel="preload";l.as="image";l.href=u;l.fetchPriority=n?"low":"high";document.head.appendChild(l)})}catch(e){}</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>Features · NeuralAgent</title>
@@ -21,12 +23,12 @@
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="NeuralAgent: Everything NeuralAgent does" />
+    <meta property="og:image:alt" content="Run your coding agents side by side, over the NeuralAgent window with three agents at work." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Everything NeuralAgent does" />
     <meta name="twitter:description" content="Everything NeuralAgent does: many coding agents side by side, Claude Code as a chat, files and git, the encrypted phone remote. One plain line each." />
     <meta name="twitter:image" content="https://agent.neuralhub.dev/og.png" />
-    <meta name="twitter:image:alt" content="NeuralAgent: Everything NeuralAgent does" />
+    <meta name="twitter:image:alt" content="Run your coding agents side by side, over the NeuralAgent window with three agents at work." />
   </head>
   <body data-page="features">
     <div id="root"></div>

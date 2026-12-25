@@ -1,47 +1,18 @@
-/* 404 on the frame. Tokens only; sizes follow the page's own width (container fg-site). */
-.nf {
-  max-width: var(--fg-site-max);
-  margin: 0 auto;
-  padding: clamp(72px, 14cqi, 168px) var(--fg-site-gutter) clamp(72px, 12cqi, 144px);
-  display: grid;
-  justify-items: start;
-}
-.nf-title {
-  margin: 0;
-  font-family: var(--fg-font-display);
-  font-size: clamp(2.75rem, 0.8rem + 9cqi, 7rem);
-  font-weight: var(--fg-weight-semibold);
-  line-height: 1.02;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-}
-.nf-lead {
-  margin: clamp(16px, 2.4cqi, 28px) 0 0;
-  max-width: 34rem;
-  font-size: clamp(1.1875rem, 1rem + 0.7cqi, 1.5rem);
-  line-height: 1.45;
-  color: var(--fg-label-secondary);
-  text-wrap: pretty;
-  overflow-wrap: anywhere;
-}
-.nf-lead b { font-weight: var(--fg-weight-medium); color: var(--fg-label); }
-.nf-lead a { color: var(--fg-accent); text-underline-offset: 0.2em; }
-.nf-actions { margin-top: clamp(28px, 4cqi, 44px); display: flex; flex-wrap: wrap; gap: var(--fg-space-3); }
+/* 404: where to go instead. Tokens only; sizes follow the page's own width (container fg-site). */
 .nf-links {
-  margin-top: clamp(56px, 9cqi, 96px);
-  width: 100%;
+  padding-top: clamp(36px, 5cqi, 64px);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  border-top: 1px solid var(--fg-separator);
+  gap: 8px clamp(28px, 4.5cqi, 64px);
 }
 .nf-links a {
   display: grid;
+  align-content: start;
   gap: 2px;
   padding: var(--fg-space-4) 0;
   min-height: 44px;
   color: inherit;
   text-decoration: none;
-  border-bottom: 1px solid var(--fg-separator);
 }
 .nf-links b { font-weight: var(--fg-weight-medium); font-size: 1.25rem; }
 .nf-links span { font-size: var(--fg-text-body); color: var(--fg-label-secondary); }

@@ -1,0 +1,127 @@
+/* The story (Story.tsx): the lake, the stage, the window, the phone. */
+/* On the page's root (.lp-page): the header and the sections below take the window's width too, one left edge for everything. */
+.lp-page {
+  --cap-top: 88px;
+  --cap-h: 72px;
+  --cap-gap: 20px;
+  /* The window's width: its real size and up to a quarter more, as long as caption and window fit the screen. */
+  --story-w: clamp(640px, min(100cqi - 2 * var(--fg-site-gutter), (100svh - var(--cap-top) - var(--cap-h) - var(--cap-gap) - 28px) * 1.6), 1350px);
+}
+@media (min-width: 960px) { .lp-page { --fg-site-max: max(880px, var(--story-w)) !important; } } /* the kit writes its own inline */
+
+.story {
+  /* The header floats over the picture: the story starts under it. */
+  margin-top: calc(-1 * var(--na-header-h, 60px));
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* the window may be wider than a phone's page */
+  color: var(--fg-label);
+}
+
+.story-sky { grid-area: 1 / 1 / span 2; position: sticky; top: 0; height: 100vh; height: 100lvh; }
+
+.story-hero, .story-track { grid-column: 1; position: relative; }
+.story-hero { grid-row: 1; align-self: start; padding: calc(var(--na-header-h, 60px) + 36px) var(--fg-site-gutter) 0; pointer-events: none; }
+.story-hero > * { pointer-events: auto; }
+.story-hero, .story-in { width: 100%; max-width: calc(var(--story-w) + 2 * var(--fg-site-gutter)); box-sizing: border-box; margin-inline: auto; }
+
+
+/* The stage lies over the hero by the height of the caption's place, so the window stands right under the hero's buttons. */
+.story-track { grid-row: 2; margin-top: calc(32px - var(--cap-top) - var(--cap-h) - var(--cap-gap)); height: calc(100svh + 4.25 * 72svh); }
+.story-stage { position: sticky; top: 0; height: 100svh; pointer-events: none; }
+.story-in { padding: var(--cap-top) var(--fg-site-gutter) 0; }
+
+/* ── the caption: type on the sky, flush with the window ── */
+.story-cap { height: var(--cap-h); margin-bottom: var(--cap-gap); display: flex; align-items: end; justify-content: space-between; gap: 32px; }
+.story-title, .story-line { margin: 0; overflow: clip; overflow-clip-margin: 2px; }
+.story-title { font-family: var(--fg-font-display); font-size: 2rem; font-weight: var(--fg-weight-semibold); letter-spacing: -0.028em; line-height: 1.2; }
+.story-line { margin-top: 4px; font-size: 1.125rem; line-height: 1.45; letter-spacing: -0.01em; }
+.story-title > span, .story-line > span { display: block; animation: story-rise 0.52s cubic-bezier(0.32, 0.72, 0, 1) both; }
+.story-line > span { animation-delay: 0.04s; }
+@keyframes story-rise { from { transform: translateY(105%); } }
+.story-steps { flex: none; pointer-events: auto; }
+/* Under the hero the steps wait unseen but in the tab order: the keyboard finds the story, and reaching them starts it. */
+.story-cap:not([data-on]) .story-said { visibility: hidden; }
+.story-cap:not([data-on]) .story-steps { opacity: 0; pointer-events: none; }
+
+/* ── the window ── */
+.story-room { position: relative; }
+.story-win { position: relative; aspect-ratio: 1080 / 675; border-radius: 20px; pointer-events: auto; background: var(--fg-window); box-shadow: var(--na-window-shadow); }
+.shots, .live, .shots img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shots, .live { overflow: hidden; border-radius: inherit; }
+.shots img { display: block; object-fit: cover; object-position: 0 0; -webkit-user-select: none; user-select: none; }
+/* A new still opens from the thing that changed: four edges, each fading over a tenth of the picture (Screen.tsx moves them). */
+@property --l { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@property --r { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@property --t { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@property --b { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+.shots img.is-opening {
+  mask-image: linear-gradient(to right, transparent calc(var(--l) - 12%), #000 var(--l), #000 var(--r), transparent calc(var(--r) + 12%)), linear-gradient(to bottom, transparent calc(var(--t) - 12%), #000 var(--t), #000 var(--b), transparent calc(var(--b) + 12%)); /* token-ok: a mask, not a colour */
+  mask-composite: intersect;
+}
+.shots { pointer-events: none; }
+.shots[data-hidden] { visibility: hidden; }
+.live iframe { position: absolute; left: 0; top: 0; width: var(--iw); height: var(--ih); border: 0; transform-origin: 0 0; transform: scale(var(--k, 1)); pointer-events: none; color-scheme: normal; }
+.live iframe[data-armed] { pointer-events: auto; }
+/* The Allow button of the still, pressable where it is drawn. */
+.story-allow { position: absolute; z-index: 2; margin: 0; padding: 0; border: 0; border-radius: 999px; background: transparent; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.story-allow::after { content: ""; position: absolute; inset: -6px; } /* a finger's size */
+@media (hover: hover) { .story-allow:hover { background: color-mix(in srgb, white 14%, transparent); } }
+.story-allow:active { background: color-mix(in srgb, black 14%, transparent); }
+.story-allow[data-app] { pointer-events: none; } /* the running app has its own Allow there: this one is the keyboard's */
+.story-allow:focus-visible { outline: 3px solid var(--fg-focus-ring-color); outline-offset: 3px; }
+
+/* ── the phone: the same height as the window, over the two panes that are done ── */
+.story-phone { position: absolute; top: 3.5%; right: 6.5%; height: 97%; aspect-ratio: 360 / 740; border-radius: 40px; background: var(--fg-window); visibility: hidden; pointer-events: auto; box-shadow: var(--na-phone-shadow); will-change: transform; transition: transform 0.56s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s 0.4s, visibility 0s 0.56s; }
+.story-phone[data-on] { visibility: visible; transition: transform 0.62s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.12s, visibility 0s; }
+
+/* The chapters as text, for a screen reader: the caption on stage shows one at a time. */
+.story-text { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; list-style: none; }
+
+/* ── a narrow page: one looks along the small window, its first pane as wide as the screen ── */
+@media (max-width: 719px) and (min-height: 521px), (max-width: 599px) {
+  .lp-page {
+    --pane: min(100cqi - 2 * var(--fg-site-gutter), 420px, (100svh - 68px - var(--cap-h) - var(--cap-gap) - 12px) * 0.674); /* all of it on the screen */
+    --pane-h: calc(var(--pane) / 0.3893 * 520 / 900);
+    --cap-h: 104px;
+    --cap-gap: 14px;
+    --cap-top: clamp(68px, (100svh - var(--cap-h) - var(--cap-gap) - var(--pane-h)) * 0.6, 160px); /* a tall screen: the group a little below the middle */
+    --story-w: 100cqi;
+  }
+  .story-in { max-width: none; }
+  .story-cap { align-items: end; }
+  .story-title { font-size: 1.625rem; line-height: 1.15; text-wrap: balance; }
+  .story-line { font-size: 1rem; line-height: 1.4; text-wrap: pretty; }
+  .story-room { height: var(--pane-h); }
+  .story-win { width: calc(var(--pane) / 0.3893); aspect-ratio: 900 / 520; border-radius: 18px; will-change: transform; }
+  .story-phone { top: 0; right: auto; left: 0; right: 0; margin-inline: auto; width: var(--pane); height: auto; aspect-ratio: 360 / 540; border-radius: 28px; }
+  .story-stage { overflow: clip; }
+}
+
+/* ── a tablet held upright: the whole window, the group a little above the middle ── */
+@media (min-width: 720px) and (max-width: 1100px) and (min-aspect-ratio: 1/2) and (max-aspect-ratio: 1/1) {
+  .lp-page { --story-w: calc(100cqi - 2 * var(--fg-site-gutter)); --cap-top: calc((100svh - var(--cap-h) - var(--cap-gap) - var(--story-w) * 0.625) * 0.4); }
+}
+/* ── a low window: everything a little closer ── */
+@media (min-width: 960px) and (max-height: 800px) {
+  .lp-page { --cap-top: 74px; --cap-h: 58px; --cap-gap: 14px; }
+  .story-title { font-size: 1.5rem; }
+  .story-line { margin-top: 2px; font-size: 1rem; }
+}
+/* ── a phone held sideways: the caption stands beside the window ── */
+@media (min-width: 600px) and (max-height: 520px) {
+  .lp-page { --cap-top: 68px; --cap-h: 0px; --cap-gap: 0px; --story-w: min(58cqi, (100svh - 68px - 14px) * 1.6); }
+  .story-hero, .story-in { max-width: none; }
+  .story-in { display: grid; grid-template-columns: minmax(0, 1fr) var(--story-w); gap: 28px; }
+  .story-cap { height: auto; margin: 0; flex-direction: column; align-items: start; justify-content: center; gap: 18px; }
+  .story-said { flex: none; }
+  .story-title { font-size: 1.5rem; }
+  .story-line { font-size: 1rem; }
+  .story-win { border-radius: 12px; }
+  .story-phone { border-radius: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-title > span, .story-line > span { animation: none; }
+  .story-phone, .story-phone[data-on] { transition: none; }
+}

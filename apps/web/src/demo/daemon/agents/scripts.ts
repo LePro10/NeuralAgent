@@ -98,6 +98,15 @@ export const webhookRetries: TaskFn = (sim, cwd) => [
     old: '      await db.query("update invoices set paid_at = now() where id = $1", [event.invoiceId]);',
     new: '      await withRetry(() => db.query("update invoices set paid_at = now() where id = $1", [event.invoiceId]), {\n        attempts: 5,\n        onGiveUp: (err) => deadLetter(event, err),\n      });',
   },
+  {
+    k: "todo",
+    items: [
+      { content: "Add withRetry helper with backoff and jitter", active: "Adding the retry helper", status: "completed" },
+      { content: "Create the webhook_dead table", active: "Creating the dead-letter table", status: "completed" },
+      { content: "Use both in the webhook handler", active: "Wiring the handler", status: "completed" },
+      { content: "Cover the retry paths with tests", active: "Writing tests", status: "in_progress" },
+    ],
+  },
   { k: "mark", name: "before-ask" },
   {
     k: "write",
@@ -129,6 +138,15 @@ export const webhookRetries: TaskFn = (sim, cwd) => [
     ].join("\n"),
   },
   { k: "run", cmd: "pnpm test", desc: "Run the billing-api test suite", ask: true, ms: 3200, out: () => testOutput(sim, cwd) },
+  {
+    k: "todo",
+    items: [
+      { content: "Add withRetry helper with backoff and jitter", active: "Adding the retry helper", status: "completed" },
+      { content: "Create the webhook_dead table", active: "Creating the dead-letter table", status: "completed" },
+      { content: "Use both in the webhook handler", active: "Wiring the handler", status: "completed" },
+      { content: "Cover the retry paths with tests", active: "Writing tests", status: "completed" },
+    ],
+  },
   {
     k: "say",
     text: "Done. Webhook updates now retry up to five times with jittered exponential backoff (250ms to 8s). When the last attempt fails the event lands in `webhook_dead` with the error, so nothing is lost silently. I added three tests for the helper and the whole suite passes.",

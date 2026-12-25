@@ -20,34 +20,44 @@ export interface Style {
   gutter: string;
   think: string;
   prompt: string;
-  addBg: string;
-  delBg: string;
   working: string[];
 }
 
-/** Calm tints for added and removed lines (the 256-colour 22 and 52 are saturated blocks next to the muted panes). */
-const ADD_BG = bgRgb(22, 46, 34);
-const DEL_BG = bgRgb(54, 28, 32);
+/**
+ * Tints for added and removed lines, as the CLIs' own dark and light themes have them (the 256-colour 22 and 52 are
+ * saturated blocks next to the muted panes). Diffs are drawn when a client attaches, so they follow the page's scheme.
+ */
+const DIFF = {
+  dark: { add: bgRgb(22, 46, 34) + COLOR.green, del: bgRgb(54, 28, 32) + COLOR.red },
+  light: { add: bgRgb(222, 245, 229) + fg(22), del: bgRgb(253, 228, 228) + fg(88) },
+};
+let tone: keyof typeof DIFF = "dark";
+/** The scheme the terminals are looked at in. Returns whether it changed. */
+export function setTone(next: keyof typeof DIFF): boolean {
+  const changed = tone !== next;
+  tone = next;
+  return changed;
+}
 
 const CLAUDE: Style = {
   id: "claude", name: "Claude Code", say: "●", sayColor: fg(252), tool: "●", toolColor: COLOR.green,
   verbs: { read: "Read", edit: "Update", write: "Write", run: "Bash", search: "Search", todo: "Update Todos" },
-  gutter: "  ⎿  ", think: "✻", prompt: ">", addBg: ADD_BG, delBg: DEL_BG, working: ["Pondering", "Reading", "Thinking", "Cooking", "Tinkering"],
+  gutter: "  ⎿  ", think: "✻", prompt: ">", working: ["Pondering", "Reading", "Thinking", "Cooking", "Tinkering"],
 };
 const CODEX: Style = {
   id: "codex", name: "Codex", say: "•", sayColor: fg(252), tool: "•", toolColor: COLOR.cyan,
   verbs: { read: "Explored", edit: "Edited", write: "Added", run: "Ran", search: "Searched", todo: "Plan" },
-  gutter: "  └ ", think: "•", prompt: "›", addBg: ADD_BG, delBg: DEL_BG, working: ["Working"],
+  gutter: "  └ ", think: "•", prompt: "›", working: ["Working"],
 };
 const OPENCODE: Style = {
   id: "opencode", name: "OpenCode", say: "┃", sayColor: COLOR.blue, tool: "→", toolColor: COLOR.magenta,
   verbs: { read: "Read", edit: "Edit", write: "Write", run: "Shell", search: "Grep", todo: "Todos" },
-  gutter: "    ", think: "▣", prompt: "┃", addBg: ADD_BG, delBg: DEL_BG, working: ["Thinking"],
+  gutter: "    ", think: "▣", prompt: "┃", working: ["Thinking"],
 };
 const GEMINI: Style = {
   id: "gemini", name: "Gemini CLI", say: "✦", sayColor: COLOR.magenta, tool: "✓", toolColor: COLOR.green,
   verbs: { read: "ReadFile", edit: "Edit", write: "WriteFile", run: "Shell", search: "SearchText", todo: "Plan" },
-  gutter: "  │ ", think: "✦", prompt: ">", addBg: ADD_BG, delBg: DEL_BG, working: ["Thinking"],
+  gutter: "  │ ", think: "✦", prompt: ">", working: ["Thinking"],
 };
 
 export const styleOf = (engine: string): Style => (engine === "codex" ? CODEX : engine === "opencode" ? OPENCODE : engine === "gemini" ? GEMINI : CLAUDE);
@@ -96,7 +106,7 @@ export function resultLines(st: Style, lines: string[], max = 5): string[] {
 }
 
 /** An edit as a diff with line numbers and coloured +/- lines. */
-export function diffLines(st: Style, oldText: string, newText: string, indent = 6, cols = Infinity): string[] {
+export function diffLines(_st: Style, oldText: string, newText: string, indent = 6, cols = Infinity): string[] {
   const out: string[] = [];
   // A line longer than the pane would wrap into the diff's gutter: cut it instead.
   const room = Math.max(12, cols - indent - 7);
@@ -106,8 +116,8 @@ export function diffLines(st: Style, oldText: string, newText: string, indent = 
     let n = h.newStart;
     for (const l of h.lines) {
       const pad = " ".repeat(indent);
-      if (l.t === "+") out.push(`${pad}${dim(num(n++))} ${st.addBg}${COLOR.green}+ ${clip(l.text)}${RESET}`);
-      else if (l.t === "-") out.push(`${pad}${dim(num(o++))} ${st.delBg}${COLOR.red}- ${clip(l.text)}${RESET}`);
+      if (l.t === "+") out.push(`${pad}${dim(num(n++))} ${DIFF[tone].add}+ ${clip(l.text)}${RESET}`);
+      else if (l.t === "-") out.push(`${pad}${dim(num(o++))} ${DIFF[tone].del}- ${clip(l.text)}${RESET}`);
       else {
         out.push(`${pad}${dim(num(n))}   ${dim(clip(l.text))}`);
         o++;

@@ -1,13 +1,11 @@
 // Platforms and download. Download kinds are the keys of /api/releases/latest -> downloads (never re-parse file names):
 // mac, mac-intel, windows, linux, linux-deb, android. Facts: site-audit.md A4 + B11.
 import type { Os } from "../ui/release";
-import { Apple, Laptop, Monitor, Smartphone, type LucideIcon } from "./icons";
 
 export interface PlatformLink { kind: string; label: string }
 export interface Platform {
   id: Exclude<Os, "other">;
   name: string;
-  icon: LucideIcon;
   detail: string;
   links: PlatformLink[];
   /** Plain, honest notes. */
@@ -18,7 +16,6 @@ export const PLATFORMS: Platform[] = [
   {
     id: "mac",
     name: "macOS",
-    icon: Apple,
     detail: "Apple silicon and Intel. macOS 12 or later.",
     links: [{ kind: "mac", label: "Apple silicon" }, { kind: "mac-intel", label: "Intel" }],
     notes: [
@@ -29,7 +26,6 @@ export const PLATFORMS: Platform[] = [
   {
     id: "windows",
     name: "Windows",
-    icon: Monitor,
     detail: "64-bit setup installer.",
     links: [{ kind: "windows", label: "Installer" }],
     notes: ["Built automatically, not tested by hand yet. There is no code-signing certificate, so SmartScreen asks first: choose More info, then Run anyway."],
@@ -37,7 +33,6 @@ export const PLATFORMS: Platform[] = [
   {
     id: "linux",
     name: "Linux",
-    icon: Laptop,
     detail: "x86_64. AppImage or .deb.",
     links: [{ kind: "linux", label: "AppImage" }, { kind: "linux-deb", label: ".deb" }],
     notes: ["Built automatically, not tested by hand yet."],
@@ -45,7 +40,6 @@ export const PLATFORMS: Platform[] = [
   {
     id: "android",
     name: "Android",
-    icon: Smartphone,
     detail: "The remote app for your computer. Android 7.0 or later.",
     links: [{ kind: "android", label: "APK" }],
     notes: ["Home-screen widget, quick-settings tile, push and lock-screen calls. Tested on an emulator; checks on real devices are pending."],
@@ -53,7 +47,6 @@ export const PLATFORMS: Platform[] = [
   {
     id: "ios",
     name: "iPhone",
-    icon: Smartphone,
     detail: "The web remote, installed from Safari. There is no App Store app.",
     links: [],
     notes: ["Open it in Safari, sign in, then Add to Home Screen. Push notifications need the Home Screen install."],

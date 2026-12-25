@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "fluid-goo";
 import { SITE } from "../../content";
+import "./send.css";
 
 /** The canonical download address (with the slash: the bare form costs the receiving computer a redirect). */
 const URL_TO_SEND = `${SITE}/download/`;
 
-export function SendToComputer({ size = "lg", variant = "soft" }: { size?: "md" | "lg"; variant?: "soft" | "glass" | "tinted" }) {
+export function SendToComputer({ size = "lg", variant = "soft" }: { size?: "md" | "lg"; variant?: "primary" | "soft" | "glass" | "tinted" }) {
   const [done, setDone] = useState(false);
   const [manual, setManual] = useState(false);
   const field = useRef<HTMLInputElement>(null);

@@ -1,11 +1,11 @@
 // /security/: the sealed-in-transit walkthrough with every exact fact, the honest limits, what leaves your computer.
-// Clarity first: one question travels in four steps; the only motion is the prompt turning into its sealed form in step two.
+// Clarity first: one question travels in four steps; the first and the last are the app itself, the two between are what is on the wire.
 import "./security.css";
 import { Fragment } from "react";
 import { CodeBlock } from "fluid-goo";
 import { SiteFrame } from "../../frame/SiteFrame";
+import { Still } from "../../frame/Still";
 import { CIPHER_HEX, FACTS, LEAVES, LIMITS, NONCE_HEX, PLAIN, SEAL_STEPS, group4 } from "../../content/security";
-import { useClose } from "../shared/close";
 import { Column, PageHead } from "../shared/PageHead";
 
 const REPRODUCE = `// Browser console or Node 20+. Reproduces the envelope below.
@@ -18,52 +18,29 @@ const iv = new Uint8Array(12); iv[11] = 1; // 96-bit counter nonce, counter 1
 const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode("${PLAIN}"));
 console.log([...new Uint8Array(sealed)].map((b) => b.toString(16).padStart(2, "0")).join(""));`;
 
-/** The figure of each step: what is on the wire at that point. */
+/** What there is to see at each step: the app's own question, the bytes it becomes, what the relay can read, the phone. */
 function Figure({ i }: { i: number }) {
-  if (i === 0)
-    return (
-      <figure className="sc-fig" aria-label="The prompt on your computer">
-        <p className="sc-cap">On your computer</p>
-        <p className="sc-plain">{PLAIN}</p>
-        <p className="sc-meta">Claude Code · npm test</p>
-      </figure>
-    );
+  if (i === 0) return <Still view="desk" name="ask" target="prompt" alt="The question in the window: Claude wants to run a command, pnpm test. Deny or Allow." />;
   if (i === 1)
     return (
-      <figure className="sc-fig sc-fig--seal" aria-label="The prompt, sealed">
-        <p className="sc-cap">Leaves your computer as</p>
-        <div className="sc-swap">
-          <p className="sc-plain sc-swap__plain" aria-hidden>{PLAIN}</p>
-          <p className="sc-hex sc-swap__hex">{group4(CIPHER_HEX)}</p>
-        </div>
+      <div className="sc-wire">
+        <p className="sc-hex">{group4(CIPHER_HEX)}</p>
         <p className="sc-meta">
-          AES-256-GCM · 15 bytes become 31 (the message and a 16-byte tag) · nonce <span className="sc-mono">{group4(NONCE_HEX)}</span>
+          That is &ldquo;{PLAIN}&rdquo;, sealed: 16 bytes become 32, the message and a 16-byte tag. Nonce <span className="sc-mono">{group4(NONCE_HEX)}</span>.
         </p>
-        <p className="sc-sr">{PLAIN} becomes the sealed bytes {CIPHER_HEX}.</p>
-      </figure>
+      </div>
     );
   if (i === 2)
     return (
-      <figure className="sc-fig" aria-label="What the relay sees">
-        <p className="sc-cap">What the relay sees</p>
+      <div className="sc-wire">
         <dl className="sc-env">
           <div><dt>To</dt><dd>your phone, a device of your account</dd></div>
           <div><dt>From</dt><dd>your computer</dd></div>
-          <div><dt>Message</dt><dd className="sc-hex sc-hex--dim">{group4(CIPHER_HEX).slice(0, 29)}…</dd></div>
+          <div><dt>Message</dt><dd className="sc-mono">{group4(CIPHER_HEX).slice(0, 29)}…</dd></div>
         </dl>
-        <p className="sc-meta">An address and bytes it cannot open.</p>
-      </figure>
-    );
-  return (
-    <figure className="sc-fig" aria-label="The prompt on your phone">
-      <p className="sc-cap">On your phone</p>
-      <p className="sc-plain">{PLAIN}</p>
-      <div className="sc-btns" aria-hidden>
-        <span>Deny</span>
-        <span className="sc-allow">Allow</span>
       </div>
-    </figure>
-  );
+    );
+  return <Still view="phone" name="ask" target="prompt" alt="The same question on the phone, with Deny and Allow." />;
 }
 
 function Journey() {
@@ -77,7 +54,7 @@ function Journey() {
               <h3>{s.title}</h3>
               <p>{s.text}</p>
             </div>
-            <Figure i={i} />
+            <div className="sc-fig"><Figure i={i} /></div>
           </li>
         ))}
       </ol>
@@ -156,7 +133,7 @@ function Leaves() {
 
 export function Security() {
   return (
-    <SiteFrame current="/security/" cta={useClose("Only your devices can read it.")}>
+    <SiteFrame current="/security/">
       <main id="main" className="sc">
         <PageHead
           title="Sealed in transit."
