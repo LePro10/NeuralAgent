@@ -5,7 +5,8 @@ import type { CSSProperties } from "react";
 import { useMedia, useScheme } from "../story/hooks";
 import { rect, shotSrc, SIZE, type StillName, type View } from "../story/shots";
 
-const PAD = 14;
+const PAD = 14; // left and right
+const TOP = 8; // above, and below
 
 export interface StillProps {
   view: View;
@@ -27,7 +28,7 @@ export function Still({ narrow, ...all }: StillProps) {
   const img = <img src={shotSrc(view, name, scheme)} alt={alt} width={w} height={h} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" draggable={false} />;
   const t = target ? rect(view, name, target) : null;
   // With a little of what is around it: a part cut at its last letter looks torn.
-  const r = t && ([t[0] - PAD / w, t[1] - PAD / h, t[2] + (2 * PAD) / w, t[3] + (1.5 * PAD) / h] as const);
+  const r = t && ([t[0] - PAD / w, t[1] - TOP / h, t[2] + (2 * PAD) / w, t[3] + (2 * TOP) / h] as const);
   if (!r) return <span className={`na-still ${view === "phone" || view === "short" ? "na-phone" : "na-window"} ${className}`}>{img}</span>;
   const style = { aspectRatio: `${r[2] * w} / ${r[3] * h}`, "--x": r[0] / r[2], "--y": r[1] / r[3], "--s": 1 / r[2], maxWidth: Math.round(r[2] * w * 1.15) } as CSSProperties;
   return (

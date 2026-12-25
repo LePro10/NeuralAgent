@@ -163,7 +163,7 @@ export class Run {
     const first = !s.prompt;
     const t0 = sim.now();
     this.turnStart = t0;
-    sim.patch(this.sid, { status: "working", ...(first ? { prompt: prompt.slice(0, 160) } : {}), last_line: "Thinking…", last_message: s.last_message });
+    sim.patch(this.sid, { status: "working", ...(first ? { prompt: prompt.slice(0, 160) } : {}), last_line: "Thinking…", last_message: undefined }); // else the list shows the last turn's answer under "Working"
     this.term.write(this.userLine(prompt));
     if (this.cv) {
       // A slash command or `!cmd` is not a prompt the conversation can be rewound to.

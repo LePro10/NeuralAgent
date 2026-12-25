@@ -50,6 +50,15 @@
 .shots, .live, .shots img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .shots, .live { overflow: hidden; border-radius: inherit; }
 .shots img { display: block; object-fit: cover; object-position: 0 0; -webkit-user-select: none; user-select: none; }
+/* A new still opens from the thing that changed: four edges, each fading over a tenth of the picture (Screen.tsx moves them). */
+@property --l { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@property --r { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@property --t { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@property --b { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+.shots img.is-opening {
+  mask-image: linear-gradient(to right, transparent calc(var(--l) - 12%), #000 var(--l), #000 var(--r), transparent calc(var(--r) + 12%)), linear-gradient(to bottom, transparent calc(var(--t) - 12%), #000 var(--t), #000 var(--b), transparent calc(var(--b) + 12%)); /* token-ok: a mask, not a colour */
+  mask-composite: intersect;
+}
 .shots { pointer-events: none; }
 .shots[data-hidden] { visibility: hidden; }
 .live iframe { position: absolute; left: 0; top: 0; width: var(--iw); height: var(--ih); border: 0; transform-origin: 0 0; transform: scale(var(--k, 1)); pointer-events: none; color-scheme: normal; }

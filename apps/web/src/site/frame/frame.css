@@ -13,8 +13,8 @@ svg.na-frame-mark.na-frame-mark { width: 30px; height: 30px; margin: -4px; }
 .na-frame-mark circle { fill: var(--fg-label); }
 .na-frame-mark .na-frame-mark__accent { fill: var(--fg-accent); }
 
-/* A phone's header has room for the name and the menu; the app is for a computer, and the page says how to get it there. */
-@media (max-width: 440px) { .fg-site .na-frame-get.na-frame-get { display: none; } }
+/* On the narrowest screens the name, Download and the menu do not fit side by side. */
+@media (max-width: 339px) { .fg-site .na-frame-get.na-frame-get { display: none; } }
 
 /* A bar as wide as the screen is no lens: the kit's glass would bend light along the screen's edges and draw a box there. Plain blur with the page's tone instead. */
 .fg-site .fg-site-header--bar .fg-site-header__bar.fg-material {

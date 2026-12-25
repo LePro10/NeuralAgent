@@ -11,7 +11,7 @@
 // chapter is complete. One thing follows the scroll itself: on a narrow page the look along the window (a 900 px window on a
 // 360 px screen). It only writes `transform`, and only while the page scrolls.
 import { SegmentedControl } from "fluid-goo";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useMedia, useScheme } from "./hooks";
 import { LiveApp } from "./LiveApp";
 import { rect, type Rect, type ShotName, type View } from "./shots";
@@ -193,10 +193,15 @@ export function Story({ hero }: { hero: ReactNode }) {
   const c = CHAPTERS[Math.max(0, beat - 1)]!;
   const said = (allowed && ALLOWED[beat]) || c;
   const lit = live.shown === shot;
+  /** The button is gone once pressed: a keyboard goes on from the chapter it is in. */
+  const press = (e: MouseEvent) => {
+    if (e.detail === 0) stage.current?.querySelector<HTMLElement>(".story-steps [aria-checked=true]")?.focus({ preventScroll: true });
+    setPressed(true);
+  };
   /** Allow, where the picture shows it. `app`: the running app is on, its own button takes the mouse. */
   const hot = (v: View, on: boolean, app = false) => {
     const r = rect(v, "ask", "allow");
-    return on && r ? <button type="button" className="story-allow" data-app={app ? "" : undefined} aria-label="Allow pnpm test" style={{ left: `${r[0] * 100}%`, top: `${r[1] * 100}%`, width: `${r[2] * 100}%`, height: `${r[3] * 100}%` }} onClick={() => setPressed(true)} /> : null;
+    return on && r ? <button type="button" className="story-allow" data-app={app ? "" : undefined} aria-label="Allow pnpm test" style={{ left: `${r[0] * 100}%`, top: `${r[1] * 100}%`, width: `${r[2] * 100}%`, height: `${r[3] * 100}%` }} onClick={press} /> : null;
   };
 
   return (

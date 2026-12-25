@@ -1,6 +1,5 @@
 // One screen of the story: the still that is on, and the one before it while the new one opens over it. A new still never
-// fades in (two terminals would print over each other): it opens as a clean edge from the thing that changed, so every
-// pixel is either the old picture or the new one.
+// fades in (two terminals would print over each other): it opens from the thing that changed, with a soft edge (.is-opening).
 import { useLayoutEffect, useRef, useState } from "react";
 import { origin, shotSrc, type Scheme, type ShotName, type View } from "./shots";
 
@@ -21,7 +20,7 @@ export function Screen({ view, name, scheme, alt, eager, hidden }: { view: View;
     setUnder(was);
     // Going back, the picture closes on the thing that had changed.
     const r = origin(view, ORDER.indexOf(name) > ORDER.indexOf(was) ? name : was) ?? [0.4, 0.4, 0.2, 0.2];
-    const from = `inset(${pct(r[1])} ${pct(1 - r[0] - r[2])} ${pct(1 - r[1] - r[3])} ${pct(r[0])} round 24px)`;
+    const from = { "--l": pct(r[0]), "--r": pct(r[0] + r[2]), "--t": pct(r[1]), "--b": pct(r[1] + r[3]) } as Keyframe;
     let live = true;
     let run: Animation | undefined;
     img.style.visibility = "hidden";
@@ -29,14 +28,16 @@ export function Screen({ view, name, scheme, alt, eager, hidden }: { view: View;
     void img.decode().catch(() => {}).then(() => {
       if (!live) return;
       img.style.visibility = "";
-      run = img.animate([{ clipPath: from }, { clipPath: "inset(0% 0% 0% 0% round 0px)" }], { duration: 560, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+      img.classList.add("is-opening");
+      run = img.animate([from, { "--l": "0%", "--r": "100%", "--t": "0%", "--b": "100%" } as Keyframe], { duration: 460, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
       const done = run;
       // WebKit keeps the keyframes of a finished animation for the life of the page unless its effect is let go.
-      void done.finished.then(() => ((done.effect = null), live && setUnder(null)), () => {});
+      void done.finished.then(() => ((done.effect = null), live && (img.classList.remove("is-opening"), setUnder(null))), () => {});
     });
     return () => {
       live = false;
       run?.cancel();
+      img.classList.remove("is-opening");
       img.style.visibility = "";
     };
   }, [name, view, hidden]);
