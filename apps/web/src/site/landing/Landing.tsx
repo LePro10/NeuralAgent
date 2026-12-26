@@ -20,7 +20,7 @@ function Hour({ of, dark, first }: { of: string; dark: string; first?: boolean }
         <source media={night + upright} srcSet={photo(`${dark}-tall`)} />
         <source media={upright} srcSet={photo(`${of}-tall`)} />
         <source media="(prefers-color-scheme: dark)" srcSet={wide(dark)} sizes="100vw" />
-        <img src={photo(`${of}-small`)} srcSet={wide(of)} sizes="100vw" alt="" width={2880} height={1800} decoding="async" loading={first ? undefined : "lazy"} fetchPriority={first ? "high" : undefined} draggable={false} />
+        <img src={photo(`${of}-small`)} srcSet={wide(of)} sizes="100vw" alt="" width={2880} height={1800} decoding="async" fetchPriority={first ? "high" : "low"} draggable={false} />
       </picture>
     </div>
   );
