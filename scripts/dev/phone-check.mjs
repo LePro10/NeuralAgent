@@ -9,7 +9,7 @@
 //   node scripts/dev/phone-check.mjs up | down        # leave relay, daemon and stage running between runs
 //   node scripts/dev/phone-check.mjs shots <dir>      # every surface as a picture
 //
-// The cases are in phone/checks.mjs, `{ name, size?, run: async (p, t) => {} }`; `p` is the phone (phone/device.mjs),
+// The cases are in phone/checks.mjs, `{ name, size?, out?, allow?, run: async (p, t) => {} }`; `p` is the phone (phone/device.mjs),
 // `t` has ok(), equal(), until(). A case starts on the Agents list and puts back what it changed. Exit code 1 when one
 // fails; pictures of failures: /tmp/na-phone-failed/.
 import { existsSync, mkdirSync, rmSync } from "node:fs";
@@ -87,14 +87,21 @@ try {
         count++;
         const t0 = Date.now();
         try {
-          phone ??= await Phone.open(browser, env, { size: size(o.size), scheme: o.scheme });
-          await phone.resize(size(c.size ?? o.size));
-          await phone.home();
+          // (`out`: a phone nobody has signed in on yet, for this case alone.)
+          if (c.out) {
+            await phone?.close();
+            phone = await Phone.open(browser, env, { size: size(c.size ?? o.size), scheme: o.scheme, signIn: false });
+          } else {
+            phone ??= await Phone.open(browser, env, { size: size(o.size), scheme: o.scheme });
+            await phone.resize(size(c.size ?? o.size));
+            await phone.home();
+          }
           const before = phone.errors.length;
           await c.run(phone, t);
           const errors = phone.errors.slice(before).filter((e) => !(c.allow && c.allow.test(e)));
           t.ok(!errors.length, `errors in the page: ${errors.join(" | ").slice(0, 300)}`);
           console.log(`ok    ${engine}: ${c.name} (${Date.now() - t0} ms)`);
+          if (c.out) phone = void (await phone.close());
         } catch (x) {
           bad++;
           const picture = `${failed}/${engine}-${c.name.replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}.png`;

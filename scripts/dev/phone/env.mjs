@@ -75,10 +75,12 @@ export async function up(port) {
   const stage = JSON.parse(readFileSync(join(HOME, "stage.json"), "utf8"));
   let c = await connect(HOME, { name: "phone-check", subscribe: true });
   const req = (m, p) => c.req(m, p);
-  /** The one that waits asks this from now on (nothing: it asks nothing). */
+  /** The one that waits asks to run these from now on (nothing: it asks nothing). */
+  let from = 0;
   const asks = async (...cards) => {
+    from = Date.now();
     kit.ctl(stage.S.ask, { op: "reset" });
-    if (cards.length) kit.ctl(stage.S.ask, { op: "cards", cards });
+    if (cards.length) kit.ctl(stage.S.ask, { op: "cards", cards: cards.map((c) => kit.bash(c)) });
     await sleep(300);
   };
   const sql = (q) => execFileSync("sqlite3", ["-cmd", ".timeout 3000", join(HOME, "relay.db"), q], { encoding: "utf8" }).trim();
@@ -98,8 +100,16 @@ export async function up(port) {
     S: stage.S,
     W: stage.W,
     req,
-    state: () => c.state(),
+    /** The computer's state as it is now. */
+    state: async () => {
+      const now = await connect(HOME, { name: "phone-look", subscribe: true });
+      const s = now.state();
+      now.close();
+      return s;
+    },
     asks,
+    /** What it was told since. */
+    answers: () => kit.answers(stage.S.ask, from),
     /** As the stage was built. */
     reset: async () => {
       if (!running(env.relay)) await startRelay();

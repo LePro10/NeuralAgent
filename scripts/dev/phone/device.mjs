@@ -70,13 +70,13 @@ function inside({ safe, standalone, seen }) {
 export class Phone {
   static async open(browser, env, { size, scheme = "dark", signIn = true, seen = true, standalone = true, safe = true } = {}) {
     const engine = browser.browserType().name();
-    const ctx = await browser.newContext({ viewport: size, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: scheme, userAgent: UA[engine] });
+    const ctx = await browser.newContext({ viewport: size, serviceWorkers: "block", isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: scheme, userAgent: UA[engine] });
     await ctx.addInitScript(inside, { safe: safe ? SAFE[engine] : { top: 0, bottom: 0 }, standalone: standalone && engine === "webkit", seen: seen && VERSION });
     const p = new Phone();
     Object.assign(p, { browser, env, ctx, engine, errors: [], size, scheme });
     p.page = await ctx.newPage();
     p.page.setDefaultTimeout(8000);
-    p.page.on("pageerror", (e) => p.errors.push(e.message.slice(0, 300)));
+    p.page.on("pageerror", (e) => !/ResizeObserver loop/.test(e.message) && p.errors.push(e.message.slice(0, 300)));
     p.page.on("console", (m) => m.type() === "error" && !/ResizeObserver loop/.test(m.text()) && p.errors.push(m.text().slice(0, 300)));
     if (engine === "chromium") p.cdp = await ctx.newCDPSession(p.page);
     await p.page.goto(`${env.relay}/app/`);
@@ -94,8 +94,15 @@ export class Phone {
     this.env.forget();
     return this.ctx.close();
   }
-  js(f, arg) {
-    return this.page.evaluate(f, arg);
+  async js(f, arg) {
+    try {
+      return await this.page.evaluate(f, arg);
+    } catch (e) {
+      // (The page went on to the next one in between.)
+      if (!/context was destroyed|navigation/.test(e.message)) throw e;
+      await this.page.waitForLoadState();
+      return this.page.evaluate(f, arg);
+    }
   }
   $(name) {
     if (typeof name === "string" && name.startsWith("css=")) return this.page.locator(name.slice(4)).first();
@@ -114,11 +121,15 @@ export class Phone {
     if (!b) throw new Error(`${name} has no place on the screen`);
     return { x: b.x + b.width / 2, y: b.y + b.height / 2, box: b };
   }
-  /** A finger on it, as soon as it can be seen: nobody waits for things to come to rest. What lies over it is a fault. */
+  /** A finger on it, as soon as it is where it is (what still moves, a finger would miss). What lies over it is a fault. */
   async tap(name) {
     const l = this.$(name);
+    let was = {};
     for (const end = Date.now() + 8000; ; await sleep(30)) {
       const { x, y } = await this.at(name);
+      const moves = !(Math.hypot(x - was.x, y - was.y) <= 2);
+      was = { x, y };
+      if (moves) continue;
       const over = await l.evaluate((el, [x, y]) => {
         const hit = document.elementFromPoint(x, y);
         if (hit && (el.contains(hit) || hit.contains(el))) return "";
