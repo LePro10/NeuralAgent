@@ -1754,7 +1754,7 @@ Alternatives: a network namespace needs rights that CI on macOS and Windows and 
 stand-in for each address in the code only covers the addresses somebody thought of.
 
 ## D125 — Where the yes stands is one switch; the phone is calm while agents work (2026-12-23, published as D108)
-- **Where the yes stands is one switch** (since 2026-12-26): `YES_FIRST` in `packages/ui/ui/lib/yesFirst.ts`. Published
+- **Where the yes stands is one switch** (since 2026-12-26; since D-next a choice in Settings): `YES_FIRST` in `packages/ui/ui/lib/yesFirst.ts`. Published
   as "yes left, everywhere"; the redesign had the way out left and the action right. Nobody can show that the owner
   chose one of them, so it is one word to turn round, for now `false` (action on the right). Every dialog, form,
   sheet, permission card, the Agents page and the phone read it (`inOrder`, `Answers`, `AllowDeny`, `useYesFirst`),
@@ -1841,3 +1841,21 @@ Completes D115 and D114.
 - **Open files**: three per terminal, nothing leaks (`scripts/dev/open-files.mjs`), but macOS gives 256. The service
   raises its own limit to 10 240. Agents, shells, git and ssh get the original one back, which has to happen between
   fork and exec; `portable-pty` has no place for that, so the service starts the program in the terminal itself.
+
+## D-next — What is a matter of taste is a choice in pictures (2026-12-26)
+Completes D125 and D100.
+- **Why**: which side Allow stands on, and when an agent is lit, have no right answer; the owner likes a good default that can
+  be changed. A word like "Only alerts" says little, so each choice is a small picture made of the app's real parts
+  (`settings/PictureChoice.tsx`, `LookChoices.tsx`): it follows the theme and the accent and cannot say something else than the panes do.
+- **"Allow button": Left / Right**, right as before. It counts for every yes beside a way out, at once and in every window of the app
+  on this device. The library turns the pairs round (`actionsOrder`, given by `DesignRoot`); a pair in the code is always written with the way
+  out first (`inOrder`). Only "Show the end" and "Show all of it", which stand in for Allow, are still moved by us (`putInstead`).
+- **The buttons of an open request changed places**: neither a yes nor a no counts for the moment of D104 (`useAskGuard`), and the
+  keyboard stays on the button it was on, not on the place.
+- **"Light around agents": When one needs you / Also while they work / Off.** The defaults stay (desktop: also while they work,
+  D113; phone: when one needs you, D125), and so does what somebody chose before. The phone's status island follows it: two
+  settings that only made sense together are one. An agent that failed keeps its red mark in all three.
+- **In a crowd every working light stands still**, also the one with the keyboard (more than `DRIFT_BUDGET` panes): that one alone took
+  about half of the processor time of a calm wall of twelve (12 and 14 %; 7 and 6 % with no light moving, tried with a style sheet on the
+  build before), and a light must not say where the keyboard is.
+- **Left out**: text size in chats (the interface size does it) and density (a second set of measures for every page).
