@@ -167,8 +167,10 @@ export class ReadingPlace {
     const got = view.scrollTop;
     this.wrote = this.top = a.pinned && !a.room && Math.abs(got - a.top) < 1 ? got : a.top;
     const most = client * TRAVEL;
+    // (By what is seen, whole pixels: half a pixel too far is a twitch at the start.)
+    const by = a.by + got - a.top;
     if (this.leap) this.glide.add(content, Math.max(0, a.top - top), most);
-    else if (a.glide || (this.glide.on(content) && a.by)) this.glide.add(content, a.by, most);
+    else if (a.glide || (this.glide.on(content) && a.by)) this.glide.add(content, by, most);
     // Lines that change their place among the others (a long run folds its oldest step) glide there, too.
     const were = a.pinned && b.sameView && !pressed && !this.leap ? new Map(this.lines.map((l) => [l.el, l.top + (shift ?? 0)])) : null;
     this.leap = false;
@@ -207,6 +209,15 @@ export class ReadingPlace {
       if (this.lines.length && top > this.top + this.client) break;
       this.lines.push({ el: all[j]!, top });
     }
+  }
+
+  /**
+   * At the end, and the view stands above where it was put, with no hand on it: a part of the chat rendered
+   * and the engine cut `scrollTop` off for a content that was shorter only in the middle of that. Nothing of
+   * it was painted yet, so the words go back without a movement (`settle`).
+   */
+  clipped() {
+    return this.model.pinned && !this.model.held && this.wrote !== null && this.p.view.scrollTop <= this.wrote - 1;
   }
 
   /** The view was scrolled. */

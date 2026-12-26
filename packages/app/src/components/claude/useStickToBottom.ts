@@ -60,8 +60,9 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
     // At the very top of all there is no further up: a chat that fits its pane stays at its end.
     const canUp = () => el.scrollTop > 0 || above.current;
     const onScroll = () => {
-      place.current?.scrolled();
-      if (model.scroll({ top: el.scrollTop, height: (place.current?.end() ?? 0) + el.clientHeight, client: el.clientHeight }, now())) settle();
+      const off = model.scroll({ top: el.scrollTop, height: (place.current?.end() ?? 0) + el.clientHeight, client: el.clientHeight }, now());
+      if (off || place.current?.clipped()) settle();
+      else place.current?.scrolled();
       sync();
     };
     const onWheel = (e: WheelEvent) => {

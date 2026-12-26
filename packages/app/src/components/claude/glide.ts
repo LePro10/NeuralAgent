@@ -25,7 +25,9 @@ export class Glide {
     const from = Math.max(-most, Math.min(most, this.off(el) + by));
     this.stop(el);
     if (Math.abs(from) < 1 || prefersReducedMotion() || document.visibilityState !== "visible") return;
-    const run = el.animate([{ transform: `translateY(${from}px)` }, { transform: "translateY(0)" }], { duration: MS, easing: EASE });
+    // (WebKit may start it a few milliseconds from now; without `backwards` that frame shows the end of the way.)
+    const frames = [{ transform: `translateY(${from}px)` }, { transform: "translateY(0)" }];
+    const run = el.animate(frames, { duration: MS, easing: EASE, fill: "backwards" });
     this.runs.set(el, run);
     run.onfinish = () => this.runs.get(el) === run && this.stop(el);
   }
