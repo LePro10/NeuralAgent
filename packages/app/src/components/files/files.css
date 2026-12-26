@@ -17,20 +17,53 @@
      pane's smallest width, the wall grew past the window and the window scrolled sideways. */
   contain: inline-size;
 }
-/* The one row of controls: back, the path, the folder's and the file's actions, the pane's. */
+/* The one row of controls, always one line: over the folder what belongs to the folder, then the open
+   file's path and actions, then the pane's. */
 .na-files__head {
+  --na-side: 260px;
   container-type: inline-size;
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--fg-space-1);
-  min-height: 40px;
-  padding-inline: var(--fg-space-2);
-  border-bottom: 1px solid var(--fg-separator);
+  height: var(--na-head-h, 44px);
+  padding-inline: 7px;
+}
+/* Without the folder beside the file its controls stand in the row itself: search and sort at the end. */
+.na-files__lead {
+  display: contents;
+}
+.na-files__head[data-folder="beside"] .na-files__lead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--fg-space-1);
+  box-sizing: border-box;
+  width: calc(var(--na-side) - 7px);
+  padding-inline-end: var(--fg-space-1);
 }
 .na-files__crumbs {
   flex: 1 1 0;
   min-width: 0;
+}
+/* One line, whatever the library would wrap; the open file keeps its name longest. */
+.na-files__crumbs .fg-crumbs__list {
+  flex-wrap: nowrap;
+}
+.na-files__crumbs .fg-crumbs__item {
+  flex: 0 1 auto;
+}
+.na-files__crumbs .fg-crumbs__item:has(.na-files__folded) {
+  flex-shrink: 0;
+}
+.na-files__crumbs .fg-crumbs__item:last-child {
+  flex-shrink: 0.1;
+}
+.na-files__crumbs .fg-crumbs__current {
+  max-width: none;
+}
+.na-files__crumbs .fg-crumbs__text:has(.na-files__folded) {
+  padding: 0;
 }
 .na-files__slot {
   display: flex;
@@ -38,11 +71,21 @@
   align-items: center;
   gap: var(--fg-space-1);
 }
-.na-files__slot:empty {
+.na-files__slot--folder {
+  order: 1;
+  margin-inline-start: auto;
+}
+.na-files__slot--file {
+  order: 2;
+}
+.na-files__head > .na-pane__actions {
+  order: 3;
+}
+.na-files__slot:is(:empty, [hidden]) {
   display: none;
 }
-/* While you search, the field takes the path's place. */
-.na-files__head:has(.na-files__search) .na-files__crumbs {
+/* While you search a folder that stands alone, the field takes the path's place. */
+.na-files__head:not([data-folder="beside"]):has(.na-files__search) .na-files__crumbs {
   display: none;
 }
 .na-files__slot--folder:has(.na-files__search) {
@@ -50,34 +93,67 @@
   min-width: 0;
 }
 /* Size, lines and date: only where the row has room for them beside the path. */
-.na-file__facts {
-  overflow: hidden;
+.na-file__facts,
+.na-file__note {
+  flex: none;
+  padding-inline: var(--fg-space-2);
   color: var(--fg-label-secondary);
   font-size: var(--fg-text-caption1);
   line-height: var(--fg-leading-caption1);
   white-space: nowrap;
 }
-@container (max-width: 760px) {
+@container (max-width: 860px) {
   .na-file__facts {
     display: none;
   }
 }
+@container (max-width: 480px) {
+  .na-file__changes .fg-button__label {
+    display: none;
+  }
+}
 .na-files__split {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
+  overflow: clip;
 }
 .na-files__side {
+  container: na-folder / inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
-.na-files__side--narrow {
+.na-files__side:is([data-folder="beside"], [data-wide] > [data-folder="aside"]) {
   flex: none;
+  box-sizing: border-box;
   width: 260px;
   border-inline-end: 1px solid var(--fg-separator);
+}
+/* Put aside, it keeps its size, so its rows and its place are the same when it comes back. */
+.na-files__side[data-folder="aside"] {
+  visibility: hidden;
+}
+.na-files__split:not([data-wide]) > .na-files__side[data-folder="aside"] {
+  position: absolute;
+  inset: 0;
+}
+/* Beside a file it goes out over the edge and comes back from there. */
+.na-files__split[data-wide] > .na-files__side {
+  transition:
+    margin-inline-start 200ms var(--fg-ease-out),
+    visibility 200ms;
+}
+.na-files__split[data-wide] > .na-files__side[data-folder="aside"] {
+  margin-inline-start: -260px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .na-files__split[data-wide] > .na-files__side {
+    transition: none;
+  }
 }
 .na-files__viewer {
   display: flex;
@@ -86,9 +162,12 @@
   min-width: 0;
   min-height: 0;
 }
+.na-files__viewer[hidden] {
+  display: none;
+}
 
-/* The list is the pane's content, not a card inside it: rows to the edges, a bare symbol per row
-   (one colour; the library tints a square per file type). */
+/* The list is the pane's content, not a card inside it, with a bare symbol per row (one colour; the library
+   tints a square per file type). */
 :is(.na-files, .na-files__folder) .fg-filelist {
   --fg-file-tile: 24px;
   border-radius: 0;
@@ -98,6 +177,69 @@
 :is(.na-files, .na-files__folder) .fg-filelist__icon {
   background: none;
   color: var(--fg-label-secondary);
+}
+/* On the desktop as in Finder: one line per row, the date and the size in columns of their own. */
+.na-files .fg-filelist {
+  --fg-file-tile: 18px;
+  --fg-file-px: var(--fg-space-2);
+  padding-inline: var(--fg-space-2);
+}
+.na-files .fg-filelist__item {
+  gap: var(--fg-space-2);
+  min-height: 28px;
+  padding-block: 0;
+  border-radius: var(--fg-radius-sm);
+  /* (The whole level moves, once: `na-files__level`.) */
+  animation: none;
+}
+.na-files .fg-filelist__item::before {
+  content: none;
+}
+.na-files .fg-filelist__icon {
+  font-size: 16px;
+}
+.na-files .fg-filelist__body {
+  display: contents;
+}
+.na-files .fg-filelist__name {
+  flex: 1 1 0;
+  /* The sidebar's size: both are lists of names. */
+  font-size: var(--fg-text-footnote);
+  font-weight: var(--fg-weight-regular);
+}
+.na-files .fg-filelist__hit::after {
+  border-radius: var(--fg-radius-sm);
+}
+.na-files .fg-filelist__actions {
+  order: 1;
+  flex: none;
+}
+.na-files .fg-filelist__meta {
+  display: flex;
+  order: 2;
+  flex: 0 1 auto;
+  gap: var(--fg-space-2);
+  font-size: var(--fg-text-caption1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.na-files__folder--phone .na-files__size:not(:empty)::before {
+  content: " · ";
+}
+.na-files .na-files__date {
+  width: 116px;
+}
+.na-files .na-files__size {
+  width: 72px;
+  text-align: end;
+}
+/* Beside a file: names, and what git says. */
+@container na-folder (max-width: 420px) {
+  .na-files .fg-filelist__meta:has(.na-files__date) {
+    display: none;
+  }
 }
 
 /* A folder comes in from where it lies: deeper from the trailing side, back up from the leading. */
@@ -147,6 +289,7 @@
   flex: 1;
   min-height: 0;
   overflow: hidden auto;
+  outline: none;
   padding: var(--fg-space-1) 0 var(--fg-space-4);
 }
 .na-files__folder--phone .na-files__scroll {
@@ -189,17 +332,25 @@
 .na-files__row--shut {
   color: var(--fg-label-secondary);
 }
+.na-files__unsaved {
+  color: var(--fg-label);
+  font-size: var(--fg-text-caption1);
+  font-weight: var(--fg-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+}
 .na-files__skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: var(--fg-space-4);
-  padding: var(--fg-space-3) var(--fg-space-4);
+  padding-inline: var(--fg-space-4);
 }
 .na-files__skeleton-row {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  gap: var(--fg-space-3);
+  gap: 10px;
+  height: 28px;
+}
+.na-files__skeleton[data-phone] .na-files__skeleton-row {
+  gap: 16px;
+  height: 58px;
 }
 
 /* The git mark after a name: the word says it, the colour echoes it (never orange: that is
@@ -223,6 +374,7 @@
   flex-direction: column;
   min-height: 0;
   overflow: auto;
+  outline: none;
 }
 .na-file__loading {
   padding: var(--fg-space-4);
@@ -251,24 +403,67 @@
 .na-file-page .na-file__code {
   margin-inline: calc(-1 * var(--fg-mobile-gutter, 16px));
 }
-.na-file__editor {
-  margin: var(--fg-space-2);
+/* A table keeps its words whole and scrolls sideways in its own box. */
+.na-file__md .fg-md :is(td, th) {
+  min-width: 9ch;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
-.na-file-page .na-file__editor {
-  margin: 0;
+.na-file__md img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--fg-radius-md);
 }
-/* The caret and the lit current line say where you type. On touch the library's focus ring (a
-   text field always counts as "focus-visible") drew a blue box around the whole file. */
-@media (pointer: coarse) {
-  .na-file__editor.fg-code-editor:has(.fg-code-editor__input:focus-visible) {
-    outline: none;
-  }
+.na-file__noimage {
+  color: var(--fg-label-secondary);
+}
+/* The editor is the pane's whole content, and its text stands where the text it takes over stood
+   (`.fv-line`: same type, line and gutter). */
+.na-file__editor.fg-code-editor {
+  --fg-ce-bg: transparent;
+  --fg-ce-font-size: 12.5px;
+  --fg-ce-line: 20px;
+  --fg-ce-pad-x: 4px;
+  --fg-ce-pad-y: 8px;
+  --fg-ce-radius: 0;
+  flex: 1;
+  min-height: 0;
+}
+/* The caret and the lit current line say where you type: no ring around the whole file. */
+.na-file__editor.fg-code-editor:has(.fg-code-editor__input:focus-visible) {
+  outline: none;
+}
+/* Under a finger the type is the library's (never below 16 px, or iOS zooms into it). */
+.na-file-page .na-file__editor.fg-code-editor {
+  --fg-ce-font-size: max(var(--fg-input-text), 0.8125rem);
+  --fg-ce-line: 24px;
 }
 .na-file__media {
   display: grid;
+  box-sizing: border-box;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
   padding: var(--fg-space-4);
+}
+/* A picture larger than the pane: a click shows it in its own size, to scroll in. */
+.na-file__media[data-full] {
+  display: block;
+  width: max-content;
+  height: auto;
+}
+.na-file__zoom {
+  display: contents;
+}
+.na-file__zoom[data-larger] img {
+  cursor: zoom-in;
+}
+.na-file__media[data-full] img {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
 }
 .na-file__media--wait {
   gap: var(--fg-space-3);
@@ -276,12 +471,14 @@
   font-size: var(--fg-text-footnote);
   color: var(--fg-label-secondary);
 }
-/* Pictures on a checkerboard so transparent ones stay visible. */
 .na-file__image {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
   border-radius: var(--fg-radius-md);
+}
+/* Pictures on a checkerboard so transparent ones stay visible. */
+img.na-file__image {
   background-color: var(--fg-fill-quaternary);
   background-image:
     linear-gradient(45deg, var(--fg-fill-tertiary) 25%, transparent 25%),
@@ -327,8 +524,8 @@
 .fv-line {
   display: grid;
   grid-template-columns: var(--fv-gutter, 4ch) minmax(0, 1fr);
-  column-gap: 14px;
-  padding-inline-end: var(--fg-space-4);
+  column-gap: 12px;
+  padding-inline: 14px var(--fg-space-4);
   white-space: pre;
 }
 .fv-code[data-wrap="true"] .fv-line {

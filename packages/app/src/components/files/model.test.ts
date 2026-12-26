@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { moveBetween } from "./model.ts";
+import { foldCrumbs, formatSize, linesText, linkedPath, moveBetween, relativeLinks } from "./model.ts";
 
 test("a folder change knows which way it goes", () => {
   assert.equal(moveBetween("/a", "/a/src"), "in");
@@ -8,4 +8,36 @@ test("a folder change knows which way it goes", () => {
   assert.equal(moveBetween("/a/src", "/a/docs"), undefined);
   assert.equal(moveBetween("/a/src", "/a/srcx"), undefined);
   assert.equal(moveBetween(undefined, "/a"), undefined);
+});
+
+test("the path folds its middle first, then the project, never its end", () => {
+  const w = [100, 60, 60, 60, 90];
+  assert.deepEqual(foldCrumbs(w, 370, 40), [0, 0]);
+  assert.deepEqual(foldCrumbs(w, 360, 40), [1, 2], "the outermost folder goes first");
+  assert.deepEqual(foldCrumbs(w, 300, 40), [1, 3]);
+  assert.deepEqual(foldCrumbs(w, 230, 40), [1, 4]);
+  assert.deepEqual(foldCrumbs(w, 120, 40), [0, 4], "only where you are");
+  assert.deepEqual(foldCrumbs([100, 300], 200, 40), [0, 1]);
+  assert.deepEqual(foldCrumbs([400], 200, 40), [0, 0]);
+});
+
+test("sizes and lines read as in Finder", () => {
+  assert.equal(formatSize(1), "1 byte");
+  assert.equal(formatSize(914), "914 bytes");
+  assert.equal(formatSize(8_700_000), "8.7 MB");
+  assert.equal(formatSize(999_600), "1.0 MB");
+  assert.equal(linesText(1), "1 line");
+  assert.equal(linesText(12), "12 lines");
+});
+
+test("links in a file lead to files beside it, never to the web", () => {
+  assert.equal(linkedPath("/p/docs/a.md", "../img/x%20y.png"), "/p/img/x y.png");
+  assert.equal(linkedPath("/p/docs/a.md", "./b.md#part"), "/p/docs/b.md");
+  assert.equal(linkedPath("/p/docs/a.md", "/etc/hosts"), "/etc/hosts");
+  for (const href of ["https://x.dev/a.png", "//x.dev/a.png", "javascript:alert(1)", "data:image/png;base64,x", "#top", ""]) assert.equal(linkedPath("/p/a.md", href), null, href);
+});
+
+test("only links to files beside it are touched, and never code", () => {
+  assert.equal(relativeLinks("[a](src/a.ts) [b](https://x.dev) [c](#top) [d](../d.md) [e](mailto:x@y.z)"), "[a](./src/a.ts) [b](https://x.dev) [c](#top) [d](../d.md) [e](mailto:x@y.z)");
+  assert.equal(relativeLinks("`[a](b)` ![p](p.png)\n```\n[a](b)\n```\n[a](b)"), "`[a](b)` ![p](p.png)\n```\n[a](b)\n```\n[a](./b)");
 });

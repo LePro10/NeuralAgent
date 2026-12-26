@@ -1,20 +1,15 @@
 // Files explorer: one folder. A filter field (and a name search through everything below) and the view
 // options (sort, hidden files, add files, refresh; in the desktop pane both sit in its one control
-// row), then the entries as Fluid Goo's Files-app list:
-// folders first, git marks, size and date. Right-click (desktop) or touch-and-hold (phone) opens
-// the entry's actions; on the desktop the arrow keys move between rows. Styles: files.css.
+// row), then the entries as Fluid Goo's Files-app list: folders first, git marks, date and size; on the
+// desktop one line each, as in Finder. Right-click (desktop) or touch-and-hold (phone) opens the entry's
+// actions; on the desktop the arrow keys and a name's first letters move between rows, and the list keeps
+// the keyboard from folder to folder. Styles: files.css.
 import type { FileEntry, FileListing } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
 import {
-  ArrowClockwiseIcon,
-  Breadcrumbs,
   Button,
-  CheckmarkIcon,
-  CloudArrowUpIcon,
   EllipsisIcon,
   EmptyState,
-  EyeIcon,
-  EyeSlashIcon,
   FileList,
   FileListItem,
   LinkIcon,
@@ -29,15 +24,16 @@ import {
   useContextMenu,
   type MenuEntry,
 } from "fluid-goo";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useClient } from "../../lib/store";
 import type { FileActions } from "./actions";
 import { uploadInto } from "./api";
 import { UploadStopped, uploadWords } from "./upload";
 import { GitMark } from "./FileIcon";
+import { useDrafts, pathOfDraft } from "./drafts";
 import { useFileSearch, useFolder } from "./hooks";
-import { type Crumb, crumbsOf, dirOf, filterEntries, formatDate, moveBetween, relPath, type SortKey, sortEntries } from "./model";
+import { dirOf, filterEntries, formatDate, formatSize, moveBetween, relPath, type SortKey, sortEntries } from "./model";
 import { useFilePrefs } from "./prefs";
 
 const ROWS = 400;
@@ -52,22 +48,14 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: "kind", label: "Kind" },
 ];
 
-/** "project › src › components": each part goes back up to that folder; the middle folds on deep paths. */
-export function Crumbs({ crumbs, onGo, className }: { crumbs: Crumb[]; onGo: (path: string) => void; className?: string }) {
-  const items = crumbs.map((c, i) => ({ label: c.name, onClick: i === crumbs.length - 1 ? undefined : () => onGo(c.path) }));
-  return <Breadcrumbs aria-label="Folder path" items={items} maxItems={4} className={cx("na-files__crumbs", className)} />;
-}
-
-export function crumbsFor(listing: FileListing | null, path: string, fallbackRoot: string, fallbackName: string): Crumb[] {
-  return crumbsOf(listing?.path ?? path, listing?.root ?? fallbackRoot, listing?.root_name ?? fallbackName);
-}
-
 export interface FolderViewProps {
   path: string;
   phone: boolean;
   actions: FileActions;
-  /** The open file (desktop: highlighted). */
+  /** The row that is lit (desktop): the open file, the one just left, the folder just come out of. */
   selected?: string;
+  /** Changes when files may have changed: the folder is read again, quietly. */
+  stamp?: string;
   onOpenFolder: (path: string) => void;
   onOpenFile: (entry: FileEntry) => void;
   /** Desktop: Backspace / ⌘↑ goes to the folder above. */
@@ -78,10 +66,16 @@ export interface FolderViewProps {
   onListing?: (l: FileListing | null) => void;
 }
 
-export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpenFile, onUp, onListing, slot }: FolderViewProps) {
+export function FolderView({ path, phone, actions, selected, stamp, onOpenFolder, onOpenFile, onUp, onListing, slot }: FolderViewProps) {
   const client = useClient();
   const { sort, hidden, setSort, setHidden } = useFilePrefs();
-  const { listing, error, reload } = useFolder(path, hidden);
+  const { listing, error, late, reload } = useFolder(path, hidden);
+  const stamped = useRef(stamp);
+  useEffect(() => {
+    if (stamped.current === stamp) return;
+    stamped.current = stamp;
+    reload();
+  }, [stamp, reload]);
   const [query, setQuery] = useState("");
   const search = useFileSearch(path, query, hidden);
   const upload = useRef<HTMLInputElement>(null);
@@ -97,16 +91,29 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
   // The way the list moves: decided when the folder's listing arrives, kept while it stays.
   const way = useRef<{ path?: string; move?: "in" | "out" }>({});
   if (shownPath && way.current.path !== shownPath) way.current = { path: shownPath, move: moveBetween(way.current.path, shownPath) };
-  // Keyboard: the focused row leaves with its folder; the first row of the next one takes over.
-  const refocus = useRef(false);
+  // Keyboard: the focused row leaves with its folder; the list keeps it. Going in by key lands on the first
+  // row, coming out on the folder that was left; after a click only the list itself has it.
+  const moving = useRef<"keys" | "pointer" | null>(null);
+  const byKey = useRef(false);
   const keepFocus = () => {
-    refocus.current = !!scroller.current?.contains(document.activeElement);
+    const at = document.activeElement;
+    if (!phone && (at === document.body || scroller.current?.contains(at))) moving.current = byKey.current ? "keys" : "pointer";
   };
-  useEffect(() => {
-    if (!shownPath) return; // still reading: wait for the rows
-    if (refocus.current) scroller.current?.querySelector<HTMLElement>("[data-row] button")?.focus({ preventScroll: true });
-    refocus.current = false;
-    if (scroller.current) scroller.current.scrollTop = way.current.move === "out" ? (scrolls.get(shownPath) ?? 0) : 0;
+  const rowsOf = () => Array.from(scroller.current?.querySelectorAll<HTMLElement>("[data-row] button.fg-filelist__hit") ?? []);
+  const left = useRef(path);
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (!shownPath || !box) return; // still reading: wait for the rows
+    if (way.current.move === "in") box.scrollTop = 0;
+    else box.scrollTop = scrolls.get(shownPath) ?? 0;
+    const how = moving.current;
+    moving.current = null;
+    if (how) {
+      const from = way.current.move === "out" ? rowsOf().find((b) => left.current.startsWith(`${shownPath}/${b.closest<HTMLElement>("[data-row]")!.dataset.row}`)) : undefined;
+      (from ?? (how === "keys" ? rowsOf()[0] : undefined) ?? box).focus({ preventScroll: true });
+      from?.scrollIntoView({ block: "nearest" });
+    }
+    left.current = shownPath;
   }, [shownPath]);
   const endFinding = (refocus: boolean) => {
     setQuery("");
@@ -118,7 +125,38 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
   // Search hits that are not already shown (they live deeper).
   const deeper = useMemo(() => (search.results ?? []).filter((e) => dirOf(e.path) !== (listing?.path ?? path)), [search.results, listing, path]);
 
-  const open = (e: FileEntry) => (e.dir ? (keepFocus(), onOpenFolder(e.path)) : onOpenFile(e));
+  const open = (e: FileEntry) => {
+    if (e.dir) return keepFocus(), onOpenFolder(e.path);
+    // (WebKit gives a clicked button no focus: the arrow keys go on from the row that was opened.)
+    if (!phone && !byKey.current) scroller.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(e.name)}"] button`)?.focus({ preventScroll: true });
+    onOpenFile(e);
+  };
+  const up = phone || !onUp ? undefined : () => (keepFocus(), onUp());
+  const typed = useRef({ text: "", at: 0 });
+  const walk = (ev: KeyboardEvent) => {
+    if (phone || ev.target instanceof HTMLInputElement) return;
+    const rows = rowsOf();
+    const i = rows.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => (ev.preventDefault(), rows[Math.max(0, Math.min(rows.length - 1, n))]?.focus());
+    const lit = () => rows.findIndex((b) => b.getAttribute("aria-current") === "true");
+    const plain = !ev.metaKey && !ev.ctrlKey && !ev.altKey;
+    if (ev.key === "ArrowDown" && plain) go(i < 0 ? Math.max(0, lit()) : i + 1);
+    else if (ev.key === "ArrowUp" && plain) go(i < 0 ? Math.max(0, lit()) : i - 1);
+    else if (ev.key === "Home") go(0);
+    else if (ev.key === "End") go(rows.length - 1);
+    else if ((ev.key === "Backspace" || (ev.key === "ArrowUp" && ev.metaKey)) && up) (ev.preventDefault(), ev.stopPropagation(), up());
+    else if (ev.key === "/" || (ev.key === "f" && (ev.metaKey || ev.ctrlKey))) (ev.preventDefault(), ev.stopPropagation(), setFinding(true));
+    else if (plain && ev.key.length === 1 && ev.key !== " ") {
+      // The first letters of a name, as in Finder.
+      const now = Date.now();
+      typed.current = { text: (now - typed.current.at < 800 ? typed.current.text : "") + ev.key.toLowerCase(), at: now };
+      const hit = rows.findIndex((b) => b.closest<HTMLElement>("[data-row]")!.dataset.row!.toLowerCase().startsWith(typed.current.text));
+      if (hit >= 0) go(hit);
+    }
+  };
+  // Files with words in them that are not saved, and the folders they are in.
+  const drafts = useDrafts((d) => d.all);
+  const unsaved = useMemo(() => Object.entries(drafts).flatMap(([k, d]) => (d.dirty ? [pathOfDraft(k)] : [])), [drafts]);
   // One context menu for every row: right-click, touch-and-hold, Shift+F10.
   const ctx = useContextMenu<FileEntry>({ items: (e) => actions.menu(e), "aria-label": "File actions" });
 
@@ -155,15 +193,17 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
       const on = sort.key === s.key;
       return {
         label: s.label,
-        icon: on ? <CheckmarkIcon /> : <span />,
+        checked: on,
+        radio: true,
         shortcut: on ? (sort.desc ? "↓" : "↑") : undefined,
         onSelect: () => setSort({ key: s.key, desc: on ? !sort.desc : false }),
       };
     }),
     { separator: true },
-    { label: hidden ? "Hide hidden files" : "Show hidden files", icon: hidden ? <EyeSlashIcon /> : <EyeIcon />, onSelect: () => setHidden(!hidden) },
-    ...(listing?.writable ? [{ label: "Add files from this device…", icon: <CloudArrowUpIcon />, onSelect: () => upload.current?.click() }] : []),
-    { label: "Refresh", icon: <ArrowClockwiseIcon />, onSelect: reload },
+    { label: "Show hidden files", checked: hidden, onSelect: () => setHidden(!hidden) },
+    { separator: true },
+    ...(listing?.writable ? [{ label: "Add files from this device…", onSelect: () => upload.current?.click() }] : []),
+    { label: "Refresh", onSelect: reload },
   ];
 
   const files = <input ref={upload} type="file" multiple hidden onChange={(e) => void addFiles(e.target.files)} />;
@@ -233,7 +273,7 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
       />
     );
   } else if (!listing) {
-    body = <RowsSkeleton />;
+    body = late ? <RowsSkeleton phone={phone} /> : null;
   } else if (entries.length === 0 && !query) {
     body = <EmptyState illustration="files" size={phone ? "md" : "sm"} title="Empty folder" description={hidden ? undefined : "Hidden files are not shown."} />;
   } else {
@@ -242,7 +282,7 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
       <>
         {(entries.length > 0 || !query) && (
           <div key={listing.path} className="na-files__level" data-move={phone ? undefined : way.current.move}>
-            <Rows entries={rows} root={listing.root} ctx={ctx.getTriggerProps} selected={selected} onOpen={open} onUp={phone || !onUp ? undefined : () => (keepFocus(), onUp())} onFind={slot ? () => setFinding(true) : undefined} />
+            <Rows entries={rows} root={listing.root} ctx={ctx.getTriggerProps} selected={selected} onOpen={open} unsaved={unsaved} />
           </div>
         )}
         {rows.length < entries.length && (
@@ -252,7 +292,7 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
         )}
         {listing.truncated && <p className="na-files__note">Only the first {listing.entries.length} entries are shown. Use search to find the rest.</p>}
         {query.trim().length >= 2 && (
-          <SearchResults phone={phone} busy={search.busy} results={deeper} root={listing.root} ctx={ctx.getTriggerProps} onOpen={open} selected={selected} none={entries.length === 0} />
+          <SearchResults phone={phone} busy={search.busy} results={deeper} root={listing.root} ctx={ctx.getTriggerProps} onOpen={open} selected={selected} unsaved={unsaved} none={entries.length === 0} />
         )}
       </>
     );
@@ -262,7 +302,17 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
     <div className={cx("na-files__folder", phone && "na-files__folder--phone")}>
       {bar}
       {tools}
-      <div ref={scroller} className="na-files__scroll" onScroll={(e) => shownPath && !query && scrolls.set(shownPath, e.currentTarget.scrollTop)}>
+      <div
+        ref={scroller}
+        className="na-files__scroll"
+        tabIndex={phone ? undefined : -1}
+        aria-label={phone ? undefined : "Folder"}
+        role={phone ? undefined : "group"}
+        onPointerDownCapture={() => void (byKey.current = false)}
+        onKeyDownCapture={() => void (byKey.current = true)}
+        onKeyDown={walk}
+        onScroll={(e) => shownPath && !query && scrolls.set(shownPath, e.currentTarget.scrollTop)}
+      >
         {body}
       </div>
       {ctx.menu}
@@ -270,22 +320,29 @@ export function FolderView({ path, phone, actions, selected, onOpenFolder, onOpe
   );
 }
 
-function RowsSkeleton() {
+/** Rows as they will stand: a symbol and a name, at the list's own height. */
+function RowsSkeleton({ phone }: { phone: boolean }) {
   return (
-    <div className="na-files__skeleton" aria-busy>
-      {Array.from({ length: 6 }, (_, i) => (
+    <div className="na-files__skeleton" data-phone={phone || undefined} aria-busy>
+      {[34, 48, 28, 56, 40, 32].map((w, i) => (
         <div key={i} className="na-files__skeleton-row">
-          <Skeleton shape="block" width={20} height={20} />
-          <Skeleton lines={2} />
+          <Skeleton shape="block" width={16} height={16} />
+          <Skeleton shape="block" width={`${w}%`} height={10} />
         </div>
       ))}
     </div>
   );
 }
 
-function factsOf(e: FileEntry): ReactNode | undefined {
+function factsOf(e: FileEntry, dir?: string): ReactNode | undefined {
   if (e.protected) return "Opens only on the computer";
-  return undefined;
+  if (dir !== undefined) return dir;
+  return (
+    <>
+      <span className="na-files__date">{formatDate(e.mtime)}</span>
+      <span className="na-files__size">{e.dir ? "" : formatSize(e.size)}</span>
+    </>
+  );
 }
 
 type Trigger = ReturnType<ReturnType<typeof useContextMenu<FileEntry>>["getTriggerProps"]>;
@@ -296,8 +353,7 @@ function Rows({
   ctx,
   selected,
   onOpen,
-  onUp,
-  onFind,
+  unsaved,
   showDir,
   label,
 }: {
@@ -306,52 +362,40 @@ function Rows({
   ctx: (e: FileEntry) => Trigger;
   selected?: string;
   onOpen: (e: FileEntry) => void;
-  /** Desktop: arrow keys move between rows, Backspace / ⌘↑ goes up. */
-  onUp?: () => void;
-  /** Desktop: "/" or ⌘F opens the search. */
-  onFind?: () => void;
+  /** Paths with words typed into them that are not saved. */
+  unsaved: string[];
   showDir?: boolean;
   label?: string;
 }) {
-  const box = useRef<HTMLUListElement>(null);
-  const move = (by: number) => {
-    const rows = Array.from(box.current?.querySelectorAll<HTMLElement>("[data-row] button") ?? []);
-    const i = rows.indexOf(document.activeElement as HTMLElement);
-    rows[Math.max(0, Math.min(rows.length - 1, i < 0 ? 0 : i + by))]?.focus();
-  };
-  const onKey = (ev: KeyboardEvent) => {
-    if (ev.key === "ArrowDown") (ev.preventDefault(), move(1));
-    else if (ev.key === "ArrowUp" && !ev.metaKey) (ev.preventDefault(), move(-1));
-    else if ((ev.key === "Backspace" || (ev.key === "ArrowUp" && ev.metaKey)) && onUp) (ev.preventDefault(), onUp());
-    else if ((ev.key === "/" || (ev.key === "f" && (ev.metaKey || ev.ctrlKey))) && onFind) (ev.preventDefault(), ev.stopPropagation(), onFind());
-  };
   return (
-    <FileList ref={box} aria-label={label ?? "Files"} onKeyDown={onKey} className="na-files__list">
-      {entries.map((e) => (
+    <FileList aria-label={label ?? "Files"} className="na-files__list">
+      {entries.map((e) => {
+        const typed = unsaved.some((p) => p === e.path || (e.dir && p.startsWith(`${e.path}/`)));
+        return (
         <FileListItem
           key={e.path}
           data-row={e.name}
           name={e.name}
           kind={e.dir ? "folder" : "file"}
-          bytes={e.dir || e.protected ? undefined : e.size}
-          detail={showDir ? relPath(dirOf(e.path), root) : factsOf(e)}
-          secondary={showDir || e.protected ? undefined : formatDate(e.mtime) || undefined}
+          detail={factsOf(e, showDir ? relPath(dirOf(e.path), root) : undefined)}
           icon={e.protected ? <LockFillIcon /> : undefined}
           selected={selected === e.path}
           onOpen={e.protected ? undefined : () => onOpen(e)}
           linkProps={e.protected ? undefined : { title: e.name }}
           className={cx(e.protected && "na-files__row--shut")}
           actions={
-            e.git || e.link ? (
+            e.git || e.link || typed ? (
               <span className="na-files__marks">
                 {e.link && <LinkIcon size={13} aria-label="Link" />}
+                {typed && <span className="na-files__unsaved">Not saved</span>}
                 {e.git && <GitMark status={e.git} dir={e.dir} />}
               </span>
             ) : undefined
           }
           {...ctx(e)}
         />
-      ))}
+        );
+      })}
     </FileList>
   );
 }
@@ -364,6 +408,7 @@ function SearchResults({
   ctx,
   onOpen,
   selected,
+  unsaved,
   none,
 }: {
   phone: boolean;
@@ -373,6 +418,7 @@ function SearchResults({
   ctx: (e: FileEntry) => Trigger;
   onOpen: (e: FileEntry) => void;
   selected?: string;
+  unsaved: string[];
   none: boolean;
 }) {
   if (busy && results.length === 0) {
@@ -387,7 +433,7 @@ function SearchResults({
   return (
     <section className="na-files__deeper">
       <h3 className="na-files__heading">In folders below</h3>
-      <Rows entries={results} root={root} ctx={ctx} onOpen={onOpen} selected={selected} showDir label="In folders below" />
+      <Rows entries={results} root={root} ctx={ctx} onOpen={onOpen} selected={selected} unsaved={unsaved} showDir label="In folders below" />
     </section>
   );
 }
