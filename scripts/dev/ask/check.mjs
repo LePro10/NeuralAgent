@@ -1346,10 +1346,11 @@ const GROUPS = {
       await p.mouse.click(...at);
       await sleep(400);
       const n = k.answers(sid, t).length;
-      // A busy computer presses later than asked, and then the press may count.
+      // A busy computer presses later than asked, and then the press may count: buttons that moved wait 250 ms
+      // (arming.ts), and the card may have seen the new size a frame before the page is told of it.
       const ms = await p.evaluate(() => Math.round(window.__small && window.__down ? window.__down - window.__small : 0));
       await p.setViewportSize(size);
-      return { ok: ms > 0 && (n === 0 || ms >= 390), got: { ms, n } };
+      return { ok: ms > 0 && (n === 0 || ms >= 230), got: { ms, n } };
     },
     async "Send now, pressed as a card opens, stops nothing"() {
       await kb.type("queued one");
