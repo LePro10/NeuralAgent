@@ -73,10 +73,10 @@
   }
   /* Scrollbars that take room (Windows, Linux): a thin quiet one instead of the 15 px classic bar. */
   .cc-scroll[data-bars="classic"] { scrollbar-width: thin; scrollbar-color: var(--fg-fill-primary) transparent; }
-  /* A scrollbar that takes room takes it on both sides: the words stay on the prompt bar's line. */
-  @container cc-view (min-width: 561px) {
-    .cc-scroll[data-bars="classic"] { scrollbar-gutter: stable both-edges; }
-  }
+  /* A scrollbar that takes room takes it on both sides, out of the inset: the words stay on the prompt bar's
+     line (13 px is a thin bar's width in WebKit; `max` for engines whose bar is wider than the inset). */
+  .cc-scroll[data-bars="classic"] { scrollbar-gutter: stable both-edges; }
+  .cc-scroll[data-bars="classic"] > .cc-column { padding-inline: max(0px, calc(var(--cc-inset) - 13px)); max-width: calc(var(--cc-measure) + 2 * max(0px, calc(var(--cc-inset) - 13px))); }
   .cc-column {
     display: flex;
     flex-direction: column;
@@ -97,10 +97,10 @@
 
   /* The pane's header floats over the conversation: `--cc-top` keeps the first line clear of it. */
   .na-pane .cc-body { --cc-top: var(--na-head, 0px); }
-  /* In a small tile the pane's edge is the light while Claude works; the field in it stays plain, or
-     every agent of a wall says one thing twice. (A question's orange stays on the field: it is where
-     the answer goes.) */
-  .na-pane:not([data-size='l']):has(> .fg-ai-light.is-on) .cc-composer .fg-ai-light[data-tone='run'] { display: none; }
+  /* One place, one light. In a small tile the pane's edge says that Claude works, and at every size
+     that it asks: the card then has no light of its own, so that Allow leads. */
+  .na-pane:not([data-size='l']):has(> .fg-ai-light.is-on) .cc-composer .fg-ai-light[data-tone='run'],
+  .na-pane:has(> .fg-ai-light.is-on) .cc-composer .fg-ai-light[data-tone='attention'] { display: none; }
   .cc-ended { padding-block: var(--fg-space-4) 0; color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); text-align: center; }
 
   /* Above the bar that says the agent has stopped. */
@@ -121,17 +121,22 @@
   /* ── the owner's message ── */
   .cc-prompt { display: flex; flex-direction: column; gap: var(--fg-space-2); min-width: 0; }
   .cc-prompt__missing { display: flex; flex-wrap: wrap; gap: var(--fg-space-2); }
-  .cc-prompt__row { display: flex; align-items: flex-start; gap: var(--fg-space-2); min-width: 0; }
+  .cc-prompt__row { position: relative; min-width: 0; }
   .cc-prompt__text { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .cc-prompt__text--mono { font-family: var(--fg-font-mono); font-size: var(--fg-text-subhead); letter-spacing: 0; }
   .cc-prompt__text[data-clamped] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 12; line-clamp: 12; }
   .cc-prompt__text[data-clamped='few'] { -webkit-line-clamp: 5; line-clamp: 5; }
+  /* They lie on the end of the first line, on the block's own ground: the words have the whole width. */
   .cc-prompt__actions {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
     display: flex;
-    flex: none;
     align-items: center;
     gap: var(--fg-space-1);
     margin-block: -4px;
+    padding-inline-start: var(--fg-space-6);
+    background: linear-gradient(to right, transparent, var(--cc-block) var(--fg-space-5));
     color: var(--fg-label-tertiary);
     opacity: 0;
     transition: opacity var(--fg-duration-fast) var(--fg-ease-out);
@@ -145,12 +150,15 @@
   }
 
   /* ── Claude's turn ── */
+  /* The owner's words stand in their own block: space tells one turn from the next, no line does. */
+  .cc-transcript .fg-agent-turn + .fg-agent-turn { border-block-start: 0; }
   /* The turn hangs on the owner's words above it: no line down its side. */
   .cc-transcript .fg-agent-turn__rule { display: none; }
   /* Folding a turn sits in the message's own end, so the message is as wide as everything under it. */
   .cc-transcript .fg-agent-turn__head { position: relative; }
   .cc-transcript .fg-agent-turn__aside { position: absolute; inset-block-start: 0; inset-inline-end: var(--fg-space-2); }
-  .cc-transcript .fg-agent-turn__head:has(> .fg-agent-turn__aside) > .fg-agent-turn__prompt { padding-inline-end: 40px; }
+  .cc-transcript .fg-agent-turn__prompt { --cc-block: color-mix(in srgb, var(--fg-label) 6%, var(--na-paper)); background: var(--cc-block); }
+  .cc-transcript .fg-agent-turn__head:has(> .fg-agent-turn__aside) .cc-prompt__actions { inset-inline-end: 24px; }
   @media (hover: hover) {
     .cc-transcript .fg-agent-turn:not(.is-collapsed) .fg-agent-turn__fold { opacity: 0; }
     .cc-transcript .fg-agent-turn__head:hover .fg-agent-turn__fold, .cc-transcript .fg-agent-turn__fold:focus-visible { opacity: 1; }
@@ -174,18 +182,14 @@
   .cc-value { font-family: var(--fg-font-mono); font-size: var(--fg-text-footnote); white-space: pre-wrap; overflow-wrap: anywhere; }
 
   /* ── the dock: the composer under the conversation ── */
-  /* It lies on the conversation: the lines run under the glass and sink into the ground at the
-     pane's edge (no scraps of text under the bar). Only the bar itself takes the pointer. */
+  /* It lies on the conversation. Only the bar itself takes the pointer. */
   .cc-body { position: relative; isolation: isolate; }
   .cc-dock { position: absolute; inset: auto 0 0; z-index: 3; padding: 0 var(--cc-inset) var(--cc-inset); pointer-events: none; }
   .cc-dock > * { position: relative; pointer-events: auto; }
-  .cc-dock::before { content: ""; position: absolute; inset: -20px 0 0; background: linear-gradient(to top, var(--fg-glass-tint) 12px, color-mix(in srgb, var(--fg-glass-tint) 70%, transparent) 50%, transparent); pointer-events: none; }
+/* The conversation ends before the field: it fades into the paper above it and is gone under it. */
+  .cc-dock::before { content: ""; position: absolute; inset: -28px 0 0; background: linear-gradient(to bottom, var(--na-fade)) top / 100% 36px no-repeat, linear-gradient(var(--na-paper), var(--na-paper)) 0 36px no-repeat; pointer-events: none; }
   .cc-foot { flex: none; }
   .cc-dock__inner { display: flex; flex-direction: column; gap: var(--fg-space-3); max-width: var(--cc-measure); margin-inline: auto; min-width: 0; }
-  /* An unfocused pane's composer rests: no blur, which costs a frame in a wall of panes. The lines
-     still run under it, so it stands on the pane's own ground. In a small tile it is one line
-     (composer.css). A click takes the keyboard. */
-  .cc-composer--rest .fg-composer__field.fg-material { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--fg-glass-tint); }
   /* The context gauge: a partial ring at rest reads as something loading; the number says it.
      The ring comes in once the context fills up (orange, then red), as a warning. */
   .cc-composer .fg-cc-context-gauge:not(.is-warning, .is-danger) .fg-cc-context-gauge__ring { display: none; }
@@ -193,7 +197,7 @@
   /* ── layers over the conversation: a subagent's transcript, the terminal ── */
   .cc-layer { background: var(--fg-window); }
   /* In a pane it stands on the pane's own ground: a page of this conversation, not another window. */
-  .na-pane .cc-layer { padding-top: var(--na-head, 0px); background: var(--fg-glass-tint); }
+  .na-pane .cc-layer { padding-top: var(--na-head, 0px); background: var(--na-paper); }
   .cc-layer { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 0; }
   .cc-layer--fixed { position: fixed; z-index: 60; padding-top: var(--fg-safe-top, 0px); }
   /* The phone's navigation bar carries the layer's title and Back: the layer lies under the bar

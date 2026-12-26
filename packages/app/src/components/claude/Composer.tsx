@@ -9,7 +9,7 @@
  */
 import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
 import { Button, ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
-import { toast, useAiLight } from "@neuralagent/ui";
+import { toast } from "@neuralagent/ui";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, SessionBanner, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useClient, usePlatform } from "../../lib/store";
@@ -90,11 +90,9 @@ export interface ComposerProps {
 
 /** Memoised: it draws when something in it changes, not on every line Claude writes. */
 export const Composer = memo(function Composer({ session, meta, chat, history, error, tasks, busy, phone, focused, keys, empty, gate, field, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
-  // The AI light as in Fluid Goo's Claude Code example: the field wears the Intelligence look and,
-  // while Claude works, the light poured from the send button. The chat's (or the phone shell's)
-  // `IntelligenceContext` decides the rest from Settings → Appearance (design.ts). It never
-  // depends on focus: a resting pane's field keeps its light (only its blur rests).
-  const composerLight = useAiLight().composer;
+  // The light while Claude works is the field's own ring (`light`); whether it burns is decided by the
+  // chat's (or the phone shell's) `IntelligenceContext` from Settings → Appearance (design.ts), never by
+  // focus. `look="accent"`: no coloured frame for the keyboard and no coloured Send at rest (D113).
   const sid = session.id;
   const client = useClient();
   const platform = usePlatform();
@@ -504,7 +502,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         gate={gate.node}
         autoFocus={keys && !phone}
         light
-        look={composerLight ? "intelligence" : "accent"}
+        look="accent"
         placeholder={placeholder}
         compactPlaceholder={gate.placeholder ?? (resets ? `Limit resets ${resets}` : "Reply")}
         banner={banner}
