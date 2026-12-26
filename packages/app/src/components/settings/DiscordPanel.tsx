@@ -13,15 +13,9 @@ import { useEffect, useState } from "react";
 import { currentOptions, customize, elapsed, partyText, PRESETS, STATS } from "../../lib/discord";
 import { useKept } from "../../lib/kept";
 import { useClient, useDaemon } from "../../lib/store";
-import badgeIdle from "./discord/badge-idle.png";
-import badgeWaiting from "./discord/badge-waiting.png";
-import badgeWorking from "./discord/badge-working.png";
-import logo from "./discord/logo.png";
+import { BADGES, logo } from "./discord/pictures";
 import { SelectRow, Stack, SwitchRow, useSettings } from "./kit";
 import { KEPT, askDiscord } from "./warm";
-
-/** The small image per badge, as `discord.rs` names them (`small-<badge>.png`). */
-const BADGES: Record<string, string> = { idle: badgeIdle, waiting: badgeWaiting, working: badgeWorking };
 
 type Size = "popout" | "profile";
 const SIZES: { value: Size; label: string }[] = [
@@ -175,7 +169,7 @@ function ActivityCard({ card, now }: { card: DiscordCard | null; now: number }) 
       <div className="na-set-discord__row">
         <span className="na-set-discord__art" title={card.large_text}>
           <img src={logo} alt="" />
-          <img className="na-set-discord__badge" src={BADGES[card.badge] ?? badgeIdle} alt="" title={card.small_text} />
+          <img className="na-set-discord__badge" src={BADGES[card.badge] ?? BADGES.idle} alt="" title={card.small_text} />
         </span>
         <div className="na-set-discord__text">
           <div className="na-set-discord__name">NeuralAgent</div>

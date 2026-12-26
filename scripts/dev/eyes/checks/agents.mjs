@@ -81,6 +81,63 @@ export const cases = [
     },
   },
   {
+    name: "five wait: each says what it asks and can be answered, the third Allow leaves the others as they are; the page keeps its place",
+    async run(e, t) {
+      const s = await stage(e);
+      const names = ["wall0", "wall1", "wall2", "wall3"];
+      for (const [i, n] of names.entries()) s.ask(n, `git push origin feature/a-branch-with-a-name-${i} --force-with-lease`);
+      try {
+        await open(e, t);
+        await t.until(async () => (await rows(e)).length === 5, "not five questions", 9000);
+        const list = await rows(e);
+        for (const r of list) {
+          await e.js(`document.querySelector('${SHEET} [data-agent="${r.id}"]').scrollIntoView({ block: "center" }); return 1`);
+          await armed(e, t, r.id);
+          t.ok(/git push|rm -rf/.test((await rows(e)).find((x) => x.id === r.id).text), `${r.name} does not say what it asks`);
+        }
+        const tall = () => e.js(`return Object.fromEntries([...document.querySelectorAll('${SHEET} [data-section="needs"] .na-agent-row')].map((r) => [r.dataset.agent, Math.round(r.getBoundingClientRect().height)]))`);
+        const third = (await rows(e)).filter((r) => names.some((n) => s.id(n) === r.id))[1];
+        await e.js(`document.querySelector('${SHEET} [data-agent="${third.id}"]').scrollIntoView({ block: "center" }); return 1`);
+        await sleep(300);
+        await armed(e, t, third.id);
+        const before = await tall();
+        const from = Date.now();
+        await e.click(button(third.id, "Allow"));
+        const name = names.find((n) => s.id(n) === third.id);
+        await t.until(() => s.answers(name, from).length, "Allow sent nothing");
+        await sleep(300);
+        const after = await tall();
+        for (const id of Object.keys(after)) t.ok(Math.abs(after[id] - before[id]) <= 1, `a row changed its height from ${before[id]} to ${after[id]}`);
+        // Another page and back: the same place.
+        await e.resize(1440, 600);
+        await e.hover("xy=300,560");
+        await still(e, t);
+        await sleep(1200);
+        await e.js(`document.querySelector("${SHEET}").closest(".na-page").scrollTop = 90; return 1`);
+        await sleep(200);
+        const place = () => e.js(`return document.querySelector("${SHEET}")?.closest(".na-page").scrollTop ?? null`);
+        const was = await place();
+        t.ok(was > 40, "nothing to scroll");
+        await e.click("Usage");
+        await t.until(() => e.js(`return !!document.querySelector(".na-usage")`), "no Usage page");
+        await e.click("Agents");
+        await t.until(async () => (await place()) === was, "the page has lost its place");
+        // Somebody new asks while it is away: it comes at the top.
+        await e.click("Usage");
+        await t.until(() => e.js(`return !!document.querySelector(".na-usage")`), "no Usage page");
+        const before2 = (await session(e, third.id)).status_since;
+        s.ask(name, "echo again");
+        await t.until(async () => ((x) => x.status === "waiting" && x.status_since !== before2)(await session(e, third.id)), "it does not ask again", 9000);
+        await sleep(400);
+        await e.click("Agents");
+        await t.until(async () => (await place()) === 0, "somebody new asks, and the page is somewhere else");
+      } finally {
+        for (const n of names) s.calm(n);
+      }
+      await t.until(async () => (await rows(e)).length === 1, "the answered rows stay", 9000);
+    },
+  },
+  {
     name: "Allow: the request stays with Sent, the next Allow stands still under a resting mouse, then the row goes in one move",
     async run(e, t) {
       const s = await stage(e);
@@ -208,7 +265,7 @@ export const cases = [
       await open(e, t);
       await t.until(async () => (await rows(e))[0]?.room, "no question", 9000);
       const edges = await e.js(`const x = (q) => [...new Set([...document.querySelectorAll("${SHEET} " + q)].map((n) => { const r = document.createRange(); r.selectNodeContents(n); return Math.round(r.getBoundingClientRect().left); }))]; return { heads: x(".na-list__heading"), marks: [...new Set([...document.querySelectorAll("${SHEET} :is(.na-agent-row__open, .na-start) > svg")].map((n) => Math.round(n.getBoundingClientRect().left)))], names: x(":is(.na-agent-row__title, .na-start__label)"), asks: x(".na-ask__text:not(.na-ask__what)") };`);
-      t.equal([edges.heads.length, edges.names.length, edges.marks, edges.asks], [1, 1, edges.heads, edges.heads], "left edges");
+      t.equal([edges.heads.length, edges.names.length, edges.marks, edges.asks], [1, 1, edges.heads, edges.names], "left edges (what is asked stands under the name)");
       for (let i = 0; i < 2; i++) {
         await e.click("New agent");
         await t.until(() => e.js(`return document.querySelector('[role="menu"]')?.innerText.includes("Install agents")`), "no New agent menu");
@@ -247,7 +304,7 @@ export const cases = [
     async run(e, t) {
       await e.click("Agents");
       const r = await t.until(() => e.js(`const x = document.querySelector(".na-board__empty .fg-empty"); if (!x) return null; const a = x.getBoundingClientRect(), b = x.closest(".na-page").getBoundingClientRect(); return { off: Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2), text: x.innerText };`), "no empty page");
-      t.ok(r.off < 3 && r.text.includes("No agents yet"), `it says ${r.text}, ${r.off} px beside the middle`);
+      t.ok(r.off < 3 && r.text.includes("Start with a project"), `it says ${r.text}, ${r.off} px beside the middle`);
       await e.click("css=.na-board__empty button");
       await sleep(400);
       await e.key("escape");

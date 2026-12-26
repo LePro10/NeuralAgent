@@ -11,25 +11,25 @@ import {
   CheckmarkIcon,
   DownloadIcon,
   EmptyState,
-  FolderBadgePlusIcon,
   FolderIcon,
   Menu,
   PlusIcon,
   SquareStackIcon,
   type MenuEntry,
 } from "fluid-goo";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { builderAgents } from "../lib/profiles";
 import { buildInbox } from "../lib/inbox";
 import { openAgentOnDesktop } from "../lib/openAgent";
+import { useRemembered } from "../lib/remember";
 import { useCatalogSheet, useClient, useDaemon, useUi } from "../lib/store";
 import { AgentList } from "./agents/AgentList";
 import { AgentLogo } from "./AgentLogo";
 import { boardOf, projectsOf, shownProject } from "./agents/board";
 import { StartRows } from "./agents/StartRows";
 import { sortWorkspaces } from "./desktop/attention";
-import { useAddWorkspace } from "./desktop/Sidebar";
-import { useAgentChoices } from "./EmptyPane";
+import { Welcome } from "./desktop/Welcome";
+import { useAgentChoices, useNoAgent } from "./EmptyPane";
 import { useOffline } from "./phone/ConnectionBanner";
 import { choiceDetails } from "./workspace/agents";
 
@@ -39,14 +39,14 @@ export function AgentsDashboard() {
   const profiles = useDaemon((c) => c.state?.profiles);
   const workspaces = useDaemon((c) => c.state?.workspaces);
   const setWorkspace = useUi((u) => u.setWorkspace);
-  const addWorkspace = useAddWorkspace();
+  const { none } = useNoAgent();
   const openCatalog = useCatalogSheet((c) => c.setOpen);
   // Out of reach, nothing that needs the computer is offered (the window's banner says why).
   const offline = useOffline();
 
   const inbox = useMemo(() => buildInbox(sessions, profiles), [sessions, profiles]);
   const projects = useMemo(() => projectsOf(inbox, workspaces), [inbox, workspaces]);
-  const [filter, setFilter] = useState<string>();
+  const [filter, setFilter] = useRemembered<string | undefined>("agents.project", undefined);
   const project = shownProject(filter, projects);
   const board = useMemo(() => boardOf(inbox, project), [inbox, project]);
   const open = (sid: string) => openAgentOnDesktop(client, setWorkspace, sid);
@@ -60,37 +60,37 @@ export function AgentsDashboard() {
   );
 
   return (
-    <Page title="Agents" actions={toolbar} wide>
+    // Coming back it stands where it was left; when somebody else asks by then, at the top, where they are.
+    <Page title="Agents" actions={toolbar} wide calls={board.needs.map((i) => `${i.id} ${i.s.status_since}`)}>
       {inbox.counts.all === 0 ? (
-        <div className="na-board__empty">
-          <EmptyState
-            illustration="agents"
-            title="No agents yet"
-            description={
-              offline
-                ? "You can start one once your computer answers again."
-                : workspaces?.length
-                  ? "Start one in a workspace. It works on its own and shows up here when it needs you."
-                  : "Add a project folder as a workspace, then start an agent in it."
-            }
-            actions={
-              // One next step. With a workspace, "Install agents…" is in New agent's menu.
-              !offline &&
-              (workspaces?.length ? (
-                <NewAgent prominent />
-              ) : (
-                <>
-                  <Button variant="primary" leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace().then((id) => id && setWorkspace(id))}>
-                    Choose a folder…
+        !workspaces?.length ? (
+          <Welcome offline={offline} />
+        ) : (
+          <div className="na-board__empty">
+            <EmptyState
+              illustration="agents"
+              title={none ? "No coding agent yet" : "No agents yet"}
+              description={
+                offline
+                  ? "You can start one once your computer answers again."
+                  : none
+                    ? "NeuralAgent runs agents like Claude Code, and this computer has none. Install one, here or yourself: it shows up by itself."
+                    : "Start one in a workspace. It works on its own and shows up here when it needs you."
+              }
+              actions={
+                // One next step. ("Install agents…" is in New agent's menu too.)
+                !offline &&
+                (none ? (
+                  <Button variant="primary" leadingIcon={<DownloadIcon />} onClick={() => openCatalog(true)}>
+                    Install agents…
                   </Button>
-                  <Button variant="plain" leadingIcon={<DownloadIcon />} onClick={() => openCatalog(true)}>
-                    Install agents
-                  </Button>
-                </>
-              ))
-            }
-          />
-        </div>
+                ) : (
+                  <NewAgent prominent />
+                ))
+              }
+            />
+          </div>
+        )
       ) : (
         <div className="na-board">
           <AgentList

@@ -25,6 +25,10 @@ last_line?: string,
  */
 last_message?: string, 
 /**
+ * While it waits: what it asks ("Wants to run: npm test"), for a list that does not follow its screen.
+ */
+asks?: string, 
+/**
  * The first prompt, shortened; good for titles and the dashboard.
  */
 prompt?: string, worktree?: WorktreeInfo, 

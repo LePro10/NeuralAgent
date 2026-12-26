@@ -16,10 +16,20 @@ const SAYS: Record<Sample, string> = { working: "Reading App.tsx 0:12", waiting:
 
 export function LightPreview({ light }: { light: AiLight }) {
   const [sample, setSample] = useState<Sample>("working");
+  const [again, setAgain] = useState(0);
+  return (
+    // "Failed" is one red pulse, as in the panes: pressed again, it comes again.
+    <div className="na-set-light" onClick={(e) => (e.target as HTMLElement).closest('[aria-checked="true"], [aria-pressed="true"]') && setAgain((n) => n + 1)}>
+      <Pane key={again} light={light} sample={sample} />
+      <SegmentedControl aria-label="Preview an agent that is" size="sm" options={SAMPLES} value={sample} onValueChange={setSample} />
+    </div>
+  );
+}
+
+function Pane({ light, sample }: { light: AiLight; sample: Sample }) {
   const phase = useLightPhase(sample);
   const plan = planLight(aiLightSettings(light), phase);
   return (
-    <div className="na-set-light">
       <div className="na-set-light__pane" aria-hidden>
         <IntelligenceLight active={plan.window} variant="edge" tone={phase.tone} palette={plan.settings.palette} entrance="glow" />
         <span className="na-set-light__line" />
@@ -29,7 +39,5 @@ export function LightPreview({ light }: { light: AiLight }) {
           <span className="na-set-light__says">{SAYS[sample]}</span>
         </span>
       </div>
-      <SegmentedControl aria-label="Preview an agent that is" size="sm" options={SAMPLES} value={sample} onValueChange={setSample} />
-    </div>
   );
 }

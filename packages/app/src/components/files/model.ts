@@ -48,6 +48,18 @@ export function kindOf(name: string, mime: string, text: boolean): FileKind {
   return langOf(name) ? "code" : "text";
 }
 
+/** What a look at the computer found: the file's time and size, or no file there. */
+export type DiskLook = { mtime: number; size: number } | "gone";
+
+/**
+ * The file on the computer is another one than the one shown: read it again. Text at once; a picture, a PDF or a
+ * recording only when it is the same in two looks (one that is still being written would start anew all the time).
+ */
+export function diskMoved(shown: { mtime: number; size: number }, now: DiskLook, before: DiskLook | null, text: boolean): boolean {
+  const same = (a: { mtime: number; size: number }, b: DiskLook | null) => !!b && b !== "gone" && a.mtime === b.mtime && a.size === b.size;
+  return now !== "gone" && !same(shown, now) && (text || same(now, before));
+}
+
 export type SortKey = "name" | "date" | "size" | "kind";
 export interface Sort {
   key: SortKey;
@@ -152,6 +164,16 @@ export function relativeLinks(md: string): string {
     .split(/(^(?:```|~~~)[\s\S]*?^(?:```|~~~)|`[^`\n]*`)/m)
     .map((part, i) => (i % 2 ? part : part.replace(/(?<!!)(\[[^\]\n]+\]\()(?![a-z][a-z0-9+.-]*:|[/#.)\s])/gi, "$1./")))
     .join("");
+}
+
+/**
+ * What a link an agent wrote stands for on this computer: a file, or a folder when it ends like one.
+ * Agents name the line too (`src/a.ts:42`, `src/a.ts#L42`); the file opens, the line is not part of its name.
+ */
+export function linkedPlace(cwd: string, href: string): { path: string; file?: string } | null {
+  const to = linkedPath(`${cwd.replace(/\/+$/, "")}/.`, href.replace(/(?::\d+){1,2}(?=$|[?#])/, ""));
+  if (!to) return null;
+  return /\/\.{0,2}(?:[?#]|$)|^\.{1,2}$/.test(href) ? { path: to } : { path: dirOf(to), file: to };
 }
 
 /** The folder a path is in ("/a/b/c.txt" → "/a/b"). */

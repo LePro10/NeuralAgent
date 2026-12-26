@@ -41,7 +41,7 @@ import { TitleText } from "../desktop/PageFrame";
 import { onSlide, sliding } from "../desktop/slide";
 import { useCatalogSheet, useChanges, useDaemon, useUi } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
-import { useAgentChoices } from "../EmptyPane";
+import { useAgentChoices, useNoAgent } from "../EmptyPane";
 import { choiceDetails } from "./agents";
 import { useFilesSupported } from "../files/support";
 import { useOffline } from "../phone/ConnectionBanner";
@@ -206,6 +206,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
     { label: "New tab…", icon: <PlusIcon />, shortcut: shortcut("newTab"), onSelect: ops.addTab },
   ];
   const details = choiceDetails(agents);
+  const { none } = useNoAgent();
   const agentItems: MenuEntry[] = [
     ...agents.map((p) => ({
       label: details[p.id] ? (
@@ -220,7 +221,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
       onSelect: () => void ops.startAgent(p),
     })),
     { separator: true },
-    ...(git ? [{ label: "Own worktree per agent", icon: worktrees ? <CheckmarkIcon /> : <ArrowTriangleBranchIcon />, onSelect: () => setWorktrees(!worktrees) }] : []),
+    ...(git && !none ? [{ label: "Own worktree per agent", icon: worktrees ? <CheckmarkIcon /> : <ArrowTriangleBranchIcon />, onSelect: () => setWorktrees(!worktrees) }] : []),
     { label: "Install agents…", icon: <DownloadIcon />, onSelect: () => openCatalog(true) },
   ];
 
@@ -318,7 +319,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
         )}
         {filesOk && (
           <Hint label="Files of this project">
-            <GlassGroupButton icon={<FolderIcon />} aria-label="Files" onClick={ops.openFiles} />
+            <GlassGroupButton icon={<FolderIcon />} aria-label="Files" onClick={() => ops.openFiles()} />
           </Hint>
         )}
         <Menu

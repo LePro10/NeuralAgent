@@ -1,5 +1,5 @@
 // The changes drawer: from the bar and from a file, its diffs, refresh, and an agent's own worktree.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect, sleep } from "../../lib.mjs";
 import { choose } from "./files.mjs";
 import { FRONT, go, rest, tiles } from "./panes.mjs";
@@ -57,6 +57,27 @@ export const cases = [
       } finally {
         writeFileSync(file, was);
       }
+      await e.key("escape");
+      await gone(e, t);
+    },
+  },
+  {
+    name: "it follows the agents by itself, counts files as people do, and its panel has the window's corners",
+    async run(e, t) {
+      const made = [10, 9, 1].map((n) => ws(e, `part-${n}.txt`));
+      await go(e, t, "landing-site");
+      await open(e, t);
+      try {
+        for (const f of made) writeFileSync(f, "x\n");
+        await t.until(async () => (await text(e)).includes("part-10"), "a new file does not come by itself", 9000);
+        t.equal((await text(e)).match(/part-\d+/g).filter((x, i, l) => x !== l[i - 1]), ["part-1", "part-9", "part-10"], "the order");
+        const r = await e.js(`const p = document.querySelector("${D}").closest(".fg-drawer").querySelector(".fg-drawer__panel"); if (!p) return null; const b = p.getBoundingClientRect(), c = getComputedStyle(p); return { gaps: [b.top, innerWidth - b.right, innerHeight - b.bottom].map(Math.round), radii: [...new Set([c.borderTopLeftRadius, c.borderTopRightRadius, c.borderBottomLeftRadius, c.borderBottomRightRadius])] };`);
+        t.ok(r, "no panel with corners");
+        t.ok(new Set(r.gaps).size === 1 && r.radii.length === 1 && Number(r.radii[0].match(/\d+/)?.[0]) > 8, `gaps and corners are not alike: ${JSON.stringify(r)}`);
+      } finally {
+        for (const f of made) rmSync(f, { force: true });
+      }
+      await t.until(async () => !(await text(e)).includes("part-"), "files that are gone stay in the list", 9000);
       await e.key("escape");
       await gone(e, t);
     },

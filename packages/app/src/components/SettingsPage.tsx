@@ -330,7 +330,10 @@ function DialogBody() {
     const rows = [...(list.current?.querySelectorAll<HTMLElement>(".fg-nav__item") ?? [])];
     const at = rows.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Enter" && at < 0 && found && !e.nativeEvent.isComposing) {
-      const first = sections[0]?.items[0];
+      // A section that is called so, else the first setting found (its section opens at it).
+      const items = sections.flatMap((s) => s.items);
+      const word = query.trim().toLowerCase();
+      const first = items.find((i) => !i.value.startsWith("row:") && String(i.label).toLowerCase().startsWith(word)) ?? items.find((i) => i.value.startsWith("row:")) ?? items[0];
       if (first) pick(first.value);
     } else if (e.key === "ArrowDown") rows[at + 1]?.focus();
     else if (e.key === "ArrowUp" && at >= 0) (rows[at - 1] ?? e.currentTarget.querySelector("input"))?.focus();
@@ -343,7 +346,7 @@ function DialogBody() {
       <div className="na-settings__layout">
         <nav className="na-settings__side" aria-label="Settings sections" onKeyDown={walk}>
           <SearchField aria-label="Search settings" placeholder="Search" size="sm" value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery("")} />
-          <div ref={list} className="na-settings__nav">
+          <div ref={list} className="na-settings__nav" data-found={found ? "" : undefined}>
             {sections.length > 0 ? (
               // `filter`: the library marks the words only in a list it filters itself; these are already the hits.
               <NavList aria-label="Sections" sections={sections} value={found ? "" : section.id} onValueChange={pick} filter={found ? () => true : undefined} highlight={query.trim() || undefined} />

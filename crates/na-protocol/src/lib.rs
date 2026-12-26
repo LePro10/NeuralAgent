@@ -765,6 +765,10 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub last_message: Option<String>,
+    /// While it waits: what it asks ("Wants to run: npm test"), for a list that does not follow its screen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub asks: Option<String>,
     /// The first prompt, shortened; good for titles and the dashboard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

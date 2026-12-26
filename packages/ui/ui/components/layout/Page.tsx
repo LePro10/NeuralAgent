@@ -48,6 +48,8 @@ export interface PageProps {
   scrollRef?: RefObject<HTMLDivElement | null>;
   /** Scrolls to top when this value changes (re-tapping the active tab). */
   scrollTopKey?: unknown;
+  /** Desktop: who calls on this page (each call its own word). A page comes back where it was left, but at the top when somebody new calls. */
+  calls?: string[];
   className?: string;
 }
 

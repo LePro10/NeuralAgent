@@ -9,7 +9,7 @@
 //   above / below / beside  an open dialog takes the middle of the window (a drawer its trailing
 //            side): the stack goes where that is not
 // It is measured again when a toast, a menu or a dialog comes or goes, the sidebar moves, or the
-// window changes size. The one-time usage notice (lib/usageNotice.ts) places itself while it is up.
+// window changes size.
 import { useEffect } from "react";
 
 export type ToastPlace = "sidebar" | "trail" | "above" | "below" | "beside";
@@ -114,9 +114,9 @@ function measure(): Scene | null {
   // The pane (or page) under the toolbar at the trailing side: a pane's header row there.
   const under = document.elementFromPoint(vw - 40, toolbarBottom + 16);
   const head = under?.closest(".na-pane__head, .na-files__head, .fg-browser__toolbar");
-  // The front toast's one-line size; in the sidebar (or the notice's place) it is laid out as a card.
+  // The front toast's one-line size; in the sidebar it is laid out as a card.
   const root = document.documentElement;
-  const asCard = root.dataset.naToast === "sidebar" || root.hasAttribute("data-na-notice");
+  const asCard = root.dataset.naToast === "sidebar";
   const f = asCard ? undefined : document.querySelector(".fg-toaster .fg-toast:not(.is-behind)")?.getBoundingClientRect();
   return {
     vw,

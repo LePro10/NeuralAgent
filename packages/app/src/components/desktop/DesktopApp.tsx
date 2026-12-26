@@ -15,7 +15,7 @@
 import { CoreDialog, useCoreAvailable } from "../CoreDialog";
 import type { Workspace } from "@neuralagent/protocol";
 import { Page, PageFrameContext } from "@neuralagent/ui";
-import { AGENT_STATUS_LABEL, AppShell, ArrowClockwiseIcon, Banner, Button, EmptyState, FolderBadgePlusIcon, SidebarToggle } from "fluid-goo";
+import { AGENT_STATUS_LABEL, AppShell, ArrowClockwiseIcon, Banner, Button, EmptyState, SidebarToggle } from "fluid-goo";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AgentsDashboard } from "../AgentsDashboard";
@@ -40,6 +40,8 @@ import { DesktopPageFrame, FrameHostContext, TitleText, type FrameHost } from ".
 import { Palette } from "./Palette";
 import { useSettling } from "./settling";
 import { useSidebarSlide } from "./slide";
+import { Welcome } from "./Welcome";
+import { UsageNote } from "./UsageNote";
 import { SidebarFoot, SidebarHead, SidebarNav, useAddWorkspace } from "./Sidebar";
 import { useTypedToPane, useWindowKeys } from "./shortcuts";
 import { useKeysAfter } from "../../lib/keyboard";
@@ -213,26 +215,8 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
       </Page>
     )
   ) : !on ? null : on.page === "welcome" ? (
-    <Page title="Welcome">
-      <div className="na-board__empty na-welcome">
-        <EmptyState
-          illustration="agents"
-          title="Start with a project"
-          description={
-            disconnected
-              ? `You can add one once ${platform.kind === "desktop" ? "NeuralAgent's background service" : "your computer"} answers again.`
-              : "Choose its folder. Agents you start there run side by side, and keep running when you close the window."
-          }
-          actions={
-            // Out of reach, adding cannot work (the banner above says why).
-            !disconnected && (
-              <Button leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace()}>
-                Choose a folder…
-              </Button>
-            )
-          }
-        />
-      </div>
+    <Page title="Welcome" wide>
+      <Welcome offline={disconnected} />
     </Page>
   ) : on.page === PAGE.neural ? (
     <div className="na-desk__own">
@@ -273,7 +257,12 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               onSidebarCollapsedChange={side.toggle}
               sidebarHeader={<SidebarHead onSearch={search} />}
               sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={wants} onChange={go} onAgent={openAgent} onAdd={disconnected ? undefined : () => void addWorkspace()} />}
-              sidebarFooter={<SidebarFoot settingsOpen={settingsOpen} onSettings={() => openSettings()} />}
+              sidebarFooter={
+                <>
+                  <UsageNote />
+                  <SidebarFoot settingsOpen={settingsOpen} onSettings={() => openSettings()} />
+                </>
+              }
               header={
                 <>
                   <SidebarToggle plain label={side.collapsed ? "Show sidebar" : "Hide sidebar"} />

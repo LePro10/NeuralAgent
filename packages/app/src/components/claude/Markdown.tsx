@@ -1,33 +1,48 @@
 /**
  * Markdown as the library sets it (`Markdown` from Fluid Goo: headings, lists, task lists,
  * tables, quotes, inline code, fenced code as its `CodeBlock`). Links never open inside the
- * app's window: a click on one is handed to the platform (the system browser).
+ * app's window: a click on one is handed to the platform (the system browser). In a chat, a link
+ * to a file (`docs/plan.md`, `src/a.ts:42`) shows it in Files.
  */
 import { Markdown as GooMarkdown, type MarkdownImage } from "fluid-goo";
-import { memo, useCallback, type MouseEvent, type ReactNode } from "react";
+import { memo, useCallback, useContext, useMemo, type MouseEvent, type ReactNode } from "react";
 import { writeClipboard } from "../../lib/clipboard";
 import { usePlatform } from "../../lib/store";
+import { linkedPlace, relativeLinks } from "../files/model";
+import { CwdContext, ShowPlaceContext } from "./cwd";
 
 /** Click handler (capture) for anything that renders links from a conversation. */
 export function useExternalLinks() {
   const platform = usePlatform();
+  const cwd = useContext(CwdContext);
+  const show = useContext(ShowPlaceContext);
   return useCallback(
     (e: MouseEvent) => {
       const a = (e.target as Element).closest("a[href]");
       if (!a) return;
       e.preventDefault();
-      platform.openExternal(a.getAttribute("href")!);
+      const href = a.getAttribute("href")!;
+      const place = show && cwd ? linkedPlace(cwd, href) : null;
+      if (show && place) show(place);
+      else platform.openExternal(href);
     },
-    [platform],
+    [platform, cwd, show],
   );
+}
+
+/** A chat's text, its links to files written so that the library follows them. */
+export function useLinked(text: string): string {
+  const chat = !!useContext(ShowPlaceContext);
+  return useMemo(() => (chat ? relativeLinks(text) : text), [chat, text]);
 }
 
 /** `renderImage`: pictures in the text (a file's own, in the files pane); without it they stay links. */
 export const Markdown = memo(function Markdown({ text, compact, streaming, renderImage }: { text: string; compact?: boolean; streaming?: boolean; renderImage?: (image: MarkdownImage) => ReactNode }) {
   const onLink = useExternalLinks();
+  const linked = useLinked(text);
   return (
     <GooMarkdown streaming={streaming} renderImage={renderImage} onClickCapture={onLink} className={compact ? "cc-md cc-md--compact" : "cc-md"}>
-      {text}
+      {linked}
     </GooMarkdown>
   );
 });

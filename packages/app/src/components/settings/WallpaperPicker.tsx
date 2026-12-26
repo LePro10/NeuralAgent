@@ -1,11 +1,11 @@
 // Settings → Appearance → Background: "None" (the window's own light, the default) and the nine
 // wallpapers of the library as small tiles that show the image of the theme on screen.
-import { WALLPAPERS, haptic, setWallpaper, useShownAppearance, useWallpaper, useWallpaperUrl, type WallpaperId } from "@neuralagent/ui";
+import { WALLPAPERS, haptic, setWallpaper, useShownAppearance, useWallpaper, wallpaperTile, type WallpaperId } from "@neuralagent/ui";
 import "./wallpaper-picker.css";
 
 function Tile({ id, name, selected }: { id: WallpaperId | null; name: string; selected: boolean }) {
   const mode = useShownAppearance();
-  const src = useWallpaperUrl(id, mode);
+  const src = id && wallpaperTile(id, mode);
   return (
     <button
       type="button"

@@ -129,20 +129,35 @@
   line-height: var(--fg-leading-footnote);
   font-variant-numeric: tabular-nums;
 }
+/* (Said when it takes a while: the figures are usually there before anybody has read it.) */
+.na-usage__facts[data-reading] {
+  animation: na-usage-late 0.3s var(--fg-ease-out) 0.4s backwards;
+}
+@keyframes na-usage-late {
+  from {
+    opacity: 0;
+  }
+}
 .na-usage__without {
   display: block;
   color: var(--fg-label);
 }
-/* The chart's room, held while reading (its height plus its axis and legend). */
+/* The chart's room, held while reading (its height plus its axis). It accompanies the figure: slim bars, and a
+   legend only when there are two to tell apart. */
 .na-usage__chart {
-  min-height: 222px;
+  min-height: 190px;
   margin-top: var(--fg-space-3);
 }
-/* A narrow page: the chart's legend stands taller. */
-@container (max-width: 520px) {
-  .na-usage__chart {
-    min-height: 232px;
-  }
+.na-usage__chart[data-one] .fg-spend-chart__legend {
+  display: none;
+}
+.na-usage__chart .fg-spend-chart__stack {
+  --r: var(--fg-radius-xs);
+
+  max-width: 28px;
+}
+.na-usage__chart[data-still] .fg-spend-chart__stack {
+  transition: none;
 }
 
 .na-usage__lists {
@@ -194,9 +209,18 @@
   border-radius: var(--fg-radius-full);
   background: color-mix(in srgb, var(--fg-accent) 55%, transparent);
 }
-/* The table's words stand on the column's edges, its own padding outside them. */
-.na-usage__table {
-  margin-inline: calc(-1 * var(--fg-space-3));
+/* The table's words and lines stand on the column's edges. */
+.na-usage__table tr > :first-child {
+  padding-inline-start: 0;
+}
+.na-usage__table tr > :last-child {
+  padding-inline-end: 0;
+}
+.na-usage__table th:first-child {
+  background-size: 100% 1px;
+}
+.na-usage__table tbody tr + tr > td:first-child::before {
+  left: 0;
 }
 /* The table's name column takes what the numbers leave (Table: width 100%), and is cut there. */
 .na-usage td:has(> .na-usage__model) {
@@ -211,6 +235,13 @@
   align-self: flex-start;
   /* The words start on the column's edge, not the button's. */
   margin-inline-start: -10px;
+}
+
+.na-usage__fold svg {
+  transition: rotate var(--fg-duration-standard) var(--fg-ease-out);
+}
+.na-usage__fold[aria-expanded="true"] svg {
+  rotate: 90deg;
 }
 
 .na-usage__note {

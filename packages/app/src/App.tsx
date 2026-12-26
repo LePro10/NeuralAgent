@@ -30,7 +30,7 @@ import type { HudCallState } from "./lib/platform";
 import { isArchived } from "./lib/archive";
 import { useUpdateWatch } from "./lib/updates";
 import { useTrouble } from "./lib/trouble";
-import { useUsageNotice } from "./lib/usageNotice";
+import { useFindAgents } from "./lib/findAgents";
 import { startTheme } from "./lib/theme";
 
 startTheme();
@@ -139,7 +139,7 @@ export function App() {
   const setWorkspace = useUi((u) => u.setWorkspace);
   useUpdateWatch(); // version label, Update button and dialog (lib/updates.ts)
   useTrouble(); // what the computer keeps for you could not be read or saved (lib/trouble.ts)
-  useUsageNotice(); // once: anonymous usage stats are on (lib/usageNotice.ts)
+  useFindAgents(); // agent CLIs installed outside the app (lib/findAgents.ts)
   useWindowDrag();
   // Typed, but not in the terminal: say so, and why.
   useEffect(() => client.onLostInput((why) => toast(LOST_INPUT[why], { tone: "danger" })), [client]);

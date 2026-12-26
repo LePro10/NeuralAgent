@@ -22,4 +22,4 @@ export * from './lib/aiLight';
 export * from './lib/yesFirst';
 export * from './lib/wallpaper';
 export * from './fluid/DesignRoot';
-export { useWallpaperUrl } from './fluid/Wallpaper';
+export { useWallpaperUrl, wallpaperTile } from './fluid/Wallpaper';

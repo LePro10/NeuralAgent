@@ -15,7 +15,13 @@
   /* Its head: search, title, back and close stand on one line. */
   --na-settings-head: 62px;
   /* Clear of the window's own buttons above it, at every interface size. */
-  height: min(700px, calc(100dvh - 104px));
+  --na-settings-h: min(700px, calc(100dvh - 104px));
+  height: var(--na-settings-h);
+}
+/* fluid-goo gap: the painted rim (`::after`, `inset: 0`). Opened after the window has changed its size, WebKit keeps
+   the height the panel had on the way (also with 100%): a second rim runs through the page. So it gets the panel's own. */
+.fg-swell .fg-dialog__panel.na-settings::after {
+  height: var(--na-settings-h);
 }
 
 /* System Settings' measures: a row's words are the size of the section list beside it. */
@@ -112,6 +118,17 @@
 
 .na-settings__side > .fg-search {
   margin-inline: var(--fg-space-2);
+}
+
+/* A setting that was found is read whole, on two lines if it must be. */
+.na-settings__nav[data-found] .fg-nav__item {
+  height: auto;
+  min-height: 28px;
+  padding-block: 5px;
+}
+.na-settings__nav[data-found] .fg-nav__text {
+  white-space: normal;
+  line-height: var(--fg-leading-footnote);
 }
 
 .na-settings__nav {
@@ -390,6 +407,40 @@
    longer than the row. */
 .na-set-path {
   overflow-wrap: break-word;
+}
+
+.na-set-pathline {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+.na-set-pathline > span {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.na-set-pathline > span:first-child:not(:last-child) {
+  flex: 0 1 auto;
+  min-width: 2ch;
+}
+.na-set-pathline > span + span {
+  max-width: calc(100% - 2ch);
+}
+/* A row's state: at its end, or under the words where the page is narrow (small window, large type). */
+.na-set-state--end {
+  white-space: nowrap;
+}
+.na-set-state--under {
+  display: none;
+}
+@container fg-settings (max-width: 440px) {
+  .na-set-state--end {
+    display: none;
+  }
+  .na-set-state--under {
+    display: block;
+  }
 }
 
 .na-set-slider {
@@ -960,6 +1011,11 @@
   box-shadow: none;
   color: var(--fg-label-secondary);
   font-size: 18px;
+}
+
+/* What cannot be switched on yet can still be read: its switch says that it is off limits (the library: 1.4 to 1). */
+:is(.na-settings, .na-set-root, .na-set-page) .fg-setting.is-disabled .fg-setting__label {
+  color: var(--fg-label-secondary);
 }
 
 :is(.na-settings, .na-set-root, .na-set-page) .fg-setting.is-disabled .fg-setting__icon {

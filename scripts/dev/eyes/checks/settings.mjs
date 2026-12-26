@@ -174,7 +174,17 @@ export const cases = [
       const head = await e.js(`const h = document.querySelector("${MAIN} h2").getBoundingClientRect(), x = document.querySelector('[aria-label="Close Settings"]').getBoundingClientRect(), bar = document.querySelector(".na-settings__bar"), p = getComputedStyle(bar, "::before"); return { apart: h.right <= x.left, line: Math.abs(h.y + h.height / 2 - x.y - x.height / 2), covers: parseFloat(p.height) >= h.bottom - bar.getBoundingClientRect().top && p.backgroundImage.includes("gradient") }`);
       t.ok(head.apart && head.covers, "title, close button or what scrolls lie over each other");
       t.ok(head.line < 2, `title and close button stand ${head.line} px apart`);
-      await e.click(`css=.na-settings__nav [data-value="mcp"] button`);
+      // Opened again in a larger window, its painted rim has the new size too.
+      await shut(e, t);
+      await e.resize(1440, 900);
+      await sleep(500);
+      await open(e, t, "agents");
+      await rests(e, t, "Agents");
+      const [panel, rim] = await e.js(`const p = document.querySelector(".na-settings"); return [p.clientHeight, parseFloat(getComputedStyle(p, "::after").height)]`);
+      t.ok(Math.abs(panel - rim) <= 1, `the rim is ${rim} px high, Settings ${panel} px`);
+      await shut(e, t);
+      await e.resize(901, 600);
+      await open(e, t, "mcp");
       await rests(e, t, "MCP servers");
       await press(e, "Add server");
       await rests(e, t, "Add server");
@@ -200,10 +210,21 @@ export const cases = [
       await e.type("theme");
       await e.key("enter");
       await rests(e, t, "Appearance");
+      // Return on a word that is in one setting leads to the setting, not to the top of its section.
       await e.click("Search settings");
+      await e.type("resume");
+      await sleep(200);
+      await e.key("enter");
+      await rests(e, t, "System");
+      await t.until(() => e.js(`const r = [...document.querySelectorAll("${MAIN} .fg-setting")].find((x) => x.innerText.startsWith("Resume agents"))?.getBoundingClientRect(), b = document.querySelector("${MAIN}").getBoundingClientRect(); return r && r.top > b.top + 50 && r.bottom < b.bottom`), "Return does not lead to the setting that was found");
+      await e.click("Search settings");
+      await e.type("sound");
+      await t.until(() => e.js(`return document.querySelectorAll(".na-settings__nav mark").length > 0`), "nothing found for sound");
+      t.equal(await e.js(`return [...document.querySelectorAll(".na-settings__nav .fg-nav__text")].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.innerText)`), [], "hits that are cut");
+      await e.key("cmd+a");
       await e.type("hey neural");
       await sleep(200);
-      t.ok(!(await e.js(`return document.querySelector(".na-settings__nav").innerText.includes("Listen for")`)), "it finds the wake word, which is not on the page");
+      t.ok(await e.js(`return document.querySelector(".na-settings__nav").innerText.includes("No settings found")`), "it finds the wake word, which is not on the page");
       await e.key("cmd+a");
       await e.type("qqqq");
       await t.until(() => e.js(`return document.querySelector(".na-settings__nav").innerText.includes("No settings found")`), "nothing is said when nothing is found");
@@ -227,6 +248,7 @@ export const cases = [
       await e.click("Regular");
       await e.click(`css=${MAIN} [data-setting="wallpaper"] .fg-setting__hit, ${MAIN} [data-setting="wallpaper"]`);
       await rests(e, t, "Background");
+      t.equal(await e.js(`return [...document.querySelectorAll(".na-wp__tile:not([data-none]) .na-wp__thumb")].map((x) => !!x.style.backgroundImage)`), Array(9).fill(true), "tiles with their picture");
       await e.click("None");
       await press(e, "Back");
       await t.until(async () => (await e.js(`return ${row("Background")}?.innerText ?? ""`)).includes("None"), "the row does not say which background it is");
@@ -262,6 +284,9 @@ export const cases = [
       await press(e, "Terminal");
       await sleep(700);
       await says(e, t, "Available");
+      // (The cases after this one look at chats.)
+      await press(e, "Chat");
+      await sleep(300);
       await shut(e, t);
     },
   },
@@ -303,7 +328,7 @@ export const cases = [
       await e.click('css=input[placeholder="npx"]');
       await e.type("true");
       await press(e, "Add variable");
-      await e.click('css=input[placeholder="GITHUB_TOKEN"]');
+      await t.until(() => e.js(`return document.activeElement.matches('input[placeholder="GITHUB_TOKEN"]')`), "the new variable has no keyboard");
       await e.type("CHECK");
       await e.click('css=input[placeholder="Value"]');
       await e.type("not-a-secret");
@@ -319,6 +344,14 @@ export const cases = [
       t.ok(!(await e.js(`return document.querySelector("${MAIN}").innerHTML.includes("not-a-secret")`)), "the stored value is shown");
       await press(e, "Cancel");
       await rests(e, t, "MCP servers");
+      await press(e, "check actions");
+      await sleep(400);
+      await e.click("Delete");
+      await question(e, t, "Delete");
+      await sleep(300);
+      await e.key("escape");
+      await answered(e, t);
+      await t.until(async () => (await focus(e)) === "check actions", "after Escape the keyboard is not at the button it came from");
       await press(e, "check actions");
       await sleep(400);
       await e.click("Delete");
@@ -361,6 +394,37 @@ export const cases = [
       await question(e, t, "agents");
       await e.key("escape");
       await answered(e, t);
+      await shut(e, t);
+    },
+  },
+  {
+    name: "a small window at 140 %: no section is wider than its page, a path is one line with its end",
+    size: [901, 600],
+    async run(e, t) {
+      const path = `${e.home}-cli/ws/a-folder-with-quite-a-long-name/and-one-more-of-them/the-project`;
+      mkdirSync(path, { recursive: true });
+      const id = (await service(e, (c) => c.req("workspace_add", { path }))).id;
+      await open(e, t, "appearance");
+      for (let i = 0; i < 4; i++) await e.key("cmd+=");
+      await t.until(() => e.js(`return innerWidth < 650`), "the interface does not grow");
+      try {
+        for (const s of await e.js(`return [...document.querySelectorAll(".na-settings__nav [data-value]")].map((x) => x.dataset.value)`)) {
+          await e.js(`document.querySelector('.na-settings__nav [data-value="${s}"] button').click(); return 1`);
+          await t.until(() => e.js(`return !!document.querySelector('.na-settings__nav [data-value="${s}"][data-active]')`), `${s} does not come`);
+          await sleep(500);
+          const out = await e.js(`const c = [...document.querySelectorAll("${MAIN} .na-settings__scroll")].at(-1); return c.scrollWidth - c.clientWidth;`);
+          t.ok(out <= 1, `${s} is ${out} px wider than its page`);
+          // The page is 339 px wide: a row's control stands under its words (lib/containerUnits.ts).
+          if (s === "agents") t.ok(await e.js(`const x = document.querySelector("${MAIN} .na-set-row--stack"); return x.querySelector(".fg-setting__control").getBoundingClientRect().top >= x.querySelector(".fg-setting__label").getBoundingClientRect().bottom;`), "the narrow layout does not come at 140 %");
+          if (s !== "workspaces") continue;
+          await t.until(() => e.js(`return !!document.querySelector("${MAIN} .na-set-pathline")`), "no path");
+          const lines = await e.js(`return [...document.querySelectorAll("${MAIN} .na-set-pathline")].map((x) => { const last = x.lastElementChild; return { high: x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).fontSize), end: last.scrollWidth <= last.clientWidth + 1, says: x.title }; })`);
+          t.ok(lines.some((l) => l.says.endsWith("the-project")) && lines.every((l) => l.high < 3 && l.end), JSON.stringify(lines));
+        }
+      } finally {
+        await e.key("cmd+0");
+        await service(e, (c) => c.req("workspace_remove", { id })).catch(() => {});
+      }
       await shut(e, t);
     },
   },
@@ -464,6 +528,12 @@ export const cases = [
       await e.click('css=input[type="email"]');
       await e.type("nobody");
       await e.key("tab");
+      await says(e, t, "not an email address");
+      t.ok(!(await text(e)).includes("Neural requests"), "it offers requests to Neural, which nobody can have made");
+      await e.key("escape");
+      await rests(e, t, "Privacy and support");
+      await press(e, "Report a problem");
+      await rests(e, t, "Report a problem");
       await says(e, t, "not an email address");
       t.ok(await e.js(`return [...document.querySelectorAll("${MAIN} button")].find((x) => x.innerText.trim() === "Send report").disabled`), "it can be sent with a wrong address");
       await e.click('css=input[type="email"]');

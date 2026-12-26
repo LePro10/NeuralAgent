@@ -1,8 +1,10 @@
 // The Files pane: a folder like Finder's, a file beside or in place of it, the editor that loses
 // nothing, pictures, PDF, sound and film, and files that must not run anything here.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { deflateSync, crc32 } from "node:zlib";
 import { sleep } from "../../lib.mjs";
+import { inside } from "../inside.mjs";
+import { chat, press, there } from "../talk.mjs";
 import { FRONT, go, rest, tiles } from "./panes.mjs";
 import { calm } from "./tabs.mjs";
 
@@ -102,6 +104,9 @@ async function open(e, t) {
   await calm(e, t, "New tab");
   await t.until(() => inFiles(e), "Files has no keyboard");
   await enter(e, t, DIR);
+  // (The folder as the case before knew it stands there for a moment.)
+  const real = readdirSync(at(e)).sort().join();
+  await t.until(async () => (await names(e)).sort().join() === real, "the list is not what is in the folder", 9000);
 }
 async function enter(e, t, name) {
   await e.click(row(name));
@@ -135,6 +140,35 @@ export const cases = [
       t.ok(await inFiles(e), "the keyboard is not in the pane");
       await e.key("cmd+w");
       await t.until(async () => (await tiles(e)).length === before, "the pane does not close");
+    },
+  },
+  {
+    name: "a link to a file in a chat shows it in Files beside the chat; the next one uses the same pane; the web goes to the browser",
+    async run(e, t) {
+      make(e);
+      const w = await chat(e, t);
+      const before = (await tiles(e)).length;
+      const k = `Links ${Date.now() % 1e6}`;
+      await inside(e, `platform.openExternal = (url) => (window.__went ??= []).push(url)`);
+      w.say(`${k}: [notes-link](${DIR}/notes.md), [line-link](${DIR}/code.ts:42), [folder-link](./${DIR}/many/), [full-link](${at(e, "windows.txt")}), [web-link](https://example.com/a.md).`);
+      await there(e, t, k);
+      const opens = (link, end) => press(e, ".cc-say a", link).then(() => t.until(async () => (await has(e, ".na-files__crumbs")) && (await crumbs(e)).endsWith(end), `${link} does not show ${end}`, 8000));
+      await opens("notes-link", "notes.md");
+      await t.until(async () => (await body(e)).includes("the code"), "the file is empty");
+      await there(e, t, k);
+      for (const [link, end] of [["line-link", "code.ts"], ["folder-link", "many"], ["full-link", "windows.txt"]]) {
+        await opens(link, end);
+        t.equal((await tiles(e)).length, before + 1, `panes after ${link}`);
+        await sleep(400);
+      }
+      await press(e, ".cc-say a", "web-link");
+      await sleep(300);
+      t.equal(await e.js(`return window.__went ?? []`), ["https://example.com/a.md"], "what went to the browser");
+      t.ok((await crumbs(e)).endsWith("windows.txt"), "the web link changed Files");
+      await e.click(`css=${F} .na-files__crumbs`);
+      await e.key("cmd+w");
+      await t.until(async () => (await tiles(e)).length === before, "the pane does not close");
+      rmSync(at(e), { recursive: true, force: true });
     },
   },
   {
@@ -194,6 +228,37 @@ export const cases = [
       await choose(e, t, "a-folder-with-a-long-name");
       await calm(e, t, "Folders above");
       await t.until(async () => (await names(e)).join() === "another-one-inside-it", "the folder above does not open");
+      await leave(e, t);
+    },
+  },
+  {
+    name: "one folder with a very long name: cut in the header, before the buttons",
+    async run(e, t) {
+      await open(e, t);
+      const long = "a-folder-somebody-gave-a-name-that-never-ends-because-it-says-everything-there-is-to-say-about-it";
+      mkdirSync(at(e, long), { recursive: true });
+      await t.until(() => has(e, `[data-row="${long}"]`), "the new folder is not in the list", 9000);
+      await enter(e, t, long);
+      for (const [w, h] of [[1440, 900], [1000, 650], [760, 600]]) {
+        await e.resize(w, h);
+        await sleep(400);
+        const r = await e.js(`const h = document.querySelector("${F} .na-files__head"), c = h.querySelector(".na-files__crumbs").getBoundingClientRect(), b = [...h.querySelectorAll("button")].filter((x) => x.checkVisibility() && !x.closest(".na-files__crumbs")).map((x) => x.getBoundingClientRect()); return { over: b.some((x) => x.left < c.right - 1 && x.right > c.left + 1), out: h.scrollWidth - h.clientWidth, last: Math.round(Math.max(...[...h.querySelectorAll(".na-files__crumbs *")].filter((x) => x.checkVisibility()).map((x) => x.getBoundingClientRect().right)) - c.right) };`);
+        t.ok(!r.over && r.out <= 1 && r.last <= 1, `${w}x${h}: ${JSON.stringify(r)}`);
+      }
+      // A file's name has more beside it: Changes, Edit, More, zoom, close; also in a pane beside the chat.
+      writeFileSync(at(e, long, `${long}.tsx`), "export const a = 1;\n");
+      await t.until(() => has(e, `[data-row="${long}.tsx"]`), "the new file is not in the list", 9000);
+      await sleep(900);
+      await show(e, t, `${long}.tsx`);
+      for (const w of [760, 1000, 1440]) {
+        await e.resize(w, 650);
+        await sleep(500);
+        const r = await e.js(`const h = document.querySelector("${F} .na-files__head"), c = h.querySelector(".na-files__crumbs").getBoundingClientRect(), end = Math.max(...[...h.querySelectorAll(".na-files__crumbs li")].filter((x) => x.checkVisibility()).map((x) => x.getBoundingClientRect().right)); return { over: [...h.querySelectorAll("button")].filter((x) => x.checkVisibility() && !x.closest(".na-files__crumbs")).some((x) => { const b = x.getBoundingClientRect(); return b.left < end - 1 && b.right > c.left + 1; }), past: Math.round(end - c.right) };`);
+        t.ok(!r.over && r.past <= 1, `a long file name at ${w}: ${JSON.stringify(r)}`);
+      }
+      await e.resize(1440, 900);
+      await rest(e, t);
+      await sleep(400);
       await leave(e, t);
     },
   },
@@ -374,6 +439,27 @@ export const cases = [
     },
   },
   {
+    name: "another file opened over words that are not saved: the note names the file they are in, and its Save writes that one",
+    async run(e, t) {
+      await open(e, t);
+      await show(e, t, "code.ts");
+      await e.click("Edit");
+      await t.until(() => typing(e), "the editor has no keyboard");
+      await e.key("cmd+arrowup");
+      await e.type("KEPT ");
+      await e.click(row("windows.txt"));
+      const note = await t.until(() => e.js(`return [...document.querySelectorAll(".fg-toast")].map((x) => x.innerText).find((x) => /not saved/i.test(x))`), "nothing says that something is not saved");
+      t.ok(note.includes("code.ts") && !note.includes("windows.txt"), `it says: ${note}`);
+      await t.until(async () => (await body(e)).includes("two"), "the other file does not open");
+      await sleep(900); // (the note flies in)
+      await e.click("Save");
+      await t.until(() => readFileSync(at(e, "code.ts"), "utf8").includes("KEPT "), "Save does not write the file");
+      t.equal(readFileSync(at(e, "windows.txt"), "utf8"), "one\r\ntwo\r\n", "the file in front");
+      await t.until(async () => !(await e.js(`return document.querySelector('${F} [data-row="code.ts"]').innerText`)).includes("Not saved"), "the row still says that it is not saved");
+      await leave(e, t);
+    },
+  },
+  {
     name: "Save writes what was typed and its line ends; a file changed meanwhile asks first",
     async run(e, t) {
       await open(e, t);
@@ -402,6 +488,75 @@ export const cases = [
       await t.until(() => readFileSync(at(e, "windows.txt"), "utf8").startsWith("mine mine zero one"), "Replace does not write");
       await show(e, t, "old.txt");
       t.ok((await e.js(`return document.querySelector("${F} .na-file__note")?.innerText ?? ""`)).length > 2, "a file that cannot be edited does not say why");
+      await leave(e, t);
+    },
+  },
+  {
+    name: "an open file follows the computer: in place, under the editor with a word about it, after Discard, deleted and back",
+    async run(e, t) {
+      await open(e, t);
+      await show(e, t, "code.ts");
+      const place = () => e.js(`return document.querySelector("${F} .na-file__body").scrollTop`);
+      await e.js(`document.querySelector("${F} .na-file__body").scrollTop = 1600; return 1`);
+      const add = (line) => writeFileSync(at(e, "code.ts"), readFileSync(at(e, "code.ts"), "utf8") + `${line}\n`);
+      add("// an agent was here");
+      await t.until(async () => (await body(e)).includes("an agent was here"), "the new line does not come by itself", 6000);
+      t.equal(await place(), 1600, "the place in the file");
+      // Writing starts where reading was, and nothing typed yet it is still the file of the computer.
+      await e.click("Edit");
+      await t.until(() => typing(e), "the editor has no keyboard");
+      const scroller = `document.querySelector("${F} .fg-code-editor__vscroll")`;
+      t.ok(Math.abs((await e.js(`return ${scroller}.scrollTop`)) - 1600) < 40, "the editor stands somewhere else");
+      const typed = () => e.js(`return document.querySelector("${F} textarea").value`);
+      add("// and again");
+      await t.until(async () => (await typed()).includes("and again"), "an editor with nothing typed keeps the old file", 6000);
+      await e.type("mine ");
+      add("// a third time");
+      const note = () => e.js(`return document.querySelector("${F} .na-file__note")?.innerText ?? ""`);
+      await t.until(async () => (await note()).includes("changed on disk"), "nothing says that the file changed", 6000);
+      t.ok((await typed()).includes("mine ") && !(await typed()).includes("a third time"), "typed words were replaced");
+      await e.click("Cancel");
+      await t.until(() => asks(e, "Discard"), "Cancel does not ask");
+      await sleep(350);
+      await e.click("Discard");
+      await t.until(async () => (await body(e)).includes("a third time"), "after Discard the old file stands there");
+      t.ok(Math.abs((await place()) - 1600) < 40, "after Discard the file stands somewhere else");
+      await calm(e, t, "the question");
+      rmSync(at(e, "code.ts"));
+      await t.until(async () => (await body(e)).includes("This file is gone"), "a deleted file stands there as if it were there", 9000);
+      writeFileSync(at(e, "code.ts"), "export const back = 1;\n");
+      await t.until(async () => (await body(e)).includes("back = 1"), "a file that is back does not come", 6000);
+      // The folder beside it follows too.
+      writeFileSync(at(e, "brand-new.txt"), "x\n");
+      await t.until(async () => (await names(e)).includes("brand-new.txt"), "a new file is not in the list", 9000);
+      await leave(e, t);
+    },
+  },
+  {
+    name: "one long line: the pane scrolls, its bar at the bottom; a wide table fades where it is cut",
+    async run(e, t) {
+      await open(e, t);
+      writeFileSync(at(e, "min.js"), `x = 1;${"call(1, 2);".repeat(3000)}`);
+      writeFileSync(at(e, "table.md"), `# T\n\n| ${"calculateMonthlyPriceWithDiscount | ".repeat(6)}\n|${"---|".repeat(6)}\n| ${"a | ".repeat(6)}\n\n| a | b |\n|---|---|\n| 1 | 2 |\n`);
+      await t.until(() => has(e, '[data-row="table.md"]'), "the new files are not in the list", 9000);
+      // (A new row drops into its place.)
+      await sleep(900);
+      await show(e, t, "min.js");
+      await t.until(() => has(e, ".fv-code"), "no text", 8000);
+      const [box, inner] = await e.js(`const b = document.querySelector("${F} .na-file__body"); const c = b.querySelector(".na-file__code"); return [b.scrollWidth > b.clientWidth + 100, c.scrollWidth > c.clientWidth + 100]`);
+      t.equal([box, inner], [true, false], "what scrolls sideways (the pane, the code in it)");
+      // Many short lines: as wide as the pane, not as wide as the text is high.
+      writeFileSync(at(e, "many.log"), "a short line\n".repeat(20000));
+      await t.until(() => has(e, '[data-row="many.log"]'), "the log is not in the list", 9000);
+      await sleep(900);
+      await show(e, t, "many.log");
+      await t.until(() => has(e, ".fv-code"), "no text", 8000);
+      t.ok((await e.js(`const b = document.querySelector("${F} .na-file__body"); return b.scrollWidth - b.clientWidth`)) <= 1, "short lines can be scrolled sideways");
+      await show(e, t, "table.md");
+      const cut = () => e.js(`return [...document.querySelectorAll("${F} .fg-md__table")].map((x) => ["--na-cut-start", "--na-cut-end"].map((v) => Math.round(parseFloat(getComputedStyle(x).getPropertyValue(v)))))`);
+      await t.until(async () => JSON.stringify(await cut()) === "[[0,32],[0,0]]", `the cut side of a wide table does not fade: ${JSON.stringify(await cut())}`);
+      await e.js(`document.querySelector("${F} .fg-md__table").scrollLeft = 9999; return 1`);
+      await t.until(async () => JSON.stringify((await cut())[0]) === "[24,0]", "at its end the fade is not on the other side");
       await leave(e, t);
     },
   },
