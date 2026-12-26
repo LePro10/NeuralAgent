@@ -21,7 +21,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ### Improved
 - **A permission counts only when you meant it:** only on a card you had a moment to read, and only for the request it showed.
 - **A calmer window.** Agents, pages and the prompt bar are plain, readable surfaces with one kind of header; glass is for what floats: menus, search and dialogs. In a wall the one that needs you stands out.
-- The sidebar opens in one movement, and Settings is complete from the first moment.
+- **Everything opens complete, the first time too:** pages, workspaces, dialogs, menus, search and notes appear whole and move once.
+- A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
 - The app's logo now appears everywhere in the app, from the menu bar to the launch screen.
@@ -32,6 +33,9 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ### Fixed
 - **Chats no longer get slower the longer the app is open**, with long conversations, pictures or many agents.
 - Zooming no longer stalls with more than twelve agents; closing and splitting panes no longer shrinks them.
+- Right-click menus no longer close by themselves while an agent is writing.
+- What you type after a click in the sidebar goes to the agent in front, and a name you are typing is no longer cut off by a chat.
+- Pointing at a note no longer puts another agent's "Open" under the pointer, and long agent names fit.
 - The cursor stays in the message field after you send, and a new card no longer takes the keys while you type.
 - Pictures reach Claude as pictures, and messages you take back are not sent later.
 - Terminal: no black boxes behind dim or italic text, readable inverse text, long lines survive a narrow pane.
