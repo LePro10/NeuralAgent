@@ -169,7 +169,8 @@ const ops = {
   },
   exit: async () => process.exit(0),
 };
-let read = 0;
+// (Started again with its daemon: what it was told before is done.)
+let read = existsSync(`${R}/log/${sid}.jsonl`) ? readFileSync(ctl, "utf8").split("\n").length - 1 : 0;
 let chain = Promise.resolve();
 setInterval(() => {
   const l = readFileSync(ctl, "utf8").split("\n").slice(0, -1);
