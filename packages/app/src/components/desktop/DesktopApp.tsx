@@ -21,6 +21,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { AgentsDashboard } from "../AgentsDashboard";
 import { HistoryPage } from "../HistoryPage";
 import { UsagePage } from "../UsagePage";
+import { useFolderReady } from "../files/hooks";
 import { SettingsDialog } from "../SettingsPage";
 import { NeuralPage } from "../NeuralPage";
 import { KeptWorkspaces } from "../workspace/KeptWorkspaces";
@@ -41,7 +42,7 @@ import { useSettling } from "./settling";
 import { useSidebarSlide } from "./slide";
 import { SidebarFoot, SidebarHead, SidebarNav, useAddWorkspace } from "./Sidebar";
 import { useWindowKeys } from "./shortcuts";
-import { useSidebarState } from "./sidebarState";
+import { useSidebarOver, useSidebarState } from "./sidebarState";
 import { useToastPlace } from "./toastPlace";
 
 const SIDEBAR_WIDTH = 248;
@@ -99,6 +100,8 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const layouts = state?.layouts;
   const shownLayout = current && page === current.id ? layouts?.[current.id] : undefined;
   const { on, next } = useStage(state ? { page, tab: shownLayout && activeTab(shownLayout)?.id } : null, (p) => !p.tab || !!layouts?.[p.page]?.tabs.some((t) => t.id === p.tab));
+  // Its files are one click away: the list is there by then.
+  useFolderReady(workspaces.find((w) => w.id === on?.page)?.path);
   const settingsOpen = useSettingsRoute((r) => r.open);
   const selected = page === "welcome" ? "" : page;
 
@@ -111,8 +114,11 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
     document.documentElement.dataset.shell = "desktop";
     return () => void delete document.documentElement.dataset.shell;
   }, []);
-  useSidebarSlide(win, side.collapsed);
-  useSettling(pageBox, side.collapsed, 800);
+  // What the page stands beside: nothing, in a narrow window (there the sidebar comes over it).
+  const noColumn = side.over || side.collapsed;
+  useSidebarSlide(win, noColumn);
+  useSidebarOver(win, side);
+  useSettling(pageBox, noColumn, 800);
   // Toasts land where nothing is to press (the sidebar's empty foot first).
   useToastPlace();
   const addWorkspaceFlow = useAddWorkspace();
@@ -251,17 +257,18 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               // macOS draws the window buttons over the top-left corner (desktop.css leaves them room).
               data-lights={platform.trafficLights || undefined}
               toolbarStyle="floating"
-              // The window never gets as narrow as a phone: the sidebar stays a column (sidebarState.ts).
+              // Never the library's drawer: a narrow window has its own sidebar over the page (sidebarState.ts).
               breakpoint="sm"
+              data-side={side.over ? (side.collapsed ? "away" : "over") : undefined}
               sidebarWidth={SIDEBAR_WIDTH}
-              sidebarCollapsed={side.collapsed}
-              onSidebarCollapsedChange={side.setCollapsed}
+              sidebarCollapsed={noColumn}
+              onSidebarCollapsedChange={side.toggle}
               sidebarHeader={<SidebarHead onSearch={search} />}
               sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={wants} onChange={go} onAgent={openAgent} onAdd={disconnected ? undefined : () => void addWorkspace()} />}
               sidebarFooter={<SidebarFoot settingsOpen={settingsOpen} onSettings={() => openSettings()} />}
               header={
                 <>
-                  <SidebarToggle plain />
+                  <SidebarToggle plain label={side.collapsed ? "Show sidebar" : "Hide sidebar"} />
                   <span className="na-bar__corner" aria-hidden />
                   <div ref={setLead} className="na-bar__lead">
                     {!ownTitle && fallbackTitle && <TitleText title={fallbackTitle} />}
@@ -269,7 +276,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
                   {/* The workspace's tabs and actions land here; on a page it is the window's drag space. */}
                   <div ref={setToolbar} className="na-bar__slot" data-tauri-drag-region />
                   <div ref={setActions} className="na-bar__actions" />
-                  {side.collapsed && <NeedsYouCapsule needs={wants.needs} failed={wants.failed} onOpen={openNext} />}
+                  {noColumn && <NeedsYouCapsule needs={wants.needs} failed={wants.failed} onOpen={openNext} />}
                 </>
               }
             >

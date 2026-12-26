@@ -33,13 +33,9 @@ export function visibleEl(selector: string): HTMLElement | null {
 
 export const onScreen = (selector: string) => visibleEl(selector) !== null;
 
-/** A dialog, sheet, the palette or a menu is up: a start moment does not cover it. */
-export function modalUp(): boolean {
-  return [...document.querySelectorAll('[aria-modal="true"], [role="alertdialog"], [role="menu"]')].some((el) => {
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  });
-}
+/** A dialog, sheet, the palette or a menu is up: a start moment does not cover it. (A question in a workspace that
+ *  is kept ready behind the one on screen is not up.) */
+export const modalUp = () => [...document.querySelectorAll('[aria-modal="true"], [role="alertdialog"], [role="menu"]')].some(isVisible);
 
 /** What a preparation did: null for nothing; `undo` puts back what should not stay (the sidebar). */
 export type Prepared = { undo?: () => void } | null;

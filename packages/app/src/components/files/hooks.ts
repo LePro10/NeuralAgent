@@ -5,10 +5,33 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient } from "../../lib/store";
 import { Aborted, listFolder, readPiece, readWhole, searchFiles } from "./api";
 import { CHUNK, MAX_MEDIA, MAX_TEXT, PREVIEW_BYTES, b64ToBytes, decodeChecked, type Encoding, type FileKind, kindOf } from "./model";
+import { useFilePrefs } from "./prefs";
+import { useFilesSupported } from "./support";
 
 const folders = new Map<string, FileListing>();
 const KEEP = 60;
 const keyOf = (path: string, hidden: boolean) => `${hidden ? 1 : 0}:${path}`;
+
+async function read(client: DaemonClient, path: string, hidden: boolean): Promise<FileListing> {
+  const l = await listFolder(client, path, hidden);
+  const key = keyOf(path, hidden);
+  folders.delete(key);
+  folders.set(key, l);
+  if (folders.size > KEEP) folders.delete(folders.keys().next().value!);
+  return l;
+}
+
+/** Reads a project's folder while nothing else is asked for, so that its pane opens with the list in it. */
+export function useFolderReady(path: string | undefined): void {
+  const client = useClient();
+  const ok = useFilesSupported();
+  const hidden = useFilePrefs((p) => p.hidden);
+  useEffect(() => {
+    if (!path || !ok || folders.has(keyOf(path, hidden))) return;
+    const t = setTimeout(() => void read(client, path, hidden).catch(() => {}), 500);
+    return () => clearTimeout(t);
+  }, [client, path, ok, hidden]);
+}
 
 export interface FolderState {
   listing: FileListing | null;
@@ -31,13 +54,8 @@ export function useFolder(path: string | null | undefined, hidden: boolean): Fol
     if (!path) return;
     let live = true;
     setState((s) => (s.key === key ? { ...s, loading: true } : { key, listing: folders.get(key) ?? null, error: null, loading: true }));
-    listFolder(client, path, hidden).then(
-      (l) => {
-        folders.delete(key);
-        folders.set(key, l);
-        if (folders.size > KEEP) folders.delete(folders.keys().next().value!);
-        if (live) setState({ key, listing: l, error: null, loading: false });
-      },
+    read(client, path, hidden).then(
+      (l) => live && setState({ key, listing: l, error: null, loading: false }),
       (e: Error) => live && setState((s) => ({ ...s, key, error: e.message, loading: false })),
     );
     return () => {
