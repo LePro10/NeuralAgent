@@ -524,7 +524,6 @@ impl Views {
         let wn = self.number() as i64;
         // SAFETY: a scroll event of our own, addressed to our window, handed to the live view.
         unsafe {
-            let screen: NSPoint = msg_send![self.window, convertPointToScreen: at];
             let screens: Id = msg_send![class!(NSScreen), screens];
             let first: Id = msg_send![screens, firstObject];
             let main: NSRect = msg_send![first, frame];
@@ -532,7 +531,9 @@ impl Views {
             if cg.is_null() {
                 return;
             }
-            CGEventSetLocation(cg, NSPoint::new(screen.x, main.size.height - screen.y));
+            // An event made from a CGEvent belongs to no window, so AppKit reads its place on the
+            // screen as its place in the window: hand it the window's point.
+            CGEventSetLocation(cg, NSPoint::new(at.x, main.size.height - at.y));
             // 88 continuous, 99 scroll phase, 123 momentum phase, 91/92 the window under the pointer.
             for (field, value) in [(88, 1), (99, s.phase), (123, s.momentum), (91, wn), (92, wn)] {
                 CGEventSetIntegerValueField(cg, field, value);
