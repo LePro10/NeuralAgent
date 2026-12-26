@@ -31,6 +31,11 @@
 //   profile (Chromium) where the time goes: functions by own time, and style / layout / paint, while
 //           messages stream into `--panes` × `--messages` (first value of each). Builds with names.
 //
+//   styles  (Chromium) why the page works out its style again while messages stream in, and which
+//           selectors cost most
+//
+// --css "…" adds a style sheet: what does one rule or one animation cost?
+//
 // Options: --port 1461, --panes 1,6,12, --messages 100,1000,5000, --secs 4, --json out.json,
 // --shot out.png (the window at the end). Numbers are only worth something on a quiet machine.
 import { execFileSync } from "node:child_process";
@@ -56,6 +61,7 @@ const { values: o, positionals } = parseArgs({
     rounds: { type: "string", default: "2" },
     json: { type: "string" },
     shot: { type: "string" },
+    css: { type: "string" },
   },
 });
 const list = (s) => s.split(",").map(Number);
@@ -152,6 +158,7 @@ class Window {
     await w.p.addInitScript(probe);
     await w.p.goto(`http://127.0.0.1:${o.port}/dev.html#port=${o.port}&token=perf`);
     await w.p.waitForSelector(".na-pane .cc-view", { timeout: 20_000 });
+    if (o.css) await w.p.addStyleTag({ content: o.css });
     w.pid = mac ? await pagePid(w.p) : null;
     if (o.engine === "chromium") {
       w.cdp = await w.ctx.newCDPSession(w.p);
@@ -408,6 +415,51 @@ async function profile(browser, dist) {
   await w.close();
 }
 
+/**
+ * Why the page works out its style again: how many elements each time, what asked for it, and the selectors that
+ * cost most (Chromium's own trace). A message should touch its own few elements, not the window.
+ */
+async function styles(browser, dist) {
+  const panes = list(o.panes)[0];
+  const w = await Window.open(browser, dist, { walls: [{ ws: "a", tab: "main", chats: panes }], messages: 100 });
+  const sids = [...w.d.convs.keys()];
+  await w.fastForward(sids, list(o.messages)[0]);
+  const events = [];
+  w.cdp.on("Tracing.dataCollected", (e) => events.push(...e.value));
+  const cats = ["devtools.timeline", "disabled-by-default-devtools.timeline", "disabled-by-default-devtools.timeline.invalidationTracking", "disabled-by-default-blink.debug"];
+  await w.cdp.send("Tracing.start", { transferMode: "ReportEvents", traceConfig: { includedCategories: cats } });
+  await w.stream(sids);
+  const over = new Promise((r) => w.cdp.once("Tracing.tracingComplete", r));
+  await w.cdp.send("Tracing.end");
+  await over;
+  const runs = events.filter((e) => e.name === "UpdateLayoutTree" && e.dur);
+  const ms = runs.map((e) => e.dur / 1000).sort((a, b) => a - b);
+  const count = runs.map((e) => e.args?.elementCount ?? 0).sort((a, b) => a - b);
+  const mid = (a, q) => a[Math.min(a.length - 1, Math.floor(a.length * q))] ?? 0;
+  console.log(`\nstyles: ${panes} panes, ${runs.length} runs, ${f0(ms.reduce((a, b) => a + b, 0))} ms; a run ${f1(mid(ms, 0.5))} / ${f1(mid(ms, 0.95))} ms, elements ${mid(count, 0.5)} / ${mid(count, 0.95)} (median / p95)`);
+  const table = (title, m, head) => {
+    console.log(`\n${title}`);
+    for (const [k, v] of [...m].sort((a, b) => b[1] - a[1]).slice(0, head)) console.log(`${f0(v).padStart(8)}  ${k.slice(0, 200)}`);
+  };
+  const why = new Map();
+  for (const e of events) {
+    const d = e.args?.data;
+    if (!d || !/Invalidat/.test(e.name) || !/Style|Schedule/.test(e.name)) continue;
+    const k = [e.name.replace("InvalidationTracking", ""), d.reason, d.extraData, d.changedClass, d.changedAttribute, d.changedPseudo, d.invalidatedSelectorId, d.nodeName].filter(Boolean).join(" · ");
+    why.set(k, (why.get(k) ?? 0) + 1);
+  }
+  table("what asked for it (times)", why, 45);
+  const cost = new Map();
+  for (const e of events)
+    for (const t of e.args?.selector_stats?.selector_timings ?? []) {
+      const k = `${t.selector}  [tried ${t.match_attempts}, hit ${t.match_count}]`.replace(/ {2}\[.*/, "");
+      const c = cost.get(k) ?? [0, 0, 0];
+      cost.set(k, [c[0] + t["elapsed (us)"], c[1] + t.match_attempts, c[2] + t.match_count]);
+    }
+  table("selectors (µs, tried/hit)", new Map([...cost].map(([k, c]) => [`${k}   ${c[1]}/${c[2]}`, c[0]])), 40);
+  await w.close();
+}
+
 if (o.build) {
   await buildUi(o.build);
   console.log(`built ${o.build}`);
@@ -415,11 +467,12 @@ if (o.build) {
   const dist = o.dist ?? (await buildUi(join(mkdtempSync("/tmp/na-perf-"), "dist"), !positionals.includes("profile")));
   const suites = positionals.length ? positionals : ["length", "age"];
   const t0 = performance.now();
-  if (suites.includes("profile")) o.engine = "chromium";
+  if (suites.includes("profile") || suites.includes("styles")) o.engine = "chromium";
   if (suites.includes("memory")) await memory(dist);
   const browser = suites.some((s) => s !== "memory") ? await launchBrowser(o.engine) : null;
   try {
     if (suites.includes("profile")) await profile(browser, dist);
+    if (suites.includes("styles")) await styles(browser, dist);
     if (suites.includes("length")) await length(browser, dist);
     if (suites.includes("age")) await age(browser, dist);
   } finally {

@@ -305,6 +305,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       data-focused={focused || undefined}
       data-attention={attention}
       data-light-still={still || undefined}
+      data-lit={lit || undefined}
       data-size={size}
       data-hosted={hosted || undefined}
       onPointerDownCapture={actions.focus}

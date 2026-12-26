@@ -26,7 +26,7 @@
 }
 
 /* On its way back a menu is not `is-ready`, and nothing is marked as what was right-clicked. */
-:root[data-shell='desktop']:not(:has([data-fg-context-open])) .fg-poured.is-flying:not(.is-ready):has(.fg-context-menu) {
+:root[data-shell='desktop']:not([data-na-context]) .fg-poured.is-flying:not(.is-ready):has(.fg-context-menu) {
   --na-on: 0;
   --na-float: 130ms ease-out;
   --na-show: 110ms linear;
@@ -100,7 +100,7 @@
 
 /* To be pressed from the first frame, not once the library's flight has come by; and no longer than it is there. */
 :root[data-shell='desktop'] :is(.fg-dialog, .fg-command)[data-state='open'] .fg-swell__frame > *,
-:root[data-shell='desktop']:has([data-fg-context-open], [aria-haspopup='menu'][aria-expanded='true']) .fg-poured .fg-context-menu {
+:root[data-shell='desktop']:is([data-na-context], [data-na-menu]) .fg-poured .fg-context-menu {
   pointer-events: auto;
 }
 
