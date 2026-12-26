@@ -175,7 +175,7 @@ function useUnderDock(dock: HTMLElement | null | undefined, whole: boolean) {
         place();
       };
       give(0);
-      const over = view.scrollHeight - view.clientHeight;
+      const over = view.scrollHeight - (view.lastElementChild as HTMLElement).offsetHeight - view.clientHeight;
       if (!whole || over <= 0 || over > view.clientHeight) return;
       const first = view.querySelector(".fg-agent-turn__head");
       if (!first) return;

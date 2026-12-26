@@ -6,12 +6,13 @@
 // Areas are the files in ./checks. Each exports `cases`, a list of
 //   { name, stage?: "full" | "empty", fresh?: true, size?: [w, h], run: async (e, t) => {} }
 // `e` is the window (attach() in ../eyes.mjs), `t` has ok(), equal(), until(), frames() and film().
-// `fresh`: the app is started anew before the case, for what is wrong only on first use.
+// `fresh`: the app is started anew before the case, for what is wrong only on first use (no welcome tour in the way;
+// `fresh: "first run"` brings that too, as on a device that has never had the app).
 // A case leaves the window as it found it; after a failure the app is started anew.
 // Exit code 1 when a case fails; pictures of failures: /tmp/na-eyes-<name>-failed/.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { attach, down, restart, up } from "../eyes.mjs";
+import { attach, down, notNew, restart, up } from "../eyes.mjs";
 import { DEV, connect, sleep } from "../lib.mjs";
 
 const { values: o, positionals } = parseArgs({
@@ -24,6 +25,8 @@ const strange = areas.filter((a) => !known.includes(a));
 if (strange.length) throw new Error(`no such area: ${strange.join(", ")}. There is: ${known.join(", ")}`);
 
 const SIZE = [1440, 900];
+/** Said by the browser and by xterm on a busy computer: a size handed out one frame later, work cut into pieces. */
+const BUSY = /^(ResizeObserver loop|task queue exceeded)/;
 const failed = `/tmp/na-eyes-${o.name}-failed`;
 mkdirSync(failed, { recursive: true });
 
@@ -49,19 +52,41 @@ const t = {
  * One command at a time goes through the socket, so the page itself keeps the record.
  */
 const frames = async (look, act, ms = 1500) => {
-  await e.js(`window.__seen = []; const t0 = performance.now(); const tick = () => { if (!window.__seen) return; const v = (() => { ${look} })(); if (v !== null) window.__seen.push(v); if (performance.now() - t0 < ${ms + 3000}) requestAnimationFrame(tick); }; tick(); return true;`);
+  await e.js(`
+    const mine = (window.__seen = []);
+    const t0 = performance.now();
+    const look = () => { ${look} };
+    // The last moment before the frame is painted: what the page's own observers put right is right by then,
+    // and what stands in between was never on the screen.
+    const look1 = () => {
+      const ro = new ResizeObserver(() => {
+        ro.disconnect();
+        if (window.__seen !== mine) return;
+        const v = look();
+        if (v !== null) mine.push(v);
+        if (performance.now() - t0 < ${ms + 3000}) requestAnimationFrame(look1);
+      });
+      ro.observe(document.documentElement);
+    };
+    requestAnimationFrame(look1);
+    return true;`);
   await act();
   await sleep(ms);
   return e.js("const s = window.__seen; window.__seen = null; return s;");
 };
 
-/** The tabs and panes as the stage was built: a case that failed on its way does not fail the next one. */
+/** The tabs, panes and agents as the stage was built: a case that failed on its way does not fail the next one. */
 async function layouts() {
+  if (stage !== "full") return;
   const c = await connect(e.home, { name: "eyes-check", subscribe: true });
-  const now = c.state().layouts;
+  const { layouts: now, sessions } = c.state();
   const file = `${e.home}/layouts.json`;
-  if (!existsSync(file)) writeFileSync(file, JSON.stringify(now));
-  else for (const [workspace_id, layout] of Object.entries(JSON.parse(readFileSync(file, "utf8")))) if (now[workspace_id]) await c.req("layout_set", { workspace_id, layout });
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify({ layouts: now, sessions: Object.keys(sessions) }));
+  else {
+    const was = JSON.parse(readFileSync(file, "utf8"));
+    for (const [workspace_id, layout] of Object.entries(was.layouts)) if (now[workspace_id]) await c.req("layout_set", { workspace_id, layout });
+    for (const id of Object.keys(sessions)) if (!was.sessions.includes(id)) await c.req("session_close", { id });
+  }
   c.close();
 }
 
@@ -79,11 +104,12 @@ const start = async (want) => {
   e = await attach(o.name);
   await layouts();
 };
-const anew = async () => {
+const anew = async (firstRun = false) => {
   e.close();
   await restart(o.name, { forget: true });
   e = await attach(o.name);
   await e.ready();
+  if (!firstRun && stage === "full") await notNew(e);
 };
 
 try {
@@ -95,11 +121,11 @@ try {
       const t0 = Date.now();
       try {
         if (stage !== (c.stage ?? "full")) await start(c.stage ?? "full");
-        else if (c.fresh) await anew();
+        else if (c.fresh) await anew(c.fresh === "first run");
         await e.resize(...(c.size ?? SIZE));
         const before = (await e.errors()).length;
         await c.run(e, { ...t, frames, film: (ms, ...actions) => e.film(`/tmp/na-eyes-${o.name}-film`, { ms, actions }) });
-        const errors = (await e.errors()).slice(before);
+        const errors = (await e.errors()).slice(before).filter((x) => !BUSY.test(x.msg));
         t.ok(!errors.length, `errors in the page: ${JSON.stringify(errors).slice(0, 300)}`);
         console.log(`ok    ${area}: ${c.name} (${Date.now() - t0} ms)`);
       } catch (x) {

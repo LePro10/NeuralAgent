@@ -27,7 +27,13 @@ export function b64ToBlob(data: string, type: string): Blob {
   return new Blob([bytes], { type });
 }
 
+export const NO_PICTURE = "This picture cannot be shown.";
+/** How the kinds begin, in base64. */
+const BEGINS: Record<string, string> = { "image/png": "iVBORw0KGgo", "image/jpeg": "/9j/", "image/gif": "R0lGOD", "image/webp": "UklGR" };
+
 export const fromData = (d: CvImageData): Loaded => {
+  const begins = BEGINS[d.media_type];
+  if (begins && !d.data.startsWith(begins)) throw new Error(NO_PICTURE);
   const blob = b64ToBlob(d.data, d.media_type);
   return { url: URL.createObjectURL(blob), blob, type: d.media_type, w: d.w, h: d.h };
 };

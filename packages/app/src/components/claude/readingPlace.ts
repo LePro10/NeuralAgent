@@ -42,6 +42,7 @@ export class ReadingPlace {
   /** Where the view stood while a render was prepared. */
   private before: number | null = null;
   private room = 0;
+  private tall = 0;
   private height = -1;
   private foot = 0;
   private client = 0;
@@ -75,13 +76,19 @@ export class ReadingPlace {
     this.lines = [];
     this.height = -1;
     this.press = null;
-    this.hold(0);
+    this.hold(0, false);
   }
 
-  private hold(px: number) {
-    if (Math.abs(px - this.room) < 0.5) return;
+  /**
+   * Holds `px` of room. A view that scrolls (`over`) always gets a pixel more than needed: the engine rounds how
+   * far it scrolls, and rounded down that pulled every line down by one.
+   */
+  private hold(px: number, over: boolean) {
+    const tall = px || over ? Math.ceil(px) + 1 : 0;
     this.room = px;
-    this.p.room.style.height = `${px}px`;
+    if (tall === this.tall) return;
+    this.tall = tall;
+    this.p.room.style.height = `${tall}px`;
   }
 
   private pad() {
@@ -150,12 +157,15 @@ export class ReadingPlace {
     };
     const a = place(b);
     if (a.pinned !== model.pinned) a.pinned ? model.pin() : model.read();
-    this.hold(a.room);
+    this.hold(a.room, end > 0);
     if (Math.abs(view.scrollTop - a.top) >= 0.5) {
       model.programmatic(performance.now());
       view.scrollTop = a.top;
     }
-    this.wrote = this.top = a.top;
+    // At the very end the engine has the last word (it scrolls whole pixels): what it made of it is where the
+    // words are, and where they stay when room is held.
+    const got = view.scrollTop;
+    this.wrote = this.top = a.pinned && !a.room && Math.abs(got - a.top) < 1 ? got : a.top;
     const most = client * TRAVEL;
     if (this.leap) this.glide.add(content, Math.max(0, a.top - top), most);
     else if (a.glide || (this.glide.on(content) && a.by)) this.glide.add(content, a.by, most);
@@ -209,7 +219,7 @@ export class ReadingPlace {
     if (this.wrote !== null && Math.abs(top - this.wrote) < 1) return;
     this.wrote = null;
     this.top = top;
-    if (this.room) this.hold(Math.max(0, top - this.end()));
+    if (this.room) this.hold(Math.max(0, top - this.end()), this.end() > 0);
     this.look();
   }
 

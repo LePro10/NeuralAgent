@@ -10,7 +10,6 @@
  * - Further up, the first line on screen stays where it is, whatever happens above or below it.
  */
 
-
 export interface Before {
   /** `scrollTop` now, before anything is written. */
   top: number;
@@ -51,8 +50,9 @@ export function place(b: Before): After {
   const here = Math.max(0, b.top + (b.shift ?? 0));
   if (b.pinned && !(b.pressed && b.grew)) {
     const over = here - b.end;
-    if (b.shift !== null && over > 0.5 && (b.sameView || b.room > 0)) return { top: here, room: over, pinned: true, by: 0, glide: false };
-    return { top: b.end, room: 0, pinned: true, by: b.shift === null ? 0 : b.end - here, glide: b.sameView && b.shift !== null && over < -0.5 };
+    // (Less than a pixel is what the engine rounds away: nothing moves for it, and no room is held.)
+    if (b.shift !== null && over > 0 && (b.sameView || b.room > 0)) return { top: here, room: over > 1 ? over : 0, pinned: true, by: 0, glide: false };
+    return { top: b.end, room: 0, pinned: true, by: b.shift === null ? 0 : b.end - here, glide: b.sameView && b.shift !== null && over < -1 };
   }
   let top = here;
   const o = b.pressed?.opened;

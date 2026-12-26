@@ -11,7 +11,7 @@ import { useLayer, useLayoutMode } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, Button, CheckmarkIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, cx, DownloadIcon, PhotoIcon, prefersReducedMotion, XmarkIcon } from "fluid-goo";
 import { createContext, forwardRef, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { edgeFor, fitBox, fromData, ImageCache, kb, type Loaded, saveName } from "../../lib/cvImages";
+import { edgeFor, fitBox, fromData, ImageCache, kb, type Loaded, NO_PICTURE, saveName } from "../../lib/cvImages";
 import { useCover } from "../../lib/cover";
 import { useClient, usePlatform } from "../../lib/store";
 import { clamp, kept, MAX_ZOOM, WHOLE, zoomed, type Place } from "./viewerPlace";
@@ -71,7 +71,7 @@ function useImage(img: CvImage | undefined, active: boolean) {
     /** The bytes came and are no picture. */
     broken: useCallback(() => {
       cache.drop(key);
-      setState({ s: "error", msg: "This picture cannot be shown.", of: key });
+      setState({ s: "error", msg: NO_PICTURE, of: key });
     }, [key]),
   };
 }

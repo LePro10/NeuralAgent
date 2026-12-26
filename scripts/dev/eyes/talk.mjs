@@ -86,3 +86,60 @@ export function png(w, h, at = (x, y) => [40 + ((x * 180) / w) | 0, 90 + ((y * 1
   head.set([8, 6, 0, 0, 0], 8);
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
+
+// ── looking at a chat (checks/chat.mjs, steps.mjs, pictures.mjs) ──
+
+/**
+ * Page code for `t.frames` and `e.js`, before a `return`: `S` is what scrolls in the chat on screen (the
+ * layer over it, when there is one), `all(css, text)` its elements, `topOf(css, text)` where the last of
+ * them stands, `end` how far the view is from the end
+ * (there are always up to two pixels more, readingPlace.ts).
+ */
+export const LOOK = `
+const S = [...document.querySelectorAll(".cc-scroll")].filter((x) => x.offsetHeight && !x.closest("[inert]") && x.checkVisibility({ visibilityProperty: true })).at(-1);
+if (!S) return null;
+const all = (css, text) => [...S.querySelectorAll(css)].filter((x) => !text || x.innerText.includes(text));
+const topOf = (css, text) => all(css, text).at(-1)?.getBoundingClientRect().top ?? null;
+const end = S.scrollHeight - S.clientHeight - S.scrollTop - 2;
+`;
+/** A row that opens: a step, a fold, a subagent. */
+export const ROW = "button.fg-tool-step__row, .fg-cc-subagent__row, .fg-agent-msg__thinking-toggle, button[aria-expanded]";
+
+/** All the same, give or take what the screen rounds. */
+export const still = (v) => v.length > 3 && Math.max(...v) - Math.min(...v) < 1;
+/** Only ever up (or still). */
+export const rises = (v) => v.every((y, i) => !i || y - v[i - 1] < 1);
+/** A way as a list, each place once. */
+export const way = (v) => v.map((y) => Math.round(y * 10) / 10).filter((y, i, l) => !i || y !== l[i - 1]).join(", ");
+
+/** Shows the chat of a workspace at its end; its writer. */
+export async function chat(e, t, place = "landing-site", agent = "long") {
+  await e.click(place);
+  const w = writer(e, agent);
+  const at = () => e.js(`${LOOK} return S.closest(".na-pane, .cc-view") ? Math.round(end) : null`);
+  await t.until(async () => (await at()) !== null, "the chat is not on screen");
+  if ((await at()) > 1) await e.js(`${LOOK} S.closest(".cc-scroll-box").querySelector(".cc-jump")?.click(); return true`);
+  await t.until(async () => (await at()) <= 1, "the chat is not at its end");
+  await sleep(450);
+  return w;
+}
+
+/** Clicks the last element like that in the chat, where it is. */
+export async function press(e, css, text, o = {}) {
+  const p = await e.js(`${LOOK} const el = all(${JSON.stringify(css)}, ${JSON.stringify(text)}).at(-1); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + Math.min(60, r.width / 2), r.top + Math.min(14, r.height / 2)]`);
+  if (!p) throw new Error(`nothing like ${css} "${text ?? ""}" in the chat`);
+  await e.cmd({ cmd: "mouse", type: "click", x: p[0], y: p[1], count: 1, button: "left", ...o });
+}
+
+/** The reader scrolls (a wheel over the chat) until the element stands at `y`. */
+export async function scrollTo(e, css, text, y = 300) {
+  const wheel = async (dy) => {
+    await e.cmd({ cmd: "scroll", ...(await e.js(`${LOOK} const r = S.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }`)), dy, momentum: true });
+    await sleep(500);
+  };
+  await wheel(-120);
+  // (Rows far above the end are drawn as one gets near them.)
+  for (let i = 0; i < 12 && (await e.js(`${LOOK} return topOf(${JSON.stringify(css)}, ${JSON.stringify(text)})`)) === null; i++) await wheel(-600);
+  await e.js(`${LOOK} S.scrollTop += topOf(${JSON.stringify(css)}, ${JSON.stringify(text)}) - ${y}; return true`);
+  await sleep(300);
+}
