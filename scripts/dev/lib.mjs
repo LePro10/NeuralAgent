@@ -79,6 +79,8 @@ export async function connect(home, { kind = "desktop", name = "dev-tool", subsc
   ws.send(JSON.stringify({ t: "hello", v: 1, client: { kind, name } }));
   if (subscribe) ws.send(JSON.stringify({ t: "sub" }));
   await sleep(subscribe ? 400 : 200);
+  // (A busy computer needs longer for the first state.)
+  for (const end = Date.now() + 10_000; subscribe && !snapshot && Date.now() < end; ) await sleep(50);
   const req = (m, p) =>
     new Promise((res, rej) => {
       const i = id++;
