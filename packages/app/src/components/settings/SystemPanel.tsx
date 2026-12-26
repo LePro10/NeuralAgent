@@ -14,7 +14,7 @@ import { useClient, usePlatform } from "../../lib/store";
 import { ago } from "../../lib/time";
 import { Controls, SelectRow, Stack, SwitchRow, Value, fail, useConfirm, useSettings } from "./kit";
 import { useSettingsNav } from "./nav";
-import { awakeWaitingShows } from "./searchIndex";
+import { awakeWaitingNote, awakeWaitingShows } from "./searchIndex";
 import { KEPT, askHost, askStatus } from "./warm";
 
 const STATE: Record<PermissionState, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
@@ -403,7 +403,7 @@ function Power() {
         <SwitchRow
           anchor="awake-waiting"
           label="Also while one waits for you"
-          description="So your answer from the phone arrives. For 2 hours, and not on a battery below 20%"
+          description={awakeWaitingNote(settings.keep_awake)}
           keywords={["sleep", "battery", "phone", "awake"]}
           checked={!!settings.awake_waiting}
           onChange={(awake_waiting) => void set({ awake_waiting })}

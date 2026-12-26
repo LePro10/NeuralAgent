@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { SECTION_IDS } from "../../lib/settingsRoute.ts";
-import { GROUPS, ROWS, SECTIONS, matches, powerRowsMissing, searchSettings } from "./searchIndex.ts";
+import { GROUPS, ROWS, SECTIONS, awakeWaitingNote, matches, powerRowsMissing, searchSettings } from "./searchIndex.ts";
 
 test("every section id has exactly one entry, in a known group", () => {
   assert.deepEqual([...SECTIONS.map((s) => s.id)].sort(), [...SECTION_IDS].sort());
@@ -85,4 +85,10 @@ test("search does not lead to a row of System that is not drawn", () => {
   assert.ok(rows("waits for you", settings, true).includes("awake-waiting"));
   assert.ok(!rows("waits for you", { ...settings, keep_awake: "off" }, true).includes("awake-waiting"));
   assert.ok(!rows("waits for you", { keep_awake: "while_working" }, true).includes("awake-waiting"));
+});
+
+test("the row about a waiting agent says when it does nothing", () => {
+  assert.match(awakeWaitingNote("while_working"), /paired phone.*battery below 20%/);
+  assert.match(awakeWaitingNote("while_working_on_power"), /paired phone.*only on power/);
+  assert.doesNotMatch(awakeWaitingNote("while_working_on_power"), /battery/);
 });
