@@ -57,34 +57,3 @@ export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined') return false;
   return document.documentElement.classList.contains('reduce-motion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
-
-/** Sampling step of precomputed springs: 120 Hz, smooth on fast displays too. */
-export const TICK = 1000 / 120;
-
-/**
- * A spring as positions every TICK ms (semi-implicit Euler, 8 sub-steps).
- * Hand the result to `element.animate()` with `easing: 'linear'` and the
- * transition runs on the compositor — React renders or data arriving
- * mid-transition can no longer make it stutter. `v0` in units per second.
- */
-export function springPoints(from: number, to: number, s: { stiffness: number; damping: number; mass?: number }, v0 = 0): number[] {
-  const k = s.stiffness, c = s.damping, m = s.mass ?? 1;
-  const h = TICK / 8 / 1000;
-  const eps = Math.max(1e-4, Math.abs(to - from) * 5e-4);
-  const pts = [from];
-  let x = from, v = v0;
-  for (let n = 0; n < 360; n++) {
-    for (let i = 0; i < 8; i++) { v += ((-k * (x - to) - c * v) / m) * h; x += v * h; }
-    pts.push(x);
-    if (Math.abs(x - to) < eps && Math.abs(v) < eps * 10) break;
-  }
-  pts[pts.length - 1] = to;
-  return pts;
-}
-
-/** Where a sampled run stands after `ms`, and its speed there (units per second). */
-export function pointAt(pts: number[], ms: number) {
-  const i = Math.min(pts.length - 1, Math.max(0, ms / TICK));
-  const i0 = Math.floor(i), i1 = Math.min(pts.length - 1, i0 + 1);
-  return { x: pts[i0] + (pts[i1] - pts[i0]) * (i - i0), v: ((pts[i1] - pts[i0]) / TICK) * 1000 };
-}

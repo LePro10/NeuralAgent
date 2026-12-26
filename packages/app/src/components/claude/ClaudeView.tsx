@@ -46,7 +46,7 @@ import { useEntries, type Activity } from "./Transcript";
 import { copyText } from "./Markdown";
 import { flash, useChatSession } from "./useChatSession";
 import { useConversation, useTaskList } from "./useConversation";
-import { usePublishTasks, useTasksOpener } from "./useTasks";
+import { usePublishTasks } from "./useTasks";
 import { agentIdOf, canStop, titleOf, trailOf } from "./work";
 
 /** Sizes the CLI draws at while the view is shown (menus stay readable, nothing wraps oddly). */
@@ -152,7 +152,6 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, shown =
   const tasks = useTaskList(conv.tasks, conv.meta.tasks_running ?? undefined);
   usePublishTasks(sid, conv.tasks, conv.meta.tasks_running ?? undefined);
   const [activityOpen, setActivityOpen] = useState(false);
-  useTasksOpener(sid, useCallback(() => setActivityOpen(true), []));
   const [trail, setTrail] = useState<AgentRef[]>([]);
   const [output, setOutput] = useState<CvTask | null>(null);
   useEffect(() => (setTrail([]), setOutput(null)), [sid]);

@@ -220,7 +220,6 @@ export const GIT_LABEL: Record<GitFileStatus, string> = {
   untracked: "New",
   conflicted: "Conflict",
 };
-export const GIT_LETTER: Record<GitFileStatus, string> = { modified: "M", added: "A", deleted: "D", renamed: "R", untracked: "U", conflicted: "!" };
 
 /** The pieces to fetch for `size` bytes, as [offset, length] pairs. */
 export function chunksOf(size: number, chunk = CHUNK): [number, number][] {

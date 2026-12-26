@@ -1,6 +1,6 @@
 // Small shared pieces of the admin screens, all built from Fluid Goo parts.
 import { inOrder } from "@neuralagent/ui";
-import { Banner, Button, Dialog, EmptyState, Skeleton, Stat, toast, type DialogAction } from "fluid-goo";
+import { Banner, Button, Dialog, Skeleton, Stat, toast, type DialogAction } from "fluid-goo";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Count } from "./api";
 
@@ -105,10 +105,6 @@ export function StatSkeletons({ n }: { n: number }) {
     </div>
   );
 }
-
-export const NoData = ({ title = "No data yet", description = "Numbers show up here once the app or website reports in." }: { title?: string; description?: string }) => (
-  <EmptyState size="sm" title={title} description={description} />
-);
 
 /** Totals whose key starts with `prefix`, sorted desc. */
 export function prefixed(totals: Record<string, number>, prefix: string): Count[] {

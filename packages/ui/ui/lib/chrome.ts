@@ -55,39 +55,6 @@ export function detectPlatform(ua: string, maxTouchPoints = 0): KeyboardPlatform
   return 'other';
 }
 
-export interface ScrollSample {
-  /** scrollTop */
-  y: number;
-  /** scrollHeight - clientHeight */
-  max: number;
-}
-
-export interface HideState {
-  hidden: boolean;
-  /** Last scrollTop seen. */
-  y: number;
-  /** Distance travelled in the current direction (px, + down, − up). */
-  run: number;
-}
-
-export const HIDE_START: HideState = { hidden: false, y: 0, run: 0 };
-
-/**
- * One step of "hide while scrolling down, show on the way back". Chrome hides after
- * `threshold` px of continuous downward scroll and returns after half of that upward, or
- * whenever the list is near its top or its end (so the last row is never under it).
- */
-export function hideStep(prev: HideState, s: ScrollSample, threshold = 24, edge = 8): HideState {
-  const dy = s.y - prev.y;
-  if (s.max <= edge * 4 || s.y <= edge || s.y >= s.max - edge) return { hidden: false, y: s.y, run: 0 };
-  if (dy === 0) return prev;
-  const run = Math.sign(dy) === Math.sign(prev.run) ? prev.run + dy : dy;
-  let hidden = prev.hidden;
-  if (run >= threshold) hidden = true;
-  else if (run <= -threshold / 2) hidden = false;
-  return { hidden, y: s.y, run };
-}
-
 /** Previous / next id in a list (agent swipe on the Island); null at the ends. */
 export function neighbour(ids: string[], current: string, dir: -1 | 1): string | null {
   const i = ids.indexOf(current);

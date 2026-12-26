@@ -11,13 +11,7 @@ import { useEffect, useId, useRef } from 'react';
 interface Layer { key: string; close: () => void; }
 const stack: Layer[] = [];
 let ignorePops = 0;
-let useHistory = true;
 let listening = false;
-
-/** Turn the history integration off (e.g. inside an embedded widget). */
-export function configureLayers(opts: { history?: boolean }) {
-  if (opts.history !== undefined) useHistory = opts.history;
-}
 
 function listen() {
   if (listening || typeof window === 'undefined') return;
@@ -69,23 +63,20 @@ export function useLayer(open: boolean, close: () => void, opts: { escape?: bool
     listen();
     const layer: Layer = { key, close: () => closeRef.current() };
     stack.push(layer);
-    if (useHistory) {
-      const st = history.state as LayerState;
-      const chain = chainOf(st);
-      const top = chain.at(-1);
-      if (top && closing.has(top) && st?.layer === top) {
-        // A layer that closed in this same commit hands its entry over (sheet → other sheet).
-        closing.delete(top);
-        history.replaceState({ ...(st ?? {}), layer: key, layers: [...chain.slice(0, -1), key] }, '');
-      } else {
-        history.pushState({ ...(st ?? {}), layer: key, layers: [...chain, key] }, '');
-      }
+    const st = history.state as LayerState;
+    const chain = chainOf(st);
+    const top = chain.at(-1);
+    if (top && closing.has(top) && st?.layer === top) {
+      // A layer that closed in this same commit hands its entry over (sheet → other sheet).
+      closing.delete(top);
+      history.replaceState({ ...(st ?? {}), layer: key, layers: [...chain.slice(0, -1), key] }, '');
+    } else {
+      history.pushState({ ...(st ?? {}), layer: key, layers: [...chain, key] }, '');
     }
     return () => {
       const i = stack.indexOf(layer);
       if (i < 0) return; // closed by the back gesture: its entry is already gone
       stack.splice(i, 1);
-      if (!useHistory) return;
       closing.add(key);
       if (!flushQueued) { flushQueued = true; queueMicrotask(flushClosing); }
     };

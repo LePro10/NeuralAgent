@@ -42,8 +42,6 @@ export const EFFORTS: { level: string; name: string; hint: string }[] = [
 export const DEFAULT_EFFORT = "high";
 export const EFFORT_NOTE = "Higher effort means more thorough responses, but takes longer and uses your limits faster.";
 
-export const effortName = (level?: string | null) => EFFORTS.find((e) => e.level === (level || DEFAULT_EFFORT))?.name ?? "Effort";
-
 export interface Mode {
   id: string;
   label: string;
@@ -64,9 +62,6 @@ export const MODES: Mode[] = [
 ];
 
 export const modeOf = (id?: string | null): Mode => MODES.find((m) => m.id === (id || "default")) ?? MODES[0]!;
-
-/** Slash commands that open a menu in the terminal UI that the view cannot show. */
-export const TERMINAL_COMMANDS = new Set(["config", "login", "logout", "resume", "mcp", "agents", "permissions", "hooks", "plugin", "theme", "terminal-setup", "ide", "install-github-app", "statusline", "output-style", "memory", "doctor", "rewind", "add-dir", "tasks", "status", "privacy-settings", "upgrade", "release-notes", "help", "export", "usage", "context", "cost"]);
 
 /** Context window of a model id, for the usage ring. */
 export const contextLimit = (model?: string | null) => (/\[1m\]|1m/i.test(model ?? "") ? 1_000_000 : 200_000);
