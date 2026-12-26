@@ -89,4 +89,33 @@ export const cases = [
       }
     },
   },
+  {
+    name: "an update that waits for the agents: one button in the sidebar, a question that says what stops, and a way to wait",
+    fresh: true,
+    async run(e, t) {
+      const foot = () => e.js(`return [...document.querySelectorAll(".na-side__note")].find((n) => n.checkVisibility())?.parentElement.innerText ?? ""`);
+      const dialog = () => e.js(`return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].find((d) => d.innerText.includes("Finish the update now?"))?.innerText ?? null`);
+      // The switch itself is a stand-in: the service stays.
+      await inside(e, `window.__switched = 0; platform.updates.service.now = () => void window.__switched++; platform.updates.service.connected("0.0.1")`);
+      try {
+        await t.until(async () => (await foot()).includes("Finish the update"), "the sidebar does not say it");
+        await e.click("Finish the update");
+        const said = await t.until(dialog, "it does not ask");
+        t.ok(/in the middle of|Still running|can’t tell|new conversation/.test(said), `it does not say what stops: ${said}`);
+        await sleep(400);
+        t.equal(await e.js("return window.__switched"), 0, "switched before the answer");
+        await e.click(said.includes("When done") ? "When done" : "When closed");
+        await t.until(async () => (await foot()).includes("Updates when all is done"), "it does not wait");
+        await t.until(async () => (await dialog()) === null, "the question stays");
+        await e.click("Updates when all is done");
+        await t.until(dialog, "it cannot be asked again");
+        await sleep(400);
+        await e.click("Switch now");
+        t.equal(await e.js("return window.__switched"), 1, "how often it switched");
+      } finally {
+        await inside(e, `platform.updates.service.whenIdle(false); platform.updates.versions().then(({ app }) => platform.updates.service.connected(app))`);
+      }
+      await t.until(async () => !(await foot()), "the sidebar still says it");
+    },
+  },
 ];
