@@ -421,19 +421,21 @@ function useChangedState(workspaceId: string, path: string, head: { path: string
 
 /** Leaving a file with words in it that are not saved: they stay, and that is said (once per draft). */
 function useLeaving(key: string, name: string, on: boolean, save: () => void) {
-  const latest = useRef({ name, save });
-  latest.current = { name, save };
+  // Each file's own name and way to save: the viewer stays while another file comes into it.
+  const latest = useRef({ key, name, save });
+  if (latest.current.key !== key) latest.current = { key, name, save };
+  else Object.assign(latest.current, { name, save });
   const seen = useOnScreen();
   const there = useRef(seen);
   there.current = seen;
   useEffect(() => {
     if (!on) return;
-    const now = latest;
+    const now = latest.current;
     return () => {
       const d = useDrafts.getState().all[key];
       if (!d) return void told.delete(key);
       if (!d.dirty) return useDrafts.getState().set(key, undefined); // opened to edit, nothing typed
-      if (there.current && !told.has(key)) toast(`${now.current.name} is not saved. Your changes are kept.`, { undo: now.current.save, actionLabel: "Save", tone: "neutral" });
+      if (there.current && !told.has(key)) toast(`${now.name} is not saved. Your changes are kept.`, { undo: now.save, actionLabel: "Save", tone: "neutral" });
       told.add(key);
     };
   }, [key, on]);

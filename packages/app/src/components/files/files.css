@@ -42,6 +42,11 @@
   width: calc(var(--na-side) - 7px);
   padding-inline-end: var(--fg-space-1);
   transition: width 200ms var(--fg-ease-out);
+  /* While it grows its buttons keep their size and their places, and come out from behind its edge (the rings stay whole). */
+  clip-path: inset(-4px);
+}
+.na-files__lead > * {
+  flex: none;
 }
 /* (Put aside, only its two buttons are left. The path goes along with the folder's edge.) */
 .na-files__head[data-wide][data-folder="aside"] .na-files__lead {

@@ -214,6 +214,17 @@ export const cases = [
         const r = await e.js(`const h = document.querySelector("${F} .na-files__head"), c = h.querySelector(".na-files__crumbs").getBoundingClientRect(), b = [...h.querySelectorAll("button")].filter((x) => x.checkVisibility() && !x.closest(".na-files__crumbs")).map((x) => x.getBoundingClientRect()); return { over: b.some((x) => x.left < c.right - 1 && x.right > c.left + 1), out: h.scrollWidth - h.clientWidth, last: Math.round(Math.max(...[...h.querySelectorAll(".na-files__crumbs *")].filter((x) => x.checkVisibility()).map((x) => x.getBoundingClientRect().right)) - c.right) };`);
         t.ok(!r.over && r.out <= 1 && r.last <= 1, `${w}x${h}: ${JSON.stringify(r)}`);
       }
+      // A file's name has more beside it: Changes, Edit, More, zoom, close; also in a pane beside the chat.
+      writeFileSync(at(e, long, `${long}.tsx`), "export const a = 1;\n");
+      await t.until(() => has(e, `[data-row="${long}.tsx"]`), "the new file is not in the list", 9000);
+      await sleep(900);
+      await show(e, t, `${long}.tsx`);
+      for (const w of [760, 1000, 1440]) {
+        await e.resize(w, 650);
+        await sleep(500);
+        const r = await e.js(`const h = document.querySelector("${F} .na-files__head"), c = h.querySelector(".na-files__crumbs").getBoundingClientRect(), end = Math.max(...[...h.querySelectorAll(".na-files__crumbs li")].filter((x) => x.checkVisibility()).map((x) => x.getBoundingClientRect().right)); return { over: [...h.querySelectorAll("button")].filter((x) => x.checkVisibility() && !x.closest(".na-files__crumbs")).some((x) => { const b = x.getBoundingClientRect(); return b.left < end - 1 && b.right > c.left + 1; }), past: Math.round(end - c.right) };`);
+        t.ok(!r.over && r.past <= 1, `a long file name at ${w}: ${JSON.stringify(r)}`);
+      }
       await e.resize(1440, 900);
       await rest(e, t);
       await sleep(400);
@@ -395,6 +406,26 @@ export const cases = [
     },
   },
   {
+    name: "another file opened over words that are not saved: the note names the file they are in, and its Save writes that one",
+    async run(e, t) {
+      await open(e, t);
+      await show(e, t, "code.ts");
+      await e.click("Edit");
+      await t.until(() => typing(e), "the editor has no keyboard");
+      await e.key("cmd+arrowup");
+      await e.type("KEPT ");
+      await e.click(row("windows.txt"));
+      const note = await t.until(() => e.js(`return [...document.querySelectorAll(".fg-toast")].map((x) => x.innerText).find((x) => /not saved/i.test(x))`), "nothing says that something is not saved");
+      t.ok(note.includes("code.ts") && !note.includes("windows.txt"), `it says: ${note}`);
+      await t.until(async () => (await body(e)).includes("two"), "the other file does not open");
+      await e.click("Save");
+      await t.until(() => readFileSync(at(e, "code.ts"), "utf8").includes("KEPT "), "Save does not write the file");
+      t.equal(readFileSync(at(e, "windows.txt"), "utf8"), "one\r\ntwo\r\n", "the file in front");
+      await t.until(async () => !(await e.js(`return document.querySelector('${F} [data-row="code.ts"]').innerText`)).includes("Not saved"), "the row still says that it is not saved");
+      await leave(e, t);
+    },
+  },
+  {
     name: "Save writes what was typed and its line ends; a file changed meanwhile asks first",
     async run(e, t) {
       await open(e, t);
@@ -474,10 +505,19 @@ export const cases = [
       writeFileSync(at(e, "min.js"), `x = 1;${"call(1, 2);".repeat(3000)}`);
       writeFileSync(at(e, "table.md"), `# T\n\n| ${"calculateMonthlyPriceWithDiscount | ".repeat(6)}\n|${"---|".repeat(6)}\n| ${"a | ".repeat(6)}\n\n| a | b |\n|---|---|\n| 1 | 2 |\n`);
       await t.until(() => has(e, '[data-row="table.md"]'), "the new files are not in the list", 9000);
+      // (A new row drops into its place.)
+      await sleep(900);
       await show(e, t, "min.js");
       await t.until(() => has(e, ".fv-code"), "no text", 8000);
       const [box, inner] = await e.js(`const b = document.querySelector("${F} .na-file__body"); const c = b.querySelector(".na-file__code"); return [b.scrollWidth > b.clientWidth + 100, c.scrollWidth > c.clientWidth + 100]`);
       t.equal([box, inner], [true, false], "what scrolls sideways (the pane, the code in it)");
+      // Many short lines: as wide as the pane, not as wide as the text is high.
+      writeFileSync(at(e, "many.log"), "a short line\n".repeat(20000));
+      await t.until(() => has(e, '[data-row="many.log"]'), "the log is not in the list", 9000);
+      await sleep(900);
+      await show(e, t, "many.log");
+      await t.until(() => has(e, ".fv-code"), "no text", 8000);
+      t.ok((await e.js(`const b = document.querySelector("${F} .na-file__body"); return b.scrollWidth - b.clientWidth`)) <= 1, "short lines can be scrolled sideways");
       await show(e, t, "table.md");
       const cut = () => e.js(`return [...document.querySelectorAll("${F} .fg-md__table")].map((x) => ["--na-cut-start", "--na-cut-end"].map((v) => Math.round(parseFloat(getComputedStyle(x).getPropertyValue(v)))))`);
       await t.until(async () => JSON.stringify(await cut()) === "[[0,32],[0,0]]", `the cut side of a wide table does not fade: ${JSON.stringify(await cut())}`);
