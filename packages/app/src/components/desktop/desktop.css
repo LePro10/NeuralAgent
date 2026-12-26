@@ -72,6 +72,23 @@
   }
 }
 
+/* ------------------------------------------------------------------ the keyboard's ring
+ * One ring, inside its button. What stands on the paper is packed close and sits in boxes that cut (a name with dots,
+ * a folding list, a pane): outside of its button a ring is cut off there, inside it cannot be. */
+.na-desk {
+  --na-ring: inset 0 0 0 2px var(--fg-focus-ring-color);
+}
+
+.na-desk :is(.fg-shell__header, .fg-shell__sidebar, .na-pane__head, .na-files__head, .fg-browser__toolbar) {
+  --fg-focus-ring-width: 2px;
+  --fg-focus-ring-offset: -2px;
+}
+
+.na-desk .fg-shell__toggle:focus-visible,
+.na-desk :is(.fg-shell__header, .fg-shell__sidebar, .na-pane__head, .na-files__head, .fg-browser__toolbar) :is(.fg-toolbar-button, .fg-segmented__item, .fg-nav__item, .fg-nav__disclosure, .fg-nav__label--button):focus-visible {
+  box-shadow: var(--na-ring);
+}
+
 /* ------------------------------------------------------------------ content
  * The toolbar floats: the content is as tall as the window and runs on under it. A page owns
  * its scrolling (DesktopPageFrame) or lays itself out (a workspace, Neural), so the shell's content
@@ -205,6 +222,11 @@
   padding: var(--fg-shell-toolbar-h) var(--na-gap) var(--na-gap);
 }
 
+.na-desk__banner .fg-banner__surface {
+  border-radius: var(--na-pane-radius);
+  corner-shape: var(--fg-corner-shape);
+}
+
 .na-desk__banner + .na-desk__page {
   --fg-shell-toolbar-h: 0px;
 }
@@ -216,7 +238,7 @@
 }
 
 /* ------------------------------------------------------------------ toolbar row
- * [corner: window buttons, sidebar toggle] [back · title] [slot: the workspace's bar] [page tools] [needs you]
+ * [corner: window buttons, sidebar toggle] [back · title] [slot: the workspace's bar] [needs you] [page tools]
  * It has no surface: it is the head of the pane under it (or of the wall). Its empty space drags the
  * window. */
 .na-desk > .fg-shell__frame > .fg-shell__main > .fg-shell__header {
@@ -333,6 +355,7 @@
 /* It arrives quietly: its own opacity and size, once. */
 .na-needs {
   flex: none;
+  margin-inline-end: 8px;
   animation: na-needs-in var(--fg-duration-soft) var(--fg-ease-goo) both;
 }
 
@@ -408,6 +431,11 @@
   backdrop-filter: none;
 }
 
+/* (It opens the palette: like a button, and unlike a field, it shows the keyboard by the ring.) */
+.na-desk .fg-shell__sidebar .fg-field__control:has(:focus-visible) {
+  box-shadow: var(--na-ring);
+}
+
 .na-desk .fg-shell__sidebar .fg-field__control::before,
 .na-desk .fg-shell__sidebar .fg-field__control::after {
   display: none;
@@ -479,11 +507,6 @@
 
 .na-side__nav .fg-nav__disclosure > svg {
   transition: rotate 200ms var(--fg-ease-out);
-}
-
-/* The keyboard's ring lies inside the row: the folding list around it cuts off what is outside. */
-.na-side__nav :is(.fg-nav__item, .fg-nav__disclosure):focus-visible {
-  box-shadow: inset 0 0 0 2px var(--fg-focus-ring-color);
 }
 
 /* The number of an agent whose name is taken (as in its pane's header). */

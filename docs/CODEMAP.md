@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (942 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (943 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -368,8 +368,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **KeyBar.tsx** (289) — `KeyBar()`
 - **LaunchScreen.tsx** (69) — The app's side of the launch screen (lib/launch.ts): it lifts the moment the daemon state is · `LaunchScreen(), LaunchNote()`
 - **NeuralPage.tsx** (540) — `NeuralPage(), useOpenSession`
-- **Pane.tsx** (459) — One pane of the workspace wall: an agent's chat or terminal, a preview, the files, or the · `interface PaneProps, Pane`
-- **PaneTree.tsx** (307) — The wall of one tab: its panes and the dividers between them (lib/layout.ts holds the split tree, · `interface TreeCtx, PaneTree()`
+- **Pane.tsx** (460) — One pane of the workspace wall: an agent's chat or terminal, a preview, the files, or the · `interface PaneProps, Pane`
+- **PaneTree.tsx** (309) — The wall of one tab: its panes and the dividers between them (lib/layout.ts holds the split tree, · `interface TreeCtx, PaneTree()`
 - **ReleaseNotes.tsx** (74) — Release notes from CHANGELOG.md (lib/changelog.ts) on Fluid Goo's `Changelog`: "What's new" after · `CHANGELOG_URL, toReleases(), ReleaseNotes()`
 - **SettingsPage.tsx** (405) — Settings (D96), built from Fluid Goo's Settings parts. One list of sections · `SettingsPage(), PhoneSettingsRoot(), PhoneSettingsSection(), openSection, SettingsDialog()`
 - **TerminalText.tsx** (97) — The terminal's text as plain, selectable text: phones cannot select in xterm's canvas, so this · `showTerminalText, onShowTerminalText(), TerminalTextSheet()`
@@ -465,17 +465,17 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **work.ts** (263) — Background work of a conversation in one shape for every surface (pure, no React; tested in · `type WorkStatus, type WorkKind, KEEP_MS, BATCH_MS, GROUP_MIN, QUIET_MS, LOOP_LATE_MS, isLive, statusOf(), STATUS_WORD, kindOf(), loopLapsed(), isToolId, agentIdOf()` +16
 
 ## packages/app/src/components/desktop/
-- **DesktopApp.tsx** (354) — The desktop window (D96): Fluid Goo's `AppShell` with a floating glass sidebar (Sidebar.tsx), · `useShownWorkspace(), DesktopApp()`
+- **DesktopApp.tsx** (356) — The desktop window (D96): Fluid Goo's `AppShell` with a floating glass sidebar (Sidebar.tsx), · `useShownWorkspace(), DesktopApp()`
 - **NeedsYou.tsx** (37) — The "needs you" capsule in the window's toolbar (D96, "calm until it is about you"). It is · `NeedsYouCapsule()`
 - **PageFrame.tsx** (104) — How a page sits in the desktop window (D96). Pages call `<Page title actions …>` (from · `interface FrameHost, FrameHostContext, TitleText(), DesktopPageFrame()`
 - **Palette.tsx** (135) — The command palette (⌘K), on Fluid Goo's `CommandPalette`: go to an agent by its name, start one · `interface PaletteProps, Palette()`
-- **Sidebar.tsx** (327) — The desktop sidebar (D96), three parts for Fluid Goo's `AppShell`: · `SidebarHead(), interface SidebarNavProps, SidebarNav(), useAddWorkspace(), SidebarFoot()`
+- **Sidebar.tsx** (335) — The desktop sidebar (D96), three parts for Fluid Goo's `AppShell`: · `SidebarHead(), interface SidebarNavProps, SidebarNav(), useAddWorkspace(), SidebarFoot()`
 - **attention.test.ts** (181)
 - **attention.ts** (165) — Who wants you, and what a navigation row says about it (D96). Pure, so it is unit-tested; · `AGENT_ROW, type RowMark, rowMark(), rowOnScreen(), sortWorkspaces, interface AgentRow, byStart, agentRows(), agentNumbers(), focusedAgent(), visibleSessions(), failureKey, interface Attention, attention()` +4
 - **settling.ts** (38) — While the window's layout settles (the sidebar slides in or out, the window is resized, a tab, a · `settle(), useSettling()`
 - **shortcuts.ts** (105) — The window's own keyboard shortcuts (the workspace has more: WorkspaceView handles its keys in · `interface WindowKeys, useWindowKeys(), useTypedToPane()`
 - **sidebarState.ts** (94) — Whether the desktop sidebar is on screen, and how. Two cases: · `NARROW, interface SidebarState, useSidebarState(), useSidebarOver()`
-- **slide.ts** (115) — The sidebar comes or goes: everything beside it moves once, from where it is (D113, D118). · `SLIDE_MS, SLIDE_EASE, sliding, onSlide, useSidebarSlide()`
+- **slide.ts** (110) — The sidebar comes or goes: everything beside it moves once, from where it is (D113, D118). · `SLIDE_MS, SLIDE_EASE, sliding, onSlide, useSidebarSlide()`
 - **toastPlace.test.ts** (44)
 - **toastPlace.ts** (208) — Where the toast stack sits in the desktop window (A1 of the 2026-12-10 audit): never on a pane's · `type ToastPlace, interface Box, interface Scene, interface Placement, placeToasts(), whenPointerIsOff(), useToastPlace()`
 
@@ -556,7 +556,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **NotesSheet.tsx** (98) — The frame for release notes and the update offer: a `Dialog` on the desktop (it stacks above the · `interface NotesAction, NotesSheet()`
 - **StartMoments.tsx** (197) — What the app shows by itself after a start, one thing at a time: the launch screen lifts, then · `StartMoments()`
 - **focusRings.test.ts** (26)
-- **focusRings.ts** (46) — Focus rings are for the keyboard (the owner's W4 and the audit's A3): after a click or a tap, and · `isTextTarget(), isKeyboardUse(), installFocusRings()`
+- **focusRings.ts** (71) — Focus rings are for the keyboard (the owner's W4 and the audit's A3): after a click or a tap, and · `isTextTarget(), isKeyboardUse(), installFocusRings()`
 - **moments.ts** (6) — What the start moments show right now, for the other overlays that must wait their turn (the · `useStartMoment`
 - **screen.ts** (98) — The tour's eyes and hands on the real screen: is a target visible, is something modal up, and · `isVisible(), visibleEl(), onScreen, modalUp, type Prepared, prepare(), settle()`
 
@@ -571,7 +571,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **NewTab.tsx** (74) — "New tab" (⌘T, the tab strip's "+", a tab's menu): a small dialog that asks what the tab starts · `NewTabDialog()`
 - **PaneDrag.tsx** (109) — Dragging a pane by its header: onto another pane's middle the two change places, onto one of its edges the · `startPaneDrag(), DragGhost()`
 - **RenameTab.tsx** (22) — "Rename tab…": one field. · `RenameTabDialog()`
-- **WorkspaceBar.tsx** (357) — The workspace's part of the window toolbar (DesktopApp's slot, via <InToolbar>): · `TAB_PREFIX, WorkspaceBar(), TipText()`
+- **WorkspaceBar.tsx** (362) — The workspace's part of the window toolbar (DesktopApp's slot, via <InToolbar>): · `TAB_PREFIX, WorkspaceBar(), TipText()`
 - **agents.test.ts** (36)
 - **agents.ts** (67) — Which agent a new pane offers first (the launcher in an empty pane and the toolbar's "New agent" · `lastUsedProfile(), orderAgents(), dedupeAgents(), choiceDetails()`
 - **crashReason.test.ts** (24)
@@ -588,6 +588,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **requests.ts** (24) — Something outside the workspace asks it to do something (the palette: "New Codex", "Split right"): · `type WorkspaceAction, REQUEST_MS, useWorkspaceRequest, requestInWorkspace, takeRequest()`
 - **seen.test.ts** (41)
 - **seen.ts** (47) — "Done" means finished and not looked at yet (D97). A desktop pane that shows a finished agent · `SEEN_AFTER, interface SeenSession, seenKey, lookedAt(), track(), due(), idOfKey`
+- **selection.ts** (47) — A selection stays in the pane it began in. All panes are siblings in one document (D115), so a drag that runs… · `useSelectionInPane()`
 - **stage.ts** (50) — Which place is on screen (D114: arrive whole). A click moves the selection at once; the place it asks · `isWhole(), useOpened, useStage()`
 - **stageRule.test.ts** (32)
 - **stageRule.ts** (25) — The rule of the stage (stage.ts), on its own so that it can be tested without a page. · `interface Place, samePlace, PATIENCE, START_PATIENCE, changesNow()`
@@ -653,7 +654,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **kept.ts** (40) — The last answer the computer gave to a question, kept for this run: a page that asks it again stands there · `recall(), keep(), useKept()`
 - **keyLayer.test.ts** (20)
 - **keyLayer.ts** (19) — Which layer has the keyboard, from what is open (lib/keyboard.ts asks the page). On its own so that it can be… · `type KeyLayer, keysOf()`
-- **keyboard.ts** (157) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `layerWithKeys, closeMenus(), walkingTabs, keysTaken, whenKeysFree(), questionGone(), writingNow, focusField(), typeEarly(), typedEarly, frontField(), fieldComing, keysFree, focusFrontPane` +2
+- **keyboard.ts** (177) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `layerWithKeys, closeMenus(), walkingTabs, keysTaken, whenKeysFree(), questionGone(), wentTo(), isThere, writingNow, focusField(), typeEarly(), typedEarly, frontField(), fieldComing` +4
 - **last.ts** (9) — `findLastIndex` / `findLast`, which the oldest WebViews we run in do not have. · `lastIndex(), last()`
 - **launch.ts** (128) — The launch screen: one element (#na-launch, lib/launchFrame.ts) that is on screen from the first · `type LaunchPhase, MIN_MS, GRACE_MS, launch, useLaunch()`
 - **launchFrame.test.ts** (66)
@@ -685,7 +686,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **reports.ts** (35) — "Your reports" (D91): the signed-in account's own problem reports with the answers they got. · `interface ReportAnswer, interface MyReport, reportsSupported, reportsMine(), reportDate()`
 - **settingsRoute.test.ts** (83)
 - **settingsRoute.ts** (126) — Which Settings section to show next, and (desktop) whether Settings is open. Anything can open · `SETTINGS_PAGE, MOVED_TO_SETTINGS, SECTION_IDS, type SectionId, interface SettingsTarget, SECTION_MOVED, resolveSection(), useSettingsRoute, requestSettingsSection(), takeSettingsSection(), takeSettingsAnchor(), openSettings(), closeSettings(), matchesQuery()` +2
-- **shellSlots.tsx** (45) — Places a shell offers to the page inside it (D96). A page does not know which shell it sits · `interface ShellSlots, ShellSlotsProvider(), HeadSlot, useShellSlots, InToolbar(), Docked()`
+- **shellSlots.tsx** (48) — Places a shell offers to the page inside it (D96). A page does not know which shell it sits · `interface ShellSlots, ShellSlotsProvider(), HeadSlot, HeadNote, useShellSlots, InToolbar(), Docked()`
 - **sounds.test.ts** (34)
 - **sounds.ts** (164) — The alert sounds (Settings → Notifications → Sound): three sets to choose from, each with its own · `type SoundId, type SoundKind, SOUNDS, DEFAULT_SOUND, interface Note, SCORES, scoreLength, isSound, playSound()`
 - **speaker.test.ts** (49) — An audio context as WebKit has it: `suspend` needs 100 ms, and until then `resume` says "running" and does no…
@@ -919,7 +920,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **chat.mjs** (222) — Reading a chat: nothing the reader did not ask for moves the words before them. · `cases`
 - **files.mjs** (440) — The Files pane: a folder like Finder's, a file beside or in place of it, the editor that loses · `choose(), cases`
 - **firstrun.mjs** (121) — The first minutes: the tour over a filled window, the welcome screen without a project, and a service that do… · `cases`
-- **keys.mjs** (206) — Who has the keyboard: what is on top, and always what is seen. A shortcut never reaches a pane that is covere… · `cases`
+- **keys.mjs** (314) — Who has the keyboard: what is on top, and always what is seen. A shortcut never reaches a pane that is covere… · `cases`
 - **palette.mjs** (172) — The command palette (cmd+K): comes up whole, finds, goes there, and leaves nothing behind. · `cases`
 - **panes.mjs** (417) — The wall: split, close, zoom, divider, dragging a pane. A pane is one thing: it is never built again, · `FRONT, tiles, focused, rest, onceTogether(), go, cases`
 - **permission.mjs** (315) — What Claude asks, on the bar: a tool, a change, a plan, questions, the CLI's own menus, tight places. · `cases`
@@ -928,13 +929,13 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **preview.mjs** (173) — The preview: a page beside the agents, from a server of our own. · `cases`
 - **prompt.mjs** (242) — The prompt bar: typing, drafts, attachments, dictation, the queue. · `cases`
 - **settings.mjs** (463) — Settings: the window and every section in it but Voice (voice.mjs) and About (about.mjs). · `title, isOpen, open(), shut(), rests, says, question, answered, pick, yes, press, cases`
-- **shell.mjs** (421) — The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark. · `PLACE, wholeAllTheWay(), rest, FLOAT, comesAsOne(), cases`
-- **sidebar.mjs** (295) — The sidebar: pages, workspaces and their agents, the menus of its rows, search, Add workspace, the account. · `cases`
+- **shell.mjs** (452) — The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark. · `PLACE, wholeAllTheWay(), rest, FLOAT, comesAsOne(), cases`
+- **sidebar.mjs** (297) — The sidebar: pages, workspaces and their agents, the menus of its rows, search, Add workspace, the account. · `cases`
 - **steps.mjs** (236) — What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrot… · `cases`
 - **tabs.mjs** (222) — The workspace's bar: tabs, their dialogs and menus, Layout, New agent, the branch. · `AGENT, STOP, inPane, calm, whole, cases`
 - **terminal.mjs** (105) — The terminal: its menu, its text, the keyboard, what a new size does. · `cases`
 - **usage.mjs** (115) — The Usage page: what is left of the plan, the cost, the rankings, the token table. The figures come · `cases`
-- **voice.mjs** (108) — Voice: the section, the recent dictations, and the call screen that "Hey Neural" opens. · `cases`
+- **voice.mjs** (115) — Voice: the section, the recent dictations, and the call screen that "Hey Neural" opens. · `cases`
 - **workspaces.mjs** (141) — Adding a workspace: folders, a new folder, another computer; removing one. (Nothing real is reached.) · `cases`
 
 ## scripts/dev/macos/

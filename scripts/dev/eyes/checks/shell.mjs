@@ -68,6 +68,8 @@ function oneCard(t, seen, what) {
   t.ok(Math.max(...y) - Math.min(...y) <= 48, `${what}: it travels (${[...new Set(y)].join(", ")})`);
 }
 
+const SIZES = [[1440, 900], [1000, 650]];
+
 export const cases = [
   {
     name: "start: the mark, then the window with everything in it",
@@ -147,6 +149,35 @@ export const cases = [
       t.equal(seen.filter((f) => f.blank || !f.rows).length, 0, "frames of the file pane without its list");
       await e.click(`css=${FRONT} .na-files__head [aria-label^="Close"]`);
       await t.until(() => e.js(`return !document.querySelector("${FRONT} .na-files")`), "the file pane does not close");
+    },
+  },
+  {
+    name: "the sidebar comes and goes: what stands at the window's right edge stands still, on every page, also turned round half way",
+    async run(e, t) {
+      const EDGE = `return [...document.querySelectorAll(".na-wsbar button, .na-bar__actions button")].filter((b) => b.checkVisibility() && !b.closest(".na-needs, .na-pane__title, .na-wsbar__tabs")).map((b) => { const r = b.getBoundingClientRect(); return [(b.getAttribute("aria-label") ?? b.innerText).slice(0, 16), Math.round(r.left), Math.round(r.right)]; });`;
+      for (const size of [SIZES[0], SIZES[1]]) {
+        await e.resize(...size);
+        await sleep(400);
+        for (const place of ["wall", "landing-site", "Agents", "Usage"]) {
+          if ((await side(e)).off) await e.key("cmd+b");
+          await sleep(500);
+          await e.click(place);
+          await sleep(700);
+          for (const [what, ...keys] of [["there", "cmd+b"], ["back", "cmd+b"], ["turned round", "cmd+b", 120, "cmd+b"], ["back, turned round", "cmd+b", 500, "cmd+b", 120, "cmd+b"]]) {
+            const before = await e.js(EDGE);
+            const seen = await t.frames(EDGE, async () => {
+              for (const k of keys) await (typeof k === "number" ? sleep(k) : e.key(k));
+            }, 700);
+            const off = seen.find((f) => JSON.stringify(f) !== JSON.stringify(before));
+            t.ok(!off, `${place} at ${size[0]}, ${what}: from ${JSON.stringify(before)} to ${JSON.stringify(off)}`);
+            await rest(e, t);
+          }
+        }
+      }
+      await e.resize(1440, 900);
+      await sleep(900);
+      if ((await side(e)).off) await e.key("cmd+b");
+      await rest(e, t);
     },
   },
   {
@@ -242,7 +273,7 @@ export const cases = [
               const h = await e.js(HEAD);
               t.equal(h.wrong, [], `${what}: covered, cut off or on top of each other`);
               for (const b of ["Files", "Layout", "New agent"]) t.ok(h.labels.includes(b), `${what}: no "${b}" (${h.labels})`);
-              t.ok(h.names[0].r - h.names[0].l >= 40, `${what}: nothing is left of the name (${JSON.stringify(h)})`);
+              t.ok(h.names[0].r - h.names[0].l >= (beside ? 100 : 140), `${what}: too little is left of the name (${JSON.stringify(h)})`);
               if (size[0] < 1000) break; // (there the sidebar comes over the page)
               await e.key("cmd+b");
               await rest(e, t);

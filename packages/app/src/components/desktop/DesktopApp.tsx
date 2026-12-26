@@ -31,7 +31,7 @@ import { ZoomControl } from "../ZoomControl";
 import { activeTab } from "../../lib/layout";
 import { HOME, LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
 import { openAgentOnDesktop } from "../../lib/openAgent";
-import { ShellSlotsProvider } from "../../lib/shellSlots";
+import { HeadNote, ShellSlotsProvider } from "../../lib/shellSlots";
 import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
 import { MOVED_TO_SETTINGS, openSettings as showSettings, useSettingsRoute } from "../../lib/settingsRoute";
 import { attention, failureKey, focusedAgent, nextWanting, rowMark, sortWorkspaces, visibleSessions } from "./attention";
@@ -201,6 +201,8 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const ownTitle = frames.length > 0 || on?.page === PAGE.neural || !!staged;
   const fallbackTitle = pageOf(on?.page ?? "")?.label ?? "";
 
+  // Before the tools, in the bar's free space: what stands at the window's edge stands still when it comes or goes.
+  const note = noColumn && <NeedsYouCapsule needs={wants.needs} failed={wants.failed} onOpen={openNext} />;
   const body = !state ? (
     // Out of reach since the start: the banner says so, the page what will stand here.
     disconnected && (
@@ -280,8 +282,8 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
                   </div>
                   {/* The workspace's tabs and actions land here; on a page it is the window's drag space. */}
                   <div ref={setToolbar} className="na-bar__slot" data-tauri-drag-region />
+                  {!current && note}
                   <div ref={setActions} className="na-bar__actions" />
-                  {noColumn && <NeedsYouCapsule needs={wants.needs} failed={wants.failed} onOpen={openNext} />}
                 </>
               }
             >
@@ -294,7 +296,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               <OfflineContext.Provider value={disconnected}>
                 <div ref={pageBox} className="na-desk__page">
                   {/* Workspaces stay mounted like tabs (R19): the one on screen, the ones visited last and the next one. */}
-                  {state && <KeptWorkspaces on={on} next={next} workspaces={workspaces} />}
+                  <HeadNote.Provider value={current ? note : null}>{state && <KeptWorkspaces on={on} next={next} workspaces={workspaces} />}</HeadNote.Provider>
                   {body}
                 </div>
               </OfflineContext.Provider>

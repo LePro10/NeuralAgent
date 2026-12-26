@@ -22,7 +22,115 @@ const asks = (e, name, on) => {
 };
 const waiting = (e) => e.js(`return Number(document.querySelector(".na-side__nav .fg-badge")?.innerText.trim() ?? 0)`);
 
+/** What shows that the keyboard is here: a ring in its colour on the element, in it or right around it, not cut off by anything. */
+const RING = `const el = document.activeElement; if (!el || el === document.body) return null;
+  const name = (el.getAttribute("aria-label") ?? el.innerText ?? "").trim().split("\\n")[0].slice(0, 40) || el.className;
+  if (el.matches("textarea, iframe, input:not([readonly])")) return { name, ok: true, field: true };
+  const probe = document.createElement("i"); probe.style.color = "var(--fg-focus-ring-color)"; el.parentElement.append(probe); const ink = getComputedStyle(probe).color; probe.remove();
+  const of = [el, ...el.querySelectorAll("*"), el.closest(".fg-field__control")].filter(Boolean).flatMap((x) => [[x, null], [x, "::before"], [x, "::after"]]);
+  let why = "no ring";
+  for (const [x, part] of of) {
+    const s = getComputedStyle(x, part);
+    let out = null;
+    if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 1.5 && s.outlineColor === ink) out = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+    else for (const one of s.boxShadow.split(/,(?![^(]*\\))/)) if (one.includes(ink)) { const px = one.replace(ink, "").match(/-?[\\d.]+px/g).map(parseFloat); if (px[3] >= 1.5) out = one.includes("inset") ? 0 : px[3]; }
+    if (out === null) continue;
+    const r = x.getBoundingClientRect();
+    const cut = [];
+    for (let a = x.parentElement; a && a !== document.body; a = a.parentElement) { const c = getComputedStyle(a); if (c.overflowX === "visible" && c.overflowY === "visible") continue; const b = a.getBoundingClientRect(); if (r.left - out < b.left - 1 || r.right + out > b.right + 1 || r.top - out < b.top - 1 || r.bottom + out > b.bottom + 1) cut.push(a.className); }
+    if (!cut.length) return { name, ok: true };
+    why = "cut off by " + cut[0];
+  }
+  return { name, ok: false, why };`;
+
 export const cases = [
+  {
+    name: "Tab goes from pane to pane: the one with the keyboard is the one in use, its buttons are there, ⌘W is about it",
+    async run(e, t) {
+      await go(e, t, "wall");
+      const first = (await tiles(e))[0];
+      await e.click(`xy=${first[1] + 200},${first[2] + 200}`);
+      const been = new Set();
+      const stops = [];
+      for (let i = 0; i < 90 && been.size < 3; i++) {
+        await e.key("tab");
+        await sleep(90);
+        const at = await e.js(`const a = document.activeElement, p = a.closest(".na-pane"); return { pane: p?.dataset.paneId ?? null, used: document.querySelector("${FRONT} [data-focused]")?.dataset.paneId, agent: p?.querySelector(".na-pane__title")?.innerText.trim(), n: [...document.querySelectorAll("*")].indexOf(a), field: a.matches("textarea"), close: !!p?.querySelector(".na-pane__actions")?.checkVisibility() };`);
+        stops.push(at.n);
+        if (!at.pane) continue;
+        t.equal([at.used, at.close], [at.pane, true], `stop ${i + 1}: the pane in use, its buttons`);
+        if (!at.field) continue;
+        been.add(at.agent);
+        t.equal(await chosen(e), at.agent, "the row in the sidebar");
+        await e.key("cmd+w");
+        await t.until(async () => (await layers(e))[0] === `Stop ${at.agent}?`, async () => `⌘W does not ask about ${at.agent}: ${JSON.stringify(await layers(e))}`);
+        await e.key("escape");
+        await rest(e, t);
+      }
+      t.equal(been.size, 3, `panes reached with Tab in ${stops.length} stops`);
+      t.ok(stops.every((n, i) => !i || n !== stops[i - 1]), "Tab stands still");
+    },
+  },
+  {
+    name: "the keyboard's ring: at every stop of Tab, whole",
+    async run(e, t) {
+      for (const [place, open] of [["Agents", () => e.click("Agents")], ["the wall", () => go(e, t, "wall")], ["Files", async () => (await go(e, t, "landing-site"), await e.click("Files"), await sleep(900))]]) {
+        await open();
+        await sleep(500);
+        await e.js(`document.activeElement.blur(); return true`);
+        const bad = new Map();
+        const seen = new Set();
+        for (let i = 0; i < 60; i++) {
+          await e.key("tab");
+          await sleep(40);
+          let r = await e.js(RING);
+          // (Some come in softly.)
+          if (r && !r.ok) r = (await sleep(300), await e.js(RING));
+          if (!r) continue;
+          seen.add(r.name);
+          if (!r.ok) bad.set(r.name, r.why);
+        }
+        t.ok(seen.size > 8, `${place}: only ${seen.size} stops`);
+        t.equal([...bad], [], `${place}: stops without a whole ring`);
+      }
+      await e.click(`css=${FRONT} .na-files__head`);
+      await e.key("cmd+w");
+      await t.until(() => e.js(`return !document.querySelector("${FRONT} .na-files")`), "Files does not close");
+      await wallRest(e, t);
+    },
+  },
+  {
+    name: "a row that was clicked gets no ring from a dialog that a key closes",
+    async run(e, t) {
+      await e.click("Agents");
+      await e.click("wall", { button: "right" });
+      await e.click("Remove…");
+      await t.until(async () => (await layers(e)).length, "no question");
+      await sleep(400);
+      await e.click("Cancel");
+      await rest(e, t);
+      await e.key("cmd+k");
+      await t.until(async () => (await layers(e)).length, "no palette");
+      const seen = await t.frames(`const a = document.querySelector(".na-side__nav .fg-nav__item:focus-visible"); if (!a) return false; const p = document.createElement("i"); p.style.color = "var(--fg-focus-ring-color)"; a.append(p); const c = getComputedStyle(p).color; p.remove(); return !/, 0\\)$|\\/ 0\\)$|transparent/.test(c);`, () => e.key("escape"), 700);
+      t.ok(!seen.some(Boolean), "a ring on the row");
+      await rest(e, t);
+    },
+  },
+  {
+    name: "words selected by dragging stay in the pane they are in",
+    async run(e, t) {
+      await go(e, t, "wall");
+      const [a, b] = await tiles(e);
+      const y = a[2] + 150;
+      for (const [from, to, pane] of [[b[1] + 60, a[1] + 200, b[0]], [a[1] + 200, b[1] + 300, a[0]]]) {
+        await e.do(`drag:xy=${from},${y}>xy=${to},${y + 60}`);
+        const s = await e.js(`const s = getSelection(), T = [...document.querySelectorAll("${FRONT} .na-pane")]; return { text: s.toString().length, in: T.filter((p) => s.rangeCount && s.getRangeAt(0).intersectsNode(p)).map((p) => p.dataset.paneId), left: document.querySelectorAll("[data-selecting]").length };`);
+        t.ok(s.text > 0, "nothing is selected");
+        t.equal([s.in, s.left], [[pane], 0], "the panes with selected words, what is left behind");
+        await e.click(`xy=${a[1] + 300},${a[2] + a[4] - 30}`);
+      }
+    },
+  },
   {
     name: "the numbers are the sidebar's; in a zoom ⌘1-9 show the pane they go to, and ⌘W is about the one on screen",
     async run(e, t) {

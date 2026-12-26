@@ -4,7 +4,7 @@
 import type { Profile } from "@neuralagent/protocol";
 import { Kbd, Spinner } from "fluid-goo";
 import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
-import { keysTaken } from "../../lib/keyboard";
+import { isThere, keysTaken } from "../../lib/keyboard";
 import { AgentLogo } from "../AgentLogo";
 import { choiceDetails } from "./agents";
 
@@ -24,7 +24,7 @@ export function AgentRows({ agents, last, active, busy, onStart, "aria-labelledb
   const first = agents.some((p) => p.id === last) ? last : agents[0]?.id;
 
   useEffect(() => {
-    const row = active && !keysTaken(list.current) ? list.current?.querySelector<HTMLElement>("[data-first]") : null;
+    const row = active && !keysTaken(list.current) && !isThere(list.current) ? list.current?.querySelector<HTMLElement>("[data-first]") : null;
     if (!row) return;
     row.focus({ preventScroll: true });
     // In a small pane: what Enter would start is in sight. (Only its own list scrolls, never the wall.)

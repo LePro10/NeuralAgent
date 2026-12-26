@@ -92,6 +92,11 @@ body,
   outline-color: transparent;
 }
 
+/* What was last touched with the pointer and only gets the focus back (from a dialog that a key closed). */
+[data-na-touched] {
+  --fg-focus-ring-color: transparent;
+}
+
 /* fluid-goo gap: a context menu outlines what it opened on in the accent colour (square on a
  * strip). A right-click is a pointer: the row or tab it is about wears a quiet fill instead
  * (desktop.css, workspace.css), never a blue line. */

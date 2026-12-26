@@ -1662,4 +1662,7 @@ Completes D115 and D114.
 - **Who has the keyboard** (`lib/keyLayer.ts`): the top layer, read from the library's register: palette, Settings, any other dialog, else the pane that
   is seen. In a zoom that is the zoomed one, and ⌘1-9, ⌘J and a pick bring the zoom along (`goToPane`). A menu is no layer: a shortcut closes it and works.
   Letters typed for a pane that is still being built are kept for it, in order.
+- **The pane in use follows the focus** when a person moves it (Tab, a screen reader; `wentTo`), never when the app or a closing dialog gives it back.
+- **The keyboard's ring lies inside its button** wherever things stand on the paper (`--na-ring`, `desktop.css`): nothing around it can cut it off.
+- **"1 needs you" stands before the tools**, not after them: nothing at the window's edge moves when it comes.
 - **Rejected**: transforms with counter-moved content (two clocks in WebKit: the compositor's and the page's); a list of dialogs that forbid shortcuts.

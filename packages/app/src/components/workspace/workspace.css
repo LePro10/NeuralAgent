@@ -294,19 +294,25 @@
 }
 
 /* The InlineEdit's read button reaches 6px past its text on each side (padding plus a negative
-   margin, for its hover fill); the title keeps that room inside so nothing clips the text. */
+   margin, for its hover fill) and 2 px over and under it; the title keeps that room inside so nothing clips the text or the ring. */
 .na-pane__title {
   display: flex;
   flex: 0 1 auto;
   min-width: 0;
-  margin-inline-start: -6px;
-  padding-inline: 6px;
+  margin: -3px 0 -3px -6px;
+  padding: 3px 6px;
   overflow: hidden;
   color: var(--fg-label-secondary);
   font-size: var(--fg-text-footnote);
   font-weight: var(--fg-weight-semibold);
   letter-spacing: var(--fg-tracking-footnote);
   white-space: nowrap;
+}
+
+/* (Dragged from a pane to the next, a selection stays in the one it began in: selection.ts.) */
+.na-wall[data-selecting] > .na-tile:not([data-selecting]) {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .na-pane[data-focused] .na-pane__title {
@@ -811,13 +817,13 @@ body[data-pane-drag] * {
 }
 
 /* Its words give way when there is no room (WorkspaceBar.tsx `fold`). */
-.na-wsbar:is([data-fold='1'], [data-fold='2']) .na-wsbar__branch,
+.na-wsbar:is([data-fold='1'], [data-fold='2']) :is(.na-wsbar__branch, .na-needs__words),
 .na-wsbar:is([data-fold='1'], [data-fold='2']) .na-wsbar__quiet .fg-glass-group__label,
 .na-wsbar[data-fold='2'] .na-wsbar__new .fg-button__label {
   display: none;
 }
 
-.na-wsbar:is([data-fold='1'], [data-fold='2']) .na-wsbar__count {
+.na-wsbar:is([data-fold='1'], [data-fold='2']) :is(.na-wsbar__count, .na-needs__count) {
   display: inline;
 }
 

@@ -250,6 +250,14 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
   // fluid-goo gap: a NavSection takes no attributes, so the tour's target is set on the section's element.
   useEffect(() => {
     root.current?.querySelectorAll(".fg-nav__group")[1]?.setAttribute("data-tour", "workspaces");
+    // Nor can a fold button say whose agents it shows: its own words and the row's name are put together here.
+    root.current?.querySelectorAll<HTMLElement>(".fg-nav__slot--parent").forEach((slot) => {
+      const [fold, words] = [slot.querySelector(".fg-nav__disclosure"), slot.querySelector(".na-side__words")];
+      if (!fold || !words) return;
+      fold.id = `na-fold-${slot.dataset.value}`;
+      words.id = `na-name-${slot.dataset.value}`;
+      fold.setAttribute("aria-labelledby", `${fold.id} ${words.id}`);
+    });
   });
 
   // On a workspace the drop stands on the agent with the keyboard (the library unfolds the way to it).

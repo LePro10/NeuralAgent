@@ -40,7 +40,7 @@ import {
 } from "fluid-goo";
 import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { focusField, keysStay } from "../lib/keyboard";
+import { focusField, keysStay, wentTo } from "../lib/keyboard";
 import { HeadSlot } from "../lib/shellSlots";
 import { STATUS, sessionStateOf } from "../lib/status";
 import { useChanges, useClient, useDaemon } from "../lib/store";
@@ -310,6 +310,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       data-size={size}
       data-hosted={hosted || undefined}
       onPointerDownCapture={actions.focus}
+      onFocusCapture={(e) => !focused && wrap.current!.contains(e.target) && wentTo(e) && actions.focus()}
       onClick={() => document.getSelection()?.isCollapsed !== false && takeKeys()}
     >
       {/* (What the light says to the eye.) */}

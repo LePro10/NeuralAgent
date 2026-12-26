@@ -10,8 +10,8 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import { keysOf, type KeyLayer } from "./keyLayer";
 import { useSettingsRoute } from "./settingsRoute";
 
-/** The layer that has the keyboard; null: the page has it. (The picture viewer is the app's own, the rest is in the library's register.) */
-export const layerWithKeys = (): KeyLayer | null => keysOf(getOpenOverlays().map((o) => o.kind), useSettingsRoute.getState().open, !!document.querySelector(".cc-viewer"));
+/** The layer that has the keyboard; null: the page has it. (The picture viewer and a call are the app's own, the rest is in the library's register.) */
+export const layerWithKeys = (): KeyLayer | null => keysOf(getOpenOverlays().map((o) => o.kind), useSettingsRoute.getState().open, !!document.querySelector(".cc-viewer, [data-na-covers]"));
 
 /** A shortcut of the page closes the menus that are open over it. */
 export function closeMenus() {
@@ -56,6 +56,26 @@ export function whenKeysFree(take: () => void): () => void {
 export async function questionGone() {
   for (const end = performance.now() + 1000; document.querySelector(".fg-dialog") && performance.now() < end; ) await new Promise(requestAnimationFrame);
 }
+
+/**
+ * The pane one works in is the one with the keyboard, also when Tab or a screen reader took it there. `focus` into a pane
+ * that is not the one in use: true when a person went there, and then what they chose keeps the keyboard, it does not go on
+ * to the pane's field. What the app or a closing menu gives back is not such a way.
+ */
+let tabbed = false;
+let went: EventTarget | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", (e) => (tabbed = e.key === "Tab" && !e.metaKey && !e.ctrlKey), true);
+  window.addEventListener("pointerdown", () => (tabbed = false), true);
+}
+export function wentTo(focus: { target: EventTarget; relatedTarget: EventTarget | null }): boolean {
+  const from = focus.relatedTarget;
+  if (!tabbed && !(from instanceof Element && from.isConnected && from.closest("#root") && !from.closest('[role="menu"], [role="dialog"]'))) return false;
+  went = focus.target;
+  return true;
+}
+/** Somebody went to this place of the pane that `field` is in, and is still there. */
+export const isThere = (field: Element | null | undefined) => !!went && went === document.activeElement && !!field && field.closest(".na-pane") === document.activeElement!.closest(".na-pane");
 
 /** So long after a letter somebody is still in the middle of writing. */
 const WRITING_MS = 2000;

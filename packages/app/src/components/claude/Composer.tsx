@@ -13,7 +13,7 @@ import { Dialog } from "../Dialog";
 import { toast } from "@neuralagent/ui";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { keysTaken } from "../../lib/keyboard";
+import { isThere, keysTaken } from "../../lib/keyboard";
 import { useClient, usePlatform } from "../../lib/store";
 import { act, armRewind, cycleMode, guarded, interrupt, memoryPrompt, pressKey, rewindDistance, rewindSteps, runKeys, sendPrompt, serverActions, shellSteps } from "./actions";
 import { commandLine, mergeCommands, opensDialog, saveRecent, type Command } from "./commands";
@@ -439,7 +439,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   useEffect(() => {
     const field_ = field.current;
     // (Not out of the card's own field, which the same click may have chosen.)
-    if (keys && !wasKeys.current && !phone && field_ && !keysTaken() && !document.activeElement?.closest(".fg-ask")) field_.focus({ preventScroll: true });
+    if (keys && !wasKeys.current && !phone && field_ && !keysTaken() && !isThere(field_) && !document.activeElement?.closest(".fg-ask")) field_.focus({ preventScroll: true });
     if (!keys && field_ && document.activeElement === field_) field_.blur();
     wasKeys.current = keys;
   }, [keys, phone, field]);

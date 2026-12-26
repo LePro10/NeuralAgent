@@ -1,6 +1,6 @@
 // The workspace's part of the window toolbar (DesktopApp's slot, via <InToolbar>):
 //
-//   [name | tabs + | the lone pane's header]  · · · drag space · · ·  [⎇ changes | files | layout ▾]  [+ New agent ▾]
+//   [name | tabs + | the lone pane's header]  · · · drag space · · · [1 needs you]  [⎇ changes | files | layout ▾]  [+ New agent ▾]
 //
 // One tab needs no tab strip: the workspace's name stands there. A pane that has the workspace to
 // itself (one pane in one tab) has no header row of its own: its title and its
@@ -33,9 +33,10 @@ import {
   useContextMenu,
   type MenuEntry,
 } from "fluid-goo";
-import { useCallback, useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
+import { useCallback, useContext, useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { focusField, keysStay } from "../../lib/keyboard";
 import { panes } from "../../lib/layout";
+import { HeadNote } from "../../lib/shellSlots";
 import { TitleText } from "../desktop/PageFrame";
 import { onSlide, sliding } from "../desktop/slide";
 import { useCatalogSheet, useChanges, useDaemon, useUi } from "../../lib/store";
@@ -54,7 +55,9 @@ const PRESETS = [2, 4, 6, 9, 16];
 /** The id prefix of the tabs (`<prefix>-tab-<id>`), so a right-click finds its tab. */
 export const TAB_PREFIX = "na-wstab";
 /** A name cut shorter than this no longer tells one from another. */
-const READABLE = 96;
+const READABLE = 150;
+/** …and beside the agent's name the project's. */
+const BESIDE = 96;
 /** What cuts the names of the bar with dots: the project's, the lone agent's, the project's beside that. */
 const NAMES = ".na-bar__title-text, .na-pane__title-text, .na-pane__title .fg-inline-edit__read, .na-pane__where";
 const tabIdOf = (el: Element | null) => el?.closest("[role=tab]")?.id.slice(`${TAB_PREFIX}-tab-`.length) ?? null;
@@ -83,7 +86,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   const strip = useRef<HTMLDivElement>(null);
 
   // When the bar runs out of room, names and tabs give way first, down to what can still be read; then the buttons
-  // fold their labels: 1 = the branch shows just its count, 2 = "New agent" shows just its symbol (workspace.css
+  // fold their labels: 1 = the branch and "1 needs you" show just their count, 2 = "New agent" shows just its symbol (workspace.css
   // `[data-fold]`); then the project's name goes from beside the agent's (`data-tight`), and the name that is left gives
   // the rest. The buttons themselves always stay. What the bar shows follows from its room and its words alone, tried
   // out anew each time: it remembers nothing, so it cannot get stuck.
@@ -91,7 +94,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
     const el = bar.current;
     if (!el?.clientWidth) return;
     const names = [...el.querySelectorAll<HTMLElement>(NAMES)];
-    const fits = () => el.scrollWidth <= el.clientWidth + 1 && names.every((n) => !n.clientWidth || n.clientWidth >= Math.min(n.scrollWidth, READABLE));
+    const fits = () => el.scrollWidth <= el.clientWidth + 1 && names.every((n) => !n.clientWidth || n.clientWidth >= Math.min(n.scrollWidth, n.matches(".na-pane__where") ? BESIDE : READABLE));
     for (const step of ["0", "1", "2", "0 tight", "1 tight", "2 tight"]) {
       el.dataset.fold = step[0];
       el.toggleAttribute("data-tight", step.length > 1);
@@ -140,6 +143,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
       marked.current = null;
     },
   });
+  const note = useContext(HeadNote);
   if (!layout || !tab) return null;
 
   const urgent = (t: Tab): "needs" | "failed" | null => {
@@ -293,6 +297,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
         </GlassGroup>
       )}
       <span className="na-wsbar__space" data-tauri-drag-region />
+      {note}
       {lone && <div ref={setTools} className="na-wsbar__tools" />}
       <GlassGroup bare role="group" aria-label="Workspace" size="sm" className="na-wsbar__group">
         {git && (

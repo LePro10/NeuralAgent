@@ -20,8 +20,6 @@ interface Stand {
   column: number;
   /** The toolbar's room for the window's buttons, while the sidebar does not give it. */
   lead: number;
-  /** What stands between the last tool and the window's edge ("1 needs you" comes with the sidebar's going). */
-  tail: number;
 }
 interface Before {
   stand: Stand;
@@ -31,19 +29,17 @@ interface Before {
 interface Parts {
   frame: HTMLElement;
   header: HTMLElement;
-  tools: HTMLElement | undefined;
 }
 
 function partsOf(root: HTMLElement): Parts | null {
   const frame = root.querySelector<HTMLElement>(".fg-shell__frame");
   const header = root.querySelector<HTMLElement>(".fg-shell__header");
   if (!frame || !header) return null;
-  return { frame, header, tools: [...header.querySelectorAll<HTMLElement>(":scope > .na-bar__slot, :scope > .na-bar__actions:not(:empty)")].at(-1) };
+  return { frame, header };
 }
-const standOf = ({ frame, header, tools }: Parts): Stand => ({
+const standOf = ({ frame, header }: Parts): Stand => ({
   column: parseFloat(getComputedStyle(frame).gridTemplateColumns) || 0,
   lead: parseFloat(getComputedStyle(header).paddingInlineStart) || 0,
-  tail: tools ? header.getBoundingClientRect().right - tools.getBoundingClientRect().right : 0,
 });
 
 let stop = () => {};
@@ -63,16 +59,15 @@ function play(root: HTMLElement, { stand: was, tiles }: Before) {
   going = true;
   hears.forEach((f) => f("start"));
   const is = standOf(parts);
-  const { frame, header, tools } = parts;
+  const { frame, header } = parts;
   let all: Animation[] = [];
   const release = holdDuring({ tiles, atEnd: () => seekEnd(all, SLIDE_MS) });
   const timing: KeyframeAnimationOptions = { duration: SLIDE_MS, easing: SLIDE_EASE, fill: "both" };
   const columns = (px: number) => ({ gridTemplateColumns: `${px}px minmax(0, 1fr)` });
   all = [frame.animate([columns(was.column), columns(is.column)], timing), header.animate([{ paddingInlineStart: `${was.lead}px` }, { paddingInlineStart: `${is.lead}px` }], timing)];
-  if (tools && Math.abs(was.tail - is.tail) >= 0.5) all.push(tools.animate([{ marginInlineEnd: `${was.tail - is.tail}px` }, { marginInlineEnd: "0px" }], timing));
-  // Who needs you is said where the tools have made room by then.
+  // Who needs you is said once there is room for it.
   const needs = header.querySelector(".na-needs");
-  if (needs && is.tail > was.tail + 0.5) all.push(needs.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 0.8 }, { opacity: 1 }], { duration: SLIDE_MS, fill: "both" }));
+  if (needs && is.column < was.column) all.push(needs.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 0.8 }, { opacity: 1 }], { duration: SLIDE_MS, fill: "both" }));
   root.querySelector<HTMLElement>(".na-desk")!.dataset.slides = "";
   let mine = true;
   startWhenPainted(all, () => mine);

@@ -30,6 +30,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **The wall, the sidebar and the toolbar move like one solid thing.** Gaps stay the same all the way, and a chat, a terminal or a file list never leaves its pane.
 - **Shortcuts act on what you see:** in a zoom, behind a dialog and with a menu open. Cmd+1 to 9 follow the sidebar's order, Cmd+J goes to every agent that waits.
 - The Layout menu shows every arrangement as a small picture.
+- **With the keyboard alone:** Tab makes the pane it reaches the one in use, and every button shows that it has the keyboard.
 - **The preview tells you what is going on:** when no server runs it says so and shows the page once one does. It no longer reloads when you split or resize, goes to any address you type, and Back, Forward and the app's shortcuts work inside the page.
 - **The prompt bar keeps still.** The microphone says at once that it is starting, menus are complete when they open and end inside the window, and a press on the bar leaves the cursor in your words.
 - **What Claude asks opens in one movement**, on buttons that stay where they are. In a small pane a question shows all its options, and Deny always works.
@@ -51,6 +52,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - Escape after a click no longer leaves a blue ring on the button, and closes one thing at a time.
 - **Text you are reading stays where it is.** Opening a step, a change or an older part no longer moves the line under the pointer, and at the end new output only ever moves up, softly.
 - In a small window a long project name no longer covers or pushes out the buttons at the top.
+- Words selected by dragging stay in their pane, and typing while Neural picks up no longer ends the call.
 - "Stop and close" moves once: the question goes, then the pane.
 - Letters typed right after you picked an agent are all in its field.
 - An agent that cannot start says so at once; now and then it looked as if it was still starting.

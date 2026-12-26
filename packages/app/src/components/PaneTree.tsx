@@ -15,6 +15,7 @@ import { ALONE, WHOLE, belowBar, css, fold, layOut, nearest, px, roomPx, steady,
 import { leastShare, moveDivider, panes } from "../lib/layout";
 import { Pane } from "./Pane";
 import { settle } from "./desktop/settling";
+import { useSelectionInPane } from "./workspace/selection";
 import { WallMotion, canMove, hold, type Move } from "./workspace/wallMotion";
 import type { PaneActions } from "./workspace/useWorkspace";
 import { WallFlag, WallShownContext } from "./workspace/wallShown";
@@ -123,6 +124,7 @@ export function PaneTree({ node: root, ctx }: { node: LayoutNode; ctx: TreeCtx }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boxes, ctx.zoomed, ctx.alone]);
   useLayoutEffect(() => () => motion.stop(), [motion]);
+  useSelectionInPane(wall);
 
   const startDrag = (seam: Seam) => (e: RPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
