@@ -272,9 +272,11 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
 
   async function closeTabNow(t: Tab) {
     const l = now.current.layout;
-    if (!l) return;
+    // (As it is now: an agent may have been started in it from the phone while the question stood.)
+    const cur = l?.tabs.find((x) => x.id === t.id);
+    if (!l || !cur) return;
     await save(withoutTab(l, t.id));
-    for (const s of sessionsOf(t)) await client.req({ m: "session_close", p: { id: s } }).catch(() => {});
+    for (const s of sessionsOf(cur)) await client.req({ m: "session_close", p: { id: s } }).catch(() => {});
   }
 
   /** The answer to the open dialog. */

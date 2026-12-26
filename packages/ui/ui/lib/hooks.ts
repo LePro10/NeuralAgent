@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
-import { HIDE_START, hideStep, type HideState } from './chrome';
+import { useRef, useSyncExternalStore } from 'react';
 import { useKeyboard } from './keyboard';
 
 export { useKeyboard, keyboardNow } from './keyboard';
@@ -27,41 +26,6 @@ export const useReducedMotion = () => useMediaQuery('(prefers-reduced-motion: re
  */
 export function useKeyboardOpen(): boolean {
   return useKeyboard().open;
-}
-
-/**
- * Chrome that hides while you scroll down and returns on the way back (Dock, Island).
- * Watches every vertical scroller inside `ref` (capture phase), so `ref` can be a whole
- * screen; horizontal scrollers (code blocks, chip rows) are ignored. Only the boolean
- * crosses into React: scrolling itself never re-renders. `resetKey` changing (the active tab) shows it again. Rules: `hideStep` (chrome.ts).
- */
-export function useHideOnScroll(ref: RefObject<HTMLElement | null>, { disabled = false, threshold = 24, resetKey }: { disabled?: boolean; threshold?: number; resetKey?: unknown } = {}): boolean {
-  const [hidden, setHidden] = useState(false);
-  // A new page (tab switch) starts shown, even when it is too short to scroll.
-  useEffect(() => { setHidden(false); }, [resetKey]);
-  useEffect(() => {
-    const root = ref.current;
-    if (!root || disabled) { setHidden(false); return; }
-    const states = new WeakMap<Element, HideState>();
-    let last: Element | null = null;
-    const on = (e: Event) => {
-      const el = e.target;
-      if (!(el instanceof Element) || el.scrollHeight - el.clientHeight < 1 || el.matches('textarea, input, [data-no-hide]')) return;
-      const y = el.scrollTop;
-      const prev = states.get(el) ?? { ...HIDE_START, y };
-      // A sideways scroll leaves scrollTop alone: nothing to do.
-      if (prev.y === y && states.has(el)) return;
-      // Another scroller took over (a sheet, a new page): start from its position.
-      const base = last === el ? prev : { ...HIDE_START, y: prev.y, hidden: false };
-      last = el;
-      const next = hideStep(base, { y, max: el.scrollHeight - el.clientHeight }, threshold);
-      states.set(el, next);
-      setHidden(next.hidden);
-    };
-    root.addEventListener('scroll', on, { capture: true, passive: true });
-    return () => root.removeEventListener('scroll', on, { capture: true });
-  }, [ref, disabled, threshold]);
-  return hidden;
 }
 
 /** Keeps the latest value in a ref — for handlers inside long-lived effects. */

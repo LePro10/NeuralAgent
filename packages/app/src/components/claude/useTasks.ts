@@ -94,24 +94,3 @@ export function useTasks(sid: string | null | undefined): Tasks {
   }, [client, key]);
   return useTaskList(snap.tasks, snap.hint);
 }
-
-// ───────────── opening the Tasks sheet from outside the view ─────────────
-
-const openers = new Map<string, () => void>();
-
-/** The Claude view of `sid` registers how to open its Tasks sheet. */
-export function useTasksOpener(sid: string, open: () => void) {
-  useEffect(() => {
-    openers.set(sid, open);
-    return () => {
-      if (openers.get(sid) === open) openers.delete(sid);
-    };
-  }, [sid, open]);
-}
-
-/** Opens the Tasks sheet of `sid` (Island badge, composer). False when no Claude view shows it. */
-export function openTasksSheet(sid: string): boolean {
-  const f = openers.get(sid);
-  f?.();
-  return !!f;
-}

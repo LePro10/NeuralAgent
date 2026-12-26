@@ -339,7 +339,9 @@ async function travel(layer: HTMLElement | null, id: string, way: "in" | "out") 
   if (!out) for (const r of runs) r.effect = null; // (WebKit keeps the keyframes of a finished one.)
 }
 
-export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; onClose: () => void }) {
+export function Viewer({ pics: all, start, onClose }: { pics: Pic[]; start: number; onClose: () => void }) {
+  // (The pictures as they were when it opened: a long chat lets go of its oldest messages, and `i` would count past them.)
+  const [pics] = useState(all);
   const phone = useLayoutMode() === "phone";
   const kind = usePlatform().kind;
   const lights = usePlatform().trafficLights;

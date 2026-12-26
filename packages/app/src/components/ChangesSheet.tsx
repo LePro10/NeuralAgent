@@ -48,12 +48,16 @@ export function ChangesSheet() {
   const fetched = useRef(new Set<string>());
 
   const seen = useRef("");
+  const open = useRef(key);
+  open.current = key;
   /** `quiet`: nobody asked, so an answer that is the same draws nothing, and none leaves what stands there. */
   const load = useCallback(async (quiet = false) => {
     if (!p) return;
     if (!quiet) setError(null);
     try {
       const c = (await client.req({ m: "git_changes", p })) as GitChanges;
+      if (open.current !== key) return; // (another list was opened meanwhile)
+      setError(null);
       // Numbers count as numbers, as in Files: part 2 before part 10.
       c.files.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: "base" }));
       const said = JSON.stringify(c);
@@ -66,7 +70,8 @@ export function ChangesSheet() {
       const hit = asked && c.files.find((f) => asked === f.path || asked.endsWith(`/${f.path}`));
       setExpanded((open) => (hit ? [hit.path] : open.filter((path) => c.files.some((f) => f.path === path))));
     } catch (e) {
-      if (quiet) return;
+      if (quiet || open.current !== key) return;
+      seen.current = "";
       setError((e as Error).message);
       setChanges(null);
     }

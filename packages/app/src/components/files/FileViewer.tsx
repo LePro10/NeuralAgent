@@ -192,10 +192,11 @@ export function FileViewer({
   }, [editing]);
   useLeaving(key, name, !phone, () => void saveKept(client, key, at, name));
   // Once a "load all" for editing lands, editing can start.
-  const wantEdit = useRef(false);
+  const wantEdit = useRef<string | null>(null);
   useEffect(() => {
+    if (wantEdit.current !== entry.path) wantEdit.current = null; // (another file was chosen before it was here)
     if (wantEdit.current && file?.complete) {
-      wantEdit.current = false;
+      wantEdit.current = null;
       if (canEdit) startEdit();
       else toast("This file is not plain UTF-8 text, so it is not edited here", { tone: "neutral" });
     }
@@ -217,7 +218,7 @@ export function FileViewer({
     { separator: true },
     ...actions.menu(entry, file?.blob ? async () => file.blob! : fetchBlob),
   ];
-  const edit = () => ((wantEdit.current = !file!.complete), startEdit());
+  const edit = () => ((wantEdit.current = file!.complete ? null : entry.path), startEdit());
   const cancel = () => (dirty ? ask(setDiscard) : leaveEdit());
 
   /** WebKit gives a pressed button no keyboard: it has it before the sheet opens, and gets it back. */

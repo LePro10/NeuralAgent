@@ -340,6 +340,8 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   const dict = useDictation(client, {
     onText: chat.insert,
     onError: flash,
+    // (It stays until it is answered: with it goes the recording.)
+    onFailed: (m, again) => void toast("Your recording was not written down", { detail: m, tone: "danger", duration: Infinity, actionLabel: "Try again", undo: again }),
     onLate: (t) => putInDraft(sid, t),
     onNoModel: () => void toast("The speech model is not on this computer yet. Nothing was recorded.", { tone: "neutral", actionLabel: "Voice settings", undo: () => requestSettingsSection("voice", "models") }),
   });

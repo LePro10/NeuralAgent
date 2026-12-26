@@ -90,19 +90,25 @@ export function UsagePage() {
   const [still] = useState(() => (grown ? days : null));
   useEffect(() => void (grown = true), []);
 
+  /** The newest question: a slow answer for a range left behind must not take its place. */
+  const asked = useRef(0);
   const load = useCallback(
     async (d: Range) => {
+      const mine = ++asked.current;
       setLoading(true);
       setError(null);
       try {
         const next: Got = { days: d, report: (await client.req({ m: "usage_report", p: { days: Number(d) } })) as UsageReport };
+        if (mine !== asked.current) return;
         keep(next);
         setGot(next);
       } catch (e) {
-        setError((e as Error).message);
+        if (mine === asked.current) setError((e as Error).message);
       } finally {
-        setLoading(false);
-        setNow(Date.now());
+        if (mine === asked.current) {
+          setLoading(false);
+          setNow(Date.now());
+        }
       }
     },
     [client],

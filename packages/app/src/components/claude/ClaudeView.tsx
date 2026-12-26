@@ -46,7 +46,7 @@ import { useEntries, type Activity } from "./Transcript";
 import { copyText } from "./Markdown";
 import { flash, useChatSession } from "./useChatSession";
 import { useConversation, useTaskList } from "./useConversation";
-import { usePublishTasks, useTasksOpener } from "./useTasks";
+import { usePublishTasks } from "./useTasks";
 import { agentIdOf, canStop, titleOf, trailOf } from "./work";
 
 /** Sizes the CLI draws at while the view is shown (menus stay readable, nothing wraps oddly). */
@@ -152,7 +152,6 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, shown =
   const tasks = useTaskList(conv.tasks, conv.meta.tasks_running ?? undefined);
   usePublishTasks(sid, conv.tasks, conv.meta.tasks_running ?? undefined);
   const [activityOpen, setActivityOpen] = useState(false);
-  useTasksOpener(sid, useCallback(() => setActivityOpen(true), []));
   const [trail, setTrail] = useState<AgentRef[]>([]);
   const [output, setOutput] = useState<CvTask | null>(null);
   useEffect(() => (setTrail([]), setOutput(null)), [sid]);
@@ -203,7 +202,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, shown =
   }, [client, sid, session.alive, session.started_at, terminal, shown]);
 
   // ── what outlives the composer, and what Claude asks ──
-  const chat = useChatSession({ sid, meta: conv.meta, busy: working, alive: session.alive, ready: conv.ready, phone, entries, area: root });
+  const chat = useChatSession({ sid, meta: conv.meta, busy: working, alive: session.alive, ready: conv.ready, phone, entries, area: root, covered: terminal !== null });
   const field = useRef<HTMLTextAreaElement>(null);
   const gate = useGate({ sid, prompt, pending: open, phone, focused: keys, words: chat.text.trim() !== "", field, meta: conv.meta });
   const asking = gate.node !== undefined;
@@ -407,7 +406,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, shown =
                 </Button>
               </div>
               <div className="cc-layer__body">
-                <TerminalView sid={sid} focused startedAt={session.started_at} webgl={webgl} touch={phone} onFocus={onFocus} />
+                <TerminalView sid={sid} focused={keys} startedAt={session.started_at} webgl={webgl} touch={phone} onFocus={onFocus} />
               </div>
               {phone && <KeyBar sid={sid} />}
             </TerminalLayer>
@@ -459,7 +458,7 @@ function TaskOutput({ sid, task, onClose }: { sid: string; task: CvTask | null; 
     let on = true;
     const load = () =>
       client.cvTaskOutput(sid, task.id, 16_000).then(
-        (r) => on && setText(r.text),
+        (r) => on && (setText(r.text), setFailed(false)),
         () => on && setFailed(true),
       );
     void load();
@@ -472,7 +471,7 @@ function TaskOutput({ sid, task, onClose }: { sid: string; task: CvTask | null; 
   }, [client, sid, task?.id, task?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dialog open={task !== null} onOpenChange={(o) => !o && onClose()} size="lg" align="start" title={task ? titleOf(task) : undefined} closeButton>
-      {failed ? <p className="cc-note">The output is not available.</p> : text === null ? <p className="cc-note">Loading</p> : <TerminalOutput text={text.trim() || "No output yet."} maxLines={40} keep="tail" wrap />}
+      {text === null ? <p className="cc-note">{failed ? "The output is not available." : "Loading"}</p> : <TerminalOutput text={text.trim() || "No output yet."} maxLines={40} keep="tail" wrap />}
     </Dialog>
   );
 }

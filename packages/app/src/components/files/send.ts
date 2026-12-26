@@ -4,6 +4,7 @@
 // is sent before you add your words.
 import type { DaemonClient, Profile, Session, State } from "@neuralagent/protocol";
 import { pathToken } from "../claude/files";
+import { agentShowsChat } from "../workspace/ClaudeViewSwitch";
 import { CONTROL, pathFrom, termToken } from "./model";
 
 const pending = new Map<string, string>();
@@ -31,17 +32,6 @@ export function agentsFor(state: State | null | undefined, workspaceId: string |
     .sort((a, b) => rank(a) - rank(b) || b.status_since - a.status_since);
 }
 
-/** Whether this agent shows as chat: on phones its own choice (ClaudeViewSwitch), else the app-wide one. */
-function showsChat(sid: string, appChat: boolean, phone: boolean): boolean {
-  if (!phone) return appChat;
-  try {
-    const own = (JSON.parse(localStorage.getItem("na.agentView") ?? "{}") as Record<string, string>)[sid];
-    return own ? own === "chat" : appChat;
-  } catch {
-    return appChat;
-  }
-}
-
 /**
  * Puts `path` into the agent's next message. `appChat`: the app shows Claude agents as chat
  * (useClaudeChat). Resolves with where it went.
@@ -55,7 +45,7 @@ export async function sendPathTo(
   opts: { appChat: boolean; phone: boolean; root?: string },
 ): Promise<"composer" | "terminal"> {
   const claude = profiles?.find((p) => p.id === session.profile_id)?.engine === "claude";
-  if (claude && showsChat(session.id, opts.appChat, opts.phone)) {
+  if (claude && agentShowsChat(session.id, opts.appChat)) {
     // (An agent in a worktree of its own works on other files of the same names.)
     const token = pathToken((session.worktree ? path : pathFrom(opts.root, path)).replace(CONTROL, "?"));
     putInDraft(session.id, token);

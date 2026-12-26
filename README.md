@@ -14,13 +14,14 @@ phone. Free and open source, for macOS, Windows, Linux and Android.
 ## What it does
 - **Side by side.** Every agent gets its own persistent terminal pane. Layouts are saved per
   workspace. One background service owns the agents, so they keep working when the app closes or updates.
-- **It waits for you.** When an agent needs a decision, its pane says so, and risky steps
-  (deleting files, force pushing, publishing) ask Allow or Deny first.
+- **It waits for you.** When an agent asks for permission or a decision, its pane says so and you
+  answer right there. What it asks about is set by the agent's own permission mode.
 - **Your phone is the remote.** The same app on Android or in the browser reaches your computer
   through an end-to-end encrypted relay. A push says who is waiting.
 - **Say it instead of typing it.** Hold a key and speak, in NeuralAgent or in any other app. The
   speech recognition runs on your computer.
-- **Works alone, and with NeuralCore.** Everything above needs no account and no server of ours.
+- **Works alone, and with NeuralCore.** Everything on the computer needs no account and no server of
+  ours; only the phone needs a sign-in, by invitation for now.
   If you run your own [NeuralCore](docs/notes/neuralcore.md), you can connect it and search your
   notes and mail from the command palette. Off and invisible until you set it up.
 - **Files and changes.** Git status and the diff of what an agent changed, and a readable chat for
@@ -49,7 +50,7 @@ Requirements: Rust (stable), Node 22+, pnpm 12.
 pnpm install
 cargo build
 pnpm dev          # desktop app (Tauri)
-pnpm dev:web      # web remote at http://localhost:5173/app
+pnpm dev:web      # web remote at http://localhost:5180/app/
 cargo test        # Rust tests (also regenerates protocol TS types)
 pnpm typecheck && pnpm test && pnpm lint:tokens && pnpm check:docs
 pnpm codemap      # regenerate docs/CODEMAP.md after adding or renaming files

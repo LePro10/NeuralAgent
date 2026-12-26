@@ -25,12 +25,6 @@ const STATE: Record<PermissionState, { label: string; tone: "success" | "warning
 /** The permissions still to switch on, in the order the guided setup walks them. */
 export const toSetUp = (s: SystemStatus | null) => (s?.permissions ?? []).filter((p) => !p.optional && p.state !== "granted" && p.state !== "unknown");
 
-/** Settings row value: "2 missing" or nothing. */
-export function systemSummary(s: SystemStatus | null): string | undefined {
-  const n = toSetUp(s).length;
-  return n ? `${n} missing` : undefined;
-}
-
 /** The OS status, live: polled while the panel shows (and faster during the guided setup). */
 function useSystemStatus(client: DaemonClient, platform: Platform, fast: boolean) {
   const [status, setStatus] = useKept<SystemStatus>(client, KEPT.status);

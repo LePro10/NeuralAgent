@@ -9,7 +9,7 @@
  * the viewport decides (min-width 900px), as before.
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from 'react';
-import { DESKTOP, useDesktop } from './hooks';
+import { useDesktop } from './hooks';
 import { useKeyboard } from './keyboard';
 
 export type LayoutMode = 'phone' | 'desktop';
@@ -102,16 +102,3 @@ export function useKeyboardInset(target: HTMLElement): { h: number; bottom: numb
 const ShellCtx = createContext<{ setSidebarSpace: (px: number) => void } | null>(null);
 export const ShellProvider = ShellCtx.Provider;
 export function useShell() { return useContext(ShellCtx); }
-
-/** Mode from an element's own width (ResizeObserver). */
-export function useWidthMode(ref: RefObject<HTMLElement | null>, breakpoint = DESKTOP): LayoutMode | null {
-  const [mode, setMode] = useState<LayoutMode | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setMode(e.contentRect.width >= breakpoint ? 'desktop' : 'phone'));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref, breakpoint]);
-  return mode;
-}
