@@ -33,7 +33,7 @@
 .na-files__lead {
   display: contents;
 }
-.na-files__head[data-folder="beside"] .na-files__lead {
+.na-files__head[data-wide]:not([data-folder="alone"]) .na-files__lead {
   display: flex;
   flex: none;
   align-items: center;
@@ -41,6 +41,11 @@
   box-sizing: border-box;
   width: calc(var(--na-side) - 7px);
   padding-inline-end: var(--fg-space-1);
+  transition: width 200ms var(--fg-ease-out);
+}
+/* (Put aside, only its two buttons are left. The path goes along with the folder's edge.) */
+.na-files__head[data-wide][data-folder="aside"] .na-files__lead {
+  width: 68px;
 }
 .na-files__crumbs {
   flex: 1 1 0;
@@ -151,7 +156,7 @@
   margin-inline-start: -260px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .na-files__split[data-wide] > .na-files__side {
+  :is(.na-files__lead, .na-files__split[data-wide] > .na-files__side) {
     transition: none;
   }
 }
@@ -243,6 +248,9 @@
 }
 
 /* A folder comes in from where it lies: deeper from the trailing side, back up from the leading. */
+:is(.na-files__level, .na-files__deeper) {
+  flex: none;
+}
 .na-files__level[data-move] {
   animation: na-files-level var(--fg-duration-standard) var(--fg-ease-out) backwards;
 }
@@ -288,6 +296,8 @@
 .na-files__scroll {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden auto;
   outline: none;
   padding: var(--fg-space-1) 0 var(--fg-space-4);
@@ -376,6 +386,10 @@
   overflow: auto;
   outline: none;
 }
+/* A card, an error, an empty folder: in the middle of what there is. */
+:is(.na-file__body, .na-files__scroll) > .fg-empty {
+  margin: auto;
+}
 .na-file__loading {
   padding: var(--fg-space-4);
 }
@@ -449,13 +463,21 @@
   padding: var(--fg-space-4);
 }
 /* A picture larger than the pane: a click shows it in its own size, to scroll in. */
-.na-file__media[data-full] {
+.na-file__media[data-full],
+.na-file__media[data-full] .na-file__zoom {
   display: block;
   width: max-content;
   height: auto;
 }
 .na-file__zoom {
-  display: contents;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .na-file__zoom[data-larger] img {
   cursor: zoom-in;

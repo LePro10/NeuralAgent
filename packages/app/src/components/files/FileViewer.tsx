@@ -172,6 +172,9 @@ export function FileViewer({
   const edit = () => ((wantEdit.current = !file!.complete), startEdit());
   const cancel = () => (dirty ? ask(setDiscard) : setDraft(key, undefined));
 
+  /** WebKit gives a pressed button no keyboard: it has it before the sheet opens, and gets it back. */
+  const changes = (from: HTMLElement) => (from.focus(), showFileChange(workspaceId, entry.path));
+
   const tools = phone ? (
     editing ? (
       <NavigationBarGroup>
@@ -180,7 +183,7 @@ export function FileViewer({
       </NavigationBarGroup>
     ) : (
       <NavigationBarGroup>
-        {changed && <NavigationBarButton icon={<ArrowTriangleBranchIcon />} aria-label="Show changes" onClick={() => showFileChange(workspaceId, entry.path)} />}
+        {changed && <NavigationBarButton icon={<ArrowTriangleBranchIcon />} aria-label="Show changes" onClick={(e) => changes(e.currentTarget)} />}
         {canEdit && <NavigationBarButton icon={<PencilIcon />} aria-label="Edit" onClick={edit} />}
         <Menu aria-label={`More for ${name}`} items={more} trigger={<NavigationBarButton icon={<EllipsisIcon />} aria-label={`More for ${name}`} />} />
       </NavigationBarGroup>
@@ -197,7 +200,7 @@ export function FileViewer({
   ) : (
     <>
       {changed && (
-        <Button size="sm" variant="ghost" className="na-file__changes" leadingIcon={<ArrowTriangleBranchIcon />} aria-label="Show changes" title="Show changes" onClick={() => showFileChange(workspaceId, entry.path)}>
+        <Button size="sm" variant="ghost" className="na-file__changes" leadingIcon={<ArrowTriangleBranchIcon />} aria-label="Show changes" title="Show changes" onClick={(e) => changes(e.currentTarget)}>
           Changes
         </Button>
       )}

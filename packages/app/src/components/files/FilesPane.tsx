@@ -111,7 +111,7 @@ export function FilesPane({
 
   return (
     <div ref={box} className="na-files" onPointerDown={onFocus} onKeyDown={onKeyDown}>
-      <div className="na-files__head" data-folder={folder} data-in-pane={chrome ? "" : undefined} onPointerDown={chrome?.onPointerDown} onMouseDown={chrome?.onMouseDown} onDoubleClick={chrome?.onDoubleClick}>
+      <div className="na-files__head" data-folder={folder} data-wide={wide || undefined} data-in-pane={chrome ? "" : undefined} onPointerDown={chrome?.onPointerDown} onMouseDown={chrome?.onMouseDown} onDoubleClick={chrome?.onDoubleClick}>
         <div className="na-files__lead">
           {wide && open && (
             <Button
