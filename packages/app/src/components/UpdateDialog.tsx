@@ -6,7 +6,8 @@
 import { Banner, Button, Progress } from "fluid-goo";
 import { useEffect, useRef } from "react";
 import { usePlatform } from "../lib/store";
-import { applyUpdate, closeUpdateDialog, dialogNotes, loadChangelog, retryChangelog, useUpdates } from "../lib/updates";
+import { dialogNotes } from "../lib/changelog";
+import { applyUpdate, closeUpdateDialog, loadChangelog, retryChangelog, useUpdates } from "../lib/updates";
 import { CHANGELOG_URL, ReleaseNotes } from "./ReleaseNotes";
 import { NotesSheet, type NotesAction } from "./tour/NotesSheet";
 import { useStartMoment } from "./tour/moments";
@@ -59,7 +60,7 @@ export function UpdateDialog() {
       <Progress size="sm" value={Math.round(progress * 100)} label={progress >= 1 ? "Restarting…" : "Downloading the update"} showValue={progress < 1} />
     ) : offer && u.installError ? (
       <Banner tone="danger" size="sm" title="The update did not install">
-        This version keeps working. {u.installError}
+        This version keeps working. The updater says: {u.installError}
       </Banner>
     ) : undefined;
 

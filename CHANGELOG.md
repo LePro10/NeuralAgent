@@ -22,6 +22,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **A permission counts only when you meant it:** only on a card you had a moment to read, and only for the request it showed. Every place with Allow says what it allows, and a long command leads you to its end first.
 - **A calmer window.** Agents, pages and the prompt bar are plain, readable surfaces with one kind of header; glass is for what floats: menus, search and dialogs. In a wall the one that needs you stands out.
 - **Everything opens complete, the first time too:** pages, workspaces, dialogs, menus, search and notes appear whole and move once.
+- **Settings is one calm page after the other:** one size of words, shorter texts, and what it shows is there when you open it. Search marks what it found, and Return opens it.
 - A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
@@ -36,6 +37,10 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - No black window at the start when you chose light on a dark Mac.
 - Right-click menus no longer close by themselves while an agent is writing.
 - What you type after a click in the sidebar goes to the agent in front, and a name you are typing is no longer cut off by a chat.
+- Escape, or one click outside, closes only what is on top, and a half-written problem report is still there when you come back.
+- The interface size slider no longer runs away while you drag it.
+- Remote access no longer says phones can reach this computer while it is offline, and "Hey Neural" no longer opens a call that can only fail.
+- An update that did not install says so above its notes, with a way to try again; removing a workspace says how many agents end.
 - Pointing at a note no longer puts another agent's "Open" under the pointer, and long agent names fit.
 - The cursor stays in the message field after you send, and a new card no longer takes the keys while you type.
 - Pictures reach Claude as pictures, and messages you take back are not sent later.

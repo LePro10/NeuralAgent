@@ -12,7 +12,6 @@
 // The desktop dialog opens by itself once per version, when the first check after start finds it.
 import { toast, type ToastHandle } from "@neuralagent/ui";
 import { useEffect, useSyncExternalStore } from "react";
-import { notesBetween, notesFromMarkdown } from "./changelog";
 import { updateNotice } from "./updateNotice";
 import type { ChangelogEntry, Platform, ServiceSwitch } from "./platform";
 import { usePlatform } from "./store";
@@ -198,21 +197,6 @@ export function loadChangelog(): Promise<ChangelogEntry[]> {
 export function retryChangelog() {
   set({ changelogFailed: false });
   void loadChangelog();
-}
-
-/**
- * What the update dialog shows, from what is there now: the notes between this version and the offer (else the
- * manifest's own), or this version's. null: still loading; "failed": they could not be loaded.
- */
-export function dialogNotes(u: Pick<UpdateState, "current" | "offer" | "changelog" | "changelogFailed">, mode: "offer" | "current"): ChangelogEntry[] | null | "failed" {
-  const offer = mode === "offer" ? u.offer : null;
-  if (u.changelog) {
-    const own = offer ? notesBetween(u.changelog, u.current, offer.version) : u.changelog.filter((e) => e.version === u.current);
-    if (own.length) return own;
-  }
-  const one = offer && (u.changelog || u.changelogFailed) ? notesFromMarkdown(offer.version, offer.notes) : null;
-  if (one) return [one];
-  return u.changelog ? [] : u.changelogFailed ? "failed" : null;
 }
 
 /** Starts watching (once per page). Returns the stop function for the effect. */

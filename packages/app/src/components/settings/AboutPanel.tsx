@@ -125,8 +125,8 @@ function ThisDevice({ web }: { web: boolean }) {
         </div>
       ) : (
         <SettingRow
-          label={u.installError ? "The update did not install" : u.error ? "Could not check for updates" : u.offer ? "Update available" : u.checkedAt ? "Up to date" : "Updates"}
-          description={u.installError ? <span className="na-set-mono">{u.installError}</span> : u.error ? "The update server did not answer. It is asked again by itself." : u.checkedAt ? `Checked at ${time(u.checkedAt)}` : undefined}
+          label={u.error ? "Could not check for updates" : u.offer ? "Update available" : u.checkedAt ? "Up to date" : "Updates"}
+          description={u.error ? "The update server did not answer. It is asked again by itself." : u.checkedAt ? `Checked at ${time(u.checkedAt)}` : undefined}
           keywords={["update", "check", "version", "upgrade"]}
           control={
             <Button size="sm" variant="soft" loading={u.checking} onClick={() => void checkNow()}>
