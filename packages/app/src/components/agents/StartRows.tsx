@@ -59,7 +59,7 @@ export function StartRows({ workspaceId, onStarted }: { workspaceId?: string; on
         {rows.map((r) => (
           <li key={r.key} className="na-agent-row">
             <button type="button" className="na-start" aria-label={workspaceId ? `Start ${r.label}` : `Start ${r.detail} in ${r.label}`} disabled={!!starting && starting !== r.key} onClick={() => void start(r.workspace, r.profile, r.key)}>
-              <AgentLogo profile={r.profile} size={18} />
+              <AgentLogo profile={r.profile} size={16} />
               <span className="na-start__label">{r.label}</span>
               {r.detail && <span className="na-start__detail">{r.detail}</span>}
               <span className="na-start__go" aria-hidden>

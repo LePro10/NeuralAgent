@@ -101,6 +101,50 @@ export function crumbsOf(path: string, root: string, rootName: string): Crumb[] 
   return out;
 }
 
+/**
+ * Which crumbs fold into "…" so that the path stays one line: `[from, to)`. The project's name and the
+ * parts next to the end stay longest; with no room even for those only the end is left (and may be cut).
+ */
+export function foldCrumbs(widths: number[], room: number, more: number): [number, number] {
+  const n = widths.length;
+  let sum = widths.reduce((a, b) => a + b, 0);
+  if (n < 2 || sum <= room) return [0, 0];
+  for (let to = 2; to < n; to++) {
+    sum -= widths[to - 1]!;
+    if (sum + more <= room) return [1, to];
+  }
+  return [0, n - 1];
+}
+
+/** Where a link or picture in a file points to on this computer, or null (the web, an anchor in the page). */
+export function linkedPath(file: string, href: string): string | null {
+  if (!href || /^(#|\/\/|[a-z][a-z0-9+.-]*:)/i.test(href)) return null;
+  let to = href.replace(/[?#].*$/, "");
+  try {
+    to = decodeURIComponent(to);
+  } catch {
+    // A plain % in a name.
+  }
+  if (!to || to.includes("\0")) return null;
+  const out: string[] = [];
+  for (const part of (to.startsWith("/") ? to : `${dirOf(file)}/${to}`).split("/")) {
+    if (part === "..") out.pop();
+    else if (part && part !== ".") out.push(part);
+  }
+  return `/${out.join("/")}`;
+}
+
+/**
+ * Markdown whose links to files beside it say so (`src/a.ts` → `./src/a.ts`): the library follows only links
+ * that start like one. Code keeps its letters.
+ */
+export function relativeLinks(md: string): string {
+  return md
+    .split(/(^(?:```|~~~)[\s\S]*?^(?:```|~~~)|`[^`\n]*`)/m)
+    .map((part, i) => (i % 2 ? part : part.replace(/(?<!!)(\[[^\]\n]+\]\()(?![a-z][a-z0-9+.-]*:|[/#.)\s])/gi, "$1./")))
+    .join("");
+}
+
 /** The folder a path is in ("/a/b/c.txt" → "/a/b"). */
 export const dirOf = (path: string) => path.replace(/\/[^/]*\/?$/, "") || "/";
 export const baseName = (path: string) => path.replace(/\/+$/, "").split("/").pop() ?? path;
@@ -111,16 +155,17 @@ export function relPath(path: string, root: string): string {
   return path === r ? "." : path.startsWith(`${r}/`) ? path.slice(r.length + 1) : path;
 }
 
+/** As Finder counts: 1000 to a KB. One wording for the list, the viewer and everything on its way. */
 export function formatSize(n: number): string {
-  if (n < 1024) return `${n} B`;
+  if (n < 1000) return `${n} ${n === 1 ? "byte" : "bytes"}`;
   const units = ["KB", "MB", "GB", "TB"];
-  let v = n / 1024;
+  let v = n / 1000;
   let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
+  while (v >= 999.5 && i < units.length - 1) {
+    v /= 1000;
     i++;
   }
-  return `${v >= 10 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+  return `${v >= 9.95 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
 }
 
 /** "Today 14:05", "Yesterday", "3 Oct", "3 Oct 2024". */
@@ -212,6 +257,8 @@ export function decodeChecked(bytes: Uint8Array, complete: boolean): { text: str
 
 /** Line count shown in the viewer header. */
 export const lineCount = (text: string) => (text ? text.split("\n").length - (text.endsWith("\n") ? 1 : 0) : 0);
+
+export const linesText = (n: number) => `${n.toLocaleString()} ${n === 1 ? "line" : "lines"}`;
 
 /** A name for a quick upload id. */
 export const uploadId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;

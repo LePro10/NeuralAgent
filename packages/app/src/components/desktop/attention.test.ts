@@ -9,7 +9,7 @@ const profiles = [{ id: "claude", engine: "claude" }] as Profile[];
 
 let n = 0;
 const s = (status: Session["status"], extra: Partial<Session> = {}): Session =>
-  ({ id: `s${++n}`, workspace_id: "w1", profile_id: "claude", title: `Agent ${n}`, status, status_since: n * 1000, alive: true, ...extra }) as Session;
+  ({ id: `s${++n}`, workspace_id: "w1", profile_id: "claude", title: `Agent ${n}`, status, status_since: n * 1000, started_at: n * 1000, alive: true, ...extra }) as Session;
 
 const pane = (id: string, session: string) => ({ type: "pane", id, content: { kind: "terminal", session } }) as LayoutNode;
 const split = (...children: LayoutNode[]) => ({ type: "split", id: "split", dir: "row", children, sizes: children.map(() => 1) }) as unknown as LayoutNode;
@@ -157,11 +157,11 @@ test("a workspace's agents stand in reading order, those without a pane last", (
   assert.deepEqual(agentRows(undefined, [], new Set()), []);
 });
 
-test("agents with one name are numbered through the workspace, tab by tab", () => {
+test("agents with one name are numbered through the workspace as they were started, wherever their panes stand", () => {
   const [a, b, c, other] = [s("idle", { title: "Codex" }), s("idle", { title: "codex" }), s("idle", { title: "Codex" }), s("idle", { title: "Codex", workspace_id: "w2" })];
   const l = layout([{ id: "t1", root: pane("p1", b.id) }, { id: "t2", root: split(pane("p2", c.id), pane("p3", a.id)) }]);
   const state = { sessions: Object.fromEntries([a, b, c, other].map((x) => [x.id, x])), layouts: { w1: l } };
-  assert.deepEqual([...agentNumbers(state)], [[c.id, 2], [a.id, 3]]);
+  assert.deepEqual([...agentNumbers(state)], [[b.id, 2], [c.id, 3]]);
   assert.equal(agentNumbers(null).size, 0);
 });
 

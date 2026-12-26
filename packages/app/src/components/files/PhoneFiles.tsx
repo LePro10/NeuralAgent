@@ -9,7 +9,8 @@ import { useDaemon } from "../../lib/store";
 import { PhonePageFrame } from "../phone/PhonePageFrame";
 import { useFileActions } from "./actions";
 import { FileViewer } from "./FileViewer";
-import { Crumbs, FolderView, crumbsFor } from "./FolderView";
+import { Crumbs, crumbsFor } from "./Crumbs";
+import { FolderView } from "./FolderView";
 import { baseName } from "./model";
 import { useFilesSupported } from "./support";
 
@@ -74,8 +75,9 @@ export function FilePage({ ws, path }: { ws: string; path: string }) {
       workspaceId={ws}
       phone
       actions={actions}
-      chrome={({ title, eyebrow, tools, body, editing }) => (
-        <PhonePageFrame title={title} eyebrow={eyebrow} actions={tools} className={editing ? "na-file-page na-file-page--editing" : "na-file-page"}>
+      onOpenFile={(p) => phoneRouter().push({ k: "file", ws, path: p })}
+      chrome={({ title, eyebrow, note, tools, body, editing }) => (
+        <PhonePageFrame title={title} eyebrow={[eyebrow, note?.toLowerCase()].filter(Boolean).join(" · ")} actions={tools} className={editing ? "na-file-page na-file-page--editing" : "na-file-page"}>
           {body}
         </PhonePageFrame>
       )}

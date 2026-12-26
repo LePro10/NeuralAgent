@@ -3,8 +3,8 @@
  * tables, quotes, inline code, fenced code as its `CodeBlock`). Links never open inside the
  * app's window: a click on one is handed to the platform (the system browser).
  */
-import { Markdown as GooMarkdown } from "fluid-goo";
-import { memo, useCallback, type MouseEvent } from "react";
+import { Markdown as GooMarkdown, type MarkdownImage } from "fluid-goo";
+import { memo, useCallback, type MouseEvent, type ReactNode } from "react";
 import { writeClipboard } from "../../lib/clipboard";
 import { usePlatform } from "../../lib/store";
 
@@ -22,10 +22,11 @@ export function useExternalLinks() {
   );
 }
 
-export const Markdown = memo(function Markdown({ text, compact, streaming }: { text: string; compact?: boolean; streaming?: boolean }) {
+/** `renderImage`: pictures in the text (a file's own, in the files pane); without it they stay links. */
+export const Markdown = memo(function Markdown({ text, compact, streaming, renderImage }: { text: string; compact?: boolean; streaming?: boolean; renderImage?: (image: MarkdownImage) => ReactNode }) {
   const onLink = useExternalLinks();
   return (
-    <GooMarkdown streaming={streaming} onClickCapture={onLink} className={compact ? "cc-md cc-md--compact" : "cc-md"}>
+    <GooMarkdown streaming={streaming} renderImage={renderImage} onClickCapture={onLink} className={compact ? "cc-md cc-md--compact" : "cc-md"}>
       {text}
     </GooMarkdown>
   );

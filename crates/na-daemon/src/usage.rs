@@ -4,17 +4,24 @@
 //!   `message.usage` per API call, repeated on every line of that message (deduplicated by id).
 //! - Codex: `~/.codex/sessions/Y/M/D/*.jsonl`, `token_count` events with running totals and the
 //!   subscription limits.
+//! - The same below `CLAUDE_CONFIG_DIR` / `CODEX_HOME`, of this service and of each profile (`Roots`).
 //!
-//! Files are read incrementally (only bytes appended since the last pass). Cost is what the
-//! tokens would cost at API list prices; models without a known price get none.
+//! A long history is gigabytes, so each byte is read once: every pass reads what was appended since
+//! the last one, newest files first, and the page's report reads only files as young as its range.
+//! A reader never waits longer than for one file. Cost is what the tokens would cost at API list
+//! prices; models without a known price get none.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
+use std::time::SystemTime;
 
 use chrono::{DateTime, Local};
+use memchr::memmem::Finder;
 use na_protocol::{Millis, SessionUsage, TokenCounts, UsageLimit, UsageRow};
-use parking_lot::Mutex;
+use parking_lot::{Mutex, MutexGuard};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -131,18 +138,57 @@ impl Bucket {
     }
 }
 
+/// Where the CLIs keep their conversations.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Roots {
+    claude: Vec<PathBuf>,
+    codex: Vec<PathBuf>,
+}
+
+impl Roots {
+    /// The usual folders, and those named by the environment: this service's and each profile's.
+    pub fn new<'a>(home: &Path, envs: impl Iterator<Item = &'a BTreeMap<String, String>>) -> Self {
+        let mut r = Roots::default();
+        // (By its real path: a folder named twice is counted once.)
+        let add = |to: &mut Vec<PathBuf>, dir: PathBuf| {
+            let dir = dir.canonicalize().unwrap_or(dir);
+            if !to.contains(&dir) {
+                to.push(dir);
+            }
+        };
+        add(&mut r.claude, home.join(".claude"));
+        add(&mut r.codex, home.join(".codex"));
+        for (key, to) in [("CLAUDE_CONFIG_DIR", &mut r.claude), ("CODEX_HOME", &mut r.codex)] {
+            if let Some(dir) = std::env::var_os(key).filter(|d| !d.is_empty()) {
+                add(to, dir.into());
+            }
+        }
+        for env in envs {
+            for (key, to) in [("CLAUDE_CONFIG_DIR", &mut r.claude), ("CODEX_HOME", &mut r.codex)] {
+                if let Some(dir) = env.get(key).filter(|d| Path::new(d).is_absolute()) {
+                    add(to, dir.into());
+                }
+            }
+        }
+        r
+    }
+}
+
 #[derive(Default)]
 struct FileUsage {
     engine: &'static str,
+    /// Read up to here.
     offset: u64,
+    /// Its size then: a last line without an end is not read again until something follows.
+    size: u64,
     /// The conversation (Claude session id / Codex thread id); subagents count to their parent.
     conv: String,
     cwd: String,
     /// (day, model) → usage.
     buckets: BTreeMap<(String, String), Bucket>,
     model: Option<String>,
-    /// Claude message ids counted from this file.
-    ids: Vec<String>,
+    /// Claude messages counted from this file (hashes of their ids).
+    ids: Vec<u64>,
     /// Codex running total at the last `token_count`.
     codex_total: TokenCounts,
 }
@@ -150,8 +196,8 @@ struct FileUsage {
 #[derive(Default)]
 struct Inner {
     files: HashMap<PathBuf, FileUsage>,
-    /// Claude message ids already counted (a resumed or forked conversation repeats them).
-    seen: HashSet<String>,
+    /// Claude messages already counted (a resumed or forked conversation repeats them).
+    seen: HashSet<u64>,
     /// Codex limits from the newest `token_count` (timestamp, limits).
     codex_limits: Option<(Millis, Vec<UsageLimit>)>,
 }
@@ -162,38 +208,54 @@ pub struct Usage {
 }
 
 impl Usage {
-    /// Reads what was appended to the transcripts since the last call.
-    pub fn refresh(&self, home: &Path) {
-        let found = transcripts(home);
-        let mut g = self.inner.lock();
-        let Inner { files, seen, codex_limits } = &mut *g;
-        let live: HashSet<&PathBuf> = found.iter().map(|(p, _, _)| p).collect();
-        files.retain(|p, f| {
-            let keep = live.contains(p);
-            if !keep {
-                f.ids.iter().for_each(|id| {
-                    seen.remove(id);
-                });
-            }
-            keep
-        });
-        for (path, engine, conv) in &found {
-            let Ok(len) = std::fs::metadata(path).map(|m| m.len()) else { continue };
+    /// Reads what was appended to the transcripts since the last call. `since` (`YYYY-MM-DD`): only
+    /// files written on that day or later, which is all a report from that day on needs. Returns the
+    /// bytes read.
+    pub fn refresh(&self, roots: &Roots, since: Option<&str>) -> u64 {
+        let mut found = transcripts(roots);
+        found.sort_by_key(|f| std::cmp::Reverse(f.written));
+        {
+            let mut g = self.inner.lock();
+            let Inner { files, seen, .. } = &mut *g;
+            let live: HashSet<&PathBuf> = found.iter().map(|f| &f.path).collect();
+            files.retain(|p, f| {
+                let keep = live.contains(p);
+                if !keep {
+                    f.ids.iter().for_each(|id| {
+                        seen.remove(id);
+                    });
+                }
+                keep
+            });
+            found.retain(|f| files.get(&f.path).is_none_or(|x| x.size != f.len));
+        }
+        if let Some(since) = since {
+            found.retain(|f| day_of(DateTime::from(f.written)).as_str() >= since);
+        }
+        let mut read = 0;
+        for Found { path, engine, conv, .. } in found {
+            // One file at a time, so that whoever wants the numbers gets in between.
+            let mut g = self.inner.lock();
+            // (Asked again: a report may have read it since.)
+            let Ok(len) = std::fs::metadata(&path).map(|m| m.len()) else { continue };
+            let Inner { files, seen, codex_limits } = &mut *g;
             let f = files.entry(path.clone()).or_insert_with(|| FileUsage { engine, conv: conv.clone(), ..Default::default() });
             if len < f.offset {
                 // rewritten: count it again from the start
                 f.ids.iter().for_each(|id| {
                     seen.remove(id);
                 });
-                *f = FileUsage { engine, conv: conv.clone(), ..Default::default() };
+                *f = FileUsage { engine, conv, ..Default::default() };
             }
-            if len == f.offset {
-                continue;
-            }
-            if let Err(e) = read_from(path, f, seen, codex_limits) {
+            let from = f.offset;
+            if let Err(e) = read_from(&path, f, seen, codex_limits) {
                 tracing::debug!("usage {}: {e}", path.display());
             }
+            f.size = len.max(f.offset);
+            read += f.offset - from;
+            MutexGuard::unlock_fair(g);
         }
+        read
     }
 
     /// Rows for days `>= since_day` (`YYYY-MM-DD`); `workspace` maps a folder to a workspace.
@@ -231,55 +293,75 @@ impl Usage {
     }
 }
 
-/// (file, engine, conversation id). Codex ids come from the file's `session_meta`.
-fn transcripts(home: &Path) -> Vec<(PathBuf, &'static str, String)> {
+struct Found {
+    path: PathBuf,
+    engine: &'static str,
+    /// The conversation's id. Codex: empty, it comes from the file's `session_meta`.
+    conv: String,
+    len: u64,
+    written: SystemTime,
+}
+
+fn transcripts(roots: &Roots) -> Vec<Found> {
     let stem = |p: &Path| p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let mut out = vec![];
-    for dir in subdirs(&home.join(".claude/projects")) {
-        for f in jsonl(&dir) {
-            let id = stem(&f);
-            out.push((f, "claude", id));
-        }
-        for conv in subdirs(&dir) {
-            let id = conv.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            for f in jsonl(&conv.join("subagents")) {
-                out.push((f, "claude", id.clone()));
+    for root in &roots.claude {
+        for dir in subdirs(&root.join("projects")) {
+            // One listing for the folder: its files, and a folder per conversation with subagents.
+            let mut convs = vec![];
+            for e in entries(&dir) {
+                if is_dir(&e) {
+                    convs.push(e.path());
+                } else if let Some((path, len, written)) = jsonl(&e) {
+                    out.push(Found { conv: stem(&path), path, engine: "claude", len, written });
+                }
+            }
+            for dir in convs {
+                for (path, len, written) in entries(&dir.join("subagents")).filter_map(|e| jsonl(&e)) {
+                    out.push(Found { path, engine: "claude", conv: stem(&dir), len, written });
+                }
             }
         }
     }
-    for y in subdirs(&home.join(".codex/sessions")) {
-        for m in subdirs(&y) {
-            for d in subdirs(&m) {
-                out.extend(jsonl(&d).into_iter().map(|f| (f, "codex", String::new())));
+    for root in &roots.codex {
+        for d in subdirs(&root.join("sessions")).iter().flat_map(|y| subdirs(y)).flat_map(|m| subdirs(&m)) {
+            for (path, len, written) in entries(&d).filter_map(|e| jsonl(&e)) {
+                out.push(Found { path, engine: "codex", conv: String::new(), len, written });
             }
         }
     }
     out
 }
 
-fn subdirs(dir: &Path) -> Vec<PathBuf> {
-    std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect()
+fn entries(dir: &Path) -> impl Iterator<Item = std::fs::DirEntry> {
+    std::fs::read_dir(dir).into_iter().flatten().flatten()
 }
 
-fn jsonl(dir: &Path) -> Vec<PathBuf> {
-    std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
-        .collect()
+/// (The listing knows it already; only a link is followed.)
+fn is_dir(e: &std::fs::DirEntry) -> bool {
+    e.file_type().is_ok_and(|t| t.is_dir() || t.is_symlink() && e.path().is_dir())
+}
+
+fn subdirs(dir: &Path) -> Vec<PathBuf> {
+    entries(dir).filter(is_dir).map(|e| e.path()).collect()
+}
+
+/// A transcript, its length and when it was written.
+fn jsonl(e: &std::fs::DirEntry) -> Option<(PathBuf, u64, SystemTime)> {
+    let path = e.path();
+    let m = path.extension().is_some_and(|x| x == "jsonl").then(|| std::fs::metadata(&path).ok())??;
+    Some((path, m.len(), m.modified().ok()?))
 }
 
 fn read_from(
     path: &Path,
     f: &mut FileUsage,
-    seen: &mut HashSet<String>,
+    seen: &mut HashSet<u64>,
     limits: &mut Option<(Millis, Vec<UsageLimit>)>,
 ) -> std::io::Result<()> {
     let mut file = std::fs::File::open(path)?;
     file.seek(SeekFrom::Start(f.offset))?;
-    let mut r = BufReader::new(file);
+    let mut r = BufReader::with_capacity(256 << 10, file);
     let mut line = Vec::new();
     loop {
         line.clear();
@@ -300,14 +382,27 @@ fn read_from(
     Ok(())
 }
 
-fn has(line: &[u8], needle: &str) -> bool {
-    line.windows(needle.len()).any(|w| w == needle.as_bytes())
+/// Words that decide whether a line is worth parsing. Looked for in every byte of the history, so
+/// with a vectorised search (byte by byte this was most of the scan).
+struct Word(LazyLock<Finder<'static>>);
+impl Word {
+    fn is_in(&self, line: &[u8]) -> bool {
+        self.0.find(line).is_some()
+    }
+}
+macro_rules! words {
+    ($($name:ident = $word:literal),*) => { $(static $name: Word = Word(LazyLock::new(|| Finder::new($word)));)* };
+}
+words!(USAGE = "\"usage\"", CWD = "\"cwd\"", META = "\"session_meta\"", CONTEXT = "\"turn_context\"", COUNT = "\"token_count\"");
+
+fn day_of(t: DateTime<Local>) -> String {
+    t.format("%Y-%m-%d").to_string()
 }
 
 /// Local calendar day of an RFC 3339 timestamp.
 fn day(ts: Option<&str>) -> Option<String> {
     let t = DateTime::parse_from_rfc3339(ts?).ok()?;
-    Some(t.with_timezone(&Local).format("%Y-%m-%d").to_string())
+    Some(day_of(t.with_timezone(&Local)))
 }
 
 #[derive(Deserialize)]
@@ -342,10 +437,10 @@ struct CacheCreation {
     ephemeral_1h_input_tokens: u64,
 }
 
-fn claude_line(f: &mut FileUsage, line: &[u8], seen: &mut HashSet<String>) {
-    if !has(line, "\"usage\"") {
+fn claude_line(f: &mut FileUsage, line: &[u8], seen: &mut HashSet<u64>) {
+    if !USAGE.is_in(line) {
         if f.cwd.is_empty()
-            && has(line, "\"cwd\"")
+            && CWD.is_in(line)
             && let Ok(v) = serde_json::from_slice::<ClaudeLine>(line)
         {
             f.cwd = v.cwd.unwrap_or_default();
@@ -364,7 +459,10 @@ fn claude_line(f: &mut FileUsage, line: &[u8], seen: &mut HashSet<String>) {
         return; // "<synthetic>": messages the CLI made up itself, no API call
     }
     if let Some(id) = m.id {
-        if !seen.insert(id.clone()) {
+        let mut h = DefaultHasher::new();
+        id.hash(&mut h);
+        let id = h.finish();
+        if !seen.insert(id) {
             return;
         }
         f.ids.push(id);
@@ -383,9 +481,9 @@ fn claude_line(f: &mut FileUsage, line: &[u8], seen: &mut HashSet<String>) {
 }
 
 fn codex_line(f: &mut FileUsage, line: &[u8], limits: &mut Option<(Millis, Vec<UsageLimit>)>) {
-    let meta = has(line, "\"session_meta\"");
-    let ctx = has(line, "\"turn_context\"");
-    if !meta && !ctx && !has(line, "\"token_count\"") {
+    let meta = META.is_in(line);
+    let ctx = CONTEXT.is_in(line);
+    if !meta && !ctx && !COUNT.is_in(line) {
         return;
     }
     let Ok(v) = serde_json::from_slice::<Value>(line) else { return };
@@ -510,7 +608,7 @@ pub fn since_day(days: u32) -> String {
 }
 
 pub fn today() -> String {
-    Local::now().format("%Y-%m-%d").to_string()
+    day_of(Local::now())
 }
 
 fn rows_of(g: &Inner, since_day: &str, workspace: impl Fn(&str) -> Option<String>) -> Vec<UsageRow> {
@@ -598,8 +696,9 @@ mod tests {
         )
         .unwrap();
 
+        let roots = Roots::new(&home, std::iter::empty());
         let u = Usage::default();
-        u.refresh(&home);
+        u.refresh(&roots, None);
         let c = u.conversation("conv1").unwrap();
         assert_eq!(c.tokens, TokenCounts { input: 30, output: 15, cache_read: 300, cache_write: 0 });
         assert!(c.cost_usd.unwrap() > 0.0);
@@ -610,7 +709,7 @@ mod tests {
         // appended later: only the new part is counted
         let mut fh = std::fs::OpenOptions::new().append(true).open(&rollout).unwrap();
         writeln!(fh, "{}", tc(1500, 400, 80, 12.5)).unwrap();
-        u.refresh(&home);
+        u.refresh(&roots, None);
         assert_eq!(u.conversation("thread-1").unwrap().tokens.output, 80);
         let l = u.codex_limits();
         assert_eq!((l[0].window.as_str(), l[0].used_percent, l[0].resets_at), ("5h", 12.5, Some(1_793_400_000_000)));
@@ -622,6 +721,70 @@ mod tests {
         assert_eq!((claude.len(), claude[0].calls, claude[0].workspace_id.as_deref()), (1, 3, Some("ws1")));
         assert!(rows.iter().any(|r| r.engine == "codex" && r.workspace_id.is_none()));
         assert!(u.rows("2999-01-01", |_| None).is_empty());
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// One answer of Claude Code as its transcript has it.
+    fn answer(id: &str, day: &str) -> String {
+        format!(
+            r#"{{"type":"assistant","timestamp":"{day}T12:00:00.000Z","cwd":"/tmp/p","message":{{"id":"{id}","model":"claude-opus-5-5","usage":{{"input_tokens":1,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}}}}"#
+        ) + "\n"
+    }
+
+    #[test]
+    fn a_history_is_read_once_and_a_report_reads_only_its_range() {
+        let home = std::env::temp_dir().join(format!("na-usage-once-{}", rand::random::<u32>()));
+        let proj = home.join(".claude/projects/-tmp-p");
+        std::fs::create_dir_all(&proj).unwrap();
+        let big = "x".repeat(200_000);
+        let noise = format!(r#"{{"type":"user","cwd":"/tmp/p","message":{{"role":"user","content":"{big}"}}}}"#) + "\n";
+        let (old, new) = (proj.join("old.jsonl"), proj.join("new.jsonl"));
+        std::fs::write(&old, format!("{noise}{}", answer("m1", "2026-01-05"))).unwrap();
+        std::fs::write(&new, format!("{noise}{}", answer("m2", &today()))).unwrap();
+        let long_ago = SystemTime::now() - std::time::Duration::from_secs(90 * 86400);
+        std::fs::File::options().write(true).open(&old).unwrap().set_modified(long_ago).unwrap();
+        let size = |p: &Path| std::fs::metadata(p).unwrap().len();
+
+        let roots = Roots::new(&home, std::iter::empty());
+        let u = Usage::default();
+        assert_eq!(u.refresh(&roots, Some(&since_day(7))), size(&new), "the page reads the young file only");
+        assert!(u.conversation("new").is_some() && u.conversation("old").is_none());
+        assert_eq!(u.refresh(&roots, None), size(&old), "the rest once, behind it");
+        assert!(u.conversation("old").is_some());
+        assert_eq!(u.refresh(&roots, None), 0, "nothing new: nothing is read");
+
+        // What is appended, and only that; a line still being written waits for its end.
+        let mut fh = std::fs::OpenOptions::new().append(true).open(&new).unwrap();
+        let line = answer("m3", &today());
+        write!(fh, "{}", &line[..40]).unwrap();
+        assert_eq!(u.refresh(&roots, None), 0);
+        write!(fh, "{}", &line[40..]).unwrap();
+        assert_eq!(u.refresh(&roots, None), line.len() as u64);
+        assert_eq!(u.conversation("new").unwrap().tokens.output, 2);
+
+        // Rewritten shorter: counted anew.
+        std::fs::write(&new, answer("m2", &today())).unwrap();
+        u.refresh(&roots, None);
+        assert_eq!(u.conversation("new").unwrap().tokens.output, 1);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn finds_the_config_folders_of_profiles() {
+        let home = std::env::temp_dir().join(format!("na-usage-roots-{}", rand::random::<u32>()));
+        let work = home.join("work");
+        std::fs::create_dir_all(work.join("projects/-tmp-p")).unwrap();
+        std::fs::write(work.join("projects/-tmp-p/c1.jsonl"), answer("m1", &today())).unwrap();
+        let env = |k: &str, v: &Path| BTreeMap::from([(k.to_string(), v.to_string_lossy().into_owned())]);
+        // Two profiles share a folder, spelled differently: counted once.
+        let envs =
+            [env("CLAUDE_CONFIG_DIR", &work), env("CLAUDE_CONFIG_DIR", &home.join("work/../work")), env("CODEX_HOME", &home.join("cx"))];
+        let roots = Roots::new(&home, envs.iter());
+        assert_eq!(roots.claude.iter().filter(|p| p.ends_with("work")).count(), 1);
+        assert!(roots.codex.contains(&home.join("cx")));
+        let u = Usage::default();
+        u.refresh(&roots, None);
+        assert_eq!(u.conversation("c1").unwrap().tokens.output, 1);
         let _ = std::fs::remove_dir_all(&home);
     }
 
