@@ -1,10 +1,10 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (963 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (983 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
-Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-protocol` via `cargo test`).
+Generated, not listed: `packages/protocol/src/gen/` (117 files, from `crates/na-protocol` via `cargo test`).
 
 ## apps/android/
 - **capacitor.config.ts** (21) — The app is the web remote served by the relay (`/app`), wrapped with native push, sign-in
@@ -44,8 +44,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **build.rs** (4)
 
 ## apps/desktop/src-tauri/src/
-- **autostart.rs** (891) — Starting NeuralAgent without anyone at the computer (D60): Settings → System → "Start · `const LOGIN_LABEL, const BOOT_LABEL, const WINDOW_LABEL, enum ServiceStart, struct Autostart, enum Os, struct Ctx, enum Step, status(), plan(), refresh(), installable(), set(), login_host_installed()` +1
-- **daemon.rs** (293) — Finds or starts `neuralagentd`. · `const APP_ID, const PROTOCOL, struct DaemonInfo, data_dir(), running_daemon(), ensure(), install_binary(), lean(), detach(), wait_gone(), stop(), keep_service_on_exit(), on_app_exit(), restart_newest()`
+- **autostart.rs** (905) — Starting NeuralAgent without anyone at the computer (D60): Settings → System → "Start · `const LOGIN_LABEL, const BOOT_LABEL, const WINDOW_LABEL, enum ServiceStart, struct Autostart, enum Os, struct Ctx, enum Step, status(), plan(), refresh(), installable(), set(), login_host_installed()` +1
+- **daemon.rs** (297) — Finds or starts `neuralagentd`. · `const APP_ID, const PROTOCOL, struct DaemonInfo, data_dir(), running_daemon(), ensure(), install_binary(), lean(), const NO_WINDOW, detach(), wait_gone(), stop(), keep_service_on_exit(), on_app_exit()` +1
 - **dictations.rs** (140) — The last dictations, kept on this computer so a text is not lost when the app it was typed · `const KEEP, struct Dictation, struct Dictations`
 - **duck.rs** (987) — Lowers other audio while the user talks to the computer (D73, `docs/notes/ducking.md`): while · `const DEFAULT_LEVEL, enum Reason, enum Route, struct Target, trait Backend, impl Backend for Box, struct Duck, struct Ducking, voice(), configure(), duck_call(), struct DuckApp, duck_apps(), duck_allow_apps()`
 - **glass.rs** (71) — Apple's own Liquid Glass inside the page (`-apple-visual-effect`, macOS 26 and later), which · `wanted(), plugin()`
@@ -57,11 +57,11 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **permissions.rs** (353) — Settings → System → Permissions (D58): what macOS lets NeuralAgent do, checked live without · `enum State, struct Permission, list(), pane(), request(), open(), repair(), lost_since_last_run()`
 - **preview.js** (57) — Runs in every frame before its page (preview.rs); only the page of a preview pane has work here.
 - **preview.rs** (12) — The preview pane's page (packages/app `BrowserPane.tsx`) is a frame of another origin: the app · `plugin()`
-- **service.rs** (583) — `neuralagent --service [--mode app|login|boot]`: the host that keeps `neuralagentd` running · `const LOCK, const STOP, const RESTART, const RESUME, const HANDOVER, enum Mode, parse_mode(), installed_app(), running(), active_mode(), app_program(), start_from_app(), main()`
+- **service.rs** (626) — `neuralagent --service [--mode app|login|boot]`: the host that keeps `neuralagentd` running · `const LOCK, const STOP, const RESTART, const RESUME, const HANDOVER, enum Mode, parse_mode(), installed_app(), running(), active_mode(), app_program(), start_from_app(), main()`
 - **system.rs** (89) — Tauri commands for Settings → System (permissions, autostart) and the check after start that · `struct SystemStatus, system_status(), system_request(), system_open(), system_repair(), system_autostart(), self_check()`
 - **test_instance.rs** (246) — A test app: a second NeuralAgent next to the installed one, to try a build with real agents · `const MARKER, decide(), init(), active(), name(), installed_data_dir(), check_home(), home(), check_start(), refuse(), write_marker(), may_signal(), may_stop()`
-- **tray.rs** (161) — Menu bar / tray icon: shows how many agents need you, opens the window, and quits either just · `create(), update(), show_main()`
-- **update.rs** (212) — App updates from agent.neuralhub.dev (Tauri updater, signed with the release key). Installing · `struct UpdateInfo, update_server(), update_check(), update_install()`
+- **tray.rs** (168) — Menu bar / tray icon: shows how many agents need you, opens the window, and quits either just · `create(), update(), show_main()`
+- **update.rs** (218) — App updates from agent.neuralhub.dev (Tauri updater, signed with the release key). Installing · `struct UpdateInfo, update_server(), update_check(), update_install()`
 - **voice.rs** (559) — Voice on the desktop: hold a hotkey to dictate into any app, and the "Hey Neural" wake word. · `struct VoiceConfig, impl Default for VoiceConfig, enum Activity, struct VoiceStatus, struct Voice, impl Drop for WakeLoop, on_shortcut()`
 
 ## apps/desktop/src-tauri/src/duck/
@@ -106,13 +106,13 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **Usage.tsx** (68) — `Usage()`
 - **Users.tsx** (262) — `Devices(), Users()`
 - **api.test.ts** (62) — Two admin tabs share one sign-in and renew it without the relay taking one of them for a thief.
-- **api.ts** (371) — Typed client for the relay's JSON API (same origin). The access token lives in memory only; · `interface User, interface Device, type DayStats, interface Count, interface Installs, interface Stats, type ReportStatus, interface Report, interface ReportAnswer, interface ReportDetail, type KeyScope, interface ApiKey, interface AuditEntry, interface Session` +12
+- **api.ts** (366) — Typed client for the relay's JSON API (same origin). The access token lives in memory only; · `interface User, interface Device, type DayStats, interface Count, interface Installs, interface Stats, type ReportStatus, interface Report, interface ReportAnswer, interface ReportDetail, type KeyScope, interface ApiKey, interface AuditEntry, interface Session` +11
 - **charts.tsx** (53) — Counter views on Fluid Goo's Charts and Settings rows. · `DayChart(), DayKeyChart(), CountList()`
 - **countries.ts** (39) — Country helpers: flag emoji from a 2-letter code and a display name. · `flag(), countryName(), countryTag, countryLabel`
 - **format.ts** (23) — `bytes(), ago(), date`
 - **hooks.ts** (38) — `interface Polled, usePolled()`
 - **main.tsx** (18) — Dev only (stripped from the build): `?mock` fills the screens with sample data, no relay needed.
-- **ui.tsx** (120) — Small shared pieces of the admin screens, all built from Fluid Goo parts. · `fail, useAction(), useConfirm(), useNarrow(), ErrorBanner(), ListSkeleton(), StatSkeletons(), NoData, prefixed()`
+- **ui.tsx** (116) — Small shared pieces of the admin screens, all built from Fluid Goo parts. · `fail, useAction(), useConfirm(), useNarrow(), ErrorBanner(), ListSkeleton(), StatSkeletons(), prefixed()`
 
 ## apps/web/src/admin/dev/
 - **mock.ts** (122) — DEV ONLY: `/admin/?mock` answers the relay's JSON API with sample data so every screen can be looked at
@@ -121,7 +121,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **acts.ts** (71) — What a script (the landing page, the poster script) can press in the app. Every target is found by a name the… · `act()`
 - **api.ts** (339) — The control API of the live demo: what the landing page (and anything else on the site) can say · `type DemoScene, SCENES, SHOWN_SCENES, DEMO_VERSION, type DemoView, type DemoActor, type DemoSignal, interface DemoSummary, interface DemoWorld, interface WorldOptions, loadWorld, type SettingsSection, type DemoRoute, type DemoAppearance` +13
 - **frame.tsx** (244) — A demo frame: the real NeuralAgent app (desktop layout at >= 900 px, phone layout below) running · `bootFrame()`
-- **isolate.ts** (220) — Imported first by every demo entry. The demo runs the real app on a page of the real site, so this · `interface Isolation, memoryStorage(), seedFor(), isolate()`
+- **isolate.ts** (222) — Imported first by every demo entry. The demo runs the real app on a page of the real site, so this · `interface Isolation, memoryStorage(), seedFor(), isolate()`
 - **main.tsx** (12) — Entry of /demo/. The isolation comes first: the demo shares the site's origin with the real web
 - **stage.tsx** (386) — The full-screen /demo/ page: a slim bar, one line saying what this is, and one frame (window · `bootStage()`
 
@@ -131,7 +131,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **content.ts** (513) — The files on the simulated disk: three small, believable projects plus a few ordinary folders. · `type Files, HOME, CODE, BILLING, BILLING_WORKING, BILLING_UNTRACKED, SHOP, SHOP_WORKING, DOCS, DOCS_WORKING, HOME_FILES, interface ProjectSeed, PROJECTS`
 - **diff.ts** (98) — Line diffs for the fake git: a classic LCS table (files in the demo are small), unified output · `interface DiffLine, interface Hunk, diffLines(), hunks(), counts(), unified()`
 - **harness.ts** (73) — Test helper (not shipped: only the tests import it): a protocol client on a world's transport. · `interface Probe, open(), snapshotOf`
-- **house.ts** (185) — The small world of the website's story and of /demo/: one website everybody understands (Jetty House, a house… · `HOUSE, TWIN, JOBS, inHouse, buildHouse(), houseReply()`
+- **house.ts** (193) — The small world of the website's story and of /demo/: one website everybody understands (Jetty House, a house… · `HOUSE, TWIN, JOBS, inHouse, buildHouse(), houseReply()`
 - **index.ts** (150) — The fake computer as the landing page and the demo frames see it: `createWorld()` builds the world · `createWorld()`
 - **neural-brain.ts** (94) — What a visitor means when they write to Neural. Pure (text and the project names in, an intent · `type Mode, type NeuralIntent, engineOf(), projectOf(), taskOf(), matchNeural()`
 - **neural.test.ts** (163) — What a visitor means when they write to Neural (pure), and Neural answering, starting and stopping agents,
@@ -145,7 +145,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **term.ts** (94) — A terminal of the fake computer: what it has printed (bounded), what is attached to it, and who · `type Flow, class Term`
 - **units.test.ts** (197) — The small parts: random numbers, the clock, the disk, the shell and the terminal stream.
 - **vfs.ts** (231) — The simulated computer's disk: a flat map of absolute paths to text files (and a few binary ones), · `interface VFile, type GitStatus, interface Repo, dirname, basename, join, normalize(), class Vfs, mimeOf()`
-- **world.test.ts** (253) — The fake daemon, end to end through its Transport: node --test --experimental-strip-types
+- **world.test.ts** (265) — The fake daemon, end to end through its Transport: node --test --experimental-strip-types
 
 ## apps/web/src/demo/daemon/agents/
 - **run.ts** (1109) — A scripted agent working: beats (say, read, edit, run …) are played with realistic pacing into the · `type Beat, interface SubAgent, interface Question, class Run, class Declined`
@@ -160,8 +160,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **skills.ts** (716) — What a demo Claude does for what the visitor typed: each intent (intent.ts) becomes a short, · `claudeReply()`
 
 ## apps/web/src/demo/daemon/handlers/
-- **files.ts** (241) — Folders, files and git as the app asks for them: the folder picker, the file browser, the changes · `fsRoots(), fsList(), fsMkdir(), fileList(), fileRead(), fileSave(), fileUpload(), fileSearch(), gitChanges(), gitDiff(), worktreeMerge(), worktreeDiscard(), workspaceAdd()`
-- **index.ts** (385) — The request table of the fake daemon: every `Request` kind gets an answer. Reads are answered in · `handle()`
+- **files.ts** (261) — Folders, files and git as the app asks for them: the folder picker, the file browser, the changes · `fsRoots(), fsList(), fsMkdir(), fileList(), fileRead(), fileSave(), fileUpload(), fileSearch(), gitChanges(), gitDiff(), worktreeWork(), worktreeMerge(), worktreeDiscard(), workspaceAdd()`
+- **index.ts** (394) — The request table of the fake daemon: every `Request` kind gets an answer. Reads are answered in · `handle()`
 - **misc.ts** (359) — Everything that is not a terminal, a file or a conversation: settings, profiles, tool servers, · `settingsSet(), profileSave(), profileDelete(), catalogRefresh(), mcpSave(), mcpDelete(), mcpImport(), usageReport(), discordPreview(), remoteSignIn(), remoteSignOut(), remoteEnable(), remotePair(), remoteRevoke()` +12
 
 ## apps/web/src/remote/
@@ -185,7 +185,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## apps/web/src/site/content/
 - **agents.ts** (42) — The 13 agent CLIs exactly as crates/na-daemon/src/catalog.rs names them (order, names, vendors, commands, ins… · `interface AgentInfo, AGENT_INFO, BYO`
 - **faq.ts** (63) — FAQ data. The accordion AND the FAQPage JSON-LD (static, in features/index.html) come from this one array. Af… · `interface Faq, FAQ, plain`
-- **security.ts** (54) — Security section copy and facts (site-audit.md Part B7, DECISIONS D28). Exact algorithms, honest limits. · `PLAIN, CIPHER_HEX, NONCE_HEX, group4, SEAL_STEPS, FACTS, LIMITS, LEAVES`
+- **security.ts** (56) — Security section copy and facts (site-audit.md Part B7, DECISIONS D28). Exact algorithms, honest limits. · `PLAIN, CIPHER_HEX, NONCE_HEX, group4, SEAL_STEPS, FACTS, LIMITS, LEAVES`
 - **spec.ts** (74) — Everything the product does, in groups of plain lines (/features/). Facts only. Neural and History are shelve… · `interface SpecGroup, SPEC`
 - **static.test.ts** (71) — Run: node --experimental-strip-types --test apps/web/src/site/content/static.test.ts
 - **sync-static.ts** (50) — Keeps the FAQPage data in the head of /features/ (apps/web/features/index.html) in step with content/faq.ts. · `INDEX, faqJsonLd(), synced()`
@@ -243,11 +243,11 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## crates/na-daemon/src/
 - **ask.rs** (112) — What an agent's permission question asks, in plain words: the `attention` line of a · `ask_text()`
 - **audit.rs** (160) — Audit log: what phones, browsers and the orchestrator did on this computer. · `struct Audit`
-- **awake.rs** (109) — Keeps the computer from sleeping while agents work (setting `keep_awake`). The display may · `struct Awake`
+- **awake.rs** (252) — Keeps the computer from sleeping while agents work (setting `keep_awake`), and for a while also · `struct Need, struct Awake`
 - **call.rs** (759) — Voice calls with Neural. The client streams echo-cancelled microphone audio; everything · `const OUT_RATE, struct Engines, struct Calls, struct CallHandle, impl Drop for CallHandle, lang_of()`
-- **catalog.rs** (364) — Known agent CLIs: how to find, install, start and resume them, and how we get their status. · `enum PromptMode, enum Hooks, struct Agent, const AGENTS, agent(), detect(), parse_version()`
-- **claude_view.rs** (2902) — Claude view: reads the transcript of a Claude Code session (JSONL in `~/.claude/projects`) · `struct ClaudeView, struct Tail, struct Parsed, const EFFORTS, effort_from_output(), advisor_from_output(), settings_advisor(), detect_effort(), settings_effort(), parse_line(), parse_line_in(), detect_prompt(), detect_activity(), detect_mode()` +3
-- **core.rs** (2066) — The daemon's state and everything that changes it. · `now_ms(), err(), struct Core, struct Subscription, apply(), test_core(), test_core_in(), test_core_with()`
+- **catalog.rs** (366) — Known agent CLIs: how to find, install, start and resume them, and how we get their status. · `enum PromptMode, enum Hooks, struct Agent, const AGENTS, agent(), detect(), parse_version()`
+- **claude_view.rs** (2978) — Claude view: reads the transcript of a Claude Code session (JSONL in `~/.claude/projects`) · `struct ClaudeView, struct Tail, struct Parsed, const EFFORTS, effort_from_output(), advisor_from_output(), settings_advisor(), detect_effort(), settings_effort(), parse_line(), parse_line_in(), detect_prompt(), detect_activity(), detect_mode()` +3
+- **core.rs** (2265) — The daemon's state and everything that changes it. · `const NO_SESSION, const NO_WORKSPACE, now_ms(), err(), struct Core, struct Subscription, apply(), blocking(), test_core(), test_core_in(), test_core_with()`
 - **cv_action.rs** (683) — Claude view: actions the phone asks for (`Request::CvAction`), done by typing the CLI's own · `put(), pause(), menu_now(), pick_keys(), typed_field()`
 - **cv_ask.rs** (882) — One answer, one request (D104). What the CLI asks gets an identity here, and every key that could · `const UNREAD, const OPEN, const CHANGED, struct Asks, about(), dialog()`
 - **cv_commands.rs** (369) — Claude view: the slash commands of Claude Code (table for CLI 2.1.316) plus the user's, · `builtin(), front_matter(), read_small(), collect_commands(), collect_skills(), collect_plugins()`
@@ -257,31 +257,31 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **cv_tasks.rs** (1014) — Claude view: the background tasks of a conversation (subagents, background shells, monitors). · `valid_agent_id(), subagent_dir(), subagent_path(), const WAKEUP, struct Tasks, struct Step, last_step(), step_label()`
 - **discord.rs** (1043) — Discord Rich Presence (Settings → Discord, D72). `discord_presence` is a privacy preset (Off, · `struct Extra, gather(), resolve(), presence(), card(), compact(), duration(), model_label(), streak(), preview(), struct Discord, impl Ipc for DiscordIpcClient`
 - **drivers.rs** (117) — Who drove each agent's current turn (R24): the remote device (phone, browser) that last · `enum Drive, drive_of(), struct Drivers`
-- **env.rs** (225) — The environment agents run in. · `const STRIP, struct LoginEnv, default_shell()`
+- **env.rs** (226) — The environment agents run in. · `const STRIP, struct LoginEnv, default_shell()`
 - **files.rs** (1192) — Files explorer (D67): list a folder, read a file in pieces, save a text file, upload into a · `const MAX_CHUNK, const DEFAULT_CHUNK, const MAX_SAVE, const MAX_UPLOAD, const MIN_FREE, struct Root, roots(), handle(), resolve(), list(), mime_of(), looks_text(), read(), save()` +8
 - **fsbrowse.rs** (182) — Read-only folder browsing for picking workspaces (also from the phone). · `expand(), expand_lexical(), list(), roots(), mkdir()`
-- **git.rs** (433) — Git through the `git` CLI: a summary per workspace, the changed files and their diff, and one · `const WORKTREE_DIR, is_repo(), summary(), parse_summary(), changes(), diff(), worktree_create(), worktree_dirty(), worktree_merge(), worktree_remove(), worktree_remove_clean()`
+- **git.rs** (295) — Git through the `git` CLI: a summary per workspace, the changed files and their diff, and one · `const WORKTREE_DIR, git(), git_or_output(), is_repo(), summary(), parse_summary(), changes(), diff(), worktree_create(), uncommitted(), identity()`
 - **glance.rs** (193) — Widget glance: a tiny summary of the agents for the phone's home-screen widgets while the app · `const MIN_GAP, const TICK, touches(), compose(), enum Poll, struct Throttle, poll()`
-- **history.rs** (279) — Search over past agent conversations on this computer, so they can be resumed: Claude Code · `struct History`
+- **history.rs** (326) — Search over past agent conversations on this computer, so they can be resumed: Claude Code · `struct History`
 - **hooks.rs** (130) — Agent hooks: `neuralagentd hook <event>` runs inside the agent's process tree and forwards · `client_main(), statusline_main(), subagent_statusline_main(), receive()`
-- **host.rs** (277) — The host as seen from remote devices (D42): voice models and update checks live in the · `struct Host`
-- **keeps.rs** (284) — Tests: the service never loses what belongs to the person, and says so when something went wrong.
+- **host.rs** (274) — The host as seen from remote devices (D42): voice models and update checks live in the · `struct Host`
+- **keeps.rs** (381) — Tests: the service never loses what belongs to the person, and says so when something went wrong.
 - **layout.rs** (229) — Split-tree helpers. Clients edit layouts freely (drag, resize, close); the daemon only needs · `const MAX_PANES, new_id(), new_tab(), default_layout(), count_panes(), place_session(), clear_session(), sessions_in()`
 - **limits.rs** (98) — How many files and connections the service may have open. · `const WANT, raise(), original()`
 - **llm.rs** (366) — Chat with tool calls against the user's own model provider (BYOK): NeuralHub and other · `enum Msg, struct Call, struct Tool, struct Turn, struct Llm, impl Default for Llm, default_url(), needs_key(), struct Ask`
-- **main.rs** (259) — neuralagentd — the NeuralAgent host daemon. · `tls_init()`
+- **main.rs** (258) — neuralagentd — the NeuralAgent host daemon. · `tls_init()`
 - **mcp.rs** (294) — MCP servers managed in one place and handed to every agent at launch. · `type Secrets, secrets_path(), load_secrets(), secrets_to_change(), save_secrets(), valid_id(), struct Extra, for_engine(), import()`
 - **net_guard.rs** (50) — No test talks to anything but this computer: `cargo test` starts every test program under
 - **neuralcore.rs** (197) — Optional connection to the user's NeuralCore (docs/notes/neuralcore.md). · `struct Config, features()`
 - **orch.rs** (763) — Neural, the orchestrator: a conversation with the user's own model that starts, prompts, · `struct Orch, type Speech, enum Trigger, me(), last_part(), system_prompt(), trim()`
 - **paths.rs** (85) — Where the daemon keeps its files. · `const APP_ID, struct Paths, struct DaemonInfo, write_private()`
-- **permissions.rs** (439) — macOS privacy (TCC) from the service's side (D58). · `const NEEDS_FDA, struct Guards, guarded_root(), struct Gate, check(), full_disk_access()`
-- **policy.rs** (117) — What a client may do without asking. · `check()`
+- **permissions.rs** (441) — macOS privacy (TCC) from the service's side (D58). · `const NEEDS_FDA, struct Guards, guarded_root(), struct Gate, check(), full_disk_access()`
+- **policy.rs** (130) — What a client may do without asking. · `check()`
 - **preview.rs** (92) — Finds the address a dev server prints ("Local: http://localhost:5173/") in terminal output, · `find_url()`
 - **profiles.rs** (168) — Built-in launch profiles and how a profile becomes a command line. · `const INSTALL_PREFIX, builtin(), install_profile(), struct Launch, launch(), const CLAUDE_EVENTS, claude_settings()`
-- **pty.rs** (665) — One process in a pseudo terminal, mirrored by a headless VT emulator. · `struct Chunk, struct Spawn, enum Foreground, struct Keys, enum PtyNote, struct Pty`
+- **pty.rs** (759) — One process in a pseudo terminal, mirrored by a headless VT emulator. · `struct Chunk, struct Spawn, enum Foreground, struct Keys, enum PtyNote, struct Pty`
 - **reflow.rs** (576) — Changing the width of the mirrored screen without losing text. · `scrollback(), enum Redraws, struct Cut, history(), resize()`
-- **remote.rs** (957) — Remote access: sign-in with the relay, the connection to it, and phones/browsers of the same · `const DEFAULT_RELAY, struct Remote, save_again(), start(), relay_url(), access_token(), http(), handle(), struct Callback, callback(), impl Drop for Sess`
+- **remote.rs** (998) — Remote access: sign-in with the relay, the connection to it, and phones/browsers of the same · `const DEFAULT_RELAY, struct Remote, save_again(), start(), relay_url(), access_token(), http(), handle(), struct Callback, callback(), impl Drop for Sess`
 - **running.rs** (854) — What runs in the user's sessions: in a terminal the command in front, jobs in the background and · `struct Proc, struct Job, starting(), struct Seen, terminal(), agent(), struct Running, processes()`
 - **saved.rs** (341) — What the service keeps for the person on disk, and what happens when that goes wrong (D128). · `state(), copy(), keys(), to_change(), struct Saving, path()`
 - **secrets.rs** (108) — Keys the user typed in (LLM providers). Windows release builds keep them in the Credential
@@ -291,14 +291,15 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **ssh.rs** (397) — Workspaces on other computers over SSH (D87). The system `ssh` does everything, so · `quote(), validate(), list(), parse_listing(), roots(), mkdir(), resolve(), git_summary(), launch(), known_hosts(), parse_config()`
 - **status_watch.rs** (753) — Keeps a Claude session's status honest against what its screen shows. · `const CALM, const ANSWERED, const SPIN, const SETTLE, const SUBAGENT_QUIET, struct Look, struct Shown, struct Watch, correct(), struct Ask, enum AskStep, ask_step(), is_ask_notification(), struct ShellWork`
 - **telemetry.rs** (410) — Anonymous usage stats and problem reports (Settings → Privacy, docs/notes/insights.md). · `struct Telemetry, enabled(), os_version(), os_label(), ping_body(), start(), redact(), diagnostics(), send_report(), reports_mine()`
+- **trees.rs** (1190) — The end of an agent's own folder: what is in it and nowhere else, merging it into the branch it · `struct Conflict, struct Tree, branch_of(), note(), made_here(), fork(), inspect(), nothing_lost(), merge(), discard(), remove_if_empty(), loss_words(), last_used(), size()`
 - **usage.rs** (805) — Token use and cost from the CLIs' own transcripts, so it covers every conversation on this · `struct Price, price(), struct Roots, struct Usage, claude_limits(), since_day(), today()`
-- **waiting.rs** (233) — "Needs your input" for the phones, through the relay: every question gets there once. · `struct Told, struct OnTheWay, struct Send, notice()`
+- **waiting.rs** (248) — "Needs your input" for the phones, through the relay: every question gets there once. · `struct Told, struct OnTheWay, struct Send, notice()`
 
 ## crates/na-daemon/src/cv_ask/
 - **tests.rs** (554)
 
 ## crates/na-daemon/src/neural/
-- **guard.rs** (447) — What Neural may do on its own, and what needs the user's OK (docs/notes/neural-v2.md → Safety). · `destructive(), destructive_command(), safe_command(), safe_permission(), is_no(), plain_yes()`
+- **guard.rs** (457) — What Neural may do on its own, and what needs the user's OK (docs/notes/neural-v2.md → Safety). · `destructive(), destructive_command(), safe_command(), safe_permission(), is_no(), plain_yes()`
 - **history.rs** (151) — The conversation as the model sees it: only user ↔ Neural. What Neural did in a turn is one · `const COMPACT_AT, const KEEP_VERBATIM, build(), compaction(), compaction_prompt()`
 - **mod.rs** (437) — Neural v2 (D61–D64, docs/notes/neural-v2.md): the state Neural keeps besides the conversation · `mod guard, mod history, mod observe, mod pulse, mod tasks, mod tools, mod world, struct Runtime, const TASK_WAKES, load(), watch()`
 - **observe.rs** (210) — Observations: what Neural noticed about agents, kept apart from the conversation. Coalescing, · `const KEEP, const STUCK_MS, push(), label(), workspace_name(), describe_prompt(), agent_text(), clip(), struct Stuck`
@@ -309,7 +310,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## crates/na-protocol/src/
 - **claude.rs** (905) — Claude view: the structured conversation of a Claude Code session, read from its transcript · `enum CvRole, enum CvBlock, struct CvToolMeta, struct CvHunk, struct CvTask, struct CvTodo, struct CvPr, struct CvWorktree, struct CvQueued, struct CvImage, struct CvImageData, struct CvMessage, struct CvMeta, struct CvOption` +14
-- **lib.rs** (1997) — Wire types shared by every NeuralAgent component. · `const PROTOCOL_VERSION, const DAEMON_FEATURES, const ARCHIVED, archived(), daemon_features(), type Id, type Millis, enum ClientMsg, enum ServerMsg, enum CallEvent, enum CallState, struct ClientInfo, enum ClientKind, struct HostInfo` +71
+- **lib.rs** (2114) — Wire types shared by every NeuralAgent component. · `const PROTOCOL_VERSION, const DAEMON_FEATURES, const ARCHIVED, archived(), daemon_features(), type Id, type Millis, enum ClientMsg, enum ServerMsg, enum CallEvent, enum CallState, struct ClientInfo, enum ClientKind, struct HostInfo` +75
 - **neural.rs** (182) — Neural's own working state (D61–D64, docs/notes/neural-v2.md): the tasks it follows up, · `struct NeuralState, enum NeuralMode, struct NeuralTask, enum NeuralTaskStatus, struct NeuralNote, struct NeuralObs, enum ObsKind, struct NeuralPending`
 - **neuralcore.rs** (35) — The optional NeuralCore connection (docs/notes/neuralcore.md). A request carries one question for · `enum CoreOp`
 
@@ -357,8 +358,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **build-web-icons.mjs** (133) — Regenerates every web / PWA / Discord icon from one master geometry (OG cards: scripts/site-pictures.mjs).
 
 ## packages/app/src/
-- **App.tsx** (310) — `App()`
-- **hud.ts** (7) — Entry for the desktop listening pill (apps/desktop/src/hud.tsx): only what the pill needs, so its · `VoiceHud, DesignRoot`
+- **App.tsx** (312) — `App()`
+- **hud.ts** (7) — Entry for the desktop listening pill (apps/desktop/src/hud.tsx): only what the pill needs, without · `VoiceHud, DesignRoot`
 - **index.ts** (20) — `App, DesignRoot, Surface, DaemonProvider, useClient, useDaemon, usePlatform, useUi, VoiceHud, HostUpdateWatcher, bindCallAudio, serviceSwitch, storedZoom, useTheme` +8
 
 ## packages/app/src/components/
@@ -370,32 +371,32 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **BrowserPane.tsx** (300) — A page next to the agents, usually the dev server of the app an agent is building: the address row · `BrowserPane()`
 - **CallAudioToggle.tsx** (26) — Earpiece / speaker switch among the call controls. Hidden where the browser cannot choose. · `CallAudioToggle()`
 - **CallScreen.tsx** (68) — The in-call surface for Neural: orb, running time, what was heard and said, mute / speaker / end. · `CallScreen()`
-- **ChangesSheet.tsx** (239) — What changed in a workspace, or in one agent's worktree (with merge / discard for the latter). · `showFileChange(), ChangesSheet()`
+- **ChangesSheet.tsx** (249) — What changed in a workspace, or in one agent's worktree (with merge / discard for the latter). · `showFileChange(), ChangesSheet()`
 - **CoreDialog.tsx** (137) — "Ask NeuralCore": the optional link to the user's own NeuralCore (docs/notes/neuralcore.md). · `openCoreDialog, useCoreAvailable, hitsOf(), CoreDialog()`
 - **Dialog.tsx** (9) — The library's dialog; when it goes and nobody has the keyboard, the pane in front takes it. · `Dialog()`
 - **EmptyPane.tsx** (115) — An empty pane is a launcher: the installed agents as one list (workspace/AgentRows.tsx), and a tap · `useAgentChoices(), useNoAgent(), installer, useLastAgent, EmptyPane()`
 - **EngineTile.tsx** (58) — `QuietTile(), EngineTile(), tileGlyph`
 - **HistoryPage.tsx** (138) — The workspace whose folder holds `cwd` (the deepest one). · `HistoryPage()`
 - **HostWatcher.tsx** (68) — `HostUpdateWatcher()`
-- **KeyBar.tsx** (289) — `KeyBar()`
+- **KeyBar.tsx** (292) — `KeyBar()`
 - **LaunchScreen.tsx** (69) — The app's side of the launch screen (lib/launch.ts): it lifts the moment the daemon state is · `LaunchScreen(), LaunchNote()`
 - **NeuralPage.tsx** (525) — `NeuralPage(), useOpenSession`
-- **Pane.tsx** (477) — One pane of the workspace wall: an agent's chat or terminal, a preview, the files, or the · `interface PaneProps, Pane`
+- **Pane.tsx** (507) — One pane of the workspace wall: an agent's chat or terminal, a preview, the files, or the · `interface PaneProps, Pane`
 - **PaneTree.tsx** (309) — The wall of one tab: its panes and the dividers between them (lib/layout.ts holds the split tree, · `interface TreeCtx, PaneTree()`
 - **ReleaseNotes.tsx** (74) — Release notes from CHANGELOG.md (lib/changelog.ts) on Fluid Goo's `Changelog`: "What's new" after · `CHANGELOG_URL, toReleases(), ReleaseNotes()`
-- **SettingsPage.tsx** (408) — Settings (D96), built from Fluid Goo's Settings parts. One list of sections · `SettingsPage(), PhoneSettingsRoot(), PhoneSettingsSection(), openSection, SettingsDialog()`
+- **SettingsPage.tsx** (417) — Settings (D96), built from Fluid Goo's Settings parts. One list of sections · `SettingsPage(), PhoneSettingsRoot(), PhoneSettingsSection(), openSection, SettingsDialog()`
 - **SwitchDialog.tsx** (51) — "Finish the update": the app is new, its background service is still the old one because agents · `interface SwitchActions, useSwitchService()`
 - **TerminalText.tsx** (97) — The terminal's text as plain, selectable text: phones cannot select in xterm's canvas, so this · `showTerminalText, onShowTerminalText(), TerminalTextSheet()`
 - **TerminalView.tsx** (530) — One xterm.js view of a daemon session. The daemon holds the real terminal; this view attaches · `isAppShortcut(), TerminalView()`
 - **UpdateBadge.tsx** (85) — The running version, which becomes the Update action when a new one is out (lib/updates.ts). · `UpdateBadge()`
 - **UpdateDialog.tsx** (107) — "Version X is ready": what changed since this version, Install now / Later (desktop) or Reload · `UpdateDialog()`
-- **UsagePage.tsx** (336) — Usage answers three questions in this order: how much of my plan is left, when does it come back, · `UsagePage()`
+- **UsagePage.tsx** (342) — Usage answers three questions in this order: how much of my plan is left, when does it come back, · `UsagePage()`
 - **VoiceHud.tsx** (95) — `type VoiceLevelSource, VoiceHud()`
 - **WorkspaceView.tsx** (311) — The workspace (D96, the heart of the desktop app): its bar in the window toolbar (tabs and the · `WorkspaceView`
 - **ZoomControl.tsx** (96) — Desktop interface size: applies the chosen size to the window's web view and handles the zoom · `ZoomControl()`
 
 ## packages/app/src/components/agents/
-- **AgentList.tsx** (153) — Agents in sections ("Needs you", "Working", …), the phone's inbox and project pages and the · `interface AgentSection, AgentList()`
+- **AgentList.tsx** (157) — Agents in sections ("Needs you", "Working", …), the phone's inbox and project pages and the · `interface AgentSection, AgentList()`
 - **StartRows.tsx** (76) — "Start an agent", one tap, under a list of agents. In a project the rows are the installed · `StartRows()`
 - **board.test.ts** (75)
 - **board.ts** (71) — The desktop's Agents page: the phone's inbox (lib/inbox.ts) laid out for a big screen. Same · `interface Board, boardOf(), interface ProjectChoice, projectsOf(), shownProject, fold(), holdPlaces`
@@ -408,7 +409,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **useStartAgent.ts** (34) — Starts an agent in a project (in its own worktree when that is chosen) and remembers both. · `useStartAgent()`
 
 ## packages/app/src/components/ask/
-- **AskExtra.tsx** (44) — What a yes would also allow ("Always allow rm commands in /work/app", "Auto-accept edits"): check marks in · `interface Extra, AskExtra()`
+- **AskExtra.tsx** (47) — What a yes would also allow ("Always allow rm commands in /work/app", "Auto-accept edits"): check marks in · `interface Extra, AskExtra()`
 - **AskRoom.tsx** (30) — What stands beside the answers where a request is not all on the screen: the way to all of it, and back. · `AskRoom()`
 - **Exact.tsx** (44) — A command, a path or an address in full, with what a screen would hide made visible (`exactText.ts`). · `Exact(), ExactInput()`
 - **arming.test.ts** (67)
@@ -418,14 +419,14 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **identity.test.ts** (29)
 - **identity.ts** (40) — Which request a card stands for. A daemon with `ask_guard` says so itself (`CvPrompt.id` covers · `digest(), interface AskIdentity, identityOf()`
 - **look.ts** (203) — What of a card can be read at this moment, measured and not assumed: every line of its text · `interface Look, readable, ACTIONS, look()`
-- **useAskGuard.ts** (607) — One guard around every card that answers an agent: the chat's card, the row on the Agents page, · `isMac, type Room, interface GuardHandle, interface GuardOptions, interface GuardProps, interface AskGuard, useAskGuard()`
+- **useAskGuard.ts** (618) — One guard around every card that answers an agent: the chat's card, the row on the Agents page, · `isMac, type Room, interface GuardHandle, interface GuardOptions, interface GuardProps, interface AskGuard, useAskGuard()`
 
 ## packages/app/src/components/claude/
 - **ChatScroll.tsx** (345) — Where a conversation scrolls (main chat or a subagent's). · `interface ChatScrollHandle, interface ChatScrollProps, classicBars(), ChatScroll`
-- **ClaudeView.tsx** (479) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
-- **Composer.tsx** (682) — The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the · `interface ComposerProps, Composer`
+- **ClaudeView.tsx** (480) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
+- **Composer.tsx** (684) — The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the · `interface ComposerProps, Composer`
 - **Gate.tsx** (607) — What the CLI asks right now, as ONE Gate for the composer's `gate` slot: a permission, a · `interface GateInput, interface Gate, useGate(), RequestBody()`
-- **Images.tsx** (594) — Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under · `ImageSidContext, ImageAgentContext, interface Pic, GalleryContext, Thumb(), NoImage(), Pictures, Viewer()`
+- **Images.tsx** (596) — Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under · `ImageSidContext, ImageAgentContext, interface Pic, GalleryContext, Thumb(), NoImage(), Pictures, Viewer()`
 - **Markdown.tsx** (68) — Markdown as the library sets it (`Markdown` from Fluid Goo: headings, lists, task lists, · `useExternalLinks(), useLinked(), Markdown, copyText, plainText()`
 - **Notices.tsx** (94) — The transcript's system lines as the library's `TranscriptNotice`: compaction, hooks, errors, · `BlockNote(), SystemEntry`
 - **RunNote.tsx** (73) — What Claude does right now, beside the button that stops it: one phrase and one clock in the · `RunContext, RunNote`
@@ -439,8 +440,9 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **bounded.ts** (131) — How much of a conversation the client keeps (pure; tested in `lib/cvBounded.test.ts`). · `MAX_MESSAGES, KEEP_MESSAGES, interface PastEdit, interface Past, NO_PAST, editOf(), interface Floors, trim(), untrim(), isPast(), updatePast(), withPrompt()`
 - **commands.ts** (379) — The command palette's catalogue: every Claude Code slash command (CLI 2.1.316, see · `type CommandKind, interface Command, GROUPS, CATALOGUE, catalogued, mergeCommands(), scoreCommand(), searchCommands(), interface Section, paletteSections(), commandLine(), opensDialog(), pushRecent(), loadRecent()` +1
 - **composerData.ts** (274) — What the Claude Code composer of the library is fed with, mapped from our data: the command · `interface CommandOption, MORE_GROUP, argumentHint(), commandOptions(), findCommand, kitControl(), shownModes(), interface ModelRow, modelValue, modelRows(), effortRows, interface ContextData, contextData(), interface UsageData` +7
-- **conversationStore.ts** (166) — One live conversation, outside React: it follows the daemon as long as a chat is mounted, keeps · `interface Live, NOTHING, class LiveConversation, conversationOf()`
+- **conversationStore.ts** (168) — One live conversation, outside React: it follows the daemon as long as a chat is mounted, keeps · `interface Live, NOTHING, class LiveConversation, conversationOf()`
 - **cwd.ts** (18) — What every part of one chat view shares: the session's folder and how much room there is. · `CwdContext, ShowPlaceContext, useRel(), NarrowContext, useNarrow`
+- **dictationAgain.test.ts** (27)
 - **draftStore.test.ts** (46)
 - **draftStore.ts** (111) — The words that are not Claude's yet, per session, kept on this device over a reload: the draft, · `interface Held, interface KeptChip, interface Draft, readDraft(), writeDraft(), forgetOld(), SEEN_WITHIN, TURN_UP, settleHeld(), joinDraft`
 - **entries.ts** (383) — Messages → what the transcript shows (A3 §2.4, pure; tested in `lib/cvEntries.test.ts`). · `type Step, type Piece, interface Turn, type Entry, interface EntryCache, entryCache, textOf, isStopNote, wasStopped(), isResultOnly(), NOTICE_KINDS, toEntries(), usesOf(), startsPiece()` +9
@@ -452,7 +454,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **lightBudget.ts** (47) — The AI light in a wall of working panes (round 2026-12-11, R13/R15). · `DRIFT_BUDGET, isCrowd, useCrowdedLights()`
 - **metaInfo.ts** (78) — Readers for `CvMeta`, including the fields the daemon adds from the statusline payload · `type MetaX, guessWindow, interface ContextInfo, contextOf(), shortTokens(), money(), span(), tasksRunning, fastOf, queuedOf`
 - **models.test.ts** (19)
-- **models.ts** (86) — Claude Code's model aliases (what `/model <alias>` takes), effort levels and permission modes, with Claude's … · `MODELS, modelName(), modelAlias(), EFFORTS, DEFAULT_EFFORT, EFFORT_NOTE, effortName, interface Mode, MODES, modeOf, TERMINAL_COMMANDS, contextLimit, ADVISORS, advisorValue()`
+- **models.ts** (81) — Claude Code's model aliases (what `/model <alias>` takes), effort levels and permission modes, with Claude's … · `MODELS, modelName(), modelAlias(), EFFORTS, DEFAULT_EFFORT, EFFORT_NOTE, interface Mode, MODES, modeOf, contextLimit, ADVISORS, advisorValue()`
 - **opened.ts** (61) — Which steps the reader has open, kept by the transcript and not by the row. A row is built anew · `type Opened, OpenedContext, FoldContext, useOpened(), foldParts()`
 - **pending.test.ts** (53)
 - **pending.ts** (133) — A message the owner just sent, shown at once while the CLI has not written it into its · `interface Pending, NO_FILE_AFTER, SLOW_AFTER, type Stall, newestPrompt(), taken(), stallOf(), pendingMessage(), keyOf, takeOver(), interface PendingPrompt, usePendingPrompt()`
@@ -468,12 +470,12 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **toolText.ts** (351) — Words and numbers for tool calls (pure, no React; tested in `lib/cvEntries.test.ts`): · `type Use, type Res, str, short, inputOf, type ToolMeta, interface Hunk, metaOf, toolTitle(), VERB, verbOf, toolArg(), isPathTool, isCodeArg` +21
 - **tools.tsx** (156) — What a tool call shows when its row is opened, with the library's parts: a command as · `CwdContext, useRel, picsOf(), picName, resultText, outputText(), Output(), ChangeDiff(), EditBody(), Todos(), StepBody(), hasBody()`
 - **transcriptData.ts** (316) — Entries → what the library's transcript parts need (pure; tested in `lib/cvKit.test.ts`). · `interface PromptTurn, promptTurns(), type TurnState, turnState(), turnFooter(), type StepLine, stepLines(), lookedTitle(), shortPath(), interface ToolLine, toolLine(), unknownTitle, wantsTo, toolMeta()` +13
-- **useChatSession.ts** (429) — What a chat keeps while its composer comes and goes (a tab switched, the terminal shown): · `interface Chip, flash, refused, interface ChatSession, useChatSession()`
+- **useChatSession.ts** (436) — What a chat keeps while its composer comes and goes (a tab switched, the terminal shown): · `interface Chip, flash, refused, interface ChatSession, useChatSession()`
 - **useConversation.ts** (59) — `useConversation(), interface Tasks, useTaskList()`
-- **useDictation.ts** (134) — Speech to text: records on this device (16 kHz mono PCM), the host's local model transcribes. · `interface DictationTo, type DictationPhase, useDictation()`
+- **useDictation.ts** (161) — Speech to text: records on this device (16 kHz mono PCM), the host's local model transcribes. · `writeDown(), interface DictationTo, type DictationPhase, useDictation()`
 - **useRunStep.ts** (42) — What Claude does right now ("Pondering", "Reading Composer.tsx", "Needs you · Question"), for a · `usePublishRunStep(), useRunStep()`
 - **useStickToBottom.ts** (201) — The transcript's scroll model (A3 §2.3): follow new output only while the reader is at the end, never · `interface StickView, interface StickOptions, useStickToBottom()`
-- **useTasks.ts** (118) — Background work of a session (subagents, background shells, monitors) for badges and the · `usePublishTasks(), useTasks(), useTasksOpener(), openTasksSheet()`
+- **useTasks.ts** (97) — Background work of a session (subagents, background shells, monitors) for badges and the · `usePublishTasks(), useTasks()`
 - **useWork.ts** (76) — React side of `work.ts`: one shared clock for elapsed times (ticks only while something that · `useNow(), useEndedAt(), useStripItems()`
 - **viewerPlace.ts** (31) — Where a picture lies in the viewer (pure; tested in `lib/viewerPlace.test.ts`): zoom `z`, moved by `x`/`y` fr… · `interface Place, MAX_ZOOM, WHOLE, clamp, kept(), zoomed()`
 - **work.ts** (263) — Background work of a conversation in one shape for every surface (pure, no React; tested in · `type WorkStatus, type WorkKind, KEEP_MS, BATCH_MS, GROUP_MIN, QUIET_MS, LOOP_LATE_MS, isLive, statusOf(), STATUS_WORD, kindOf(), loopLapsed(), isToolId, agentIdOf()` +16
@@ -499,7 +501,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **CodeView.tsx** (47) — Files explorer (D68): text and code with line numbers and light highlighting (highlight.ts), in · `CodeView`
 - **Crumbs.tsx** (46) — "project › src › components": each part goes back up to that folder. Always one line: what has no room · `crumbsFor(), Crumbs()`
 - **FileIcon.tsx** (19) — Files explorer: the git mark after a name, in words ("Modified", "New"; on a folder, what changed · `GitMark()`
-- **FileViewer.tsx** (571) — Files explorer (D68): one open file. Code and text with line numbers (CodeView, which stays smooth · `type ViewerChrome, FileViewer()`
+- **FileViewer.tsx** (572) — Files explorer (D68): one open file. Code and text with line numbers (CodeView, which stays smooth · `type ViewerChrome, FileViewer()`
 - **FilesPane.tsx** (208) — Files explorer (D67), desktop: a pane next to the agents. One row of controls (back, the path down · `FilesPane()`
 - **FolderView.tsx** (432) — Files explorer: one folder. A filter field (and a name search through everything below) and the view · `interface FolderViewProps, FolderView()`
 - **PhoneFiles.tsx** (88) — Files explorer (D67), phones: each folder and each file is its own page in the router · `FilesFolderPage(), FilePage()`
@@ -510,9 +512,9 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **highlight.ts** (191) — A small syntax highlighter for the file viewer: comments, strings, numbers, keywords, types, · `type TokenClass, interface Token, type Line, MAX_HIGHLIGHT, highlight()`
 - **hooks.ts** (366) — Files explorer: loading a folder (kept per path, so going back shows it at once and refreshes · `useFolderReady(), interface FolderState, useFolder(), useFilesStamp, useFolderFollows(), useFileSearch(), interface OpenFile, interface FileState, useFile()`
 - **model.test.ts** (79)
-- **model.ts** (317) — Files explorer (D67): the pure parts. What kind of file this is, how to sort a folder, the · `type FileKind, PREVIEW_BYTES, MAX_TEXT, MAX_MEDIA, CHUNK, langOf(), kindOf(), type DiskLook, diskMoved(), type SortKey, interface Sort, sortEntries(), filterEntries(), interface Crumb` +26
+- **model.ts** (316) — Files explorer (D67): the pure parts. What kind of file this is, how to sort a folder, the · `type FileKind, PREVIEW_BYTES, MAX_TEXT, MAX_MEDIA, CHUNK, langOf(), kindOf(), type DiskLook, diskMoved(), type SortKey, interface Sort, sortEntries(), filterEntries(), interface Crumb` +25
 - **prefs.ts** (29) — Files explorer (D67): how this device likes its folders shown (sort, hidden files, wrapping). · `useFilePrefs`
-- **send.ts** (67) — Files explorer (D68): "Send to agent" puts a file's path into an agent's next message. A Claude · `takeInsert(), putInDraft(), agentsFor(), sendPathTo()`
+- **send.ts** (57) — Files explorer (D68): "Send to agent" puts a file's path into an agent's next message. A Claude · `takeInsert(), putInDraft(), agentsFor(), sendPathTo()`
 - **support.ts** (10) — Files explorer (D68): whether the computer's service knows the `file_*` requests. It lists · `useFilesSupported()`
 - **upload.ts** (98) — Sending a file to the computer in pieces: the Files explorer's uploads (api.ts `uploadInto`) and · `uploadWords, UPLOAD_RATE, class UploadStopped, isLost, interface Piece, interface SendOptions, sendInPieces()`
 
@@ -522,11 +524,11 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## packages/app/src/components/phone/
 - **AgentLayer.tsx** (220) — An agent's screen over the tabs: it comes in from the trailing edge, leaves the way it came, and · `useAgentLayer()`
-- **AgentScreen.tsx** (378) — Phones: one agent, full screen (D96). Written as "a bar, then content" inside the shell: · `type AgentBody, AgentScreen()`
+- **AgentScreen.tsx** (397) — Phones: one agent, full screen (D96). Written as "a bar, then content" inside the shell: · `type AgentBody, AgentScreen()`
 - **AgentsInbox.tsx** (83) — Phones: the Agents tab, the app's home. Every agent across all projects, sorted by what it needs · `useInbox(), AgentsInbox()`
 - **ConnectionBanner.tsx** (61) — Phones: when the computer has been out of reach for a few seconds, one calm notice says why · `useConnectionWords(), ConnectionNotice(), OfflineContext, useOffline`
 - **NewAgentMenu.tsx** (105) — Phones: "+" on Agents and on a project's page. A menu that pours out of the "+" (Fluid Goo's · `NewAgentMenu()`
-- **PhoneApp.tsx** (376) — Phones (D96): Fluid Goo's MobileShell with two spaces, chosen by the phone router's route · `PhoneApp()`
+- **PhoneApp.tsx** (366) — Phones (D96): Fluid Goo's MobileShell with two spaces, chosen by the phone router's route · `PhoneApp()`
 - **PhonePageFrame.tsx** (55) — The phone's page frame (D96): what `<Page>` from @neuralagent/ui becomes on a phone. One title · `PhonePageFrame()`
 - **ProjectsPage.tsx** (241) — Phones: the Projects tab (every project folder on the computer, its state at a glance) and one · `ProjectsPage(), ProjectPage()`
 - **Waiting.tsx** (18) — Phones: before the computer's state is in (cold start, reconnect, "Continue anyway" on the launch · `useHasState, Waiting()`
@@ -537,30 +539,34 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## packages/app/src/components/settings/
 - **AboutPanel.tsx** (248) — Settings → About and updates: which version runs, whether a newer one is out, what is new, and · `AboutPanel()`
 - **AgentsPanel.tsx** (182) — Settings → Agents: which agent New agent starts, how Claude agents open (chat or · `rememberInstallTarget(), AgentsPanel()`
-- **AppearancePanel.tsx** (251) — Settings → Appearance: light or dark, the accent, how clear the glass is and how much of the · `modeLabel, backgroundDetail, AppearancePanel()`
+- **AppearancePanel.tsx** (220) — Settings → Appearance: light or dark, the accent, how clear the glass is and how much of the · `modeLabel, backgroundDetail, AppearancePanel()`
 - **CallsPanel.tsx** (118) — Settings → Calls: how Neural sounds in a call (voice and pace, kept by the computer) and, on a · `CallsPanel()`
 - **DictationHistory.tsx** (119) — Settings → Voice → Recent dictations (D85): the last dictations of the computer, so a text is · `useVoiceStatus(), DictationHistory()`
 - **DiscordPanel.tsx** (206) — Settings → Discord (D72): a privacy preset, what each part of the card shows, and a live preview · `DiscordPanel()`
 - **KeyText.tsx** (11) — A computer's key to compare by eye: groups of four, four to a line, the same on both screens. · `KeyText()`
-- **LightPreview.tsx** (44) — Settings → Appearance → AI light: a sample pane with its prompt bar that wears the light exactly as · `LightPreview()`
+- **LeftFolders.tsx** (177) — Settings → Workspaces: the folders agents worked in on their own (git worktrees NeuralAgent made) that no · `LeftFolders()`
+- **LookChoices.tsx** (90) — Settings → Appearance: the two choices that are pure taste, in pictures. "Light around agents" (when a pane's · `LightChoice(), AllowChoice()`
 - **McpPanel.tsx** (268) — Settings → MCP servers: the servers every agent started here gets. Secret values live in the · `McpPanel(), mcpDetail()`
 - **NeuralPanel.tsx** (126) — Settings → Neural: which model Neural, the orchestrator, runs on. Bring your own key: it goes · `PROVIDERS, NeuralPanel()`
 - **NotificationsPanel.tsx** (217) — Settings → Notifications: when an agent finishes, needs you or fails, this device plays a · `useAlertsSummary(), NotificationsPanel()`
+- **PictureChoice.tsx** (60) — A setting that is a matter of taste: a few choices side by side, each a small picture of what it does, as mac… · `interface PictureOption, PictureChoice()`
 - **PrivacyPanel.tsx** (204) — Settings → Privacy and support (docs/notes/insights.md): the anonymous usage ping (on unless · `PrivacyPanel(), ReportForm()`
 - **ProfilesPanel.tsx** (154) — Settings → Profiles: your own launch profiles (an agent CLI with extra arguments, for example · `profileDetail(), profileKey, ProfilesPanel()`
 - **RemotePanel.tsx** (349) — Settings → Remote access (on the computer): invite-only sign-in, then the switch, "Add phone", · `RemotePanel()`
 - **ScreenCorners.tsx** (92) — Settings → Appearance → Screen corners (phones only): the radius of the screen-edge light. Auto · `hasScreenCorners, ScreenCorners()`
-- **SystemPanel.tsx** (470) — Settings → System (D58-D60): the computer's permissions, how NeuralAgent starts, whether the · `toSetUp, systemSummary(), SystemPanel(), ServiceDetail()`
+- **SystemPanel.tsx** (475) — Settings → System (D58-D60): the computer's permissions, how NeuralAgent starts, whether the · `toSetUp, SystemPanel(), ServiceDetail()`
 - **VoicePanel.tsx** (303) — Settings → Voice: dictation, the wake word and the voice models of the computer. On the · `VoicePanel()`
 - **WallpaperPicker.tsx** (42) — Settings → Appearance → Background: "None" (the window's own light, the default) and the nine · `WallpaperPicker()`
-- **WorkspacesPanel.tsx** (124) — Settings → Workspaces: rename, approve and remove project folders, from any device. An approved · `WorkspacesPanel(), WorkspaceDetail()`
+- **WorkspacesPanel.tsx** (126) — Settings → Workspaces: rename, approve and remove project folders, from any device. An approved · `WorkspacesPanel(), WorkspaceDetail()`
 - **YourReports.tsx** (68) — Settings → Privacy and support → "Your reports": the problem reports sent from this account and · `YourReports()`
-- **kit.tsx** (206) — Small shared pieces of the Settings sections: the daemon's settings with a setter, error toasts, · `fail, useSettings(), interface Ask, useConfirm(), Value(), Path(), PathLine(), Tile(), Controls(), Block(), Fold(), Actions(), Stack(), SwitchRow()` +2
+- **coming.test.ts** (26)
+- **coming.ts** (17) — Changes sent and not yet answered, per computer. · `sendPatch()`
+- **kit.tsx** (207) — Small shared pieces of the Settings sections: the daemon's settings with a setter, error toasts, · `fail, useSettings(), interface Ask, useConfirm(), Value(), Path(), PathLine(), Tile(), Controls(), Block(), Fold(), Actions(), Stack(), SwitchRow()` +2
 - **nav.ts** (13) — Lets a settings page open a detail page above itself (phones: pushed; desktop: right column), · `interface SettingsNav, SettingsNavCtx, useSettingsNav`
 - **path.test.ts** (22)
 - **path.ts** (15) — Paths and command lines in Settings rows (kit.tsx Path): pure, tested in path.test.ts. · `tildePath(), pathPieces()`
-- **searchIndex.test.ts** (79)
-- **searchIndex.ts** (140) — What Settings search knows: every section (title, group, extra words) and the rows inside them · `type GroupId, GROUPS, interface SectionMeta, SECTIONS, interface IndexRow, ROWS, matches(), interface SearchResult, searchSettings(), sectionMeta`
+- **searchIndex.test.ts** (97)
+- **searchIndex.ts** (156) — What Settings search knows: every section (title, group, extra words) and the rows inside them · `type GroupId, GROUPS, interface SectionMeta, SECTIONS, interface IndexRow, ROWS, matches(), interface SearchResult, searchSettings(), powerRowsMissing, awakeWaitingShows, awakeWaitingNote, sectionMeta`
 - **sections.tsx** (175) — The sections of Settings: which exist on this device, what each shows in the list (symbol, a · `interface Detail, interface SectionDef, interface SectionGroup, useSections()`
 - **warm.ts** (56) — What the sections of Settings ask the computer. Asked as soon as Settings opens (`warmSettings`), so a section · `KEPT, askStatus, askHost, askAudit, askDiscord, warmSettings()`
 
@@ -572,12 +578,17 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## packages/app/src/components/tour/
 - **AppTour.tsx** (149) — One tour on the real screen: Fluid Goo's `Tour` with steps from lib/tours.ts. It first makes the · `type TourEnd, AppTour()`
-- **NotesSheet.tsx** (98) — The frame for release notes and the update offer: a `Dialog` on the desktop (it stacks above the · `interface NotesAction, NotesSheet()`
+- **NotesSheet.tsx** (101) — The frame for release notes and the update offer: a `Dialog` on the desktop (it stacks above the · `interface NotesAction, NotesSheet()`
 - **StartMoments.tsx** (194) — What the app shows by itself after a start, one thing at a time: the launch screen lifts, then · `StartMoments()`
 - **focusRings.test.ts** (26)
 - **focusRings.ts** (71) — Focus rings are for the keyboard (the owner's W4 and the audit's A3): after a click or a tap, and · `isTextTarget(), isKeyboardUse(), installFocusRings()`
 - **moments.ts** (6) — What the start moments show right now, for the other overlays that must wait their turn (the · `useStartMoment`
 - **screen.ts** (100) — The tour's eyes and hands on the real screen: is a target visible, is something modal up, and · `isVisible(), visibleEl(), onScreen, modalUp, type Prepared, prepare(), settle()`
+
+## packages/app/src/components/trees/
+- **TreeQuestions.tsx** (100) — The questions about an agent's own folder, one at a time: it is closed with work in it, that work · `TreeQuestions()`
+- **TreeRow.tsx** (72) — A finished agent has work in its own folder: one calm row over the prompt bar, with what is in it · `useTreeRow()`
+- **tree.ts** (160) — An agent's own folder (its git worktree) at the end of its work: what is in it, and the three · `type TreeAsk, useTreeAsk, useTreeWork(), lookAt, mergeInTurn, useTreeAnswers(), useCloseAsk()`
 
 ## packages/app/src/components/usage/
 - **usage.test.ts** (112)
@@ -616,7 +627,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **twins.test.ts** (13)
 - **twins.ts** (19) — Panes whose agents share a name (two agents nobody named: both are called "Gemini", A14 of the · `twinNumbers()`
 - **useSeen.ts** (31) — Sends `session_seen` for finished agents you have looked at (D97; the rules and timing are in · `useSeen()`
-- **useWorkspace.ts** (294) — The workspace's data and everything you can do to it, apart from how it looks (WorkspaceView, · `interface PaneActions, type Ask, type TabStart, sessionsOf, useWorkspaceSessions(), useWorkspace(), type WorkspaceApi`
+- **useWorkspace.ts** (302) — The workspace's data and everything you can do to it, apart from how it looks (WorkspaceView, · `interface PaneActions, type Ask, type TabStart, sessionsOf, useWorkspaceSessions(), useWorkspace(), type WorkspaceApi`
 - **wallMotion.ts** (108) — How the wall moves: every frame goes from where it is seen to its new place, once, all together. · `MOVE_MS, interface Move, wallAtRest, canMove, hold(), class WallMotion`
 - **wallShown.ts** (34) — Is this wall on screen? (R19) Kept tabs and kept workspaces stay mounted behind the one in · `class WallFlag, WallShownContext, useWallShown()`
 - **warm.ts** (45) — What the next click will need is ready before it comes (D114), so the first time is like the tenth: · `useAimed, aim(), useIdleCount()`
@@ -638,7 +649,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **archive.ts** (14) — Shelved features (D98, the owner's call on 2026-12-09): Neural (the orchestrator's page), · `ARCHIVED, type ArchivedFeature, isArchived`
 - **boxes.test.ts** (76)
 - **boxes.ts** (147) — Where every pane of a tab stands: the split tree (lib/layout.ts) as boxes on one flat wall. · `interface Span, interface Box, interface Seam, WHOLE, ALONE, layOut(), css, interface Px, interface Units, px, roomPx, fold(), belowBar(), nearest()` +1
-- **buttonOrder.test.ts** (78) — Where the yes stands is one switch, `YES_FIRST` in packages/ui (D125): a habit must not hit the wrong
+- **buttonOrder.test.ts** (89) — Where the yes stands is one choice of the person, "Allow button" (D125, D129): a habit must not hit the wrong
 - **call.ts** (533) — A call with Neural. The daemon does the listening and the speaking (local speech models); · `useCall, callLevel, interface CallStart, startCall(), endCall(), muteCall(), holdCall(), resumeCall(), interruptCall(), useCallWarm(), playPreview()`
 - **callState.test.ts** (59)
 - **callState.ts** (93) — Pure rules of a call with Neural (no DOM; tested in `callState.test.ts`): what the call screen · `ANSWER_TIMEOUT_MS, READY_TIMEOUT_MS, OFFLINE_TIMEOUT_MS, AUDIO_START_MS, WAKE_IDLE_MS, wakeIdle, type CallNotice, type CallHold, callSubtitle(), runningTime(), canCall, type CallPlace, micErrorText(), errorNote()` +2
@@ -651,7 +662,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **containerUnits.test.ts** (12)
 - **containerUnits.ts** (27) — Container queries at another interface size (desktop). WebKit compares a container whose width comes from its · `ROOT_PX, pxToRem, containerUnits`
 - **cover.ts** (31) — A layer that covers what is under it (a picture, a subagent's transcript, the terminal): the keyboard goes · `useCover()`
-- **cvBounded.test.ts** (160) — Message `i` of a long run: every 100th is a prompt, then text, a call and its result in turn.
+- **cvBounded.test.ts** (173) — Message `i` of a long run: every 100th is a prompt, then text, a call and its result in turn.
 - **cvComposer.test.ts** (298) — Composer and controls logic of the Claude view: command catalogue, prompt kinds and keys, queue, rewind.
 - **cvEntries.test.ts** (181)
 - **cvImages.test.ts** (55)
@@ -713,6 +724,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **reportDraft.test.ts** (15)
 - **reportDraft.ts** (30) — The problem report somebody is writing (Settings → Privacy and support): it stays until it is sent, whatever · `interface ReportDraft, EMPTY, useReportDraft, contactOk, wholeReport()`
 - **reports.ts** (35) — "Your reports" (D91): the signed-in account's own problem reports with the answers they got. · `interface ReportAnswer, interface MyReport, reportsSupported, reportsMine(), reportDate()`
+- **runIsland.test.ts** (30)
+- **runIsland.ts** (25) — The run island over an agent's screen on the phone (AgentScreen.tsx): what it says, and when it is there. · `runOf(), islandShown`
 - **serviceSwitch.test.ts** (156)
 - **serviceSwitch.ts** (146) — After an app update the background service of the old version keeps running, because the agents · `interface SwitchCost, switchCost(), runs, unsure, costsNothing, commandList(), costLines(), waitNote(), serviceSwitch()`
 - **settingsRoute.test.ts** (83)
@@ -735,6 +748,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **time.ts** (11) — "5 min ago", "3 h ago", or the date for anything older than a month. · `ago()`
 - **tours.test.ts** (104)
 - **tours.ts** (183) — The tours: coach marks that point at the real screen (Fluid Goo's `Tour`), by `data-tour` · `type Shell, type TourAction, interface TourStepDef, interface TourDef, WELCOME, TOURS, tourFor(), tourRefs(), actionsFor(), tourReady(), interface TourStepShown, fillText(), stepsOnScreen(), isWindow()`
+- **treeWords.test.ts** (65)
+- **treeWords.ts** (73) — What is said about an agent's own folder (its git worktree): what is in it, and what of it is nowhere else. · `nothingLost, isFinished, stillRuns, goesOn, hasWork, filesWords, stateWords(), lossWords, discardText(), discardAsk(), mergeWords, solveWords, leftWords(), notOpen` +2
 - **trouble.test.ts** (12)
 - **trouble.ts** (43) — Something went wrong with what the computer keeps for you (its saved state could not be read, or · `useTrouble()`
 - **troubleWords.ts** (6) — The first sentence, and the rest as the quieter line under it. · `inTwo()`
@@ -780,10 +795,10 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **index.ts** (26) — Everything, for projects that install the whole library. Copy-in projects · `useWallpaperUrl, wallpaperTile`
 
 ## packages/ui/ui/components/ai/
-- **Ask.tsx** (36) — Yes and no, the same way everywhere (D125): in the agents list, in a Claude chat, on Neural's cards, on · `useYesFirst(), AllowDeny()`
+- **Ask.tsx** (40) — Yes and no, the same way everywhere (D125): in the agents list, in a Claude chat, on Neural's cards, on · `useYesSide, useInstead(), AllowDeny()`
 - **AssistantOrb.tsx** (24) — Luna's presence in chat: the voice orb, driven by assistant state. · `AssistantOrb()`
 - **Composer.tsx** (308) — Composer, SendButton and ComposerDock. · `type Attachment, interface ComposerHandle, interface ComposerProps, Composer(), SendButton(), ComposerDock()`
-- **ConfirmCard.tsx** (57) — ConfirmCard: Fluid Goo's `PermissionPrompt`, controlled. · `type Decision, interface ConfirmCardProps, ConfirmCard()`
+- **ConfirmCard.tsx** (55) — ConfirmCard: Fluid Goo's `PermissionPrompt`, controlled. · `type Decision, interface ConfirmCardProps, ConfirmCard()`
 - **EmptyChatHero.tsx** (41) — EmptyChatHero: Fluid Goo's `ChatGreeting`. · `interface EmptyChatHeroProps, EmptyChatHero()`
 - **Message.tsx** (111) — Messages: Fluid Goo's `ChatMessage`, `ChatAction` and `Divider`. · `interface UserBubbleProps, interface AssistantMessageProps, type Feedback, interface MessageActionsProps, UserBubble(), AssistantMessage(), MessageActions(), ChatDivider()`
 - **Sources.tsx** (90) — Sources. Fluid Goo has no citation part, so these are built from its · `interface Source, SourceIcon(), Citation(), SourceCards(), SourceStack()`
@@ -797,7 +812,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## packages/ui/ui/components/core/
 - **Activity.tsx** (59) — ActivityMark. Fluid Goo has no activity mark, so it is built from · `type Activity, ACTIVITY_LABEL, ACTIVITY_RANK, topActivity(), ActivityMark()`
-- **Answers.tsx** (19) — Two buttons that belong together, in the order of `YES_FIRST` (lib/yesFirst.ts). · `Answers()`
+- **Answers.tsx** (11) — Two buttons that belong together, in the order the person chose (lib/yesFirst.ts). · `Answers()`
 - **Avatar.tsx** (29) — Avatar and AvatarStack: Fluid Goo's `Avatar` and `AvatarGroup`. · `Avatar(), AvatarStack()`
 - **Button.tsx** (78) — Button and IconButton: Fluid Goo's `Button`, same props as ours. · `type ButtonVariant, type ButtonSize, interface ButtonProps, type IconButtonVariant, Button(), IconButton()`
 - **Chips.tsx** (74) — Chips, ToggleChip and Pill. · `interface ChipOption, type Tone, TONE, Chips(), ToggleChip(), Pill()`
@@ -830,7 +845,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **Disclosure.tsx** (115) — Disclosure and InlinePicker, same props as ours. · `interface PickerOption, Disclosure(), InlinePicker()`
 - **Menu.tsx** (165) — Menu: Fluid Goo's pull-down (`fg-popover fg-list`), same props as ours. · `interface MenuEntry, menuKeys(), Menu()`
 - **MenuList.tsx** (94) — Menu rows: Fluid Goo's menu list (`fg-list`), same props as ours. · `menuHeight(), MENU_SURFACE, MenuItems()`
-- **PromptDialog.tsx** (76) — One line of text to type, such as a new name. fluid-goo gap: its own PromptDialog has a fixed order of the · `PromptDialog()`
+- **PromptDialog.tsx** (76) — One line of text to type, such as a new name. As fluid-goo's own, but it stays open and says why · `PromptDialog()`
 - **Sheet.tsx** (230) — Sheet: Fluid Goo's Drawer and Dialog, same props as ours. · `interface SheetProps, Sheet()`
 - **Toast.tsx** (102) — Toasts (D96): the app's way to raise one, on Fluid Goo's one toast stack. `FluidApp` (DesignRoot) · `type ToastTone, interface ToastOptions, interface ToastHandle, toast, Toaster()`
 - **fluidParts.tsx** (55) — Shared pieces of the fluid overlays. Not exported from the package. · `usePresence(), FgPortal(), FgClose()`
@@ -838,32 +853,34 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **index.ts** (11)
 
 ## packages/ui/ui/fluid/
-- **DesignRoot.tsx** (32) — Root of the app (D96): Fluid Goo's `FluidApp`. It carries the theme (from our light/dark · `DesignRoot()`
+- **DesignRoot.tsx** (42) — Root of the app (D96): Fluid Goo's `FluidApp`. It carries the theme (from our light/dark · `DesignRoot()`
 - **Wallpaper.tsx** (47) — The wallpaper behind the window and the phone (R9), drawn as the first child of `FluidApp`: · `wallpaperTile, useWallpaperUrl(), Wallpaper()`
 
 ## packages/ui/ui/lib/
 - **agentMarks.test.ts** (52) — Agents of the catalog that show the terminal symbol, each with its reason (no usable mark, not allowed, …).
 - **agentMarks.ts** (159) — The real marks of the agent CLIs, as plain data: paths on a 24-unit grid and their colours. No React and no · `type MarkColor, interface MarkShape, interface AgentMark, AGENT_MARKS, type AgentMarkId, agentMarkId(), type MarkTone, markFill(), agentMarkSvg()`
 - **aiLight.ts** (21) — The AI light for this surface (design.ts): what was chosen in Settings, else the default of the desktop or · `useLight(), useAiLight()`
-- **chrome.test.ts** (63)
-- **chrome.ts** (97) — Pure rules behind the phone chrome (keyboard, hide-on-scroll, toasts), kept free of · `type KeyboardPlatform, interface ViewportSample, interface KeyboardState, KB_MIN, keyboardState(), detectPlatform(), interface ScrollSample, interface HideState, HIDE_START, hideStep(), neighbour()`
+- **chrome.test.ts** (47)
+- **chrome.ts** (64) — Pure rules behind the phone chrome (keyboard, hide-on-scroll, toasts), kept free of · `type KeyboardPlatform, interface ViewportSample, interface KeyboardState, KB_MIN, keyboardState(), detectPlatform(), neighbour()`
 - **cn.ts** (5) — Joins class names, skipping falsy values. No merging: components never need to override their own classes. · `cn()`
-- **design.test.ts** (39)
-- **design.ts** (153) — The look of the app (D96). NeuralAgent is drawn with Fluid Goo (the `fluid-goo` package); the · `FLUID_ACCENTS, type FluidAccent, fluidAccentColor, type RunBarLight, type EdgeLight, interface AiLight, RUN_BAR_LIGHTS, EDGE_LIGHTS, AI_LIGHT_DEFAULT, AI_LIGHT_PHONE, AI_LIGHT_OFF, type ChosenLight, aiLightOf(), interface FluidPrefs` +9
+- **design.test.ts** (62)
+- **design.ts** (166) — The look of the app (D96). NeuralAgent is drawn with Fluid Goo (the `fluid-goo` package); the · `FLUID_ACCENTS, type FluidAccent, fluidAccentColor, type RunBarLight, type EdgeLight, interface AiLight, RUN_BAR_LIGHTS, EDGE_LIGHTS, AI_LIGHT_DEFAULT, AI_LIGHT_PHONE, AI_LIGHT_OFF, RUN_BAR_OF, type ChosenLight, aiLightOf()` +11
 - **focus-trap.ts** (63) — Keyboard focus for sheets, dialogs and menus: Tab stays inside while open, · `focusableIn(), useFocusTrap()`
-- **haptics.ts** (25) — One haptics API. Web: navigator.vibrate (Android Chrome; iOS ignores it). · `type Haptic, setHapticDriver(), haptic()`
-- **hooks.ts** (76) — `useKeyboard, keyboardNow, DESKTOP, useMediaQuery(), useDesktop, useFinePointer, useReducedMotion, useKeyboardOpen(), useHideOnScroll(), useLatest(), MOD_KEY`
+- **haptics.ts** (18) — One haptics API. Web: navigator.vibrate (Android Chrome; iOS ignores it). · `type Haptic, haptic()`
+- **holdPresses.test.ts** (33) — A click as the window hears it: `inside` a dialog or not, by hand (detail 1) or by a key (0).
+- **holdPresses.ts** (24) — The buttons of an open dialog changed sides (the choice was made in another window): a click on its way to · `HOLD_MS, holdPresses()`
+- **hooks.ts** (40) — `useKeyboard, keyboardNow, DESKTOP, useMediaQuery(), useDesktop, useFinePointer, useReducedMotion, useKeyboardOpen(), useLatest(), MOD_KEY`
 - **keyboard.ts** (97) — The on-screen keyboard, once for the whole app (C3): one listener set feeds a tiny store, · `keyboardNow, useKeyboard()`
 - **layers.test.ts** (14)
-- **layers.ts** (105) — Overlay stack for sheets, menus, context menus, search, lightboxes. · `configureLayers(), closedOnTop(), isTopLayer, openLayerCount, useLayer()`
-- **motion.ts** (91) — Motion vocabulary. The dashboard grew 14 hand-typed spring pairs; they all · `SPRING, squashFor(), type SpringName, EASE, rise(), prefersReducedMotion(), TICK, springPoints(), pointAt()`
+- **layers.ts** (96) — Overlay stack for sheets, menus, context menus, search, lightboxes. · `closedOnTop(), isTopLayer, openLayerCount, useLayer()`
+- **motion.ts** (60) — Motion vocabulary. The dashboard grew 14 hand-typed spring pairs; they all · `SPRING, squashFor(), type SpringName, EASE, rise(), prefersReducedMotion()`
 - **navigation.tsx** (132) — Phone navigation: where "back" goes, and how pages move. · `interface NavBack, NavBackProvider, useNavBack(), PUSH, NavPage()`
 - **neuralmarke.ts** (140) — Kopie des Zeichners aus ~/Documents/neuralmarke (src/marke.mjs, Logo-System „Impuls“), nur mit Typen. · `FARBEN, ZUSTAENDE, type Zustand, type Stufe, type Geruest, type SvgOpt, STUFEN, stufeFuer, geometrie(), zeitplan(), CSS, svg(), HUB, AGENT`
-- **surface.tsx** (118) — Surface: where overlays portal to and which layout mode applies. · `type LayoutMode, Surface(), useLayoutMode(), usePortalTarget(), surfaceHeight(), useSurfaceHeight(), useKeyboardInset(), ShellProvider, useShell(), useWidthMode()`
+- **surface.tsx** (105) — Surface: where overlays portal to and which layout mode applies. · `type LayoutMode, Surface(), useLayoutMode(), usePortalTarget(), surfaceHeight(), useSurfaceHeight(), useKeyboardInset(), ShellProvider, useShell()`
 - **tokens.ts** (103) — JS side of the tokens, for canvases, SVG and inline styles that cannot use · `color, GLOW, TAG_COLORS, SERIES, AMBIENT, type AmbientName, AMBIENT_POSE, SIGNALS, type Signal, PLACES, type Place, ACCENTS, type Accent, GLASS_LEVELS` +6
 - **wallpaper.test.ts** (16)
 - **wallpaper.ts** (63) — The wallpaper behind the window (R9): nine design renders from the Fluid Goo library (Blender, · `WALLPAPERS, type WallpaperId, wallpaperOf, wallpaper, useWallpaper, setWallpaper()`
-- **yesFirst.ts** (32) — Where the yes stands, in every dialog, form, sheet, permission card, the Agents page and the phone (D125): · `YES_FIRST, inOrder, putYesFirst()`
+- **yesFirst.ts** (43) — Where the yes stands, in every dialog, form, sheet, permission card, the Agents page and the phone (D125, D12… · `type YesSide, inOrder, putInstead()`
 
 ## scripts/
 - **android-dev.sh** (16) — Local relay (test sign-in; real FCM if NA_FCM_SERVICE_ACCOUNT names a service account file) and a throwaway d…
@@ -918,7 +935,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **wv.mjs** (21) — Evaluate JS in the Android app's WebView over raw CDP and print the result + recent console.
 
 ## scripts/dev/ask/
-- **check.mjs** (1773) — Attacks on a yes to an agent: everything here once let something run that nobody had read, or
+- **check.mjs** (1817) — Attacks on a yes to an agent: everything here once let something run that nobody had read, or
 - **cli.mjs** (186) — Stand-in for the Claude CLI: draws its dialogs like the real one, fires the real hooks, and
 - **kit.mjs** (277) — The stage for the checks of a yes: a test daemon with stand-in Claude sessions (cli.mjs), the UI · `connect, sleep, HOME, PORT, alone(), stage(), extra(), end(), frozen(), ctl, logs(), waitLog(), answers, yes` +21
 - **pdf.mjs** (64) — A PDF of a project whose link leads to a page that wants the whole window: the file has to come back, and the
@@ -926,7 +943,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## scripts/dev/eyes/
 - **bar.mjs** (62) — The prompt bar and its card as the eyes' checks use them (checks/prompt, pickers, permission). · `sleep, standIn, stageOf, inBar, words, focused, typesOn(), chat(), clear(), gone, picture, paste, inBackground()`
-- **check.mjs** (163) — Click tests in the real Mac window: every fault that was found there once stays found.
+- **check.mjs** (165) — Click tests in the real Mac window: every fault that was found there once stays found.
 - **inside.mjs** (12) — For click tests: states of the computer that a test cannot (or must not) really bring about: an account, an · `inside, ask, say`
 - **metrics.mjs** (127) — Numbers from a film: what moved, flashed, jumped or came late. Pure functions (tested). · `tiles(), changes(), flashes(), jumps(), longest, measure(), compare()`
 - **metrics.test.mjs** (40)
@@ -949,12 +966,13 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **pictures.mjs** (224) — Pictures in the chat, the viewer over it, and the switch between chat and terminal. · `cases`
 - **preview.mjs** (196) — The preview: a page beside the agents, from a server of our own. · `cases`
 - **prompt.mjs** (272) — The prompt bar: typing, drafts, attachments, dictation, the queue. · `cases`
-- **settings.mjs** (554) — Settings: the window and every section in it but Voice (voice.mjs) and About (about.mjs). · `title, isOpen, open(), shut(), rests, says, question, answered, pick, yes, press, cases`
+- **settings.mjs** (611) — Settings: the window and every section in it but Voice (voice.mjs) and About (about.mjs). · `title, isOpen, open(), shut(), rests, says, question, answered, pick, yes, press, cases`
 - **shell.mjs** (483) — The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark. · `PLACE, wholeAllTheWay(), rest, FLOAT, leaves(), inPlace, comesAsOne(), cases`
 - **sidebar.mjs** (309) — The sidebar: pages, workspaces and their agents, the menus of its rows, search, Add workspace, the account. · `cases`
 - **steps.mjs** (281) — What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrot… · `cases`
 - **tabs.mjs** (225) — The workspace's bar: tabs, their dialogs and menus, Layout, New agent, the branch. · `AGENT, STOP, inPane, calm, whole, cases`
 - **terminal.mjs** (137) — The terminal: its menu, its text, the keyboard, what a new size does. · `cases`
+- **trees.mjs** (143) — The end of an agent's own folder (its git worktree): the row over the prompt bar, the question when it · `cases`
 - **usage.mjs** (120) — The Usage page: what is left of the plan, the cost, the rankings, the token table. The figures come · `cases`
 - **voice.mjs** (152) — Voice: the section, the recent dictations, and the call screen that "Hey Neural" opens. · `cases`
 - **workspaces.mjs** (141) — Adding a workspace: folders, a new folder, another computer; removing one. (Nothing real is reached.) · `cases`

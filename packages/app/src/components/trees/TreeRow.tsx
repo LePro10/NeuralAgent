@@ -1,7 +1,7 @@
 // A finished agent has work in its own folder: one calm row over the prompt bar, with what is in it
 // (a press on it opens the changes) and the three answers. Styles: trees.css.
 import type { Session } from "@neuralagent/protocol";
-import { YES_FIRST } from "@neuralagent/ui";
+import { useYesSide } from "@neuralagent/ui";
 import { ArrowTriangleBranchIcon, Button } from "fluid-goo";
 import { useEffect, useRef, useState } from "react";
 import { filesWords, mergeWords, stateWords, stillRuns } from "../../lib/treeWords";
@@ -20,6 +20,7 @@ export function useTreeRow(session: Session | undefined, touch = false, done?: (
 
 function TreeRow({ session, work, touch, done }: { session: Session; work: NonNullable<ReturnType<typeof useTreeWork>>; touch: boolean; done?: () => unknown }) {
   const { merge, discard, keep } = useTreeAnswers();
+  const side = useYesSide();
   const show = useChanges((c) => c.show);
   const [busy, setBusy] = useState(false);
   const came = useRef(0);
@@ -64,7 +65,7 @@ function TreeRow({ session, work, touch, done }: { session: Session; work: NonNu
           <span className="na-tree__state">{work.into_gone ? `${work.into_gone}, where it began, is gone` : state}</span>
         </span>
       </button>
-      <span className="na-tree__answers">{YES_FIRST ? answers.reverse() : answers}</span>
+      <span className="na-tree__answers">{side === "left" ? answers.reverse() : answers}</span>
     </div>
   );
 }

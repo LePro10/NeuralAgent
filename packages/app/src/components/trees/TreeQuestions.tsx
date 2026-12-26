@@ -1,6 +1,6 @@
 // The questions about an agent's own folder, one at a time: it is closed with work in it, that work
 // would be lost, or it could not be merged. One place for the window and the phone (App.tsx).
-import { YES_FIRST, inOrder, toast } from "@neuralagent/ui";
+import { inOrder, toast, useYesSide } from "@neuralagent/ui";
 import type { DialogAction } from "fluid-goo";
 import { useRef } from "react";
 import { useClient, useDaemon } from "../../lib/store";
@@ -13,6 +13,7 @@ export function TreeQuestions() {
   const { ask, set } = useTreeAsk();
   const client = useClient();
   const { merge, discard, discardNow } = useTreeAnswers();
+  const side = useYesSide();
   // The words stay while the dialog goes.
   const last = useRef<TreeAsk | null>(null);
   if (ask) last.current = ask;
@@ -55,7 +56,8 @@ export function TreeQuestions() {
         text: work
           ? `${busy}Its own folder has ${filesWords(w)}${state ? ` (${state})` : ""} that ${w.into ?? "the project"} does not have. A folder you keep is in Settings, Workspaces.`
           : `${busy}Only its own folder has ${lossWords(w.only_here)}. A folder you keep is in Settings, Workspaces.`,
-        actions: YES_FIRST ? actions.reverse() : actions,
+        // (The library turns a pair by itself, not three.)
+        actions: side === "left" && actions.length > 2 ? actions.reverse() : actions,
       };
     }
     if (a.kind === "discard")
