@@ -47,7 +47,10 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - What a background command writes can be read while it runs. Arabic and Hebrew answers read from the right.
 - Pictures open out of their place in the chat; a zoomed one can no longer get lost, a dark one with a clear background can be seen.
 - On the phone a chat opens at its end, and its last line is no longer behind the message field.
-- **Letters typed quickly into a terminal** could arrive in another order when the computer was busy.
+- **Letters typed quickly into a terminal** could arrive in another order when the computer was busy or the connection was coming back.
+- An agent started on your phone or by another agent no longer takes the keyboard while you are writing.
+- After you dragged a divider, panes opened or closed from your phone show up at once again.
+- A link inside a PDF opens in your browser; it could replace the app before.
 - A question on the Agents page that was scrolled away can be answered again when it comes back.
 - A question could be missing in an agent's own pane when the Agents page or the phone was open too.
 - "Show all of it" on a question that does not fit can be pressed.
