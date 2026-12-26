@@ -3,7 +3,8 @@
 // (AgentRows.tsx: Enter or a number starts one at once in the new tab, D99), then the project's
 // files, a preview, or an empty tab with the launcher (for building a wall pane by pane).
 import type { Profile } from "@neuralagent/protocol";
-import { Button, Dialog, DownloadIcon, FolderIcon, GlobeIcon, PlusIcon } from "fluid-goo";
+import { Button, DownloadIcon, FolderIcon, GlobeIcon, PlusIcon } from "fluid-goo";
+import { Dialog } from "../Dialog";
 import { useRef } from "react";
 import { useCatalogSheet, useDaemon } from "../../lib/store";
 import { useAgentChoices, useLastAgent } from "../EmptyPane";

@@ -47,14 +47,21 @@ export function runningTime(total: number): string {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+/** Whether a call can be answered at all: without a model it would only open to fail. */
+export const canCall = (state: { orchestrator: { ready: boolean } } | null | undefined) => !!state?.orchestrator.ready;
+
 /** A failed `getUserMedia` (or a missing API) in words the caller can act on. */
-export function micErrorText(e: { name?: string; message?: string } | undefined, android = false): string {
+export type CallPlace = "browser" | "android" | "desktop";
+const ALLOW_MIC: Record<CallPlace, string> = {
+  browser: "Allow the microphone for this site in the browser, then call again.",
+  android: "Allow the microphone for NeuralAgent in Android settings, then call again.",
+  desktop: "Allow it for NeuralAgent in Settings → System, then call again.",
+};
+export function micErrorText(e: { name?: string; message?: string } | undefined, place: CallPlace = "browser"): string {
   switch (e?.name) {
     case "NotAllowedError":
     case "SecurityError":
-      return android
-        ? "Microphone access was denied. Allow the microphone for NeuralAgent in Android settings, then call again."
-        : "Microphone access was denied. Allow the microphone for this site in the browser, then call again.";
+      return `Microphone access was denied. ${ALLOW_MIC[place]}`;
     case "NotFoundError":
     case "OverconstrainedError":
       return "No microphone found.";

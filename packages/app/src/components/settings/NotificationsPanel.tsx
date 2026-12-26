@@ -114,8 +114,7 @@ export function NotificationsPanel() {
       )}
       <SettingsGroup
         footer={
-          (push ? `Notifications also arrive while ${closed}. ` : "Notifications show while NeuralAgent is in the background. ") +
-          "No sound while you are looking at that agent. Only this device: your other devices keep their own choice."
+          (push ? `Notifications also arrive while ${closed}. ` : "Shown while NeuralAgent is in the background. ") + "This choice is for this device only."
         }
       >
         <SelectRow
@@ -152,7 +151,7 @@ export function NotificationsPanel() {
           }
         />
       </SettingsGroup>
-      <SettingsGroup title="Sound" footer="Each kind of alert has its own sound. Choosing a sound plays its “Finished”; the buttons play the others.">
+      <SettingsGroup title="Sound">
         <SelectRow
           stack
           anchor="sound"

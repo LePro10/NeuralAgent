@@ -7,7 +7,8 @@
 // Keys (workspace/keys.ts), in the capture phase so they win over a focused terminal:
 //   ⌘N new agent · ⌘T new tab · ⌘W close pane · ⌘D split right · ⌘\ split down · ⌘↩ zoom
 //   ⌘1…9 pane · ⌘[ ⌘] tabs
-import { Button, Dialog, EmptyState, PlusIcon, PromptDialog, getTabPanelProps } from "fluid-goo";
+import { Button, EmptyState, PlusIcon, PromptDialog, getTabPanelProps } from "fluid-goo";
+import { Dialog } from "./Dialog";
 import type { LayoutNode, Session, Tab } from "@neuralagent/protocol";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { order as orderOf, panes } from "../lib/layout";
@@ -26,6 +27,7 @@ import { agentShowsChat, useClaudeChat } from "./workspace/ClaudeViewSwitch";
 import { twinNumbers } from "./workspace/twins";
 import { overWebgl } from "./workspace/webglBudget";
 import { WallFlag, WallShownContext } from "./workspace/wallShown";
+import { isWhole } from "./workspace/stage";
 import { useWorkspace, type Ask } from "./workspace/useWorkspace";
 import { TAB_PREFIX, WorkspaceBar } from "./workspace/WorkspaceBar";
 
@@ -34,13 +36,17 @@ const BACK_MS = 250;
 
 /**
  * One workspace. `front`: it is the one on screen (a kept workspace behind it stays mounted,
- * unseen, without its bar, keys or dialogs: workspace/KeptWorkspaces.tsx). `keep`: the tabs kept
- * mounted besides the one it shows (workspace/keptTabs.ts decides across workspaces); `shared`:
- * other tabs are mounted too, so every terminal fits the WebGL budget.
+ * unseen, without its bar, keys or dialogs: workspace/KeptWorkspaces.tsx). `onTab`: the tab that is on
+ * the stage, while the one just picked is built behind it (workspace/stage.ts); `leaving`: this place
+ * is still seen but no longer the one that was asked for: it takes no more keys or clicks. `keep`: the
+ * tabs kept mounted besides (workspace/keptTabs.ts decides across workspaces); `shared`: other tabs are
+ * mounted too, so every terminal fits the WebGL budget.
  */
-export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = true, keep = "", shared = false }: {
+export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = true, onTab, leaving = false, keep = "", shared = false }: {
   workspaceId: string;
   front?: boolean;
+  onTab?: string;
+  leaving?: boolean;
   /** Tab ids, space-separated (a string, so the memo holds). */
   keep?: string;
   shared?: boolean;
@@ -48,6 +54,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
   const wall = useRef<HTMLDivElement>(null);
   const api = useWorkspace(workspaceId, wall);
   const { client, layout, tab, sessions, ops, actionsFor, onSizes } = api;
+  const staged = layout?.tabs.some((t) => t.id === onTab) ? onTab : tab?.id;
 
   // "Done" turns to "Ready" once a finished agent was on screen for a moment (D97); a workspace
   // kept behind the one in front is not on screen.
@@ -141,7 +148,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
   const close = () => api.setAsk(null);
 
   return (
-    <div className="na-ws" data-ws-behind={!front || undefined} inert={!front}>
+    <div className="na-ws" data-ws-behind={!front || undefined} inert={!front || leaving}>
       {front && (
         <InToolbar>
           <WorkspaceBar workspaceId={workspaceId} api={api} lone={!!alone} setTitle={setTitleSlot} setTools={setToolsSlot} />
@@ -155,7 +162,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
               key={t.id}
               tab={t}
               tabs={layout.tabs}
-              front={front && t.id === tab.id}
+              front={front && t.id === staged}
               alone={t.id === tab.id ? alone : null}
               wall={t.id === tab.id ? wall : undefined}
               workspaceId={workspaceId}
@@ -234,6 +241,17 @@ function TabWall({ tab, tabs, front, alone, wall, workspaceId, sessions, plain, 
   // Set before paint, so the pane that gets the keyboard has it in the frame the wall shows.
   const [shown] = useState(() => new WallFlag(front));
   const box = useRef<HTMLDivElement | null>(null);
+  // Behind, it is laid out only until nothing is missing in it; then it rests as it is.
+  const [rests, setRests] = useState(false);
+  useEffect(() => {
+    if (front || rests) return;
+    const end = performance.now() + 6000;
+    let raf = requestAnimationFrame(function look() {
+      if (isWhole(tab.id) || performance.now() > end) setRests(true);
+      else raf = requestAnimationFrame(look);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [front, rests, tab.id]);
   const wasFront = useRef(front);
   useLayoutEffect(() => {
     shown.set(front);
@@ -255,7 +273,7 @@ function TabWall({ tab, tabs, front, alone, wall, workspaceId, sessions, plain, 
     if (wall) wall.current = el;
   };
   return (
-    <div ref={ref} className="na-ws__wall" data-behind={!front || undefined} inert={!front} {...getTabPanelProps(TAB_PREFIX, tab.id)} tabIndex={-1}>
+    <div ref={ref} className="na-ws__wall" data-behind={front ? undefined : rests ? "rests" : ""} data-wall={tab.id} inert={!front} {...getTabPanelProps(TAB_PREFIX, tab.id)} tabIndex={-1}>
       <WallShownContext.Provider value={shown}>
         <PaneTree node={tab.root} ctx={ctx} />
       </WallShownContext.Provider>

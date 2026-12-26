@@ -174,7 +174,7 @@ impl Core {
         }
         self.telemetry.count(if voice { "neural_voice_turns" } else { "neural_turns" }, 1);
         if !self.read(|s| s.orchestrator.ready) {
-            return Err(err(ErrorCode::Unavailable, "Neural has no model yet: add a key in Settings → Neural on the computer"));
+            return Err(err(ErrorCode::Unavailable, "Neural has no model yet, so it cannot answer"));
         }
         // A new message interrupts the answer (or report) in progress, like in a conversation.
         let token = CancellationToken::new();

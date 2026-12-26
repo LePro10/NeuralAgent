@@ -1,8 +1,9 @@
-// The frame for release notes and the update offer: Fluid Goo's `Dialog` on the desktop (it grows
-// out of what opened it and stacks above the Settings dialog), a bottom `Drawer` with detents on
+// The frame for release notes and the update offer: a `Dialog` on the desktop (it stacks above the
+// Settings dialog), a bottom `Drawer` with detents on
 // the phone. One list of actions for both: the Dialog's alert-style capsules, the Drawer's footer.
 import { useLayoutMode } from "@neuralagent/ui";
-import { Button, Dialog, Drawer } from "fluid-goo";
+import { Button, Drawer } from "fluid-goo";
+import { Dialog } from "../Dialog";
 import { useState, type ReactNode } from "react";
 
 export interface NotesAction {
@@ -22,6 +23,7 @@ export function NotesSheet({
   title,
   description,
   actions,
+  state,
   children,
 }: {
   open: boolean;
@@ -29,6 +31,8 @@ export function NotesSheet({
   title: ReactNode;
   description?: ReactNode;
   actions: NotesAction[];
+  /** Stands above the notes and does not scroll with them (progress, an error). */
+  state?: ReactNode;
   children: ReactNode;
 }) {
   const phone = useLayoutMode() === "phone";
@@ -69,7 +73,10 @@ export function NotesSheet({
           </div>
         }
       >
-        <div className="na-notes">{children}</div>
+        <div className="na-notes">
+          {state}
+          {children}
+        </div>
       </Drawer>
     );
   }
@@ -78,10 +85,12 @@ export function NotesSheet({
       open={open}
       onOpenChange={onOpenChange}
       size="lg"
+      className="na-notes-dialog"
       title={title}
       description={description}
       actions={actions.map((a) => ({ label: a.label, onClick: a.onClick, variant: a.preferred ? "preferred" : "default", keepOpen: a.keepOpen, disabled: a.disabled }))}
     >
+      {state && <div className="na-notes__state">{state}</div>}
       <div className="na-notes">{children}</div>
     </Dialog>
   );

@@ -12,39 +12,43 @@
 // A section can show a detail above itself (a profile, an MCP server, a workspace) through
 // `useSettingsNav`. Search finds sections and the rows inside them (`settings/searchIndex.ts`).
 //
-// Opening on the desktop: the dialog grows out of what opened it (the account row, ⌘,) and is whole from
-// its first frame. It mounts in one go before the grow starts, so nothing pops in while it moves (D113;
-// it used to wait for the landing, and the right half stood empty for 400 ms).
+// On the desktop a section is one sheet: its head (title, back) belongs to it, so a detail slides in and out
+// whole, with its own title, and nothing is ever drawn twice or late. Another section is a cut. What a section
+// shows is asked for as soon as Settings opens (`settings/warm.ts`).
 import { isArchived } from "../lib/archive";
 import { Page, PageFrameContext, type PageProps } from "@neuralagent/ui";
 import {
-  Badge,
   Banner,
   Button,
   ClockArrowCirclepathIcon,
-  Dialog,
   DisplayIcon,
   EmptyState,
+  ChevronLeftIcon,
   GaugeIcon,
   NavList,
-  NavigationBar,
   PaneStack,
   SearchField,
   SettingRow,
   Settings,
   SettingsGroup,
   type NavSection,
-  type PaneStackEntry,
+  getOpenOverlays,
+  useOverlayRegistration,
 } from "fluid-goo";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Dialog } from "./Dialog";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { canCall } from "../lib/callState";
+import { recall } from "../lib/kept";
 import { phoneRouter, usePhoneNav } from "../lib/phoneRoute";
+import type { VoiceStatus } from "../lib/voice";
 import { closeSettings, resolveSection, takeSettingsAnchor, takeSettingsSection, useSettingsRoute, type SectionId } from "../lib/settingsRoute";
-import { useDaemon, usePlatform } from "../lib/store";
+import { useClient, useDaemon, usePlatform } from "../lib/store";
 import { openUpdateDialog, useUpdates } from "../lib/updates";
 import { Tile } from "./settings/kit";
 import { SettingsNavCtx, type SettingsNav } from "./settings/nav";
 import { searchSettings, type IndexRow } from "./settings/searchIndex";
 import { useSections, type Detail, type SectionDef, type SectionGroup } from "./settings/sections";
+import { KEPT, warmSettings } from "./settings/warm";
 
 const flat = (groups: SectionGroup[]) => groups.flatMap((g) => g.items);
 
@@ -55,8 +59,6 @@ function reveal(root: HTMLElement | null, anchor: string) {
     const el = root?.querySelector<HTMLElement>(`[data-setting="${CSS.escape(anchor)}"]`);
     if (el) {
       el.scrollIntoView({ block: "center" });
-      // What loads above it a moment later (a banner, the permission list) pushes it away again.
-      for (const ms of [350, 900]) window.setTimeout(() => el.isConnected && el.scrollIntoView({ block: "center" }), ms);
       // It lights up for a moment (settings.css), so the eye finds it.
       el.classList.add("is-found");
       window.setTimeout(() => el.classList.remove("is-found"), 1900);
@@ -192,8 +194,9 @@ export function PhoneSettingsSection({ id: asked, detail }: { id: string; detail
   // A section that is a whole page of its own (a remote's account) brings its own Page.
   if (s.own && !detail) return <SettingsNavCtx.Provider value={nav}>{s.render()}</SettingsNavCtx.Provider>;
   // A detail from an earlier run (reload) is rebuilt from its key where the section can; else the section stands in.
-  const d = detail ? (details.get(`${id}/${detail}`) ?? s.detail?.(detail, back)) : undefined;
-  const shown = d ?? { title: s.title, node: s.render() };
+  const known = detail ? s.detail?.(detail, back) : undefined;
+  const d = detail ? (details.get(`${id}/${detail}`) ?? known) : undefined;
+  const shown = d ? { title: known?.title ?? d.title, node: d.node } : { title: s.title, node: s.render() };
   return (
     <SettingsNavCtx.Provider value={nav}>
       <Page title={shown.title}>
@@ -212,21 +215,18 @@ let lastSection: SectionId = "appearance";
 /** The section on screen, while the dialog is open. */
 export const openSection = (): SectionId | undefined => (useSettingsRoute.getState().open ? lastSection : undefined);
 
-/**
- * Settings pours out of the account row at the sidebar's foot and back into it, however it was asked
- * for (a click there, ⌘, the palette). Without the sidebar the dialog finds its own trigger.
- */
-const ACCOUNT_ROW = {
-  get current() {
-    return document.querySelector<HTMLElement>('[aria-label$=", settings"]');
-  },
-};
-
 /** Settings over the page: opened by ⌘, the sidebar's foot, the palette or `requestSettingsSection`. */
 export function SettingsDialog() {
   const open = useSettingsRoute((r) => r.open);
+  const client = useClient();
+  const platform = usePlatform();
+  const connected = useDaemon((c) => c.status === "open");
+  // Before anybody can choose a section: what it asks the computer is there when it is shown.
+  useEffect(() => {
+    if (open && connected) warmSettings(client, platform);
+  }, [client, platform, connected, open]);
   return (
-    <Dialog originRef={ACCOUNT_ROW} open={open} onOpenChange={(o) => !o && closeSettings()} title="Settings" size="lg" closeLabel="Close Settings" className="na-settings">
+    <Dialog open={open} onOpenChange={(o) => !o && closeSettings()} title="Settings" size="lg" closeLabel="Close Settings" className="na-settings">
       <DialogBody />
     </Dialog>
   );
@@ -242,6 +242,31 @@ function OwnPageFrame({ header, children }: PageProps) {
   );
 }
 
+/** One screen of the dialog: its head (back, title) over what scrolls. The head moves with it. */
+function Sheet({ title, onBack, children }: { title: string; onBack?: () => void; children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  // A banner or a hint that comes with the page is simply there; one that comes later unfolds.
+  // fluid-goo gap: both always unfold when they mount, and push the page down.
+  useLayoutEffect(() => root.current?.querySelectorAll<HTMLElement>(".fg-banner, .fg-field__hint").forEach((b) => (b.style.animation = "none")), []);
+  return (
+    <div ref={root} className="na-settings__sheet">
+      <div className="na-settings__scroll">
+        <Settings className="na-settings__content">{children}</Settings>
+      </div>
+      <header className="na-settings__bar">
+        {onBack && (
+          <button type="button" className="na-settings__back" aria-label="Back" onClick={onBack}>
+            <ChevronLeftIcon />
+          </button>
+        )}
+        <h2 className="na-settings__title">{title}</h2>
+      </header>
+    </div>
+  );
+}
+
+const FIELD = "input, textarea, [contenteditable]";
+
 function DialogBody() {
   const groups = useSections();
   const all = flat(groups);
@@ -250,6 +275,7 @@ function DialogBody() {
   const [id, setId] = useState<SectionId>(() => (resolveSection(takeSettingsSection())?.section ?? lastSection));
   const [detail, setDetail] = useState<(Detail & { key: string }) | null>(null);
   const main = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const section = all.find((s) => s.id === id) ?? all[0]!;
   lastSection = section.id;
 
@@ -266,24 +292,47 @@ function DialogBody() {
   }, [want]);
   useReveal(main, section.id);
 
-  const nav: SettingsNav = useMemo(() => ({ push: (key, title, node) => setDetail({ key, title, node }), back: () => setDetail(null) }), []);
+  // The control pressed last: a detail opened by it gives the keyboard back to it. (macOS does not focus a pressed button.)
+  const pressed = useRef<HTMLElement | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const back = () => setDetail(null);
+  const nav: SettingsNav = useMemo(
+    () => ({
+      push: (key, title, node) => {
+        opener.current = pressed.current;
+        setDetail({ key, title, node });
+      },
+      back,
+    }),
+    [],
+  );
+  useDetailKeys(!!detail, back);
+  const shown = useRef(detail);
+  useLayoutEffect(() => {
+    const was = shown.current;
+    shown.current = detail;
+    if (!!was === !!detail) return;
+    const field = document.activeElement;
+    const to = detail ? (field?.matches(FIELD) && main.current?.contains(field) ? field : null) : opener.current;
+    // fluid-goo gap: PaneStack gives the keyboard to the new pane one frame later, over a field that has it already.
+    const f = requestAnimationFrame(() => to instanceof HTMLElement && to.isConnected && to.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(f);
+  }, [detail]);
 
   const searching = query.trim() !== "";
-  const found = useMemo(() => (searching ? searchSettings(query, all.map((s) => s.id)) : null), [query, searching, all.map((s) => s.id).join()]);
+  const client = useClient();
+  const wake = canCall(client.state) || !!recall<VoiceStatus>(client, KEPT.voice)?.config.wake_word;
+  const found = useMemo(() => (searching ? searchSettings(query, all.map((s) => s.id), wake ? [] : ["voice/wake"]) : null), [query, searching, wake, all.map((s) => s.id).join()]);
   const item = (s: SectionDef) => ({
     value: s.id,
     label: s.title,
     icon: <Tile color={s.color}>{s.icon}</Tile>,
-    badge: s.attention ? <Badge tone="warning" variant="solid" dot aria-label="Needs you" /> : undefined,
+    badge: s.attention && <span className="na-settings__dot" data-tone={s.attention} role="img" aria-label={s.attention === "needs" ? "Needs you" : "Update available"} />,
   });
   const sections: NavSection[] = found
     ? [
         { id: "sections", items: all.filter((s) => found.sections.some((f) => f.id === s.id)).map(item) },
-        {
-          id: "rows",
-          label: "Inside the sections",
-          items: found.rows.map((r) => ({ value: `row:${r.section}/${r.anchor}`, label: r.label, badge: all.find((s) => s.id === r.section)?.title })),
-        },
+        ...all.map((s) => ({ id: s.id, label: s.title, items: found.rows.filter((r) => r.section === s.id).map((r) => ({ value: `row:${r.section}/${r.anchor}`, label: r.label })) })),
       ].filter((s) => s.items.length > 0)
     : groups.map((g) => ({ id: g.id, label: g.title, items: g.items.map(item) }));
 
@@ -296,53 +345,80 @@ function DialogBody() {
     show(sec);
   };
 
-  const panes: PaneStackEntry[] = detail
-    ? [
-        {
-          key: `${section.id}/${detail.key}`,
-          title: detail.title,
-          element: (
-            <>
-              <NavigationBar title={detail.title} titleDisplay="inline" />
-              <Settings className="na-settings__content">{detail.node}</Settings>
-            </>
-          ),
-        },
-      ]
-    : [];
+  /** The arrows walk through the list, from the search field too; Return in the field takes the first hit. */
+  const walk = (e: KeyboardEvent) => {
+    const rows = [...(list.current?.querySelectorAll<HTMLElement>(".fg-nav__item") ?? [])];
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "Enter" && at < 0 && found && !e.nativeEvent.isComposing) {
+      const first = sections[0]?.items[0];
+      if (first) pick(first.value);
+    } else if (e.key === "ArrowDown") rows[at + 1]?.focus();
+    else if (e.key === "ArrowUp" && at >= 0) (rows[at - 1] ?? e.currentTarget.querySelector("input"))?.focus();
+    else return;
+    e.preventDefault();
+  };
 
   return (
     <SettingsNavCtx.Provider value={nav}>
-      <div
-        className="na-settings__layout"
-        onKeyDown={(e) => {
-          // Escape leaves a detail first; the dialog closes on the next one.
-          if (e.key !== "Escape" || e.defaultPrevented || !detail) return;
-          e.stopPropagation();
-          setDetail(null);
-        }}
-      >
-        <nav className="na-settings__side" aria-label="Settings sections">
+      <div className="na-settings__layout" onClickCapture={(e) => (pressed.current = (e.target as Element).closest<HTMLElement>("button, a"))}>
+        <nav className="na-settings__side" aria-label="Settings sections" onKeyDown={walk}>
           <SearchField aria-label="Search settings" placeholder="Search" size="sm" value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery("")} />
-          <div className="na-settings__nav">
+          <div ref={list} className="na-settings__nav">
             {sections.length > 0 ? (
-              <NavList aria-label="Sections" sections={sections} value={found ? "" : section.id} onValueChange={pick} highlight={query.trim() || undefined} />
+              // `filter`: the library marks the words only in a list it filters itself; these are already the hits.
+              <NavList aria-label="Sections" sections={sections} value={found ? "" : section.id} onValueChange={pick} filter={found ? () => true : undefined} highlight={query.trim() || undefined} />
             ) : (
               <EmptyState size="sm" illustration="search" title="No settings found" description="Try another word." />
             )}
           </div>
         </nav>
         <div ref={main} className="na-settings__main">
-          <PaneStack className="na-settings__stack" swipeBack={false} panes={panes} onPanesChange={(next) => next.length === 0 && setDetail(null)}>
-            <NavigationBar title={section.title} titleDisplay="inline" />
-            <PageFrameContext.Provider value={OwnPageFrame}>
-              <Settings key={section.id} className="na-settings__content">
-                {section.render()}
-              </Settings>
-            </PageFrameContext.Provider>
+          <PaneStack
+            key={section.id}
+            className="na-settings__stack"
+            bar={false}
+            contentMode="fill"
+            swipeBack={false}
+            panes={
+              detail
+                ? [
+                    {
+                      key: detail.key,
+                      contentMode: "fill",
+                      element: (
+                        // A detail the section knows by its key follows it (a workspace that is renamed here).
+                        <Sheet title={section.detail?.(detail.key, back)?.title ?? detail.title} onBack={back}>
+                          {detail.node}
+                        </Sheet>
+                      ),
+                    },
+                  ]
+                : []
+            }
+            onPanesChange={(next) => next.length === 0 && back()}
+          >
+            <Sheet title={section.title}>
+              <PageFrameContext.Provider value={OwnPageFrame}>{section.render()}</PageFrameContext.Provider>
+            </Sheet>
           </PaneStack>
         </div>
       </div>
     </SettingsNavCtx.Provider>
   );
+}
+
+/** Escape leaves a detail before the dialog, wherever the keyboard is; what floats over it goes first. */
+function useDetailKeys(open: boolean, back: () => void) {
+  useOverlayRegistration(open, "pane", back);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.isComposing || getOpenOverlays().at(-1)?.kind !== "pane") return;
+      e.preventDefault();
+      e.stopPropagation();
+      back();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [open]);
 }

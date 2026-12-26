@@ -6,8 +6,9 @@
  *   toast('Story deleted', { undo: () => restore(id) });
  *   const t = toast.loading('Uploading 3 files…', { glyph: 'upload' }); … t.update('Uploaded', { tone: 'success' });
  *
- * A toast comes loose from the control that was just used, or from what `from` names (an agent's
- * row), and falls back into it. What the app adds: the same text without an action shows once while
+ * On a phone a toast comes loose from the control that was just used, or from what `from` names (an
+ * agent's row), and falls back into it. In the window it comes up at its own place (the app's
+ * overlays.css): the way there crossed the whole sidebar, and two glasses showed at once. What the app adds: the same text without an action shows once while
  * it is up; `desktopOnly` toasts (an agent "finished": the phone has its inbox for that) are not
  * shown in the phone shell; errors and toasts with an action stay longer.
  */
@@ -26,7 +27,7 @@ export interface ToastOptions {
   glyph?: StatusGlyphKind;
   /** 0 to 1 while loading: how far the work has come. */
   progress?: number;
-  /** What the message is about (default: the control used just now); it comes loose from there. */
+  /** What the message is about (default: the control used just now); on a phone it comes loose from there. */
   from?: Element | (() => Element | null) | null;
   /** Milliseconds; `loading` stays until updated. */
   duration?: number;
@@ -66,7 +67,7 @@ function raise(text: string, opts: ToastOptions = {}): ToastHandle {
     if (up.get(words) === id) up.delete(words);
   };
   const id: number =
-    up.get(words) ?? gooToast(text, { ...looks(opts), ...(opts.from !== undefined && { from: opts.from }), onDismiss: () => forget() });
+    up.get(words) ?? gooToast(text, { ...looks(opts), from: inPhoneShell() ? opts.from : null, onDismiss: () => forget() });
   if (words) up.set(words, id);
   return {
     dismiss: () => gooToast.dismiss(id),

@@ -11,7 +11,8 @@
  */
 import type { CvMessage, CvTask, Session } from "@neuralagent/protocol";
 import { toast, useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
-import { Button, ChatGreeting, Dialog, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
+import { Button, ChatGreeting, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
+import { Dialog } from "../Dialog";
 import { TranscriptNotice } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useCover } from "../../lib/cover";
@@ -316,6 +317,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
           className={docked ? "cc-view cc-view--shell" : "cc-view"}
           data-focused={focused || undefined}
           data-fresh={fresh || undefined}
+          data-loading={conv.ready ? undefined : ""}
           onMouseDown={onFocus}
           onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
           onDrop={(e) => {

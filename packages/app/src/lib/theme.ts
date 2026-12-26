@@ -113,11 +113,20 @@ export function syncThemeColor() {
   }
 }
 
+/** Light and dark change in one frame. Everything with a transition on its colour would run from the old ink to the
+ * new one while the paper under it has changed already: labels and symbols were not to be seen on the way. */
+function cut(html: HTMLElement) {
+  html.dataset.naTheming = "";
+  requestAnimationFrame(() => requestAnimationFrame(() => delete html.dataset.naTheming));
+}
+
 function apply({ scheme, accent, appearance }: Pick<ThemeState, "scheme" | "accent" | "appearance">) {
   const html = document.documentElement;
   html.dataset.scheme = scheme;
   html.dataset.accent = accentOf(scheme, accent);
-  html.dataset.appearance = resolvedAppearance(appearance ?? "system");
+  const shown = resolvedAppearance(appearance ?? "system");
+  if (html.dataset.appearance && html.dataset.appearance !== shown) cut(html);
+  html.dataset.appearance = shown;
   syncThemeColor();
   window.dispatchEvent(new Event(THEME_EVENT));
 }

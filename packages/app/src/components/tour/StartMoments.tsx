@@ -132,6 +132,14 @@ export function StartMoments() {
       setRunning({ ...request, def });
       setRequest(null);
     };
+    // Asked for: it starts in the frame the last dialog has gone.
+    if (request && !request.auto) {
+      let f = requestAnimationFrame(function look() {
+        check();
+        f = requestAnimationFrame(look);
+      });
+      return () => cancelAnimationFrame(f);
+    }
     check();
     const t = setInterval(check, POLL_MS);
     return () => clearInterval(t);

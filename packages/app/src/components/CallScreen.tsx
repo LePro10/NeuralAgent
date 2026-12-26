@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { callLevel, endCall, interruptCall, muteCall, resumeCall, useCall } from "../lib/call";
 import { type CallHold, type CallNotice, callSubtitle } from "../lib/callState";
+import { closeSettings } from "../lib/settingsRoute";
 import { usePlatform } from "../lib/store";
 import { CallAudioToggle } from "./CallAudioToggle";
 
@@ -12,6 +13,10 @@ export function CallScreen() {
   const call = useCall();
   const target = usePortalTarget();
   const resume = usePlatform().call?.resume;
+  // It covers everything; Settings would lie over it.
+  useEffect(() => {
+    if (call.on) closeSettings();
+  }, [call.on]);
   // A call that ended on its own (models missing, connection lost) says why.
   useEffect(() => {
     if (call.error) toast(call.error, { tone: "danger" });

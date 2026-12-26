@@ -145,6 +145,50 @@
   }
 }
 
+/* A narrow window: the page has the whole width, and the sidebar comes over it (sidebarState.ts). The same paper,
+   lifted off the page by its shadow. (Its place is said here in full: under 600 px, a small window at a large
+   interface size, AppShell would make a phone's drawer of it.) */
+.na-desk[data-side] > .fg-shell__frame {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.na-desk[data-side] > .fg-shell__frame > .fg-shell__sidebar {
+  position: relative;
+  z-index: 20;
+  box-sizing: border-box;
+  width: var(--fg-shell-sidebar);
+  translate: calc(-100% - 48px) 0;
+  visibility: hidden;
+  transition:
+    translate 180ms ease-in,
+    visibility 0s 180ms;
+}
+
+.na-desk[data-side='over'] > .fg-shell__frame > .fg-shell__sidebar {
+  translate: 0 0;
+  visibility: visible;
+  transition: translate 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.na-desk[data-side] > .fg-shell__frame > .fg-shell__sidebar > .fg-shell__sidebar-panel.fg-material {
+  box-shadow: inset 0 0 0 1px var(--na-line), var(--fg-shadow-xl);
+}
+
+.na-desk[data-side] > .fg-shell__frame > .fg-shell__scrim,
+.na-desk[data-side] .fg-shell__toggle > .fg-shell__toggle-drawer {
+  display: none;
+}
+
+.na-desk[data-side] .fg-shell__toggle > .fg-shell__toggle-column {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .na-desk[data-side] > .fg-shell__frame > .fg-shell__sidebar {
+    transition: none;
+  }
+}
+
 /* While the layout settles (settling.ts: the sidebar slides, the window or the wall resizes),
    overlay scrollbars would flash on every chat and terminal whose box changed. Hidden meanwhile
    (xterm draws its own bar, a layer); a classic scrollbar that takes room is left alone (hiding it
@@ -167,7 +211,7 @@
 /* The banner stands under the toolbar; what follows it starts right there. */
 .na-desk__banner {
   flex: none;
-  padding: var(--fg-shell-toolbar-h) 24px 8px;
+  padding: var(--fg-shell-toolbar-h) var(--na-gap) var(--na-gap);
 }
 
 .na-desk__banner + .na-desk__page {
@@ -324,17 +368,6 @@
   margin-inline-start: 10px;
 }
 
-/* Tight toolbar: the sidebar is open beside the page (860 px and up) in a narrow window. */
-@media (min-width: 860px) and (max-width: 999.98px) {
-  .na-desk:not(.is-sidebar-collapsed) .na-needs__words {
-    display: none;
-  }
-
-  .na-desk:not(.is-sidebar-collapsed) .na-needs__count {
-    display: inline;
-  }
-}
-
 @keyframes na-needs-in {
   from {
     opacity: 0;
@@ -424,12 +457,44 @@
 }
 
 /* Symbols are words, not actions: ink, never the accent. */
+/* A count changes in one cut. (The library's new number waits before it fades in: the pill was empty.) */
+.na-side__nav .fg-badge__label[data-swap] {
+  animation: none;
+}
+
 .na-side__nav .fg-nav__icon {
   color: var(--fg-label-secondary);
 }
 
 .na-side__nav .fg-nav__item.is-active .fg-nav__icon {
   color: var(--fg-label);
+}
+
+/* The chosen row is chosen at the click, as in every Mac sidebar: nothing travels through the rows between
+   (the library's drop crossed the whole list, with a seam between its pieces, and went too far). */
+.na-side__nav .fg-nav__drop {
+  display: none;
+}
+
+.na-side__nav .fg-nav__slot[data-active] {
+  border-radius: var(--fg-nav-radius);
+  background: var(--fg-nav-selection);
+}
+
+/* A workspace opens in the time between two clicks, all its rows at once. */
+.na-side__nav .fg-nav__sub,
+.na-side__nav .fg-nav__sub > .fg-nav__items {
+  transition-duration: 200ms;
+  transition-timing-function: var(--fg-ease-out);
+}
+
+.na-side__nav .fg-nav__disclosure > svg {
+  transition: rotate 200ms var(--fg-ease-out);
+}
+
+/* The keyboard's ring lies inside the row: the folding list around it cuts off what is outside. */
+.na-side__nav :is(.fg-nav__item, .fg-nav__disclosure):focus-visible {
+  box-shadow: inset 0 0 0 2px var(--fg-focus-ring-color);
 }
 
 /* The number of an agent whose name is taken (as in its pane's header). */
@@ -458,6 +523,11 @@
 .na-side__rename {
   display: block;
   cursor: text;
+}
+
+/* While a name is edited its field stands whole in the row (the text column would cut its frame). */
+.na-side__nav .fg-nav__text:has(.na-side__rename) {
+  overflow: visible;
 }
 
 /* A right-clicked workspace wears the row's pressed fill while its menu is open (no accent line:
@@ -508,6 +578,17 @@
 .na-version:focus-visible {
   outline: none;
   box-shadow: var(--fg-focus-ring);
+}
+
+.na-account__computer {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--fg-fill-tertiary);
+  color: var(--fg-label-secondary);
 }
 
 .na-account__text {

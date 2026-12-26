@@ -12,7 +12,6 @@
 // The desktop dialog opens by itself once per version, when the first check after start finds it.
 import { toast, type ToastHandle } from "@neuralagent/ui";
 import { useEffect, useSyncExternalStore } from "react";
-import { notesBetween, notesFromMarkdown } from "./changelog";
 import { updateNotice } from "./updateNotice";
 import type { ChangelogEntry, Platform, ServiceSwitch } from "./platform";
 import { usePlatform } from "./store";
@@ -39,13 +38,20 @@ export interface UpdateState {
   checking: boolean;
   /** Last finished check (ms), 0 before the first. */
   checkedAt: number;
+  /** The last check failed. */
   error: string | null;
+  /** The last install failed (the cause as the updater says it). */
+  installError: string | null;
   installing: boolean;
   /** Download progress 0…1 while installing (desktop). */
   progress: number | null;
   /** The dialog is open; `mode` "offer" shows the update, "current" what is new in this version. */
   dialog: null | "offer" | "current";
   service: ServiceSwitch | null;
+  /** All release notes, once loaded. */
+  changelog: ChangelogEntry[] | null;
+  /** They could not be loaded. */
+  changelogFailed: boolean;
 }
 
 let state: UpdateState = {
@@ -56,10 +62,13 @@ let state: UpdateState = {
   checking: false,
   checkedAt: 0,
   error: null,
+  installError: null,
   installing: false,
   progress: null,
   dialog: null,
   service: null,
+  changelog: null,
+  changelogFailed: false,
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<UpdateState>) => {
@@ -107,7 +116,9 @@ export async function checkNow(): Promise<void> {
     }
     const first = checks++ === 0;
     const fresh = offer && offer.version !== state.offer?.version;
-    set({ offer, error: null, checkedAt: Date.now() });
+    set({ offer, error: null, checkedAt: Date.now(), ...(fresh ? { installError: null } : {}) });
+    // Its notes are there when somebody asks what is new.
+    if (offer) void loadChangelog();
     if (offer && fresh) announce(offer, first);
   } catch (e) {
     set({ error: e instanceof Error ? e.message : String(e), checkedAt: Date.now() });
@@ -148,40 +159,44 @@ export async function applyUpdate(): Promise<void> {
   if (!p || state.installing) return;
   if (p.webUpdate && !p.updates) return p.webUpdate.reload();
   if (!p.updates) return;
-  set({ installing: true, progress: 0, error: null });
+  set({ installing: true, progress: 0, installError: null });
   try {
     await p.updates.install(); // restarts the app when done
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    set({ installing: false, progress: null, error: msg });
+    set({ installing: false, progress: null, installError: msg });
     // The update dialog says it in its own banner with "Try again"; a toast only where it is closed.
-    if (!state.dialog) toast(`Update failed: ${msg}`, { tone: "danger", actionLabel: "Retry", undo: () => void applyUpdate(), duration: 15000 });
+    if (!state.dialog) toast("The update did not install.", { tone: "danger", actionLabel: "Retry", undo: () => void applyUpdate(), duration: 15000 });
   }
 }
 
 let changelog: { at: number; data: Promise<ChangelogEntry[]> } | null = null;
 
-/** All release notes (cached 10 minutes); [] when they cannot be loaded. */
+/** All release notes (cached 10 minutes); [] when they cannot be loaded (`changelogFailed`). What was loaded stays in the state. */
 export function loadChangelog(): Promise<ChangelogEntry[]> {
   const p = platform;
   const get = p?.updates?.changelog ?? p?.webUpdate?.changelog;
   if (!get) return Promise.resolve([]);
   if (!changelog || Date.now() - changelog.at > 10 * 60_000) {
-    changelog = { at: Date.now(), data: get().catch(() => ((changelog = null), [])) };
+    changelog = {
+      at: Date.now(),
+      data: get().then(
+        (all) => (set({ changelog: all, changelogFailed: false }), all),
+        () => {
+          changelog = null;
+          set({ changelogFailed: true });
+          return state.changelog ?? [];
+        },
+      ),
+    };
   }
   return changelog.data;
 }
 
-/**
- * The notes to show for an update from `current` to `target`: the changelog's versions in between,
- * else the manifest's notes for the target.
- */
-export async function notesFor(current: string, target: string, fallback: string | null): Promise<ChangelogEntry[]> {
-  const all = await loadChangelog();
-  const between = notesBetween(all, current, target);
-  if (between.length) return between;
-  const one = notesFromMarkdown(target, fallback);
-  return one ? [one] : [];
+/** Asks for the release notes again after they could not be loaded. */
+export function retryChangelog() {
+  set({ changelogFailed: false });
+  void loadChangelog();
 }
 
 /** Starts watching (once per page). Returns the stop function for the effect. */
@@ -200,7 +215,7 @@ function start(p: Platform): () => void {
         const s = svc.get();
         set({ service: s });
         if (s.error && s.error !== lastError) {
-          toast(`The background service could not switch to the new version: ${s.error}`, {
+          toast("The background service did not switch to the new version.", {
             tone: "danger",
             actionLabel: "Retry",
             undo: () => svc.retry(),

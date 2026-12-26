@@ -6,10 +6,11 @@ import { toast } from "@neuralagent/ui";
 import { Badge, Banner, Button, DownloadIcon, Progress, SegmentedControl, SettingRow, SettingsGroup, Skeleton, TrashIcon } from "fluid-goo";
 import { useEffect, useRef, useState } from "react";
 import { useHostModels, useHostVoice } from "../../lib/host";
-import { useClient, usePlatform } from "../../lib/store";
+import { canCall } from "../../lib/callState";
+import { useClient, useDaemon, usePlatform } from "../../lib/store";
 import { DUCK_LEVELS, HOTKEYS, megabytes, type DuckApp, type VoiceApi, type VoiceConfig, type VoiceStatus } from "../../lib/voice";
 import { DictationHistory, useVoiceStatus } from "./DictationHistory";
-import { Controls, Stack, SwitchRow, fail, useConfirm } from "./kit";
+import { Controls, Fold, Stack, SwitchRow, fail, useConfirm } from "./kit";
 import { useSettingsNav } from "./nav";
 
 export function VoicePanel({ mac, hostName }: { mac: boolean; hostName: string | null }) {
@@ -22,8 +23,8 @@ export function VoicePanel({ mac, hostName }: { mac: boolean; hostName: string |
   return (
     <Stack>
       {appClosed && (
-        <Banner tone="warning" title={`Dictation and the wake word need the app open${where}`}>
-          Voice models and calls work without it. Open NeuralAgent on the computer to set the shortcut and the wake word.
+        <Banner tone="warning" title={`NeuralAgent is not open${where}`}>
+          Dictation runs in the app. Open it there to change these settings.
         </Banner>
       )}
       {api && status && <VoiceControls api={api} status={status} models={models ?? []} mac={mac} hostName={hostName} />}
@@ -41,7 +42,8 @@ function VoiceControls({ api, status, models, mac, hostName }: { api: VoiceApi; 
   const { config } = status;
   const installed = (id: string) => models.find((m) => m.id === id)?.installed ?? false;
   const set = (patch: Partial<VoiceConfig>) => api.set({ ...config, ...patch }).catch(fail);
-  const mic = hostName ? `${hostName}'s microphone` : "your microphone";
+  const mic = hostName ? `${hostName}'s microphone` : "the microphone";
+  const calls = useDaemon((c) => canCall(c.state));
   // Guided "Learn my voice": three takes in a row (more after a miss), started by the Record
   // button or when the wake word is switched on with fewer than three recordings learned.
   const [take, setTake] = useState(0);
@@ -83,7 +85,7 @@ function VoiceControls({ api, status, models, mac, hostName }: { api: VoiceApi; 
       )}
       <SettingsGroup
         title="Dictation"
-        footer={`Hold the shortcut, speak, let go: the text is typed wherever the cursor is, in any app${hostName ? ` on ${hostName}` : ""}. Speech never leaves that computer.`}
+        footer={`Hold the shortcut, speak, let go: the words are typed where the cursor is, in any app. Speech never leaves ${hostName ?? "this computer"}.`}
       >
         <SwitchRow
           anchor="dictation"
@@ -102,37 +104,35 @@ function VoiceControls({ api, status, models, mac, hostName }: { api: VoiceApi; 
           <SettingRow
             data-setting="history"
             label="Recent dictations"
-            description="The last 50, kept only on that computer"
+            description="The last 50"
             keywords={["history", "lost", "copy"]}
             onClick={() => nav.push("history", "Recent dictations", <DictationHistory />)}
           />
         )}
       </SettingsGroup>
 
-      <SettingsGroup
-        title="Wake word"
-        footer="Say “Hey Neural” to start a call with Neural: say what you want in the same breath or after a pause, and keep talking. The call hangs up by itself after a quiet while."
-      >
+      {/* Without a model a call could only fail: then there is only the way to turn it off. */}
+      {(calls || config.wake_word) && <SettingsGroup title="Wake word" footer={calls ? "“Hey Neural” starts a call with Neural. It hangs up by itself when it stays quiet." : undefined}>
         <SwitchRow
           anchor="wake"
           label="Listen for “Hey Neural”"
-          description={status.activity === "awake" ? "In a call with Neural…" : !wakeReady ? "Download the voice models below first" : undefined}
+          description={!calls ? "Neural has no model yet, so it cannot take calls" : status.activity === "awake" ? "In a call with Neural…" : !wakeReady ? "Needs the voice models below" : undefined}
           keywords={["wake word", "hey neural"]}
           checked={config.wake_word}
-          disabled={!wakeReady}
+          disabled={!wakeReady && !config.wake_word}
           onChange={(wake_word) => {
             void set({ wake_word });
             if (wake_word && config.learned.length < LEARN_TAKES && !learning) void learn();
           }}
         />
-        <SettingRow
+        {calls && <SettingRow
           label="Learn my voice"
           description={
             learning
               ? `Say “Hey Neural” into ${mic}, the way you usually would (${take} of ${LEARN_TAKES})…`
               : config.learned.length > 0
-                ? `${config.learned.length} recordings learned. More help most: other rooms, near and far.`
-                : `Say “Hey Neural” three times so it reacts to your voice the first time (${mic}).`
+                ? `${config.learned.length} recordings. More help, near and far.`
+                : "Say “Hey Neural” three times"
           }
           control={
             <Controls>
@@ -146,9 +146,9 @@ function VoiceControls({ api, status, models, mac, hostName }: { api: VoiceApi; 
               </Button>
             </Controls>
           }
-        />
-      </SettingsGroup>
-      <OtherAudio api={api} config={config} set={set} mac={mac} />
+        />}
+      </SettingsGroup>}
+      <OtherAudio api={api} config={config} set={set} mac={mac} calls={calls} />
     </>
   );
 }
@@ -158,7 +158,7 @@ function VoiceControls({ api, status, models, mac, hostName }: { api: VoiceApi; 
  * dictates, after "Hey Neural" and in calls. The Music/Spotify row exists only on the Mac itself
  * (`duckApps`): its Allow button shows a macOS prompt, which must never pop up from a remote.
  */
-function OtherAudio({ api, config, set, mac }: { api: VoiceApi; config: VoiceConfig; set: (p: Partial<VoiceConfig>) => void; mac: boolean }) {
+function OtherAudio({ api, config, set, mac, calls }: { api: VoiceApi; config: VoiceConfig; set: (p: Partial<VoiceConfig>) => void; mac: boolean; calls: boolean }) {
   // Hosts before this setting do not send it: hide the block instead of a switch that does nothing.
   if (config.duck === undefined) return null;
   const on = config.duck;
@@ -166,20 +166,16 @@ function OtherAudio({ api, config, set, mac }: { api: VoiceApi; config: VoiceCon
   return (
     <SettingsGroup
       title="Other audio"
-      footer={
-        mac
-          ? "Music and videos keep playing quietly while you dictate or say “Hey Neural”, and come back when you are done. In calls Neural’s voice stays loud, so only Music and Spotify are lowered, once you allow it."
-          : "Music, videos and other apps keep playing quietly while you dictate, say “Hey Neural” or are in a call, and come back when you are done."
-      }
+      footer={`Music and videos play quietly while you dictate${calls ? " or are in a call" : ""}, and come back after.`}
     >
       <SwitchRow anchor="duck" label="Lower other audio while I talk" keywords={["music", "volume", "duck"]} checked={on} onChange={(duck) => set({ duck })} />
-      {on && (
+      <Fold open={on}>
         <SettingRow
           label="Down to"
           control={<SegmentedControl aria-label="Down to" size="sm" value={level} options={DUCK_LEVELS.map((l) => ({ value: String(l), label: `${l} %` }))} onValueChange={(v) => set({ duck_level: Number(v) })} />}
         />
-      )}
-      {on && mac && api.duckApps && <CallPlayers api={api} />}
+        {calls && mac && api.duckApps && <CallPlayers api={api} />}
+      </Fold>
     </SettingsGroup>
   );
 }
@@ -233,7 +229,7 @@ function VoiceModels({ client, models, hostName }: { client: DaemonClient; model
     return (
       <SettingsGroup title="Voice models">
         <div className="na-set-block">
-          <Skeleton lines={3} label="Loading the voice models" />
+          <Skeleton lines={8} label="Loading the voice models" />
         </div>
       </SettingsGroup>
     );
@@ -241,13 +237,13 @@ function VoiceModels({ client, models, hostName }: { client: DaemonClient; model
     <SettingsGroup
       data-setting="models"
       title="Voice models"
-      footer={`Downloaded once and checked against a fixed checksum. They run on ${hostName ?? "this computer"}, for dictation and for calls with Neural.`}
+      footer={`They run on ${hostName ?? "this computer"}.`}
     >
       {models.map((m) => (
         <SettingRow
           key={m.id}
           label={m.name}
-          description={m.error ?? `${m.purpose} · ${megabytes(m.size)}`}
+          description={m.error ? `The download failed: ${m.error}` : `${m.purpose} · ${megabytes(m.size)}`}
           control={
             m.progress != null ? (
               <Progress className="na-set-progress" size="sm" max={1} value={m.progress} aria-label={`Downloading ${m.name}`} valueLabel={`${Math.round(m.progress * 100)} %`} showValue />

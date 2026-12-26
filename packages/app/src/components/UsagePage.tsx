@@ -38,8 +38,31 @@ const RANGES: { value: Range; label: string }[] = [
 ];
 /** Rows of a ranked list before "Show all". */
 const TOP = 5;
-/** The last report, so coming back shows it at once and refreshes behind. */
-let last: { days: Range; report: UsageReport } | null = null;
+/** The last report, also from the last run: the page opens with it at once and refreshes behind. */
+interface Got {
+  days: Range;
+  report: UsageReport;
+}
+const KEPT = "neuralagent.usage";
+let last: Got | null = null;
+function lastReport(): Got | null {
+  if (last) return last;
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEPT) ?? "null") as Got | null;
+    if (kept?.report?.rows && RANGES.some((r) => r.value === kept.days)) last = kept;
+  } catch {
+    // Unreadable, or no storage: the page starts empty, as the first time.
+  }
+  return last;
+}
+function keep(got: Got) {
+  last = got;
+  try {
+    localStorage.setItem(KEPT, JSON.stringify(got));
+  } catch {
+    // It lasts for this run.
+  }
+}
 /** Chart colours per agent CLI: the palette's second colour is orange, and orange only means "needs you". */
 const ENGINE_COLOR: Record<string, string> = { claude: "var(--fg-accent)", codex: "var(--fg-system-teal)" };
 
@@ -49,9 +72,9 @@ export function UsagePage() {
   const limits = useDaemon((c) => c.state?.limits);
   const workspaces = useDaemon((c) => c.state?.workspaces);
   const catalog = useDaemon((c) => c.state?.catalog);
-  const [days, setDays] = useState<Range>(last?.days ?? "7");
+  const [days, setDays] = useState<Range>(() => lastReport()?.days ?? "7");
   // The report with the range it is for: while another range loads, the old numbers stay and dim.
-  const [got, setGot] = useState(last);
+  const [got, setGot] = useState(lastReport);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -62,8 +85,9 @@ export function UsagePage() {
       setLoading(true);
       setError(null);
       try {
-        last = { days: d, report: (await client.req({ m: "usage_report", p: { days: Number(d) } })) as UsageReport };
-        setGot(last);
+        const next: Got = { days: d, report: (await client.req({ m: "usage_report", p: { days: Number(d) } })) as UsageReport };
+        keep(next);
+        setGot(next);
       } catch (e) {
         setError((e as Error).message);
       } finally {
@@ -140,7 +164,7 @@ export function UsagePage() {
                 {error}
               </Banner>
             ) : (
-              <div className="na-usage__in" data-busy={(loading && !first) || undefined}>
+              <div className="na-usage__in" data-busy={(loading && !first && shownDays !== days) || undefined}>
                 <div className="na-usage__sum">
                   <p className="na-usage__cost">{first ? " " : totals.unpriced && totals.cost === 0 ? "No price" : money(totals.cost)}</p>
                   <p className="na-usage__facts" role="status">

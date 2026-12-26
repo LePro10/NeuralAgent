@@ -1,4 +1,4 @@
-import { App, DaemonProvider, DesignRoot, Surface, storedZoom, type ChangelogEntry, type Dictation, type DuckApp, type Platform, type ServiceSwitch, type SystemAutostart, type SystemStatus, type UpdateInfo, type VoiceStatus } from "@neuralagent/app";
+import { App, DaemonProvider, DesignRoot, Surface, storedZoom, useTheme, type ChangelogEntry, type Dictation, type DuckApp, type Platform, type ServiceSwitch, type SystemAutostart, type SystemStatus, type UpdateInfo, type VoiceStatus } from "@neuralagent/app";
 import "@neuralagent/app/styles.css";
 import { DaemonClient, webSocketTransport } from "@neuralagent/protocol";
 import { getVersion } from "@tauri-apps/api/app";
@@ -140,6 +140,11 @@ const platform: Platform = {
 
 // A fresh page has no call: a reload in the middle of one must not leave other audio lowered.
 void invoke("duck_call", { on: false }).catch(() => {});
+
+// The next start has its light or dark before the page is there (src-tauri/src/lib.rs).
+const keepAppearance = () => void invoke("appearance_set", { appearance: useTheme.getState().appearance ?? "system" }).catch(() => {});
+keepAppearance();
+useTheme.subscribe((now, was) => now.appearance !== was.appearance && keepAppearance());
 
 /** `listen` resolves its unsubscribe later; hand back a plain function. */
 function subscribe<T>(event: string, cb: (payload: T) => void): () => void {

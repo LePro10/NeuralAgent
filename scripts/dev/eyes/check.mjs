@@ -27,6 +27,8 @@ if (strange.length) throw new Error(`no such area: ${strange.join(", ")}. There 
 const SIZE = [1440, 900];
 /** Said by the browser and by xterm on a busy computer: a size handed out one frame later, work cut into pieces. */
 const BUSY = /^(ResizeObserver loop|task queue exceeded)/;
+/** Only errors count. */
+const isError = (x) => x.kind !== "console.warn" && !BUSY.test(x.msg);
 const failed = `/tmp/na-eyes-${o.name}-failed`;
 mkdirSync(failed, { recursive: true });
 
@@ -125,7 +127,7 @@ try {
         await e.resize(...(c.size ?? SIZE));
         const before = (await e.errors()).length;
         await c.run(e, { ...t, frames, film: (ms, ...actions) => e.film(`/tmp/na-eyes-${o.name}-film`, { ms, actions }) });
-        const errors = (await e.errors()).slice(before).filter((x) => !BUSY.test(x.msg));
+        const errors = (await e.errors()).slice(before).filter(isError);
         t.ok(!errors.length, `errors in the page: ${JSON.stringify(errors).slice(0, 300)}`);
         console.log(`ok    ${area}: ${c.name} (${Date.now() - t0} ms)`);
       } catch (x) {

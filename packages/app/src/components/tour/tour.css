@@ -12,6 +12,43 @@
   min-width: 0;
 }
 
+/* The window's dialog: what happens stays in sight, the notes scroll under it. As high as notes are, also
+   while they load, so it comes up at its size; clear of the window's own buttons. */
+.na-notes-dialog {
+  max-height: min(640px, calc(100dvh - 104px));
+}
+
+.na-notes-dialog .fg-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-block: 0;
+  overflow: hidden;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.na-notes-dialog .na-notes {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding-block: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 10px, black calc(100% - 10px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 10px, black calc(100% - 10px), transparent);
+}
+
+.na-notes__state {
+  flex: none;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+
+.na-notes-dialog .na-notes__loading {
+  height: 420px;
+}
+
 .na-notes__loading {
   display: flex;
   flex-direction: column;
@@ -36,4 +73,9 @@
 .na-notes__footer > * {
   flex: 1 1 0;
   min-width: 0;
+}
+
+/* A step's card lies on the dimmed page: as clear as other glass it is as grey as that, in light mode. */
+.fg-tour__panel.fg-material {
+  --fg-glass-clarity: 0.2;
 }
