@@ -1,5 +1,7 @@
 // Typed client for the relay's JSON API (same origin). The access token lives in memory only;
-// the rotating refresh token and the device id are kept in localStorage (key `na-admin`).
+// the rotating refresh token and the device id are kept in localStorage (key `na-admin`), shared by all
+// tabs: they renew it one at a time, because the relay takes an old token for a stolen one.
+import { exclusive } from "@neuralagent/remote/exclusive";
 
 export interface User {
   id: string;
@@ -138,11 +140,10 @@ interface Tokens {
 }
 
 export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
+  readonly status: number;
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }
 
@@ -213,11 +214,14 @@ function adopt(t: Tokens) {
   save({ refresh: t.refresh, device_id: t.device_id });
 }
 
-/** One refresh at a time: a second concurrent use of the old token would sign the device out. */
+/** One refresh at a time, also across tabs: a second use of the old token would sign the device out. */
 function refresh(): Promise<void> {
-  refreshing ??= (async () => {
+  refreshing ??= exclusive(KEY, async () => {
     const stored = load();
-    if (!stored) throw new ApiError(401, "Not signed in");
+    if (!stored) {
+      clear(); // signed out in another tab
+      throw new ApiError(401, "Not signed in");
+    }
     const res = await fetch("/api/auth/refresh", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -229,7 +233,7 @@ function refresh(): Promise<void> {
     }
     if (!res.ok) throw await fail(res);
     adopt((await res.json()) as Tokens);
-  })().finally(() => (refreshing = null));
+  }).finally(() => (refreshing = null));
   return refreshing;
 }
 
@@ -305,19 +309,21 @@ export async function finishSignIn(): Promise<{ error?: string } | null> {
   if (error) return { error };
   const saved = pending ? (JSON.parse(pending) as { verifier: string; state: string }) : null;
   if (!code || !saved || saved.state !== state) return { error: "Sign-in could not be verified. Please try again." };
-  const res = await fetch("/api/auth/exchange", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      code,
-      verifier: saved.verifier,
-      redirect_uri: redirectUri(),
-      device: { name: `Admin (${browserName()})`, platform: "web", kind: "client" },
-    }),
+  return exclusive(KEY, async () => {
+    const res = await fetch("/api/auth/exchange", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        code,
+        verifier: saved.verifier,
+        redirect_uri: redirectUri(),
+        device: { name: `Admin (${browserName()})`, platform: "web", kind: "client" },
+      }),
+    });
+    if (!res.ok) return { error: (await fail(res)).message };
+    adopt((await res.json()) as Tokens);
+    return {};
   });
-  if (!res.ok) return { error: (await fail(res)).message };
-  adopt((await res.json()) as Tokens);
-  return {};
 }
 
 /** Makes sure there is a usable access token (restores the session after a reload). */
@@ -325,7 +331,7 @@ export const restore = () => refresh();
 
 export async function signOut() {
   try {
-    if (access) await fetch("/api/auth/logout", { method: "POST", headers: { authorization: `Bearer ${access}` } });
+    await call("POST", "/api/auth/logout"); // renews first: an expired token would leave the device on the list
   } catch {
     /* offline: still sign out locally */
   }

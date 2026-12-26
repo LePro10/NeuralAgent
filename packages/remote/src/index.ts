@@ -3,10 +3,11 @@
 // the local WebSocket. Shared by the web remote (/app) and the Android app.
 import { b64, clientStart, exportPublic, fingerprint, generateStaticKey, importPrivateRaw, unb64, type Session } from "@neuralagent/crypto";
 import { drainedBy, SEND_STALL, type Transport } from "@neuralagent/protocol";
+import { exclusive } from "./exclusive.ts";
 
 // ───────────── storage ─────────────
 
-/** Small string storage (localStorage on the web, Preferences on Android, memory in tests). */
+/** Small string storage (localStorage on the web, memory in tests). All tabs of a browser share it. */
 export interface Store {
   get(key: string): Promise<string | null>;
   set(key: string, value: string | null): Promise<void>;
@@ -158,10 +159,19 @@ export interface AccountOptions {
 const randomB64 = (n: number) => b64(crypto.getRandomValues(new Uint8Array(n)));
 const s256 = async (v: string) => b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v))));
 
-/** This device's account at the relay. Tokens rotate; refreshes never overlap. */
+/**
+ * This device's account at the relay. Every tab of a browser is the same device and shares what is in the
+ * store: the store is the truth, `saved` this tab's last look at it. Refresh tokens rotate and the relay
+ * takes an old one for a stolen one, so whoever uses or changes the stored sign-in does it `alone`, starting
+ * from what is stored at that moment.
+ */
 export class RemoteAccount {
   readonly relay: string;
+  /** Counts the sign-ins made in this tab: a connection from before one belongs to the former sign-in. */
+  signIns = 0;
   private saved: Saved | null = null;
+  /** `saved` as it was read or written. */
+  private raw: string | null = null;
   private accessToken: { token: string; until: number } | null = null;
   private refreshing: Promise<string> | null = null;
   private key: CryptoKeyPair | null = null;
@@ -176,8 +186,7 @@ export class RemoteAccount {
 
   static async open(o: AccountOptions): Promise<RemoteAccount> {
     const a = new RemoteAccount(o);
-    const s = await o.store.get("account");
-    if (s) a.saved = JSON.parse(s) as Saved;
+    await a.sync();
     return a;
   }
 
@@ -199,22 +208,47 @@ export class RemoteAccount {
     return () => void this.listeners.delete(l);
   }
 
-  private async persist(next: Saved | null) {
-    this.saved = next;
-    if (!next) this.accessToken = null;
-    await this.o.store.set("account", next ? JSON.stringify(next) : null);
+  private alone<T>(f: () => Promise<T>): Promise<T> {
+    return exclusive("na-remote:account", f);
+  }
+
+  /** What is stored now; another tab may have renewed it, signed out or signed in. */
+  private async sync(): Promise<Saved | null> {
+    const raw = await this.o.store.get("account");
+    if (raw !== this.raw) this.adopt(raw, raw ? (JSON.parse(raw) as Saved) : null);
+    return this.saved;
+  }
+
+  private adopt(raw: string | null, saved: Saved | null) {
+    if (saved?.device_id !== this.saved?.device_id) this.accessToken = null;
+    this.raw = raw;
+    this.saved = saved;
     for (const l of this.listeners) l();
+  }
+
+  /** Stores the next state; only `alone`. */
+  private async write(next: Saved | null) {
+    const raw = next ? JSON.stringify(next) : null;
+    if (raw === this.raw) return;
+    await this.o.store.set("account", raw);
+    this.adopt(raw, next);
+  }
+
+  /** Changes a part of what is stored, whatever other tabs did to the rest. */
+  private change(f: (now: Saved | null) => Saved | null) {
+    return this.alone(async () => this.write(f(await this.sync())));
   }
 
   /** The key the computers check in every handshake; created on first use. */
   async deviceKey(): Promise<CryptoKeyPair> {
-    if (this.key) return this.key;
-    let k = await this.o.keys.load();
-    if (!k) {
-      k = (await this.o.keys.generate?.()) ?? (await generateStaticKey());
-      await this.o.keys.save(k);
-    }
-    return (this.key = k);
+    return (this.key ??= await this.alone(async () => {
+      let k = await this.o.keys.load();
+      if (!k) {
+        k = (await this.o.keys.generate?.()) ?? (await generateStaticKey());
+        await this.o.keys.save(k);
+      }
+      return k;
+    }));
   }
 
   private async newDevice() {
@@ -234,9 +268,17 @@ export class RemoteAccount {
     return v;
   }
 
-  private async took(t: Tokens, hosts: Record<string, string> = this.saved?.hosts ?? {}) {
+  /** Keeps new tokens (and a computer's key, when one was just checked); only `alone`. */
+  private async took(t: Tokens, trusted: Record<string, string> = {}) {
+    const hosts = { ...(await this.sync())?.hosts, ...trusted };
+    await this.write({ device_id: t.device_id, refresh: t.refresh, user: t.user, hosts });
     this.accessToken = { token: t.access, until: Date.now() + (t.expires_in - 60) * 1000 };
-    await this.persist({ device_id: t.device_id, refresh: t.refresh, user: t.user, hosts });
+  }
+
+  /** `took` for a new sign-in; the relay ended the one before if it was this device's. */
+  private async signedInWith(t: Tokens, trusted?: Record<string, string>) {
+    this.signIns++;
+    await this.took(t, trusted);
   }
 
   /** Step 1 of signing in: where to send the browser. `redirect` must be on the relay's list. */
@@ -254,15 +296,18 @@ export class RemoteAccount {
     await this.o.store.set("flow", null);
     if (params.get("error")) throw new RemoteError(`Sign-in failed: ${params.get("error")}`);
     if (!flow || params.get("state") !== flow.state) throw new RemoteError("This sign-in link expired. Please try again.");
-    const t: Tokens = await this.http("POST", "/api/auth/exchange", {
-      code: params.get("code"),
-      verifier: flow.verifier,
-      redirect_uri: flow.redirect,
-      message,
-      device: await this.newDevice(),
+    const device = await this.newDevice();
+    return this.alone(async () => {
+      const t: Tokens = await this.http("POST", "/api/auth/exchange", {
+        code: params.get("code"),
+        verifier: flow.verifier,
+        redirect_uri: flow.redirect,
+        message,
+        device,
+      });
+      await this.signedInWith(t);
+      return t.user;
     });
-    await this.took(t);
-    return t.user;
   }
 
   /**
@@ -270,39 +315,59 @@ export class RemoteAccount {
    * must match the fingerprint in the QR, so a relay that swapped keys is caught here.
    */
   async pair(code: string, hostId: string, fp: string): Promise<{ id: string; name: string }> {
-    const bearer = this.saved ? await this.access().catch(() => undefined) : undefined;
-    const r = await this.http("POST", "/api/pair/redeem", { code, device: await this.newDevice() }, bearer);
-    const host = r.host as { id: string; name: string; pubkey: string };
-    if (host.id !== hostId || (await fingerprint(unb64(host.pubkey))) !== fp) {
-      throw new RemoteError("The computer's key does not match the code. Do not use this connection.");
-    }
-    await this.took(r.tokens as Tokens, { ...(this.saved?.hosts ?? {}), [host.id]: host.pubkey });
-    return { id: host.id, name: host.name };
+    const bearer = await this.access().catch(() => undefined);
+    const device = await this.newDevice();
+    return this.alone(async () => {
+      const r = await this.http("POST", "/api/pair/redeem", { code, device }, bearer);
+      const t = r.tokens as Tokens;
+      const host = r.host as { id: string; name: string; pubkey: string };
+      if (host.id !== hostId || (await fingerprint(unb64(host.pubkey))) !== fp) {
+        // Pairing replaced this device's sign-in: go on with the new one if it is the same account.
+        if ((await this.sync())?.user.id === t.user.id) await this.signedInWith(t);
+        throw new RemoteError("The computer's key does not match the code. Do not use this connection.");
+      }
+      await this.signedInWith(t, { [host.id]: host.pubkey });
+      return { id: host.id, name: host.name };
+    });
   }
 
   /** A valid access token; refreshes (once at a time) when needed. */
   async access(): Promise<string> {
-    if (this.accessToken && this.accessToken.until > Date.now()) return this.accessToken.token;
-    if (!this.refreshing) {
-      this.refreshing = (async () => {
-        const s = this.saved;
-        if (!s) throw new RemoteError("Not signed in", 401);
-        try {
-          const t: Tokens = await this.http("POST", "/api/auth/refresh", {
-            refresh: s.refresh,
-            // Shown to the admin next to this device, for support.
-            version: this.o.device.version,
-            os: this.o.device.os,
-          });
-          await this.took(t);
-          return t.access;
-        } catch (e) {
-          if (e instanceof RemoteError && e.status === 401) await this.persist(null);
-          throw e;
-        }
-      })().finally(() => (this.refreshing = null));
+    if (!(await this.sync())) throw new RemoteError("Not signed in", 401);
+    return this.validAccess() ?? (this.refreshing ??= this.alone(() => this.refresh()).finally(() => (this.refreshing = null)));
+  }
+
+  private validAccess() {
+    return this.accessToken && this.accessToken.until > Date.now() ? this.accessToken.token : null;
+  }
+
+  private async refresh(): Promise<string> {
+    let s = await this.sync();
+    while (s) {
+      // Pairing in this tab may have brought a new one while this waited.
+      const have = this.validAccess();
+      if (have) return have;
+      try {
+        const t: Tokens = await this.http("POST", "/api/auth/refresh", {
+          refresh: s.refresh,
+          // Shown to the admin next to this device, for support.
+          version: this.o.device.version,
+          os: this.o.device.os,
+        });
+        await this.took(t);
+        return t.access;
+      } catch (e) {
+        if (!(e instanceof RemoteError) || e.status !== 401) throw e;
+        // Refused. A tab that does not wait for its turn (an older version of this page) may have
+        // stored another token meanwhile: that one counts. Otherwise the sign-in is over.
+        const used: string = s.refresh;
+        s = await this.sync();
+        if (s && s.refresh !== used) continue;
+        await this.write(null);
+        throw e;
+      }
     }
-    return this.refreshing;
+    throw new RemoteError("Not signed in", 401);
   }
 
   /** Forget the access token (the relay restarted or said "sign in again"). */
@@ -311,12 +376,13 @@ export class RemoteAccount {
   }
 
   async setUser(user: RelayUser) {
-    if (this.saved) await this.persist({ ...this.saved, user });
+    await this.change((now) => (now?.user.id === user.id ? { ...now, user } : now));
   }
 
   /** Trust a computer's key the first time it is seen (sign-in without QR). */
   async trust(host: string, key: string) {
-    if (this.saved && !this.saved.hosts[host]) await this.persist({ ...this.saved, hosts: { ...this.saved.hosts, [host]: key } });
+    if (this.trustedKey(host)) return;
+    await this.change((now) => (now && !now.hosts[host] ? { ...now, hosts: { ...now.hosts, [host]: key } } : now));
   }
 
   async api(method: string, path: string, body?: unknown): Promise<any> {
@@ -334,9 +400,9 @@ export class RemoteAccount {
     await this.forget();
   }
 
-  /** Local sign-out (the relay already dropped this device). */
-  async forget() {
-    await this.persist(null);
+  /** Local sign-out (the relay already dropped this device); with `device` only if it is still that one. */
+  async forget(device?: string) {
+    await this.change((now) => (device && now?.device_id !== device ? now : null));
   }
 }
 
@@ -381,8 +447,11 @@ export class RelayLink {
   private stopped = false;
   private opening = false;
   private visible = true;
-  /** Another tab of this browser took the connection over; wait until this one is looked at. */
-  private elsewhere = false;
+  /**
+   * Another tab of this browser took the connection over; wait until this one is looked at. Kept as the
+   * sign-in (`account.signIns`) it happened to: a new one in this tab connects again.
+   */
+  private elsewhere: number | null = null;
   /** Resolves while the socket is up and the account may route; sessions wait for it. */
   private ready: Promise<void> | null = null;
   private isReady = false;
@@ -403,8 +472,14 @@ export class RelayLink {
     this.account = account;
     this.unready();
     account.onChange(() => {
-      if (!account.signedIn && this.ws) this.ws.close();
+      if (account.signedIn) return;
+      if (this.ws) this.ws.close();
+      else if (this.timer && !this.stopped) this.retry("");
     });
+  }
+
+  private get parked() {
+    return this.elsewhere === this.account.signIns;
   }
 
   subscribe = (l: () => void) => {
@@ -444,7 +519,7 @@ export class RelayLink {
    * down (no waiting out the backoff), or check quickly that an open one still answers.
    */
   wake() {
-    if (this.stopped || !this.account.signedIn || this.elsewhere) return;
+    if (this.stopped || !this.account.signedIn || this.parked) return;
     const ws = this.ws;
     if (ws && ws.readyState === WebSocket.OPEN) {
       if (this.pongs) this.ping(RELAY_WAKE_TIMEOUT);
@@ -524,7 +599,7 @@ export class RelayLink {
     }
     if (this.stopped) return;
     if (!this.account.signedIn) return this.set("signed_out");
-    if (this.elsewhere) return this.set("offline", "NeuralAgent is open in another tab or window.");
+    if (this.parked) return this.set("offline", "NeuralAgent is open in another tab or window.");
     if (this.status !== "waiting" && this.status !== "blocked") this.set("offline", why);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.connect(), delay);
@@ -547,6 +622,7 @@ export class RelayLink {
     }
     this.opening = false;
     if (this.stopped) return;
+    const { signIns, deviceId } = this.account;
     const ws = new WebSocket(this.account.relay.replace(/^http/, "ws") + "/ws");
     this.ws = ws;
     ws.onopen = () => {
@@ -570,7 +646,7 @@ export class RelayLink {
       } catch {
         return;
       }
-      this.onFrame(m);
+      this.onFrame(m, signIns, deviceId);
     };
   }
 
@@ -587,7 +663,8 @@ export class RelayLink {
     }
   }
 
-  private onFrame(m: any) {
+  /** A frame on the connection that was opened as this device, by this sign-in. */
+  private onFrame(m: any, signIns: number, deviceId: string | null) {
     switch (m.t) {
       case "pong":
         this.pongs = true;
@@ -631,10 +708,14 @@ export class RelayLink {
       case "revoked": {
         const reason = String(m.reason ?? "");
         if (reason === "sign in again") this.account.dropAccess();
-        else if (reason.includes("signed out") || reason.includes("deleted")) void this.account.forget();
+        else if (reason.includes("signed out") || reason.includes("deleted")) void this.account.forget(deviceId ?? undefined);
         else if (reason.includes("blocked")) this.set("blocked", "This account is blocked.");
         // Tabs share the device: do not fight over the one connection.
-        else if (reason.includes("elsewhere")) this.elsewhere = true;
+        else if (reason.includes("elsewhere")) {
+          this.elsewhere = signIns;
+          // It was the connection from before this tab signed in again: open the new one at once.
+          if (!this.parked) this.backoff = 250;
+        }
         break;
       }
     }
@@ -644,8 +725,8 @@ export class RelayLink {
   setVisible(v: boolean) {
     if (this.visible === v) return;
     this.visible = v;
-    if (v && this.elsewhere) {
-      this.elsewhere = false;
+    if (v && this.parked) {
+      this.elsewhere = null;
       this.backoff = 250;
       this.start();
     }
@@ -675,9 +756,10 @@ export class RelayLink {
       );
       const host = this.devices.find((d) => d.id === hostId);
       if (!host?.online || !host.pubkey) throw new Error("This computer is offline");
+      await this.account.trust(hostId, host.pubkey);
+      // Another tab may have pinned it first.
       const pinned = this.account.trustedKey(hostId);
       if (pinned && pinned !== host.pubkey) throw new Error("This computer's key changed. Pair it again with a QR code.");
-      if (!pinned) await this.account.trust(hostId, host.pubkey);
       const hs = await clientStart(await this.account.deviceKey(), unb64(host.pubkey));
       const sid = randomB64(12);
       const dec = new TextDecoder();
