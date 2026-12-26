@@ -7,7 +7,7 @@
 export interface Look {
   /** Lines nobody can bring into view: cut off by a box that does not scroll, or by the window. */
   lost: number;
-  /** The card lies partly outside a page that scrolls. */
+  /** The card lies partly outside a page that scrolls, or a finger holds it aside: there is room for it, it is only not there now. */
   away: boolean;
   /** Boxes of the card that scroll, and how many lines are still below (or beside) their edge. */
   more: { box: HTMLElement; lines: number; side: boolean }[];
@@ -86,6 +86,7 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
   const known = new Map<Element, Box[]>();
   const view = windowBox();
   const more = new Map<HTMLElement, { below: Set<number>; side: Set<number> }>();
+  const card = root.getBoundingClientRect();
   let lost = 0;
   let away = false;
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -106,6 +107,11 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
         // (An italic leans a little over its box.)
         const beside = b.x !== "open" && (left < b.left - 3 || right > b.right + 3);
         if (!hidden && !beside) continue;
+        if (!hidden && !mine && card.width <= b.right - b.left + 1 && left >= card.left - 3 && right <= card.right + 3) {
+          // (It would fit beside itself: a row that was swiped, a page on its way in or out.)
+          away = true;
+          break;
+        }
         if ((hidden && b.y === "cut") || (beside && b.x === "cut")) {
           lost++;
           break;
@@ -175,13 +181,17 @@ export function look(root: HTMLElement): Look {
   const row = root.querySelector(ACTIONS) ?? root;
   const buttons = [...row.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().height > 0);
   const v = windowBox();
-  // A button is there whole, or it is not there.
-  const cut = buttons.some((b) => {
+  // A button is there whole, or it is not there. Outside the window it can come back: the page scrolls, or it was pushed aside.
+  const page = root.offsetHeight <= v.bottom - v.top && boxesOf(root, new Map(), v).some((b) => b.y === "scroll" && b.el !== null && !root.contains(b.el));
+  const aside = root.offsetWidth <= v.right - v.left + 1;
+  let [cut, away] = [false, text.away];
+  for (const b of buttons) {
     const r = b.getBoundingClientRect();
-    return r.top < v.top - 1 || r.bottom > v.bottom + 1 || r.left < v.left - 1 || r.right > v.right + 1;
-  });
+    if (r.top < v.top - 1 || r.bottom > v.bottom + 1) page ? (away = true) : (cut = true);
+    else if (r.left < v.left - 1 || r.right > v.right + 1) aside ? (away = true) : (cut = true);
+  }
   // (Under the answers there is only the card's edge.)
   const { left, top, right, bottom } = root.getBoundingClientRect();
   const end = Math.max(...buttons.map((b) => b.getBoundingClientRect().bottom), top + 24);
-  return { ...text, behind: endBehind(root), lost: text.lost + (cut ? 1 : 0), cover: coveredAt(root, { left, top, right, bottom: Math.min(bottom, end + 12) }, 44, 12) ?? buttons.reduce<Element | null>((on, b) => on ?? coveredAt(root, b.getBoundingClientRect(), 14, 3), null) };
+  return { ...text, away, behind: endBehind(root), lost: text.lost + (cut ? 1 : 0), cover: coveredAt(root, { left, top, right, bottom: Math.min(bottom, end + 12) }, 44, 12) ?? buttons.reduce<Element | null>((on, b) => on ?? coveredAt(root, b.getBoundingClientRect(), 14, 3), null) };
 }
