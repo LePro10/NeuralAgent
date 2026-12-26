@@ -84,13 +84,17 @@ export class ReadingPlace {
    * far it scrolls, and rounded down that pulled every line down by one. What fits into what is held stays as it is: a
    * wheel that runs into that pixel would get another one each time.
    */
-  private hold(px: number, over: boolean) {
-    const fits = over && px <= this.tall + 0.5 && px > this.tall - 2;
-    const tall = fits ? this.tall : px || over ? Math.ceil(px) + 1 : 0;
+  private hold(px: number, over: boolean, top = 0) {
     this.room = px;
-    if (tall === this.tall) return;
-    this.tall = tall;
-    this.p.room.style.height = `${tall}px`;
+    const { view, room } = this.p;
+    const set = (tall: number) => {
+      if (tall === this.tall) return;
+      this.tall = tall;
+      room.style.height = `${tall}px`;
+    };
+    const tall = px || over ? Math.ceil(px) + 1 : 0;
+    if (!over || px > this.tall + 0.5 || px <= this.tall - 2) set(tall);
+    else if (px > this.tall - 1 && view.scrollHeight - view.clientHeight < Math.ceil(top - 0.01)) set(tall);
   }
 
   private pad() {
@@ -159,7 +163,7 @@ export class ReadingPlace {
     };
     const a = place(b);
     if (a.pinned !== model.pinned) a.pinned ? model.pin() : model.read();
-    this.hold(a.room, end > 0);
+    this.hold(a.room, end > 0, a.top);
     if (Math.abs(view.scrollTop - a.top) >= 0.5) {
       model.programmatic(performance.now());
       view.scrollTop = a.top;
@@ -232,7 +236,7 @@ export class ReadingPlace {
     if (this.wrote !== null && Math.abs(top - this.wrote) < 1) return;
     this.wrote = null;
     this.top = top;
-    if (this.room) this.hold(Math.max(0, top - this.end()), this.end() > 0);
+    if (this.room) this.hold(Math.max(0, top - this.end()), this.end() > 0, top);
     this.look();
   }
 
