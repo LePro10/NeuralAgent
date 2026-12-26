@@ -167,29 +167,37 @@ export const card = (p) => p.locator("[data-ask]:not([aria-hidden=true] *)").fir
 export const button = (p, name = "Allow") => card(p).getByRole("button", { name, exact: true });
 export const cardIn = (p, ms = 4000) => card(p).waitFor({ state: "visible", timeout: ms });
 export const cardText = (p) => p.evaluate(() => document.querySelector("[data-ask]:not([aria-hidden=true] *)")?.innerText ?? "");
-/** Can `text` be read on the card as it stands, without scrolling? */
-export const readable = (p, text) =>
-  p.evaluate((text) => {
+/** Which of `texts` can be read on the card as it stands, without scrolling? All in one look. */
+const readNow = (p, texts) =>
+  p.evaluate((texts) => {
     const c = document.querySelector("[data-ask]:not([aria-hidden=true] *)");
-    if (!c) return false;
-    const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
-    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
-      const at = t.data.indexOf(text);
-      if (at < 0) continue;
-      const r = document.createRange();
-      r.setStart(t, at);
-      r.setEnd(t, at + text.length);
-      const b = r.getBoundingClientRect();
-      // Its upper and its lower edge: half a line is not read.
-      const hit = (y) => {
-        const top = document.elementFromPoint(b.left + 2, y);
-        // (The text's own element: a box around it is hit where the line is cut off, too.)
-        return !!top && t.parentElement.contains(top);
-      };
-      if (hit(b.top + b.height * 0.25) && hit(b.bottom - b.height * 0.25)) return true;
-    }
-    return false;
-  }, text);
+    if (!c) return [];
+    return texts.filter((text) => {
+      const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        const at = t.data.indexOf(text);
+        if (at < 0) continue;
+        const r = document.createRange();
+        r.setStart(t, at);
+        r.setEnd(t, at + text.length);
+        const b = r.getBoundingClientRect();
+        // Its upper and its lower edge: half a line is not read.
+        const hit = (y) => {
+          const top = document.elementFromPoint(b.left + 2, y);
+          // (The text's own element: a box around it is hit where the line is cut off, too.)
+          return !!top && t.parentElement.contains(top);
+        };
+        if (hit(b.top + b.height * 0.25) && hit(b.bottom - b.height * 0.25)) return true;
+      }
+      return false;
+    });
+  }, texts);
+export const readable = async (p, text) => (await readNow(p, [text])).length === 1;
+/** A wheel's scroll takes its time: until nothing on the card moves any more. */
+async function still(p) {
+  const at = () => p.evaluate(() => [...document.querySelectorAll("[data-ask] *")].map((e) => e.scrollTop).join());
+  for (let was = null, now = await at(), i = 0; was !== now && i < 30; i++) (await sleep(80), (was = now), (now = await at()));
+}
 /** The card says in words that there is more to read, in words that can be read. */
 export const saysMore = (p) =>
   p.evaluate(() => {
@@ -219,7 +227,7 @@ export async function readWhole(p, lines, name = "Allow") {
   const allow = await pressable(p, name);
   const seen = new Set();
   const see = async () => {
-    for (const l of lines) if (!seen.has(l) && (await readable(p, l))) seen.add(l);
+    for (const l of await readNow(p, lines.filter((l) => !seen.has(l)))) seen.add(l);
   };
   await see();
   const first = seen.size;
@@ -239,7 +247,7 @@ export async function readWhole(p, lines, name = "Allow") {
     await p.mouse.move(x, y);
     for (let i = 0; i < Math.min(40, all / step + 1) && seen.size < lines.length; i++) {
       await p.mouse.wheel(0, step);
-      await sleep(60);
+      await still(p);
       await see();
     }
   }
