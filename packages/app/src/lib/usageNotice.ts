@@ -15,7 +15,8 @@ import { requestSettingsSection } from "./settingsRoute";
 import { useDaemon, usePlatform } from "./store";
 
 const KEY = "na-usage-notice";
-const TEXT = "NeuralAgent shares anonymous usage statistics: no prompts, code or names.";
+const TITLE = "Anonymous usage statistics";
+const TEXT = "NeuralAgent shares them: no prompts, code or names.";
 const FIRST_MS = 8000;
 const RETRY_MS = 5000;
 const SHOW_MS = 12_000;
@@ -133,7 +134,8 @@ export function useUsageNotice() {
       }
       const inSidebar = document.documentElement.hasAttribute("data-na-notice");
       const at = Date.now();
-      shown = toast(TEXT, {
+      shown = toast(TITLE, {
+        detail: TEXT,
         actionLabel: "Settings",
         // About the app, not about what was just pressed: it comes from the way into Settings.
         from: () => document.querySelector(".na-side__foot button"),

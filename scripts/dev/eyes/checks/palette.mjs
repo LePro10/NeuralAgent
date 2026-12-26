@@ -24,7 +24,7 @@ export const cases = [
         comesAsOne(t, seen, "the palette");
         t.equal(new Set(seen.map((f) => f.rows)).size, 1, "lists on the way in");
         const going = await t.frames(`const c = document.querySelector(".fg-command .fg-swell__window"); return c && { rows: ${ROWS}.length, h: c.offsetHeight };`, close, 600);
-        t.equal(new Set(going.map((f) => `${f.rows} ${f.h}`)).size, 1, "lists and heights on the way out");
+        t.equal([...new Set(going.map((f) => `${f.rows} rows, ${f.h} px`))], [`${seen.at(-1).rows} rows, ${seen.at(-1).h} px`], "the palette on its way out");
         await rest(e, t);
       }
     },
@@ -91,6 +91,24 @@ export const cases = [
       await t.until(() => e.js(`return document.querySelector(".fg-dialog")?.innerText.includes("Add workspace") || document.querySelector(".fg-dialog")?.innerText.includes("folder")`), "Add workspace does not open");
       await sleep(300);
       await e.key("escape");
+      await rest(e, t);
+    },
+  },
+  {
+    name: "it keeps the keyboard while the page behind it is still coming; the agent that is picked has it then",
+    fresh: true,
+    async run(e, t) {
+      const has = () => e.js(`const a = document.activeElement; return { where: a.matches(".fg-command input") ? "palette" : a.matches(".fg-composer__input") ? a.closest(".na-pane").querySelector(".na-pane__head").innerText.trim().split("\\n")[0] : a.className, text: a.value };`);
+      await e.click("wall");
+      await e.key("cmd+k");
+      await e.type("audit the f");
+      await sleep(1200);
+      t.equal(await has(), { text: "audit the f", where: "palette" }, "the keyboard");
+      await e.key("enter");
+      await t.until(async () => (await has()).where === "Audit the forms", "the agent that was picked does not get the keyboard");
+      await e.type("x");
+      await t.until(async () => (await has()).text === "x", "what is typed does not arrive there");
+      await e.key("backspace");
       await rest(e, t);
     },
   },

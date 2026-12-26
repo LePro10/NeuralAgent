@@ -10,10 +10,10 @@ import { Terminal, type ITheme } from "@xterm/xterm";
 import { FLUID, cn, haptic, toast, useFluidPrefs } from "@neuralagent/ui";
 import { ClipboardIcon, CopyIcon, DocTextIcon, SquareDashedIcon, useContextMenu, type MenuEntry } from "fluid-goo";
 import { useEffect, useRef, useState } from "react";
-import { walkingTabs } from "../lib/keyboard";
 import { clearCells } from "../lib/clearCells";
 import { copyFromProgram, copyWithToast, readClipboardText } from "../lib/clipboard";
 import { parseOsc52 } from "../lib/osc52";
+import { keysTaken } from "../lib/keyboard";
 import { useClient, useDaemon, usePlatform } from "../lib/store";
 import { terminalText, type TerminalText } from "../lib/termtext";
 import { THEME_EVENT } from "../lib/theme";
@@ -313,7 +313,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
         }
       }
       refit(true);
-      if (focusedRef.current && !walkingTabs()) t.focus();
+      if (focusedRef.current && !keysTaken()) t.focus();
       detach = client.attach(sid, {
         reset(snapshot, cols, rows) {
           t.reset();
@@ -483,7 +483,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
   }, [sid, startedAt, webgl, touch, glass, client, platform]);
 
   useEffect(() => {
-    if (focused && !walkingTabs()) term.current?.focus();
+    if (focused && !keysTaken()) term.current?.focus();
   }, [focused]);
 
   // The text is closed: the keyboard is the terminal's again (after the drawer has given it back to a button).

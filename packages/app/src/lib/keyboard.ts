@@ -3,11 +3,20 @@
 // change under it, and Enter goes into the one that is shown.
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from "react";
 
-const FIELD = ".fg-composer__input, .xterm-helper-textarea, .na-picks__row[data-first]";
+const FIELD = ".fg-composer__input, .xterm-helper-textarea, .na-picks__row[data-first], .na-browser__page";
 const WALKING = "[data-walking]";
 
 /** The arrow keys are on their way through the tab strip: nothing else takes the keyboard now. */
 export const walkingTabs = () => !!document.activeElement?.closest(WALKING);
+
+/** Somebody writes a name in the sidebar, or in what floats over the page: a pane that is finished only now does not take the letters out of it. */
+const writingElsewhere = (me?: Element | null) => {
+  const at = document.activeElement?.closest('.na-side__rename, :is(.fg-dialog, .fg-command)[data-state="open"]');
+  return !!at && !(me && at.contains(me));
+};
+
+/** The keyboard is in use: what comes to the front leaves it there. (`me`: who asks, when it can be in a dialog itself.) */
+export const keysTaken = (me?: Element | null) => walkingTabs() || writingElsewhere(me);
 
 /** Whatever `el` has for letters gets them. */
 export function focusField(el: Element | null | undefined) {
