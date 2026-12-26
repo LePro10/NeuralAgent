@@ -37,9 +37,18 @@ const places = (root: HTMLElement): Place[] =>
     return r.width && r.height ? [{ el, left: r.left, width: r.width }] : [];
   });
 
+/** The sidebar itself: glued to the pane beside it, so it goes exactly as far as that one. */
+const sidebar = (root: HTMLElement) => root.querySelector<HTMLElement>(".fg-shell__sidebar");
+
+interface Before {
+  parts: Place[];
+  side: number;
+}
+const before = (root: HTMLElement): Before => ({ parts: places(root), side: sidebar(root)?.getBoundingClientRect().left ?? 0 });
+
 let running: Animation[] = [];
 
-function play(old: Place[], root: HTMLElement) {
+function play({ parts: old, side: from }: Before, root: HTMLElement, collapsed: boolean) {
   running.forEach((a) => a.cancel());
   running = [];
   const was = new Map(old.map((p) => [p.el, p]));
@@ -48,6 +57,11 @@ function play(old: Place[], root: HTMLElement) {
     return w ? [{ was: w, is }] : [];
   });
   const timing: KeyframeAnimationOptions = { duration: SLIDE_MS, easing: SLIDE_EASE };
+  const side = sidebar(root);
+  if (side) {
+    const gone = -side.offsetWidth;
+    running.push(side.animate([{ translate: `${Math.max(from, gone)}px 0` }, { translate: `${collapsed ? gone : 0}px 0` }], timing));
+  }
   travel(list, (a, b) => b.el.contains(a.el)).forEach(({ dx, dw }, i) => {
     const { el } = list[i]!.is;
     const from: Keyframe = {};
@@ -65,12 +79,17 @@ function play(old: Place[], root: HTMLElement) {
         to.clipPath = `inset(0 0 0 0 ${round})`;
       } else {
         // Narrower: its own shape, painted on to the right, is drawn in.
-        const own = cs.boxShadow === "none" ? "" : `, ${cs.boxShadow}`;
-        const paint = el.classList.contains("fg-composer__field") ? "var(--na-paper-field)" : "var(--na-paper)";
+        // (The field's own line would stand in the middle of it, so it waits for the end.)
+        const field = el.classList.contains("fg-composer__field");
+        const own = field || cs.boxShadow === "none" ? "" : `, ${cs.boxShadow}`;
+        const paint = field ? "var(--na-paper-field)" : "var(--na-paper)";
         from.boxShadow = `${dw}px 0 0 0 ${paint}${own}`;
         to.boxShadow = `0 0 0 0 ${paint}${own}`;
       }
     }
+    // The line around a pane is drawn over it (::after): it goes with the moving edge.
+    if (Math.abs(dw) >= 0.5 && el.matches(".na-pane, .na-sheet"))
+      running.push(el.animate([{ right: `${-dw}px` }, { right: "0px" }], { ...timing, pseudoElement: "::after" }));
     if (Object.keys(from).length) running.push(el.animate([from, to], timing));
   });
 }
@@ -78,14 +97,14 @@ function play(old: Place[], root: HTMLElement) {
 /** Plays the move whenever `collapsed` changes. Call it before anything that depends on the new width. */
 export function useSidebarSlide(root: RefObject<HTMLElement | null>, collapsed: boolean) {
   const last = useRef(collapsed);
-  const old = useRef<Place[] | null>(null);
+  const old = useRef<Before | null>(null);
   // Read while the page still stands as it was (React has not touched it yet).
-  if (last.current !== collapsed && root.current && !old.current && !prefersReducedMotion()) old.current = places(root.current);
+  if (last.current !== collapsed && root.current && !old.current && !prefersReducedMotion()) old.current = before(root.current);
   useLayoutEffect(() => {
     if (last.current === collapsed) return;
     last.current = collapsed;
     const from = old.current;
     old.current = null;
-    if (from && root.current) play(from, root.current);
+    if (from && root.current) play(from, root.current, collapsed);
   }, [collapsed, root]);
 }

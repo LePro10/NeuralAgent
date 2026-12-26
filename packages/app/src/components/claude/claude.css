@@ -59,7 +59,8 @@
   .cc-scroll {
     flex: 1 1 0;
     min-height: 0;
-    overflow-y: auto;
+    /* (`hidden` across: a column that is still travelling must not bring a second bar.) */
+    overflow: hidden auto;
     overscroll-behavior: contain;
     /* The platform's own scrollbar: on a Mac it overlays and fades out (a styled one stood at the
        pane's edge all the time in the app's WebView). */
