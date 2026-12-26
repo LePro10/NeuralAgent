@@ -40,16 +40,18 @@ export type DemoScene =
   | "idle"
   // The landing page's story: later and later moments of ONE session (same agents, same panes, same task), so that
   // every number and row on screen agrees from one to the next.
-  /** Three agents side by side in billing-api, all at work. Claude is a chat. */
+  /** Three agents at work on one website (daemon/house.ts). Claude is a chat, the site stands beside it. */
   | "work"
-  /** The others are done; Claude asks "Allow `pnpm test`?". */
+  /** Claude asks "Allow `npm test`?"; the other two go on. */
   | "ask"
   /** A moment after somebody pressed Allow: the tests run. */
   | "answered"
-  /** Everybody is done; the changes of the project are open. */
+  /** Everybody is done: signing in works, the site has its night look. */
+  | "done"
+  /** `done`, with the changes of the project open. */
   | "review";
 
-export const SCENES: readonly DemoScene[] = ["grid", "permission", "phone", "neural", "files", "agents", "idle", "work", "ask", "answered", "review"];
+export const SCENES: readonly DemoScene[] = ["grid", "permission", "phone", "neural", "files", "agents", "idle", "work", "ask", "answered", "done", "review"];
 
 /** The version the simulated computer and its app report (the site ships with this release). */
 export const DEMO_VERSION = typeof __NA_WEB__ !== "undefined" ? __NA_WEB__.version : "0.7.0"; // the workspace version, set at build time (vite.config.ts)
@@ -113,6 +115,10 @@ export interface DemoWorld {
   setAppearance(a: DemoAppearance): void;
   /** What the computer is doing right now, for a status line: how many agents work, how many wait for the visitor. */
   summary(): DemoSummary;
+  /** Let the story's scripts go on now: "ask", "phones", "dark" (daemon/house.ts). False when none waits there. */
+  cue(name: string): boolean;
+  /** Answer the open question of an agent (handle or id), as the phone or the window would. */
+  answer(agent: string, allow: boolean, by?: DemoActor): boolean;
   /** Type `text` as the visitor would: to Neural (the default) or to one agent (handle or id). False when nobody can take it. */
   tell(text: string, to?: string): boolean;
   /** Stop everything (timers, connections). The page is going away. */
@@ -132,6 +138,8 @@ export interface WorldOptions {
   appearance?: DemoAppearance;
   /** Story scenes: how much of the window the first pane takes. Default 0.56; a narrow window wants a narrow chat. */
   split?: number;
+  /** Address of the site in the story's browser pane. Default: public/demo/house on this origin. */
+  preview?: string;
   /** Start with the time standing still at the scene's moment (see `DemoWorld.play`). */
   hold?: boolean;
   /** `false`: time only moves with `clock.advance` (tests). Default true. */
@@ -184,8 +192,8 @@ export interface DemoLook {
   scheme?: DemoScheme;
   /** `null`: the scheme's own accent. */
   accent?: DemoAccent | null;
-  /** "alerts": the app's own setting Appearance > Pane edge > Only alerts. A pane lights up only when it needs you. */
-  edge?: "alerts";
+  /** The app's own setting Appearance > Light: only alerts, or no travelling colours at all. */
+  edge?: "alerts" | "off";
 }
 
 /** A press in the app, by what it does. Found by the app's own names (`data-tour`, labels), never by position. */
@@ -194,7 +202,7 @@ export type DemoAct =
   | "ask"
   /** Desktop: the New agent menu. */
   | "new-agent"
-  /** The changes of billing-api, with this file's diff open. */
+  /** The changes of the project on screen, with this file's diff open. */
   | { diff: string }
   /** Close what is open on top (Escape). */
   | "close";
@@ -233,12 +241,14 @@ export function sceneRoute(scene: DemoScene, view: DemoView): DemoRoute {
     case "neural":
       return "neural";
     case "files":
-    case "review":
       return { files: "billing-api" };
+    case "review":
+      return { files: "jetty-house" };
     case "work":
     case "ask":
     case "answered":
-      return view === "desk" ? { agent: "claude-billing" } : "agents";
+    case "done":
+      return view === "desk" ? { agent: "claude-house" } : "agents";
     case "agents":
       return "agents";
     case "idle":
@@ -250,7 +260,7 @@ export function sceneRoute(scene: DemoScene, view: DemoView): DemoRoute {
 export const sceneChat = (scene: DemoScene): boolean => scene === "permission" || scene === "phone" || scene === "files" || STORY.includes(scene);
 
 /** The scenes of the landing page's story, in order. */
-export const STORY: readonly DemoScene[] = ["work", "ask", "answered", "review"];
+export const STORY: readonly DemoScene[] = ["work", "ask", "answered", "done", "review"];
 
 const enc = encodeURIComponent;
 
@@ -311,6 +321,7 @@ export function parseLook(q: URLSearchParams): DemoLook {
     const ac = pick<DemoAccent>(accent, ACCENTS);
     if (ac) look.accent = ac;
   }
-  if (q.get("edge") === "alerts") look.edge = "alerts";
+  const edge = q.get("edge");
+  if (edge === "alerts" || edge === "off") look.edge = edge;
   return look;
 }

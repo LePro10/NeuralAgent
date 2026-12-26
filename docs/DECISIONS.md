@@ -1388,7 +1388,7 @@ Owner's night round (`research-local/round-2026-12-11/issues.md` R18–R24, lane
   pages live in `site/pages/*`, the landing in `site/landing/*`. One scrubbed motion per section. The
   signature scene shows the app's real default AI light (D100): working panes lit, done ones still,
   needs-you orange. Facts only; shelved features (D98) are never shown. Posters are generated from the
-  live demo by `scripts/site-posters.mjs`, share cards by `scripts/site-og.mjs`. fluid-goo 0.20 got the
+  live demo by a script (now `scripts/site-pictures.mjs`), share cards too. fluid-goo 0.20 got the
   site-kit additions upstream (no local copies). The admin was rebuilt on the same kit. The old
   foundation was deleted once nothing imported it.
 - **Alternatives rejected**: keep the old foundation and restyle it (the structure was the problem);
@@ -1481,10 +1481,10 @@ repo); a settings form for the Core token (it would make the feature visible to 
   installed instead of 66, a second shell, more updates); keep painted glass only.
 
 ## D108 — The website is one stage with the real app on it (2026-12-25)
-Supersedes the landing part of D102.
+Supersedes the landing part of D102. **Superseded by D120.**
 - **Why**: sections with drawn panes described the app and looked like any other page; the app itself
   should be in front and its ease visible.
-- **What**: `apps/web/src/site/story/`: one window on one lake; the scroll position picks a chapter, a
+- **What**: a scroll story (deleted with D120): one window on one lake; the scroll position picks a chapter, a
   chapter is a scene of the demo world. Stills from the app carry the story on every device; on a wide
   screen with a mouse the running demo loads when the page is idle. No CSS imitation of the app. The
   other pages share the lake head, bar and left edge.
@@ -1514,7 +1514,6 @@ Supersedes the landing part of D102.
   the question as the notice, once per question and not for a menu its user opened.
 - **Alternatives rejected**: any list on screen counts (sent, typed or quoted lists are no question).
   Tried with stand-in scripts, not with the real Codex or Gemini.
-
 
 ## D112 — The system's glass is off by default (2026-12-26)
 Changes D107. In the owner's window the sidebar's native glass was drawn broken: a light grey strip
@@ -1635,3 +1634,16 @@ split, a close, a zoom, a drop or a grid gives other boxes and nothing else, so 
   pushed aside or scrolled away waits, and can be answered when it is back; one whose text has left it folds for good, as before.
 - **Unknown is not shown as a value**: a chat on its way has no model, clock or context; after 0.7 s it says "Opening the chat".
 - **`scripts/dev/phone-check.mjs`** does all of it by finger in WebKit and Chromium.
+
+## D120 — The website is one object and one afternoon (2026-12-26)
+Supersedes D108 and the website part of D102.
+- **Why**: strangers did not understand the page: code tasks as examples, small print in the pictures, a
+  story that only moved while you scrolled, a lake that explained nothing.
+- **What**: a large window and an iPhone on an empty page, with a story anybody knows: hand out three
+  jobs, go outside, answer one question on the phone, come back to a finished website. It plays once in
+  time as a film rendered from the real app and rests; scrolling only scrolls. The pages are plain HTML
+  made at build time (no kit, no React on the pages that are only read), in light or dark by the
+  visitor's system. The questions moved to `/features/#faq`. One command renders every picture.
+- **Alternatives rejected**: the running app on the start page (1.5 MB, a different picture on every
+  device); a stage that sticks while you scroll; cards or drawings instead of the app; a theme switch.
+- **Costs**: 10 to 25 minutes of rendering after a visible change of the app.

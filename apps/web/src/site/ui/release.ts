@@ -1,5 +1,5 @@
-// OS detection and the latest release (shared by Nav, Hero, Footer, download page). One fetch per page load.
-import { useEffect, useState } from "react";
+// The visitor's system and the latest release. No React in here: the plain pages use it as it is (client.ts); the hook for the
+// pages React runs is useRelease.ts. One fetch per page load.
 
 export interface Latest {
   version: string;
@@ -30,50 +30,36 @@ export const isMobileOs = (os: Os) => os === "android" || os === "ios";
 export type ReleaseStatus = "loading" | "ok" | "offline";
 export interface ReleaseState { latest: Latest | null; status: ReleaseStatus }
 
-// Module-level cache: Nav, Hero and Footer ask separately, the network is hit once.
 let state: ReleaseState = { latest: null, status: "loading" };
 let started = false;
 const listeners = new Set<(s: ReleaseState) => void>();
-function load() {
-  if (started) return;
-  started = true;
-  fetch("/api/releases/latest")
-    .then((r) => (r.ok ? (r.json() as Promise<Latest>) : null))
-    .then(
-      (latest) => set(latest?.version ? { latest, status: "ok" } : { latest: null, status: "offline" }),
-      () => set({ latest: null, status: "offline" }),
-    );
+
+/** Hear about the latest release (at once when it is known). Returns the way out. */
+export function release(cb: (s: ReleaseState) => void): () => void {
+  listeners.add(cb);
+  if (state.status !== "loading") cb(state);
+  if (!started) {
+    started = true;
+    fetch("/api/releases/latest")
+      .then((r) => (r.ok ? (r.json() as Promise<Latest>) : null))
+      .then(
+        (latest) => set(latest?.version ? { latest, status: "ok" } : { latest: null, status: "offline" }),
+        () => set({ latest: null, status: "offline" }),
+      );
+  }
+  return () => void listeners.delete(cb);
 }
 function set(s: ReleaseState) {
   state = s;
   listeners.forEach((l) => l(s));
 }
 
-export interface Cta { href: string; label: string; short: string; external: boolean }
+export interface Cta { href: string; label: string }
 
-/**
- * The latest release and the visitor's system.
- * - `cta`: the primary download action for this system. Desktop: the direct installer (else /download).
- *   Android: the APK. iPhone: the web remote (there is no store build). `short` fits the nav button.
- * - `phone`: true on Android / iPhone, where the desktop app cannot be installed: pair the CTA with "Try it live" and "Send to my computer".
- */
-export function useRelease() {
-  const [s, setS] = useState(state);
-  const [os] = useState<Os>(detectOs);
-  useEffect(() => {
-    listeners.add(setS);
-    setS(state);
-    load();
-    return () => void listeners.delete(setS);
-  }, []);
-  const direct = s.latest?.downloads[KIND[os]];
-  const cta: Cta =
-    os === "ios"
-      ? { href: "/app/", label: "Open the web remote", short: "Open remote", external: false }
-      : os === "android"
-        ? { href: direct ?? "/download/", label: "Get the Android app", short: "Get the app", external: false }
-        : { href: direct ?? "/download/", label: os === "other" ? "Download" : `Download for ${OS_LABEL[os]}`, short: "Download", external: false };
-  return { latest: s.latest, status: s.status, os, phone: isMobileOs(os), cta, osLabel: OS_LABEL[os] };
+/** The one button: the build for this computer (its page until the release is known). A phone cannot run it: it gets the page. */
+export function cta(latest: Latest | null, os = detectOs()): Cta {
+  if (isMobileOs(os)) return { href: "/download/", label: "Get it for your computer" };
+  return { href: latest?.downloads[KIND[os]] ?? "/download/", label: os === "other" ? "Download" : `Download for ${OS_LABEL[os]}` };
 }
 
 /** "30 Oct 2026" from an ISO timestamp. */

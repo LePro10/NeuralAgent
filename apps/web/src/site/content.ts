@@ -25,55 +25,20 @@ export const AGENTS = [
   { id: "aider", name: "Aider", cmd: "aider" },
 ] as const;
 
-export interface FooterColumn { title: string; links: { label: string; href: string; external?: boolean }[] }
-// ── The new frame (site/frame/SiteFrame.tsx) ──────────────────────────────────────────────────────────────────
-// Header links and footer columns of the Fluid Goo site. No shelved features (Neural, History; D98).
+export interface FooterColumn { title: string; links: { label: string; href: string }[] }
 
-/** Header links; `match` is the path prefix that marks the page as current. */
+/** Header links. The start page is the name on the left, the download the button on the right. */
 export const FRAME_NAV = [
-  { label: "Overview", href: "/", match: "/" },
-  { label: "Features", href: "/features/", match: "/features/" },
-  { label: "Security", href: "/security/", match: "/security/" },
-  { label: "Changelog", href: "/changelog/", match: "/changelog/" },
+  { label: "Live demo", href: "/demo/" },
+  { label: "Features", href: "/features/" },
+  { label: "Security", href: "/security/" },
+  { label: "Changelog", href: "/changelog/" },
 ] as const;
 
-/** Footer link columns. Hash links point at the landing page (`/#faq`) so they work from every page. */
+/** Footer: lists without a heading each (the title is their name for screen readers). No shelved features (D98). */
 export const FRAME_FOOTER: FooterColumn[] = [
-  {
-    title: "Product",
-    links: [
-      { label: "Overview", href: "/" },
-      { label: "Features", href: "/features/" },
-      { label: "Live demo", href: "/demo/" },
-      { label: "Security", href: "/security/" },
-      { label: "FAQ", href: "/#faq" },
-    ],
-  },
-  {
-    title: "Get it",
-    links: [
-      { label: "Download", href: "/download/" },
-      { label: "Web remote", href: "/app/" },
-      { label: "Changelog", href: "/changelog/" },
-    ],
-  },
-  {
-    title: "Open source",
-    links: [
-      { label: "GitHub", href: GITHUB, external: true },
-      { label: "AGPL-3.0 licence", href: `${GITHUB}/blob/main/LICENSE`, external: true },
-      { label: "Contact", href: `mailto:${MAIL}` },
-    ],
-  },
-  {
-    title: "Legal",
-    links: [
-      { label: "Imprint", href: "/imprint/" },
-      { label: "Privacy", href: "/privacy/" },
-      { label: "Terms", href: "/terms/" },
-    ],
-  },
+  { title: "Get it", links: [{ label: "Download", href: "/download/" }, { label: "Live demo", href: "/demo/" }, { label: "Web remote", href: "/app/" }] },
+  { title: "About it", links: [{ label: "Features", href: "/features/" }, { label: "Questions", href: "/features/#faq" }, { label: "Security", href: "/security/" }, { label: "Changelog", href: "/changelog/" }] },
+  { title: "Open source", links: [{ label: "GitHub", href: GITHUB }, { label: "Licence", href: `${GITHUB}/blob/main/LICENSE` }, { label: "Contact", href: `mailto:${MAIL}` }] },
+  { title: "Legal", links: [{ label: "Imprint", href: "/imprint/" }, { label: "Privacy", href: "/privacy/" }, { label: "Terms", href: "/terms/" }] },
 ];
-
-/** Platforms line of the footer. */
-export const FRAME_PLATFORMS = "macOS, Windows, Linux, Android and web remote";

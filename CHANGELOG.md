@@ -14,7 +14,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ### New
 - **A new prompt bar and chat.** Every control has a fixed place and stays quiet until you need it. Questions come as one card, files and long pastes as chips.
 - **Your agents by name** in the sidebar and in Cmd+K, which also starts agents and opens files. Cmd+J jumps to the next one that needs you.
-- **New website:** one window on one scene. Scroll through a job in the app and press Allow yourself.
+- **New website:** three jobs, one question on your phone, and the finished result, shown in the real app.
 - **Connect your own NeuralCore (optional)** and search your notes or mail from the command palette. Without it nothing changes.
 - **"Continue with Neural" at sign-in**, only on relays that have a Neural sign-in server set up.
 
