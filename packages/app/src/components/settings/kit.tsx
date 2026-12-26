@@ -95,6 +95,18 @@ export function Path({ children }: { children?: string | null }) {
   );
 }
 
+/** The same on one line: what has no room goes out of the middle, the folder itself stays (its whole path is one click away). */
+export function PathLine({ children }: { children: string }) {
+  const path = tildePath(children);
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return (
+    <span className="na-set-mono na-set-pathline" title={children}>
+      {cut > 0 && <span>{path.slice(0, cut)}</span>}
+      <span>{path.slice(Math.max(0, cut))}</span>
+    </span>
+  );
+}
+
 /**
  * A section's symbol on its coloured tile, as the rows of the phone's Settings list draw it (the
  * library's SettingRow tile): the desktop dialog's section list speaks the same language.

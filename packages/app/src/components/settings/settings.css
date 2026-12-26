@@ -392,6 +392,37 @@
   overflow-wrap: break-word;
 }
 
+.na-set-pathline {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+.na-set-pathline > span {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.na-set-pathline > span:first-child:not(:last-child) {
+  flex-shrink: 1000;
+  min-width: 2ch;
+}
+/* A row's state: at its end, or under the words where the page is narrow (small window, large type). */
+.na-set-state--end {
+  white-space: nowrap;
+}
+.na-set-state--under {
+  display: none;
+}
+@container fg-settings (max-width: 440px) {
+  .na-set-state--end {
+    display: none;
+  }
+  .na-set-state--under {
+    display: block;
+  }
+}
+
 .na-set-slider {
   width: 168px;
   max-width: 44vw;
