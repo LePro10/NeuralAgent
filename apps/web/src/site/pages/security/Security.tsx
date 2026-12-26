@@ -18,13 +18,13 @@ console.log([...new Uint8Array(sealed)].map((b) => b.toString(16).padStart(2, "0
 
 /** What there is to see at each step: the app's own question, the bytes it becomes, what the relay can read, the phone. */
 function Figure({ i }: { i: number }) {
-  if (i === 0) return <div className="sc-card"><Picture name="ask-card" w={355} h={244} alt="The question in the window: Claude wants to run a command, npm test. Deny or Allow." /></div>;
+  if (i === 0) return <div className="sc-card"><Picture name="ask-card" w={359} h={276} alt="The question in the window: Claude wants to run a command, npm test. Deny or Allow." /></div>;
   if (i === 1)
     return (
       <div className="sc-wire">
         <p className="sc-hex">{group4(CIPHER_HEX)}</p>
         <p className="sc-meta">
-          That is &ldquo;{PLAIN}&rdquo;, sealed: 15 bytes become 31, the message and a 16-byte tag. Nonce <span className="sc-mono">{group4(NONCE_HEX)}</span>.
+          That is &ldquo;{PLAIN}&rdquo;, sealed: 15 bytes become 31, the message and a 16‑byte tag. Nonce <span className="sc-mono">{group4(NONCE_HEX)}</span>.
         </p>
       </div>
     );
@@ -135,7 +135,7 @@ export function Security() {
       <div className="sc">
         <PageHead
           title="Sealed on the way."
-          lead="Your agents run on your computer, and your code stays there. What they ask travels to your phone as a sealed message: the relay in between reads the address, never the letter."
+          lead="What your agents ask travels to your phone sealed. The relay in between reads the address, never the letter."
         />
         <Journey />
         <Facts />

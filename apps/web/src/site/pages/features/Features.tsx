@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import { AGENTS } from "../../content";
 import { FAQ } from "../../content/faq";
 import { SPEC } from "../../content/spec";
-import { Picture, Window } from "../../frame/Device";
+import { Phone, Picture, Window } from "../../frame/Device";
 import { Actions, SiteFrame } from "../../frame/SiteFrame";
 import { Column, PageHead } from "../shared/PageHead";
 
@@ -21,13 +21,16 @@ function Rich({ text }: { text: string }) {
 export function Features() {
   return (
     <SiteFrame current="/features/">
-      <PageHead title="Everything it does" lead={`One app for ${AGENTS.length} coding agents. This is the whole list.`}>
+      <PageHead title="Everything it does." lead={`One app for ${AGENTS.length} coding agents. This is the whole list.`}>
         <Actions />
       </PageHead>
       <div className="ft-shot edge">
         <Window>
           <Picture name="grid" w={1160} h={690} alt="Four agents side by side in one NeuralAgent window, each in its terminal: Claude Code, Codex, OpenCode and Gemini CLI." />
         </Window>
+        <Phone>
+          <Picture name="phone-files" w={320} h={694} alt="The files of a project on the phone. Three of them are marked: Modified." />
+        </Phone>
       </div>
       {SPEC.map((g) => (
         <Column key={g.id} id={g.id} className="ft-group" aria-labelledby={`ft-${g.id}`}>

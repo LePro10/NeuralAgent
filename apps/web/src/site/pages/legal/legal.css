@@ -24,6 +24,8 @@
 .lg-prose > :first-child { margin-top: 0; }
 .lg-prose > :last-child { margin-bottom: 0; }
 .lg-prose p, .lg-prose ul, .lg-prose ol { margin: 0 0 12px; text-wrap: pretty; }
+.lg-prose ul { list-style: disc; }
+.lg-prose ol { list-style: decimal; }
 .lg-prose ul, .lg-prose ol { padding-left: 1.25em; display: grid; gap: 8px; }
 .lg-prose li::marker { color: var(--faint); }
 .lg-prose a { color: var(--link); text-underline-offset: 0.2em; }

@@ -30,7 +30,7 @@
   padding: 2px 10px; border-radius: 99px; background: color-mix(in srgb, var(--link) 14%, transparent);
 }
 .dl-row__detail { grid-area: detail; color: var(--soft); font-size: 17px; }
-.dl-row__file { grid-area: file; margin-top: 4px; font-family: var(--mono); font-size: 14px; color: var(--faint); overflow-wrap: anywhere; }
+.dl-row__file { grid-area: file; padding: 0; background: none; margin-top: 4px; font-family: var(--mono); font-size: 14px; color: var(--faint); overflow-wrap: anywhere; }
 .dl-row__go { grid-area: go; align-self: center; color: var(--link); font-weight: 600; }
 @media (hover: hover) { .dl-row:hover .dl-row__name { color: var(--link); } }
 @container page (min-width: 820px) {

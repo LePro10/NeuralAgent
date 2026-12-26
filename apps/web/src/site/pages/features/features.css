@@ -1,6 +1,12 @@
 /* /features/: a name on the left, its lines on the right, a hairline between groups. */
 .ft-shot { margin-top: clamp(36px, 4vw, 64px); overflow-x: clip; padding-bottom: 60px; }
-.ft-shot .win { width: max(100%, 820px); }
+.ft-shot .phone { width: min(100%, 372px); margin-inline: auto; }
+.ft-shot .win { display: none; }
+/* The window keeps the size its text needs and may leave the page on the right. */
+@media (min-width: 700px) {
+  .ft-shot .phone { display: none; }
+  .ft-shot .win { display: block; width: max(100%, 1100px); }
+}
 .ft-group { display: grid; gap: 18px; padding-top: clamp(48px, 6vw, 96px); scroll-margin-top: 0; }
 .ft-group ul { display: grid; gap: 14px; max-width: 42rem; }
 .ft-group li, .ft-names { font-size: 19px; line-height: 1.4; letter-spacing: -0.014em; text-wrap: pretty; }
