@@ -24,7 +24,7 @@ const end = (p) =>
     return { last: Math.round(last), dock: Math.round(document.querySelector("[data-space=agent] .fg-mobile-shell__dock").getBoundingClientRect().top), left: Math.round(box.scrollHeight - box.clientHeight - box.scrollTop) };
   }, scroller);
 const clear = async (p, t, when) => {
-  await p.page.waitForSelector(`${scroller} [data-entry]`);
+  await p.page.waitForSelector(`${scroller} [data-entry]`, { state: "attached" });
   await t.until(async () => {
     const e = await end(p);
     return e.last <= e.dock && e.left <= 2;
