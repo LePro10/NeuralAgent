@@ -259,8 +259,9 @@ function Limits({ of, now }: { of: EngineLimits; now: number }) {
                 size="md"
                 className="na-usage__bar"
                 aria-label={`${of.name}, ${String(b.label)}: ${word}`}
-                value={state === "reset" ? 0 : Math.min(100, Math.round(b.used * 100))}
-                color={state !== "live" ? "var(--fg-label-tertiary)" : left === 0 ? "var(--fg-system-red)" : undefined}
+                /* The bar shows what the words say: what is left, like a battery. */
+                value={state === "reset" ? 100 : left}
+                color={state !== "live" ? "var(--fg-label-tertiary)" : left <= 10 ? "var(--fg-system-red)" : undefined}
               />
               <span className="na-usage__reset">
                 {state === "reset" ? `Reset since the last report` : back === undefined ? "" : `Resets ${back}${state === "old" ? " (as last reported)" : ""}`}

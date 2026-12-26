@@ -13,6 +13,8 @@ const ROW = ':is(.fg-ask__actions, [data-ask-actions])';
 const YES = ':is(.fg-ask__allow, .fg-ask__approve, .fg-ask__send, .fg-ask__submit)';
 /** What stands in for the yes while the request cannot be answered yet (`AskRoom.tsx` in the app). */
 const INSTEAD = '[data-ask-own]:not([data-ask-own="back"])';
+/** "Always allow …" beside them (`AskExtra.tsx` in the app): it is read before either answer, in both orders. */
+const EXTRA = '.na-ask-extra';
 
 /**
  * Fluid Goo's asks put the way out first and have no prop for it: with `yesFirst` the answer is moved in the
@@ -23,6 +25,7 @@ export function putYesFirst(root: Element | null, yesFirst: boolean = YES_FIRST)
   for (const row of root.matches(ROW) ? [root] : root.querySelectorAll(ROW))
     for (const what of [YES, INSTEAD]) {
       const el = row.querySelector(`:scope > ${what}`);
-      if (el && row.firstElementChild !== el) row.prepend(el);
+      const first = row.firstElementChild?.matches(EXTRA) ? row.firstElementChild.nextElementSibling : row.firstElementChild;
+      if (el && first && first !== el) first.before(el);
     }
 }

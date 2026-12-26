@@ -40,7 +40,7 @@ import {
 } from "fluid-goo";
 import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { focusField, keysStay, wentTo } from "../lib/keyboard";
+import { focusField, keysStay, onlyRead, wentTo } from "../lib/keyboard";
 import { HeadSlot } from "../lib/shellSlots";
 import { STATUS, sessionStateOf } from "../lib/status";
 import { useChanges, useClient, useDaemon } from "../lib/store";
@@ -58,7 +58,8 @@ import { HEAD_CONTROLS, type PaneChrome } from "./workspace/paneChrome";
 import { startPaneDrag } from "./workspace/PaneDrag";
 import { paneMenu, paneTitle, usePaneSession } from "./workspace/paneMenu";
 import type { PaneActions } from "./workspace/useWorkspace";
-import { useWallShown } from "./workspace/wallShown";
+import { useFace, type Face } from "./workspace/face";
+import { useWallShown, WallShownContext } from "./workspace/wallShown";
 import { useWindowState } from "./workspace/windowState";
 import { useWsUi } from "./workspace/wsUi";
 
@@ -98,8 +99,8 @@ function usePaneSize(ref: { current: HTMLElement | null }, paneId: string): Step
   return size;
 }
 
-/** The statuses a header says (D96): needs you, failed, working, done and not looked at yet. Ready and ended say nothing. */
-const SAYS = new Set(["waiting", "error", "working", "starting", "done"]);
+/** The statuses a header says (D96): needs you, failed, working, done and not looked at yet. Starting, ready and ended say nothing. */
+const SAYS = new Set(["waiting", "error", "working", "done"]);
 
 /**
  * Failures whose one red pulse a pane has shown (session id + when it failed). The light's error
@@ -161,19 +162,22 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const shown = useWallShown();
   const keys = focused && shown && !leaving;
 
+  // Its chat, or its terminal (workspace/face.ts).
+  const face = useFace(sid, claudeView && !!session, shown);
   const slot = useContext(HeadSlot);
   const inToolbar = alone && shown && !!slot;
   // A chat runs on under the header; what has rows of its own to lose does not.
-  const chat = !!sid && !!session && claudeView;
+  const chat = !!sid && !!session && face.chat;
 
   // The one loud thing: the edge light for an agent that needs you (orange) or failed (red pulse).
-  // A plain terminal that opens is not work: no light for its first seconds.
-  const state = session && !(profile?.engine === "shell" && session.status === "starting") ? sessionStateOf(session.status, session.alive) : undefined;
+  // What only starts up does not work yet: no light for its first seconds.
+  const state = session && session.status !== "starting" ? sessionStateOf(session.status, session.alive) : undefined;
   const plan = planLight(useAiLight(), useLightPhase(state));
   const win = useWindowState();
   const failure = session?.status === "error" ? `${session.id}:${session.status_since}` : null;
   const [shownBefore] = useState(() => (failure && pulsed.has(failure) ? failure : null));
-  const lit = plan.window && win.visible && !(failure && failure === shownBefore);
+  // (A window that is put away keeps its light and only holds it still: it comes back as it was left.)
+  const lit = plan.window && !(failure && failure === shownBefore);
   // A big wall: a resting working pane holds its lights still, lit (claude/lightBudget.ts).
   // Only panes on screen count (a kept wall behind holds its drift anyway: it is not drawn).
   const still = useCrowdedLights(plan.phase.on && plan.phase.tone === "run" && shown) && !focused;
@@ -182,10 +186,10 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const litAtMount = useRef(lit);
   if (!lit) litAtMount.current = false;
   useEffect(() => {
-    if (!failure || !lit) return;
+    if (!failure || !lit || !win.visible) return;
     if (pulsed.size > 500) pulsed.clear();
     pulsed.add(failure);
-  }, [failure, lit]);
+  }, [failure, lit, win.visible]);
   const attention = session && (session.status === "error" ? "failed" : session.status === "waiting" && session.alive ? "needs" : undefined);
 
   const where = useDaemon((c) => (alone ? c.state?.workspaces.find((w) => w.id === workspaceId)?.name : undefined));
@@ -221,7 +225,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   // The keyboard is in the pane that was clicked: its field takes it, unless something in the pane has it.
   const takeKeys = () => {
     const at = document.activeElement;
-    if (!wrap.current || (at && at !== document.body && !at.contains(wrap.current))) return;
+    if (!wrap.current || (at && at !== document.body && !at.contains(wrap.current) && !(wrap.current.contains(at) && onlyRead(at)))) return;
     focusField(wrap.current);
   };
   // The header's gestures: drag the pane by it; a double-click zooms. A press on it selects no words
@@ -305,7 +309,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       data-tour={index === 0 ? "pane" : undefined}
       data-focused={focused || undefined}
       data-attention={attention}
-      data-light-still={still || undefined}
+      data-light-still={!win.visible ? "all" : still ? "run" : undefined}
       data-lit={lit || undefined}
       data-size={size}
       data-hosted={hosted || undefined}
@@ -333,6 +337,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
             session={session}
             sid={sid}
             claudeView={claudeView}
+            face={face}
             // While the title is edited the keyboard is the title's: the terminal or the composer
             // takes it back when the name is saved.
             focused={focused}
@@ -379,13 +384,14 @@ function HeadButton({ label, keys, icon, onClick }: { label: string; keys?: stri
 }
 
 /** Memoised: a pane that re-renders for its header or its wall (R19) does not rebuild its chat. */
-const Body = memo(function Body({ workspaceId, paneId, content, session, sid, claudeView, focused, keys, webgl, pending, actions, chrome }: {
+const Body = memo(function Body({ workspaceId, paneId, content, session, sid, claudeView, face, focused, keys, webgl, pending, actions, chrome }: {
   workspaceId: string;
   paneId: string;
   content: PaneContent;
   session: Session | undefined;
   sid: string | null;
   claudeView: boolean;
+  face: Face;
   /** The pane is the focused one of its wall (how it looks). */
   focused: boolean;
   /** …and has the keyboard (its wall is on screen, its title is not being edited). */
@@ -397,12 +403,22 @@ const Body = memo(function Body({ workspaceId, paneId, content, session, sid, cl
   chrome?: PaneChrome;
 }) {
   const ended = session && !session.alive ? <Ended session={session} /> : undefined;
-  if (sid && session && claudeView) return <ClaudeView key={session.id} session={session} webgl={webgl} focused={focused} keys={keys} onFocus={actions.focus} ended={ended} />;
   if (sid && session)
     return (
       <>
-        <TerminalView key={session.id} sid={sid} focused={keys} startedAt={session.started_at} webgl={webgl} glass onFocus={actions.focus} />
-        {ended}
+        {face.kept && (
+          <WallShownContext.Provider key={`chat ${session.id}`} value={face.flag}>
+            <div className="na-pane__chat" data-behind={face.chat ? undefined : ""} inert={!claudeView}>
+              <ClaudeView session={session} webgl={webgl} focused={focused} keys={keys && claudeView} shown={claudeView} onFocus={actions.focus} ended={ended} />
+            </div>
+          </WallShownContext.Provider>
+        )}
+        {!claudeView && (
+          <div key={`terminal ${session.id}`} className="na-pane__term" data-coming={face.chat ? "" : undefined}>
+            <TerminalView sid={sid} focused={keys} startedAt={session.started_at} webgl={webgl} glass onFocus={actions.focus} onReady={face.drawn} />
+          </div>
+        )}
+        {!claudeView && ended}
       </>
     );
   if (content.kind === "browser") return <BrowserPane url={content.url} keys={keys} chrome={chrome} onFocus={actions.focus} onNavigate={(url) => actions.setContent({ kind: "browser", url })} />;

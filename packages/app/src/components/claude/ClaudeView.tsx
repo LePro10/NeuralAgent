@@ -27,10 +27,10 @@ import { useOnScreen } from "../workspace/onScreen";
 import { requestInWorkspace } from "../workspace/requests";
 import { act, requestRewind, serverActions, STOP_AGENTS } from "./actions";
 import { withPrompt } from "./bounded";
-import { ChatScroll, type ChatScrollHandle } from "./ChatScroll";
+import { ChatScroll, classicBars, type ChatScrollHandle } from "./ChatScroll";
 import { Composer } from "./Composer";
 import { CwdContext, NarrowContext, ShowPlaceContext } from "./cwd";
-import { lastTurn, latestTodo, openTools, pendingUse, wasStopped, type Entry } from "./entries";
+import { lastTurn, latestTodo, openCalls, openTools, pendingUse, wasStopped, type Entry, type OpenCalls } from "./entries";
 import { filesOf } from "./files";
 import { useGate } from "./Gate";
 import { ImageSidContext } from "./Images";
@@ -71,6 +71,8 @@ export interface ClaudeViewProps {
   focused?: boolean;
   /** …and has the keyboard (default: `focused`; false while its wall is kept behind another, R19). */
   keys?: boolean;
+  /** It is what the pane shows (default), not kept behind the agent's terminal: then the terminal says how large it is. */
+  shown?: boolean;
   /** Stands where the prompt bar was once the agent has stopped. */
   ended?: ReactElement<{ said?: boolean }>;
 }
@@ -95,9 +97,9 @@ export function ClaudeView(props: ClaudeViewProps) {
   );
 }
 
-const NO_IDS: ReadonlySet<string> = new Set();
+const NO_CALLS: OpenCalls = new Map();
 
-function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }: ClaudeViewProps) {
+function Chat({ session, webgl, onFocus, focused = true, keys = focused, shown = true, ended }: ClaudeViewProps) {
   const sid = session.id;
   const client = useClient();
   const phone = useLayoutMode() === "phone";
@@ -143,7 +145,8 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
   // Calls without a result: running now, or waiting for an answer in the Gate.
   const open = useMemo(() => pendingUse(tail), [tail]);
   const openIds = useMemo(() => openTools(tail), [tail]);
-  const running = working || prompt ? openIds : NO_IDS;
+  const asked = prompt ? (prompt.tool?.tool_use_id ?? (prompt.kind === "permission" ? open?.id : null) ?? null) : null;
+  const running = useMemo(() => (working || prompt ? openCalls(openIds, asked) : NO_CALLS), [openIds, asked, working, !prompt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Background work: cards in the transcript, the composer's tray, badges elsewhere (`useTasks`).
   const tasks = useTaskList(conv.tasks, conv.meta.tasks_running ?? undefined);
@@ -186,7 +189,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
 
   // The CLI draws at a size that reads well while this view is the one in use.
   useEffect(() => {
-    if (!session.alive) return;
+    if (!session.alive || !shown) return;
     const fit = () => {
       if (document.visibilityState === "visible") client.req({ m: "term_resize", p: { sid, cols: VIEW_COLS, rows: VIEW_ROWS } }).catch(() => {});
     };
@@ -197,7 +200,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
       document.removeEventListener("visibilitychange", fit);
       window.removeEventListener("focus", fit);
     };
-  }, [client, sid, session.alive, session.started_at, terminal]);
+  }, [client, sid, session.alive, session.started_at, terminal, shown]);
 
   // ── what outlives the composer, and what Claude asks ──
   const chat = useChatSession({ sid, meta: conv.meta, busy: working, alive: session.alive, ready: conv.ready, phone, entries, area: root });
@@ -224,7 +227,8 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
   // only on this session's state, never on focus: a pane that glows keeps glowing when you click
   // another one (owner, 2026-12-11). The phone shell sets its own (`MobileShell light`).
   const light = useAiLight();
-  const lightStatus = asking ? "waiting" : working ? "working" : sessionStateOf(stopped && session.status !== "error" ? "idle" : session.status, session.alive);
+  // (An agent that starts up does not work yet: no light before its first message.)
+  const lightStatus = asking ? "waiting" : working ? "working" : sessionStateOf((stopped && session.status !== "error") || session.status === "starting" ? "idle" : session.status, session.alive);
   const lightPlan = useLightPlan(light, lightStatus);
   const error = useMemo(() => (working ? null : lastError(entries)), [entries, working]);
   const failed = error !== null;
@@ -316,7 +320,8 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
       phone={phone}
       focused={focused}
       keys={keys}
-      empty={empty}
+      // (An agent that starts has nothing to reply to, also before its chat has been looked up.)
+      empty={empty || (!conv.ready && session.status === "starting")}
       loading={!conv.ready}
       gate={gate}
       field={field}
@@ -351,7 +356,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
             chat.addFiles(f);
           }}
         >
-          <div className="cc-body">
+          <div className="cc-body" data-bars={!docked && classicBars() ? "classic" : undefined}>
             <ChatScroll
               ref={scroll}
               entries={entries}

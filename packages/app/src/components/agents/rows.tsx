@@ -12,7 +12,7 @@
 import type { CvPrompt, Session } from "@neuralagent/protocol";
 import { AllowDeny, haptic, useYesFirst } from "@neuralagent/ui";
 import { AgentStatusSymbol, Button, EllipsisIcon, Menu, SwipeActions, useContextMenu, type MenuEntry, type SwipeAction } from "fluid-goo";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
 import { humanError } from "../../lib/agentReason";
 import { agentSays, shortAgo } from "../../lib/agentui";
 import { sessionStateOf } from "../../lib/status";
@@ -224,7 +224,7 @@ function Ask({ s, said, live, waiting, touch, onOpen }: { s: Session; said: stri
             <Done word={done} quick={quick} size={size} />
           </div>
         ) : (
-          <Quick key={n} quick={quick} size={size} choose={choose} />
+          <Quick key={n} quick={quick} agent={s.title} size={size} choose={choose} />
         )
       ) : (
         <div className="na-ask__quick na-ask__quick--words">
@@ -259,10 +259,11 @@ const Done = ({ word, quick, size }: { word: string; quick?: QuickAnswer; size?:
   </div>
 );
 
-const Request = ({ quick }: { quick: QuickAnswer }) => (
+/** `id`: of the words that say what it is, for a screen reader on the answers. */
+const Request = ({ quick, id }: { quick: QuickAnswer; id?: string }) => (
   <>
-    {quick.title && <p className="na-ask__text">{quick.title}</p>}
-    <p className="na-ask__text na-ask__what">
+    {quick.title && <p id={id && `${id}-title`} className="na-ask__text">{quick.title}</p>}
+    <p id={id} className="na-ask__text na-ask__what">
       <Exact text={quick.what} code={quick.code} />
     </p>
     {quick.note && <p className="na-ask__note">{quick.note}</p>}
@@ -270,12 +271,13 @@ const Request = ({ quick }: { quick: QuickAnswer }) => (
 );
 
 /** One request, whole, and its yes and no. Keyed by the request: another one starts anew. */
-function Quick({ quick, size, choose }: { quick: QuickAnswer; size?: "sm"; choose: (n: string) => void }) {
+function Quick({ quick, agent, size, choose }: { quick: QuickAnswer; agent: string; size?: "sm"; choose: (n: string) => void }) {
   const guard = useAskGuard({});
+  const what = useId();
   const row = useYesFirst<HTMLDivElement>();
   return (
-    <div className="na-ask__quick" {...guard.props}>
-      <Request quick={quick} />
+    <div className="na-ask__quick" role="group" aria-label={`${agent} asks`} aria-describedby={`${what}-title ${what}`} {...guard.props}>
+      <Request quick={quick} id={what} />
       {/* The buttons answer; they must not start the row's swipe or its menu. In the chat's order. */}
       <div ref={row} className="na-ask__actions" data-ask-actions onPointerDown={(e) => e.stopPropagation()}>
         <AllowDeny size={size} onAllow={() => choose(quick.allow)} onDeny={quick.deny ? () => choose(quick.deny!) : undefined} />

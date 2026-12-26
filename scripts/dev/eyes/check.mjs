@@ -63,10 +63,15 @@ const frames = async (look, act, ms = 1500) => {
     const look1 = () => {
       const ro = new ResizeObserver(() => {
         ro.disconnect();
-        if (window.__seen !== mine) return;
-        const v = look();
-        if (v !== null) mine.push(v);
-        if (performance.now() - t0 < ${ms + 3000}) requestAnimationFrame(look1);
+        // (One more round: an observer that answers to what another one just wrote comes after this one.)
+        const last = new ResizeObserver(() => {
+          last.disconnect();
+          if (window.__seen !== mine) return;
+          const v = look();
+          if (v !== null) mine.push(v);
+          if (performance.now() - t0 < ${ms + 3000}) requestAnimationFrame(look1);
+        });
+        last.observe(document.body);
       });
       ro.observe(document.documentElement);
     };

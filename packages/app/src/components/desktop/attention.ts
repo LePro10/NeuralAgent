@@ -25,7 +25,8 @@ export function rowMark(sessions: Session[], open: boolean): RowMark | undefined
   const has = (...list: AgentStatus[]) => sessions.some((s) => list.includes(s.status) && (s.alive || s.status === "error"));
   if (has("waiting")) return "needs";
   if (has("error")) return "failed";
-  if (has("working", "starting")) return "working";
+  // (An agent that starts up does not work yet: its ring would come and go before the first message.)
+  if (has("working")) return "working";
   if (!open && sessions.some((s) => s.status === "done")) return "done";
   return undefined;
 }

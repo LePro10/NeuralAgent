@@ -259,7 +259,9 @@ export const cases = [
       }
       await menu(e, t, "night shift");
       t.ok(!(await e.js(`return [...document.querySelectorAll(".fg-context-menu [role=menuitem]")].some((x) => x.textContent === "Stop")`)), "a stopped agent could be stopped");
-      await e.click("Restart");
+      // (The menu's: the pane of a stopped agent has a Restart too.)
+      const [x, y] = await e.js(`const r = [...document.querySelectorAll(".fg-context-menu [role=menuitem]")].find((x) => x.textContent === "Restart").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`);
+      await e.click(`xy=${x},${y}`);
       await t.until(alive, "Restart does not start it", 8000);
       await rest(e, t);
       await daemon(e, (c) => c.req("session_rename", { id, title: name }));
@@ -292,6 +294,15 @@ export const cases = [
         await close();
         await rest(e, t);
       }
+    },
+  },
+  {
+    name: "the light of Working runs in its track",
+    async run(e, t) {
+      await e.click("Agents");
+      const at = `return [...document.querySelectorAll(".fg-agent-sym__live")].filter((x) => x.offsetWidth).map((x) => [getComputedStyle(x).maskImage.startsWith("radial"), getComputedStyle(x.querySelector(".fg-agent-sym__light")).maskImage])`;
+      const live = await t.until(async () => { const l = await e.js(at); return l.length ? l : null; }, "nobody works");
+      t.ok(live.every(([still, turns]) => still && turns === "none"), `the mask turns with the light: ${JSON.stringify(live)}`);
     },
   },
 ];

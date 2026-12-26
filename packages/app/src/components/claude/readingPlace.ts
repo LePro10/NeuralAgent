@@ -8,6 +8,7 @@
  * measured inside the content, so neither a scroll in between nor a running glide changes them.
  * (WebKit has no scroll anchoring of its own, and Chromium's is off: this is for both.)
  */
+import { byTab } from "../../lib/keyboard";
 import { LINES } from "./anchor";
 import { Glide } from "./glide";
 import { place, type Before } from "./holdPlace";
@@ -33,7 +34,7 @@ export class ReadingPlace {
   readonly glide = new Glide();
   private p: Parts;
   private model: StickModel;
-  private fit: (view: HTMLElement) => void;
+  private fit: (view: HTMLElement) => number;
   private lines: { el: Element; top: number }[] = [];
   /** Lines from the first one on to the end. */
   private left = 0;
@@ -47,13 +48,16 @@ export class ReadingPlace {
   private tall = 0;
   private height = -1;
   private foot = 0;
+  /** What `fit` took off `foot`, and the prompt bar's height with it. */
+  private given = 0;
+  private bar = 0;
   private client = 0;
   private width = 0;
   private press: { opened: string | null } | null = null;
   private leap = false;
 
-  /** `fit`: called before the view goes to its end, the last chance to change the content's height. */
-  constructor(p: Parts, model: StickModel, fit: (view: HTMLElement) => void) {
+  /** `fit`: called before the view goes to its end, the last chance to change `foot`; says how much it took off. */
+  constructor(p: Parts, model: StickModel, fit: (view: HTMLElement) => number) {
     this.p = p;
     this.model = model;
     this.fit = fit;
@@ -119,10 +123,12 @@ export class ReadingPlace {
     const client = view.clientHeight;
     if (!client || !content.isConnected) return;
     if (model.pinned && !model.shouldFollow()) return;
-    if (model.pinned && !this.room) this.fit(view);
+    if (model.pinned && !this.room) this.given = this.fit(view);
     const width = view.clientWidth;
     const box = content.getBoundingClientRect();
-    const under = foot?.offsetHeight ?? 0;
+    // (Not `offsetHeight`: while a card opens these are parts of a pixel.)
+    const under = foot?.getBoundingClientRect().height ?? 0;
+    const bar = under + this.given;
     const height = box.height - under;
     const first = this.height < 0;
     const at = (el: Element) => el.getBoundingClientRect().top - box.top - this.glide.off(el);
@@ -131,7 +137,8 @@ export class ReadingPlace {
     const still = (l: { el: Element; top: number } | undefined) => !!l?.el.isConnected && Math.abs(at(l.el) - l.top) < 0.5;
     if (same && !this.leap && still(this.lines[0]) && still(this.lines.at(-1)) && this.wrote !== null && Math.abs(view.scrollTop - this.wrote) < 1) return;
     const pad = this.pad();
-    const end = Math.max(0, pad + box.height - client);
+    const long = pad + box.height - client;
+    const end = Math.max(0, long);
 
     // Where the view stands: what was written to the last bit (the engine rounds), or where it was before
     // the engine cut it off because the content was shorter, be it only in the middle of a render. (At the
@@ -148,8 +155,8 @@ export class ReadingPlace {
       if (el) shift = at(el) - this.lines[0]!.top;
     }
 
-    const sized = Math.abs(under - this.foot) > 0.5;
-    const other = Math.abs(height - this.height) > 0.5;
+    // (Another size of the view: every line breaks anew, and what grows by that nobody opened.)
+    if (client !== this.client || width !== this.width) this.press = null;
     const pressed = this.pressing(box.top, client - under - pad);
     const b: Before = {
       top,
@@ -159,7 +166,8 @@ export class ReadingPlace {
       room: this.room,
       grew: !first && height > this.height + 0.5,
       shrank: !first && height < this.height - 0.5,
-      sameView: client === this.client && width === this.width && (!sized || other),
+      sameView: client === this.client && width === this.width,
+      bar: first ? 0 : end - Math.max(0, long - (bar - this.bar)),
       pinned: model.pinned,
       pressed,
     };
@@ -179,7 +187,7 @@ export class ReadingPlace {
     this.wrote = this.top = a.pinned && !a.room && Math.abs(got - a.top) < 1 ? got : a.top;
     const most = client * TRAVEL;
     // (By what is seen, whole pixels: half a pixel too far is a twitch at the start.)
-    const by = a.by + got - a.top;
+    const by = a.by && a.by + got - a.top;
     if (this.leap) this.glide.add(content, Math.max(0, a.top - top), most);
     else if (a.glide || (this.glide.on(content) && a.by)) this.glide.add(content, by, most);
     // Lines that change their place among the others (a long run folds its oldest step) glide there, too.
@@ -187,6 +195,7 @@ export class ReadingPlace {
     this.leap = false;
     this.height = height;
     this.foot = under;
+    this.bar = bar;
     this.client = client;
     this.width = width;
     this.look();
@@ -220,6 +229,11 @@ export class ReadingPlace {
       if (this.lines.length && top > this.top + this.client) break;
       this.lines.push({ el: all[j]!, top });
     }
+    // Who goes through the chat with Tab is where the keyboard is: that stays, also when steps come in under its message.
+    const on = byTab() ? document.activeElement : null;
+    if (!on || !this.p.content.contains(on)) return;
+    const top = on.getBoundingClientRect().top - from - this.glide.off(on);
+    if (top >= this.top && top < this.top + this.client) this.lines.unshift({ el: on, top });
   }
 
   /**

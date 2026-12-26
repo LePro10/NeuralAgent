@@ -189,8 +189,11 @@ export const cases = [
         await armed(e, t, id);
         await e.js(`document.querySelector('${SHEET} [data-agent="${id}"] .na-agent-row__open').focus(); return true;`);
         await e.key("arrowdown");
+        t.equal(await e.js(`const o = getComputedStyle(document.activeElement); return o.outlineStyle === "none" ? 0 : parseFloat(o.outlineWidth)`), 0, "a second ring, around the title alone");
         t.ok(await e.js(`return document.activeElement.matches(".na-agent-row__open") && !document.activeElement.closest('[data-agent="${id}"]')`), "the arrow does not go to the next row");
         await e.key("arrowup");
+        const group = await e.js(`const g = document.querySelector('${SHEET} [data-agent="${id}"] [data-ask-actions]').closest('[role="group"]'); return g ? [g.getAttribute("aria-label"), g.getAttribute("aria-describedby").split(" ").map((x) => document.getElementById(x)?.innerText).join(" ")] : null`);
+        t.ok(group && /asks$/.test(group[0]) && /echo keys/.test(group[1]), `Deny and Allow do not say of what: ${JSON.stringify(group)}`);
         const from = Date.now();
         await e.js(`document.querySelector('${SHEET} [data-agent="${id}"] [data-ask-actions] button').focus(); return true;`);
         await armed(e, t, id);
@@ -309,6 +312,30 @@ export const cases = [
       await sleep(400);
       await e.key("escape");
       await calm(e, t, "the next step");
+    },
+  },
+  {
+    name: "a double click on Allow answers once and stays on the page",
+    async run(e, t) {
+      const s = await stage(e);
+      s.ask("wall0", "echo twice");
+      try {
+        await open(e, t);
+        const id = s.id("wall0");
+        await t.until(async () => (await rows(e)).some((r) => r.id === id && r.room), "no question", 9000);
+        await still(e, t);
+        await armed(e, t, id);
+        const from = Date.now();
+        await e.click(button(id, "Allow"), { count: 2 });
+        await sleep(900);
+        t.equal(s.answers("wall0", from), [1], "what the agent got");
+        t.ok(await e.js(`return !!document.querySelector('${SHEET}')?.checkVisibility({ visibilityProperty: true })`), "the second click opened the workspace");
+        // (It stays as long as the mouse rests on it.)
+        await open(e, t);
+      } finally {
+        s.calm("wall0");
+      }
+      await t.until(async () => !(await rows(e)).some((r) => r.id === s.id("wall0")), "the row stays", 9000);
     },
   },
   {

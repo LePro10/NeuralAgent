@@ -25,13 +25,25 @@
     [data-arming] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger):not([data-ask-own]) { animation: none; }
   }
 
-  /* The one key that answers, on the button it presses. Its place is kept while it does nothing:
-     the buttons stand still when an option is chosen or a letter is typed. */
+  /* The one key that answers, on the button it presses, beside its word: the word is in the middle with it and
+     without it, and the button is as wide in a pane that has the keyboard as in one that has not. */
   @media (hover: hover) {
-    [data-keyed] .fg-ask__actions .fg-button--primary::after { content: 'Ctrl ↩' / ''; font-size: var(--fg-text-footnote); font-weight: 400; opacity: 0; transition: opacity var(--fg-duration-fast) var(--fg-ease-out); }
-    [data-keyed='mac'] .fg-ask__actions .fg-button--primary::after { content: '⌘↩' / ''; }
+    [data-mod] .fg-ask__actions .fg-button--primary { position: relative; padding-inline: 40px; }
+    [data-mod='other'] .fg-ask__actions .fg-button--primary { padding-inline: 52px; }
+    [data-mod] .fg-ask__actions .fg-button--primary::after { content: 'Ctrl ↩' / ''; position: absolute; inset-inline-end: 12px; font-size: var(--fg-text-footnote); font-weight: 400; opacity: 0; transition: opacity var(--fg-duration-fast) var(--fg-ease-out); }
+    [data-mod='mac'] .fg-ask__actions .fg-button--primary::after { content: '⌘↩' / ''; }
     [data-confirm] .fg-ask__actions .fg-button--primary::after { opacity: 0.75; }
   }
+  /* (A narrow pane has no room for it: there the button is its word, with the keyboard and without. The key works all the same.) */
+  @container cc-composer (max-width: 400px) {
+    [data-mod] .fg-ask__actions .fg-button--primary { padding-inline: 16px; }
+    [data-mod] .fg-ask__actions .fg-button--primary::after { display: none; }
+  }
+  /* "Next" becomes "Submit" on the last question: in the same place. */
+  [data-ask='question'] .fg-ask__actions .fg-button--primary { min-width: 9.5em; }
+
+  /* (Two figures stand before the words: the kit has room for one, and the box cuts off the first.) */
+  [data-room] .fg-ask__body ol:is([start], :has(> li:nth-child(10))) { padding-inline-start: 2em; }
 
   /* What would not be seen: blank stretches, characters without a shape, letters that look like others. */
   .na-exact mark { padding: 1px 5px; border-radius: var(--fg-radius-xs); background: var(--fg-fill); color: var(--fg-label-secondary); font-family: var(--fg-font-sans); font-size: 0.92em; white-space: nowrap; }
@@ -47,16 +59,38 @@
   /* (The kit gives a command a box of its own of 12 lines, inside the body that scrolls too: two
      boxes to scroll in a low pane, and less than fits in a high one.) */
   [data-room] .fg-ask__input { max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; }
-  /* Under the box that scrolls is a strip for the line that says so. What a yes would also allow stays
-     in view above it (look.ts counts what lies behind that row as not seen). */
-  [data-scrolls] .fg-ask__body + .fg-ask__actions { margin-block-start: 14px; }
-  [data-scrolls]:not([data-low]) .fg-ask__body .fg-ask__always:has(> :only-child) { position: sticky; inset-block-end: 0; z-index: 1; width: auto; max-width: none; align-self: stretch; margin-inline-end: 0; background: var(--na-ask-ground, var(--na-paper-field)); }
-  /* (As a grid WebKit keeps the height of two lines after the pane got wider.) */
-  [data-room] .fg-ask__always .fg-ask__item { display: block; }
-  /* A low pane gives up its empty space before a line of the request: an option and what it means share a line. */
-  [data-low] .fg-ask__sheet { --fg-ask-gap: var(--fg-space-1); }
-  [data-low] .fg-ask__input { padding-block: var(--fg-space-1); }
-  [data-low][data-scrolls] .fg-ask__body + .fg-ask__actions { margin-block-start: 22px; }
+  /* The row of the answers, and in it what a yes would also allow. One line where both fit, else that line above
+     the buttons: the row fills from its end (`row-reverse`) and wraps upwards, so no width has to be named. */
+  :is([data-room='here'], [data-room='open']) .fg-ask__actions:has(> .na-ask-extra:not(:empty)) {
+    flex-flow: row-reverse wrap-reverse;
+    justify-content: flex-start;
+    > .fg-button { order: 1; }
+    > :is(.fg-button--primary, .fg-button--danger) { order: 0; }
+    > [data-ask-own='back'] { order: 3; }
+  }
+  .na-ask-extra { order: 2; flex: 1 1 176px; min-width: 0; }
+  .na-ask-extra:empty, :is([data-room='tight'], [data-room='none']) .na-ask-extra { display: none; }
+  .na-ask-extra > div { display: flex; flex-direction: column; align-items: flex-start; }
+  .na-ask-extra__row { display: flex; gap: var(--fg-space-2); max-width: 100%; margin-inline-start: -4px; padding: 4px 8px 4px 4px; border: 0; border-radius: var(--fg-radius-sm); background: none; color: var(--fg-label-secondary); font: inherit; font-size: var(--fg-text-footnote); line-height: var(--fg-leading-footnote); text-align: start; cursor: pointer; }
+  .na-ask-extra__row[aria-checked='true'] { color: var(--fg-label); }
+  .na-ask-extra__row:focus-visible { outline: none; box-shadow: var(--fg-focus-ring); }
+  @media (hover: hover) { .na-ask-extra__row:hover { color: var(--fg-label); } }
+  .na-ask-extra__label { min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; white-space: pre-line; }
+  /* A check mark is square, as everywhere on a Mac: a round one is a choice between several. */
+  .na-ask-extra__box { display: grid; flex: none; place-items: center; width: 16px; height: 16px; margin-block-start: calc((var(--fg-leading-footnote) - 16px) / 2); border-radius: 5px; box-shadow: inset 0 0 0 1px var(--fg-label-tertiary); color: transparent; }
+  [aria-checked='true'] > .na-ask-extra__box { background: var(--fg-accent); box-shadow: none; color: var(--fg-on-accent, white); }
+  @media (pointer: coarse) {
+    .na-ask-extra__row { align-items: center; min-height: var(--fg-hit-min); font-size: var(--fg-text-subhead); line-height: var(--fg-leading-subhead); }
+    .na-ask-extra__box { width: 20px; height: 20px; margin-block-start: 0; border-radius: 6px; }
+  }
+  /* (The library's plan card has its own two rows, in the part that scrolls away: library-asks.md P16.) */
+  [data-ask='plan'] .fg-cc-plan__decide { display: none; }
+  /* Under the box that scrolls is a strip for the line that says so. */
+  [data-scrolls]:not([data-room='tight']) .fg-ask__body + .fg-ask__actions { margin-block-start: 14px; }
+  /* Where the request does not fit with air around it, the air goes first (useAskGuard.ts): an option and what it means share a line. */
+  [data-low] .fg-ask__sheet { --fg-ask-gap: 6px; }
+  [data-low] .fg-ask__input { padding-block: 6px; }
+  [data-low][data-scrolls]:not([data-room='tight']) .fg-ask__body + .fg-ask__actions { margin-block-start: 20px; }
   [data-low] .fg-ask__option { min-height: 0; padding-block: var(--fg-space-1); }
   [data-low] .fg-ask__option-text:has(.fg-ask__option-desc) { flex-flow: row wrap; align-items: baseline; column-gap: var(--fg-space-2); }
   /* Another question's words are there at once: they come up from faint, not from nothing. */
@@ -105,27 +139,32 @@
     font-size: var(--fg-text-footnote);
     line-height: var(--fg-leading-footnote);
   }
+  /* (So low a pane has room for what is asked and the buttons, no more: "Show all of it" says the rest.) */
+  [data-squat][data-room='tight'] .fg-ask__sheet { --fg-ask-gap: 6px; }
+  [data-squat][data-room='tight'] .fg-ask__title { font-size: var(--fg-text-footnote); line-height: var(--fg-leading-footnote); }
+  [data-squat][data-room='tight'] .fg-ask__actions::before { display: none; }
   [data-room='none'] :is(.fg-ask__actions, [data-ask-actions])::before { content: 'The window is too small to show all of it. Make it larger, or answer in the terminal.'; color: var(--fg-warning-text); }
   /* Lifted over the window. */
+  @keyframes na-ask-rises { from { translate: var(--na-from-x, 0px) var(--na-from-y, 24px); } }
+  @keyframes na-ask-shows { from { opacity: 0.4; } }
   :is([data-room='open'], [data-room='none']) {
     position: fixed;
-    inset: auto;
-    inset-block-start: var(--na-over-top, 50dvh);
-    inset-inline-start: 50vw;
-    translate: -50% -50%;
+    /* (In the middle of what is in sight, by its margins: the way there is then a plain number of pixels.) */
+    inset: calc(var(--na-over-top, 50dvh) - 50dvh) 0 calc(50dvh - var(--na-over-top, 50dvh));
     width: min(720px, calc(100vw - 24px));
     height: fit-content;
     max-height: var(--fg-gate-max-h, calc(100dvh - 24px));
     box-sizing: border-box;
-    margin: 0;
+    margin: auto;
     padding: var(--fg-space-4);
     overflow: hidden auto;
     border: 0;
     border-radius: var(--fg-radius-xl);
     --na-ask-ground: var(--fg-surface-raised);
     background: var(--na-ask-ground);
-    transition: opacity var(--fg-duration-small) var(--fg-ease-out), scale var(--fg-duration-small) var(--fg-ease-out);
-    @starting-style { opacity: 0; scale: 0.97; }
+    /* (Keyframes: it stood in its pane until now, so there is no `@starting-style` for it.) */
+    animation: na-ask-rises 280ms var(--fg-ease-out), na-ask-shows 80ms linear;
+    @media (prefers-reduced-motion: reduce) { animation: none; }
     box-shadow: var(--fg-shadow-overlay, 0 24px 80px -16px color-mix(in srgb, black 50%, transparent)), 0 0 0 var(--fg-divider-size) var(--fg-separator);
     color: var(--fg-label);
   }

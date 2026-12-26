@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CvBlock, CvMessage } from "@neuralagent/protocol";
-import { entryCache, gallery, lastTurn, latestTodo, openTools, pendingUse, sepLabel, toEntries, type Turn } from "../components/claude/entries.ts";
+import { entryCache, gallery, lastTurn, latestTodo, openCalls, openTools, pendingUse, sepLabel, toEntries, type Turn } from "../components/claude/entries.ts";
 import { changeRows, duration, isAsyncLaunch, patchRows, previewRows, stepSummary } from "../components/claude/toolText.ts";
 
 let n = 0;
@@ -169,4 +169,12 @@ test("a PostToolUse hook line after a result does not split the turn", () => {
 test("a real user prompt still starts a new turn", () => {
   const es = toEntries([user("go"), call("Bash", {}, "tz"), hookLine("system"), result("tz"), say("a"), user("next"), say("b")]);
   assert.deepEqual(es.map((e) => e.t), ["user", "turn", "user", "turn"]);
+});
+
+test("while something is asked, that call and what came after it wait, what came before it runs on", () => {
+  const open = new Set(["a", "b", "c"]);
+  assert.deepEqual([...openCalls(open, "b")], [["a", "runs"], ["b", "waits"], ["c", "waits"]]);
+  assert.deepEqual([...openCalls(open, null).values()], ["runs", "runs", "runs"]);
+  // A subagent asks: its call is not in this turn.
+  assert.deepEqual([...openCalls(open, "x").values()], ["runs", "runs", "runs"]);
 });

@@ -25,14 +25,23 @@ const byHand = [
 
 /** A row of answers, as little of an element as `putYesFirst` needs. */
 function row(...names: string[]) {
-  const kids = names.map((name) => ({ name }));
+  const kids = names.map((name) => ({
+    name,
+    matches: () => name === "always",
+    get nextElementSibling() {
+      return kids[kids.indexOf(this) + 1] ?? null;
+    },
+    before(k: { name: string }) {
+      const [moved] = kids.splice(kids.findIndex((x) => x === k), 1);
+      kids.splice(kids.indexOf(this), 0, moved!);
+    },
+  })) as { name: string; matches: () => boolean; nextElementSibling: unknown; before: (k: { name: string }) => void }[];
   const el = {
     matches: () => true,
     get firstElementChild() {
       return kids[0];
     },
     querySelector: (what: string) => kids.find((k) => (what.includes("data-ask-own") ? k.name === "end" : k.name === "allow")) ?? null,
-    prepend: (k: { name: string }) => void (kids.splice(kids.indexOf(k), 1), kids.unshift(k)),
   };
   return { el: el as unknown as Element, order: () => kids.map((k) => k.name) };
 }
@@ -51,6 +60,11 @@ test("both values of the switch", () => {
   const r = row("deny", "allow", "end");
   putYesFirst(r.el, true);
   assert.deepEqual(r.order(), ["end", "allow", "deny"]);
+  // "Always allow …" is read before either answer.
+  const w = row("always", "deny", "allow");
+  putYesFirst(w.el, true);
+  putYesFirst(w.el, true);
+  assert.deepEqual(w.order(), ["always", "allow", "deny"]);
 });
 
 test("no dialog or form sets the order by hand", () => {

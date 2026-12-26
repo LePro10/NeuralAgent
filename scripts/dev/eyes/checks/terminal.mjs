@@ -124,4 +124,13 @@ export const cases = [
       await calm(e, t, "Terminal text");
     },
   },
+  {
+    name: "its first column stands under the symbol of the pane's head",
+    async run(e, t) {
+      await go(e, t, "Applications");
+      const got = await e.js(`const x = document.querySelector("${TERM}"); const pane = x.closest(".na-pane"); const s = x.querySelector(".xterm-screen").getBoundingClientRect().left; const p = pane.getBoundingClientRect().left; const head = [...pane.querySelectorAll(".na-pane__head svg, .na-pane__head img")].find((i) => i.getBoundingClientRect().width)?.getBoundingClientRect().left; return [s - p, head === undefined ? null : head - p]`);
+      t.ok(got[0] >= 16, `the text begins ${got[0]} px from the pane's edge`);
+      t.ok(got[1] === null || Math.abs(got[0] - got[1]) <= 2, `the text at ${got[0]}, the symbol at ${got[1]}`);
+    },
+  },
 ];

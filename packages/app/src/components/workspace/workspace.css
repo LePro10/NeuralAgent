@@ -247,16 +247,25 @@
 }
 
 /* A big wall of working panes: a resting pane keeps every light on but holds its drift still
-   (claude/lightBudget.ts, measured). Only the working tone: orange breathing and the red pulse stay. */
+   (claude/lightBudget.ts, measured). Only the working tone: orange breathing and the red pulse stay.
+   In a window that is put away all of them stand (`all`), and go on from there. */
 .na-pane[data-light-still] .fg-ai-light[data-tone='run'] *,
 .na-pane[data-light-still] .fg-ai-light[data-tone='run'] *::before,
-.na-pane[data-light-still] .fg-ai-light[data-tone='run'] *::after {
+.na-pane[data-light-still] .fg-ai-light[data-tone='run'] *::after,
+.na-pane[data-light-still='all'] .fg-ai-light *,
+.na-pane[data-light-still='all'] .fg-ai-light *::before,
+.na-pane[data-light-still='all'] .fg-ai-light *::after {
   animation-play-state: paused;
 }
 
 /* ------------------------------------------------------------------ the head
  * One kind: a bare title, the agent's tools at the end. Over a chat it has no ground of its own (the
  * conversation fades out under it, desktop.css); a terminal, files and a preview start below it. */
+/* A terminal's first column stands under the header's symbol. */
+.na-pane {
+  --na-term-start: 17px;
+}
+
 .na-pane__head {
   display: flex;
   flex: none;
@@ -274,6 +283,11 @@
   position: absolute;
   inset: 0 0 auto;
   z-index: 4;
+}
+
+/* Its title and its tools stand over a layer in it, too (a subagent's transcript, `.cc-layer`): that is still this pane. */
+.na-pane[data-covered] .na-pane__head {
+  z-index: 41;
 }
 
 .na-pane__name {
@@ -577,6 +591,32 @@
 /* And its prompt bar has the form it will have: it does not change it on the way, and not after it. */
 .na-pane__body[data-held] :is(.fg-composer__field, .fg-composer__plus, .fg-composer__footer, .fg-composer__text, .fg-composer__input) {
   transition: none !important;
+}
+
+/* An agent's chat and its terminal (face.ts), one over the other: each has its own place whichever is seen, so
+   neither refits when they change. The chat runs up under the head, the terminal starts below it. */
+.na-pane__chat,
+.na-pane__term {
+  position: absolute;
+  inset: 0;
+}
+
+.na-pane:is([data-chat], [data-alone]) .na-pane__term {
+  top: var(--na-head);
+}
+
+.na-pane:not([data-chat], [data-alone]) .na-pane__chat {
+  top: calc(-1 * var(--na-head));
+}
+
+.na-pane__chat[data-behind] {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* (It has the keyboard already, so it is not `hidden`.) */
+.na-pane__term[data-coming] {
+  opacity: 0;
 }
 
 .na-pane[data-alone]:not([data-chat]) .na-pane__body {

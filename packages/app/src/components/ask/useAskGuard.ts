@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { useOnScreen } from "../workspace/onScreen";
 import { armedAt, arming, press, PUSH_MS, READ_MS, type Arming } from "./arming";
-import { ACTIONS, footOf, look, readable, type Look } from "./look";
+import { ACTIONS, look, readable, type Look } from "./look";
 
 export const isMac = () => typeof navigator !== "undefined" && /^(Mac|iP)/.test(navigator.platform);
 
@@ -98,7 +98,7 @@ function tellMore(root: HTMLElement, l: Look | null): void {
 
 const PRIMARY = ":is(.fg-button--primary, .fg-button--danger)";
 /** Deny, Cancel, "Keep planning": nothing happens by it. */
-const refuses = (el: HTMLElement): boolean => el.matches(`:is(${ACTIONS}) button:not(${PRIMARY})`);
+const refuses = (el: HTMLElement): boolean => el.matches(`:is(${ACTIONS}) .fg-button:not(${PRIMARY})`);
 
 /** Where the whole request stands. `tight`: not here, it has to be opened. `none`: not even over the whole window. */
 export type Room = "here" | "tight" | "open" | "none";
@@ -129,8 +129,10 @@ export interface GuardProps {
   "data-arming"?: "a" | "b";
   /** The key on the main button, for this keyboard. */
   "data-confirm"?: "mac" | "other";
-  /** That key belongs to this card: its place on the button is kept while it does nothing. */
+  /** That key belongs to this card, also while it does nothing. */
   "data-keyed"?: "mac" | "other";
+  /** What it is called here: its place on the button is kept on every card, or the button would grow when its pane gets the keyboard. */
+  "data-mod": "mac" | "other";
   "data-room": Room;
   /** The end of the command has not been on the screen yet. */
   "data-rest"?: "";
@@ -192,8 +194,12 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     // The boxes of the card only: scrollIntoView would move the pane and the page as well.
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     for (let box = runs.parentElement; box && root!.contains(box); box = box.parentElement)
-      if (box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))
-        box.scrollBy({ top: runs.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + footOf(box) + 8, behavior });
+      if (box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY)) {
+        const to = runs.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 8;
+        // Only its reason is left under it: all the way down, or the card would go on saying "1 more line".
+        const all = box.scrollHeight - box.clientHeight - box.scrollTop;
+        box.scrollBy({ top: all - to < box.clientHeight / 2 ? all : to, behavior });
+      }
   }, [root]);
   const [early, setEarly] = useState(false);
   const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -273,10 +279,11 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
         const top = Math.max(home.getBoundingClientRect().top, v?.offsetTop ?? 0, roof);
         // The host stands on the message field: its foot stays where it is while its height moves.
         const host = root.closest(".fg-composer__gate-host");
-        const foot = host ? host.getBoundingClientRect().bottom - parseFloat(getComputedStyle(root.parentElement!).paddingBottom) : root.getBoundingClientRect().bottom;
-        const high = Math.max(96, Math.round((foot - top - 24) / 4) * 4);
+        const around = host ? getComputedStyle(root.parentElement!) : null;
+        const foot = host ? host.getBoundingClientRect().bottom - parseFloat(around!.paddingBottom) : root.getBoundingClientRect().bottom;
+        const high = Math.max(96, Math.floor((foot - top - 10 - parseFloat(around?.paddingTop ?? "14")) / 2) * 2);
         max = `min(70dvh, 560px, ${high}px)`;
-        root.toggleAttribute("data-low", high < 280);
+        root.toggleAttribute("data-squat", high < 124);
       }
       if (root.style.getPropertyValue("--fg-gate-max-h") !== max) root.style.setProperty("--fg-gate-max-h", max);
     };
@@ -312,12 +319,20 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
         const first = place === "";
         [place, short, settled] = [here, null, t];
         delete root.dataset.scrolls;
+        delete root.dataset.low;
+        root.querySelector<HTMLElement>("[data-held]")?.style.removeProperty("min-height");
         if (!first && roomNow.current === "tight") setRoom((roomNow.current = "here"));
         if (!first && roomNow.current === "none") setRoom((roomNow.current = "open"));
       }
       roof = gate ? findRoof() : 0;
       fit();
       let l = look(root);
+      // It gives up its empty space before a line of the request, and only then: not by the height of a pane,
+      // but where something really does not fit (ask.css).
+      if (gate && l.more.length && root.dataset.low === undefined && !root.matches("[popover]")) {
+        root.dataset.low = "";
+        l = look(root);
+      }
       if (gate && l.more.length && root.dataset.scrolls === undefined) {
         // (It gets smaller by that: what was still in view may not be any more.)
         root.dataset.scrolls = "";
@@ -412,11 +427,19 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       root.removeAttribute("popover");
     };
   }, [root, over]);
+  // It rises from where the card stands (ask.css): one thing that comes nearer, not another one in its place.
   const open = useCallback(() => {
+    if (root) {
+      const r = root.getBoundingClientRect();
+      const beside = Math.max(0, (innerWidth - Math.min(720, innerWidth - 24)) / 2 - 12);
+      const from = (px: number, most: number) => `${Math.round(Math.max(-most, Math.min(most, px)))}px`;
+      root.style.setProperty("--na-from-x", from(r.left + r.width / 2 - innerWidth / 2, beside));
+      root.style.setProperty("--na-from-y", from(r.top + r.height / 2 - innerHeight / 2, 64));
+    }
     // The phone's keyboard gives its room to the request.
     (document.activeElement as HTMLElement | null)?.blur?.();
     setRoom("open");
-  }, []);
+  }, [root]);
   const close = useCallback(() => setRoom("tight"), []);
 
   // A press beside it puts it back.
@@ -432,6 +455,18 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
   const key = useRef<{ ok: boolean; t: number } | null>(null);
   /** Our own click (⌘↩) was judged already. */
   const own = useRef(false);
+
+  // Several questions on one card: from the first hand on it, its tabs and its buttons stay where the hand found them. A
+  // longer question makes it taller under its head (composer.css), a shorter one leaves the room as it is.
+  const host = root?.closest(".fg-composer__gate-host");
+  const turned = useCallback(() => {
+    const sheet = host && root?.querySelector("[role=tab]")?.closest<HTMLElement>(".fg-ask__sheet");
+    if (!sheet || !root || root.matches("[popover]")) return;
+    host.toggleAttribute("data-turned", true);
+    sheet.dataset.held = "";
+    sheet.style.minHeight = `${Math.max(sheet.offsetHeight, parseFloat(sheet.style.minHeight) || 0)}px`;
+  }, [host, root]);
+  useEffect(() => () => host?.removeAttribute("data-turned"), [host]);
 
   const onPointerDownCapture = useCallback(
     (e: PointerEvent<HTMLElement>) => {
@@ -449,6 +484,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
   );
   const onClickCapture = useCallback(
     (e: MouseEvent<HTMLElement>) => {
+      turned();
       const el = control(e.target);
       if (own.current || !el) return;
       const now = performance.now();
@@ -461,7 +497,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       e.preventDefault();
       e.stopPropagation();
     },
-    [judge],
+    [judge, turned],
   );
   const primary = useCallback(() => [...(root?.querySelectorAll<HTMLButtonElement>(`:is(${ACTIONS}) ${PRIMARY}:not(:disabled)`) ?? [])].find((b) => b.getBoundingClientRect().height > 0) ?? null, [root]);
   const go = useCallback(
@@ -481,6 +517,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     (e: KeyboardEvent<HTMLElement>) => {
       const t = e.target as HTMLElement;
       if (e.nativeEvent.isComposing) return;
+      turned();
       const stop = () => (e.preventDefault(), e.stopPropagation());
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) return stop(), go(e.repeat);
       // Out of the card's own field, back to the words.
@@ -513,7 +550,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
         else stop();
       }
     },
-    [judge, go, primary, field, over, close],
+    [judge, go, primary, field, over, close, turned],
   );
 
   // ⌘↩ from anywhere in this view. Beside words in the field it means neither yes nor "send": nothing.
@@ -558,6 +595,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       onClickCapture,
       onKeyDownCapture,
       "data-room": room,
+      "data-mod": mac ? "mac" : "other",
       ...(rest ? { "data-rest": "" as const } : {}),
       ...(wait ? { "data-arming": wait } : {}),
       ...(early ? { "data-early": "" as const } : {}),

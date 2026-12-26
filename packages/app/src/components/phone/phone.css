@@ -426,6 +426,7 @@
     flex-direction: column;
     gap: var(--fg-space-2);
     min-width: 0;
+    isolation: isolate;
     padding: var(--fg-space-2) var(--fg-mobile-gutter-end, 16px)
       calc(max(var(--fg-safe-bottom), var(--fg-space-2)) + var(--fg-space-1)) var(--fg-mobile-gutter, 16px);
   }
@@ -438,8 +439,14 @@
     order: -1;
   }
 
-  .fg-mobile-shell__dock[data-covering] > .na-dock {
-    box-shadow: 0 -0.5px 0 var(--fg-separator);
+  /* What runs on under it fades into the ground, as over the tabs: no word beside the prompt bar or below it. */
+  .na-dock::before {
+    content: '';
+    position: absolute;
+    inset: -20px 0 0;
+    z-index: -1;
+    background: linear-gradient(to top, var(--na-ground) calc(100% - 44px), color-mix(in srgb, var(--na-ground) 0%, transparent));
+    pointer-events: none;
   }
 
   /* ───────────────────────── the terminal's keys ───────────────────────── */

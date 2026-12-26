@@ -1,6 +1,5 @@
 // What the prompt bar opens: the `/` and `@` lists, mode, model, context, usage, tasks, rewind.
-import { appendFileSync } from "node:fs";
-import { chat, clear, focused, gone, inBar, sleep, stageOf, standIn, typesOn, words } from "../bar.mjs";
+import { chat, clear, focused, gone, inBackground, inBar, sleep, stageOf, standIn, typesOn, words } from "../bar.mjs";
 
 const list = `[...document.querySelectorAll(".fg-agent-composer__popup")].find((x) => x.offsetWidth)`;
 const rows = (e) => e.js(`const l = ${list}; return l ? [...l.querySelectorAll('[role="option"]')].map((r) => r.innerText.split("\\n")[0]) : []`);
@@ -35,7 +34,8 @@ export const cases = [
       await e.hover(`xy=${at}`);
       await sleep(300);
       const under = await e.js(`return document.elementFromPoint(${at}).closest('[role="option"]')?.innerText.split("\\n")[0]`);
-      t.equal(await marked(e), under, "the row under the pointer is not the marked one");
+      // (The mark glides there: on a busy machine it is still on its way.)
+      await t.until(async () => (await marked(e)) === under, "the row under the pointer is not the marked one", 2000);
       await clear(e, t);
     },
   },
@@ -232,25 +232,36 @@ export const cases = [
   {
     name: "work in the background: its row opens what it does",
     async run(e, t) {
-      const { S } = stageOf(e);
       await chat(e, t);
-      const line = (o) => appendFileSync(`${e.home}-cli/claude/projects/ask/${S.long}.jsonl`, `${JSON.stringify({ timestamp: new Date().toISOString(), sessionId: S.long, uuid: `bar-${Date.now()}-${Math.random()}`, ...o })}\n`);
-      const start = (id, name) => {
-        line({ type: "assistant", message: { id: `m-${id}`, role: "assistant", model: "claude-opus-5-5", content: [{ type: "tool_use", id: `toolu_${id}`, name: "Bash", input: { command: "sleep 600", description: name, run_in_background: true } }], usage: { input_tokens: 1200, output_tokens: 300 } } });
-        line({ type: "user", toolUseResult: { stdout: "", backgroundTaskId: id }, message: { role: "user", content: [{ type: "tool_result", tool_use_id: `toolu_${id}`, content: `Command running in background with ID: ${id}` }] } });
-      };
-      start("b1", "Watch the build");
-      start("b2", "Serve the site");
-      await e.point("2 working", { wait: 8000 });
+      inBackground(e, "b1", "Watch the build");
+      inBackground(e, "b2", "Serve the site");
+      // (How many, depends on what the cases before left at work.)
+      const pill = `[...document.querySelectorAll("button")].find((b) => /^\\d+ working/.test(b.innerText) && b.checkVisibility({ visibilityProperty: true }) && !b.closest("[inert]"))`;
+      await t.until(() => e.js(`return !!${pill}`), "nothing says that something works", 8000);
       await sleep(600);
       for (let i = 0; i < 2; i++) {
-        await e.click("2 working");
+        await e.click(`xy=${await e.js(`const r = ${pill}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`)}`);
         t.ok(/Watch the build[\s\S]*Serve the site|Serve the site[\s\S]*Watch the build/.test(await opened(e, t, "the list of tasks")), "a task is missing");
         await sleep(600);
         const off = await e.js(`return [...document.querySelectorAll(".fg-cc-activity-row")].map((r) => { const [a, b] = [".fg-cc-activity-row__icon svg", ".fg-cc-activity-row__title"].map((s) => r.querySelector(s)?.getBoundingClientRect()); return a && b ? Math.round(a.top + a.height / 2 - b.top - b.height / 2) : null; })`);
         t.ok(off.every((x) => x !== null && Math.abs(x) <= 1), `the symbols stand ${off} px off their words`);
         await e.key("escape");
         await gone(e, t, "the list of tasks");
+      }
+      // Whatever has something to show opens from the list, by hand and by key.
+      for (const how of ["click", "key"]) {
+        await e.click(`xy=${await e.js(`const r = ${pill}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`)}`);
+        await opened(e, t, "the list of tasks");
+        await sleep(500);
+        if (how === "click") await e.js(`[...document.querySelectorAll(".fg-cc-activity-row")].find((r) => r.innerText.includes("Serve the site")).querySelector('button[aria-label*="Open"], button').click(); return true`);
+        else {
+          await e.js(`[...document.querySelectorAll(".fg-cc-activity-row")].find((r) => r.innerText.includes("Serve the site")).focus(); return true`);
+          await e.key("enter");
+        }
+        await t.until(() => e.js(`return [...document.querySelectorAll('[role="dialog"]')].some((d) => d.innerText.includes("Serve the site") && !d.querySelector(".fg-cc-activity-row"))`), `its output does not open (${how})`);
+        await sleep(400);
+        await e.key("escape");
+        await gone(e, t, "its output");
       }
     },
   },

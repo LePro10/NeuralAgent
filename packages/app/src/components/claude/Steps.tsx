@@ -8,13 +8,13 @@
 import { AgentMessage, AskReceipt, DiffStat, findTool, ToolStep, ToolStepGroup, useToolRegister, type AskPermissionAnswer } from "fluid-goo";
 import { memo, useContext, useRef, type ReactNode } from "react";
 import { useNarrow, useRel } from "./cwd";
-import type { Step } from "./entries";
+import type { OpenCalls, Step } from "./entries";
 import { FoldContext, foldParts, OpenedContext, useOpened } from "./opened";
 import { useReceipt } from "./receipts";
 import { TasksContext } from "./Subagents";
 import { EditBody, hasBody, StepBody } from "./tools";
 import { changeRows, diffStat, duration, inputOf, isAsyncLaunch, isBackground, problem, stepSummary, str, type Res, type Use } from "./toolText";
-import { lookedTitle, stepLines, toolLine, toolMeta, unknownTitle, type StepLine } from "./transcriptData";
+import { lookedTitle, stepLines, toolLine, toolMeta, unknownTitle, wantsTo, type StepLine } from "./transcriptData";
 import { isLive, STATUS_WORD, statusOf as statusOfTask } from "./work";
 
 type ToolStepItem = Extract<Step, { t: "tool" }>;
@@ -22,15 +22,33 @@ type ToolStepItem = Extract<Step, { t: "tool" }>;
 /** "✓ Allowed once", right above the call it was about (answers given in this client). */
 export function PermissionReceiptLine({ id }: { id: string }) {
   const r = useReceipt(id);
-  if (!r) return null;
+  if (!r?.scope) return null;
   const answer: AskPermissionAnswer = { kind: "permission", verdict: "allow", status: "allowed", word: "Allowed", choices: [r.scope], text: "", files: [] };
   return <AskReceipt answer={answer} />;
 }
 
-const statusOf = (res: Res | undefined, running: boolean) => {
+type State = ReturnType<OpenCalls["get"]>;
+
+/** How a call stands: running, waiting for the owner's yes (until it is given here or the CLI moves on), over. */
+function useStatus(id: string, res: Res | undefined, state: State) {
+  const answered = useReceipt(id);
   const issue = problem(res);
-  return { issue, status: running && !res ? ("running" as const) : issue?.error ? ("error" as const) : issue ? ("denied" as const) : ("done" as const) };
-};
+  if (!res && answered?.scope === null) return { issue, status: "denied" as const };
+  if (!res && state) return { issue, status: state === "waits" && !answered ? ("pending" as const) : ("running" as const) };
+  return { issue, status: issue?.error ? ("error" as const) : issue ? ("denied" as const) : ("done" as const) };
+}
+
+/** What the row says of a call that waits: the card at the prompt bar asks, the row does not claim that it runs. */
+const WAITS = "Waits for you";
+const waitingRow = (name: string, target: string | undefined, narrow: boolean) => ({
+  title: (
+    <>
+      {wantsTo(name)} {target && <code>{target}</code>}
+    </>
+  ),
+  meta: narrow ? undefined : WAITS,
+  statusLabels: { pending: WAITS },
+});
 
 /** A command that runs on beside the chat: whether it still does. */
 function Background({ id }: { id: string }) {
@@ -38,13 +56,13 @@ function Background({ id }: { id: string }) {
   return <>{task && !isLive(statusOfTask(task)) ? STATUS_WORD[statusOfTask(task)].toLowerCase() : "in the background"}</>;
 }
 
-export const ToolRow = memo(function ToolRow({ use, res, running, cwd }: { use: Use; res?: Res; running: boolean; cwd?: string }) {
+export const ToolRow = memo(function ToolRow({ use, res, state, cwd }: { use: Use; res?: Res; state?: State; cwd?: string }) {
   const rel = useRel();
   const narrow = useNarrow();
   const register = useToolRegister();
   const [open, setOpen] = useOpened(use.id);
   const line = toolLine(use, rel, narrow ? 28 : 64);
-  const { issue, status } = statusOf(res, running);
+  const { issue, status } = useStatus(use.id, res, state);
   let title: ReactNode;
   if (line.title) title = line.title;
   else if (line.mcp)
@@ -61,7 +79,7 @@ export const ToolRow = memo(function ToolRow({ use, res, running, cwd }: { use: 
       <PermissionReceiptLine id={use.id} />
       {/* (A step that gets its body later is a new one: the library shuts a panel only as the step comes,
           and one that came afterwards left 12 px of air under the row. fluid-goo 0.22.1) */}
-      <ToolStep key={body ? "opens" : "plain"} tool={use.name} title={title} target={title ? undefined : line.target || undefined} status={status} meta={meta} detail={issue?.text} open={open} onOpenChange={setOpen}>
+      <ToolStep key={body ? "opens" : "plain"} tool={use.name} title={title} target={title ? undefined : line.target || undefined} status={status} meta={meta} detail={issue?.text} open={open} onOpenChange={setOpen} {...(status === "pending" ? waitingRow(use.name, line.target, narrow) : {})}>
         {body ? <StepBody use={use} res={res} cwd={cwd} /> : undefined}
       </ToolStep>
     </>
@@ -73,9 +91,9 @@ function Thought({ step }: { step: Extract<Step, { t: "think" }> }) {
   return <AgentMessage thinking={step.text} thinkingOpen={open} onThinkingOpenChange={setOpen} thinkingLabel={step.ms && step.ms >= 1000 ? `Thought for ${duration(step.ms)}` : "Thought"} />;
 }
 
-function Line({ line, res, running }: { line: StepLine; res: Map<string, Res>; running: ReadonlySet<string> }) {
+function Line({ line, res, running }: { line: StepLine; res: Map<string, Res>; running: OpenCalls }) {
   if (line.t === "think") return <Thought step={line.step} />;
-  if (line.t === "tool") return <ToolRow use={line.step.use} res={res.get(line.step.use.id)} running={running.has(line.step.use.id)} />;
+  if (line.t === "tool") return <ToolRow use={line.step.use} res={res.get(line.step.use.id)} state={running.get(line.step.use.id)} />;
   return <Looked line={line} res={res} />;
 }
 
@@ -86,7 +104,7 @@ function Looked({ line, res }: { line: Extract<StepLine, { t: "looked" }>; res: 
     <ToolStep tool={line.steps[0]!.use.name} title={lookedTitle(line.steps.map((s) => s.use.name))} open={open} onOpenChange={setOpen}>
       <FoldContext.Provider value>
         {line.steps.map((s) => (
-          <ToolRow key={s.key} use={s.use} res={res.get(s.use.id)} running={false} />
+          <ToolRow key={s.key} use={s.use} res={res.get(s.use.id)} />
         ))}
       </FoldContext.Provider>
     </ToolStep>
@@ -117,7 +135,7 @@ function StepFold({ steps, res, children }: { steps: Step[]; res: Map<string, Re
 }
 
 export const StepRun = memo(
-  function StepRun({ steps, res, running, live }: { steps: Step[]; res: Map<string, Res>; running: ReadonlySet<string>; live: boolean }) {
+  function StepRun({ steps, res, running, live }: { steps: Step[]; res: Map<string, Res>; running: OpenCalls; live: boolean }) {
     const narrow = useNarrow();
     const grown = useGrown(live);
     const opened = useContext(OpenedContext);
@@ -150,26 +168,26 @@ export const StepRun = memo(
 
 /** A file change: the path and its `+12 −3`, the diff one click away. */
 const EditRow = memo(
-  function EditRow({ use, res, running }: { use: Use; res?: Res; running: boolean }) {
+  function EditRow({ use, res, state }: { use: Use; res?: Res; state: State }) {
     const rel = useRel();
     const narrow = useNarrow();
     const [open, setOpen] = useOpened(use.id);
     const line = toolLine(use, rel, narrow ? 20 : 56);
-    const { issue, status } = statusOf(res, running);
+    const { issue, status } = useStatus(use.id, res, state);
     const rows = changeRows(use, res);
     // Nothing was written: nothing was added or removed.
-    const stat = rows && !issue ? diffStat(rows) : null;
+    const stat = rows && !issue && status !== "denied" ? diffStat(rows) : null;
     const path = str(inputOf(use).file_path ?? inputOf(use).notebook_path);
     return (
       <>
         <PermissionReceiptLine id={use.id} />
-        <ToolStep tool={use.name} target={line.target || path || undefined} status={status} meta={stat && (stat.add || stat.del) ? <DiffStat added={stat.add} removed={stat.del} /> : undefined} detail={issue?.text} open={open} onOpenChange={setOpen}>
+        <ToolStep tool={use.name} target={line.target || path || undefined} status={status} meta={stat && (stat.add || stat.del) ? <DiffStat added={stat.add} removed={stat.del} /> : undefined} detail={issue?.text} open={open} onOpenChange={setOpen} {...(status === "pending" ? waitingRow(use.name, line.target || path, narrow) : {})}>
           {rows?.length ? <EditBody use={use} res={res} /> : undefined}
         </ToolStep>
       </>
     );
   },
-  (a, b) => a.use.id === b.use.id && a.res === b.res && a.running === b.running,
+  (a, b) => a.use.id === b.use.id && a.res === b.res && a.state === b.state,
 );
 
 /** This many finished changes in a row are one line; one that runs or is open stands by itself. */
@@ -194,10 +212,10 @@ function EditFold({ uses, results, children }: { uses: Use[]; results: Map<strin
   );
 }
 
-export function EditRows({ uses, results, running, live }: { uses: Use[]; results: Map<string, Res>; running: ReadonlySet<string>; live: boolean }) {
+export function EditRows({ uses, results, running, live }: { uses: Use[]; results: Map<string, Res>; running: OpenCalls; live: boolean }) {
   const opened = useContext(OpenedContext);
   const grown = useGrown(live);
-  const rows = (list: Use[]) => list.map((u) => <EditRow key={u.id} use={u} res={results.get(u.id)} running={running.has(u.id)} />);
+  const rows = (list: Use[]) => list.map((u) => <EditRow key={u.id} use={u} res={results.get(u.id)} state={running.get(u.id)} />);
   return (
     <>
       {foldParts(uses, (u) => running.has(u.id) || opened.has(u.id), EDITS_FOLD, grown).flatMap((p) =>

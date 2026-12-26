@@ -4,7 +4,7 @@
 import type { TokenCounts, UsageLimit, UsageRow } from "@neuralagent/protocol";
 import type { UsageLimit as LimitBar } from "fluid-goo/claude-code";
 
-export const ENGINES: Record<string, string> = { claude: "Claude Code", codex: "Codex" };
+export const ENGINES: Record<string, string> = { claude: "Claude Code", codex: "Codex", gemini: "Gemini CLI", opencode: "OpenCode" };
 export const engineName = (e: string) => ENGINES[e] ?? e.charAt(0).toUpperCase() + e.slice(1);
 
 const MODELS: Record<string, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", fable: "Fable" };

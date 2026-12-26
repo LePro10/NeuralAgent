@@ -166,10 +166,10 @@ export const cases = [
       await e.click("css=.cc-dock textarea");
       await e.type("a draft");
       for (let i = 0; i < 2; i++) {
-        await e.click("Terminal");
+        await e.click('css=.na-view-switch [aria-checked="false"]'); // ("Terminal" is a row of the sidebar, too.)
         await t.until(() => e.js(`return !![...document.querySelectorAll(".xterm")].find((x) => x.checkVisibility())`), "the terminal did not come");
         await sleep(500);
-        const seen = await t.frames(see(`all(".cc-say").length ? [Math.round(end), topOf(".cc-say, .fg-tool-step")] : null`), () => e.click("Chat"), 900);
+        const seen = await t.frames(see(`all(".cc-say").length ? [Math.round(end), topOf(".cc-say, .fg-tool-step")] : null`), () => e.click('css=.na-view-switch [aria-checked="false"]'), 900);
         t.ok(seen.length > 5 && seen.every(([end]) => end <= 1), `the chat was up to ${Math.max(...seen.map(([end]) => end))} px from its end`);
         t.ok(still(seen.map(([, y]) => y)), `its last line moved: ${way(seen.map(([, y]) => y))}`);
         t.equal(await e.js(`const f = document.querySelector(".cc-dock textarea"); return [f.value, f.selectionStart, document.activeElement === f]`), ["a draft", 7, true], "the draft, its cursor, the keyboard");
@@ -197,6 +197,27 @@ export const cases = [
         t.ok(await e.js(`return document.activeElement === document.querySelector(".cc-dock textarea")`), "the prompt field does not have the keyboard");
         await empty(e);
       }
+    },
+  },
+  {
+    name: "Tab up into a long chat: what has the keyboard stays in view, also while older messages come in",
+    async run(e, t) {
+      await e.reload();
+      await chat(e, t);
+      await sleep(600);
+      await e.js(`document.activeElement.blur(); return true`);
+      const seen = await t.frames(
+        `const a = document.activeElement, s = a.closest(".cc-scroll"); if (!s || a === s) return null; const r = a.getBoundingClientRect(), v = s.getBoundingClientRect(); return { on: (a.getAttribute("aria-label") ?? a.innerText).slice(0, 24), out: Math.round(Math.max(v.top - r.top, r.top - v.bottom)) };`,
+        async () => {
+          for (let i = 0; i < 45; i++) (await e.key("tab"), await sleep(40));
+        },
+        400,
+      );
+      const stops = seen.filter(Boolean);
+      t.ok(new Set(stops.map((x) => x.on)).size > 3, `Tab did not get into the chat: ${[...new Set(stops.map((x) => x.on))]}`);
+      // (The frame in which it arrives may still show where it was.)
+      const lost = stops.filter((x, i) => x.out > 0 && stops[i - 1]?.on === x.on && stops[i - 2]?.on === x.on);
+      t.equal([...new Set(lost.map((x) => `${x.on}: ${x.out} px`))], [], "out of view with the keyboard");
     },
   },
 ];

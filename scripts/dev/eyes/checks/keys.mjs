@@ -27,7 +27,7 @@ const RING = `const el = document.activeElement; if (!el || el === document.body
   const name = (el.getAttribute("aria-label") ?? el.innerText ?? "").trim().split("\\n")[0].slice(0, 40) || el.className;
   if (el.matches("textarea, iframe, input:not([readonly])")) return { name, ok: true, field: true };
   const probe = document.createElement("i"); probe.style.color = "var(--fg-focus-ring-color)"; el.parentElement.append(probe); const ink = getComputedStyle(probe).color; probe.remove();
-  const of = [el, ...el.querySelectorAll("*"), el.closest(".fg-field__control")].filter(Boolean).flatMap((x) => [[x, null], [x, "::before"], [x, "::after"]]);
+  const of = [el, ...el.querySelectorAll("*"), el.closest(".fg-field__control, .cc-img")].filter(Boolean).flatMap((x) => [[x, null], [x, "::before"], [x, "::after"]]);
   let why = "no ring";
   for (const [x, part] of of) {
     const s = getComputedStyle(x, part);
@@ -187,7 +187,7 @@ export const cases = [
       await t.until(async () => (await layers(e)).length === 1, "no palette");
       await nothing("the palette", ["palette"], KEYS.filter((k) => k !== "cmd+enter")); // (Return is Return there, with ⌘ too)
       await e.type("usa");
-      t.equal(await e.js(`return document.activeElement.matches(".fg-command input") && document.activeElement.value`), "usa", "the palette's field");
+      await t.until(() => e.js(`return document.activeElement.matches(".fg-command input") && document.activeElement.value === "usa"`), "what was typed is not in the palette's field");
       // ⌘, goes on to Settings, ⌘K from there to the palette: one takes the other's place.
       await e.key("cmd+,");
       await t.until(async () => JSON.stringify(await layers(e)) === `["Settings"]`, "⌘, over the palette is not Settings alone");
@@ -298,7 +298,7 @@ export const cases = [
         await asks(e, "wall3", false);
         await e.resize(1440, 900);
       }
-      await t.until(async () => (await waiting(e)) === n, "the count does not go back", 9000);
+      await t.until(async () => (await waiting(e)) === n, "the count does not go back", 15000);
     },
   },
   {

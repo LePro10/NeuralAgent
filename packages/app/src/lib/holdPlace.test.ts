@@ -23,9 +23,30 @@ test("what gets shorter at the end leaves its room, and the next output grows in
   assert.deepEqual([c.top, c.room, c.by, c.glide], [1540, 0, 40, true]);
 });
 
-test("a resized view or a taller prompt bar keeps the end, without a glide", () => {
+test("a resized view keeps the end, without a glide", () => {
   assert.deepEqual(place(at({ end: 1540, sameView: false })), { top: 1540, room: 0, pinned: true, by: 40, glide: false });
   assert.equal(place(at({ end: 1460, sameView: false })).top, 1460);
+});
+
+test("a card that opens in the prompt bar takes the words with it in the same frame, one that leaves brings them back", () => {
+  assert.deepEqual(place(at({ end: 1540, bar: 40 })), { top: 1540, room: 0, pinned: true, by: 0, glide: false });
+  assert.deepEqual(place(at({ top: 1540, end: 1500, bar: -40 })), { top: 1500, room: 0, pinned: true, by: 0, glide: false });
+});
+
+test("only the new output glides when the prompt bar grows in the same moment", () => {
+  assert.deepEqual(place(at({ end: 1570, bar: 40, grew: true })), { top: 1570, room: 0, pinned: true, by: 30, glide: true });
+  const a = place(at({ top: 1540, end: 1530, bar: -40, grew: true }));
+  assert.deepEqual([a.top, a.by, a.glide], [1530, 30, true]);
+  // A line that goes while the card closes: its room stays, the rest comes down with the card.
+  const b = place(at({ top: 1540, end: 1480, bar: -40, shrank: true }));
+  assert.deepEqual([b.top, b.room, b.by], [1500, 20, 0]);
+});
+
+test("the prompt bar grows into room that is held before it moves a word", () => {
+  const a = place(at({ end: 1490, room: 30, bar: 20 }));
+  assert.deepEqual([a.top, a.room, a.by], [1500, 10, 0]);
+  const b = place(at({ end: 1510, room: 30, bar: 40 }));
+  assert.deepEqual([b.top, b.room, b.by], [1510, 0, 0]);
 });
 
 test("the first words of a conversation stand at the end at once", () => {

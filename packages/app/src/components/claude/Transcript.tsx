@@ -24,7 +24,7 @@ import { createContext, Fragment, memo, useCallback, useContext, useEffect, useM
 import { last } from "../../lib/last";
 import { textDir } from "../../lib/textDir";
 import { canRewind } from "./actions";
-import { entryCache, gallery, isStopNote, latestTodo, sepLabel, textOf, toEntries, usesOf, type Entry, type Piece, type Turn } from "./entries";
+import { entryCache, gallery, isStopNote, latestTodo, sepLabel, textOf, toEntries, usesOf, type Entry, type OpenCalls, type Piece, type Turn } from "./entries";
 import { GalleryContext, NoImage, Pictures, Viewer, type Pic } from "./Images";
 import { copyText, Markdown, useExternalLinks, useLinked } from "./Markdown";
 import { BlockNote, SystemEntry } from "./Notices";
@@ -32,6 +32,7 @@ import { EditRows, StepRun, ToolRow } from "./Steps";
 import { modelName } from "./models";
 import { OpenedContext, useOpened, type Opened } from "./opened";
 import { rowsOf, type Row, type TurnSlice } from "./renderWindow";
+import { keyOf } from "./pending";
 import { AgentCards } from "./Subagents";
 import { Output, picName, picsOf, Todos } from "./tools";
 import { deniedReason, inputOf, readable, str, toolArg, todosOf, type Res, type Use } from "./toolText";
@@ -45,7 +46,7 @@ export function useEntries(messages: CvMessage[]): Entry[] {
   return useMemo(() => toEntries(messages, cache), [messages, cache]);
 }
 
-const NONE: ReadonlySet<string> = new Set();
+const NONE: OpenCalls = new Map();
 
 interface View {
   /** The checklist that opens and folds with Ctrl+T in its place: the newest one. */
@@ -108,7 +109,8 @@ function PlanStep({ use, res }: { use: Use; res?: Res }) {
   if (!r) return null;
   return (
     <>
-      <ToolStep tool="ExitPlanMode" title={<>Plan: {planTitle(plan)}</>} open={open} onOpenChange={setOpen}>
+      {/* (A name too long for the row is said by the plan's own heading once that is open.) */}
+      <ToolStep tool="ExitPlanMode" title={open && planTitle(plan).endsWith("…") ? "Plan" : <>Plan: {planTitle(plan)}</>} open={open} onOpenChange={setOpen}>
         {plan ? <Markdown text={planBody(plan)} compact /> : undefined}
       </ToolStep>
       <AskReceipt answer={receipt({ ...r, title: undefined })} />
@@ -120,18 +122,19 @@ const Media = memo(function Media({ use, res }: { use: Use; res?: Res }) {
   const pics = useMemo(() => picsOf(use, res), [use, res]);
   return (
     <>
-      <ToolRow use={use} res={res} running={false} />
+      <ToolRow use={use} res={res} />
       <Pictures pics={pics} size="full" />
     </>
   );
 });
 
-/** So long the colour front runs over words that have just come (`--fg-ai-t-front`). */
+/** So long the light runs over words that have just come (claude.css, `cc-front`). */
 const FRONT_MS = 1000;
 
 /**
  * Claude's words. They reach us a paragraph or an answer at a time: what comes while the reader watches
- * has its short colour front once, bullets with their words, and is plain ink from then on. Copy under
+ * is uncovered by a light that travels over its lines once (claude.css, `.cc-say--comes`), and is plain ink from then on.
+ * The library's own front (`streaming`) knows words by when they came: all of these come at one time. Copy under
  * the last text takes the whole answer, under any other one that text.
  */
 function Say({ p, live, copy, all }: { p: Extract<Piece, { t: "text" }>; live: boolean; copy: boolean; all: string }) {
@@ -145,7 +148,7 @@ function Say({ p, live, copy, all }: { p: Extract<Piece, { t: "text" }>; live: b
     return () => clearTimeout(t);
   }, [front]);
   return (
-    <AgentMessage data-entry={p.key} dir={textDir(p.text)} className={cx("cc-say", copy && "cc-say--copy", front && "cc-say--comes")} streaming={front} copyText={copy ? all : undefined} onClickCapture={onLink}>
+    <AgentMessage data-entry={p.key} dir={textDir(p.text)} className={cx("cc-say", copy && "cc-say--copy", front && "cc-say--comes")} copyText={copy ? all : undefined} onClickCapture={onLink}>
       {text}
     </AgentMessage>
   );
@@ -155,7 +158,7 @@ function Say({ p, live, copy, all }: { p: Extract<Piece, { t: "text" }>; live: b
  * One row. Memoised on what it shows: the same piece object is the same content (`keepPieces`),
  * so of its turn only the live state of its own calls and, for the last text, Copy can differ.
  */
-const PieceView = memo(function PieceView({ p, e, running, live, copy }: { p: Piece; e: Turn; running: ReadonlySet<string>; /** The end of the running turn: it grows. */ live: boolean; copy: boolean }) {
+const PieceView = memo(function PieceView({ p, e, running, live, copy }: { p: Piece; e: Turn; running: OpenCalls; /** The end of the running turn: it grows. */ live: boolean; copy: boolean }) {
   switch (p.t) {
     case "text":
       return <Say p={p} live={live} copy={copy} all={e.text} />;
@@ -181,7 +184,7 @@ const PieceView = memo(function PieceView({ p, e, running, live, copy }: { p: Pi
       // The advice itself stays encrypted in the transcript: who advised and how it went.
       return <AdvisorNote status={ADVISOR_STATUS.has(p.status) ? (p.status as AdvisorNoteStatus) : "reviewed"} model={p.model ? modelName(p.model) : "Advisor"} />;
   }
-}, (a, b) => a.p === b.p && a.live === b.live && a.copy === b.copy && (!b.copy || a.e.text === b.e.text) && (a.running === b.running || usesOf(b.p).every((u) => a.running.has(u.id) === b.running.has(u.id))));
+}, (a, b) => a.p === b.p && a.live === b.live && a.copy === b.copy && (!b.copy || a.e.text === b.e.text) && (a.running === b.running || usesOf(b.p).every((u) => a.running.get(u.id) === b.running.get(u.id))));
 
 const ADVISOR_STATUS: ReadonlySet<string> = new Set(["advising", "reviewed", "declined", "unavailable"]);
 
@@ -232,6 +235,17 @@ const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
   const [all, setAll] = useState(false);
   const mono = m.kind === "command" || (m.kind === "pending" && text.startsWith("/")) || !!shell;
   const shown = shell ? `!${shell.command}` : text;
+  const actions = view.hover && (
+    <div className="cc-prompt__actions" dir="ltr">
+      {m.ts > 0 && <span className="cc-prompt__time">{time(m.ts)}</span>}
+      <CopyAction text={shown} />
+      {view.onRewind && canRewind(m) && (
+        <ChatAction label="Rewind to here" onClick={() => view.onRewind!(m)}>
+          <ClockArrowCirclepathIcon size={14} />
+        </ChatAction>
+      )}
+    </div>
+  );
   return (
     <div className="cc-prompt">
       {pics.length > 0 && <Pictures pics={pics} size="tile" />}
@@ -246,24 +260,17 @@ const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
         <div className="cc-prompt__row">
           <div className={mono ? "cc-prompt__text cc-prompt__text--mono" : "cc-prompt__text"} dir={textDir(shown)} data-clamped={long && !all ? (pasted && lines > 30 ? "few" : "") : undefined}>
             {shown}
+            {!long && actions}
           </div>
-          {view.hover && (
-            <div className="cc-prompt__actions">
-              {m.ts > 0 && <span className="cc-prompt__time">{time(m.ts)}</span>}
-              <CopyAction text={shown} />
-              {view.onRewind && canRewind(m) && (
-                <ChatAction label="Rewind to here" onClick={() => view.onRewind!(m)}>
-                  <ClockArrowCirclepathIcon size={14} />
-                </ChatAction>
-              )}
-            </div>
-          )}
         </div>
       )}
       {long && (
-        <Button variant="plain" size="sm" className="cc-prompt__more" onClick={() => setAll(!all)}>
-          {all ? "Show less" : lines > 30 ? `Show all ${lines} lines` : "Show more"}
-        </Button>
+        <div className="cc-prompt__foot">
+          <Button variant="plain" size="sm" className="cc-prompt__more" onClick={() => setAll(!all)}>
+            {all ? "Show less" : lines > 30 ? `Show all ${lines} lines` : "Show more"}
+          </Button>
+          {actions}
+        </div>
       )}
     </div>
   );
@@ -337,7 +344,7 @@ const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, w
   open: boolean;
   /** The newest prompt's turn: it carries the live state. */
   tail: boolean;
-  running: ReadonlySet<string>;
+  running: OpenCalls;
   working: boolean;
   waiting: boolean;
   activity: Activity | null;
@@ -367,6 +374,9 @@ const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, w
   return (
     <AgentTurn
       data-entry={t.key}
+      // (A click on its words would make it what has the keyboard: what one types next was lost, and the next key drew
+      // a ring around a message nobody chose.)
+      tabIndex={undefined}
       prompt={<Prompt m={t.user.m} />}
       status={state}
       // The pane's header (or the phone's bar) says the session's state once; the turn's rule and its lines say the rest.
@@ -391,7 +401,7 @@ export const Transcript = memo(function Transcript({ entries, turns, shown, runn
   /** …and the part of them that is drawn (`renderWindow.ts`). */
   shown: TurnSlice[];
   /** Calls of the newest turn without a result (running, or waiting for an answer in the Gate). */
-  running: ReadonlySet<string>;
+  running: OpenCalls;
   working: boolean;
   /** An ask waits for the owner. */
   waiting: boolean;
@@ -444,7 +454,7 @@ export const Transcript = memo(function Transcript({ entries, turns, shown, runn
                 // Keyed as one: turns enter and leave on top while someone reads. Counted by place, every
                 // turn below would be built anew, the reader's line and the steps they opened with it.
                 return (
-                  <Fragment key={t.key}>
+                  <Fragment key={keyOf(t.key)}>
                     {part.whole && t.user?.sep != null && <Divider label={sepLabel(t.user.sep)} spacing={2} />}
                     <TurnView t={t} {...part} tail={tail} running={tail ? running : NONE} working={tail && working} waiting={tail && waiting} activity={tail ? (activity ?? null) : null} runBar={runBar} todos={tail && atEnd && view.todosOpen ? todos : null} />
                   </Fragment>

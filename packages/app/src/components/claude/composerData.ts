@@ -12,6 +12,7 @@ import type { Entry } from "./entries.ts";
 import { textOf } from "./entries.ts";
 import { contextOf, fastOf, type MetaX } from "./metaInfo.ts";
 import { DEFAULT_EFFORT, EFFORTS, MODELS, MODES, modelAlias, modelName, type Mode } from "./models.ts";
+import { readable } from "./toolText.ts";
 import { kindOf, loopLapsed, statusOf, stepOf, titleOf } from "./work.ts";
 
 // ── commands ──
@@ -231,7 +232,7 @@ export function checkpointRows(entries: readonly Entry[], rel: (path: string) =>
     const none = (m as { checkpoint?: boolean }).checkpoint === false;
     out.push({
       id: m.id,
-      prompt: textOf(m).trim() || "(image)",
+      prompt: readable(textOf(m), m.blocks.some((b) => b.k === "image")).trim() || "(image)",
       at: m.ts,
       files: none || !files.size ? undefined : [...files].reverse().map(([path, s]) => ({ path: rel(path), ...s })),
       current: !out.length || undefined,

@@ -291,6 +291,18 @@ export function openTools(turn: Turn | null | undefined): ReadonlySet<string> {
   return open.length ? new Set(open) : NONE;
 }
 
+/** What an open call does: it runs, or it waits for the owner's yes. */
+export type OpenCalls = ReadonlyMap<string, "runs" | "waits">;
+
+/**
+ * The open calls while something is asked about one of them (`asked`): that one waits, and what came after it has not
+ * begun either. What came before it runs on, and so does everything when a subagent asks (its call is not in this turn).
+ */
+export function openCalls(open: ReadonlySet<string>, asked: string | null): OpenCalls {
+  let waits = false;
+  return new Map([...open].map((id) => ((waits ||= id === asked), [id, waits ? "waits" : "runs"])));
+}
+
 /** The newest open call (what a permission card is about). */
 export function pendingUse(turn: Turn | null | undefined): Use | null {
   if (!turn) return null;

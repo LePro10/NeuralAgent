@@ -58,6 +58,19 @@ export function pendingMessage(p: Pending): CvMessage {
   return { i: Number.MAX_SAFE_INTEGER, id: p.id, role: "user", ts: p.at, kind: "pending", blocks: [{ k: "text", text: p.text }] };
 }
 
+/**
+ * The transcript's own prompt takes over the waiting one: another id, the same message. Its turn keeps the key it was
+ * drawn with, else everything in it is built anew and "Thinking" goes out and comes up again.
+ */
+const drawnAs = new Map<string, string>();
+export const keyOf = (promptId: string): string => drawnAs.get(promptId) ?? promptId;
+export function takeOver(p: Pending, messages: readonly CvMessage[]): void {
+  const id = newestPrompt(messages);
+  if (!p.show || id === null || id === p.after || drawnAs.has(id)) return;
+  if (drawnAs.size > 200) drawnAs.delete(drawnAs.keys().next().value!);
+  drawnAs.set(id, p.id);
+}
+
 /** Per session, so a pane that remounts (tab switch) keeps what is on its way. */
 const store = new Map<string, Pending>();
 let seq = 1;
@@ -98,6 +111,8 @@ export function usePendingPrompt(sid: string, messages: CvMessage[], meta: CvMet
   );
 
   const done = !!pending && (!alive || taken(pending, messages, meta));
+  // (In the very render that swaps the two.)
+  if (done) takeOver(pending, messages);
   useEffect(() => {
     if (done) set(null);
   }, [done, set]);

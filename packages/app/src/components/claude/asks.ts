@@ -418,6 +418,10 @@ export function gatePlaceholder(how: SendWhileAsking): string | undefined {
   return undefined;
 }
 
+const BRIEF: Record<string, string> = { "Tell Claude what to do instead": "Say what instead", "Tell Claude what to change": "Say what to change", "Type your own answer": "Own answer", "Or answer in your own words": "Own answer" };
+/** The same where a pane leaves the field a few words' width beside the microphone. */
+export const inBrief = (placeholder: string): string => BRIEF[placeholder] ?? placeholder;
+
 /** What a message from the field does, as the button beside it says. */
 export function gateReply(how: SendWhileAsking): string | undefined {
   return { deny: "Deny with this", feedback: "Send as feedback", answer: "Answer with this", hold: undefined }[how];

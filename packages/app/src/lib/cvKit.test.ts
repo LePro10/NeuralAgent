@@ -4,11 +4,11 @@ import { test } from "node:test";
 import type { CvBlock, CvMessage, CvMeta, CvPrompt, CvTask } from "@neuralagent/protocol";
 import { rewindOption } from "../components/claude/actions.ts";
 import { promptKind } from "../components/claude/promptState.ts";
-import { asPermission, believed, fitsScreen, gatePlaceholder, menuView, parseTitle, permissionView, planView, reviewView, sendWhileAsking } from "../components/claude/asks.ts";
+import { asPermission, believed, fitsScreen, gatePlaceholder, inBrief, menuView, parseTitle, permissionView, planView, reviewView, sendWhileAsking } from "../components/claude/asks.ts";
 import { mergeCommands } from "../components/claude/commands.ts";
 import { activityRows, argumentHint, checkpointRows, commandOptions, contextData, findCommand, kitControl, modelRows, modelValue, MORE_GROUP, recentPrompts, rewindWhat, shownModes, usageData } from "../components/claude/composerData.ts";
 import { toEntries } from "../components/claude/entries.ts";
-import { activityWord, diffInput, lastError, noticeOf, planReceipt, promptTurns, questionReceipt, shortPath, stepLines, toolLine, turnFooter, turnState } from "../components/claude/transcriptData.ts";
+import { activityWord, diffInput, lastError, noticeOf, planReceipt, promptTurns, questionReceipt, shortPath, stepLines, toolLine, turnFooter, turnState, wantsTo } from "../components/claude/transcriptData.ts";
 
 let n = 0;
 const T0 = Date.parse("2026-10-31T09:00:00Z");
@@ -199,6 +199,8 @@ test("other menus keep the CLI's words; a message is only an answer where the me
   assert.equal(sendWhileAsking("review", BASH), "hold");
   assert.equal(gatePlaceholder("deny"), "Tell Claude what to do instead");
   assert.equal(gatePlaceholder("hold"), undefined);
+  // A narrow pane: whole words before the microphone, not the first half of a sentence.
+  for (const how of ["deny", "feedback", "answer"] as const) assert.ok(inBrief(gatePlaceholder(how)!).length <= 18);
 });
 
 // ── composer data ──
@@ -275,6 +277,12 @@ test("rewind points list every prompt with the files changed from there on", () 
   assert.deepEqual(recentPrompts(toEntries(ms)).map((p) => p.text), ["third", "second", "first"]);
 });
 
+test("rewind names a message as the chat does: a file by its name, never by where it was put", () => {
+  const up = "/tmp/na/uploads/4e71afa51f5a/1798279224616-real.png";
+  const rows = checkpointRows(toEntries([user(up), say("ok"), user(`"${up}" Check this`), say("ok")]), rel);
+  assert.deepEqual(rows.map((r) => r.prompt), ["real.png", "real.png Check this"]);
+});
+
 test("the library's rewind actions map onto the CLI's restore menu", () => {
   assert.deepEqual(["restore-both", "restore-conversation", "restore-code", "summarize-from", "summarize-up-to"].map(rewindWhat), ["both", "conversation", "code", "summarize", "summarize-up-to"]);
   const menu = [opt("1", "Restore code and conversation"), opt("2", "Restore conversation"), opt("3", "Restore code"), opt("4", "Summarize from here"), opt("5", "Summarize up to here"), opt("6", "Never mind")];
@@ -338,4 +346,11 @@ test("an older daemon's plan or question counts only when the menu on screen is 
   assert.equal(trust.prompt.question, undefined);
   const asked = { title: "Keep it?", options: [{ n: "1", label: "Keep" }, { n: "2", label: "Drop" }, { n: "3", label: "Type something." }], kind: "question", question };
   assert.equal(believed(asked, null).prompt, asked);
+});
+
+test("a call that waits for a yes is a wish, whatever the tool", () => {
+  assert.equal(wantsTo("Bash"), "Wants to run");
+  assert.equal(wantsTo("MultiEdit"), "Wants to edit");
+  assert.equal(wantsTo("Write"), "Wants to write");
+  assert.doesNotMatch(wantsTo("mcp__github__create_pull_request"), /Running|mcp__/);
 });

@@ -80,6 +80,29 @@ const chat = [
     },
   },
   {
+    name: "what runs on under the prompt bar is gone beside it and below it",
+    async run(p, t) {
+      await p.open("Fix the login test");
+      await clear(p, t, "as it opens");
+      // The strip from the field's middle down to the screen's edge, but for the field: the same wherever the chat stands.
+      const strips = await p.js(() => {
+        const f = document.querySelector("[data-space=agent] .na-dock .fg-composer__field").getBoundingClientRect();
+        const mid = Math.round(f.top + f.height / 2);
+        return [{ x: 0, y: Math.ceil(f.bottom) + 1, width: innerWidth, height: innerHeight - Math.ceil(f.bottom) - 1 }, { x: 0, y: mid, width: Math.floor(f.left) - 1, height: innerHeight - mid }].filter((r) => r.width > 2 && r.height > 2);
+      });
+      const look = async () => (await Promise.all(strips.map((clip) => p.page.screenshot({ clip })))).map((b) => b.toString("base64")).join();
+      const seen = [];
+      // (The bar has come to rest: its edge light is the same in every picture.)
+      for (let was = null, now = await look(); was !== now; [was, now] = [now, await look()]) await sleep(150);
+      for (const up of [120, 233, 341]) {
+        await p.js(([s, up]) => { const box = document.querySelector(s); box.scrollTop = box.scrollHeight - box.clientHeight - up; }, [scroller, up]);
+        await sleep(500);
+        seen.push(await look());
+      }
+      t.ok(strips.length && seen.every((x) => x === seen[0]), "words of the chat show beside or below the prompt bar");
+    },
+  },
+  {
     name: "the last line stays above a card, also when it comes and goes",
     async run(p, t) {
       await p.env.asks(CARD);
@@ -482,6 +505,9 @@ const projects = [
         await p.tap("Add project folder");
         await t.until(() => p.js(() => !!document.querySelector("[role=dialog] .fg-folder-picker")), "no folders");
         const r = await t.until(() => p.js(() => { const d = document.querySelector("[role=dialog]"); return d.getAnimations({ subtree: true }).some((a) => a.playState === "running") ? null : d.getBoundingClientRect().toJSON(); }), "it never rests");
+        // (It pours frame by frame, which no animation of the page shows: a tap lands on what stands still.)
+        const at = () => p.js(() => JSON.stringify(document.querySelector("[role=dialog] .fg-dialog__close").getBoundingClientRect()));
+        for (let was = ""; was !== (was = await at()); ) await sleep(150);
         // (The stand-in's home is empty.)
         t.ok(/No folders in/.test(await words(p, "[role=dialog]")), "an empty folder says nothing");
         t.ok(r.top >= 28 && r.bottom <= p.size.height, `the dialog stands at ${r.top}–${r.bottom}`);

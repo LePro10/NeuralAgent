@@ -74,6 +74,8 @@ export function wentTo(focus: { target: EventTarget; relatedTarget: EventTarget 
   went = focus.target;
   return true;
 }
+/** The last thing done was Tab: a focus that moves now was moved by the reader's own hand. */
+export const byTab = () => tabbed;
 /** Somebody went to this place of the pane that `field` is in, and is still there. */
 export const isThere = (field: Element | null | undefined) => !!went && went === document.activeElement && !!field && field.closest(".na-pane") === document.activeElement!.closest(".na-pane");
 
@@ -98,8 +100,14 @@ export const writingNow = () => wrote !== null && performance.now() - wrote.at <
 
 /** Whatever `el` has for letters gets them. */
 export function focusField(el: Element | null | undefined) {
-  el?.querySelector<HTMLElement>(FIELD)?.focus({ preventScroll: true });
+  // (An agent's chat waits behind its terminal, with its field.)
+  const field = el && [...el.querySelectorAll<HTMLElement>(FIELD)].find((f) => !f.closest("[inert]"));
+  field?.focus({ preventScroll: true });
 }
+
+const CONTROL = "a, button, input, textarea, select, summary, iframe, [contenteditable], [role]:not([role=article], [role=region], [role=group], [role=log], [role=figure], [role=presentation])";
+/** Something of a chat that has the keyboard only because it was clicked, or to scroll it (a turn, a block of code): nothing is typed or pressed there. */
+export const onlyRead = (el: Element) => !!el.closest(".cc-scroll") && !el.matches(CONTROL);
 
 /**
  * Letters typed for a pane that is still on its way (`coming`: its workspace is being built; or the palette it was

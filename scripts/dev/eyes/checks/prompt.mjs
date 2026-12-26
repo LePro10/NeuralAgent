@@ -1,6 +1,6 @@
 // The prompt bar: typing, drafts, attachments, dictation, the queue.
 import { mkdirSync, rmSync } from "node:fs";
-import { chat, clear, focused, gone, inBar, paste, picture, sleep, stageOf, standIn, typesOn, words } from "../bar.mjs";
+import { chat, clear, focused, gone, inBackground, inBar, paste, picture, sleep, stageOf, standIn, typesOn, words } from "../bar.mjs";
 
 const chips = (e) => inBar(e, `return bar.querySelectorAll(".fg-composer__attachment:not(.is-leaving)").length`);
 const emptyStrip = async (e, t) => {
@@ -163,6 +163,14 @@ export const cases = [
       t.ok(bash?.text.startsWith("Bash mode") && note?.text.startsWith("Memory note"), `the lines say ${bash?.text} and ${note?.text}`);
       t.equal(note.at, bash.at, "the two lines stand in different places");
       await clear(e, t);
+      // Work that starts in the background says so above the line, and nothing moves for it.
+      for (const c of "# ") await e.type(c);
+      await t.until(line, "no memory note");
+      inBackground(e, `note${Date.now()}`, "Watch the notes");
+      await t.until(() => inBar(e, `return /working/.test(bar.querySelector(".fg-cc-activity")?.innerText ?? "")`), "nothing says that something works", 8000);
+      await sleep(500);
+      t.equal((await line()).at, bash.at, "the pill of what works moved the line");
+      await clear(e, t);
       await t.until(async () => (await line()) === null, "the line stays");
       t.equal(await inBar(e, "return bar.querySelector('.fg-composer__field').getBoundingClientRect().top"), rest, "the field moved");
     },
@@ -236,6 +244,28 @@ export const cases = [
       k.ctl(S.long, { op: "reset" });
       await clear(e, t);
       await t.until(() => inBar(e, `return !bar.querySelector(".is-stop")`), "the bar still says that Claude works", 6000);
+    },
+  },
+  {
+    name: "at rest the mode and the model can be read, and the scrollbar beside them is whole",
+    async run(e, t) {
+      await e.click("wall");
+      await sleep(900);
+      await e.hover("Search").catch(() => {});
+      for (const theme of ["light", "dark"]) {
+        await e.appearance(theme);
+        await sleep(500);
+        const got = await e.js(`const see = (x) => x.checkVisibility({ visibilityProperty: true }) && !x.closest('[aria-hidden="true"], [inert]');
+          const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+          const rgb = (v, on) => { c.clearRect(0, 0, 1, 1); if (on) { c.fillStyle = on; c.fillRect(0, 0, 1, 1); } c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+          const lum = (v) => { const [r, g, b] = v.map((x) => ((x /= 255) <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+          return [...document.querySelectorAll(".cc-composer--rest .fg-cc-pill")].filter(see).map((x) => { const paper = getComputedStyle(x.closest(".fg-composer").querySelector(".fg-composer__field")).backgroundColor; const [a, b] = [lum(rgb(getComputedStyle(x).color, paper)), lum(rgb(paper))]; return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 10) / 10; })`);
+        t.ok(got.length >= 4, `only ${got.length} pills at rest`);
+        t.ok(Math.min(...got) >= 4.5, `${theme}: contrast ${got}`);
+      }
+      // (Where the bar takes room of its own, the fade over the prompt bar leaves it alone.)
+      const bars = await e.js(`return [...document.querySelectorAll('.cc-body[data-bars="classic"]')].filter((x) => x.offsetWidth).map((b) => { const s = b.querySelector(".cc-scroll"); return [s.offsetWidth - s.clientWidth, parseFloat(getComputedStyle(b.querySelector(".cc-dock"), "::before").right)]; })`);
+      t.ok(bars.every(([own, free]) => free >= own - 1), `the fade lies on the scrollbar: ${JSON.stringify(bars)}`);
     },
   },
 ];

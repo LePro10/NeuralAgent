@@ -120,6 +120,19 @@
   display: none;
 }
 
+/* The arc of "Working" runs in its track: the hole and the edge belong to the part that stands still, and both
+   the arc and the track are cut by them. (fluid-goo gap: the turning disc carries the mask, and WebKit draws a
+   turning layer beside the still circle by a part of a pixel.) */
+.fg-agent-sym__live {
+  -webkit-mask-image: radial-gradient(circle farthest-side, transparent 61%, #000 64%, #000 79%, transparent 82%);
+  mask-image: radial-gradient(circle farthest-side, transparent 61%, #000 64%, #000 79%, transparent 82%);
+}
+
+.fg-agent-sym__live > .fg-agent-sym__light {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 /* Never glass on glass: what a dialog holds is flat. fluid-goo gap: overlays do not say `data-fg-glass="off"`
    to their content. */
 .fg-dialog__panel :is(.fg-button--soft, .fg-button--glass, .fg-field__control) {

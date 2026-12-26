@@ -5,7 +5,7 @@
  */
 
 export interface Look {
-  /** Lines nobody can bring into view: cut off by a box that does not scroll, or by the window. */
+  /** Lines nobody can bring into view: cut off by a box that does not scroll or by the window, or under the card's own buttons. */
   lost: number;
   /** The card lies partly outside a page that scrolls, or a finger holds it aside: there is room for it, it is only not there now. */
   away: boolean;
@@ -24,9 +24,9 @@ export const readable = (l: Look): boolean => !l.lost && !l.away && !l.tight && 
 const MIN_SEEN = 54;
 /** A descender may be cut, a line may not. */
 const SLACK = 0.15;
-/** The answers are measured on their own; the hint is ours. */
+/** The answers are measured on their own (what a yes would also allow stands in their row, and is read like the rest); the hint is ours. */
 export const ACTIONS = ".fg-ask__actions, [data-ask-actions]";
-const NOT_TEXT = `${ACTIONS}, [data-ask-hint], script, style`;
+const NOT_TEXT = `:is(${ACTIONS}) .fg-button, [data-ask-hint], script, style`;
 
 interface Box {
   el: HTMLElement | null;
@@ -36,15 +36,6 @@ interface Box {
   bottom: number;
   x: "open" | "cut" | "scroll";
   y: "open" | "cut" | "scroll";
-  /** So much of its lower end lies under a row that stays there. */
-  foot?: number;
-}
-/** The choice that stays in view at the foot of the box while the rest scrolls behind it (ask.css). */
-const FOOT = ".fg-ask__always";
-const stays = (el: Element) => getComputedStyle(el).position === "sticky";
-export function footOf(box: HTMLElement): number {
-  const row = box.matches(".fg-ask__body") ? box.querySelector<HTMLElement>(FOOT) : null;
-  return row && stays(row) ? row.offsetHeight : 0;
 }
 /** On a phone the page fades out under its bar: what lies there is not to be read (phone.css). */
 const headOf = (box: HTMLElement) => (box.matches(".fg-pane__scroller, .fg-mobile-shell__scroller") ? (box.querySelector<HTMLElement>(".fg-navbar-spacer")?.offsetHeight ?? 0) : 0);
@@ -74,13 +65,22 @@ function boxesOf(el: Element, known: Map<Element, Box[]>, view: Box): Box[] {
     const h = el as HTMLElement;
     const r = h.getBoundingClientRect();
     const [left, top] = [r.left + h.clientLeft, r.top + h.clientTop + headOf(h)];
-    const foot = footOf(h);
-    out = [{ el: h, left, top, foot, right: left + (h.clientWidth || r.width), bottom: r.top + h.clientTop + (h.clientHeight || r.height) - foot, x: cuts(s.overflowX, h.scrollWidth > h.clientWidth + 1), y: cuts(s.overflowY, h.scrollHeight > h.clientHeight + 1) }, ...up];
+    out = [{ el: h, left, top, right: left + (h.clientWidth || r.width), bottom: r.top + h.clientTop + (h.clientHeight || r.height), x: cuts(s.overflowX, h.scrollWidth > h.clientWidth + 1), y: cuts(s.overflowY, h.scrollHeight > h.clientHeight + 1) }, ...up];
   }
-  // (That row itself is not behind itself.)
-  if (el.matches(FOOT) && stays(el)) out = out.map((b) => (b.foot ? { ...b, bottom: b.bottom + b.foot, foot: 0 } : b));
   known.set(el, out);
   return out;
+}
+
+type Edges = Pick<DOMRect, "left" | "top" | "right" | "bottom">;
+/** Lies one of the card's own answers on this line, as far as the line is in view? The layout keeps them apart; this is for the day it does not. */
+function underAnswer(line: Edges, boxes: Box[], answers: { el: Element; at: DOMRect }[], el: Element): boolean {
+  let { left, top, right, bottom } = line;
+  for (const b of boxes) {
+    if (b.x !== "open") [left, right] = [Math.max(left, b.left), Math.min(right, b.right)];
+    if (b.y !== "open") [top, bottom] = [Math.max(top, b.top), Math.min(bottom, b.bottom)];
+  }
+  const most = (line.bottom - line.top) * SLACK;
+  return answers.some(({ el: a, at }) => !a.contains(el) && Math.min(right, at.right) - Math.max(left, at.left) > 2 && Math.min(bottom, at.bottom) - Math.max(top, at.top) > most);
 }
 
 /** Every line of text in `root` against what cuts it off. */
@@ -91,6 +91,7 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
   const card = root.getBoundingClientRect();
   let lost = 0;
   let away = false;
+  const answers = [...root.querySelectorAll(`:is(${ACTIONS}) button`)].map((el) => ({ el, at: el.getBoundingClientRect() })).filter(({ at }) => at.height > 0);
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let t = walk.nextNode(); t; t = walk.nextNode()) {
@@ -102,6 +103,7 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
     range.selectNodeContents(t);
     for (const r of range.getClientRects()) {
       if (r.width < 1 || r.height < 1) continue;
+      if (underAnswer(r, boxes, answers, el)) lost++;
       let { top, bottom, left, right } = r;
       for (const b of boxes) {
         const mine = b.el !== null && root.contains(b.el);
@@ -138,7 +140,7 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
       }
     }
   }
-  const tight = [...more.keys()].some((s) => s.scrollHeight > s.clientHeight + 1 && s.clientHeight - footOf(s) < MIN_SEEN);
+  const tight = [...more.keys()].some((s) => s.scrollHeight > s.clientHeight + 1 && s.clientHeight < MIN_SEEN);
   return { lost, away, tight, more: [...more].filter(([, m]) => m.below.size || m.side.size).map(([box, m]) => ({ box, lines: m.below.size || m.side.size, side: !m.below.size })) };
 }
 

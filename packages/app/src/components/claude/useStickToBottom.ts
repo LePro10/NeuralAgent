@@ -7,6 +7,7 @@
  * on an empty box after it.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { byTab } from "../../lib/keyboard";
 import { ReadingPlace } from "./readingPlace";
 import { arrived, StickModel } from "./stickModel";
 
@@ -17,8 +18,8 @@ export interface StickView {
 }
 
 export interface StickOptions {
-  /** Called before the view goes to its end: the last chance to change the content's height. */
-  fit?: (view: HTMLElement) => void;
+  /** Called before the view goes to its end: the last chance to change the content's height. Says how much it took off. */
+  fit?: (view: HTMLElement) => number;
   /** The conversation's entries (user messages, turns, notices): what comes at their end while unpinned is "new". */
   entries: readonly { key: string }[];
   /** Another conversation: start pinned at its end. */
@@ -96,6 +97,12 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
       else if (/^(ArrowDown|PageDown|End| )$/.test(e.key)) model.intent(now(), false);
       sync();
     };
+    // Tab went to something that is not on screen at the end: the view that goes there is the reader's, and stays there.
+    const onFocus = (e: FocusEvent) => {
+      if (!byTab() || !model.pinned) return;
+      const top = (e.target as Element).getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+      if (top < (place.current?.end() ?? 0) + (parseFloat(getComputedStyle(el).paddingTop) || 0)) model.intent(now(), true);
+    };
     // A press on the scroller itself (not its content) is the scrollbar.
     const onPointerDown = (e: PointerEvent) => {
       if (e.target === el && e.pointerType === "mouse") {
@@ -118,6 +125,7 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
     window.addEventListener("touchend", onTouchEnd, { passive: true, capture: true });
     window.addEventListener("touchcancel", onTouchEnd, { passive: true, capture: true });
     el.addEventListener("keydown", onKey);
+    el.addEventListener("focusin", onFocus);
     el.addEventListener("pointerdown", onPointerDown);
     el.addEventListener("click", onClick, true);
     window.addEventListener("pointerup", onPointerUp);
@@ -129,6 +137,7 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
       window.removeEventListener("touchend", onTouchEnd, { capture: true });
       window.removeEventListener("touchcancel", onTouchEnd, { capture: true });
       el.removeEventListener("keydown", onKey);
+      el.removeEventListener("focusin", onFocus);
       el.removeEventListener("pointerdown", onPointerDown);
       el.removeEventListener("click", onClick, true);
       window.removeEventListener("pointerup", onPointerUp);
@@ -139,7 +148,7 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
   // the view's (the window, a pane beside it, the prompt bar): put right before it is painted.
   useLayoutEffect(() => {
     if (!el || !content || !room.current) return;
-    const p = new ReadingPlace({ view: el, content, foot: content.querySelector<HTMLElement>(".cc-foot"), room: room.current }, model, (view) => fit.current?.(view));
+    const p = new ReadingPlace({ view: el, content, foot: content.querySelector<HTMLElement>(".cc-foot"), room: room.current }, model, (view) => fit.current?.(view) ?? 0);
     place.current = p;
     p.settle();
     if (typeof ResizeObserver === "undefined") return;

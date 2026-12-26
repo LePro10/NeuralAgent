@@ -33,7 +33,8 @@
     min-width: 0;
     min-height: 0;
   }
-  .cc-view--shell > .cc-body { flex: 1 0 auto; }
+  /* What the conversation lies on, for what covers a part of it: a phone's page, a layer, else a pane's paper. */
+  .cc-view--shell > .cc-body { flex: 1 0 auto; --cc-ground: var(--na-ground, var(--na-paper)); }
   @container cc-view (max-width: 560px) {
     .cc-body > *, .cc-layer > * { --cc-inset: var(--fg-space-4); }
   }
@@ -72,11 +73,17 @@
        chat thread: the browser's own scroll anchoring would move the view a second time. */
     overflow-anchor: none;
   }
-  /* Scrollbars that take room (Windows, Linux): a thin quiet one instead of the 15 px classic bar. */
-  .cc-scroll[data-bars="classic"] { scrollbar-width: thin; scrollbar-color: var(--fg-fill-primary) transparent; }
-  /* A scrollbar that takes room takes it on both sides, out of the inset: the words stay on the prompt bar's
-     line (13 px of the screen is a thin bar's width in WebKit; `max` for engines whose bar is wider than the inset). */
-  .cc-scroll[data-bars="classic"] { --cc-bar: calc(13px / var(--na-zoom, 1)); scrollbar-gutter: stable both-edges; }
+  /* Scrollbars that take room (a Mac with a mouse, Windows, Linux): a thin quiet one, 7 px wide and whole from end to
+     end. It runs from under the header down to the pane's round corner, and the prompt bar's fade ends beside it. */
+  .cc-scroll[data-bars="classic"]::-webkit-scrollbar { width: var(--cc-bar); }
+  .cc-scroll[data-bars="classic"]::-webkit-scrollbar-track { margin-block: calc(var(--cc-top, 0px) + 4px) var(--cc-corner, 4px); background: none; }
+  .cc-scroll[data-bars="classic"]::-webkit-scrollbar-thumb { min-height: 40px; border: 3px solid transparent; border-radius: 7px; background: var(--fg-fill-primary) content-box; }
+  .cc-scroll[data-bars="classic"]::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: var(--fg-label-tertiary); }
+  .na-pane .cc-scroll { --cc-corner: 20px; }
+  /* It takes its room on both sides, out of the inset: the words stay on the prompt bar's line. */
+  /* (`scroll`: a chat that still fits its pane would keep the platform's own, wider room, and shift when it grows.) */
+  .cc-scroll[data-bars="classic"] { overflow-y: scroll; scrollbar-gutter: stable both-edges; scrollbar-color: auto; scrollbar-width: auto; }
+  .cc-body[data-bars="classic"], .cc-layer { --cc-bar: calc(13px / var(--na-zoom, 1)); }
   .cc-scroll[data-bars="classic"] .cc-column { padding-inline: max(0px, calc(var(--cc-inset) - var(--cc-bar))); max-width: calc(var(--cc-measure) + 2 * max(0px, calc(var(--cc-inset) - var(--cc-bar)))); }
   .cc-sheet { display: flex; min-height: 100%; overflow: clip; }
   .cc-column {
@@ -96,7 +103,23 @@
   .cc-sentinel { height: 1px; flex: none; }
   .cc-older { margin-block-end: var(--fg-space-3); }
   .cc-transcript { flex: 1 0 auto; }
-  .cc-lead { padding-block-end: var(--fg-space-5); padding-inline-start: var(--fg-space-4); }
+  .cc-lead { padding-block-end: var(--fg-space-5); }
+  /* Two edges, for everything Claude does: what has a ground of its own (your message, code, a table, output, the row under
+     the pointer) runs over the whole column, as the prompt bar does; all words stand one gutter in, as the words in it. */
+  .cc-transcript { --fg-row-bleed: var(--fg-space-4); }
+  .cc-transcript :is(.fg-agent-turn__body, .cc-lead) { padding-inline: var(--fg-space-4); }
+  .cc-transcript .cc-say .fg-md > div { margin-inline: calc(-1 * var(--fg-space-4)); }
+  /* Your message is a capsule; what Claude shows is a sheet with small corners. */
+  .cc-transcript .fg-code { --fg-code-radius: 10px; }
+  .cc-transcript .fg-code--single { min-height: 0; border-radius: 10px; }
+  .cc-transcript .fg-code--single .fg-code__pre { padding: 9px 8px 9px var(--fg-space-4); }
+  /* (Its Copy is cut at the sheet's edge: for a finger the one line is as high as the finger needs.) */
+  @media (pointer: coarse) { .cc-transcript .fg-code--single .fg-code__pre { padding-block: 12px; } }
+  .cc-transcript .fg-tool-step__body:not(:has(> .fg-tool-step)) { padding-inline-start: 0; }
+  .cc-transcript .fg-tool-step__body > :is(.fg-diff, .fg-code), .cc-transcript .fg-tool-step__section > :is(.fg-tool-step__well, .fg-cmdline) { margin-inline: calc(-1 * var(--fg-space-4)); border-radius: 10px; }
+  .cc-transcript .fg-tool-step__section > .fg-cmdline { padding-inline-start: var(--fg-space-4); }
+  .cc-transcript .fg-tool-step__well .fg-term__pre { padding-inline-start: var(--fg-space-4); }
+  .cc-transcript .fg-code__header, .cc-transcript .fg-md__table :is(th, td):first-child { padding-inline-start: var(--fg-space-4); }
   .cc-activity { margin-block-start: var(--fg-space-3); }
 
   /* The pane's header floats over the conversation: `--cc-top` keeps the first line clear of it. */
@@ -108,9 +131,13 @@
 
   /* Above the bar that says the agent has stopped. */
   .cc-unsent { display: flex; flex-direction: column; gap: var(--fg-space-2); padding-block: var(--fg-space-4) 64px; }
-  .cc-unsent__words { padding: var(--fg-space-2) var(--fg-space-3); border-radius: var(--fg-radius-md); max-height: 12em; overflow-y: auto; background: var(--fg-fill-quaternary); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .cc-unsent > :first-child { padding-inline: var(--fg-space-4); }
+  .cc-unsent__words { padding: var(--fg-space-2) var(--fg-space-4); border-radius: var(--fg-radius-md); max-height: 12em; overflow-y: auto; background: var(--fg-fill-quaternary); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 
-  .cc-jump { position: absolute; right: max(var(--cc-inset), calc(50% - var(--cc-measure) / 2)); bottom: var(--fg-space-3); z-index: 3; }
+  .cc-jump { position: absolute; right: max(var(--cc-inset), calc(50% - var(--cc-measure) / 2)); bottom: 4px; z-index: 3; } /* (Where the words already fade: it lies on no row's end.) */
+  @container cc-view (max-width: 460px) {
+    @media (hover: hover) { .cc-jump { --fg-control-sm: 28px; } }
+  }
 
   /* An empty chat: the greeting sits in the middle of what is left above the composer. */
   .cc-transcript > .fg-agent-transcript__empty { flex: 1 1 auto; }
@@ -141,25 +168,32 @@
   .cc-prompt__text--mono { font-family: var(--fg-font-mono); font-size: var(--fg-text-subhead); letter-spacing: 0; }
   .cc-prompt__text[data-clamped] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 12; line-clamp: 12; }
   .cc-prompt__text[data-clamped='few'] { -webkit-line-clamp: 5; line-clamp: 5; }
-  /* They lie on the end of the first line, on the block's own ground: the words have the whole width. */
+  /* They stand behind the last word, at the line's end, and never over a word: a float with no height of its own, so a
+     last line that is full sends them below it, where they hang from the block's edge, and no line breaks for them. */
   .cc-prompt__actions {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
+    position: relative;
+    z-index: 2;
+    float: right;
     display: flex;
     align-items: center;
     gap: var(--fg-space-1);
-    margin-block: -4px;
-    padding-inline-start: var(--fg-space-6);
-    background: linear-gradient(to right, transparent, var(--cc-block) var(--fg-space-5));
+    height: 30px;
+    margin-block: -4px -26px;
+    padding-inline-start: var(--fg-space-3);
+    border-radius: 0 0 15px 15px;
+    /* (From under the line above: its letters reach into this one.) */
+    background: linear-gradient(transparent 6px, var(--cc-block) 6px);
     color: var(--fg-label-tertiary);
+    user-select: none;
     opacity: 0;
     transition: opacity var(--fg-duration-fast) var(--fg-ease-out);
   }
   .cc-prompt:hover .cc-prompt__actions,
   .cc-prompt:focus-within .cc-prompt__actions { opacity: 1; }
   .cc-prompt__time { font-size: var(--fg-text-caption1); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .cc-prompt__more { align-self: flex-start; margin-inline-start: calc(var(--fg-space-2) * -1); }
+  [dir="rtl"] > .cc-prompt__actions { float: left; }
+  .cc-prompt__foot > .cc-prompt__actions { margin-block: 0; background: none; }
+  .cc-prompt__foot { display: flex; align-items: center; justify-content: space-between; margin-inline-start: calc(var(--fg-space-2) * -1); }
   @container cc-view (max-width: 420px) {
     .cc-prompt__time { display: none; }
   }
@@ -173,14 +207,14 @@
   .cc-transcript .fg-agent-turn__head { position: relative; }
   .cc-transcript .fg-agent-turn__aside { position: absolute; inset-block-start: 0; inset-inline-end: var(--fg-space-2); }
   .cc-transcript .fg-agent-turn__prompt { --cc-block: color-mix(in srgb, var(--fg-label) 6%, var(--na-paper)); background: var(--cc-block); }
-  .cc-transcript .fg-agent-turn__head:has(> .fg-agent-turn__aside) .cc-prompt__actions { inset-inline-end: 24px; }
+  .cc-transcript .fg-agent-turn__prompt { padding-inline-end: 36px; }
   @media (hover: hover) {
     .cc-transcript .fg-agent-turn:not(.is-collapsed) .fg-agent-turn__fold { opacity: 0; }
-    .cc-transcript .fg-agent-turn__head:hover .fg-agent-turn__fold, .cc-transcript .fg-agent-turn__fold:focus-visible { opacity: 1; }
+    .cc-transcript .fg-agent-turn__head:hover .fg-agent-turn__fold, .cc-transcript .fg-agent-turn:not(.is-collapsed) .fg-agent-turn__fold:focus-visible { opacity: 1; }
   }
-  /* A finger has no hover: the arrow is always there, so the words end before it. */
+  /* (The words end before the arrow; under a finger it is larger.) */
   @media (hover: none) {
-    .cc-transcript .fg-agent-turn__head:has(> .fg-agent-turn__aside) .fg-agent-turn__prompt { padding-inline-end: 44px; }
+    .cc-transcript .fg-agent-turn__prompt { padding-inline-end: 44px; }
   }
   /* Words keep a readable measure; code, tables and rows use the whole column. */
   .cc-transcript .fg-agent-msg { max-width: none; }
@@ -210,15 +244,52 @@
   .cc-now { display: grid; grid-template-columns: var(--fg-row-glyph) minmax(0, max-content); align-items: center; column-gap: var(--fg-row-gap); height: var(--fg-row-h); color: var(--fg-label-secondary); font-size: var(--fg-text-subhead); line-height: var(--fg-leading-subhead); }
   .cc-now > svg { justify-self: center; }
   .cc-now > * { animation: cc-comes 160ms var(--fg-ease-out) backwards; }
+  /* New rows glide up from below it: they come out from behind this line, never through its words. */
+  .cc-now { position: relative; z-index: 1; background: var(--cc-ground, var(--na-paper)); }
+  .cc-now::before { content: ""; position: absolute; z-index: -1; inset: -8px calc(-1 * var(--fg-space-4)) auto; height: 60vh; background: linear-gradient(transparent, var(--cc-ground, var(--na-paper)) 8px); animation: none; pointer-events: none; }
   .cc-now > .fg-ai-shimmer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cc-transcript .fg-agent-turn__footer { display: flex; align-items: center; min-height: var(--fg-row-h); margin-block-start: 0; }
   .fg-agent-turn__body > :is(.fg-tool-step, .fg-cc-subagent, .fg-cc-subagent-group, .fg-ask-receipt) + :is(.cc-now, .fg-agent-turn__footer) { margin-block-start: calc(var(--fg-space-2) * -1); }
 
-  /* Words that have just come: their bullets come with them, and no caret waits after an answer that is whole. */
-  .cc-say--comes li { animation: cc-comes 380ms cubic-bezier(.2, .7, .2, 1) backwards; }
-  .cc-say--comes .fg-agent-msg__caret { display: none; }
-  .cc-say--comes .fg-agent-msg__body > .fg-md :last-child::after { content: none; }
   @keyframes cc-comes { from { opacity: 0; } }
+
+  /* Words that have just come: a light travels over the lines, from the first word to the last, and uncovers them.
+     Behind it is ink, before it is paper. It is two sheets that slide, moved by the compositor alone, however long the
+     answer is and whatever is in it (bullets, tables, code come with their words): the paper that still covers, and
+     the light, which colours only what is darker (at night: lighter) than itself, so the words and never the paper.
+     Its front is slanted: across the width it is `--cc-slant` lines behind, which is how one reads. */
+  .cc-say--comes {
+    --cc-slant: 4.5lh;
+    --cc-band: 4.5lh;
+    --cc-front: calc(var(--cc-slant) + var(--cc-band));
+    --cc-angle: calc(180deg - atan2(var(--cc-slant), 100cqw));
+    background: var(--cc-ground, var(--na-paper));
+    isolation: isolate;
+    /* (A pixel less above and below: on the edge itself the light would lie on nothing and draw a line.) */
+    clip-path: inset(1px calc(-1 * var(--fg-space-4)));
+  }
+  .cc-say--comes::before, .cc-say--comes::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 calc(-1 * var(--fg-space-4)) auto;
+    height: calc(100% + var(--cc-front));
+    pointer-events: none;
+    animation: cc-front 1000ms cubic-bezier(.3, .35, .5, 1) both;
+  }
+  .cc-say--comes::before { background: linear-gradient(var(--cc-angle), transparent calc(var(--cc-front) - 1.4lh), var(--cc-ground, var(--na-paper)) var(--cc-front)); }
+  .cc-say--comes::after {
+    inset-inline: 0;
+    background: linear-gradient(var(--cc-angle), transparent calc(var(--cc-front) - var(--cc-band)), var(--fg-ai-p1) calc(var(--cc-front) - .66 * var(--cc-band)), var(--fg-ai-p2) calc(var(--cc-front) - .36 * var(--cc-band)), var(--fg-ai-p3) calc(var(--cc-front) - .1 * var(--cc-band)), var(--fg-ai-p3) var(--cc-front), transparent var(--cc-front));
+    mix-blend-mode: lighten;
+  }
+  :root[data-fg-theme='dark'] .cc-say--comes::after { mix-blend-mode: darken; }
+  @keyframes cc-front { from { transform: translateY(calc(-1 * var(--cc-front))); } to { transform: translateY(calc(100% - var(--cc-front))); } }
+  @media (prefers-reduced-motion: reduce) {
+    .cc-say--comes::before, .cc-say--comes::after { content: none; }
+  }
+  /* "Allowed once" stands where the step was a moment ago: that one goes down first. */
+  .cc-transcript .fg-ask-receipt { animation: cc-comes 140ms var(--fg-ease-out) 140ms backwards; }
 
   /* (The panel cuts off what is over its edge, and that took the top of the ring around the first button.) */
   .cc-transcript .fg-cc-subagent__body:not(:has(.fg-cc-subagent__section-label)) { padding-block-start: 4px; }
@@ -234,7 +305,7 @@
   .cc-dock { position: absolute; inset: auto 0 0; z-index: 3; padding: 0 var(--cc-inset) var(--cc-inset); pointer-events: none; }
   .cc-dock > * { position: relative; pointer-events: auto; }
 /* The conversation ends before the field: it fades into the paper above it and is gone under it. */
-  .cc-dock::before { content: ""; position: absolute; inset: -28px 0 0; background: linear-gradient(to bottom, var(--na-fade)) top / 100% 36px no-repeat, linear-gradient(var(--na-paper), var(--na-paper)) 0 36px no-repeat; pointer-events: none; }
+  .cc-dock::before { content: ""; position: absolute; inset: -28px var(--cc-bar, 0px) 0 0; background: linear-gradient(to bottom, var(--na-fade)) top / 100% 36px no-repeat, linear-gradient(var(--na-paper), var(--na-paper)) 0 36px no-repeat; pointer-events: none; }
   .cc-foot { flex: none; }
   .cc-dock__inner { display: flex; flex-direction: column; gap: var(--fg-space-3); max-width: var(--cc-measure); margin-inline: auto; min-width: 0; }
   /* The context gauge: a partial ring at rest reads as something loading; the number says it.
@@ -242,9 +313,9 @@
   .cc-composer .fg-cc-context-gauge:not(.is-warning, .is-danger) .fg-cc-context-gauge__ring { display: none; }
 
   /* ── layers over the conversation: a subagent's transcript, the terminal ── */
-  .cc-layer { background: var(--fg-window); }
+  .cc-layer { --cc-ground: var(--fg-window); background: var(--cc-ground); }
   /* In a pane it stands on the pane's own ground: a page of this conversation, not another window. */
-  .na-pane .cc-layer { padding-top: var(--na-head, 0px); background: var(--na-paper); }
+  .na-pane .cc-layer { --cc-ground: var(--na-paper); padding-top: var(--na-head, 0px); }
   .cc-layer { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 0; outline: none; animation: cc-layer-in 180ms var(--fg-ease-out) backwards; }
   @keyframes cc-layer-in { from { opacity: 0; transform: translateY(6px); } }
   .cc-layer--fixed { position: fixed; z-index: 60; padding-top: var(--fg-safe-top, 0px); }
@@ -261,8 +332,6 @@
     padding: 0 var(--fg-space-3) 0 var(--fg-space-2);
     border-block-end: 1px solid var(--fg-separator);
   }
-  /* Its title and its tools stand over the layer, too: that is still this pane. */
-  .na-pane[data-covered] .na-pane__head { z-index: 31; }
   .cc-layer__bar > .cc-layer__title { padding-inline-start: var(--fg-space-1); }
   .cc-layer__title { display: flex; flex: 1 1 auto; align-items: center; gap: var(--fg-space-2); min-width: 0; font-size: var(--fg-text-subhead); }
   .cc-layer__title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -341,7 +410,8 @@
   .cc-img-strip::-webkit-scrollbar { display: none; }
   .cc-img-strip__item { display: flex; flex: none; flex-direction: column; align-items: center; gap: var(--fg-space-1); width: 100%; margin: 0; scroll-snap-align: center; }
   .cc-img-row { display: flex; flex-wrap: wrap; gap: var(--fg-space-2); }
-  .cc-img-row--scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* (With room for the ring of a picture that has the keyboard.) */
+  .cc-img-row--scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -5px; padding: 5px; scroll-padding-inline: 5px; }
   .cc-img-row--scroll::-webkit-scrollbar { display: none; }
 
   /* ── the picture viewer: a full-screen layer in the window's own colours ── */

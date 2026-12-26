@@ -1,5 +1,5 @@
 // The prompt bar and its card as the eyes' checks use them (checks/prompt, pickers, permission).
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { sleep } from "../lib.mjs";
 
 export { sleep };
@@ -24,7 +24,7 @@ export async function typesOn(e, t, after) {
 }
 /** An agent's chat is open and its field empty, whatever the case before left. */
 export async function chat(e, t, title = "Fix the login test") {
-  const open = () => e.js(`return document.querySelector('[aria-label^="Rename the agent"]')?.getAttribute("aria-label")?.includes(${JSON.stringify(title)}) && !!(${BAR})`);
+  const open = () => e.js(`return [...document.querySelectorAll('[aria-label^="Rename the agent"]')].some((x) => x.checkVisibility({ visibilityProperty: true }) && !x.closest('[aria-hidden="true"], [inert]') && x.getAttribute("aria-label").includes(${JSON.stringify(title)})) && !!(${BAR})`);
   // (After a start with an empty store: no welcome tour over the bar.)
   if (await e.js(`if (JSON.parse(localStorage.getItem("neuralagent.seen"))?.tours.includes("welcome")) return false; localStorage.setItem("neuralagent.seen", JSON.stringify({ version: "99.0.0", tours: ["welcome"], owed: [] })); return true`)) await e.reload();
   if (!(await open())) {
@@ -52,3 +52,10 @@ export const picture = (e, name = "shot.png") =>
     const b = await new Promise((r) => c.toBlob(r)); window.dispatchEvent(new CustomEvent("na-paste-image", { detail: new File([b], ${JSON.stringify(name)}, { type: "image/png" }) })); return true;`);
 /** Text from the clipboard. */
 export const paste = (e, text) => inBar(e, `const d = new DataTransfer(); d.setData("text/plain", ${JSON.stringify(text)}); field.focus(); return field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }))`);
+/** The agent of `chat()` starts a command that goes on in the background. */
+export function inBackground(e, id, name) {
+  const { S } = stageOf(e);
+  const line = (o) => appendFileSync(`${e.home}-cli/claude/projects/ask/${S.long}.jsonl`, `${JSON.stringify({ timestamp: new Date().toISOString(), sessionId: S.long, uuid: `bar-${Date.now()}-${Math.random()}`, ...o })}\n`);
+  line({ type: "assistant", message: { id: `m-${id}`, role: "assistant", model: "claude-opus-5-5", content: [{ type: "tool_use", id: `toolu_${id}`, name: "Bash", input: { command: "sleep 600", description: name, run_in_background: true } }], usage: { input_tokens: 1200, output_tokens: 300 } } });
+  line({ type: "user", toolUseResult: { stdout: "", backgroundTaskId: id }, message: { role: "user", content: [{ type: "tool_result", tool_use_id: `toolu_${id}`, content: `Command running in background with ID: ${id}` }] } });
+}
