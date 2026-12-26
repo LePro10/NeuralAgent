@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use axum::extract::{Query, State as AxState};
@@ -54,6 +55,10 @@ pub struct Remote {
     /// Restarts the connection loop (signed in/out, switched on/off).
     wake: Notify,
     http: reqwest::Client,
+    /// The newest credentials are not on the disk (it was full): see `save_again`.
+    unsaved: std::sync::atomic::AtomicBool,
+    /// Questions of agents the relay knows of.
+    told: Mutex<crate::waiting::Told>,
     /// Public keys of the account's devices, from the relay (device id → key).
     keys: Mutex<HashMap<String, (String, String, String)>>,
 }
@@ -137,14 +142,33 @@ mod store {
 
 fn save(core: &Core, creds: Option<Creds>) {
     let text = creds.as_ref().and_then(|c| serde_json::to_string(c).ok());
-    if let Err(e) = store::set(&core.paths.root, text.as_deref()) {
-        tracing::error!("saving remote credentials: {e:#}");
-    }
     if creds.is_none() {
         *core.remote.access.lock() = None;
     }
-    *core.remote.creds.lock() = creds;
+    {
+        let mut now = core.remote.creds.lock();
+        let saved = store::set(&core.paths.root, text.as_deref());
+        if let Err(e) = &saved {
+            tracing::error!("saving remote credentials: {e:#}");
+        }
+        core.remote.unsaved.store(saved.is_err(), Ordering::SeqCst);
+        *now = creds;
+    }
     core.remote.wake.notify_one();
+}
+
+/// Credentials that could not be saved: the relay takes each of them only once, so with the ones
+/// before them this computer would be signed out at the next start.
+pub fn save_again(core: &Core) -> anyhow::Result<()> {
+    if !core.remote.unsaved.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    let creds = core.remote.creds.lock();
+    if let Some(text) = creds.as_ref().map(serde_json::to_string).transpose()? {
+        store::set(&core.paths.root, Some(&text))?;
+    }
+    core.remote.unsaved.store(false, Ordering::SeqCst);
+    Ok(())
 }
 
 /// Loads saved credentials and starts the connection loop.
@@ -534,7 +558,15 @@ async fn run(core: Arc<Core>) {
                 });
                 End::Park
             }
-            Some(c) => connect(&core, &c, wake.as_mut()).await,
+            Some(c) => {
+                let began = Instant::now();
+                let end = connect(&core, &c, wake.as_mut()).await;
+                // It held for a while: this is a new drop, not the next failed try.
+                if began.elapsed() > Duration::from_secs(60) {
+                    backoff = 1;
+                }
+                end
+            }
         };
         match end {
             End::Wake => backoff = 1,
@@ -603,25 +635,38 @@ async fn connect(core: &Arc<Core>, c: &Creds, mut wake: std::pin::Pin<&mut tokio
     let mut sessions: HashMap<String, Sess> = HashMap::new();
     let mut ping = tokio::time::interval(Duration::from_secs(30));
     let mut events = core.subscribe(None).rx;
+    // The relay listens once it knows the account (`ready`). Then it hears of every question that is
+    // still open and that it has not heard of, also of those from before this connection.
+    let (mut ready, mut look) = (false, false);
+    let mut way = crate::waiting::OnTheWay::default();
     // Home-screen widgets (glance.rs): a silent summary when the agents changed, at most once a minute.
     let mut glance_dirty = true;
     let mut glance_tick = tokio::time::interval(crate::glance::TICK);
     glance_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    let end = loop {
+    let end = 'line: loop {
+        if ready && std::mem::take(&mut look) {
+            let due = core.read(|s| core.remote.told.lock().due(s, &mut way, |id| core.drivers.by(id)));
+            for ask in due {
+                if !sent(sink.send(Message::Text(ask.frame.into()))).await || !sent(sink.send(Message::Ping(ask.ping.into()))).await {
+                    break 'line End::Retry("connection lost".into());
+                }
+            }
+        }
         tokio::select! {
             _ = &mut wake => break End::Wake,
             ev = events.recv() => match ev {
-                // The relay turns this into a push for the user's phones that are not looking
-                // and want it: by default only the phone that drove this turn (`by`; "host":
-                // this computer, R24).
+                Ok((_, Event::Attention { session_id, kind: AttentionKind::Waiting, .. }))
+                    if core.read(|s| s.sessions.contains_key(&session_id)) => look = true,
                 Ok((_, Event::Attention { session_id, kind, by, .. })) => {
                     let kind = match kind {
                         AttentionKind::Done => "done",
                         AttentionKind::Waiting => "waiting",
                         AttentionKind::Error => "error",
                     };
-                    let _ = out_tx.try_send(json!({ "t": "notify", "kind": kind, "sid": session_id, "by": by.as_deref().unwrap_or("host") }).to_string());
+                    let _ = out_tx.try_send(crate::waiting::notice(&session_id, kind, by.as_deref()));
                 }
+                // Too many events at once: a question may have been among those that were skipped.
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => (look, glance_dirty) = (true, true),
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break End::Park,
                 Ok((_, ev)) if crate::glance::touches(&ev) => glance_dirty = true,
                 _ => {}
@@ -637,6 +682,10 @@ async fn connect(core: &Arc<Core>, c: &Creds, mut wake: std::pin::Pin<&mut tokio
                 let text = match m {
                     Ok(Some(Ok(Message::Text(t)))) => t,
                     Ok(Some(Ok(Message::Close(_)))) | Ok(None) | Ok(Some(Err(_))) => break End::Retry("connection closed".into()),
+                    Ok(Some(Ok(Message::Pong(p)))) => {
+                        core.remote.told.lock().heard(&p, &mut way);
+                        continue;
+                    }
                     Ok(Some(Ok(_))) => continue,
                     Err(_) => break End::Retry("relay went quiet".into()),
                 };
@@ -644,7 +693,9 @@ async fn connect(core: &Arc<Core>, c: &Creds, mut wake: std::pin::Pin<&mut tokio
                 match v["t"].as_str() {
                     Some("ready") | Some("account") => {
                         account_status(core, &v["user"]);
-                        if v["user"]["status"] == "approved" && v["user"]["remote"] == true {
+                        ready = v["user"]["status"] == "approved" && v["user"]["remote"] == true;
+                        look = true;
+                        if ready {
                             update(core, |r| r.error = None);
                         } else {
                             sessions.clear();

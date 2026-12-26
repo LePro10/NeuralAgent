@@ -54,6 +54,7 @@ mod ssh;
 mod status_watch;
 mod telemetry;
 mod usage;
+mod waiting;
 
 use std::time::Duration;
 
