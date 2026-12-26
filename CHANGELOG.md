@@ -71,6 +71,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - On the phone, a question you swiped aside or scrolled past can still be answered, and one tap no longer turns your home folder into the project.
 - On the phone, signing in, pairing and a lost connection say in plain words what to do next, and this device says whether it is connected.
 - A phone on its side no longer hides the start of terminal lines under the camera.
+- On an Android phone the list of agents no longer runs away by itself after you answered one.
 - After Deny, "needs you" goes away in about two seconds.
 - An ended chat scrolls on the phone, and opening a file no longer pushes the window sideways.
 

@@ -28,6 +28,8 @@ export async function buildRemote(dir = DIST) {
 /** Starts what is not running yet. */
 export async function up(port) {
   const relay = `http://127.0.0.1:${port}`;
+  // One that was stopped half way up has a computer signed in twice or none: it starts anew.
+  if (existsSync(FILE) && !JSON.parse(readFileSync(FILE, "utf8")).ready) await down();
   const env = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : {};
   const web = existsSync(join(DIST, "app/index.html")) ? DIST : join(ROOT, "apps/web/dist");
   if (!existsSync(join(web, "app/index.html"))) throw new Error("no build of the web remote: run with --build");
@@ -90,6 +92,8 @@ export async function up(port) {
     await startDaemon();
     c = await connect(HOME, { name: "phone-check", subscribe: true });
   };
+  env.ready = true;
+  save();
   return {
     relay,
     email: EMAIL,

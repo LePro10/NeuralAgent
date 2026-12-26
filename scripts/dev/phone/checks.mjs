@@ -33,6 +33,8 @@ const clear = async (p, t, when) => {
 /** Words cut off by the box they stand in. */
 const cut = (p, sel) => p.js((s) => [...document.querySelectorAll(s)].flatMap((b) => [b, ...b.querySelectorAll("*")]).filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible").map((e) => e.textContent), sel);
 const CARD = "rm -rf dist && pnpm build";
+/** The row that asks, as it stands, for the message when it cannot be answered. */
+const row = (p) => p.js(() => { const r = [...document.querySelectorAll("[data-space=tabs] [data-asks]")].find((x) => getComputedStyle(x).visibility !== "hidden"); return r ? `${r.dataset.state}: ${r.querySelector(".na-ask")?.outerHTML.slice(0, 500)}` : "no row asks"; });
 /** The row that asks can be answered here and now. */
 const answerable = (p) =>
   p.js(() => {
@@ -269,7 +271,7 @@ const asks = [
     name: "a waiting row that was swiped aside can still be answered",
     async run(p, t) {
       await p.env.asks(CARD);
-      await t.until(() => answerable(p), "no card");
+      if (!(await t.until(() => answerable(p), "").catch(() => false))) throw new Error(`no card: ${await row(p)}, ${(await p.env.state()).sessions[p.env.S.ask].status}`);
       const { box } = await p.at(/^Clean the build folder/);
       const { width } = p.size;
       await p.drag([width - 60, box.y + 14], [80, box.y + 16], { hold: true });
@@ -286,11 +288,28 @@ const asks = [
     },
   },
   {
-    name: "a waiting row survives scrolling to the edge, a turn, and a visit elsewhere",
+    name: "after an answer the list stays where it is",
     size: small,
     async run(p, t) {
       await p.env.asks(CARD);
       await t.until(() => answerable(p), "no card");
+      await sleep(600);
+      await p.tap("Allow");
+      await t.until(() => allowed(p), "Allow does nothing");
+      // It works for a moment and asks again, a few times: its row goes down to the others and comes back, the keyboard's place with it.
+      for (let i = 0; i < 5; i++) {
+        await p.env.asks(CARD);
+        await sleep(1500);
+        t.equal(await p.js(() => Math.round(document.querySelector("[data-space=tabs] .fg-pane__scroller").scrollTop)), 0, `the list ran after the answered row (${i})`);
+      }
+    },
+  },
+  {
+    name: "a waiting row survives scrolling to the edge, a turn, and a visit elsewhere",
+    size: small,
+    async run(p, t) {
+      await p.env.asks(CARD);
+      if (!(await t.until(() => answerable(p), "").catch(() => false))) throw new Error(`no card: ${await row(p)}, ${(await p.env.state()).sessions[p.env.S.ask].status}`);
       // Its answers stand on the lower edge, then its words under the bar.
       for (const edge of ["end", "start"]) {
         await p.js((edge) => [...document.querySelectorAll("[data-space=tabs] button")].find((b) => b.textContent === "Allow").scrollIntoView({ block: edge }), edge);

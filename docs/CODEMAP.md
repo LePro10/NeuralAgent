@@ -414,12 +414,12 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **identity.test.ts** (29)
 - **identity.ts** (40) — Which request a card stands for. A daemon with `ask_guard` says so itself (`CvPrompt.id` covers · `digest(), interface AskIdentity, identityOf()`
 - **look.ts** (201) — What of a card can be read at this moment, measured and not assumed: every line of its text · `interface Look, readable, ACTIONS, footOf(), look()`
-- **useAskGuard.ts** (538) — One guard around every card that answers an agent: the chat's card, the row on the Agents page, · `isMac, type Room, interface GuardHandle, interface GuardOptions, interface GuardProps, interface AskGuard, useAskGuard()`
+- **useAskGuard.ts** (539) — One guard around every card that answers an agent: the chat's card, the row on the Agents page, · `isMac, type Room, interface GuardHandle, interface GuardOptions, interface GuardProps, interface AskGuard, useAskGuard()`
 
 ## packages/app/src/components/claude/
 - **ChatScroll.tsx** (344) — Where a conversation scrolls (main chat or a subagent's). · `interface ChatScrollHandle, interface ChatScrollProps, ChatScroll`
 - **ClaudeView.tsx** (463) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
-- **Composer.tsx** (678) — The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the · `interface ComposerProps, Composer`
+- **Composer.tsx** (683) — The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the · `interface ComposerProps, Composer`
 - **Gate.tsx** (582) — What the CLI asks right now, as ONE Gate for the composer's `gate` slot: a permission, a · `interface GateInput, interface Gate, useGate(), RequestBody()`
 - **Images.tsx** (591) — Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under · `ImageSidContext, ImageAgentContext, interface Pic, GalleryContext, Thumb(), NoImage(), Pictures, Viewer()`
 - **Markdown.tsx** (53) — Markdown as the library sets it (`Markdown` from Fluid Goo: headings, lists, task lists, · `useExternalLinks(), Markdown, copyText, plainText()`
@@ -672,7 +672,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **layout.ts** (339) — Pure layout-tree edits. The client changes the tree and sends `layout_set`; the daemon only · `MAX_PANES, newId, freeTabTitle(), newTab(), panes(), activeTab(), updateTab(), splitPane(), removePane(), setContent(), setSizes(), swapPanes(), order(), gridOf()` +16
 - **menuFit.ts** (55) — Menus, selects and popovers from Fluid Goo are `overflow-y: auto` lists with an absolutely · `startMenuFit()`
 - **menuScroll.test.ts** (17)
-- **menuScroll.ts** (51) — fluid-goo gap (0.22.1, asked for): a right-click menu closes on any scroll in the window. A chat that · `closesMenu, keepMenusOverScrolls()`
+- **menuScroll.ts** (60) — fluid-goo gap (0.22.1, asked for): a right-click menu closes on any scroll in the window. A chat that · `closesMenu, keepMenusOverScrolls()`
 - **mic-worklet.js** (39) — Microphone for calls with Neural: mono, downsampled to 16 kHz, 40 ms PCM16 frames,
 - **nav.tsx** (55) — The app's pages, once (D96): the desktop sidebar, the command palette and the phone's tabs all · `PAGE, HOME, LEGACY_HOME, type PhoneTab, interface PageDef, ALL_PAGES, PAGES, PHONE_TABS, onAgentsPage, pageOf`
 - **neural.test.ts** (43)
@@ -965,9 +965,9 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **webview.swift** (51) — The system's own WebView (what the Mac app runs in) without an inspector, for `perf.mjs memory`.
 
 ## scripts/dev/phone/
-- **checks.mjs** (750) — What the phone has to do, by finger. See phone-check.mjs for how a case is written. · `cases`
+- **checks.mjs** (769) — What the phone has to do, by finger. See phone-check.mjs for how a case is written. · `cases`
 - **device.mjs** (217) — A phone in a browser: WebKit as an iPhone (home screen app), Chromium as an Android phone. Taps are trusted t… · `class Phone`
-- **env.mjs** (140) — What a phone needs to have something to talk to: a relay with the test sign-in, a test daemon that is signed … · `HOME, buildRemote(), up(), down()`
+- **env.mjs** (144) — What a phone needs to have something to talk to: a relay with the test sign-in, a test daemon that is signed … · `HOME, buildRemote(), up(), down()`
 - **shots.mjs** (94) — Every surface of the phone as a picture, for the eye: `phone-check.mjs shots <dir> --size … --scheme dark,lig… · `shots()`
 
 ## scripts/dev/scenes/
