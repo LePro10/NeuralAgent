@@ -897,7 +897,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **wv.mjs** (21) — Evaluate JS in the Android app's WebView over raw CDP and print the result + recent console.
 
 ## scripts/dev/ask/
-- **check.mjs** (1739) — Attacks on a yes to an agent: everything here once let something run that nobody had read, or
+- **check.mjs** (1747) — Attacks on a yes to an agent: everything here once let something run that nobody had read, or
 - **cli.mjs** (186) — Stand-in for the Claude CLI: draws its dialogs like the real one, fires the real hooks, and
 - **kit.mjs** (277) — The stage for the checks of a yes: a test daemon with stand-in Claude sessions (cli.mjs), the UI · `connect, sleep, HOME, PORT, alone(), stage(), extra(), end(), frozen(), ctl, logs(), waitLog(), answers, yes` +21
 - **pdf.mjs** (64) — A PDF of a project whose link leads to a page that wants the whole window: the file has to come back, and the
