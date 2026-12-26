@@ -171,10 +171,10 @@ test("two views that open one conversation at the same moment both get it", asyn
   await answer(0, "older");
   await answer(1, "newest");
   assert.deepEqual([seen.row, seen.pane], [["newest"], ["newest"]], "nobody is left without the question");
-  // Who has it already is not started anew by a third.
+  // A third starts the stream anew: what the old one had left to say is in this page, for all of them.
   c.attachCv("s1", sink("late"));
   await flush();
   await answer(2, "third");
-  assert.deepEqual([seen.row, seen.late], [["newest"], ["third"]]);
+  assert.deepEqual([seen.row, seen.late], [["newest", "third"], ["third"]]);
   c.close();
 });

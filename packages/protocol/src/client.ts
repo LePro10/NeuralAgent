@@ -119,8 +119,8 @@ export class DaemonClient {
   /** A call is on: started again after a reconnect (the conversation lives in the daemon). */
   private calling = false;
   private terms = new Map<string, Attached>();
-  /** Keyed by `cvKey(sid, agent)`. `waiting`: the sinks that have not got their first page yet. */
-  private cvs = new Map<string, { sinks: Set<CvSink>; waiting: Set<CvSink>; gen: number; sid: string; agent?: string }>();
+  /** Keyed by `cvKey(sid, agent)`. */
+  private cvs = new Map<string, { sinks: Set<CvSink>; gen: number; sid: string; agent?: string }>();
   private retry = 0;
   private closed = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -554,10 +554,7 @@ export class DaemonClient {
 
   private reattachAll() {
     for (const sid of this.terms.keys()) void this.doAttach(sid);
-    for (const [key, a] of this.cvs) {
-      a.waiting = new Set(a.sinks);
-      void this.doAttachCv(key);
-    }
+    for (const key of this.cvs.keys()) void this.doAttachCv(key);
   }
 
   /**
@@ -568,17 +565,15 @@ export class DaemonClient {
     const key = cvKey(sid, opts?.agent);
     let a = this.cvs.get(key);
     if (!a) {
-      a = { sinks: new Set(), waiting: new Set(), gen: 0, sid, agent: opts?.agent };
+      a = { sinks: new Set(), gen: 0, sid, agent: opts?.agent };
       this.cvs.set(key, a);
     }
     a.sinks.add(sink);
-    a.waiting.add(sink);
     void this.doAttachCv(key);
     return () => {
       const cur = this.cvs.get(key);
       if (!cur) return;
       cur.sinks.delete(sink);
-      cur.waiting.delete(sink);
       if (cur.sinks.size === 0) {
         this.cvs.delete(key);
         this.req({ m: "cv_detach", p: cur.agent ? { sid, agent: cur.agent } : { sid } }).catch(() => {});
@@ -610,11 +605,10 @@ export class DaemonClient {
       const p = a.agent ? { sid: a.sid, agent: a.agent, features: CV_FEATURES } : { sid: a.sid, features: CV_FEATURES };
       const r = await this.req<CvAttachResult>({ m: "cv_attach", p });
       if (this.cvs.get(key) !== a || a.gen !== gen) return;
-      // Everyone still waiting, not only who asked last: a second view (the Agents page beside the
-      // pane) that asks before the first has its answer makes the first answer an old one.
-      const to = [...a.waiting];
-      a.waiting.clear();
-      for (const s of to) s.reset(r);
+      // Every view of it, not only the one that asked (the Agents page beside the pane): the daemon
+      // starts one new stream here, and what the old one still had to say, a question maybe, is only
+      // in this page.
+      for (const s of a.sinks) s.reset(r);
     } catch {
       // retried on the next reconnect
     }
