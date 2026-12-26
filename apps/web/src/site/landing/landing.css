@@ -1,13 +1,14 @@
 /* The start page: one picture. The landscape stands still behind the page; each screen carries its own hour of it, and the
    app lies on it as a slab of glass. White type at every hour; the photographs are graded so that it can be read. */
-.home { --ink: #fff; --soft: rgb(255 255 255 / 0.93); --link: #fff; --ground: #050912; container-type: normal; background: var(--ground); color: var(--ink); } /* token-ok: type and ground on the photographs */
+.home { isolation: isolate; --ink: #fff; --soft: rgb(255 255 255 / 0.93); --link: #fff; --ground: #050912; container-type: normal; background: var(--ground); color: var(--ink); } /* token-ok: type and ground on the photographs */
 
 /* ── The place ───────────────────────────────────────────────────────────────────────────────────────────────── */
-.screen { position: relative; isolation: isolate; }
+/* All lights lie under all words and glass: a screen's sky never covers what stands on the screen before. */
+.screen { position: relative; }
 /* A screen's light begins a little above it and comes on softly, over the light of the screen before. */
 .sky { position: absolute; z-index: -1; inset: 0; clip-path: inset(0); }
 .sky img { position: fixed; inset: 0; width: 100%; height: 100lvh; object-fit: cover; object-position: 50% 72%; }
-.screen + .screen > .sky { top: -34vh; -webkit-mask: linear-gradient(transparent, #000 34vh); mask: linear-gradient(transparent, #000 34vh); } /* token-ok: a mask */
+.screen + .screen > .sky { top: -20vh; -webkit-mask: linear-gradient(transparent, #000 20vh); mask: linear-gradient(transparent, #000 20vh); } /* token-ok: a mask */
 /* The upper sky is a little deeper than photographed, as through a graduated filter: white words need it. */
 .sky::before { content: ""; position: fixed; z-index: 1; inset: 0; background: linear-gradient(rgb(4 14 40 / 0.4), rgb(4 14 40 / 0.26) 42%, rgb(4 14 40 / 0.08) 70%); } /* token-ok */
 .screen--night > .sky::after { content: ""; position: absolute; z-index: 1; inset: auto 0 0; height: 30vh; background: linear-gradient(transparent, var(--ground)); }
@@ -57,6 +58,7 @@
 .dock li > span:first-child { width: 32px; height: 32px; filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.28)) drop-shadow(0 -1px 0 rgb(6 8 30 / 0.55)); } /* token-ok: the two sides of a cut */
 .dock svg { display: block; width: 100%; height: 100%; }
 
+@media (max-width: 699.98px) { .dock li:last-child:nth-child(3n + 1) { grid-column: 2; } }
 @media (min-width: 700px) {
   .screen :is(h1, h2) { font-size: clamp(60px, 9vw, 84px); }
   .screen--noon .screen__in { padding-top: 48px; }
