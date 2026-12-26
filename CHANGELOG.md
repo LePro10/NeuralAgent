@@ -59,6 +59,12 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Keys in a terminal always arrive in the order you typed them**, also on a slow connection or a busy computer. Typed while the connection drops, they arrive once it is back, none twice; if the computer was away for longer, the app says that they were not sent.
 - **Two tabs in one browser no longer sign each other out.** With the web app open twice, both could land on the sign-in page after a while.
 - **Adding the same phone or browser again no longer fills your device list**: it takes its old place, and leftover entries of it disappear.
+- **Your workspaces, layouts and settings survive a damaged file.** NeuralAgent goes back to its last good copy, keeps the old file and tells you. If changes cannot be saved, for example because the disk is full, it says so and keeps trying.
+- **"Needs your input" reaches your phone also when the connection was down at that moment.** It comes once the computer is back online, unless you answered meanwhile.
+- **A merge ends the agent only once its work is merged.** After a conflict the agent is still there to solve it, and an unfinished merge of your own is left alone.
+- An agent's own folder is only removed when it is certain that nothing in it would be lost. An agent you restart, merge or discard no longer counts as failed.
+- More than eighty terminals at once work.
+- After a restart of the background service, your phone no longer mixes what was there before with what is there now.
 - If the background service restarts while you type a command, the rest of the line is dropped and the app says so. Half a command never runs.
 - A program that does not read its input no longer holds up typing in other terminals, and pasting more than 8 MB says so instead of dropping the connection again and again.
 - **Long lines survive a narrow screen:** opening a terminal on your phone or in a small pane no longer cuts off its output for good.

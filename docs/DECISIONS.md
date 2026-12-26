@@ -1799,3 +1799,27 @@ stand-in for each address in the code only covers the addresses somebody thought
   the new token, and its next try looks like theft.
 - `scripts/dev/web-tabs.mjs` (part of `pnpm check:ui`) plays all of it in Chromium against a real relay. The relay
   image is only built when the tests of the pages in it pass, not just the relay's own.
+
+## D128 — What belongs to the person is never deleted on a guess (2026-12-26)
+- **In doubt it is there.** A check that could not be made counts as "there is something", never as "there is
+  nothing": a worktree git cannot read is dirty, a file that cannot be read is not replaced. New files count also
+  where the user's git hides them, and commits also where the agent left its branch.
+- **`state.json`**: every start that can read it keeps a copy (`state.last.json`). One that cannot be read is put
+  aside as `state.unreadable-<time>.json`. If it is still JSON (written by a newer version, one odd value), what
+  fits is taken from it, field by field: it is newer than the copy, and the copy may have the same value in it.
+  Otherwise the copy is used. Alternative: refuse to start. Rejected: the agents and the phone need the service.
+- **The person hears it in one sentence** (`State.trouble`): a note that stays until OK, and Settings → System. It
+  travels like Neural's state, as a host notice older clients ignore. A save that fails is tried again every five
+  seconds and is mentioned after ten.
+- **Merge first, then end the agent**, then once more for what it wrote in its last moment. The folder is removed
+  without `--force`, so git refuses if anything is left. A merge the user has not finished is neither used nor
+  aborted. Alternative: a dry run with `git merge-tree`. Rejected: needs a newer git and says no more.
+- **A question is told until it is heard.** The relay does not answer a notice, and a line can be dead for a minute
+  unnoticed. So a WebSocket ping follows each notice, and its answer counts as "read"; what has none is sent again
+  on the next connection, if it is still open. This needs no new relay. A line that ends between reading and the
+  answer makes the phone hear it twice; the other way round it would not hear it at all.
+- **The number of the first event** is the time of the start in microseconds, not 0, so a client of any version
+  that comes back with the number of an earlier start gets the whole state.
+- **Open files**: three per terminal, nothing leaks (`scripts/dev/open-files.mjs`), but macOS gives 256. The service
+  raises its own limit to 10 240. Agents, shells, git and ssh get the original one back, which has to happen between
+  fork and exec; `portable-pty` has no place for that, so the service starts the program in the terminal itself.
