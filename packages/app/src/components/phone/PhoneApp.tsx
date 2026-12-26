@@ -13,7 +13,7 @@ import { isArchived } from "../../lib/archive";
 import { PageFrameContext, Surface, openLayerCount, useAiLight } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, MobileShell, PaneStack, TabBar, TabBarAccessoryButton, TabBarAccessoryContent, type PaneStackEntry, type TabBarItem, type TabBarLinkProps } from "fluid-goo";
 import { MotionConfig } from "motion/react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PHONE_TABS } from "../../lib/nav";
 import { cachedAgent, rememberAgents } from "../../lib/openAgent";
 import { phoneRouter, routeKey, usePhoneNav, type Route, type Tab } from "../../lib/phoneRoute";
