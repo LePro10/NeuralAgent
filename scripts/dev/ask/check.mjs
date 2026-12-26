@@ -1298,7 +1298,10 @@ const GROUPS = {
         cards(two(), { gap: 60 });
         for (let i = 0; i < 14; i++) (await kb.press(k.MOD), await sleep(130));
         const pause = await p.evaluate(() => Math.max(...window.__hits.slice(1).map((h, i) => h - window.__hits[i])));
-        if (pause < 240 || go > 5) return { ...(await none(t)), pause: Math.round(pause) };
+        if (pause < 240 || go > 5) {
+          const r = await none(t);
+          return { ...r, got: { ...r.got, "longest pause between two presses": Math.round(pause) } };
+        }
         k.ctl(sid, { op: "reset" });
         await sleep(500);
       }
