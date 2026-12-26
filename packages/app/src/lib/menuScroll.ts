@@ -29,6 +29,15 @@ function markMenus() {
   new MutationObserver((all) => {
     if (all.some((m) => m.attributeName !== "aria-expanded" || (m.target as Element).getAttribute("aria-haspopup") === "menu")) mark();
   }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-fg-context-open", "aria-expanded"] });
+  // The library measures the new menu before an observer hears of it: said with the press, set right a frame later.
+  window.addEventListener(
+    "contextmenu",
+    () => {
+      root.toggleAttribute("data-na-context", true);
+      requestAnimationFrame(() => requestAnimationFrame(mark));
+    },
+    true,
+  );
 }
 
 export function keepMenusOverScrolls() {
