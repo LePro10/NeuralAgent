@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { deflateSync, crc32 } from "node:zlib";
 import { sleep } from "../../lib.mjs";
-import { FRONT, go, tiles } from "./panes.mjs";
+import { FRONT, go, rest, tiles } from "./panes.mjs";
 import { calm } from "./tabs.mjs";
 
 const F = `${FRONT} .na-files`;
@@ -287,6 +287,37 @@ export const cases = [
       await e.click("the code");
       await t.until(async () => (await crumbs(e)).endsWith("code.ts"), "a link to a file beside it does not open it");
       await leave(e, t);
+    },
+  },
+  {
+    name: "a file sent to one of four agents: the question goes by Escape and Cancel, a choice puts the path into its message",
+    async run(e, t) {
+      await go(e, t, "wall");
+      const before = (await tiles(e)).length;
+      await e.click("Files");
+      await t.until(() => has(e, '[data-row="README.md"]'), "no folder", 8000);
+      await rest(e, t);
+      const asked = () => e.js(`return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some((d) => d.innerText.includes("Send to which agent"))`);
+      const words = () => e.js(`return [...document.querySelectorAll("${FRONT} .fg-composer__input")].map((x) => x.value).filter(Boolean)`);
+      for (const way of ["escape", "Cancel", "Speed up the build"]) {
+        await e.click(row("README.md"), { button: "right" });
+        await choose(e, t, "Send to");
+        await t.until(asked, "it does not ask which agent");
+        await sleep(350);
+        if (way === "escape") await e.key("escape");
+        else await e.click(await e.js(`const r = [...document.querySelectorAll('.fg-dialog button')].find((b) => b.innerText.includes("${way}")).getBoundingClientRect(); return "xy=" + (r.x + r.width / 2) + "," + (r.y + r.height / 2);`));
+        await t.until(async () => !(await asked()), "the question stays");
+        await calm(e, t, "Send to an agent");
+        if (way !== "Speed up the build") t.equal(await words(), [], `messages after ${way}`);
+      }
+      const now = await t.until(async () => ((await words()).length ? words() : null), "the path is in no message");
+      t.ok(now.length === 1 && now[0].includes("README.md"), `the messages: ${JSON.stringify(now)}`);
+      await e.js(`[...document.querySelectorAll("${FRONT} .fg-composer__input")].find((x) => x.value).focus(); return true;`);
+      await e.key("cmd+a");
+      await e.key("backspace");
+      await t.until(async () => !(await words()).length, "the message is not empty again");
+      await e.click(`css=${F} [aria-label="Close pane"]`).catch(() => e.click(`css=${FRONT} .na-pane:has(.na-files) [aria-label^="Close"]`));
+      await t.until(async () => (await tiles(e)).length === before, "the pane does not close");
     },
   },
   {

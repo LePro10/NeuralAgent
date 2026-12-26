@@ -13,7 +13,8 @@ export const totalTokens = (t: TokenCounts) => t.input + t.output + t.cache_read
 
 /** Dollar amount; tiny values keep a cent of precision. */
 export function money(usd: number): string {
-  return `$${usd < 0.1 && usd > 0 ? usd.toFixed(3) : usd.toFixed(2)}`;
+  const digits = usd < 0.1 && usd > 0 ? 3 : 2;
+  return `$${usd.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 
 /** Milliseconds as "3 h 12 min" / "12 min" / "< 1 min". */
