@@ -134,8 +134,8 @@ export function AddWorkspaceSheet() {
 
   const done = (c: Choice) => {
     resolve?.(c);
-    // The first project takes the welcome screen's place, and with it the button this came from.
-    useChooser.setState({ resolve: null, leaves: c?.kind === "path" && !workspaces?.length });
+    // A new project moves the button this came from down the list, the first one takes it off the page.
+    useChooser.setState({ resolve: null, leaves: c?.kind === "path" && !change });
   };
   const parsed = parseHost(text);
 

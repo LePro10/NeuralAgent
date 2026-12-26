@@ -26,6 +26,14 @@ export const FLOAT = (root) => `const w = document.querySelector("${root} :is(.f
   const at = box(w), hull = [0, 1, 2, 3].map((i) => Math[i < 2 ? "min" : "max"](...glass.map((r) => r[i]))), inside = [...w.firstElementChild.children].find((x) => x.offsetWidth);
   const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
   return { x: at[0], y: at[1], w: at[2] - at[0], tall: at[3] - at[1], h: w.offsetHeight, show: Number(getComputedStyle(w).opacity), glass: glass.length ? far(at, hull) : null, wide: inside ? Math.abs(box(inside)[2] - at[2]) : 99, words: w.innerText.trim().length };`;
+/** How a dialog leaves: the middle and the width of it when it still stood, and when it was last seen. */
+export async function leaves(e, t, act) {
+  const seen = (await t.frames(FLOAT(".fg-dialog"), act, 900)).filter((f) => f && f.show > 0.15);
+  const at = (f) => ({ x: Math.round(f.x + f.w / 2), y: Math.round(f.y + f.tall / 2), w: Math.round(f.w) });
+  return { from: at(seen[0]), to: at(seen.at(-1)) };
+}
+/** It closes where it stands: what it came from is about to go. */
+export const inPlace = ({ from, to }) => Math.hypot(from.x - to.x, from.y - to.y) < 40 && to.w > from.w * 0.8;
 /** One body: glass and content are one box in every frame, its words are in it from the first, and it grows to its size and stays. */
 export function comesAsOne(t, seen, what, { from = 0.85 } = {}) {
   const on = seen.filter((f) => f.show > 0.02);
