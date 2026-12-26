@@ -15,7 +15,8 @@ decides, there is no switch.
   pills, header, footer), `frame/device.css` (the window and the iPhone).
 - **Frame** `src/site/frame/`: `SiteFrame` (header, footer, `Actions`), `Device` (`Window`, `Phone`,
   `Picture`), `Copy`, `Mark`. Links: `FRAME_NAV` / `FRAME_FOOTER` in `site/content.ts`.
-- **Start page** `src/site/landing/`: `Landing.tsx` (all words), `landing.css`, `film.ts`. Other pages:
+- **Start page** `src/site/landing/`: `Landing.tsx` (all words), `landing.css`, `film.ts`,
+  `light.ts` (the small moments). Other pages:
   `src/site/pages/<name>/`. Facts (agents, FAQ, spec, security) in `src/site/content/*`. The questions are
   on `/features/#faq`; after editing `faq.ts` run
   `node --experimental-strip-types apps/web/src/site/content/sync-static.ts`.
@@ -42,6 +43,12 @@ window for tablets, phone) on one timeline (`STORY`); keep a film under 2.5 MB.
 ## Rules
 - Scrolling only scrolls. Movement plays in time, once, and rests; the first picture is there from the
   first paint. Reduced motion and data saver get the last picture.
+- The start page has one language of movement, light: a row lights up, a display wakes, a letter is marked, the evening comes,
+  the sun goes through the last headline (`light.ts`, values in `landing.css`). Each plays once when well in view; the HTML is
+  its end, the start is set only out of sight. Nothing flies in. Do not add a fade per section.
+- `next-lit` (every row lit), `letter-plain` (the line without the mark) and `house-noon` (the right part by day) are the start
+  states of those moments, taken in the same run: always render a pair together. Their places are in `landing.css`; the script
+  prints them, compare after a change of the app.
 - Only the real product; a word in a picture is at least 13 px on the page (a close-up instead of small
   print). The iPhone is 393 x 852 pt in a 432.2 x 891.2 pt body and is never cropped.
 - The app's coloured light stays off on the site (`edge=off`). No em dash, no invented numbers.

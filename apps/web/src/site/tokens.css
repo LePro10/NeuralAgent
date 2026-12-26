@@ -12,6 +12,10 @@
   --link: #0066cc; /* token-ok: 5.6:1 on white */
   --edge-lit: rgb(255 255 255 / 0.9); /* token-ok: the upper edge of a window */
   --edge-line: rgb(16 20 34 / 0.17); /* token-ok */
+  --noon: #fffdf8; /* token-ok: the light of the start page: after noon, at dusk, late */
+  --dusk: #f6f8fd; /* token-ok */
+  --night: #eef3fc; /* token-ok */
+  --sun: #e8892b; /* token-ok: the last sun, once, in a headline */
   --metal: #8d8f96; /* token-ok: titanium, and the light on it */
   --metal-lit: #f3f4f7; /* token-ok */
   --metal-deep: #54565c; /* token-ok */
@@ -41,6 +45,10 @@
     --link: #4aa3ff; /* token-ok */
     --edge-lit: rgb(255 255 255 / 0.34); /* token-ok */
     --edge-line: rgb(255 255 255 / 0.17); /* token-ok */
+    --noon: #090604; /* token-ok */
+    --dusk: #03070f; /* token-ok */
+    --night: #060d1b; /* token-ok */
+    --sun: #ffb35c; /* token-ok */
     --metal: #6d6f76; /* token-ok */
     --metal-lit: #dfe1e8; /* token-ok */
     --metal-deep: #2b2c30; /* token-ok */

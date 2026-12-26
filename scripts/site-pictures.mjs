@@ -201,7 +201,58 @@ const STILLS = [
   { name: "phone-files", camera: VIEWS.phone, scene: "review" },
   // Four agents side by side in their terminals.
   { name: "grid", camera: { ...VIEWS.window, q: "" }, scene: "grid" },
+  // The pane to start an agent in, with all 13; and the same with every row lit, for the light that walks down the list.
+  { name: "next", camera: { view: "desk", w: 1160, h: 690, dpr: 3.2, q: "&split=44" }, scene: "next", crop: startPane, also: everyRowLit },
+  // The question about an address with a foreign letter: wide (one line) and for a phone; and the letter's place without its mark.
+  { name: "letter", camera: { view: "desk", w: 1010, h: 690, dpr: 5, q: "&split=99" }, scene: "letter", crop: questionCard, also: plainLetter },
+  { name: "letter-narrow", camera: { view: "desk", w: 1120, h: 690, dpr: 3, q: "&split=44" }, scene: "letter", crop: questionCard, also: plainLetter },
 ];
+
+/** In the page: the pane with the list of agents. */
+function startPane() {
+  const el = document.querySelector(".na-launch").closest(".na-pane");
+  const r = el.getBoundingClientRect();
+  return { x: r.x, y: r.y, width: r.width, height: r.height, radius: getComputedStyle(el).borderRadius };
+}
+
+/** `<name>-lit`: the list with each row as it looks when it is the lit one, row by row at its own place. Afterwards none is lit, as when another pane has the keyboard. */
+async function everyRowLit(page, clip, name) {
+  const at = { x: clip.x, y: clip.y, width: clip.width, height: clip.height };
+  const rows = page.locator(".na-picks__row");
+  const shots = [];
+  for (let i = 0; i < (await rows.count()); i++) {
+    await rows.nth(i).focus();
+    await settle(page);
+    const r = await rows.nth(i).boundingBox();
+    const pct = (n, of) => (100 * n) / of;
+    shots.push({ t: pct(r.y - clip.y, clip.height), l: pct(r.x - clip.x, clip.width), w: pct(r.width, clip.width), h: pct(r.height, clip.height), src: `data:image/png;base64,${(await page.screenshot({ clip: at })).toString("base64")}` });
+  }
+  await page.addStyleTag({ content: ".na-picks__row { background: none !important }" });
+  await settle(page);
+  console.log(`  rows: left ${shots[0].l.toFixed(3)}% width ${shots[0].w.toFixed(3)}% height ${shots[0].h.toFixed(3)}% top ${shots.map((s) => s.t.toFixed(3)).join(" ")}`);
+  const sheet = await page.context().newPage();
+  await sheet.setViewportSize({ width: Math.round(clip.width), height: Math.round(clip.height) });
+  await sheet.setContent(`<body style="margin:0">${shots.map((s) => `<img src="${s.src}" style="position:absolute;inset:0;width:100%;height:100%;clip-path:inset(${s.t}% ${100 - s.l - s.w}% ${100 - s.t - s.h}% ${s.l}%)">`).join("")}`);
+  const png = join(TMP, `${name}-lit.png`);
+  await sheet.screenshot({ path: png });
+  webp(png, `${name.replace(/-(light|dark)$/, "-lit-$1")}`, 86);
+}
+
+/** `<name>-plain`: the line of the command as it would look without the mark (which takes a little room of its own). */
+async function plainLetter(page, clip, name) {
+  const r = await page.locator(".fg-ask__input").first().boundingBox();
+  const marked = await page.locator(".na-exact mark").first().boundingBox();
+  const out = { x: Math.ceil(r.x + 3), y: Math.ceil(r.y + 4), width: Math.floor(r.width - 6), height: Math.floor(r.height - 8) };
+  await page.addStyleTag({ content: ".na-exact mark { all: unset !important }" });
+  await settle(page);
+  // (landing.css: from the letter on, the line moves aside by what the mark takes.)
+  const bare = await page.locator(".na-exact mark").first().boundingBox();
+  console.log(`  letter: from ${((100 * (bare.x - out.x)) / out.width).toFixed(3)}% of the line, moves ${((100 * (marked.width - bare.width)) / out.width).toFixed(3)}%, mark ${((100 * (marked.x - out.x)) / out.width).toFixed(3)}%`);
+  const png = join(TMP, `${name}-plain.png`);
+  await page.screenshot({ path: png, clip: out });
+  console.log(`  line: left ${((100 * (out.x - clip.x)) / clip.width).toFixed(3)}% top ${((100 * (out.y - clip.y)) / clip.height).toFixed(3)}% width ${((100 * out.width) / clip.width).toFixed(3)}% height ${((100 * out.height) / clip.height).toFixed(3)}%`);
+  webp(png, `${name.replace(/-(light|dark)$/, "-plain-$1")}`, 88);
+}
 
 /** In the page: where the whole question card stands, with the field under it. */
 function questionCard() {
@@ -210,6 +261,9 @@ function questionCard() {
   const r = el.getBoundingClientRect();
   return { x: r.x, y: r.y, width: r.width, height: r.height, radius: getComputedStyle(el).borderRadius };
 }
+
+/** Where "house-noon" begins: a little left of the cut between day and night. */
+const NOON = 0.4;
 
 async function stills(browser, base) {
   for (const s of STILLS)
@@ -222,7 +276,10 @@ async function stills(browser, base) {
       const png = join(TMP, `${s.name}.png`);
       const clip = s.crop && (await page.evaluate(s.crop));
       if (clip) console.log(`  ${s.name}: ${clip.width} x ${clip.height}, corners ${clip.radius}`);
+      // (`also` takes more pictures of the same moment and may put the page into another state first.)
+      if (s.name === "next") await s.also(page, clip, `${s.name}-${look}`);
       await page.screenshot({ path: png, clip: clip ? { x: clip.x, y: clip.y, width: clip.width, height: clip.height } : undefined });
+      if (s.also && s.name !== "next") await s.also(page, clip, `${s.name}-${look}`);
       await page.context().close();
       webp(png, `${s.name}-${look}`);
     }
@@ -233,6 +290,10 @@ async function stills(browser, base) {
     { name: "house-stay-dark", url: "?night#stay", w: 320, h: 694, dpr: 3, q: 84 },
     { name: "house-split-medium", url: "?split", w: 860, h: 600, dpr: 2, q: 84 },
     { name: "house-split-narrow", url: "?split", w: 560, h: 700, dpr: 2.5, q: 82 },
+    // The right half once more by day: evening comes over it.
+    { name: "house-noon", url: "", w: 1280, h: 760, dpr: 2, q: 80, half: true },
+    { name: "house-noon-medium", url: "", w: 860, h: 600, dpr: 2, q: 80, half: true },
+    { name: "house-noon-narrow", url: "", w: 560, h: 700, dpr: 2.5, q: 78, half: true },
   ]) {
     if (!on("stills", h.name)) continue;
     const ctx = await browser.newContext({ viewport: { width: h.w, height: h.h }, deviceScaleFactor: h.dpr, isMobile: h.w < 500 });
@@ -241,7 +302,7 @@ async function stills(browser, base) {
     await page.goto(`${base}/demo/house/index.html${h.url}`);
     await page.waitForTimeout(1500);
     const png = join(TMP, `${h.name}.png`);
-    await page.screenshot({ path: png });
+    await page.screenshot({ path: png, clip: h.half ? { x: h.w * NOON, y: 0, width: h.w * (1 - NOON), height: h.h } : undefined });
     await ctx.close();
     webp(png, h.name, h.q);
   }

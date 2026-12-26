@@ -13,22 +13,37 @@
 .replay:hover { color: var(--ink); }
 .replay[hidden] { display: block; visibility: hidden; }
 
-.back, .away, .yours, .end { padding-top: clamp(112px, 12.5vw, 208px); }
-.back .lead, .yours .lead { margin-top: 14px; }
+.next, .away, .letter, .back, .end { padding-top: clamp(112px, 12.5vw, 208px); }
+.letter .lead, .back .lead { margin-top: 14px; }
 
 /* What came of it. */
 .result { position: relative; isolation: isolate; margin-top: 32px; }
 .result__site { aspect-ratio: 560 / 700; --win-r: 24px; }
-.result__phone { width: min(74%, 300px); margin: -150px auto 0; }
+/* Its right part by day, from 40 %. At rest it ends where the picture under it cuts from day to night (--cut), so it is not seen. */
+.result__site .result__noon { left: 40%; width: 60%; clip-path: inset(0 calc(100% - (var(--cut) - 40%) / 0.6) 0 0); --cut: 48.664%; }
+.result__site .result__noon img { height: auto; object-fit: fill; }
+
+/* The list to pick from: the app's own pane, and over each row the same row lit (rows: scripts/site-pictures.mjs prints them). */
+.next__say { display: grid; gap: 16px; }
+.next__list { position: relative; container-type: inline-size; width: min(100%, 420px); margin: 36px auto 0; aspect-ratio: 391 / 620; overflow: hidden; border-radius: 7.83% / 4.94%; background: var(--fill); box-shadow: var(--sh-contact), var(--sh-near), var(--sh-far); }
+.next__list :is(picture, img) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.next__list i { position: absolute; left: 6.49%; top: calc(9.032% + 5.806% * var(--row)); width: 87.02%; height: 5.806%; border-radius: 2.8cqw; background: url("../media/next-lit-light.webp") -6.49cqw calc((9.032 + 5.806 * var(--row)) * -1.5868cqw) / 100cqw auto; opacity: 0; transition: opacity 0.42s; }
+.next__list i[data-on] { opacity: 1; transition-duration: 0.09s; }
+.next__list::after, .letter__card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--edge-line); pointer-events: none; }
+
+/* One question, very large: what matters stands on the left, the rest leaves the page. */
+.letter { overflow-x: clip; }
+.letter__card { position: relative; margin-top: 32px; aspect-ratio: 341.11 / 275.75; overflow: hidden; border-radius: 5.86% / 7.25%; background: var(--fill); box-shadow: var(--sh-contact), var(--sh-near), var(--sh-far); }
+.letter__card :is(picture, img) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.letter__card .letter__plain { inset: 19.13% auto auto 3.225%; width: 93.518%; height: 10.154%; opacity: 0; translate: 1.758% 0; clip-path: inset(0 0 0 48.75%); }
+.letter__card .letter__plain--i { translate: 0 0; clip-path: inset(0 51.25% 0 46.513%); }
 
 .away__say { display: grid; gap: 16px; }
 .away h2 span { white-space: nowrap; }
 .away__phone { width: min(100%, 372px); margin: 44px auto 0; }
 
-.yours h2 { text-wrap: pretty; word-spacing: 0.05em; }
-.yours .lead { margin-top: 22px; }
-
 .end h2 { font-size: min(10.7vw, 60px); line-height: 1.05; letter-spacing: -0.036em; }
+.end .lead { margin-top: 16px; }
 .end .actions { margin-top: 26px; }
 .end .note { margin-top: 12px; }
 
@@ -47,9 +62,15 @@
   .stage__window .win__lights { --u: calc(100cqw / 900); }
   .stage__phone { position: absolute; z-index: 1; right: 0; bottom: 0; width: 322px; }
   .replay { margin-top: -44px; }
-  .result { margin-top: 44px; padding-bottom: 300px; }
+  .result { margin-top: 44px; }
+  .result__site .result__noon { --cut: 46.57%; }
   .result__site { aspect-ratio: 860 / 600; --win-r: 2.8% / 4%; }
-  .result__phone { position: absolute; z-index: 1; right: 4.5%; bottom: 0; width: 322px; margin: 0; }
+  .next { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); align-items: center; gap: clamp(36px, 7vw, 128px); }
+  .next__say { order: 1; }
+  .next__list { width: 100%; max-width: 440px; margin: 0; }
+  .letter__card { margin-top: 44px; width: 1240px; aspect-ratio: 760 / 208.25; border-radius: 2.63% / 9.6%; }
+  .letter__card .letter__plain { inset: 25.57% auto auto 1.447%; width: 97.105%; height: 13.445%; translate: 0.76% 0; clip-path: inset(0 0 0 21.09%); }
+  .letter__card .letter__plain--i { translate: 0 0; clip-path: inset(0 78.91% 0 20.105%); }
   .away { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: 40px; }
   .away__phone { width: min(100%, 400px); margin: 0 0 0 auto; }
 }
@@ -57,7 +78,6 @@
 @media (min-width: 1100px) {
   .hero { padding-top: 30px; }
   .hero h1, .end h2 { font-size: clamp(60px, 5.3vw, 98px); line-height: 1; letter-spacing: -0.04em; }
-  .yours .lead { max-width: 40em; }
   .hero h1 br { display: none; }
   .hero__say { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 40px; margin-top: 12px; }
   .hero__say .lead { max-width: 33em; }
@@ -65,11 +85,12 @@
   .stage__window { position: absolute; left: 0; top: 0; width: 84.06%; }
   .stage__phone { width: 24.64%; }
   .replay { margin: -52px 0 8px; }
-  .result { aspect-ratio: 1380 / 800; padding: 0; }
-  .result__site { position: absolute; inset: 0 0 auto; aspect-ratio: 1380 / 760; --win-r: 1.88% / 3.42%; }
+  .result__site { aspect-ratio: 1380 / 760; --win-r: 1.88% / 3.42%; }
   .result__site img { object-fit: cover; object-position: 50% 0; }
-  .result__phone { right: 6%; width: 24.64%; }
-  .yours .lead { margin-top: 30px; }
+  .result__site .result__noon { --cut: 46.915%; }
+  .next { grid-template-columns: auto minmax(0, 1fr); }
+  .next__list { width: clamp(500px, 28vw, 620px); max-width: none; }
+  .letter__card { margin-top: 52px; width: min(132vw, 2500px); }
   .away { grid-template-columns: minmax(0, 1fr) auto; }
   .away__phone { width: 432px; margin-right: 9vw; }
   .away__say { max-width: 52rem; }
@@ -85,3 +106,25 @@
 @media (prefers-color-scheme: dark) {
   .stage::before, .result::before { content: ""; position: absolute; z-index: -1; inset: -16% -8% -10%; background: radial-gradient(closest-side, hsl(222 24% 40% / 0.34), hsl(222 24% 30% / 0.12) 62%, transparent); pointer-events: none; } /* token-ok: light on a dark wall */
 }
+@media (prefers-color-scheme: dark) { .next__list i { background-image: url("../media/next-lit-dark.webp"); } }
+
+/* ── The light (light.ts). The one language of movement here: light goes on, light goes over, and nothing flies. A thing
+   gets its start state only while it is out of sight; without a script, with less movement and in print it is as above. */
+[data-light][data-before] > .letter__plain { opacity: 1; translate: 0 0; }
+[data-light][data-before] .result__noon { clip-path: inset(0); }
+[data-light][data-before] .phone__screen { background: #000; } /* token-ok: a display that sleeps */
+[data-light][data-before] .phone__screen > * { opacity: 0; }
+[data-light="words"][data-before] { background-position: 100% 0; }
+[data-light][data-go] > .letter__plain { transition: translate 0.24s 1.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s 1.6s; }
+[data-light][data-go] > .letter__plain--i { transition: opacity 0.2s 1.4s; }
+[data-light][data-go] .phone__screen { transition: background-color 0.5s 0.5s; }
+[data-light][data-go] .phone__screen > * { transition: opacity 0.5s 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+[data-light][data-go] .result__noon { transition: clip-path 1.8s 0.35s cubic-bezier(0.5, 0, 0.15, 1); }
+/* The last sun goes once through the last words. */
+@media (forced-colors: none) {
+  [data-light="words"][data-go] { width: fit-content; background: linear-gradient(100deg, var(--ink) 43%, var(--sun) 50%, var(--ink) 57%) 0 0 / 260% 100% no-repeat; background-clip: text; -webkit-text-fill-color: transparent; }
+  [data-light="words"][data-go]:not([data-before]) { transition: background-position 2.4s 0.7s cubic-bezier(0.45, 0.1, 0.45, 0.95); }
+}
+
+/* The page's own light: white at noon, a trace of the sun after it, a trace of blue in the evening. It stands still. */
+.home { background: linear-gradient(var(--bg) 14%, var(--noon) 30%, var(--bg) 52%, var(--dusk) 78%, var(--night) 100%); }

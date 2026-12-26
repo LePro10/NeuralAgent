@@ -181,6 +181,11 @@ test("scenes reach their moments", async () => {
       assert.equal(st.sessions[w.resolve("claude-house")!].status, "done");
       assert.ok(st.workspaces.find((x: any) => x.name === "jetty-house").git.changed > 0, "git has changes to show");
     },
+    next: (st) => assert.ok(st.catalog.length === 13 && st.catalog.every((c: any) => c.installed), "every agent can be picked"),
+    letter: (st, w) => {
+      assert.equal(st.sessions[w.resolve("map-house")!].status, "waiting");
+      for (const a of HOUSE) assert.equal(st.sessions[w.resolve(a)!].status, "done", a);
+    },
     idle: (st) => {
       const busy = Object.values<any>(st.sessions).filter((s) => s.status === "working" || s.status === "waiting");
       assert.equal(busy.length, 0);
