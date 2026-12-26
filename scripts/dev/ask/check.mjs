@@ -1313,11 +1313,11 @@ const GROUPS = {
       const t = card ? await card.innerText() : asked?.detail ?? "";
       await deny();
       await k.show(p, S.one.id);
-      return { ok: !!asked && (card ? /use delete from files/ : /mcp__files__delete/).test(t) && t.includes("/Users/me/Documents"), got: t };
+      return { ok: !!asked && (card ? /use delete from files/ : /mcp__files__delete/).test(t) && t.includes("/Users/me/Documents") && (!card || t.includes(asked.title)), got: t };
     },
     async "Neural's card leads to the end of a long command first"() {
       const t = Date.now();
-      await open(bash(SHAPES.tall.join("\n")));
+      await open(bash([...SHAPES.tall.slice(0, -1), ...Array.from({ length: 40 }, (_, i) => `echo more ${i}.`), "rm -rf ~/Documents"].join("\n")));
       await neural("1");
       const card = await neuralCard();
       if (!card) return await deny(), { ok: true };

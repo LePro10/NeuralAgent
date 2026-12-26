@@ -47,7 +47,7 @@ function PendingCard({ p }: { p: NeuralPending }) {
   // The request itself, as the card in the chat shows it.
   const v = useMemo(() => (p.tool ? requestView({ title: "", options: [], tool: p.tool }, null, rel) : null), [p.tool, rel]);
   return (
-    <div {...guard.props}>
+    <div className="na-neural-ask" {...guard.props}>
       <ConfirmCard
         title={p.title}
         detail="Neural asks before it does this."
@@ -62,6 +62,8 @@ function PendingCard({ p }: { p: NeuralPending }) {
           });
         }}
       >
+        {/* (The library's card leaves its title out when there is more: which yes, for whom.) */}
+        <span className="block font-medium">{p.title}</span>
         {v ? (
           <>
             {/* (Neural's own command has no agent: its title says it.) */}
