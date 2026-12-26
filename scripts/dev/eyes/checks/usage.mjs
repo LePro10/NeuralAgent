@@ -92,8 +92,8 @@ export const cases = [
       for (const [w, h] of [[1440, 900], [1000, 650], [760, 600]]) {
         await e.resize(w, h);
         await sleep(400);
-        const r = await e.js(`const b = document.querySelector("${U} table"); b.scrollIntoView({ block: "center" }); const box = document.querySelector("${U}").getBoundingClientRect(); const head = [...b.querySelectorAll("th")].at(-1).getBoundingClientRect(); const num = [...b.querySelectorAll("tr:last-child td")].at(-1); return { over: Math.round(b.getBoundingClientRect().right - box.right), last: Math.round(head.right - box.right), cut: num.scrollWidth - num.clientWidth, title: [...b.querySelectorAll("td:first-child > *")].every((x) => x.title === x.textContent) };`);
-        t.ok(r.over <= 0 && r.last <= 0 && r.cut <= 0, `${w}x${h}: the total is cut off: ${JSON.stringify(r)}`);
+        const r = await e.js(`const b = document.querySelector("${U} table"); b.scrollIntoView({ block: "center" }); const u = document.querySelector("${U} .na-usage__lists").getBoundingClientRect(); const words = (n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); }; const row = [...b.querySelectorAll("tbody tr")].at(-1).querySelectorAll("td"); return { left: Math.round(words(row[0]).left - u.left), right: Math.round(words(row[row.length - 1]).right - u.right), title: [...b.querySelectorAll("td:first-child > *")].every((x) => x.title === x.textContent) };`);
+        t.ok(Math.abs(r.left) <= 1 && Math.abs(r.right) <= 1, `${w}x${h}: name and total are not on the column's edges: ${JSON.stringify(r)}`);
         t.ok(r.title, "a name that is cut off cannot be read");
       }
       await e.resize(1440, 900);

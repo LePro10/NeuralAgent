@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect, sleep } from "../../lib.mjs";
 import { choose } from "./files.mjs";
-import { FRONT, go, tiles } from "./panes.mjs";
+import { FRONT, go, rest, tiles } from "./panes.mjs";
 import { calm } from "./tabs.mjs";
 
 const D = ".na-changes-sheet";
@@ -67,6 +67,8 @@ export const cases = [
       await go(e, t, "landing-site");
       const before = (await tiles(e)).length;
       await e.click("Files");
+      await t.until(() => e.js(`return !!document.querySelector('${FRONT} .na-files [data-row="src"]')`), "no folder");
+      await rest(e, t);
       await e.click(`css=${FRONT} .na-files [data-row="src"] button`);
       await e.click(`css=${FRONT} .na-files [data-row="auth.ts"] button`);
       for (let i = 0; i < 2; i++) {

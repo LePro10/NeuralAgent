@@ -439,7 +439,8 @@
   .na-list__more {
     align-self: start;
     min-height: var(--fg-hit-min, 44px);
-    margin-inline-start: var(--fg-space-1);
+    /* Its words start on the rows' edge. */
+    margin-inline-start: calc(var(--na-gutter) - 10px);
   }
 
   .na-board__filter {

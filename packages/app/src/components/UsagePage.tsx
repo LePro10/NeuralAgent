@@ -298,7 +298,7 @@ function TokenTable({ groups }: { groups: Group[] }) {
       ]
     : [];
   return (
-    <div ref={box}>
+    <div ref={box} className="na-usage__table">
       <Table<Group>
         aria-label="Tokens by model"
         dense

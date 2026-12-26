@@ -194,6 +194,10 @@
   border-radius: var(--fg-radius-full);
   background: color-mix(in srgb, var(--fg-accent) 55%, transparent);
 }
+/* The table's words stand on the column's edges, its own padding outside them. */
+.na-usage__table {
+  margin-inline: calc(-1 * var(--fg-space-3));
+}
 /* The table's name column takes what the numbers leave (Table: width 100%), and is cut there. */
 .na-usage td:has(> .na-usage__model) {
   max-width: 0;
@@ -206,7 +210,7 @@
 .na-usage__more {
   align-self: flex-start;
   /* The words start on the column's edge, not the button's. */
-  margin-inline-start: calc(-1 * var(--fg-space-3));
+  margin-inline-start: -10px;
 }
 
 .na-usage__note {
