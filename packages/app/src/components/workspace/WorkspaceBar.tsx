@@ -19,7 +19,6 @@ import {
   ArrowTriangleBranchIcon,
   Button,
   CheckmarkIcon,
-  ColumnsIcon,
   DownloadIcon,
   FolderIcon,
   GlassGroup,
@@ -46,7 +45,7 @@ import { choiceDetails } from "./agents";
 import { useFilesSupported } from "../files/support";
 import { useOffline } from "../phone/ConnectionBanner";
 import { combo, KEYS, shortcut } from "./keys";
-import { EvenIcon, LayoutIcon, RowsIcon } from "./paneMenu";
+import { EvenIcon, GridIcon, LayoutIcon, SplitDownIcon, SplitRightIcon } from "./paneMenu";
 import { twinNumbers } from "./twins";
 import { sessionsOf, useWorkspaceSessions, type WorkspaceApi } from "./useWorkspace";
 
@@ -187,13 +186,15 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   // (right-click; double-click renames, "+" adds one).
   const tabbed = layout.tabs.length > 1;
   const layoutItems: MenuEntry[] = [
-    { label: "Split right", icon: <ColumnsIcon />, shortcut: shortcut("splitRight"), onSelect: () => ops.split("row") },
-    { label: "Split down", icon: <RowsIcon />, shortcut: shortcut("splitDown"), onSelect: () => ops.split("column") },
+    { label: "Split right", icon: <SplitRightIcon />, shortcut: shortcut("splitRight"), onSelect: () => ops.split("row") },
+    { label: "Split down", icon: <SplitDownIcon />, shortcut: shortcut("splitDown"), onSelect: () => ops.split("column") },
     { label: "Even out", icon: <EvenIcon />, disabled: count < 2, onSelect: ops.evenOut },
     { separator: true },
     ...PRESETS.map((n) => ({
       label: `${n} panes`,
-      icon: <CheckmarkIcon style={n === count ? undefined : { visibility: "hidden" }} />,
+      icon: <GridIcon n={n} />,
+      checked: n === count,
+      radio: true,
       disabled: n < count,
       onSelect: () => ops.arrange(n),
     })),

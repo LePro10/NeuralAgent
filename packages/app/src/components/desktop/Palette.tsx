@@ -4,7 +4,7 @@
 // palette for slash commands (components/claude).
 import type { State, Session, Workspace } from "@neuralagent/protocol";
 import { useCoreAvailable, openCoreDialog } from "../CoreDialog";
-import { AGENT_STATUS_LABEL, ArrowRightIcon, ArrowUpCircleIcon, ArrowsExpandIcon, ColumnsIcon, CommandPalette, FolderBadgePlusIcon, FolderIcon, GearIcon, InternaldriveIcon, IphoneIcon, PaintbrushIcon, PuzzlepieceExtensionIcon, SidebarLeftIcon, type CommandItem } from "fluid-goo";
+import { AGENT_STATUS_LABEL, ArrowRightIcon, ArrowUpCircleIcon, ArrowsExpandIcon, CommandPalette, FolderBadgePlusIcon, FolderIcon, GearIcon, InternaldriveIcon, IphoneIcon, PaintbrushIcon, PuzzlepieceExtensionIcon, SidebarLeftIcon, type CommandItem } from "fluid-goo";
 import { useMemo, useRef } from "react";
 import { type PageDef } from "../../lib/nav";
 import { useDaemon } from "../../lib/store";
@@ -13,7 +13,7 @@ import { useAgentChoices } from "../EmptyPane";
 import { choiceDetails } from "../workspace/agents";
 import { useFilesSupported } from "../files/support";
 import { KEYS, combo } from "../workspace/keys";
-import { RowsIcon } from "../workspace/paneMenu";
+import { SplitDownIcon, SplitRightIcon } from "../workspace/paneMenu";
 import { requestInWorkspace, type WorkspaceAction } from "../workspace/requests";
 import { agentNumbers, rowMark } from "./attention";
 
@@ -97,8 +97,8 @@ export function Palette({ open, onOpenChange, words, onWords, pages, workspaces,
       ...(shown
         ? [
             ...(filesOk ? [{ id: "files", group: "Actions", label: "Files", keywords: ["folder", "browse", "open"], icon: <FolderIcon />, description: shown.name, onSelect: () => ask({ act: "files" }) }] : []),
-            { id: "split-right", group: "Actions", label: "Split right", keywords: ["pane", "column"], icon: <ColumnsIcon />, shortcut: combo(KEYS.splitRight), onSelect: () => ask({ act: "split-right" }) },
-            { id: "split-down", group: "Actions", label: "Split down", keywords: ["pane", "row"], icon: <RowsIcon />, shortcut: combo(KEYS.splitDown), onSelect: () => ask({ act: "split-down" }) },
+            { id: "split-right", group: "Actions", label: "Split right", keywords: ["pane", "column"], icon: <SplitRightIcon />, shortcut: combo(KEYS.splitRight), onSelect: () => ask({ act: "split-right" }) },
+            { id: "split-down", group: "Actions", label: "Split down", keywords: ["pane", "row"], icon: <SplitDownIcon />, shortcut: combo(KEYS.splitDown), onSelect: () => ask({ act: "split-down" }) },
             { id: "zoom", group: "Actions", label: "Zoom the pane", keywords: ["maximize", "full", "restore"], icon: <ArrowsExpandIcon />, shortcut: combo(KEYS.zoom), onSelect: () => ask({ act: "zoom" }) },
           ]
         : []),

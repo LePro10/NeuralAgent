@@ -27,6 +27,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Panes move as one.** Opening, closing, zooming, dragging and resizing glide once and together, chats and terminals stay as they are, and the cursor is in the pane you chose.
 - **The wall, the sidebar and the toolbar move like one solid thing.** Gaps stay the same all the way, and a chat, a terminal or a file list never leaves its pane.
 - **Shortcuts act on what you see:** in a zoom, behind a dialog and with a menu open. Cmd+1 to 9 follow the sidebar's order, Cmd+J goes to every agent that waits.
+- The Layout menu shows every arrangement as a small picture.
 - **The preview tells you what is going on:** when no server runs it says so and shows the page once one does. It no longer reloads when you split or resize, goes to any address you type, and Back, Forward and the app's shortcuts work inside the page.
 - **The prompt bar keeps still.** The microphone says at once that it is starting, menus are complete when they open and end inside the window, and a press on the bar leaves the cursor in your words.
 - **What Claude asks opens in one movement**, on buttons that stay where they are. In a small pane a question shows all its options, and Deny always works.
