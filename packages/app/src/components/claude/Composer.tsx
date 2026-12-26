@@ -8,7 +8,7 @@
  * component may unmount when its pane loses focus.
  */
 import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
-import { Button, ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
+import { Button, ArrowUpIcon, CameraIcon, ChevronLeftForwardslashChevronRightIcon, DocTextIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
 import { Dialog } from "../Dialog";
 import { toast } from "@neuralagent/ui";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
@@ -370,7 +370,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   };
   const tray: ComposerTrayItem[] = [
     { id: "photos", label: "Photos", icon: <PhotoIcon />, onSelect: () => photos.current?.click() },
-    ...(phone ? [{ id: "camera", label: "Camera", icon: <FilmIcon />, onSelect: () => camera.current?.click() }] : []),
+    ...(phone ? [{ id: "camera", label: "Camera", icon: <CameraIcon />, onSelect: () => camera.current?.click() }] : []),
     { id: "files", label: "Files", icon: <DocTextIcon />, onSelect: () => anyFile.current?.click() },
     // A phone's row holds five drops: pasting is the keyboard's own there, and `!` is typed.
     ...(phone ? [] : [{ id: "paste", label: "Paste from the clipboard", icon: <SquareAndArrowDownIcon />, onSelect: () => void pasteButton() }]),

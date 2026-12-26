@@ -115,6 +115,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
   const connecting = !session && (!ready || patient);
 
   const claude = !!session && engine === "claude";
+  const shell = engine === "shell";
   const chat = useAgentChat(sid, true) && claude;
 
   // Flow or fill: does the chat dock its composer?
@@ -166,7 +167,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
     if (!chat) actions.push({ id: "copy", label: "Select and copy text", icon: <CopyIcon /> });
     if (ws && next) actions.push({ id: "new", label: `New ${next.name} here`, description: ws.name, icon: <PlusIcon /> });
     actions.push({ id: "restart", label: "Restart", icon: <ArrowClockwiseIcon /> });
-    if (session.alive) actions.push({ id: "stop", label: "Stop", description: "Ends the agent and keeps its screen", icon: <StopFillIcon /> });
+    if (session.alive) actions.push({ id: "stop", label: "Stop", description: shell ? "Ends the terminal and keeps its screen" : "Ends the agent and keeps its screen", icon: <StopFillIcon /> });
     actions.push({ id: "close", label: session.alive ? "Stop and close" : "Close", icon: <XmarkIcon />, destructive: true });
   }
   const onAction = (a: string) => {
@@ -296,9 +297,9 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
             open={closing}
             onOpenChange={setClosing}
             size="sm"
-            title={`Stop ${session.title}?`}
-            description="The agent stops and its screen closes."
-            actions={[{ label: "Cancel" }, { label: "Stop and close", variant: "destructive", onClick: close }]}
+            title={`Stop and close ${session.title}?`}
+            description={`The ${shell ? "terminal" : "agent"} stops and its screen closes.`}
+            actions={[{ label: "Cancel" }, { label: "Stop", variant: "destructive", onClick: close }]}
           />
         </>
       )}

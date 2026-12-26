@@ -58,7 +58,7 @@ export async function shots(p, dir, tag) {
   await close();
   await at("chat-model", () => p.tap(/Opus/));
   await close();
-  await at("chat-mode", () => p.tap(/Manual/));
+  await at("chat-mode", () => p.tap(/Manual|Permission mode/));
   await close();
   await at("ask", async () => (await p.home(), p.open("Clean the build folder")));
   await at("working", async () => (await p.home(), p.open("Migrate the checkout")));

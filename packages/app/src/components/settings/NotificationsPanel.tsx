@@ -21,8 +21,20 @@ const ALERT_MODES: { value: AlertMode; label: string; description: string }[] = 
   { value: "off", label: "Nothing", description: "Look at Agents to see what changed" },
 ];
 
-export function alertsSummary(): string {
-  const m = useAlerts.getState().mode;
+/** What the last look at this device's push said, so a second visit starts with the truth. */
+let seen: PushState | undefined;
+
+/** The word at the end of the row: what really arrives. Blocked notifications are not "On", and nothing is said before this device was asked. */
+export function useAlertsSummary(): string | undefined {
+  const push = usePlatform().push;
+  const { mode, chosen } = useAlerts();
+  const [st, setSt] = useState(seen);
+  useEffect(() => {
+    void push?.state().then((s) => setSt((seen = s)), () => {});
+  }, [push, mode]);
+  if (push && !st) return undefined;
+  const sound = !chosen || wantsSound(mode);
+  const m: AlertMode = push && (!chosen || wantsNotify(mode)) ? (st === "on" ? (sound ? "both" : "notify") : sound ? "sound" : "off") : mode;
   return m === "both" ? "On" : m === "sound" ? "Sound only" : m === "notify" ? "Silent" : "Off";
 }
 

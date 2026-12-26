@@ -20,7 +20,6 @@ import {
   type SystemColor,
 } from "fluid-goo";
 import type { ReactNode } from "react";
-import { useAlerts } from "../../lib/alerts";
 import { presenceLabel } from "../../lib/discord";
 import type { SectionId } from "../../lib/settingsRoute";
 import { useDaemon, usePlatform } from "../../lib/store";
@@ -34,7 +33,7 @@ import { DictationHistory } from "./DictationHistory";
 import { DiscordPanel } from "./DiscordPanel";
 import { McpPanel, mcpDetail } from "./McpPanel";
 import { NeuralPanel, PROVIDERS } from "./NeuralPanel";
-import { NotificationsPanel, alertsSummary } from "./NotificationsPanel";
+import { NotificationsPanel, useAlertsSummary } from "./NotificationsPanel";
 import { PrivacyPanel, ReportForm } from "./PrivacyPanel";
 import { ProfilesPanel, profileDetail } from "./ProfilesPanel";
 import { RemotePanel } from "./RemotePanel";
@@ -107,14 +106,14 @@ export function useSections(): SectionGroup[] {
   const custom = (profiles ?? []).filter((p) => !p.builtin);
   const u = useUpdates();
   const appearance = useTheme((t) => t.appearance);
-  useAlerts((a) => a.mode);
+  const alerts = useAlertsSummary();
   const host = remote ? hostName : null;
   const servers = (mcp ?? []).filter((s) => s.enabled).length;
   const pending = remoteStatus === "pending";
 
   const content: Record<SectionId, Omit<SectionDef, "id" | "group" | "title" | "icon" | "color" | "keywords"> & { title?: string }> = {
     appearance: { summary: modeLabel(appearance), render: () => <AppearancePanel />, detail: (key) => (key === "background" ? backgroundDetail() : undefined) },
-    notifications: { summary: alertsSummary(), render: () => <NotificationsPanel /> },
+    notifications: { summary: alerts, render: () => <NotificationsPanel /> },
     agents: { summary: installed ? `${installed} installed` : undefined, render: () => <AgentsPanel /> },
     profiles: {
       summary: custom.length ? String(custom.length) : undefined,

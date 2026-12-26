@@ -34,14 +34,16 @@ export function WorkspacesPanel() {
       <SettingsGroup data-setting="list" footer={`In an approved ${phone ? "project" : "workspace"}, phones and browsers start and control agents without asking.`}>
         {workspaces.map((w) => {
           const running = Object.values(sessions ?? {}).filter((x) => x.workspace_id === w.id && x.alive).length;
+          const about = [w.approved && "Approved", running && `${running} running`].filter(Boolean).join(" · ") || undefined;
           return (
             <SettingRow
               key={w.id}
               icon={<FolderIcon />}
               iconColor={w.approved ? "blue" : "gray"}
               label={w.name}
-              description={<Path>{w.path}</Path>}
-              detail={[w.approved && "Approved", running && `${running} running`].filter(Boolean).join(" · ") || undefined}
+              // A phone has no room for a folder beside its state: the state goes under the name, the folder is on its page.
+              description={phone ? about : <Path>{w.path}</Path>}
+              detail={phone ? undefined : about}
               onClick={() => nav.push(`ws-${w.id}`, w.name, <WorkspaceDetail id={w.id} />)}
             />
           );
