@@ -16,7 +16,7 @@ export interface Extra {
 }
 
 /** A path goes on behind one of its slashes, not in the middle of a name. */
-const soft = (label: ReactNode) => (typeof label === "string" ? label.split("/").map((part, i) => <Fragment key={i}>{i > 0 && "/"}{i > 0 && /^\S/.test(part) && <wbr />}{part}</Fragment>) : label);
+const soft = (label: ReactNode) => (typeof label === "string" ? label.split("/").map((part, i, all) => <Fragment key={i}>{i > 0 && "/"}{i > 0 && /\S$/.test(all[i - 1]!) && /^\S/.test(part) && <wbr />}{part}</Fragment>) : label);
 
 export function AskExtra({ actions, extra }: { actions: HTMLElement | null; extra: Extra }) {
   // The first thing in the row, also for the Tab key and a screen reader: a portal alone would be its last.
