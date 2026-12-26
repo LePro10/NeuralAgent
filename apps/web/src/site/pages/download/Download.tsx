@@ -237,7 +237,7 @@ function Primary({ rel, main, arch, downloads }: { rel: Rel; main: string | null
       {href && kind ? (
         <p className="pg-note dl-small">{facts}</p>
       ) : os === "ios" ? null : (
-        <p className="pg-note dl-small">{os === "other" ? "Pick your system below." : `No ${rel.osLabel} build in this release.`} Every build is listed under the fold.</p>
+        <p className="pg-note dl-small">{os === "other" ? "Pick your system below." : `No ${rel.osLabel} build in this release. Every build is listed below.`}</p>
       )}
       {otherMac && downloads[otherMac] && (
         <p className="pg-note dl-small">

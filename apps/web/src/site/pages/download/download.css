@@ -46,8 +46,7 @@
 .dl-first { margin-top: clamp(28px, 4cqi, 56px); display: grid; }
 .dl-sys { display: grid; gap: 12px; padding-block: clamp(20px, 3cqi, 32px); border-top: 1px solid var(--line); }
 .dl-sys h3 { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-family: var(--display); font-size: clamp(1.25rem, 1rem + 1cqi, 1.75rem); font-weight: 600; letter-spacing: -0.02em; }
-.dl-sys ol, .dl-ol { margin: 0; padding-left: 1.25em; display: grid; gap: 10px; color: var(--soft); font-size: 17px; line-height: 1.5; text-wrap: pretty; }
-.dl-sys ol li::marker, .dl-ol li::marker { color: var(--faint); }
+.dl-sys ol, .dl-ol { margin: 0; display: grid; gap: 10px; color: var(--soft); font-size: 17px; line-height: 1.5; text-wrap: pretty; }
 .dl-sys a, .dl-ol a, .dl-note a { color: var(--link); text-underline-offset: 0.2em; }
 .dl-ol { margin-top: clamp(24px, 4cqi, 40px); max-width: 40rem; }
 .dl-ol li b { color: var(--ink); font-weight: 600; }

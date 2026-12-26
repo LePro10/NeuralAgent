@@ -48,7 +48,7 @@ function Entry({ r, open, onToggle }: { r: Release; open: boolean; onToggle: (op
             {r === latest && <em>Latest</em>}
           </span>
           <span className="cl-sum">{r.summary ? <Inline text={r.summary} /> : autoTitle(r)}</span>
-          <span className="cl-count">{count(r)} changes</span>
+          <span className="cl-count">{count(r)} {count(r) === 1 ? "change" : "changes"}</span>
         </summary>
         <Groups r={r} />
       </details>
