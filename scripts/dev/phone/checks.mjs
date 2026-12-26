@@ -707,7 +707,8 @@ const door = [
   {
     name: "pairing: the key in groups of four, a spent code says what to do",
     out: true,
-    allow: /status of 4/,
+    // (The link opens while the sign-in page still asks for its options: WebKit names the cut request.)
+    allow: /status of 4|api\/config due to access control/,
     size: small,
     async run(p, t) {
       const { url } = await p.env.req("remote_pair");
