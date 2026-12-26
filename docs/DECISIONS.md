@@ -1566,13 +1566,14 @@ Revises how things appear in the Mac window (D96, D113).
 - **Ready before the click**: the workspace the pointer rests on is built behind the one on screen, the
   project's folder and the Add workspace dialog's folders are read before they are asked for (`workspace/warm.ts`,
   `files/hooks.ts`, `AddWorkspace.tsx`).
-- **Move once**: everything that floats has one movement, on `opacity` and one transform. What the library
-  plays cleanly in the real window stays (menus and popovers pour out of their button). What came apart on
-  film is replaced in `styles/overlays.css`: dialogs, palette and right-click menus come up where they stand
-  (200 ms in, 130 ms out), notes rise 10 px at their own place. "Reduce motion" still turns it off.
+- **Move once**: everything that floats has one movement. It is the library's own, since fluid-goo 0.23.0 plays it
+  as one body in the real window too: glass, words and shadow are one box in every frame, whole from the first,
+  and can be pressed and closed at once. Dialogs grow out of what opened them, menus and popovers pour out of
+  their button or the pointer, notes swell up at their own place. (Up to 0.22.1 the pieces came apart in
+  WebKit, and `styles/overlays.css` replaced the movement.) "Reduce motion" still turns it off.
 - **Settings**: a section is one sheet with its own head (title, back), a detail slides over it whole, another
   section is a cut. What the sections ask the computer is asked when Settings opens and the last answer is kept
-  (`settings/warm.ts`, `lib/kept.ts`). One press closes one layer (`lib/layers.ts`).
+  (`settings/warm.ts`, `lib/kept.ts`). One press closes one layer (the library's).
 - **The keyboard is with whoever writes**: a pane that is finished late never takes it out of a field; letters
   typed while nothing has it go to the pane in front (`lib/keyboard.ts`, `desktop/shortcuts.ts`).
 - **A Mac window stays a Mac window** at every width and interface size: when it gets narrow the sidebar comes

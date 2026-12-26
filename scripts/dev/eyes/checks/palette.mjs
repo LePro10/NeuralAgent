@@ -20,7 +20,7 @@ export const cases = [
     fresh: true,
     async run(e, t) {
       for (const close of [() => e.key("escape"), () => e.click("xy=1300,700")]) {
-        const seen = await t.frames(`const f = (() => { ${FLOAT(".fg-command .fg-swell__window")} })(); return f && { ...f, rows: ${ROWS}.length };`, () => e.key("cmd+k"), 700);
+        const seen = await t.frames(`const f = (() => { ${FLOAT(".fg-command")} })(); return f && { ...f, rows: ${ROWS}.length };`, () => e.key("cmd+k"), 700);
         comesAsOne(t, seen, "the palette");
         t.equal(new Set(seen.map((f) => f.rows)).size, 1, "lists on the way in");
         const going = await t.frames(`const c = document.querySelector(".fg-command .fg-swell__window"); return c && { rows: ${ROWS}.length, h: c.offsetHeight };`, close, 600);

@@ -43,6 +43,8 @@
     left: var(--na-toast-left);
     inset-inline-end: auto;
     width: var(--na-toast-width);
+    /* The stack stands on its lower edge: the front one keeps its place, the others fan out above it. */
+    --fg-toast-anchor: 1;
   }
 }
 
@@ -57,6 +59,7 @@
   inset-inline-end: auto;
   width: var(--na-notice-width);
   translate: none;
+  --fg-toast-anchor: 1;
 }
 /* In the narrow sidebar a toast is a small card: the words over its whole width, then the button. */
 :root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast {
@@ -97,6 +100,11 @@
 :root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top:not(.is-expanded) .fg-toast.is-behind {
   opacity: 0;
   pointer-events: none;
+}
+
+/* Another place is taken in one cut (desktop/toastPlace.ts). */
+.fg-toaster[data-na-placing] .fg-toast {
+  transition: none;
 }
 
 /* On touch nothing hovers, so the front toast shows its close button at once (a swipe up also

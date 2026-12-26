@@ -59,11 +59,11 @@ export const cases = [
       const said = await e.js(`return document.querySelector(".na-welcome")?.innerText ?? ""`);
       t.ok(said.includes("Choose a folder…"), "the welcome screen is not there");
       for (const close of [() => e.key("escape"), () => e.click("css=.fg-dialog [aria-label=Close]")]) {
-        const seen = await t.frames(FLOAT(".fg-dialog .fg-swell__window"), () => e.click("css=.na-welcome button"), 800);
-        comesAsOne(t, seen, "the folder dialog");
-        t.ok(await e.js(`return Number(getComputedStyle(document.querySelector(".na-welcome button")).opacity) === 1`), "the button behind the dialog is gone");
+        const seen = await t.frames(FLOAT(".fg-dialog"), () => e.click("css=.na-welcome button"), 800);
+        comesAsOne(t, seen, "the folder dialog", { from: 0.2 });
         await close();
         await rest(e, t);
+        t.ok(await e.js(`return Number(getComputedStyle(document.querySelector(".na-welcome button")).opacity) === 1`), "the button that the dialog lay on is not back");
       }
       t.ok(!(await card(e)), "the tour comes before there is a project");
     },

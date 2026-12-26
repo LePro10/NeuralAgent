@@ -7,8 +7,8 @@
  *   const t = toast.loading('Uploading 3 files…', { glyph: 'upload' }); … t.update('Uploaded', { tone: 'success' });
  *
  * On a phone a toast comes loose from the control that was just used, or from what `from` names (an
- * agent's row), and falls back into it. In the window it comes up at its own place (the app's
- * overlays.css): the way there crossed the whole sidebar, and two glasses showed at once. What the app adds: the same text without an action shows once while
+ * agent's row), and falls back into it. In the window it comes up at its own place: the way there
+ * crossed the whole sidebar. What the app adds: the same text without an action shows once while
  * it is up; `desktopOnly` toasts (an agent "finished": the phone has its inbox for that) are not
  * shown in the phone shell; errors and toasts with an action stay longer.
  */

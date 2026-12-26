@@ -17,17 +17,24 @@ export function wholeAllTheWay(t, seen, what) {
 export const rest = (e, t) => t.until(() => e.js(`return !document.querySelector(".fg-dialog, .fg-command, .fg-poured.is-out, .fg-toast") && !document.querySelector(".na-desk[data-sidebar-motion]")`), "something is left on the screen", 9000);
 const side = (e) => e.js(`const a = document.querySelector(".fg-shell__sidebar").getBoundingClientRect(), p = document.querySelector(".na-desk__page").getBoundingClientRect(); return { left: Math.round(a.left), right: Math.round(a.right), page: Math.round(p.left), wide: Math.round(p.width), off: document.querySelector(".fg-shell__sidebar").inert };`);
 
-/** Something that floats, in every frame: where its glass is, where its content is, how much of them there is. */
-export const FLOAT = (box) => `const w = document.querySelector("${box}"); if (!w) return null; const r = w.getBoundingClientRect(), i = w.firstElementChild, c = [...i.children].find((x) => x.offsetWidth)?.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, glass: Number(getComputedStyle(w, "::before").opacity), content: Number(getComputedStyle(i).opacity), apart: c ? Math.max(Math.abs(c.x - r.x), Math.abs(c.y - r.y), Math.abs(c.width - r.width), Math.abs(c.height - r.height)) : 99, words: w.innerText.trim().length };`;
-/** It comes up where it stands: glass and content as one, nothing smaller than nearly its size, whole at once. */
-export function comesAsOne(t, seen, what) {
-  const on = seen.filter((f) => f.glass > 0.02);
+/** Something that floats, in every frame: how far its glass, its window and its content are apart, how much of it there is. */
+export const FLOAT = (root) => `const w = document.querySelector("${root} :is(.fg-swell__window, .fg-poured__window)"); if (!w) return null;
+  const box = (x) => { const r = x.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; };
+  // (glass that is not needed now waits far outside the window)
+  const glass = [...w.parentElement.querySelectorAll(".fg-swell__piece, .fg-poured__body, .fg-poured__frost")].map(box).filter((r) => r[3] > 0 && r[0] > -2000);
+  const at = box(w), hull = [0, 1, 2, 3].map((i) => Math[i < 2 ? "min" : "max"](...glass.map((r) => r[i]))), inside = [...w.firstElementChild.children].find((x) => x.offsetWidth);
+  const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  return { x: at[0], y: at[1], w: at[2] - at[0], h: w.offsetHeight, show: Number(getComputedStyle(w).opacity), glass: glass.length ? far(at, hull) : 99, wide: inside ? Math.abs(box(inside)[2] - at[2]) : 99, words: w.innerText.trim().length };`;
+/** One body: glass and content are one box in every frame, its words are in it from the first, and it grows to its size and stays. */
+export function comesAsOne(t, seen, what, { from = 0.85 } = {}) {
+  const on = seen.filter((f) => f.show > 0.02);
   t.ok(on.length > 3, `${what} did not come`);
   const end = on.at(-1);
-  t.ok(on.every((f) => f.apart < 3), `${what}: content and glass were up to ${Math.round(Math.max(...on.map((f) => f.apart)))} px apart`);
-  t.ok(on.every((f) => Math.abs(f.glass - f.content) < 0.05), `${what}: glass and content do not come together`);
-  t.ok(on.every((f) => f.w > end.w * 0.95 && f.words > 0), `${what}: it was small or empty on the way`);
-  t.ok(end.glass === 1 && end.content === 1, `${what}: it does not get there`);
+  const worst = (k) => Math.round(Math.max(...on.map((f) => f[k])));
+  t.ok(worst("glass") < 3 && worst("wide") < 3, `${what}: glass ${worst("glass")} px and content ${worst("wide")} px beside its window`);
+  t.ok(on.every((f) => f.words > 0 && f.w > end.w * from), `${what}: it was small or empty on the way`);
+  t.ok(on.every((f, i) => !i || f.w >= on[i - 1].w - end.w * 0.02), `${what}: it does not come in one move`);
+  t.ok(end.show === 1, `${what}: it does not get there`);
 }
 
 /** What a stand-in agent is told to do (scripts/dev/ask/cli.mjs). */
@@ -47,13 +54,13 @@ const agent = (e, name) => {
 const NOTES = `[...document.querySelectorAll(".fg-toast")]`;
 const note = (e, text) => e.js(`const n = ${NOTES}.find((x) => x.dataset.state !== "closed" && x.innerText.includes(${JSON.stringify(text)})); if (!n) return null; const r = n.getBoundingClientRect(), b = n.querySelector(".fg-toast__action")?.getBoundingClientRect(), t = n.querySelector(".fg-toast__title"); return { x: r.x, y: r.y, w: r.width, h: r.height, below: !!b && b.top >= n.querySelector(".fg-toast__text").getBoundingClientRect().bottom, lines: Math.round(t.getBoundingClientRect().height / parseFloat(getComputedStyle(t).lineHeight)) };`);
 /** A note in every frame: one card, never apart, never empty, a few pixels of way at the most. */
-const NOTE = `const n = ${NOTES}; if (!n.length) return null; const r = n[0].getBoundingClientRect(); return { n: n.length, x: Math.round(r.x), y: r.y, bottom: r.bottom, show: Number(getComputedStyle(n[0]).opacity), inside: Number(getComputedStyle(n[0].querySelector(".fg-toast__content")).opacity), words: n[0].innerText.trim().length, pieces: [...document.querySelectorAll(".fg-toast__piece")].filter((p) => p.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && p.getBoundingClientRect().width > 1).length };`;
+const NOTE = `const n = ${NOTES}; if (!n.length) return null; const r = n[0].getBoundingClientRect(); return { n: n.length, x: Math.round(r.x + r.width / 2), y: r.y, bottom: r.bottom, show: Number(getComputedStyle(n[0]).opacity), inside: Number(getComputedStyle(n[0].querySelector(".fg-toast__content")).opacity), words: n[0].innerText.trim().length, pieces: [...document.querySelectorAll(".fg-toast__piece")].filter((p) => p.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && p.getBoundingClientRect().width > 1).length };`;
 function oneCard(t, seen, what) {
   t.ok(seen.length > 5, `${what}: nothing was seen`);
   t.ok(seen.every((f) => f.n === 1 && !f.pieces && f.words && f.inside === 1), `${what}: not one whole card all the way`);
-  t.equal(new Set(seen.map((f) => f.x)).size, 1, `${what}: places from side to side`);
+  t.ok(Math.max(...seen.map((f) => f.x)) - Math.min(...seen.map((f) => f.x)) <= 1, `${what}: it goes from side to side`);
   const y = seen.map((f) => Math.round(f.y));
-  t.ok(Math.max(...y) - Math.min(...y) <= 12, `${what}: it travels (${[...new Set(y)].join(", ")})`);
+  t.ok(Math.max(...y) - Math.min(...y) <= 48, `${what}: it travels (${[...new Set(y)].join(", ")})`);
 }
 
 export const cases = [
@@ -98,8 +105,8 @@ export const cases = [
     fresh: true,
     async run(e, t) {
       for (const time of ["first", "second"]) {
-        const seen = await t.frames(`const f = (() => { ${FLOAT(".fg-dialog .fg-swell__window")} })(); return f && { ...f, row: Number(getComputedStyle(document.querySelector(".na-account")).opacity) };`, () => e.click("css=.na-account"), 900);
-        comesAsOne(t, seen, `Settings, ${time} time`);
+        const seen = await t.frames(`const f = (() => { ${FLOAT(".fg-dialog")} })(); return f && { ...f, row: Number(getComputedStyle(document.querySelector(".na-account")).opacity) };`, () => e.click("css=.na-account"), 900);
+        comesAsOne(t, seen, `Settings, ${time} time`, { from: 0.2 }); // (out of the row that opened it)
         t.ok(seen.every((f) => f.row === 1), `Settings, ${time} time: the row that opened it was gone from the sidebar`);
         if (time === "first") await e.key("escape");
         else await e.click("Close Settings");
