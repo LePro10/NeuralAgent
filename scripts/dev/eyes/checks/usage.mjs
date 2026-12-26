@@ -97,7 +97,12 @@ export const cases = [
         t.ok(r.title, "a name that is cut off cannot be read");
       }
       await e.resize(1440, 900);
-      await press(e, "Hide token details");
+      // Another page and back: the details stand open as they were left.
+      await e.click("Agents");
+      await e.click("Usage");
+      await t.until(() => e.js(`return !!document.querySelector("${U} .na-usage__table table")`), "the details have folded behind one's back");
+      t.ok(await e.js(`return [...document.querySelectorAll("${U} button")].some((b) => b.innerText.trim() === "Token details" && b.getAttribute("aria-expanded") === "true")`), "the button does not say that it is open");
+      await press(e, "Token details");
       await t.until(() => e.js(`return !document.querySelector("${U} .na-usage__table table")`), "the table stays");
     },
   },

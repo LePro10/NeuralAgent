@@ -36,8 +36,11 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **What Claude asks opens in one movement**, on buttons that stay where they are, and the chat moves with it. "Always allow" has a check mark beside the buttons, in a small pane too. A question shows all its options there, and Deny always works.
 - **The chat has two edges** instead of four: your message, steps, code, tables and the prompt bar stand in one column. New words are uncovered by a light that travels over them.
 - The sidebar opens in one movement, and Settings is complete from the first moment.
-- **Files feels like Finder:** one line of controls, a list that keeps its place, arrow keys and letters, and links in a Markdown file open the file they name. What you type is kept until you save or discard it, also when you open another file, close the pane or quit the app.
+- **Files feels like Finder:** one line of controls, a list that keeps its place, arrow keys and letters, and a link to a file opens it there, from a Markdown file and from a chat. What you type is kept until you save or discard it, also when you open another file, close the pane or quit the app.
 - **PDF, sound and film open in the desktop app.**
+- **An open file follows what is on your computer.** When an agent changes it you see the new text, where you were reading. While you are writing, it says that the file has changed, or is gone, and touches nothing you typed. Folders and Changes follow too.
+- **The first start helps you along:** without a coding agent it says so and offers Claude Code, and one you install yourself is found when you come back to the window. The note about usage statistics stands in the sidebar and covers nothing.
+- **The Agents page says what each waiting agent asks**, and all of them can be answered there, not only the first ones. Pages are where you left them when you come back.
 - **Answering on the Agents page is safe and quick:** an answered row stays where it is until your mouse has left, so the next Allow never slides under it. Deny and Allow have their place from the start and stand in the same order as in the chat. If the list has just moved under your finger, Allow waits a second.
 - Usage reads a long history once and then only what is new, and counts agents with a config folder of their own.
 - **Updates finish while your agents run:** after an update the sidebar shows "Finish the update". One tap switches the background service, and your agents carry on in their conversations. If one is in the middle of something, or anything runs in a terminal (an editor, a server, a loop, a background job) or was left running by an agent, the app names it first and offers to wait until it is done. A few things look just like an empty terminal, such as a script waiting for a single key, so have a quick look before you switch.
@@ -99,6 +102,10 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - After you dragged a divider, panes opened or closed from your phone show up at once again.
 - A link inside a PDF opens in your browser; it could replace the app before.
 - A question on the Agents page that was scrolled away can be answered again when it comes back.
+- With a larger or smaller interface size, Settings, Files, Usage and the message field choose the layout that fits their room.
+- Files: Save in the note “… is not saved” writes the file you typed in; it named the file you opened next and saved nothing. Long logs no longer scroll sideways into nothing.
+- Settings: the backgrounds slide in with their pictures, Return in the search goes to the setting it found, and Voice says what dictation still needs.
+- Long paths in Settings, long folder names in Files and wide tables no longer run into what stands beside them, also in a small window with large type.
 - A question could be missing in an agent's own pane when the Agents page or the phone was open too.
 - "Show all of it" on a question that does not fit can be pressed.
 - Renaming an agent in the sidebar to a name with a space cut the name and sent the rest to that agent.

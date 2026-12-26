@@ -241,51 +241,38 @@
     min-width: 96px;
   }
 
-  /* An agent whose question is not known here: the way to it stands at the end of its line. */
-  .na-agent-row[data-asks] .na-agent-row__body:not(:has(.na-ask__text, .na-ask--coming)) {
-    flex-direction: row;
+  /* A question that is answered on the agent's screen: its words, and the way there at the end of the line. */
+  .na-ask__quick--words {
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--fg-space-4);
-    padding-block: var(--fg-space-2);
   }
 
-  .na-agent-row[data-asks] .na-agent-row__body:not(:has(.na-ask__text, .na-ask--coming)) > .na-agent-row__head {
-    flex: 1;
-  }
-
-  .na-agent-row__body:not(:has(.na-ask__text, .na-ask--coming)) .na-ask {
-    padding-block-start: 0;
-  }
-
-  .na-agent-row__body:not(:has(.na-ask__text, .na-ask--coming)) .na-ask__actions > * {
+  .na-ask__quick--words .na-ask__actions > * {
     min-width: 0;
   }
 
-  /* On a phone the name needs the room, and "Needs you" is the heading right above. */
-  @media (max-width: 480px) {
-    .na-agent-row[data-asks] .na-agent-row__body:not(:has(.na-ask__text, .na-ask--coming)) > .na-agent-row__head {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: 'open time' 'line line';
-    }
-
-    .na-agent-row[data-asks] .na-agent-row__body:not(:has(.na-ask__text, .na-ask--coming)) .na-agent-row__mark {
-      display: none;
-    }
-  }
-
-  /* In the buttons' place, as high and as wide as they are: nothing under it moves, and the second half of a
+  /* In the buttons' place, as high and as wide as they are: nothing under or beside it moves, and the second half of a
      double click lands on it and not on the row, which would open the agent. */
   .na-ask__sent {
-    display: flex;
+    display: grid;
     position: relative;
     z-index: 1;
-    justify-content: flex-end;
-    min-width: calc(2 * 96px + var(--fg-space-2));
     align-items: center;
     justify-self: end;
-    min-height: var(--fg-hit-min, 44px);
-    margin: 0;
     color: var(--fg-label-secondary);
+  }
+
+  .na-ask__sent > * {
+    grid-area: 1 / 1;
+  }
+
+  .na-ask__sent > p {
+    margin: 0;
+    text-align: end;
+  }
+
+  .na-ask__sent > .na-ask__actions {
+    visibility: hidden;
   }
 
   /* The room of the usual request (what it wants, one line of command, the buttons) until it is there. */
@@ -296,7 +283,12 @@
     min-height: calc(var(--fg-leading-body) + var(--fg-leading-footnote) + 20px + 2 * var(--fg-space-3) + var(--fg-hit-min, 44px) + var(--fg-space-1));
   }
 
-  .na-ask--coming > .na-ask__actions {
+  .na-ask--coming > .na-ask__text {
+    flex: 1;
+    align-self: flex-start;
+  }
+
+  .na-ask--coming > * {
     animation: na-ask-late 0.3s var(--fg-ease-out) 1.2s both;
   }
 
@@ -386,12 +378,6 @@
       grid-template-areas: 'open line time mark';
     }
 
-    /* An agent that waits without a known question stands on the same columns; Answer closes the line. */
-    .na-board .na-agent-row[data-asks] .na-agent-row__body:not(:has(.na-ask__text, .na-ask--coming)) > .na-agent-row__head {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) auto var(--fg-space-4);
-      grid-template-areas: 'open line time mark';
-    }
-
     .na-board .na-list:not([data-section='needs']) .na-agent-row__line {
       -webkit-line-clamp: 1;
       line-clamp: 1;
@@ -407,24 +393,61 @@
       min-height: 0;
     }
 
-    /* The answers stand beside what they are for, at the end of the line, as on the chat's card. */
+    /* A request belongs to its agent: it starts under the name (the mark's width and its gap), and the
+       project stands behind the name, as on the other rows. */
+    .na-board .na-list[data-section='needs'] .na-agent-row__head {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) var(--fg-space-12) var(--fg-space-4);
+      grid-template-areas: 'open line time mark';
+    }
+
+    .na-board .na-list[data-section='needs'] .na-agent-row__line {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+
+    .na-board .na-list[data-section='needs'] .na-agent-row__time {
+      justify-self: end;
+    }
+
+    .na-board .na-ask {
+      padding-inline-start: calc(16px + var(--fg-space-2));
+    }
+
+    /* The answers stand beside what they are for, on the command's line. */
     .na-board .na-ask__quick {
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: var(--fg-space-2) var(--fg-space-4);
+      gap: 0 var(--fg-space-4);
     }
 
     .na-board .na-ask__quick > * {
       grid-column: 1;
     }
 
+    .na-board .na-ask__quick:not(.na-ask__quick--words) > .na-ask__text:not(.na-ask__what) {
+      margin-block-end: var(--fg-space-2);
+    }
+
+    .na-board .na-ask__quick > .na-ask__what {
+      grid-row: 2;
+    }
+
+    .na-board .na-ask__quick > .na-ask__note {
+      grid-row: 3;
+      margin-block-start: var(--fg-space-1);
+    }
+
     .na-board .na-ask__quick > :is(.na-ask__actions, .na-ask__sent) {
-      grid-row: 1 / span 3;
+      grid-row: 2;
       grid-column: 2;
-      align-self: end;
+      align-self: center;
+    }
+
+    .na-board .na-ask__quick--words > :is(.na-ask__text, .na-ask__actions, .na-ask__sent) {
+      grid-row: 1;
+      align-self: center;
     }
 
     .na-board .na-ask__sent {
-      min-height: var(--fg-control-sm);
       font-size: var(--fg-text-subhead);
     }
 

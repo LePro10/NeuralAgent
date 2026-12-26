@@ -26,7 +26,7 @@ import { textDir } from "../../lib/textDir";
 import { canRewind } from "./actions";
 import { entryCache, gallery, isStopNote, latestTodo, sepLabel, textOf, toEntries, usesOf, type Entry, type OpenCalls, type Piece, type Turn } from "./entries";
 import { GalleryContext, NoImage, Pictures, Viewer, type Pic } from "./Images";
-import { copyText, Markdown, useExternalLinks } from "./Markdown";
+import { copyText, Markdown, useExternalLinks, useLinked } from "./Markdown";
 import { BlockNote, SystemEntry } from "./Notices";
 import { EditRows, StepRun, ToolRow } from "./Steps";
 import { modelName } from "./models";
@@ -139,6 +139,7 @@ const FRONT_MS = 1000;
  */
 function Say({ p, live, copy, all }: { p: Extract<Piece, { t: "text" }>; live: boolean; copy: boolean; all: string }) {
   const onLink = useExternalLinks();
+  const text = useLinked(p.text);
   const watched = useContext(ViewContext).watched;
   const [front, setFront] = useState(() => live && !!watched?.current);
   useEffect(() => {
@@ -148,7 +149,7 @@ function Say({ p, live, copy, all }: { p: Extract<Piece, { t: "text" }>; live: b
   }, [front]);
   return (
     <AgentMessage data-entry={p.key} dir={textDir(p.text)} className={cx("cc-say", copy && "cc-say--copy", front && "cc-say--comes")} copyText={copy ? all : undefined} onClickCapture={onLink}>
-      {p.text}
+      {text}
     </AgentMessage>
   );
 }

@@ -2,9 +2,10 @@
 // terminal), the agent CLIs that are installed, and the ones that can be installed with one click
 // (the install runs visibly in a pane, so every step can be seen and answered).
 import type { CatalogEntry, Profile, Session } from "@neuralagent/protocol";
-import { useLayoutMode } from "@neuralagent/ui";
+import { toast, useLayoutMode } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, ArrowUpRightIcon, Banner, Button, SegmentedControl, SettingRow, SettingsGroup, Skeleton } from "fluid-goo";
 import { useState } from "react";
+import { findAgents, useLookForAgents } from "../../lib/findAgents";
 import { builderAgents } from "../../lib/profiles";
 import { phoneRouter } from "../../lib/phoneRoute";
 import { closeSettings } from "../../lib/settingsRoute";
@@ -42,10 +43,14 @@ export function AgentsPanel() {
   const [refreshing, setRefreshing] = useState(false);
   const target = workspaces?.find((w) => w.id === installTarget) ?? workspaces?.[0];
 
+  // Installed somewhere else meanwhile: it stands in the list when the section opens.
+  useLookForAgents(true, 0);
+
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await client.req({ m: "catalog_refresh" });
+      const found = await findAgents(client);
+      toast(found.length ? `Found ${found.join(", ")}` : "No new agents found", { tone: found.length ? "success" : "neutral" });
     } catch (e) {
       fail(e);
     } finally {
@@ -128,6 +133,20 @@ export function AgentsPanel() {
         </SettingsGroup>
       )}
 
+      <SettingsGroup>
+        <SettingRow
+          data-setting="refresh"
+          label="Look for agents again"
+          description="Finds CLIs you installed outside NeuralAgent"
+          keywords={["refresh", "detect"]}
+          control={
+            <Button size="sm" variant="soft" loading={refreshing} leadingIcon={<ArrowClockwiseIcon />} onClick={() => void refresh()}>
+              Look again
+            </Button>
+          }
+        />
+      </SettingsGroup>
+
       {available.length > 0 && !target && (
         <Banner tone="warning" title={phone ? "Add a project first" : "Add a workspace first"}>
           Installs run there, so you see every step.
@@ -157,20 +176,6 @@ export function AgentsPanel() {
           ))}
         </SettingsGroup>
       )}
-
-      <SettingsGroup>
-        <SettingRow
-          data-setting="refresh"
-          label="Look for agents again"
-          description="Finds CLIs you installed outside NeuralAgent"
-          keywords={["refresh", "detect"]}
-          control={
-            <Button size="sm" variant="soft" loading={refreshing} leadingIcon={<ArrowClockwiseIcon />} onClick={() => void refresh()}>
-              Look again
-            </Button>
-          }
-        />
-      </SettingsGroup>
     </Stack>
   );
 }

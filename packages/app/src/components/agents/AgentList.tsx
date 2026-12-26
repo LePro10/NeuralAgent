@@ -7,6 +7,7 @@ import { Dialog } from "../Dialog";
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useNow } from "../../lib/agentui";
 import type { InboxItem } from "../../lib/inbox";
+import { useRemembered } from "../../lib/remember";
 import { useClient, useDaemon } from "../../lib/store";
 import { agentNumbers } from "../desktop/attention";
 import { useBackCloses } from "../phone/overlay";
@@ -21,9 +22,6 @@ export interface AgentSection {
   /** A long one shows its newest rows and "Show 23 more" (board.ts `fold`). */
   folds?: boolean;
 }
-
-/** How many waiting rows may follow their CLI's menu live (each is a conversation subscription). */
-const LIVE_ANSWERS = 4;
 
 export function AgentList({ sections, label, showProject = () => true, touch = false, onOpen, note }: {
   sections: AgentSection[];
@@ -43,7 +41,7 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
   const now = useNow(15000);
   const [closing, setClosing] = useState<Session | null>(null);
   const [renaming, setRenaming] = useState<Session | null>(null);
-  const [unfolded, setUnfolded] = useState(false);
+  const [unfolded, setUnfolded] = useRemembered("agents.unfolded", false);
   useBackCloses(closing !== null, () => setClosing(null));
   useBackCloses(renaming !== null, () => setRenaming(null));
   const fail = (e: unknown) => void toast((e as Error).message, { tone: "danger" });
@@ -88,7 +86,6 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
   const root = useRef<HTMLDivElement>(null);
   useSettle(root, JSON.stringify(list.map((sec) => [sec.id, sec.shown.map((i) => i.id)])));
 
-  let waiting = 0;
   return (
     <div ref={root} className="na-agents" role="group" aria-label={label} onKeyDown={onKeyDown}>
       {places.current.length === 0 && note}
@@ -97,13 +94,16 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
             key={sec.id}
             className="na-list"
             data-section={sec.id}
-            aria-label={sec.label}
+            aria-label={list.length > 1 || sec.id !== "others" ? sec.label : label}
             {...(sec.id === "needs" && { onPointerEnter: (e: PointerEvent) => e.pointerType === "mouse" && setResting(true), onPointerLeave: () => setResting(false) })}
           >
             {/* The tour points at the first agent that waits. */}
-            <h2 className="na-list__heading" data-tour={sec.id === "needs" ? "needs-you" : undefined}>
-              {sec.label}
-            </h2>
+            {/* (One quiet list and nothing else: "Other" than what? The page's own name says what they are.) */}
+            {(list.length > 1 || sec.id !== "others") && (
+              <h2 className="na-list__heading" data-tour={sec.id === "needs" ? "needs-you" : undefined}>
+                {sec.label}
+              </h2>
+            )}
             <ul className="na-list__rows">
               {sec.shown.map(({ s }) => (
                 <AgentRow
@@ -114,7 +114,6 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
                   now={now}
                   touch={touch}
                   held={held.has(s.id)}
-                  live={s.alive && s.status === "waiting" && waiting++ < LIVE_ANSWERS}
                   menu={menu(s)}
                   swipe={swipe(s)}
                   onOpen={() => onOpen(s.id)}
@@ -122,7 +121,7 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
               ))}
             </ul>
             {sec.folds && (sec.more > 0 || unfolded) && (
-              <Button size="sm" variant="plain" className="na-list__more" onClick={() => setUnfolded((o) => !o)}>
+              <Button size="sm" variant="plain" className="na-list__more" onClick={() => setUnfolded(!unfolded)}>
                 {unfolded ? "Show fewer" : `Show ${sec.more} more`}
               </Button>
             )}

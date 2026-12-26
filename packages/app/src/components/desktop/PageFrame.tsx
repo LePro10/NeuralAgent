@@ -22,6 +22,11 @@ import { createPortal } from "react-dom";
  */
 const WIDTH = 760 + 2 * 20;
 
+/** How far down each page was left, and who called there then, for as long as the app runs. */
+const places = new Map<string, { top: number; calls: string[] }>();
+
+const NOBODY: string[] = [];
+
 export interface FrameHost {
   /** Toolbar element for back + title. */
   lead: HTMLElement | null;
@@ -45,7 +50,7 @@ export function TitleText({ title, detail }: { title: ReactNode; detail?: ReactN
   );
 }
 
-export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, header, children, heading, scrollRef, scrollTopKey, className }: PageProps) {
+export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, header, children, heading, scrollRef, scrollTopKey, calls = NOBODY, className }: PageProps) {
   const host = useContext(FrameHostContext);
   const id = useId();
   const scroller = useRef<HTMLDivElement | null>(null);
@@ -60,6 +65,20 @@ export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, h
   }, [enter, leave, id]);
   const speaking = !!host && host.top === id;
 
+  // It comes back where it was left; with somebody new who calls, at the top, where they are.
+  const at = typeof title === "string" ? title : "";
+  const calling = useRef(calls);
+  calling.current = calls;
+  /** (Read as it scrolls: a page on its way out has no place any more.) */
+  const top = useRef(0);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const was = places.get(at);
+    if (el && was && calling.current.every((id) => was.calls.includes(id))) el.scrollTop = top.current = was.top;
+    return () => void (el && places.set(at, { top: top.current, calls: calling.current }));
+    // (Only when it comes and goes: another place while it is open moves nothing under the reader.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
@@ -76,6 +95,7 @@ export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, h
         scroller.current = n;
         if (scrollRef) scrollRef.current = n;
       }}
+      onScroll={(e) => e.target === e.currentTarget && (top.current = e.currentTarget.scrollTop)}
       className={"na-page" + (className ? ` ${className}` : "")}
     >
       {speaking &&

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { foldCrumbs, formatSize, linesText, linkedPath, moveBetween, pathFrom, relativeLinks } from "./model.ts";
+import { diskMoved, foldCrumbs, formatSize, linesText, linkedPath, linkedPlace, moveBetween, pathFrom, relativeLinks } from "./model.ts";
 
 test("a folder change knows which way it goes", () => {
   assert.equal(moveBetween("/a", "/a/src"), "in");
@@ -37,9 +37,37 @@ test("links in a file lead to files beside it, never to the web", () => {
   for (const href of ["https://x.dev/a.png", "//x.dev/a.png", "javascript:alert(1)", "data:image/png;base64,x", "#top", ""]) assert.equal(linkedPath("/p/a.md", href), null, href);
 });
 
+test("a link in a chat is a file or a folder of the agent's project", () => {
+  const file = (path: string, file: string) => ({ path, file });
+  assert.deepEqual(linkedPlace("/p", "./src/a.ts"), file("/p/src", "/p/src/a.ts"));
+  assert.deepEqual(linkedPlace("/p/", "README.md"), file("/p", "/p/README.md"));
+  assert.deepEqual(linkedPlace("/p", "./src/a.ts:42"), file("/p/src", "/p/src/a.ts"));
+  assert.deepEqual(linkedPlace("/p", "./src/a.ts:42:7"), file("/p/src", "/p/src/a.ts"));
+  assert.deepEqual(linkedPlace("/p", "/p/src/a.ts#L42-L50"), file("/p/src", "/p/src/a.ts"));
+  assert.deepEqual(linkedPlace("/p", "../other/b.md"), file("/other", "/other/b.md"));
+  assert.deepEqual(linkedPlace("/p", "./docs/"), { path: "/p/docs" });
+  assert.deepEqual(linkedPlace("/p", ".."), { path: "/" });
+  for (const href of ["https://x.dev/a.ts", "//x.dev", "file:///etc/hosts", "javascript:alert(1)", "mailto:x@y.z", "#top"]) assert.equal(linkedPlace("/p", href), null, href);
+});
+
 test("only links to files beside it are touched, and never code", () => {
   assert.equal(relativeLinks("[a](src/a.ts) [b](https://x.dev) [c](#top) [d](../d.md) [e](mailto:x@y.z)"), "[a](./src/a.ts) [b](https://x.dev) [c](#top) [d](../d.md) [e](mailto:x@y.z)");
   assert.equal(relativeLinks("`[a](b)` ![p](p.png)\n```\n[a](b)\n```\n[a](b)"), "`[a](b)` ![p](p.png)\n```\n[a](b)\n```\n[a](./b)");
+});
+
+test("an open file is read again when another one is on the computer", () => {
+  const shown = { mtime: 10, size: 5 };
+  const newer = { mtime: 11, size: 6 };
+  assert.equal(diskMoved(shown, shown, null, true), false);
+  assert.equal(diskMoved(shown, newer, null, true), true);
+  // Changed back to an older version (git checkout): another one all the same.
+  assert.equal(diskMoved(shown, { mtime: 9, size: 5 }, null, true), true);
+  assert.equal(diskMoved(shown, "gone", null, true), false);
+  // A picture that is still being written waits until it is the same in two looks.
+  assert.equal(diskMoved(shown, newer, null, false), false);
+  assert.equal(diskMoved(shown, { mtime: 12, size: 9 }, newer, false), false);
+  assert.equal(diskMoved(shown, newer, "gone", false), false);
+  assert.equal(diskMoved(shown, newer, { ...newer }, false), true);
 });
 
 test("an agent is told of a file from its own folder", () => {

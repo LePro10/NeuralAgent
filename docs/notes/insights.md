@@ -29,7 +29,8 @@ JSON. The log is redacted by `telemetry::redact` (tokens after `token=`/`key=`/â
 - `settings.usage_stats` (protocol `Settings`, `None` = on). Settings â†’ Privacy and support shows
   the exact ping (`diagnostics_preview { usage: true }`).
 - Debug builds never ping unless `NEURALAGENT_TELEMETRY=1`; `NEURALAGENT_TELEMETRY=0` always off.
-- One-time toast on the desktop (`packages/app/src/lib/usageNotice.ts`, localStorage `na-usage-notice`).
+- Said once on the desktop, in the sidebar above its foot (`packages/app/src/components/desktop/UsageNote.tsx`): OK,
+  Turn off, Details. It stands there until it is answered and never comes back (localStorage `na-usage-notice`).
 - The website: no cookie, so no banner. DNT / GPC are respected in the browser and on the relay.
   The demo frame and the Vite dev server send nothing; the demo's settings have the ping off.
 

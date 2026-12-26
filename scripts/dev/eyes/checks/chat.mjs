@@ -321,6 +321,8 @@ export const cases = [
         await start("dies");
         const said = await t.until(() => e.js(`return document.querySelector(".cc-over")?.innerText`), "it does not say why it ended", 8000);
         t.ok(/stopped with an error/.test(said) && /usage: ls/.test(said) && /Exit code 1/.test(said), `it says: ${said}`);
+        const bar = await e.js(`return document.querySelector(".cc-dock .na-pane__ended")?.innerText.trim()`);
+        t.equal(bar, "Restart", "the bar under it");
         const sid = await start("ask");
         await t.until(() => e.js(`return [...document.querySelectorAll(".cc-lead")].some((l) => l.innerText.includes("I am ready"))`), "the second agent did not come", 8000);
         await sleep(600);

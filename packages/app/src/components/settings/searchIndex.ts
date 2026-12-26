@@ -34,7 +34,7 @@ export const SECTIONS: SectionMeta[] = [
   { id: "mcp", group: "agents", title: "MCP servers", keywords: ["tools", "servers", "mcp", "connectors", "import"] },
   { id: "workspaces", group: "agents", title: "Workspaces", keywords: ["folders", "projects", "approve", "approved", "rename", "remove"] },
   { id: "neural", group: "general", title: "Neural", keywords: ["orchestrator", "model", "llm", "api key", "provider", "anthropic", "openai", "ollama", "neuralhub"] },
-  { id: "voice", group: "general", title: "Voice", keywords: ["dictation", ...(shelved ? [] : ["wake word", "hey neural"]), "speech", "microphone", "shortcut", "voice models"] },
+  { id: "voice", group: "general", title: "Voice", keywords: ["dictation", "speech", "microphone", "shortcut", "voice models"] },
   { id: "calls", group: "general", title: "Calls", keywords: ["call", "voice", "pace", "speed", "speaker", "earpiece", "audio"] },
   { id: "remote", group: "computer", title: "Remote access", keywords: ["phone", "devices", "pair", "pairing", "account", "sign in", "relay", "remote", "qr", "code"] },
   { id: "system", group: "computer", title: "System", keywords: ["permissions", "full disk access", "accessibility", "microphone", "autostart", "login", "boot", "startup", "service", "restart", "keep awake", "sleep", "resume", "advanced"] },

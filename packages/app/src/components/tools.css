@@ -159,7 +159,17 @@
    fluid-goo gap: Drawer has no prop for an opaque side drawer. */
 .na-reading-drawer {
   --fg-translucency: 0;
+  /* It lies on a pane and covers it to its edges: the same margin, the same corner, nothing looks out beside it. */
+  --fg-corner-radius: var(--fg-radius-lg);
   background-color: var(--fg-surface-raised);
+}
+
+:root[data-shell="desktop"] .fg-drawer--right {
+  --fg-drawer-inset: 8px;
+}
+/* An open diff is as wide as its row (the kit leaves room for the rings of buttons that are not there). */
+.na-changes .fg-cc-changes__detail.is-open > .fg-cc-changes__detail-inner {
+  padding-inline-end: 0;
 }
 
 /* Add workspace (AddWorkspace.tsx): rows with a bare symbol, not one coloured square per row. */

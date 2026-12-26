@@ -54,7 +54,7 @@ function SignIn({ remote }: { remote: RemoteState }) {
   };
   return (
     <>
-      <Banner tone="info" variant="material" title="Use your agents from your phone">
+      <Banner tone="info" variant="plain" title="Use your agents from your phone">
         Remote access is by invitation. Once you are approved, your phone and any browser with your account can see and steer the agents here, end-to-end encrypted.
       </Banner>
       {remote.error && <Banner tone="warning">{remote.error}</Banner>}

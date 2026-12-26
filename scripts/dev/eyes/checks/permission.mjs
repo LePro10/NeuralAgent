@@ -377,8 +377,9 @@ export const cases = [
       await e.click("wall");
       await sleep(900);
       const { answers } = await put(e, t, [ask.bash("pnpm test")], sid);
-      const [x, y] = await onCard(e, `const r = card.closest(".cc-composer").querySelector("textarea.fg-composer__input").getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]`);
-      await e.cmd({ cmd: "mouse", type: "click", x, y, count: 1, button: "left" });
+      // By hand: a press makes the pane the front one too (another pane may have been it before).
+      const at = await onCard(e, `const r = card.closest(".cc-composer").querySelector("textarea").getBoundingClientRect(); return [Math.round(r.left + 40), Math.round(r.top + r.height / 2)]`);
+      await e.click(`xy=${at}`);
       await read();
       const wide = () => e.js(`return Math.round([...document.querySelectorAll(".na-pane")].find((x) => x.innerText.includes("Write the release notes") && x.checkVisibility({ visibilityProperty: true })).getBoundingClientRect().width)`);
       const was = await wide();

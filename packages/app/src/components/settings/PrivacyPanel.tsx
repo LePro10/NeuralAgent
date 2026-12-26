@@ -7,6 +7,7 @@ import type { Diagnostics, DiagnosticsSent } from "@neuralagent/protocol";
 import { Banner, Button, LadybugIcon, SettingRow, SettingsGroup, TextArea, TextField, prefersReducedMotion } from "fluid-goo";
 import { useEffect, useRef, useState } from "react";
 import { isArchived } from "../../lib/archive";
+import { canCall } from "../../lib/callState";
 import { copyWithToast } from "../../lib/clipboard";
 import { EMPTY, contactOk, useReportDraft, wholeReport } from "../../lib/reportDraft";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
@@ -90,7 +91,10 @@ export function ReportForm() {
   const contact = draft.contact ?? account?.email ?? "";
   const write = useReportDraft.setState;
   const reachable = contactOk(contact);
-  const [left, setLeft] = useState(false);
+  // (Come back to a draft, the reason stands beside its field at once.)
+  const [left, setLeft] = useState(!!draft.contact);
+  // Shelved (lib/archive.ts) or without a model nobody has talked to Neural.
+  const neural = useDaemon((c) => !isArchived("neural") && canCall(c.state));
   const typeFirst = useTypeFirst();
   const report = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -105,7 +109,7 @@ export function ReportForm() {
     preview
       ? setPreview(null)
       : void client
-          .req<Diagnostics>({ m: "diagnostics_preview", p: { include_logs: logs, include_prompts: prompts, usage: false } })
+          .req<Diagnostics>({ m: "diagnostics_preview", p: { include_logs: logs, include_prompts: neural && prompts, usage: false } })
           .then((d) => setPreview(d.report))
           .catch(fail);
   const send = async () => {
@@ -113,7 +117,7 @@ export function ReportForm() {
     try {
       const r = await client.req<DiagnosticsSent>({
         m: "diagnostics_send",
-        p: { summary, details, contact: contact.trim() || undefined, include_logs: logs, include_prompts: prompts },
+        p: { summary, details, contact: contact.trim() || undefined, include_logs: logs, include_prompts: neural && prompts },
       });
       setSent({ id: r.id, contact: contact.trim() });
       write(EMPTY, true);
@@ -174,7 +178,7 @@ export function ReportForm() {
         footer="Always attached: versions, system, settings without keys, installed agent CLIs and how many agents run. Tokens, keys and your name are removed from the log."
       >
         <SwitchRow label="The service log" description="Its last few hundred lines" checked={logs} onChange={(logs) => write({ logs })} />
-        {!isArchived("neural") && <SwitchRow label="My recent Neural requests" description="Your last 20 messages to Neural" checked={prompts} onChange={(prompts) => write({ prompts })} />}
+        {neural && <SwitchRow label="My recent Neural requests" description="Your last 20 messages to Neural" checked={prompts} onChange={(prompts) => write({ prompts })} />}
       </SettingsGroup>
       <Actions>
         <Button variant="soft" onClick={look}>

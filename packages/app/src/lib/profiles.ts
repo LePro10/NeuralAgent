@@ -40,3 +40,14 @@ export function builderAgents(profiles: Profile[] | undefined, catalog: CatalogE
   const list = launchable(profiles, catalog).filter((p) => p.engine !== "shell");
   return [...list.filter((p) => p.id === defaultId), ...list.filter((p) => p.id !== defaultId)];
 }
+
+/** Whether a coding agent can be started here (the plain terminal is none). "unknown": the computer has not looked yet. */
+export function codingAgents(startable: readonly { engine: string }[], catalog: readonly CatalogEntry[] | undefined): "some" | "none" | "unknown" {
+  return startable.some((p) => p.engine !== "shell") ? "some" : catalog?.length ? "none" : "unknown";
+}
+
+/** The agent offered for installing where there is none: Claude Code, else the first there is a way for. */
+export const installable = (catalog: readonly CatalogEntry[] | undefined): CatalogEntry | undefined => {
+  const can = (catalog ?? []).filter((a) => !a.installed && a.install);
+  return can.find((a) => a.id === "claude") ?? can[0];
+};

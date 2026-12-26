@@ -12,7 +12,7 @@
 import type { CvPrompt, Session } from "@neuralagent/protocol";
 import { AllowDeny, haptic, useYesFirst } from "@neuralagent/ui";
 import { AgentStatusSymbol, Button, EllipsisIcon, Menu, SwipeActions, useContextMenu, type MenuEntry, type SwipeAction } from "fluid-goo";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
 import { humanError } from "../../lib/agentReason";
 import { agentSays, shortAgo } from "../../lib/agentui";
 import { sessionStateOf } from "../../lib/status";
@@ -38,8 +38,6 @@ export interface AgentRowProps {
   now: number;
   /** A finger: swipe for Stop and Close. A mouse: the menu button on hover. */
   touch: boolean;
-  /** Follow this agent's menu live (each is a conversation subscription). */
-  live: boolean;
   /** It asked, and stands there until the mouse has left (board.ts `holdPlaces`). */
   held?: boolean;
   menu: MenuEntry[];
@@ -49,7 +47,7 @@ export interface AgentRowProps {
 
 const MARK_LABEL = { needs: "Needs you", failed: "Failed", working: "Working", done: "Done" };
 
-export function AgentRow({ s, project, nth, now, touch, live, held, menu, swipe, onOpen }: AgentRowProps) {
+export function AgentRow({ s, project, nth, now, touch, held, menu, swipe, onOpen }: AgentRowProps) {
   const profile = useDaemon((c) => c.state?.profiles.find((p) => p.id === s.profile_id));
   const notices = useDaemon((c) => c.state?.orchestrator?.messages);
   const { getTriggerProps, menu: popup, open: popped, close } = useContextMenu<Session>({ items: menu, "aria-label": `More for ${s.title}` });
@@ -62,8 +60,7 @@ export function AgentRow({ s, project, nth, now, touch, live, held, menu, swipe,
   /** It asks, or its answered question still stands there. */
   const asks = waiting || !!held;
   // Only a working agent shows its screen's last line; at rest that is shell and CLI furniture.
-  // And what a waiting one was asked earlier is not its question.
-  const said = saidLine(s, agentSays({ ...s, last_line: undefined, prompt: state === "waiting" ? undefined : s.prompt }, notices));
+  const said = saidLine(s, agentSays({ ...s, last_line: undefined }, notices));
   const line = asks ? "" : failed ? humanError(said || saidLine(s, s.last_line ?? "")).text : working ? workingLine(s) : said;
   const word = state === "ended" ? "Ended" : "";
   // The sidebar's own vocabulary (attention.ts): needs, failed, working, done and not looked at.
@@ -96,7 +93,7 @@ export function AgentRow({ s, project, nth, now, touch, live, held, menu, swipe,
           </p>
         )}
       </div>
-      {asks && <Ask s={s} said={said} live={live && profile?.engine === "claude"} waiting={waiting} touch={touch} onOpen={onOpen} />}
+      {asks && <Ask s={s} said={said} live={s.alive && waiting && profile?.engine === "claude"} waiting={waiting} touch={touch} onOpen={onOpen} />}
     </div>
   );
 
@@ -112,6 +109,18 @@ export function AgentRow({ s, project, nth, now, touch, live, held, menu, swipe,
       {popup}
     </li>
   );
+}
+
+/** In sight, or a short way from it. */
+function useNear(el: HTMLElement | null): boolean {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (!el) return;
+    const io = new IntersectionObserver((es) => setNear(es.at(-1)!.isIntersecting), { rootMargin: "240px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [el]);
+  return near;
 }
 
 /** What an agent asks, followed live (only its menu; the transcript is not kept). */
@@ -151,6 +160,9 @@ function useAsked(sid: string, on: boolean): { asked: Asked; live: boolean } {
   return { asked, live };
 }
 
+/** How high each agent's last question stood, and since when it waited: coming back to the page, its row has that room at once. */
+const rooms = new Map<string, { since: number; high: number }>();
+
 /**
  * Under a waiting agent: what it asks, and Allow / Deny when that is a plain yes or no that stands
  * here whole. Anything else (a longer command, a change, options, a plan) is answered on the
@@ -160,19 +172,28 @@ function useAsked(sid: string, on: boolean): { asked: Asked; live: boolean } {
  */
 function Ask({ s, said, live, waiting, touch, onOpen }: { s: Session; said: string; live: boolean; waiting: boolean; touch: boolean; onOpen: () => void }) {
   const client = useClient();
-  const { asked, live: plays } = useAsked(s.id, live);
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const near = useNear(box);
+  // The menu of a row in sight is followed live (each is a conversation subscription); one further down keeps its room.
+  const { asked, live: plays } = useAsked(s.id, live && near);
   const { prompt, n } = asked;
   /** The request that was answered here. */
   const [sent, setSent] = useState(0);
   const quick = useMemo(() => quickAnswer(prompt), [prompt]);
-  const question = (prompt && promptQuestion(prompt)) || said;
+  const question = (prompt && promptQuestion(prompt)) || said || "Needs your answer";
   const size = touch ? undefined : "sm";
-  const box = useRef<HTMLDivElement>(null);
+  const since = s.status_since;
+  const room = rooms.get(s.id);
+  const whole = !live || asked.known;
+  useLayoutEffect(() => {
+    if (!whole || !box) return;
+    return () => void rooms.set(s.id, { since, high: box.offsetHeight });
+  }, [whole, box, s.id, since]);
   const choose = (a: string) => {
     haptic("select");
     setSent(n);
     // The button goes: the keyboard, if it was on it, stays with the row.
-    if (box.current?.contains(document.activeElement)) box.current.closest("[data-agent]")?.querySelector<HTMLElement>(".na-agent-row__open")?.focus({ preventScroll: true });
+    if (box?.contains(document.activeElement)) box.closest("[data-agent]")?.querySelector<HTMLElement>(".na-agent-row__open")?.focus({ preventScroll: true });
     const action = { k: "answer" as const, n: a, ...(prompt?.id ? { prompt_id: prompt.id } : {}) };
     act(client, s.id, plays, action, [{ write: a }]).catch((e: unknown) => (setSent(0), refused(e)));
   };
@@ -185,25 +206,31 @@ function Ask({ s, said, live, waiting, touch, onOpen }: { s: Session; said: stri
       </Button>
     </div>
   );
-  // For a moment nobody knows what is asked: the row keeps the room of the usual request. When that takes
-  // long (a slow connection), the way to the agent stands in it (agents.css).
-  if (live && !asked.known) return <div className="na-ask na-ask--coming">{answer}</div>;
+  // For a moment nobody knows the whole request: the row keeps the room of the usual one. When that takes long (a
+  // slow connection), what the computer said about it and the way to the agent stand in it (agents.css).
+  if (!whole)
+    return (
+      <div ref={setBox} className="na-ask na-ask--coming" style={{ minHeight: room?.since === since ? room.high : undefined }}>
+        <p className="na-ask__text">{question}</p>
+        {answer}
+      </div>
+    );
   return (
-    <div ref={box} className="na-ask">
+    <div ref={setBox} className="na-ask">
       {quick ? (
         done ? (
           <div className="na-ask__quick">
             <Request quick={quick} />
-            <Done word={done} />
+            <Done word={done} quick={quick} size={size} />
           </div>
         ) : (
           <Quick key={n} quick={quick} agent={s.title} size={size} choose={choose} />
         )
       ) : (
-        <div className="na-ask__quick">
+        <div className="na-ask__quick na-ask__quick--words">
           {question && <p className="na-ask__text">{question}</p>}
           {done ? (
-            <Done word={done} />
+            <Done word={done} size={size} />
           ) : (
             answer
           )}
@@ -213,11 +240,23 @@ function Ask({ s, said, live, waiting, touch, onOpen }: { s: Session; said: stri
   );
 }
 
-/** As high as the buttons it stands for. */
-const Done = ({ word }: { word: string }) => (
-  <p className="na-ask__sent" role="status">
-    {word}
-  </p>
+/** As high and as wide as the buttons it stands for: the request beside it keeps its lines. */
+const Done = ({ word, quick, size }: { word: string; quick?: QuickAnswer; size?: "sm" }) => (
+  <div className="na-ask__sent">
+    <p role="status">{word}</p>
+    <div className="na-ask__actions" aria-hidden inert>
+      {(!quick || quick.deny) && (
+        <Button variant="soft" size={size}>
+          {quick ? "Deny" : "Answer"}
+        </Button>
+      )}
+      {quick && (
+        <Button variant="primary" size={size}>
+          Allow
+        </Button>
+      )}
+    </div>
+  </div>
 );
 
 /** `id`: of the words that say what it is, for a screen reader on the answers. */

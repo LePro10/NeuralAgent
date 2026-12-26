@@ -42,8 +42,6 @@ export function FilesPane({
   chrome?: PaneChrome;
 }) {
   const ws = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId));
-  // What git says changes with the files: then the folder is read again.
-  const git = ws?.git ? `${ws.git.branch} ${ws.git.changed}` : undefined;
   const actions = useFileActions({ workspaceId, phone: false });
   const box = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(true);
@@ -157,7 +155,7 @@ export function FilesPane({
             slot={folderSlot}
             actions={actions}
             selected={lit}
-            stamp={git}
+            workspaceId={workspaceId}
             onListing={onListing}
             onOpenFolder={(p) => (setLit(open ?? undefined), onNavigate({ path: p, file: wide ? file : undefined }))}
             onOpenFile={(e) => onNavigate({ path, file: e.path })}

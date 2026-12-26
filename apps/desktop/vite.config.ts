@@ -1,11 +1,13 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { containerUnits } from "../../packages/app/src/lib/containerUnits";
 import { launchFrame } from "../../packages/app/src/lib/launchFrame";
 
 // Tauri expects a fixed port and must see Rust-side errors in the terminal.
 export default defineConfig({
   plugins: [react(), tailwindcss(), launchFrame()],
+  css: { postcss: { plugins: [containerUnits()] } },
   clearScreen: false,
   server: { port: 1420, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
   envPrefix: ["VITE_", "TAURI_ENV_"],

@@ -6,7 +6,7 @@ import { removalText } from "../../lib/workspaceWords";
 import { useLayoutMode } from "@neuralagent/ui";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
 import { addWorkspaceFlow } from "../AddWorkspace";
-import { Actions, Block, Path, Stack, SwitchRow, Value, fail, useConfirm } from "./kit";
+import { Actions, Block, Path, PathLine, Stack, SwitchRow, Value, fail, useConfirm } from "./kit";
 import { useSettingsNav } from "./nav";
 
 export function WorkspacesPanel() {
@@ -42,8 +42,18 @@ export function WorkspacesPanel() {
               iconColor={w.approved ? "blue" : "gray"}
               label={w.name}
               // A phone has no room for a folder beside its state: the state goes under the name, the folder is on its page.
-              description={phone ? about : <Path>{w.path}</Path>}
-              detail={phone ? undefined : about}
+              // (So does a narrow window: settings.css shows the state at the end of the row or under the folder.)
+              description={
+                phone ? (
+                  about
+                ) : (
+                  <>
+                    <PathLine>{w.path}</PathLine>
+                    {about && <span className="na-set-state--under">{about}</span>}
+                  </>
+                )
+              }
+              detail={phone || !about ? undefined : <span className="na-set-state--end">{about}</span>}
               onClick={() => nav.push(`ws-${w.id}`, w.name, <WorkspaceDetail id={w.id} />)}
             />
           );

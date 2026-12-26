@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useKeysAfter } from "../lib/keyboard";
 import { useChanges, useClient, useDaemon } from "../lib/store";
 import { useBackCloses } from "./phone/overlay";
+import { windowState } from "./workspace/windowState";
 
 /** fluid-goo gap: the kit knows four states; untracked files read as added, conflicts as modified. */
 const STATUS: Record<GitFileStatus, DiffFileStatus> = { modified: "modified", added: "added", untracked: "added", deleted: "deleted", renamed: "renamed", conflicted: "modified" };
@@ -46,11 +47,18 @@ export function ChangesSheet() {
   /** The diffs asked for since the list was read: after a refresh the old one stands until the new one is there. */
   const fetched = useRef(new Set<string>());
 
-  const load = useCallback(async () => {
+  const seen = useRef("");
+  /** `quiet`: nobody asked, so an answer that is the same draws nothing, and none leaves what stands there. */
+  const load = useCallback(async (quiet = false) => {
     if (!p) return;
-    setError(null);
+    if (!quiet) setError(null);
     try {
       const c = (await client.req({ m: "git_changes", p })) as GitChanges;
+      // Numbers count as numbers, as in Files: part 2 before part 10.
+      c.files.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: "base" }));
+      const said = JSON.stringify(c);
+      if (quiet && said === seen.current) return;
+      seen.current = said;
       fetched.current = new Set();
       setChanges(c);
       const asked = wanted;
@@ -58,11 +66,19 @@ export function ChangesSheet() {
       const hit = asked && c.files.find((f) => asked === f.path || asked.endsWith(`/${f.path}`));
       setExpanded((open) => (hit ? [hit.path] : open.filter((path) => c.files.some((f) => f.path === path))));
     } catch (e) {
+      if (quiet) return;
       setError((e as Error).message);
       setChanges(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, key]);
+
+  // The agents go on working under it: the list follows them.
+  useEffect(() => {
+    if (!key) return;
+    const t = setInterval(() => windowState().focused && void load(true), 4000);
+    return () => clearInterval(t);
+  }, [key, load]);
 
   useEffect(() => {
     setChanges(null);
