@@ -9,7 +9,7 @@ export const ROOT_PX = 15;
 
 /** `(max-width: 440px)` → `(max-width: 29.3334rem)`. An upper limit is rounded up and a lower one down: a box that is exactly on it still counts. */
 export const pxToRem = (query: string): string =>
-  query.replace(/(max-[\w-]+:\s*|<=?\s*)?(?<![\w.-])(\d*\.?\d+)px\b/g, (_, upper: string | undefined, n: string) => {
+  query.replace(/(max-(?:\w|-)+:\s*|<=?\s*)?(?<![\w.-])(\d*\.?\d+)px\b/g, (_, upper: string | undefined, n: string) => {
     const rem = (Number(n) / ROOT_PX) * 1e4;
     return `${upper ?? ""}${(upper ? Math.ceil(rem - 1e-6) : Math.floor(rem + 1e-6)) / 1e4}rem`;
   });
