@@ -3,18 +3,31 @@
 //! The reader thread feeds every chunk into the emulator and broadcasts it, both under the same
 //! lock, so `attach` can take a snapshot and subscribe without gaps or duplicates. `seq` is the
 //! number of output bytes so far; clients drop frames they already have.
+//!
+//! Input goes through one queue and its own writer thread: it arrives in the order it was given,
+//! and a program that does not read its input holds up nobody but itself.
 
+use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::num::NonZeroU16;
 use std::sync::Arc;
-use std::time::Instant;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use parking_lot::Mutex;
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tokio::sync::broadcast;
 
-const SCROLLBACK: usize = 5000;
+use crate::reflow::{self, Cut, Redraws};
+
+/// Input waiting for a program that does not read it; more is refused.
+const MAX_QUEUED: usize = 32 << 20;
+/// Agents take text and an Enter that arrive together for a paste, so Enter keeps this distance
+/// from longer text before it.
+const ENTER_GAP: Duration = Duration::from_millis(60);
+/// Typing clients remembered per terminal (see `Pty::type_in`).
+const MAX_TYPISTS: usize = 64;
 
 #[derive(Clone, Debug)]
 pub struct Chunk {
@@ -31,6 +44,44 @@ pub struct Spawn {
     pub env_remove: Vec<String>,
     pub cols: u16,
     pub rows: u16,
+    /// The program is the user's shell on this computer: programs run inside it.
+    pub shell: bool,
+    /// It runs on this computer, not over SSH.
+    pub here: bool,
+}
+
+/// What runs in the terminal right now.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Foreground {
+    /// The shell itself, taking single keys: it waits for a command.
+    Prompt,
+    /// The shell itself, but not at its prompt: between two commands of a loop, in `read`, or it computes.
+    Busy,
+    /// A command that runs and reads whole lines, if anything (a build, `sleep`).
+    Command(i32),
+    /// A program that takes single keys (an editor, a pager, an agent).
+    Interactive(i32),
+    /// Not a shell of this computer, or the system does not say (Windows).
+    Unknown,
+}
+
+impl Foreground {
+    /// The command in front, by process group.
+    pub fn job(self) -> Option<i32> {
+        match self {
+            Foreground::Command(job) | Foreground::Interactive(job) => Some(job),
+            Foreground::Prompt | Foreground::Busy | Foreground::Unknown => None,
+        }
+    }
+}
+
+/// How the terminal takes keys.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Keys {
+    /// One by one and unseen, as a line editor wants them.
+    pub single: bool,
+    /// Enter arrives as the end of a line.
+    pub enter: bool,
 }
 
 /// What the reader thread reports to the owner.
@@ -63,19 +114,37 @@ impl vt100::Callbacks for Hooks {
 struct Term {
     parser: vt100::Parser<Hooks>,
     seq: u64,
+    /// Rows cut at a narrower width (see `reflow`).
+    cuts: Vec<Cut>,
+}
+
+/// The way into the program: a queue that the writer thread empties.
+struct Input {
+    tx: std::sync::mpsc::Sender<Vec<u8>>,
+    /// Bytes not written yet.
+    queued: Arc<AtomicUsize>,
+    /// The program is gone.
+    broken: Arc<AtomicBool>,
+    /// Per typing client: the number of its last input taken, and when.
+    typists: HashMap<String, (u64, Instant)>,
 }
 
 pub struct Pty {
     term: Arc<Mutex<Term>>,
     tx: broadcast::Sender<Chunk>,
-    writer: Mutex<Box<dyn Write + Send>>,
+    input: Mutex<Input>,
+    shell: bool,
+    here: bool,
+    pid: Option<u32>,
     /// `None` once closed after the child exited (Windows, see `spawn`).
     master: Mutex<Option<Box<dyn MasterPty + Send>>>,
     /// Shared with the reader thread, which reaps the child even after the session was closed.
     child: Arc<Mutex<Box<dyn Child + Send + Sync>>>,
     /// Automatic cursor position answers: (ms after the request, bytes read then). For diagnosis.
     answers: Mutex<Vec<(u128, u64)>>,
-    pub last_input: Mutex<Option<Instant>>,
+    last_input: Arc<Mutex<Option<Instant>>>,
+    /// The newest size asked for and not applied yet (see `want_size`).
+    wanted: Mutex<Option<(u16, u16)>>,
 }
 
 fn nz(v: u16, fallback: u16) -> NonZeroU16 {
@@ -100,12 +169,37 @@ fn answer_cursor(pty: std::sync::Weak<Pty>, row: u16, col: u16) {
             p.answers.lock().push((asked.elapsed().as_millis(), seq));
             // One write: `write!` would send the pieces separately, and ConPTY does not
             // recognise a reply that arrives split up.
-            let reply = format!("\x1b[{};{}R", row + 1, col + 1);
-            let mut w = p.writer.lock();
-            let _ = w.write_all(reply.as_bytes());
-            let _ = w.flush();
+            let _ = p.write(format!("\x1b[{};{}R", row + 1, col + 1).as_bytes());
         }
     });
+}
+
+/// Writes the queued input, one piece per `write` call, until the terminal is dropped.
+fn write_input(mut w: Box<dyn Write + Send>, rx: std::sync::mpsc::Receiver<Vec<u8>>, input: InputState) {
+    let mut text: Option<Instant> = None;
+    while let Ok(data) = rx.recv() {
+        if data == b"\r"
+            && let Some(wait) = text.and_then(|t| ENTER_GAP.checked_sub(t.elapsed()))
+        {
+            std::thread::sleep(wait);
+        }
+        *input.last.lock() = Some(Instant::now());
+        let done = w.write_all(&data).and_then(|_| w.flush());
+        // Arrow keys and the like are several bytes too, but no text.
+        let key = data.starts_with(b"\x1b") && !data.starts_with(b"\x1b[200~");
+        text = (data.len() > 1 && !key).then(Instant::now);
+        input.queued.fetch_sub(data.len(), Ordering::Relaxed);
+        if done.is_err() {
+            input.broken.store(true, Ordering::Relaxed);
+            return;
+        }
+    }
+}
+
+struct InputState {
+    queued: Arc<AtomicUsize>,
+    broken: Arc<AtomicBool>,
+    last: Arc<Mutex<Option<Instant>>>,
 }
 
 impl Pty {
@@ -132,17 +226,34 @@ impl Pty {
         let writer = pair.master.take_writer().context("pty writer")?;
         let (tx, _) = broadcast::channel(1024);
         let term = Arc::new(Mutex::new(Term {
-            parser: vt100::Parser::new_with_callbacks(nz(size.rows, 24), nz(size.cols, 80), SCROLLBACK, Hooks::default()),
+            parser: vt100::Parser::new_with_callbacks(
+                nz(size.rows, 24),
+                nz(size.cols, 80),
+                reflow::scrollback(size.cols),
+                Hooks::default(),
+            ),
             seq: 0,
+            cuts: vec![],
         }));
+        let (input, input_rx) = std::sync::mpsc::channel();
+        let (queued, broken, last_input) = (Arc::default(), Arc::default(), Arc::default());
+        let state = InputState { queued: Arc::clone(&queued), broken: Arc::clone(&broken), last: Arc::clone(&last_input) };
+        std::thread::Builder::new()
+            .name("pty-write".into())
+            .spawn(move || write_input(writer, input_rx, state))
+            .context("spawn writer thread")?;
 
         let pty = Arc::new(Pty {
             term: term.clone(),
             tx: tx.clone(),
-            writer: Mutex::new(writer),
+            input: Mutex::new(Input { tx: input, queued, broken, typists: HashMap::new() }),
+            shell: spec.shell,
+            here: spec.here,
+            pid: child.process_id(),
             master: Mutex::new(Some(pair.master)),
             child: Arc::new(Mutex::new(child)),
-            last_input: Mutex::new(None),
+            last_input,
+            wanted: Mutex::new(None),
             answers: Mutex::new(Vec::new()),
         });
 
@@ -231,7 +342,7 @@ impl Pty {
         let rx = self.tx.subscribe();
         let screen = t.parser.screen();
         let (rows, cols) = screen.size();
-        (snapshot(screen), t.seq, (cols.get(), rows.get()), rx)
+        (snapshot(screen, &t.cuts), t.seq, (cols.get(), rows.get()), rx)
     }
 
     /// How much the program has printed (`Chunk.seq`): unchanged = it has drawn nothing since.
@@ -239,32 +350,129 @@ impl Pty {
         self.term.lock().seq
     }
 
+    /// Queues input: never waits, whatever the program does. Separate calls reach it as separate
+    /// writes, in this order.
     pub fn write(&self, data: &[u8]) -> Result<()> {
-        *self.last_input.lock() = Some(Instant::now());
-        let mut w = self.writer.lock();
-        w.write_all(data)?;
-        w.flush()?;
-        Ok(())
+        self.write_all(&[data])
     }
 
-    /// `rewrap`: long lines wrap into the new width, like in any terminal window. Not for agents'
-    /// screens: they redraw themselves by going up as many lines as they printed at the old width,
-    /// and rewrapped lines would leave ghosts of the old frame.
-    pub fn resize(&self, cols: u16, rows: u16, rewrap: bool) -> Result<()> {
-        let (cols, rows) = (cols.clamp(10, 1000), rows.clamp(2, 500));
+    /// Several pieces of input that nobody else's comes between.
+    pub fn write_all(&self, parts: &[&[u8]]) -> Result<()> {
+        push(&self.input.lock(), parts)
+    }
+
+    /// Input from a client that numbers it: `typist` is the client, `n` grows with everything it
+    /// types. Sent again after a lost connection it is taken only once (false: it was here before).
+    pub fn type_in(&self, data: &[u8], typist: &str, n: u64) -> Result<bool> {
+        let mut input = self.input.lock();
+        if input.typists.get(typist).is_some_and(|(last, _)| n <= *last) {
+            return Ok(false);
+        }
+        push(&input, &[data])?;
+        if input.typists.len() >= MAX_TYPISTS
+            && !input.typists.contains_key(typist)
+            && let Some(old) = input.typists.iter().min_by_key(|(_, (_, at))| *at).map(|(k, _)| k.clone())
         {
-            let mut t = self.term.lock();
-            let (r, c) = t.parser.screen().size();
-            if (r.get(), c.get()) == (rows, cols) {
-                return Ok(());
-            }
-            if rewrap && c.get() != cols && !t.parser.screen().alternate_screen() {
-                let hooks = std::mem::take(t.parser.callbacks_mut());
-                t.parser = rewrapped(t.parser.screen(), rows, cols, hooks);
-            } else {
-                t.parser.screen_mut().set_size(nz(rows, 24), nz(cols, 80));
+            input.typists.remove(&old);
+        }
+        input.typists.insert(typist.to_string(), (n, Instant::now()));
+        Ok(true)
+    }
+
+    /// Output right now is only the answer to a key, not work.
+    pub fn echoing(&self, bytes: usize) -> bool {
+        bytes < 64 && self.last_input.lock().is_some_and(|t| t.elapsed() < Duration::from_millis(120))
+    }
+
+    /// The user is using the keyboard here.
+    pub fn typing(&self) -> bool {
+        self.last_input.lock().is_some_and(|t| t.elapsed() < Duration::from_millis(1500))
+    }
+
+    /// Input went in lately, or is still on its way in.
+    pub fn typed_within(&self, d: Duration) -> bool {
+        self.input.lock().queued.load(Ordering::Relaxed) > 0 || self.last_input.lock().is_some_and(|t| t.elapsed() < d)
+    }
+
+    /// Whether the terminal hands out whole lines (`Some(true)`) or single keys. Unix only.
+    fn line_mode(&self) -> Option<bool> {
+        #[cfg(unix)]
+        return Some(self.mode()?.c_lflag & libc::ICANON != 0);
+        #[cfg(not(unix))]
+        None
+    }
+
+    pub fn keys(&self) -> Keys {
+        #[cfg(unix)]
+        if let Some(t) = self.mode() {
+            return Keys { single: t.c_lflag & (libc::ICANON | libc::ECHO) == 0, enter: t.c_iflag & libc::ICRNL != 0 };
+        }
+        Keys::default()
+    }
+
+    #[cfg(unix)]
+    fn mode(&self) -> Option<libc::termios> {
+        let fd = self.master.lock().as_ref()?.as_raw_fd()?;
+        // SAFETY: on unix the terminal keeps `master`, and with it this fd, as long as it lives.
+        let mut t = unsafe { std::mem::zeroed::<libc::termios>() };
+        let ok = unsafe { libc::tcgetattr(fd, &mut t) } == 0;
+        ok.then_some(t)
+    }
+
+    /// The user's shell on this computer runs in it.
+    pub fn is_shell(&self) -> bool {
+        self.shell
+    }
+
+    /// The process, if it is one of this computer.
+    pub fn pid(&self) -> Option<u32> {
+        self.pid.filter(|_| self.here)
+    }
+
+    pub fn foreground(&self) -> Foreground {
+        #[cfg(unix)]
+        if self.shell {
+            let job = self.master.lock().as_ref().and_then(|m| m.process_group_leader());
+            if let (Some(job), Some(shell)) = (job, self.pid) {
+                return match (job as u32 == shell, self.line_mode()) {
+                    (true, _) if self.keys().single => Foreground::Prompt,
+                    (true, _) => Foreground::Busy,
+                    (false, Some(false)) => Foreground::Interactive(job),
+                    (false, _) => Foreground::Command(job),
+                };
             }
         }
+        Foreground::Unknown
+    }
+
+    /// Announces a size before `resize` gets to it: while a window edge is dragged, sizes that a
+    /// newer one has replaced are skipped (rewrapping a long history takes some milliseconds).
+    pub fn want_size(&self, cols: u16, rows: u16) {
+        *self.wanted.lock() = Some((cols, rows));
+    }
+
+    pub fn resize(&self, cols: u16, rows: u16) -> Result<()> {
+        {
+            let mut wanted = self.wanted.lock();
+            if wanted.is_some_and(|w| w != (cols, rows)) {
+                return Ok(());
+            }
+            *wanted = None;
+        }
+        let (cols, rows) = (cols.clamp(10, 1000), rows.clamp(2, 500));
+        let redraws = match (self.line_mode(), self.foreground()) {
+            (Some(true), _) => Redraws::Nobody,
+            (_, Foreground::Prompt | Foreground::Busy) => Redraws::Prompt,
+            _ => Redraws::Program,
+        };
+        // Screen and terminal change together, or two clients could leave them at different sizes.
+        let mut t = self.term.lock();
+        let (r, c) = t.parser.screen().size();
+        if (r.get(), c.get()) == (rows, cols) {
+            return Ok(());
+        }
+        let Term { parser, cuts, .. } = &mut *t;
+        reflow::resize(parser, cuts, nz(cols, 80), nz(rows, 24), redraws);
         if let Some(m) = self.master.lock().as_ref() {
             m.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })?;
         }
@@ -319,70 +527,23 @@ impl Pty {
     }
 }
 
-/// The same terminal at another width. `set_size` cuts every line at a narrower one for good, and
-/// the view repaints from here: text printed in a wide pane stayed cut after it had been narrow.
-fn rewrapped(screen: &vt100::Screen, rows: u16, cols: u16, hooks: Hooks) -> vt100::Parser<Hooks> {
-    let (old_rows, old_cols) = (screen.size().0.get(), screen.size().1.get());
-    let (row, col) = screen.cursor_position();
-    let last = screen.rows(0, old_cols).enumerate().filter(|(_, r)| !r.trim_end().is_empty()).map(|(i, _)| i as u16).last().unwrap_or(0);
-    let below = old_rows - 1 - last.max(row);
-    let trimmed = |mut s: String| {
-        for _ in 0..below {
-            while s.ends_with("\x1b[m") {
-                s.truncate(s.len() - 3);
-            }
-            if s.ends_with('\n') {
-                s.pop();
-            }
-        }
-        s.replace('\n', "\r\n")
-    };
-    let mut all = String::new();
-    let mut state = vt100::capture::BasicFormattedCaptureState::new();
-    let _ = screen.write_contents_formatted_basic(&mut all, vt100::capture::BasicFormattedCaptureRange::Full(&mut state));
-
-    let mut p = vt100::Parser::new_with_callbacks(nz(rows, 24), nz(cols, 80), SCROLLBACK, hooks);
-    p.process(trimmed(all).as_bytes());
-    if screen.scrollback_len() > 0 && below > 0 {
-        // A cleared screen stays cleared: what had scrolled away does not come back into view.
-        let mut shown = vt100::Parser::new(nz(500, 500), nz(cols, 80), 0);
-        shown.process(trimmed(screen.contents_formatted_basic()).as_bytes());
-        let free = rows.saturating_sub(shown.screen().cursor_position().0 + 1);
-        if free > 0 {
-            p.process(format!("{}\x1b[{free}A", "\n".repeat(free.into())).as_bytes());
-        }
+fn push(input: &Input, parts: &[&[u8]]) -> Result<()> {
+    let bytes: usize = parts.iter().map(|p| p.len()).sum();
+    anyhow::ensure!(!input.broken.load(Ordering::Relaxed), "the program in this terminal has ended");
+    anyhow::ensure!(input.queued.load(Ordering::Relaxed) + bytes <= MAX_QUEUED, "the program in this terminal does not take input");
+    input.queued.fetch_add(bytes, Ordering::Relaxed);
+    for p in parts.iter().filter(|p| !p.is_empty()) {
+        input.tx.send(p.to_vec()).context("the program in this terminal has ended")?;
     }
-    // The cursor stands in the same place of the same line, wherever that line wraps now.
-    let line_start = |s: &vt100::Screen, mut r: u16| {
-        while r > 0 && s.row_wrapped(r - 1) {
-            r -= 1;
-        }
-        r
-    };
-    let below_it = (row..last).filter(|r| !screen.row_wrapped(*r)).count();
-    let at = (row - line_start(screen, row)) * old_cols + col;
-    let mut start = line_start(p.screen(), p.screen().cursor_position().0);
-    for _ in 0..below_it {
-        start = line_start(p.screen(), start.saturating_sub(1));
-    }
-    p.process(format!("\x1b[{};{}H", (start + at / cols).min(rows - 1) + 1, at % cols + 1).as_bytes());
-    if screen.hide_cursor() {
-        p.process(b"\x1b[?25l");
-    }
-    p.process(screen.attributes_formatted().as_bytes());
-    p.process(screen.input_mode_formatted().as_bytes());
-    p
+    Ok(())
 }
 
-fn snapshot(screen: &vt100::Screen) -> String {
+fn snapshot(screen: &vt100::Screen, cuts: &[Cut]) -> String {
     let mut out = String::from("\x1b[0m\x1b[H\x1b[2J\x1b[3J");
     if screen.alternate_screen() {
         out.push_str("\x1b[?1049h");
     } else {
-        let mut basic = String::new();
-        let mut state = vt100::capture::BasicFormattedCaptureState::new();
-        let _ = screen.write_contents_formatted_basic(&mut basic, vt100::capture::BasicFormattedCaptureRange::Full(&mut state));
-        out.push_str(&basic.replace('\n', "\r\n"));
+        out.push_str(&reflow::history(screen, cuts));
         out.push_str("\x1b[0m");
     }
     out.push_str(&screen.contents_formatted());
@@ -401,7 +562,7 @@ mod tests {
             p.process(format!("line {i}\r\n").as_bytes());
         }
         p.process(b"\x1b[31mred\x1b[0m");
-        let snap = snapshot(p.screen());
+        let snap = snapshot(p.screen(), &[]);
 
         let mut q = vt100::Parser::new(nz(5, 5), nz(20, 20), 100);
         q.process(snap.as_bytes());
@@ -410,64 +571,6 @@ mod tests {
         assert_eq!(q.screen().scrollback_len(), p.screen().scrollback_len());
         q.screen_mut().set_scrollback(100);
         assert!(q.screen().contents().starts_with("line 0"));
-    }
-
-    #[test]
-    fn a_narrow_pane_does_not_cut_the_text_for_good() {
-        let at = |rows, cols| vt100::Parser::new_with_callbacks(nz(rows, 24), nz(cols, 80), SCROLLBACK, Hooks::default());
-        let text = |p: &vt100::Parser<Hooks>| p.screen().contents().trim_end().to_string();
-        let long = "cargo test -p neuralagentd --lib status_watch::tests::a_long_name";
-        let mut p = at(10, 80);
-        p.process(format!("\x1b[32m$\x1b[0m {long}\r\nok\r\n$ ").as_bytes());
-        let narrow = rewrapped(p.screen(), 10, 30, Hooks::default());
-        assert_eq!(narrow.screen().size().1.get(), 30);
-        assert_eq!(
-            narrow.screen().rows(0, 30).take(4).collect::<Vec<_>>().concat().replace(' ', ""),
-            format!("${long}ok").replace(' ', "")
-        );
-        assert_eq!(narrow.screen().cursor_position().1, 2);
-        let wide = rewrapped(narrow.screen(), 10, 80, Hooks::default());
-        assert_eq!(text(&wide), text(&p));
-        assert_eq!(wide.screen().cursor_position(), p.screen().cursor_position());
-
-        // A half typed command that wraps, the cursor at its end and inside it, both ways.
-        let typed = "x".repeat(60);
-        for back in [0u16, 25] {
-            let mut p = at(10, 40);
-            p.process(format!("one\r\n$ {typed}").as_bytes());
-            let end = 62 - back;
-            p.process(format!("\x1b[{};{}H", 2 + end / 40, end % 40 + 1).as_bytes());
-            let wide = rewrapped(p.screen(), 10, 80, Hooks::default());
-            assert_eq!(wide.screen().cursor_position(), (1, end), "wide, {back} back");
-            let narrow = rewrapped(p.screen(), 10, 25, Hooks::default());
-            assert_eq!(narrow.screen().cursor_position(), (1 + end / 25, end % 25), "narrow, {back} back");
-        }
-
-        // The cursor above other lines (a progress display).
-        let mut p = at(10, 40);
-        p.process(format!("a\r\nb\r\n{typed}\r\nc\x1b[2;2H\x1b[?25l").as_bytes());
-        let wide = rewrapped(p.screen(), 10, 80, Hooks::default());
-        assert_eq!((wide.screen().cursor_position(), wide.screen().hide_cursor()), ((1, 1), true));
-
-        // Cleared with history above: the history stays above.
-        let mut p = at(5, 40);
-        for i in 0..12 {
-            p.process(format!("line {i}\r\n").as_bytes());
-        }
-        p.process(b"\x1b[H\x1b[2Jfresh\r\n$ ");
-        let narrow = rewrapped(p.screen(), 5, 20, Hooks::default());
-        assert_eq!(text(&narrow), "fresh\n$");
-        assert_eq!(narrow.screen().cursor_position(), (1, 2));
-
-        // A full screen that scrolls: the last lines stay in view.
-        let mut p = at(5, 40);
-        for i in 0..12 {
-            p.process(format!("line {i}\r\n").as_bytes());
-        }
-        p.process(b"$ ls");
-        let narrow = rewrapped(p.screen(), 5, 20, Hooks::default());
-        assert_eq!(text(&narrow), text(&p));
-        assert_eq!(narrow.screen().cursor_position(), p.screen().cursor_position());
     }
 
     #[test]
@@ -482,6 +585,8 @@ mod tests {
                 env_remove: vec![],
                 cols: 80,
                 rows: 24,
+                shell: false,
+                here: true,
             },
             move |n| {
                 if let PtyNote::Exited(c) = n {
@@ -497,10 +602,7 @@ mod tests {
             let (_, seq, _, _) = pty.attach();
             let raw = pty.attach().0;
             // Answer the cursor request by hand: if that unblocks it, the automatic answer never ran.
-            let wrote = {
-                let mut w = pty.writer.lock();
-                write!(w, "\x1b[1;1R").and_then(|_| w.flush()).map_err(|e| e.to_string())
-            };
+            let wrote = pty.write(b"\x1b[1;1R").map_err(|e| e.to_string());
             let later = rx.recv_timeout(std::time::Duration::from_secs(3));
             let (_, seq2, _, _) = pty.attach();
             panic!(

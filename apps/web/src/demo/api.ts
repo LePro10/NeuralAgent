@@ -53,6 +53,9 @@ export type DemoScene =
 
 export const SCENES: readonly DemoScene[] = ["grid", "permission", "phone", "neural", "files", "agents", "idle", "work", "ask", "answered", "done", "review"];
 
+/** The scenes a visitor can choose or link to. Neural is shelved in the app (D98): its scene stays, unseen. */
+export const SHOWN_SCENES: readonly DemoScene[] = SCENES.filter((s) => s !== "neural");
+
 /** The version the simulated computer and its app report (the site ships with this release). */
 export const DEMO_VERSION = typeof __NA_WEB__ !== "undefined" ? __NA_WEB__.version : "0.7.0"; // the workspace version, set at build time (vite.config.ts)
 
@@ -297,7 +300,7 @@ export const DESKTOP_PAGE: Readonly<Record<string, string>> = {
 export const parseView = (v: string | null | undefined): DemoView => (v === "phone" ? "phone" : "desk");
 
 /** Parse `scene`; unknown values give null. */
-export const parseScene = (v: string | null | undefined): DemoScene | null => (SCENES as readonly string[]).includes(v ?? "") ? (v as DemoScene) : null;
+export const parseScene = (v: string | null | undefined): DemoScene | null => (SHOWN_SCENES as readonly string[]).includes(v ?? "") ? (v as DemoScene) : null;
 
 const APPEARANCES: readonly string[] = ["dark", "light"];
 const SCHEMES: readonly string[] = ["night", "graphite", "midnight", "black", "dusk", "forest"];

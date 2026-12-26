@@ -300,10 +300,11 @@ while True:
                 env_remove: vec![],
                 cols: 100,
                 rows: 36,
+                shell: false,
+                here: true,
             };
             let pty = Pty::spawn(spec, |_| {}).unwrap();
-            let env = crate::env::LoginEnv { vars: Default::default(), shell: "/bin/sh".into(), home: dir.clone() };
-            let core = Core::load(crate::paths::Paths { root: dir.clone() }, env);
+            let core = crate::core::test_core_in(dir.clone());
             let rig = Rig { core, sid: "s1".into(), pty, log, dir };
             for _ in 0..200 {
                 if rig.pty.screen_text().contains("shortcuts") || dialog(&rig.pty.screen_text()).is_some() {

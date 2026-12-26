@@ -66,40 +66,26 @@ Then watch the Release workflow (`gh run watch`), deploy the relay (below), and 
 the version's section exists but is empty.
 
 ## Deploying the relay and website (by hand)
-CI pushes the relay image to GHCR, but the relay host cannot pull it yet (no read token). So deploy
-by hand from the repo root. The Dockerfile builds `apps/web` inside the image; build it locally
+CI pushes the relay image to GHCR; a host with a read token pulls it by itself (`deploy/relay/update.sh`).
+Without one, deploy by hand from the repo root. The Dockerfile builds `apps/web` inside the image; build it locally
 first anyway as a check. Agents: skill `deploy-web` (checks, rollback tag, verification).
 ```
-git ls-files -z | rsync -a --from0 --files-from=- ./ root@192.168.30.96:/opt/neuralagent/src/
-ssh root@192.168.30.96 'cd /opt/neuralagent/src && docker build -f deploy/relay/Dockerfile -t ghcr.io/lepro10/neuralagent-relay:latest . && cd /opt/neuralagent && docker compose up -d'
+export RELAY_HOST=user@relay.example.com RELAY_DIR=/opt/neuralagent     # yours; not in this repo
+git ls-files -z | rsync -a --from0 --files-from=- ./ "$RELAY_HOST:$RELAY_DIR/src/"
+ssh "$RELAY_HOST" "cd $RELAY_DIR/src && docker build -f deploy/relay/Dockerfile -t ghcr.io/lepro10/neuralagent-relay:latest . && cd $RELAY_DIR && docker compose up -d"
 ```
 Container `neuralagent-relay`, env in `/etc/neuralagent/relay.env`: never print it. Static files
 are served with `no-cache` (revalidate), and hashed `/assets/*` are immutable. So a deploy is live
 immediately, and open web remotes / Android apps show "Update → Reload" within a few minutes
 (they compare `/version.json` with their own build).
 
-## While GitHub Actions is blocked (billing / spending limit)
-State on 2026-10-30: tag `v0.2.1` is pushed, but Actions refused to start. 0.2.1 is **not
-published** on agent.neuralhub.dev (no Windows/Linux/Android builds, and the updater still offers
-nothing beyond 0.2.0). The user's Mac runs a locally built 0.2.1.
-- **Mac only, for the user's own machine**: build without updater artifacts (the signing key
-  lives only in GitHub secrets). Use a copy of `tauri.conf.json` with
-  `"bundle": { "createUpdaterArtifacts": false }`:
-  ```
-  pnpm --filter @neuralagent/desktop tauri build --target aarch64-apple-darwin --bundles app --config <no-updater conf>
-  ```
-  Then install with `scripts/dev/install-local.sh <path to NeuralAgent.app>` (log
-  `/tmp/na-install.log`). It quits the app, stops the daemon, replaces
-  `/Applications/NeuralAgent.app`, unregisters the build copies from Launch Services and starts the
-  app again. **Only when the user asks.** An agent session running inside NeuralAgent dies with
-  it: start it detached (`nohup … >/dev/null 2>&1 &`) as the very last action of the turn.
-- **Do not** upload a hand-built release to the relay. Updater signatures and the APK keystore
-  belong to CI.
-- **When billing works again**: re-run the Release workflow for the existing tag (GitHub →
-  Actions → Release → the v0.2.1 run → "Re-run all jobs", or `gh run rerun <id>`). Do not move
-  or re-create the tag. If a newer version is due anyway, just release it. The updater jumps
-  straight to the newest version, and the dialog shows all notes in between.
-- The website and changelog can still be deployed by hand at any time (section above).
+## When CI cannot build
+Do not upload a hand-built release to the relay: updater signatures and the APK keystore belong to CI.
+Wait and re-run the Release workflow for the existing tag (`gh run rerun <id>`); do not move or re-create
+the tag. A newer version may be released instead: the updater jumps to the newest one and shows all notes
+in between. The website can be deployed by hand at any time (above). A build for one Mac, without updater
+files: `tauri build --bundles app` with `"bundle": { "createUpdaterArtifacts": false }`, then
+`scripts/dev/install-local.sh <NeuralAgent.app>` (only when its owner asks).
 
 ## macOS signing (stable self-signed identity)
 
@@ -112,12 +98,11 @@ every build was a new app and lost them, with the fixed certificate they survive
   workflow imports it into a temporary keychain and passes `signingIdentity` to `tauri build`.
   Without the secrets a fork falls back to ad hoc; an official tag fails instead. The log prints the designated requirement
   (`certificate root = H"…"`): it must stay the same from release to release.
-- Backup: `~/.config/neuralagent-signing/cert.p12` on the owner's Mac, its password in the
-  login keychain (service "NeuralAgent code signing p12 password"). Valid until 2046. Losing
-  or replacing it makes every user grant the permissions once more.
+- Losing or replacing the certificate makes every user grant the permissions once more: keep a backup
+  outside the repo.
 - Switching identity (ad hoc → this one, or later to a Developer ID) costs one re-grant.
 - Checked 2026-10-31 (`scripts/macos-permissions.sh check`): the bundle, `MacOS/neuralagent` and
-  `MacOS/neuralagentd` all carry `certificate root = H"ce48dba0…"`; the app's requirement is
+  `MacOS/neuralagentd` all carry the same `certificate root`; the app's requirement is
   `identifier "dev.neuralhub.neuralagent" and certificate root = …`. Updates swap the whole
   bundle; that keeps grants because TCC matches the requirement, not the file.
 - The service binary's identity does not matter for permissions any more: since D59 the service

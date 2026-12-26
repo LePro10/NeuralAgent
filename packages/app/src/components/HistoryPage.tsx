@@ -6,7 +6,6 @@ import { byDay, plainText, shortAgo, useNow } from "../lib/agentui";
 import { phoneRouter } from "../lib/phoneRoute";
 import { useClient, useDaemon, useUi } from "../lib/store";
 import { EngineTile } from "./EngineTile";
-import { Glow } from "./Glow";
 
 /** The workspace whose folder holds `cwd` (the deepest one). */
 const holder = (workspaces: Workspace[], cwd: string) => {
@@ -69,7 +68,6 @@ export function HistoryPage({ project }: { project?: string } = {}) {
 
   return (
     <div className="relative h-full">
-      {!phone && <Glow tint="history" />}
       <Page title={scope ? "Past conversations" : "History"} eyebrow={scope ? scope.name : "Conversations"} header={<SearchField value={query} onChange={setQuery} placeholder="Search prompts, titles, folders" />}>
         <div className="flex flex-col gap-7 pt-2 pb-8">
           {hits === null ? (

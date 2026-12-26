@@ -1,30 +1,17 @@
 /**
- * The one look of every small menu (pull-down, context menu): an opaque
- * material card (readable over anything), 13px corners, rows that are 44px on
- * phones (iOS context menu) and 30px with a pointer. Labels left, icons right (as iOS does), a check column
- * on the left when the menu holds choices, tiny dim section labels, hairline
- * dividers, destructive rows in red.
+ * Menu rows: Fluid Goo's menu list (`fg-list`), same props as ours.
  *
- * Items arrive with an 18ms stagger after the card has started to grow.
+ * Rows are `fg-list__row` (icon leading as in the package, label, detail/shortcut trailing),
+ * sections `fg-list__heading`, dividers `fg-list__separator`, destructive rows `is-danger`. The
+ * highlight is the package's liquid drop (`fg-list__drop`, moved with `useLiquidEdges`): it
+ * follows the pointer and keyboard focus and turns the row's text white, as in Fluid Goo.
+ * Rows stay <button role="menuitem…"> so `menuKeys` (arrows, Home/End, letters) works unchanged.
+ * Touch rows are 44px.
  */
-import { motion, type Variants } from 'motion/react';
-import { Check } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState, useLayoutEffect, useRef } from 'react';
 import { cn } from '../../lib/cn';
-import { SPRING } from '../../lib/motion';
 import type { MenuEntry } from './Menu';
-import { byDesign } from '../../lib/design';
-import { FLUID_MENU_SURFACE, FluidMenuItems } from './MenuList.fluid';
-
-/** Surface of small menus: opaque material, so labels read over busy content. */
-const NEURAL_MENU_SURFACE = 'material rounded-menu p-1';
-export const MENU_SURFACE = byDesign<string>(NEURAL_MENU_SURFACE, FLUID_MENU_SURFACE);
-
-const list: Variants = { show: { transition: { staggerChildren: 0.018, delayChildren: 0.03 } } };
-const row: Variants = {
-  hide: { opacity: 0, y: -4, filter: 'blur(3px)' },
-  show: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.26, ease: [0.22, 1, 0.36, 1] } },
-};
+import { CheckmarkIcon, squashFor, useLiquidEdges } from 'fluid-goo';
 
 /** Approximate height of a list, for placing it above or below its trigger. */
 export function menuHeight(items: MenuEntry[], touch: boolean) {
@@ -33,66 +20,74 @@ export function menuHeight(items: MenuEntry[], touch: boolean) {
   return items.length * rowH + items.filter((e) => e.divider && !e.section).length * 9 + items.filter((e) => e.section).length * 24 + 8;
 }
 
-function NeuralMenuItems({ items, touch, onChoose, animate = true }: {
+/**
+ * Surface of small menus: Fluid Goo's list card (corners, rim, shadow, padding of `fg-list`) on its
+ * raised surface colour. No `fg-material`: that class sets `position: relative`, which would beat
+ * the callers' `absolute` (Composer, ModelPill), since Fluid Goo's CSS is unlayered.
+ */
+export const MENU_SURFACE = 'fg-list !min-w-0 bg-[var(--fg-surface-raised)]';
+
+export function MenuItems({ items, touch, onChoose }: {
   items: MenuEntry[];
-  /** Finger-sized rows. */
   touch: boolean;
   onChoose: (e: MenuEntry) => void;
   animate?: boolean;
 }) {
   const choices = items.some((e) => e.checked !== undefined);
-  const rich = items.some((e) => e.glyph && e.detail);
-  // The hover light is one liquid lens that glides from row to row (fluid-goo's menu feel), not a fill per row.
-  const lens = useId();
   const [hot, setHot] = useState<number | null>(null);
+  const rows = useRef<(HTMLButtonElement | null)[]>([]);
+  const drop = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+  const edges = useLiquidEdges((start, end, stretch) => {
+    const el = drop.current;
+    if (!el) return;
+    el.style.height = `${end - start}px`;
+    el.style.translate = `0 ${start}px`;
+    el.style.transform = `scaleX(${squashFor(stretch, 0.08, 0.05)})`;
+  });
+  useLayoutEffect(() => {
+    const el = drop.current;
+    const row = hot === null ? null : rows.current[hot];
+    if (!el) return;
+    el.style.opacity = row ? '1' : '0';
+    if (!row) return;
+    edges.moveTo(row.offsetTop, row.offsetTop + row.offsetHeight, { immediate: !placed.current });
+    placed.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hot]);
+  const danger = hot !== null && items[hot]?.destructive;
+
   return (
-    <motion.div variants={list} initial={animate ? 'hide' : false} animate="show" onPointerLeave={() => setHot(null)}>
+    <div className="relative" onPointerLeave={() => setHot(null)}>
+      <span ref={drop} aria-hidden="true" className="fg-list__drop !inset-x-0" style={{ opacity: 0, ...(danger ? { background: 'var(--fg-danger)' } : {}) }} />
       {items.map((e, i) => (
-        <motion.div key={`${e.id ?? e.label}-${i}`} variants={row} role="none"
-          onPointerEnter={(ev) => { if (ev.pointerType === 'mouse' && !e.disabled) setHot(i); }} onFocusCapture={() => setHot(i)}>
-          {e.divider && !e.section && i > 0 && <div className="mx-2.5 my-1 h-[var(--hair)] bg-line" />}
-          {e.section && <div className={cn('px-2.5 pb-0.5 text-caption text-dim', i > 0 ? 'mt-1 border-t-hair border-line pt-2' : 'pt-1')}>{e.section}</div>}
+        <div key={`${e.id ?? e.label}-${i}`} role="none">
+          {e.divider && !e.section && i > 0 && <div className="fg-list__separator" role="separator" />}
+          {e.section && <div className={cn('fg-list__heading', i > 0 && 'mt-1')} role="presentation">{e.section}</div>}
           <button
+            ref={(n) => { rows.current[i] = n; }}
             type="button"
             disabled={e.disabled}
             role={e.checked === undefined ? 'menuitem' : e.kind === 'check' ? 'menuitemcheckbox' : 'menuitemradio'}
             aria-checked={e.checked}
             onClick={() => onChoose(e)}
-            className={cn(
-              'relative isolate flex w-full items-center gap-2 rounded-item px-2.5 text-left outline-none transition-colors duration-100',
-              'active:bg-press disabled:opacity-35',
-              touch ? 'text-body' : 'text-chip',
-              rich ? (touch ? 'min-h-[52px] py-1' : 'min-h-10 py-1') : touch ? 'h-11' : 'h-[30px]',
-              e.destructive ? 'text-danger' : 'text-bright',
-            )}
+            onPointerMove={(ev) => { if (ev.pointerType === 'mouse' && !e.disabled && hot !== i) setHot(i); }}
+            onFocus={() => setHot(i)}
+            onBlur={() => setHot((h) => (h === i ? null : h))}
+            className={cn('fg-list__row w-full border-0 bg-transparent text-left font-[inherit] outline-none',
+              touch && '!min-h-11', e.destructive && 'is-danger', e.disabled && 'is-disabled', hot === i && 'is-active')}
           >
-            {hot === i && (
-              <motion.span aria-hidden="true" layoutId={`mh-${lens}`} className="absolute inset-0 -z-10 rounded-item bg-lens" transition={SPRING.goo} />
-            )}
-            {choices && (
-              <span className="grid w-3.5 shrink-0 place-items-center text-bright">
-                {e.checked && <Check size={12} strokeWidth={2.2} />}
-              </span>
-            )}
-            {e.glyph && <span className="shrink-0">{e.glyph}</span>}
-            {rich ? (
-              <span className="min-w-0 flex-1">
-                <span className="block truncate leading-tight">{e.label}</span>
-                {e.detail && <span className="block truncate text-caption leading-tight text-dim">{e.detail}</span>}
-              </span>
-            ) : (
-              <>
-                <span className="min-w-0 flex-1 truncate">{e.label}</span>
-                {e.detail && <span className="max-w-[45%] truncate text-meta text-dim">{e.detail}</span>}
-              </>
-            )}
-            {!touch && e.shortcut && <kbd className="font-mono text-tiny text-faint">{e.shortcut}</kbd>}
-            {e.Icon && <e.Icon size={14} strokeWidth={1.6} className={cn('shrink-0', touch && 'size-icon-sm', e.destructive ? '' : 'text-dim')} />}
+            {choices && <span className="grid w-4 shrink-0 place-items-center">{e.checked && <CheckmarkIcon size={13} weight="bold" />}</span>}
+            {e.glyph ? <span className="fg-list__icon">{e.glyph}</span> : e.Icon && <span className="fg-list__icon"><e.Icon strokeWidth={1.75} /></span>}
+            <span className="fg-list__text">
+              <span className="fg-list__label truncate">{e.label}</span>
+              {e.detail && e.glyph && <span className="fg-list__description truncate">{e.detail}</span>}
+            </span>
+            {e.detail && !e.glyph && <span className="fg-list__trailing max-w-[45%] truncate">{e.detail}</span>}
+            {!touch && e.shortcut && <kbd className="fg-list__trailing fg-list__kbd">{e.shortcut}</kbd>}
           </button>
-        </motion.div>
+        </div>
       ))}
-    </motion.div>
+    </div>
   );
 }
-
-export const MenuItems = byDesign(NeuralMenuItems, FluidMenuItems);

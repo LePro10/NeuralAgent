@@ -241,9 +241,14 @@ fn row_shows(label: &str, text: &str) -> bool {
 }
 
 impl Core {
+    /// Held while keys are pressed in this session for an action or a prompt.
+    pub(crate) fn acting(&self, sid: &str) -> Arc<tokio::sync::Mutex<()>> {
+        self.cv.action_locks.lock().entry(sid.to_string()).or_default().clone()
+    }
+
     pub async fn cv_action(self: &Arc<Self>, sid: &Id, action: CvAction) -> Result<(), ApiError> {
         let pty = self.pty(sid)?;
-        let lock = self.cv.action_locks.lock().entry(sid.clone()).or_default().clone();
+        let lock = self.acting(sid);
         let one_at_a_time = lock.lock_owned().await;
         if matches!(action, CvAction::TakeBack) {
             return self.cv_take_back(sid, &pty, one_at_a_time).await;

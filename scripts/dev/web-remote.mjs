@@ -11,11 +11,12 @@
 // (computers list, workspace, Agents, Settings). `--keep` leaves relay + daemon running
 // until Ctrl+C (to explore by hand at http://127.0.0.1:<relay-port>/app/). Everything runs in a
 // fresh /tmp/na-web-remote-* folder and is stopped at the end.
+import "../net/self.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, openSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { ROOT, connect, daemonBin, isPhone, launchBrowser, montage, openPage, relayBin, sleep, tap, waitForFile } from "./lib.mjs";
+import { ROOT, cleanEnv, connect, daemonBin, isPhone, launchBrowser, montage, openPage, pageFaults, phoneTab, relayBin, skipTour, sleep, tap, waitForFile } from "./lib.mjs";
 
 const { values: o } = parseArgs({
   options: {
@@ -38,7 +39,7 @@ const tmp = mkdtempSync("/tmp/na-web-remote-");
 mkdirSync(join(tmp, "proj"));
 const procs = [];
 const run = (bin, args, env, log) => {
-  const p = spawn(bin, args, { env: { ...process.env, RUST_LOG: "info", ...env }, stdio: ["ignore", "ignore", openSync(join(tmp, log), "w")] });
+  const p = spawn(bin, args, { env: cleanEnv({ RUST_LOG: "info", ...env }), stdio: ["ignore", "ignore", openSync(join(tmp, log), "w")] });
   procs.push(p);
 };
 const stopAll = () => procs.forEach((p) => p.kill("SIGTERM"));
@@ -50,7 +51,7 @@ run(daemonBin(), ["serve"], { NEURALAGENT_HOME: join(tmp, "home"), NEURALAGENT_R
 await waitForFile(join(tmp, "home/daemon.json"));
 await sleep(500);
 
-// The computer: signed in with the test login, one workspace with a shell.
+// The computer: signed in with the test login, one project with a shell.
 const d = await connect(join(tmp, "home"), { name: "web-remote" });
 const { url } = await d.req("remote_sign_in", { provider: "test" });
 const r = await fetch(`${url}&email=owner@example.com&name=Owner`);
@@ -79,10 +80,15 @@ for (const dev of o.devices.split(",")) {
       await p.screenshot({ path });
       files.push(path);
       console.log("shot", path);
+      for (const f of await pageFaults(p)) {
+        failed++;
+        console.log(`ERR ${prefix}-${name}: ${f}`);
+      }
     };
     try {
       await p.goto(`${RELAY}/app/`);
       await p.waitForSelector("#test-email");
+      await p.waitForFunction(() => (document.getElementById("na-launch")?.dataset.phase ?? "gone") === "gone");
       await shot("1-signin");
       await p.fill("#test-email", "owner@example.com");
       await p.getByRole("button", { name: "Test sign-in" }).click();
@@ -90,22 +96,22 @@ for (const dev of o.devices.split(",")) {
       await sleep(800);
       await shot("2-computers");
       await p.getByText("Online").first().click();
-      await sleep(5000);
+      // The app itself, over the sealed connection: its navigation is up.
+      await (phone ? phoneTab(p, "Agents") : p.locator('nav :text-is("proj")').first()).waitFor({ timeout: 30000 });
+      await sleep(1500);
       await shot("3-app");
+      await skipTour(p, phone);
       if (phone) {
-        await tap(p, p.locator('[role=tab][aria-label="Agents"]').first(), true);
-        await sleep(1200);
-        await shot("4-agents");
-        await tap(p, p.locator('[role=tab][aria-label="Settings"]').first(), true);
-        await sleep(1200);
-        await shot("5-settings");
-      } else {
-        const proj = p.locator('nav :text-is("proj")').first();
-        if (await proj.count()) {
-          await proj.click();
-          await sleep(2000);
-          await shot("4-workspace");
+        for (const [i, name] of ["Projects", "Settings", "Agents"].entries()) {
+          await tap(p, phoneTab(p, name), true);
+          await sleep(1200);
+          await shot(`${4 + i}-${name.toLowerCase()}`);
         }
+      } else {
+        await p.locator('nav :text-is("proj")').first().click();
+        await p.waitForFunction(() => document.querySelector(".xterm") !== null);
+        await sleep(1500);
+        await shot("4-project");
       }
     } catch (e) {
       failed++;
@@ -113,6 +119,7 @@ for (const dev of o.devices.split(",")) {
       await p.screenshot({ path: join(out, `${prefix}-zz-error.png`) }).catch(() => {});
     }
     for (const e of errors.slice(0, 5)) console.log(`  ${prefix} ${e}`);
+    if (errors.some((e) => e.startsWith("pageerror"))) failed++;
     await ctx.close();
   }
 }

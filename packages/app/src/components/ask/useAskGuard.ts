@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { useOnScreen } from "../workspace/onScreen";
-import { armedAt, arming, press, READ_MS, type Arming } from "./arming";
+import { armedAt, arming, press, PUSH_MS, READ_MS, type Arming } from "./arming";
 import { ACTIONS, footOf, look, readable, type Look } from "./look";
 
 export const isMac = () => typeof navigator !== "undefined" && /^(Mac|iP)/.test(navigator.platform);
@@ -26,6 +26,8 @@ const presses: { x: number; y: number; t: number }[] = [];
 /** A mouse or finger went down and its click has not come yet. */
 let pressing = false;
 let confirmKeys: number[] = [];
+/** When something was last scrolled: what moves then, the reader moves. */
+let scrolledAt = -Infinity;
 if (typeof window !== "undefined") {
   window.addEventListener(
     "pointerdown",
@@ -39,8 +41,11 @@ if (typeof window !== "undefined") {
   // (After the click itself has been handled; a press that ends in no click is over a moment after its end.)
   const over = () => setTimeout(() => (pressing = false), 60);
   for (const e of ["pointerup", "pointercancel", "click"]) window.addEventListener(e, over, { capture: true, passive: true });
+  window.addEventListener("scroll", () => void (scrolledAt = performance.now()), { capture: true, passive: true });
   window.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (confirmKeys = [...confirmKeys.slice(-7), performance.now()]), { capture: true, passive: true });
 }
+/** The cards that stand in lists, and since when. */
+const listed = new Map<HTMLElement, number>();
 /** How long a card takes to grow to its buttons, on a phone too. */
 const OPENING_MS = 450;
 /** However early its first words were there: all of them stand this long before it is armed. */
@@ -244,6 +249,9 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     /** Until when some of its words were still cut off. */
     let whole = came;
     a.current = arming(came, false, pressedOn(root.getBoundingClientRect(), came));
+    // Between others that stood there already: it may stand where another one's Allow was.
+    if (!gate && [...listed.values()].some((since) => came - since > PUSH_MS)) a.current.pushed = came;
+    if (!gate) listed.set(root, came);
 
     const placeOf = () => {
       const [h, v] = [home.getBoundingClientRect(), window.visualViewport];
@@ -298,7 +306,8 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       const slept = wall - clock > 1200;
       clock = wall;
       const here = placeOf();
-      if (here !== place) {
+      const resized = here !== place;
+      if (resized) {
         // Another size: whatever did not fit may fit now.
         const first = place === "";
         [place, short, settled] = [here, null, t];
@@ -327,8 +336,9 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       // (As it opens it grows into its place: nobody aimed at its buttons before they were there.)
       if (t - came < OPENING_MS) at = r;
       else if (Math.abs(r.top - at.top) >= SLID || Math.abs(r.left - at.left) >= SLID) {
+        const pushed = !gate && !resized && Math.abs(r.top - at.top) >= SLID && t - scrolledAt > 200;
         at = r;
-        a.current = { ...a.current, moved: t };
+        a.current = { ...a.current, [pushed ? "pushed" : "moved"]: t };
       }
       // (It grows into its place: what was pressed there just before counts for all of it.)
       a.current = { ...a.current, before: Math.max(a.current.before, pressedOn(root.getBoundingClientRect(), came)) };
@@ -352,7 +362,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       if (l.lost || l.tight) whole = t;
       const shown = !seen ? null : since === null ? (opening ? Math.max(came, whole - READ_MS + WHOLE_MS) : t) : slept ? t : since;
       if (shown !== since) a.current = { ...a.current, shown };
-      if (shown !== since || a.current.moved === t) tell();
+      if (shown !== since || a.current.moved === t || a.current.pushed === t) tell();
     };
     measure.current = now;
     now();
@@ -380,6 +390,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     return () => {
       cancelAnimationFrame(frame);
       clearInterval(poll);
+      listed.delete(root);
       window.removeEventListener("focus", front);
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("resize", now);

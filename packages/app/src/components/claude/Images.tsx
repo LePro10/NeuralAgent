@@ -346,6 +346,9 @@ export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; o
   const [i, setI] = useState(start);
   const pic = pics[i]!;
   const { state, retry, broken } = useImage(pic.img, true);
+  // The neighbours load ahead: a swipe shows them at once.
+  useImage(pics[i - 1]?.img, true);
+  useImage(pics[i + 1]?.img, true);
   const [t, put] = useState<Place>(WHOLE);
   /** Moves the picture, never past its own edge. */
   const setT = useCallback((f: (cur: Place) => Place) => {

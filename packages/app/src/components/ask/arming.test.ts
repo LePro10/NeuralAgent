@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arming, armedAt, BEAT_MS, CALM_MS, MOVE_MS, press, READ_MS } from "./arming.ts";
+import { arming, armedAt, BEAT_MS, CALM_MS, MOVE_MS, press, PUSH_MS, READ_MS } from "./arming.ts";
 
 test("a press before the card can have been read does nothing, and does not make the wait longer", () => {
   let r = press(arming(1000, true), 1100);
@@ -47,6 +47,18 @@ test("what cannot be seen or has just moved is not armed", () => {
   const a = { ...arming(0, true), moved: 2000 };
   assert.equal(press(a, 2000 + MOVE_MS - 1).ok, false);
   assert.equal(press(a, 2000 + MOVE_MS).ok, true);
+});
+
+test("in a list: what the list moved waits a second, what the reader scrolled only a moment", () => {
+  const stood = arming(0, true);
+  const pushed = { ...stood, pushed: 5000 };
+  assert.equal(press(pushed, 5900).ok, false);
+  assert.equal(press(pushed, 5000 + PUSH_MS).ok, true);
+  assert.equal(press({ ...stood, moved: 5000 }, 5000 + MOVE_MS).ok, true);
+  // Scrolling never shortens the wait of a row that was just pushed or has just appeared.
+  assert.equal(press({ ...pushed, moved: 5100 }, 5500).ok, false);
+  assert.equal(armedAt({ ...arming(0, true), moved: 50 }), READ_MS);
+  assert.ok(PUSH_MS > READ_MS + CALM_MS);
 });
 
 test("the wait lies between what a hand cannot stop and what a reader needs", () => {

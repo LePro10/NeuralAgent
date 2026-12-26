@@ -3,7 +3,7 @@
 import type { DaemonClient } from "@neuralagent/protocol";
 import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
 import { useUi } from "../../lib/store";
-import type { TourAction } from "../../lib/tours";
+import { isWindow, type TourAction } from "../../lib/tours";
 import { sortWorkspaces } from "../desktop/attention";
 
 /** Laid out, not hidden or transparent (also by an ancestor), and inside the window. */
@@ -33,9 +33,9 @@ export function visibleEl(selector: string): HTMLElement | null {
 
 export const onScreen = (selector: string) => visibleEl(selector) !== null;
 
-/** A dialog, sheet, the palette or a menu is up: a start moment does not cover it. (A question in a workspace that
- *  is kept ready behind the one on screen is not up.) */
-export const modalUp = () => [...document.querySelectorAll('[aria-modal="true"], [role="alertdialog"], [role="menu"]')].some(isVisible);
+/** A dialog, sheet, the palette or a menu is up: a start moment does not cover it. (Not up: a question in a workspace
+ *  that is kept ready behind the one on screen, and one that stands in its chat, `isWindow`.) */
+export const modalUp = () => [...document.querySelectorAll('[aria-modal="true"], [role="alertdialog"], [role="menu"]')].some((el) => isWindow(el) && isVisible(el));
 
 /** What a preparation did: null for nothing; `undo` puts back what should not stay (the sidebar). */
 export type Prepared = { undo?: () => void } | null;

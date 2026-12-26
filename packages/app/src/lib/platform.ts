@@ -44,6 +44,8 @@ export interface Platform {
     silent?: (on: boolean) => void;
     /** Which agents wake this device, kept on the relay so a closed app gets it right (R24). */
     scope?: { get: () => Promise<NotifyScope>; set: (s: NotifyScope) => Promise<NotifyScope> };
+    /** Opens the phone's settings for this app's notifications; rejects where it cannot. */
+    openSettings?: () => Promise<void>;
     /** This device's relay id: attention events say which device drove the agent (`by`). */
     device?: () => string | null;
   };
@@ -179,8 +181,10 @@ export interface ChangelogEntry {
 export interface ServiceSwitch {
   /** Version of the service the app talks to ("" until connected). */
   version: string;
-  /** Agents are still running on the old service: the switch waits for them. */
+  /** Agents or terminals are still running on the old service: the switch waits for them. */
   waiting: boolean;
+  /** The user asked for the switch as soon as nothing works. */
+  scheduled: boolean;
   switching: boolean;
   /** The last switch failed (it is not retried by itself). */
   error: string | null;
@@ -189,8 +193,12 @@ export interface ServiceSwitch {
 export interface ServiceSwitchApi {
   get: () => ServiceSwitch;
   subscribe: (cb: () => void) => () => void;
-  /** Try the switch again now (only does something once no agent runs). */
+  /** Try the switch again (only does something once no agent runs). */
   retry: () => void;
+  /** Switch now: running agents stop for a few seconds and carry on in their conversations. */
+  now: () => void;
+  /** Switch by itself as soon as nothing works, or not (false). */
+  whenIdle: (on: boolean) => void;
 }
 
 export interface WebUpdateApi {

@@ -129,6 +129,26 @@ async fn route(ws: &mut Ws, to: &str, env: &str) {
 
 use reqwest::Method;
 
+/// The relay says why before it goes, and only goes once the device has heard it. It used to drop the
+/// connection with the device's own frames still unread: the system then resets it, and on Windows the
+/// reason is lost with it.
+#[tokio::test]
+async fn a_signed_out_device_hears_why() {
+    let t = T::start().await;
+    let boss = t.sign_in("boss@example.com", "client", None).await;
+    let mut ws = t.ws(&boss).await;
+    t.relay.hub.kick_device(&boss.device, "removed");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // The device does not know yet and goes on talking.
+    for _ in 0..20 {
+        route(&mut ws, "nobody", "x").await;
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert_eq!(next(&mut ws, "revoked").await["reason"], "removed");
+    assert!(matches!(ws.next().await, Some(Ok(Message::Close(_)))), "a proper goodbye");
+    assert!(ws.next().await.is_none(), "no reset");
+}
+
 #[tokio::test]
 async fn account_flow_and_isolation() {
     let t = T::start().await;

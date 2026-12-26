@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Neural and calls with it are shelved (packages/app/src/lib/archive.ts). True brings the quick-settings tile back. -->
+    <bool name="neural">false</bool>
+</resources>

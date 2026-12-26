@@ -10,13 +10,15 @@ interface SessionLike {
   started_at: number;
 }
 
-/** The profile of the agent started last: in this workspace, else anywhere. */
+const TERMINAL = "shell";
+
+/** The profile of what was started last in this workspace, else of the last agent anywhere (not of a terminal). */
 export function lastUsedProfile(sessions: Record<string, SessionLike | undefined> | undefined, workspaceId: string): string | undefined {
   let here: SessionLike | undefined;
   let any: SessionLike | undefined;
   for (const s of Object.values(sessions ?? {})) {
     if (!s) continue;
-    if (!any || s.started_at > any.started_at) any = s;
+    if (s.profile_id !== TERMINAL && (!any || s.started_at > any.started_at)) any = s;
     if (s.workspace_id === workspaceId && (!here || s.started_at > here.started_at)) here = s;
   }
   return (here ?? any)?.profile_id;

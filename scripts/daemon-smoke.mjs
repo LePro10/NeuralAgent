@@ -95,6 +95,22 @@ b.send({ t: "sub", since: seq });
 const first = await b.waitFor((m) => m.t === "ev" || m.t === "snapshot");
 ok(first.t === "ev", "sub since replays events");
 
+// Keys arrive in the order they were typed, also when the window sends them in one go.
+const keys = Array.from({ length: 200 }, (_, i) => "abcdefghijklmnopqrstuvwxyz"[i % 26]).join("");
+const typed = join(home, "typed.txt");
+await a.req("term_write", { sid: s.id, data: `stty -echo; cat > '${typed}'\r` });
+await new Promise((r) => setTimeout(r, 500));
+await Promise.all([...keys, "\r"].map((k) => a.req("term_write", { sid: s.id, data: k })));
+await a.req("term_write", { sid: s.id, data: "\x04" });
+await new Promise((r) => setTimeout(r, 500));
+const got = readFileSync(typed, "utf8").trim();
+ok(got === keys, `200 keys arrive in order${got === keys ? "" : ` (got ${got.slice(0, 40)}…)`}`);
+
+// Sizes too: the last one counts.
+for (const cols of [90, 70, 120, 60, 110]) a.send({ t: "req", id: 900000 + cols, req: { m: "term_resize", p: { sid: s.id, cols, rows: 20 } } });
+await a.waitFor((m) => m.t === "res" && m.id === 900110);
+ok((await b.req("term_attach", { sid: s.id })).cols === 110, "the last of several sizes wins");
+
 await a.req("term_resize", { sid: s.id, cols: 80, rows: 20 });
 const up = await a.waitFor((m) => m.t === "ev" && m.ev.e === "session_upsert" && m.ev.session.id === s.id && m.ev.session.cols === 80);
 ok(up, "resize propagates");

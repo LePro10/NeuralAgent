@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { MAIL } from "../../content";
 
-export const UPDATED = "1 November 2026";
+export const UPDATED = "22 December 2026";
 
 const B = ({ children }: { children: ReactNode }) => <b className="lg-b">{children}</b>;
 const Mail = () => <a href={`mailto:${MAIL}`}>{MAIL}</a>;
@@ -66,7 +66,7 @@ const PRIVACY: Section[] = [
         <p>
           Once a day the desktop app sends: a random install ID created on your computer (not linked to your account or email), the app version,
           operating system and its version, processor type, language, and counters of how often features were used (for example agents started per
-          agent CLI, Neural messages, calls, teams, phone connections). The relay adds the country derived from the IP address and does not store
+          agent CLI, phone connections). The relay adds the country derived from the IP address and does not store
           the address. It never contains prompts, file or project names, code, terminal output or anything your agents do.
         </p>
         <p>
@@ -84,13 +84,13 @@ const PRIVACY: Section[] = [
         In Settings → Privacy and support you can send us a problem report. It contains what you write, an optional email address for our answer,
         and diagnostics you can read before sending: app and system versions, settings without keys, installed agent CLIs and their versions,
         how many agents run and their states, and, if you leave it on, the end of the service log with tokens, keys and your home folder name
-        removed. Your recent messages to Neural are included only if you switch that on. If you are signed in for remote access, the report is
+        removed. If you are signed in for remote access, the report is
         linked to your account. Reports are kept until the problem is solved and deleted 180 days after that, or earlier on request.
       </p>
     ),
   },
   { title: "Updates and downloads", body: <p>The desktop app checks <B>agent.neuralhub.dev</B> for new versions. The request contains your operating system, architecture and current app version, plus the usual connection details; we count these checks and downloads per platform, version and country, without storing IP addresses. Downloads come from the same server. Optional voice models are downloaded from public model hosts (for example GitHub releases) when you choose to install them, and run locally.</p> },
-  { title: "Neural and third-party AI services", body: <p>Neural, the voice orchestrator, sends your conversation to the model provider you configure (an OpenAI-compatible API, Anthropic or a local Ollama) with your own key, which is kept in your system keychain. The AI coding agents you start talk to their own providers. We receive none of this. Please read those providers&rsquo; terms.</p> },
+  { title: "Third-party AI services", body: <p>The AI coding agents you start talk to their own providers, with your own accounts. We receive none of this. Please read those providers&rsquo; terms.</p> },
   { title: "Discord status", body: <p>If you switch it on, the app shows a status in your local Discord client. It talks to the Discord app on your computer and is off by default.</p> },
   { title: "Retention and your rights", body: <p>Account and device data are kept until you remove a device, delete your account or ask us to. You can ask for access to, correction of, or deletion of your data at any time: <Mail />. Removing a device or deleting your account removes its data from the relay.</p> },
   { title: "Changes", body: <p>If the product changes what it does with data, this page changes first. Last updated: {UPDATED}.</p> },

@@ -2,17 +2,22 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # Work in progress too: a build problem shows before it is on main.
+    branches: [main, "claude/**", "paket/**"]
   pull_request:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Every job runs on GitHub's own runners, also for pull requests (scripts/check-public.mjs keeps it so).
 jobs:
   checks:
     name: Checks (types, tokens, protocol, secrets)
-    runs-on: [self-hosted, neuralhub]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -49,12 +54,10 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # The action zips results.sarif relative to $HOME; on the runner the workspace is outside /root.
-          HOME: ${{ github.workspace }}
 
   android:
     name: Android app
-    runs-on: [self-hosted, neuralhub]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -73,7 +76,7 @@ jobs:
         working-directory: apps/android
         env:
           NA_VERSION_CODE: ${{ github.run_number }}
-        run: pnpm exec cap sync android && cd android && ./gradlew --no-daemon -q assembleRelease
+        run: pnpm exec cap sync android && cd android && ./gradlew --no-daemon -q :app:testReleaseUnitTest assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: neuralagent-android
@@ -86,14 +89,19 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os == 'ubuntu-latest' && fromJSON('["self-hosted","neuralhub"]') || matrix.os }}
+    runs-on: ${{ matrix.os }}
+    env:
+      # Line numbers in backtraces, but not gigabytes of debug info: the runner's disk is small.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      # The network guard for the tests, as .cargo/config.toml has it for Linux and macOS.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER: node ${{ github.workspace }}\scripts\net\guard.mjs
     steps:
       - uses: actions/checkout@v4
       - name: Linux webview deps
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libasound2-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libasound2-dev zsh fish
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -115,7 +123,7 @@ jobs:
       - run: cargo build --workspace --locked
       - name: Daemon smoke test
         if: runner.os != 'Windows'
-        shell: bash
+        shell: node scripts/net/guard.mjs bash -e {0}
         run: |
           export NEURALAGENT_HOME="$RUNNER_TEMP/na-home"
           ./target/debug/neuralagentd serve > "$RUNNER_TEMP/daemon.out" 2>&1 &
@@ -127,3 +135,24 @@ jobs:
         run: |
           cargo build -p na-relay --features test-login --locked
           node --experimental-strip-types scripts/e2e-remote.ts
+      - name: The Linux app starts
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y xvfb xdotool dbus-x11
+          cargo build -p neuralagent-desktop --features tauri/custom-protocol --locked
+          xvfb-run -a dbus-run-session -- node scripts/desktop-start.mjs
+      # The real app in a browser, phone and computer: every page opens, nothing throws, nothing is
+      # wider than the screen.
+      - name: UI check
+        if: runner.os == 'Linux'
+        run: |
+          pnpm exec playwright-core install --with-deps chromium
+          pnpm --filter @neuralagent/web build
+          pnpm check:ui --out "$RUNNER_TEMP/ui"
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux' && !cancelled()
+        with:
+          name: ui-screenshots
+          path: ${{ runner.temp }}/ui
+          if-no-files-found: ignore
+          retention-days: 7

@@ -538,7 +538,7 @@ impl Core {
     async fn ask_same(&self, sid: &Id, pty: &Pty, want: Option<&str>) -> Result<Option<CvPrompt>, ApiError> {
         // Somebody types in the terminal this moment: let the CLI act on it first.
         for _ in 0..4 {
-            if pty.last_input.lock().is_none_or(|t| t.elapsed() > Duration::from_millis(60)) {
+            if !pty.typed_within(Duration::from_millis(60)) {
                 break;
             }
             pause(30).await;
@@ -608,9 +608,9 @@ impl Core {
         let before = seq;
         if pty.seq() == seq {
             let (cols, rows) = pty.size();
-            let _ = pty.resize(cols, rows.saturating_sub(1), false);
+            let _ = pty.resize(cols, rows.saturating_sub(1));
             pause(60).await;
-            let _ = pty.resize(cols, rows, false);
+            let _ = pty.resize(cols, rows);
         }
         for _ in 0..30 {
             pause(40).await;
@@ -762,7 +762,7 @@ impl Core {
     /// client still has it: never half of it, never twice.
     pub(crate) async fn cv_send(self: &Arc<Self>, sid: &Id, text: &str) -> Result<(), ApiError> {
         let pty = self.pty(sid)?;
-        let lock = self.cv.action_locks.lock().entry(sid.clone()).or_default().clone();
+        let lock = self.acting(sid);
         let _one_at_a_time = lock.lock().await;
         self.cv_type(sid, &pty, text).await
     }

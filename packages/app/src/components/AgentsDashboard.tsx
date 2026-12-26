@@ -4,6 +4,7 @@
 // looked at yet); then the quiet rest, folded when long; then a one-tap start. The same rows as the
 // phone (agents/AgentList.tsx). A row opens the agent in its workspace. With agents in many projects
 // a filter in the toolbar narrows the lists; it never hides who needs you (agents/board.ts).
+import type { Profile } from "@neuralagent/protocol";
 import { Page, toast } from "@neuralagent/ui";
 import {
   Button,
@@ -23,11 +24,14 @@ import { buildInbox } from "../lib/inbox";
 import { openAgentOnDesktop } from "../lib/openAgent";
 import { useCatalogSheet, useClient, useDaemon, useUi } from "../lib/store";
 import { AgentList } from "./agents/AgentList";
+import { AgentLogo } from "./AgentLogo";
 import { boardOf, projectsOf, shownProject } from "./agents/board";
 import { StartRows } from "./agents/StartRows";
 import { sortWorkspaces } from "./desktop/attention";
 import { useAddWorkspace } from "./desktop/Sidebar";
+import { useAgentChoices } from "./EmptyPane";
 import { useOffline } from "./phone/ConnectionBanner";
+import { choiceDetails } from "./workspace/agents";
 
 export function AgentsDashboard() {
   const client = useClient();
@@ -135,8 +139,8 @@ function ProjectFilter({ projects, value, onChange }: { projects: { id: string; 
 
 /**
  * "New agent": the default agent (Settings → Agents) in a workspace of your choice. The daemon puts
- * it in a pane of that workspace, which then opens. "Install agents…" is at the end, as in a
- * workspace's own New agent menu.
+ * it in a pane of that workspace, which then opens. "Another agent" has the others, each with the same
+ * workspaces; "Install agents…" is at the end, as in a workspace's own New agent menu.
  */
 function NewAgent({ prominent }: { prominent?: boolean }) {
   const client = useClient();
@@ -148,18 +152,21 @@ function NewAgent({ prominent }: { prominent?: boolean }) {
   const setWorkspace = useUi((u) => u.setWorkspace);
   const openCatalog = useCatalogSheet((c) => c.setOpen);
   const agent = builderAgents(profiles, catalog, def)[0];
-  const start = async (wid: string, git: boolean) => {
-    if (!agent) return;
+  const start = async (p: Profile, wid: string, git: boolean) => {
     try {
-      await client.req({ m: "session_start", p: { workspace_id: wid, profile_id: agent.id, ...(git && worktrees ? { worktree: true } : {}) } });
+      await client.req({ m: "session_start", p: { workspace_id: wid, profile_id: p.id, ...(git && worktrees && p.engine !== "shell" ? { worktree: true } : {}) } });
       setWorkspace(wid);
     } catch (e) {
       toast.error((e as Error).message);
     }
   };
+  const where = (p: Profile): MenuEntry[] => sortWorkspaces(workspaces).map((w) => ({ label: w.name, icon: <FolderIcon />, onSelect: () => void start(p, w.id, !!w.git) }));
+  const others = useAgentChoices().filter((p) => p.id !== agent?.id);
+  const details = choiceDetails(others);
   const items: MenuEntry[] = [
-    ...(agent
-      ? [{ heading: `Start ${agent.name} in` }, ...sortWorkspaces(workspaces).map((w) => ({ label: w.name, icon: <FolderIcon />, onSelect: () => void start(w.id, !!w.git) })), { separator: true as const }]
+    ...(agent && workspaces?.length ? [{ heading: `Start ${agent.name} in` }, ...where(agent), { separator: true as const }] : []),
+    ...(others.length && workspaces?.length
+      ? [{ label: "Another agent", icon: <PlusIcon />, children: others.map((p) => ({ label: details[p.id] ? `${p.name} (${details[p.id]})` : p.name, icon: <AgentLogo profile={p} size={18} />, children: where(p) })) }]
       : []),
     { label: "Install agents…", icon: <DownloadIcon />, onSelect: () => openCatalog(true) },
   ];
