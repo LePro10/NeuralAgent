@@ -22,7 +22,7 @@ const MANY_SPACES = 24;
 // Control characters (not tab and newline), soft hyphen, joiners, direction marks, variation
 // selectors, odd spaces, line separators, the byte order mark, tags, unpaired surrogates.
 const HIDDEN =
-  /([\u0000-\u0008\u000b-\u001f\u007f-\u00a0\u00ad\u034f\u061c\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200f\u2028-\u202f\u205f-\u206f\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\uffff]|[\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]|\p{Surrogate})\1*/u;
+  /([\u0000-\u0008\u000b-\u001f\u007f-\u00a0\u00ad\u034f\u061c\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200f\u2028-\u202f\u205f-\u206f\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\uffff]|[\u{1d159}\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]|\p{Surrogate})\1*/u;
 const RTL = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]+/u;
 /** An emoji keeps the invisible characters that belong to it. */
 const EMOJI = /\p{Extended_Pictographic}\p{Emoji_Modifier}?(?:\ufe0f|\u200d(?=\p{Extended_Pictographic})\p{Extended_Pictographic})*/u;
@@ -60,8 +60,23 @@ function wordOf(word: string): Piece[] {
   return out;
 }
 
-/** `text` in pieces; one `text` piece when there is nothing to point out. */
-export function exact(text: string): Piece[] {
+/**
+ * In a command, a path or an address: every character of a word that is otherwise plain ASCII and is
+ * a letter, a number or a mark, but not an ASCII one. No list of scripts: there is always another
+ * one that looks like Latin. Where they stand in `src`.
+ */
+const FOREIGN = /(?![\x00-\x7f])[\p{L}\p{N}\p{M}\u3002\uff61]/gu;
+function foreignAt(src: string): Set<number> {
+  const at = new Set<number>();
+  for (const t of src.matchAll(/\S+/g)) {
+    if (!/[A-Za-z0-9]/.test(t[0])) continue;
+    for (const m of t[0].matchAll(FOREIGN)) at.add(t.index + m.index);
+  }
+  return at;
+}
+
+/** `text` in pieces; one `text` piece when there is nothing to point out. `code`: it is a command. */
+export function exact(text: string, code = false): Piece[] {
   const src = text.replace(/\r\n/g, "\n");
   const out: Piece[] = [];
   const add = (p: Piece) => {
@@ -69,10 +84,36 @@ export function exact(text: string): Piece[] {
     if (p.k === "text" && last?.k === "text") last.text += p.text;
     else if (p.k !== "text" || p.text) out.push({ ...p });
   };
+  const foreign = code ? foreignAt(src) : null;
+  /** Plain text from `from` to `to`, with what does not belong in a command marked. */
+  const plain = (from: number, to: number, sign = false) => {
+    if (!foreign?.size) return add({ k: "text", text: src.slice(from, to) });
+    for (let i = from; i < to; ) {
+      const c = String.fromCodePoint(src.codePointAt(i)!);
+      // A mark lies on the letter before it (a slash through it): only its code shows it.
+      if (!foreign.has(i)) add({ k: "text", text: c });
+      else if (/\p{M}/u.test(c)) add({ k: "hidden", code: codeOf(c), n: 1 });
+      else {
+        const script = SCRIPTS.find(([, re]) => re.test(c))?.[0] ?? (sign || /[\u3002\uff61]/.test(c) ? "sign" : ODD_LATIN.test(c) ? "odd" : "foreign");
+        const last = out[out.length - 1];
+        if (last?.k === "other" && last.script === script) last.text += c;
+        else add({ k: "other", text: c, script });
+      }
+      i += c.length;
+    }
+  };
   let at = 0;
   for (const m of src.matchAll(PARTS)) {
-    add({ k: "text", text: src.slice(at, m.index) });
+    plain(at, m.index);
     at = m.index + m[0].length;
+    if (foreign && (m.groups!.word !== undefined || m.groups!.sign !== undefined)) {
+      // (A sign that is not a letter is marked as before, but next to CJK too.)
+      if (m.groups!.sign !== undefined && /[A-Za-z0-9]/.test((src.slice(0, m.index).match(/\S*$/)![0] + src.slice(m.index).match(/^\S*/)![0]))) add({ k: "other", text: m[0], script: "sign" });
+      else if (m.groups!.word !== undefined && [...foreign].some((i) => i >= m.index && i < at)) plain(m.index, at);
+      else if (m.groups!.word !== undefined) for (const p of wordOf(m[0])) add(p);
+      else add({ k: "text", text: m[0] });
+      continue;
+    }
     const g = m.groups!;
     if (g.emoji !== undefined) add({ k: "text", text: m[0] });
     else if (g.lines !== undefined) {
@@ -85,7 +126,7 @@ export function exact(text: string): Piece[] {
     else if (g.sign !== undefined) add(CJK.test(src.slice(Math.max(0, m.index - 1), m.index) + src.slice(at, at + 1)) ? { k: "text", text: m[0] } : { k: "other", text: m[0], script: "sign" });
     else for (const p of wordOf(m[0])) add(p);
   }
-  add({ k: "text", text: src.slice(at) });
+  plain(at, src.length);
   return out;
 }
 

@@ -138,7 +138,7 @@ function Ask({ s, said, live, touch, onOpen }: { s: Session; said: string; live:
   const { prompt, live: plays } = usePrompt(s.id, live);
   const guard = guarded(client);
   const [sent, setSent] = useState<string | null>(null);
-  const quick = useMemo(() => quickAnswer(prompt, guard), [prompt, guard]);
+  const quick = useMemo(() => quickAnswer(prompt), [prompt]);
   const id = useMemo(() => (prompt ? identityOf(prompt, guard).key : null), [prompt, guard]);
   const question = (prompt && promptQuestion(prompt)) || said;
   // Nothing is asked any more: what comes next is a new question, even with the same words.
@@ -182,8 +182,9 @@ function Quick({ quick, size, choose }: { quick: QuickAnswer; size?: "sm"; choos
   const guard = useAskGuard({});
   return (
     <div className="na-ask__quick" {...guard.props}>
+      {quick.title && <p className="na-ask__text">{quick.title}</p>}
       <p className="na-ask__text na-ask__what">
-        <Exact text={quick.what} />
+        <Exact text={quick.what} code={quick.code} />
       </p>
       {quick.note && <p className="na-ask__note">{quick.note}</p>}
       {/* The buttons answer; they must not start the row's swipe or its menu. */}

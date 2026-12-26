@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Id, Millis};
+use crate::{CvPromptTool, Id, Millis};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -173,4 +173,9 @@ pub struct NeuralPending {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub session_id: Option<Id>,
+    /// The request behind it (an agent's permission, or Neural's own command): the app shows it
+    /// like the card in the chat. `detail` says the same in plain text for older clients.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tool: Option<CvPromptTool>,
 }

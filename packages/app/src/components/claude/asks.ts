@@ -96,6 +96,8 @@ export interface RequestView {
   edit: PendingUse | null;
   /** The CLI's boxed text when there is neither a command nor a diff. */
   boxed: string;
+  /** It runs something (a command, a call to another program): its end counts before a yes. */
+  runs: boolean;
 }
 export interface PermissionView extends RequestView {
   always: AlwaysRow[];
@@ -143,6 +145,37 @@ export function believed<T extends PendingUse>(raw: CvPrompt, newest: T | null):
 
 const leaves = (v: unknown): string[] => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(leaves) : v == null ? [] : [String(v)]);
 
+/** Lines the CLI writes under a command in its own words. */
+const NOTICE = /^This command requires approval$/i;
+/**
+ * Every row of the command the dialog shows is in `command`: one row that is not, and the dialog is
+ * about something else. Where the CLI draws no box around it, the command is what stands between the
+ * header and the question; its description ends it, and what follows after an empty line is the CLI's.
+ * (The daemon's `rows_fit` in cv_ask.rs is the same rule.)
+ */
+function commandShows(p: CvPrompt, command: string, description: string): boolean {
+  const [all, said] = [squash(command), squash(description)];
+  const { boxed, header, question } = parseTitle(p.title);
+  if (boxed) {
+    const rows = boxed.split("\n").map(squash).filter(Boolean);
+    return rows.length > 0 && rows.every((r) => all.includes(r));
+  }
+  let [found, described] = [false, false];
+  for (const raw of p.title.split("\n")) {
+    const [l, row] = [raw.trim(), squash(raw)];
+    if (l === question) break;
+    if (!row) {
+      if (found && described) break;
+      continue;
+    }
+    if (l === header || /^tip:/i.test(l) || NOTICE.test(l)) continue;
+    if (all.includes(row)) found = true;
+    else if (said.includes(row)) described = true;
+    else return false;
+  }
+  return found;
+}
+
 /**
  * Whether a tool call is the one the menu on screen asks about. A daemon with `ask_guard` ties them
  * together itself; an older one names the newest hook, which can belong to another call waiting in
@@ -150,16 +183,9 @@ const leaves = (v: unknown): string[] => (typeof v === "string" ? [v] : v && typ
  */
 export function fitsScreen(p: CvPrompt, tool: PendingUse): boolean {
   const input = (tool.input ?? {}) as Record<string, unknown>;
-  const { boxed, lines, header, question } = parseTitle(p.title);
   const screen = squash(p.title);
   const command = str(input.command);
-  if (command) {
-    const whole = squash(command);
-    // A tall command shows only a part: every line on screen has to be in it.
-    const seen = boxed ? boxed.split("\n") : lines.filter((l) => l !== header && l !== question && l !== str(input.description));
-    const rows = seen.map(squash).filter(Boolean);
-    return rows.length > 0 && rows.some((r) => whole.includes(r)) && (!boxed || rows.every((r) => whole.includes(r)));
-  }
+  if (command) return commandShows(p, command, str(input.description));
   const file = str(input.file_path ?? input.notebook_path);
   if (file) return screen.includes(squash(file.split(/[\\/]/).pop()!));
   // An MCP dialog may name only its tool ("db - execute_sql (MCP)"), not what it gets.
@@ -193,6 +219,34 @@ function runsWith(input: Record<string, unknown>): string {
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/**
+ * What a yes would do, in one line of plain words. The one wording for every place that offers
+ * Allow: the card in the chat, the Agents page, Neural's own cards.
+ */
+export function askTitle(v: Pick<RequestView, "tool" | "agent">): string {
+  const mcp = toolTitle(v.tool).mcp;
+  const act = mcp
+    ? `use ${toolTitle(v.tool).title} from ${mcp}`
+    : /^(bash|powershell)$/i.test(v.tool)
+      ? "run a command"
+      : /^(edit|multiedit|write|notebookedit)$/i.test(v.tool)
+        ? "edit a file"
+        : /^(read|notebookread)$/i.test(v.tool)
+          ? "read a file"
+          : /^(grep|glob|ls)$/i.test(v.tool)
+            ? "search your files"
+            : v.tool === "WebSearch"
+              ? "search the web"
+              : v.tool === "WebFetch"
+                ? "open a web page"
+                : v.tool === "Task" || v.tool === "Agent"
+                  ? "start an agent"
+                  : v.tool === "Tool"
+                    ? "use a tool"
+                    : `use ${v.tool}`;
+  return plainExact(`${v.agent ?? "Claude"} wants to ${act}`);
 }
 
 /** The request on screen, read from the hook's tool call first and the menu text second. */
@@ -236,6 +290,7 @@ export function requestView(p: CvPrompt, pending: PendingUse | null | undefined,
     edit,
     // What the menu itself says about the change, when no call says it better.
     boxed: !exact && !edit ? boxed : !tool && !command ? boxed : "",
+    runs: isCommand || !!mcp,
   };
 }
 

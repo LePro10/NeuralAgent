@@ -41,6 +41,8 @@
   /* (The kit gives a command a box of its own of 12 lines, inside the body that scrolls too: two
      boxes to scroll in a low pane, and less than fits in a high one.) */
   [data-room] .fg-ask__input { max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  /* Neural's card lies in a page: a long request scrolls in the card, not the card out of the page. */
+  .na-neural-ask[data-room='here'] .fg-ask__body { max-height: 45dvh; overflow: hidden auto; }
   /* A command among other options: the same well as on the permission card. */
   [data-room] .fg-ask__context .fg-ask__well { margin-block: var(--fg-space-1) var(--fg-space-2); }
   [data-room] .fg-ask__context .fg-ask__input { color: var(--fg-label); }
@@ -66,6 +68,9 @@
   /* A press that came too soon is answered in words, over the button. */
   [data-early] :is(.fg-ask__actions, [data-ask-actions]) { position: relative; }
   [data-early] :is(.fg-ask__actions, [data-ask-actions])::after { content: 'Too soon. Press again'; inset-block-end: calc(100% + 6px); inset-inline-end: 0; }
+
+  /* The end of the command is still to be seen: the way there stands where Allow would. */
+  [data-rest] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger):not([data-ask-own]) { display: none; }
 
   /* No room for the request in its place: it says so, and the way to all of it stands where Allow would. */
   [data-room='tight'] :is(.fg-ask__body, .na-ask__what, .na-ask__note) { display: none; }

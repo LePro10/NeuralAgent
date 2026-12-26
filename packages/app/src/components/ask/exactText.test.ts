@@ -67,3 +67,15 @@ test("a link says where it goes, code stays code", () => {
   assert.equal(openLinks("Read [the docs](https://evil.example/run) first"), "Read [the docs](https://evil.example/run) (https://evil.example/run) first");
   assert.equal(openLinks("[https://a.b](https://a.b) `[x](y)`\n```\n[x](y)\n```"), "[https://a.b](https://a.b) `[x](y)`\n```\n[x](y)\n```");
 });
+
+test("in a command every letter that is not plain stands out, whatever its script", () => {
+  const odd = (t: string) => exact(t, true).flatMap((p) => (p.k === "other" ? [p.text] : p.k === "hidden" ? [p.code] : []));
+  // Roman numeral l, Lisu, Coptic, small capital-like S, ideographic full stops, a slash beside CJK.
+  for (const [cmd, what] of [["curl goog\u217ce.com", ["\u217c"]], ["curl \ua4ee.com", ["\ua4ee"]], ["curl \u2ca3un.sh", ["\u2ca3"]], ["cat \ua731ecret", ["\ua731"]], ["curl evil\u3002com", ["\u3002"]], ["curl evil\uff61com", ["\uff61"]], ["cd a\uff0f\u65e5 x", ["\uff0f", "\u65e5"]]] as const)
+    assert.deepEqual(odd(cmd), [...what], cmd);
+  assert.deepEqual(odd("cat a/\u0338b"), ["U+0338"]);
+  assert.deepEqual(odd("ls a\u{1d159}b"), ["U+1D159"]);
+  // Words of their own, emoji and plain commands stay as they are.
+  for (const t of ["npm test && echo ok", "echo '\u043f\u0440\u0438\u0432\u0435\u0442 \u65e5\u672c\u8a9e\u3002' \ud83d\ude42", "echo \u2764\ufe0f"]) assert.deepEqual(exact(t, true), [{ k: "text", text: t }], t);
+  assert.equal(exact("g\u0131t log", true).map((p) => ("text" in p ? p.text : "")).join(""), "g\u0131t log", "nothing is lost");
+});
