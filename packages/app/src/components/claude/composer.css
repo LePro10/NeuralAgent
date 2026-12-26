@@ -215,7 +215,7 @@
   .fg-agent-composer__popup .fg-list__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* A panel ends under the window's title bar. */
   :root .fg-cc-adaptive.fg-popover-content { max-height: min(640px, calc(100vh - 114px)); }
-  :root .fg-cc-rewind.fg-popover-content { max-height: min(660px, calc(100vh - 32px)); }
+  :root .fg-cc-rewind.fg-popover-content { max-height: min(660px, calc(100vh - 32px)); scroll-margin-top: 36px; }
   /* While its list is open the chip lies in the list's own glass: one rim, not two (library-asks.md P8). */
   :root .fg-cc-activity-chip.fg-cc-activity-chip.is-open { border-image-source: none; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   :root .fg-cc-activity-chip.is-open::before, :root .fg-cc-activity-chip.is-open::after { display: none; }

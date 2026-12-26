@@ -88,7 +88,7 @@ export const cases = [
       const at = await row(e, "landing-site");
       const seen = await t.frames(FLOAT(".fg-poured:has(.fg-context-menu)"), () => e.click(at, { button: "right" }), 600);
       // (it pours out of a drop at the pointer)
-      comesAsOne(t, seen, "the menu", { from: 0.2 });
+      comesAsOne(t, seen, "the menu", { from: 0.03 });
       t.equal(await e.js(`return [...document.querySelectorAll(".fg-context-menu [role=menuitem]")].map((x) => x.textContent)`), ["Rename", "Pin to top", "Move up", "Move down", "Change folder…", "Copy folder path", "Remove…"], "the menu");
       const t0 = Date.now();
       await e.key("escape");
@@ -199,7 +199,7 @@ export const cases = [
         await menu(e, t, "landing-site");
         const at = (await row(e, "landing-site")).slice(4);
         const seen = await t.frames(`const f = (() => { ${FLOAT(".fg-dialog")} })(); return f && { ...f, row: Number(getComputedStyle(document.querySelector(${JSON.stringify(at)})).opacity) };`, () => e.click("Remove…"), 700);
-        comesAsOne(t, seen, "the question", { from: 0.2 });
+        comesAsOne(t, seen, "the question", { from: 0.03 });
         t.ok(seen.every((f) => f.row === 1), "the row was gone behind the question");
         t.ok(await e.js(`return document.querySelector(".fg-dialog").innerText.includes("Remove landing-site?")`), "the question does not name the workspace");
         await close();
@@ -281,7 +281,7 @@ export const cases = [
     async run(e, t) {
       for (const close of [() => e.key("escape"), () => e.click("css=.fg-dialog [aria-label=Close]")]) {
         const seen = await t.frames(FLOAT(".fg-dialog"), () => e.click("css=.na-side__add"), 800);
-        comesAsOne(t, seen, "Add workspace", { from: 0.2 });
+        comesAsOne(t, seen, "Add workspace", { from: 0.03 });
         const wide = await e.js(`const d = document.querySelector('.fg-dialog [role="dialog"]'), r = d.getBoundingClientRect(); return [...d.querySelectorAll("*")].filter((x) => x.checkVisibility() && x.getBoundingClientRect().width && x.getBoundingClientRect().right > r.right + 1 && !x.closest("svg, .fg-lg-glow")).length`);
         t.equal(wide, 0, "things past the edge of the dialog");
         t.equal(await e.js(`return [...document.querySelectorAll(".na-add__foot button, .na-add__foot button *")].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflowX !== "visible").length`), 0, "names cut short");

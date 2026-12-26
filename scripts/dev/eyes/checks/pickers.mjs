@@ -4,7 +4,8 @@ import { chat, clear, focused, gone, inBar, sleep, stageOf, standIn, typesOn, wo
 
 const list = `[...document.querySelectorAll(".fg-agent-composer__popup")].find((x) => x.offsetWidth)`;
 const rows = (e) => e.js(`const l = ${list}; return l ? [...l.querySelectorAll('[role="option"]')].map((r) => r.innerText.split("\\n")[0]) : []`);
-const marked = (e) => e.js(`const r = (${list})?.querySelector(".is-active"); return r && getComputedStyle(r).backgroundColor !== "rgba(0, 0, 0, 0)" ? r.innerText.split("\\n")[0] : null`);
+/** The row the travelling mark lies on. (It is what two long boxes, one in the other, have in common.) */
+const marked = (e) => e.js(`const l = ${list}, r = l?.querySelector(".is-active"), d = l?.querySelector(".fg-list__drop"); if (!r || !d) return null; const a = r.getBoundingClientRect(), b = d.getBoundingClientRect(), c = d.firstElementChild.getBoundingClientRect(); return Math.abs(a.top - Math.max(b.top, c.top)) < 6 && Math.abs(a.bottom - Math.min(b.bottom, c.bottom)) < 6 && getComputedStyle(d).opacity !== "0" ? r.innerText.split("\\n")[0] : null`);
 const panel = `[...document.querySelectorAll(".fg-popover-content")].find((x) => x.offsetWidth)`;
 const opened = (e, t, what) => t.until(() => e.js(`return (${panel})?.innerText || null`), `${what} did not open`);
 /** Opens and closes `what` twice by hand and by key; the cursor is in the words again after it. */

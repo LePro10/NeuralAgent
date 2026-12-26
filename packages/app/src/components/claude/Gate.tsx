@@ -552,6 +552,7 @@ export function RequestBody({ id, v, cut, phone }: { id: string; v: RequestView;
 }
 
 function PermissionGate({ id, v, cut, phone, guard, onAnswer }: { id: string; v: PermissionView; cut: boolean; phone: boolean; guard: GuardOptions; onAnswer: (a: AskPermissionAnswer) => void }) {
+  const body = useBody(id, v, phone);
   return (
     <Ask
       guard={guard}
@@ -560,12 +561,15 @@ function PermissionGate({ id, v, cut, phone, guard, onAnswer }: { id: string; v:
       data-ask="permission"
       tool={v.tool}
       title={askTitle(v)}
+      // (the body names what it is about, in full)
       summary={
-        <>
-          {v.verb} <code>{v.target}</code>
-        </>
+        body ? undefined : (
+          <>
+            {v.verb} <code>{v.target}</code>
+          </>
+        )
       }
-      detail={useBody(id, v, phone)}
+      detail={body}
       reason={
         v.reason || cut ? (
           <>

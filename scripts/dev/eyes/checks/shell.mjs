@@ -35,7 +35,8 @@ export function comesAsOne(t, seen, what, { from = 0.85 } = {}) {
   // which one piece of glass takes over from another can seem to have none)
   t.ok(!on.some((f, i) => f.glass === null && (i + 1 === on.length || on[i + 1].glass === null)), `${what}: its glass was missing`);
   t.ok(worst("glass") < 9 && worst("wide") < 9, `${what}: glass ${worst("glass")} px and content ${worst("wide")} px beside its window`);
-  t.ok(on.every((f) => f.words > 0 && f.w > end.w * from), `${what}: it was small or empty on the way`);
+  const small = on.find((f) => !f.words || f.w <= end.w * from);
+  t.ok(!small, `${what}: it was small or empty on the way: ${JSON.stringify([small, end])}`);
   t.ok(on.every((f, i) => !i || f.w * f.tall >= (on[i - 1].w * on[i - 1].tall) - end.w * end.tall * 0.03), `${what}: it does not come in one move`);
   t.ok(end.show === 1, `${what}: it does not get there`);
 }
