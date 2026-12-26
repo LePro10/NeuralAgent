@@ -4,7 +4,7 @@ import type { Session } from "@neuralagent/protocol";
 import { YES_FIRST } from "@neuralagent/ui";
 import { ArrowTriangleBranchIcon, Button } from "fluid-goo";
 import { useEffect, useRef, useState } from "react";
-import { filesWords, mergeWords, stateWords } from "../../lib/treeWords";
+import { filesWords, mergeWords, stateWords, stillRuns } from "../../lib/treeWords";
 import { useChanges } from "../../lib/store";
 import { useTreeAnswers, useTreeWork } from "./tree";
 import "./trees.css";
@@ -12,12 +12,13 @@ import "./trees.css";
 /** It comes where something else was a moment ago: a press meant for that does not count (D104). */
 const SETTLE_MS = 500;
 
-export function useTreeRow(session: Session | undefined, touch = false) {
+/** `done`: after Merge or Discard, when the agent is gone. */
+export function useTreeRow(session: Session | undefined, touch = false, done?: () => unknown) {
   const work = useTreeWork(session);
-  return work && session ? <TreeRow key={session.id} session={session} work={work} touch={touch} /> : null;
+  return work && session ? <TreeRow key={session.id} session={session} work={work} touch={touch} done={done} /> : null;
 }
 
-function TreeRow({ session, work, touch }: { session: Session; work: NonNullable<ReturnType<typeof useTreeWork>>; touch: boolean }) {
+function TreeRow({ session, work, touch, done }: { session: Session; work: NonNullable<ReturnType<typeof useTreeWork>>; touch: boolean; done?: () => unknown }) {
   const { merge, discard, keep } = useTreeAnswers();
   const show = useChanges((c) => c.show);
   const [busy, setBusy] = useState(false);
@@ -25,9 +26,11 @@ function TreeRow({ session, work, touch }: { session: Session; work: NonNullable
   useEffect(() => void (came.current = performance.now()), []);
   const meant = (f: () => unknown) => () => performance.now() - came.current > SETTLE_MS && void f();
   const size = touch ? "md" : "sm";
-  const state = stateWords(work);
+  const runs = stillRuns(session);
+  // (No tooltip on a phone.)
+  const state = [stateWords(work), runs && `${runs} still running`, touch && "merging closes the agent"].filter(Boolean).join(", ");
   const answers = [
-    <Button key="discard" size={size} variant="plain" disabled={busy} onClick={meant(() => discard(session, work))}>
+    <Button key="discard" size={size} variant="plain" disabled={busy} onClick={meant(() => discard(session, work, done))}>
       Discard
     </Button>,
     <Button key="keep" size={size} variant="plain" disabled={busy} onClick={meant(() => keep(session, work))}>
@@ -41,7 +44,8 @@ function TreeRow({ session, work, touch }: { session: Session; work: NonNullable
       title="The agent closes once its work is merged"
       onClick={meant(async () => {
         setBusy(true);
-        if (!(await merge(session, work.into))) setBusy(false);
+        if (await merge(session, work.into)) await done?.();
+        else setBusy(false);
       })}
     >
       {mergeWords(work)}

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useKeysAfter } from "../lib/keyboard";
 import { useChanges, useClient, useDaemon } from "../lib/store";
 import { useBackCloses } from "./phone/overlay";
-import { useTreeAnswers } from "./trees/tree";
+import { lookAt, useTreeAnswers } from "./trees/tree";
 import { windowState } from "./workspace/windowState";
 
 /** fluid-goo gap: the kit knows four states; untracked files read as added, conflicts as modified. */
@@ -165,11 +165,7 @@ export function ChangesSheet() {
   // What is said to be lost is what is there now, not what the list showed.
   const askDiscard = async () => {
     if (!session) return;
-    try {
-      await discard(session, (await client.req({ m: "worktree_work", p: { session_id: session.id } })) as WorktreeWork, close);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    await discard(session, await lookAt(client, session.id), close);
   };
 
   const branch = changes && (

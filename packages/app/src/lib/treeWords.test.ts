@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorktreeLeft, WorktreeLoss, WorktreeWork } from "@neuralagent/protocol";
-import { discardText, empties, hasWork, isFinished, leftWords, lossWords, mergeWords, nothingLost, sizeWords, stateWords } from "./treeWords.ts";
+import { discardAsk, discardText, empties, goesOn, hasWork, isFinished, leftWords, lossWords, mergeWords, nothingLost, sizeWords, stateWords } from "./treeWords.ts";
 
 const loss = (o: Partial<WorktreeLoss> = {}): WorktreeLoss => ({ commits: 0, files: 0, ignored: [], inside: [], ...o });
 const work = (o: Partial<WorktreeWork> = {}): WorktreeWork => ({ branch: "neuralagent/x", into: "main", files: 0, additions: 0, deletions: 0, commits: 0, uncommitted: 0, only_here: loss(), gone: false, mark: "1", ...o });
@@ -27,6 +27,20 @@ test("Discard names exactly what goes", () => {
   assert.equal(lossWords(loss({ ignored: ["a", "b", "c", "d", "e"] })), "a, b, c and 2 more");
   assert.equal(discardText(loss({ files: 1 }), true), "1 changed file is nowhere else and cannot be brought back. The agent closes.");
   assert.equal(discardText(loss({ files: 1, ignored: [".env"] }), false), "1 changed file and .env are nowhere else and cannot be brought back.");
+});
+
+test("what the question before Discard says", () => {
+  const s = { title: "Fix it", status: "done" as const, alive: true, worktree: { path: "/p", branch: "neuralagent/x", base: "abc" } };
+  const lost = work({ only_here: loss({ files: 1 }) });
+  assert.equal(discardAsk(s, lost), "1 changed file is nowhere else and cannot be brought back. The agent closes.");
+  assert.equal(discardAsk(s, work()), "");
+  // An agent that goes on, and one that left a server on: no numbers that are old a moment later.
+  assert.equal(goesOn(s), false);
+  assert.equal(discardAsk({ ...s, status: "working" }, lost), "The agent is not finished. Everything in its folder is deleted, and the agent closes.");
+  assert.equal(discardAsk({ ...s, running: ["npm run dev"] }, lost), "Still running: npm run dev. Everything in its folder is deleted, and the agent closes.");
+  assert.equal(goesOn({ ...s, alive: false, running: ["npm run dev"] }), false);
+  // An older service cannot say what is in it.
+  assert.equal(discardAsk(s, null), "Everything Fix it changed on neuralagent/x is deleted, and the agent closes.");
 });
 
 test("a folder git cannot read is never one of the empty ones", () => {

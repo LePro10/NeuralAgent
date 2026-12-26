@@ -17,6 +17,13 @@ const tap = async (e, box, words) => {
   await e.click("css=[data-check]");
 };
 
+/** The agent as the service has it now (a connection keeps the state it began with). */
+async function now(e, sid) {
+  const c = await connect(e.home, { name: "eyes-check", subscribe: true });
+  c.close();
+  return c.state().sessions[sid];
+}
+
 /** An agent of its own in "wall", in a tab of its own, with work in its folder. */
 async function agent(e, t, title, files, more = async () => {}) {
   const c = await connect(e.home, { name: "eyes-check", subscribe: true });
@@ -32,9 +39,9 @@ async function agent(e, t, title, files, more = async () => {}) {
   const { ctl, waitLog } = await import("../../ask/kit.mjs");
   await waitLog(s.id, 0, (l) => l.up, 10000);
   ctl(s.id, { op: "busy" });
-  await t.until(() => c.state().sessions[s.id]?.status === "working", "it does not work", 8000);
+  await t.until(async () => (await now(e, s.id))?.status === "working", "it does not work", 8000);
   await t.until(async () => (await row(e)) === "", "the row stands there while it works");
-  ctl(s.id, { op: "hook", event: "Stop", payload: {} });
+  ctl(s.id, { op: "reset" });
   await more({ c, s, repo });
   const end = async () => {
     await c.req("worktree_discard", { session_id: s.id }).catch(() => {});
@@ -64,7 +71,7 @@ export const cases = [
         await tap(e, ROW, `Merge into ${git(a.repo, "branch", "--show-current")}`);
         await t.until(() => existsSync(`${a.repo}/more.md`) && !existsSync(a.tree), "it is not merged", 12000);
         t.ok(existsSync(`${a.repo}/größe ä.md`), "a name with an umlaut got lost");
-        await t.until(async () => !a.c.state().sessions[a.s.id], "the agent stays");
+        await t.until(async () => !(await now(e, a.s.id)), "the agent stays");
         await calm(e, t, "the merge");
       } finally {
         await a.end();
@@ -104,12 +111,12 @@ export const cases = [
         await sleep(400);
         await e.key("escape");
         await t.until(async () => (await dialog(e)) === "", "Escape does not take it away");
-        t.ok(a.c.state().sessions[a.s.id], "Escape closed the agent");
+        t.ok(await now(e, a.s.id), "Escape closed the agent");
         await e.key("cmd+w");
         await t.until(async () => (await dialog(e)).includes("Keep the folder"), "no second time");
         await sleep(400);
         await tap(e, ".na-tree-ask", "Keep the folder");
-        await t.until(() => !a.c.state().sessions[a.s.id], "it is not closed", 6000);
+        await t.until(async () => !(await now(e, a.s.id)), "it is not closed", 6000);
         t.ok(existsSync(`${a.tree}/hero.md`), "the work is gone");
         // One without anything in it goes by itself, one that became empty with one press.
         await open(e, t, "workspaces");

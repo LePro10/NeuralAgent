@@ -4,7 +4,7 @@ import { YES_FIRST, inOrder, toast } from "@neuralagent/ui";
 import type { DialogAction } from "fluid-goo";
 import { useRef } from "react";
 import { useClient, useDaemon } from "../../lib/store";
-import { discardText, filesWords, isFinished, lossWords, mergeWords, nothingLost, solveWords, stateWords } from "../../lib/treeWords";
+import { discardAsk, filesWords, isFinished, lossWords, mergeWords, solveWords, stateWords } from "../../lib/treeWords";
 import { Dialog } from "../Dialog";
 import { useBackCloses } from "../phone/overlay";
 import { useTreeAnswers, useTreeAsk, type TreeAsk } from "./tree";
@@ -29,12 +29,13 @@ export function TreeQuestions() {
       const work = w.files > 0 || w.commits > 0;
       const actions: DialogAction[] = [
         { label: "Discard", variant: "destructive", keepOpen: true, onClick: () => discard(s, w, a.close) },
-        { label: "Keep the folder", variant: work ? "default" : "preferred", onClick: () => a.close() },
+        // (What Return presses: closing never merges by accident.)
+        { label: "Keep the folder", variant: "preferred", onClick: () => a.close() },
         ...(work
           ? [
               {
                 label: mergeWords(w),
-                variant: "preferred" as const,
+                variant: "default" as const,
                 keepOpen: true,
                 onClick: async () => {
                   // (Not merged: the reason stands in the place of this question.)
@@ -60,15 +61,14 @@ export function TreeQuestions() {
     if (a.kind === "discard")
       return {
         title: `Discard the work of “${s.title}”?`,
-        text: nothingLost(a.work.only_here) ? "" : discardText(a.work.only_here, true),
+        text: `${a.again ? "Something in it has changed just now. " : ""}${discardAsk(s, a.work)}`,
         actions: inOrder<DialogAction>(
           {
             label: "Discard",
             variant: "destructive",
             onClick: async () => {
               try {
-                await discardNow(s, a.work);
-                await a.done?.();
+                if (await discardNow(s, a.work, a.done)) await a.done?.();
               } catch (e) {
                 toast((e as Error).message, { tone: "danger" });
               }

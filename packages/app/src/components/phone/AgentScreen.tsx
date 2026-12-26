@@ -156,7 +156,13 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
   const back = () => void phoneRouter().pop();
   const fail = (e: unknown) => void toast((e as Error).message, { tone: "danger" });
   const restart = () => void client.req({ m: "session_restart", p: { id: sid } }).catch(fail);
-  const tree = useTreeRow(session, true);
+  // Merged or discarded here: back to where one came from, unless one went there meanwhile.
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+  const tree = useTreeRow(session, true, () => here.current && back());
   const askClose = useCloseAsk();
   // (After Merge or Discard the agent is gone already.)
   const close = () => client.req({ m: "session_close", p: { id: sid } }).then(back, (e) => (e instanceof RequestError && e.code === "not_found" ? back() : fail(e)));

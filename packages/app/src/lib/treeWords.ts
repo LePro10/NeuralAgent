@@ -1,5 +1,5 @@
 // What is said about an agent's own folder (its git worktree): what is in it, and what of it is nowhere else.
-import type { AgentStatus, WorktreeLeft, WorktreeLoss, WorktreeWork } from "@neuralagent/protocol";
+import type { AgentStatus, Session, WorktreeLeft, WorktreeLoss, WorktreeWork } from "@neuralagent/protocol";
 
 const n = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 const list = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? ""));
@@ -9,6 +9,12 @@ export const nothingLost = (l: WorktreeLoss) => !l.commits && !l.files && !l.ign
 
 /** The agent's turn is over: nothing in its folder changes by itself any more. */
 export const isFinished = (status: AgentStatus, alive: boolean) => !alive || status === "done" || status === "idle";
+
+/** What still runs in its folder although the turn is over (a dev server it left on): "npm run dev". */
+export const stillRuns = (s: Pick<Session, "alive" | "running">) => (s.alive ? list(some(s.running ?? [])) : "");
+
+/** Its folder may change at any moment, so nothing exact can be said about it. */
+export const goesOn = (s: Pick<Session, "status" | "alive" | "running">) => !isFinished(s.status, s.alive) || stillRuns(s) !== "";
 
 /** There is work that is not where it belongs yet. */
 export const hasWork = (w: WorktreeWork) => w.files > 0 || w.commits > 0;
@@ -30,6 +36,13 @@ export const lossWords = (l: WorktreeLoss) => list([...(l.commits ? [n(l.commits
 export function discardText(l: WorktreeLoss, closes: boolean): string {
   const one = l.commits + l.files + l.ignored.length + l.inside.length === 1;
   return `${lossWords(l)} ${one ? "is" : "are"} nowhere else and cannot be brought back.${closes ? " The agent closes." : ""}`;
+}
+
+/** The words of the question before Discard. `w`: null when the service cannot say what is in it (an older one). */
+export function discardAsk(s: Pick<Session, "status" | "alive" | "running" | "title" | "worktree">, w: WorktreeWork | null): string {
+  if (goesOn(s)) return `${isFinished(s.status, s.alive) ? `Still running: ${stillRuns(s)}.` : "The agent is not finished."} Everything in its folder is deleted, and the agent closes.`;
+  if (!w) return `Everything ${s.title} changed on ${s.worktree?.branch ?? "its branch"} is deleted, and the agent closes.`;
+  return nothingLost(w.only_here) ? "" : discardText(w.only_here, true);
 }
 
 /** The button's words; a long branch name stays out of them. */
