@@ -4,7 +4,7 @@
  * fit, on a line above them where they do not (ask.css), never in the part of the card that scrolls away.
  */
 import { CheckmarkIcon } from "fluid-goo";
-import { useLayoutEffect, useMemo, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export interface Extra {
@@ -14,6 +14,9 @@ export interface Extra {
   on: readonly string[];
   toggle: (value: string) => void;
 }
+
+/** A path goes on behind one of its slashes, not in the middle of a name. */
+const soft = (label: ReactNode) => (typeof label === "string" ? label.split("/").map((part, i) => <Fragment key={i}>{i > 0 && "/"}{i > 0 && /^\S/.test(part) && <wbr />}{part}</Fragment>) : label);
 
 export function AskExtra({ actions, extra }: { actions: HTMLElement | null; extra: Extra }) {
   // The first thing in the row, also for the Tab key and a screen reader: a portal alone would be its last.
@@ -34,7 +37,7 @@ export function AskExtra({ actions, extra }: { actions: HTMLElement | null; extr
           <span className="na-ask-extra__box" aria-hidden>
             <CheckmarkIcon size={10} weight="bold" />
           </span>
-          <span className="na-ask-extra__label">{r.label}</span>
+          <span className="na-ask-extra__label">{soft(r.label)}</span>
         </button>
       ))}
     </div>,
