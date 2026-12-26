@@ -24,7 +24,7 @@ export async function typesOn(e, t, after) {
 }
 /** An agent's chat is open and its field empty, whatever the case before left. */
 export async function chat(e, t, title = "Fix the login test") {
-  const open = () => e.js(`return document.querySelector('[aria-label^="Rename the agent"]')?.getAttribute("aria-label")?.includes(${JSON.stringify(title)}) && !!(${BAR})`);
+  const open = () => e.js(`return [...document.querySelectorAll('[aria-label^="Rename the agent"]')].some((x) => x.checkVisibility({ visibilityProperty: true }) && !x.closest('[aria-hidden="true"], [inert]') && x.getAttribute("aria-label").includes(${JSON.stringify(title)})) && !!(${BAR})`);
   // (After a start with an empty store: no welcome tour over the bar.)
   if (await e.js(`if (JSON.parse(localStorage.getItem("neuralagent.seen"))?.tours.includes("welcome")) return false; localStorage.setItem("neuralagent.seen", JSON.stringify({ version: "99.0.0", tours: ["welcome"], owed: [] })); return true`)) await e.reload();
   if (!(await open())) await e.click(title);

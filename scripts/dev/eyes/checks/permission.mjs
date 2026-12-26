@@ -1,5 +1,6 @@
 // What Claude asks, on the bar: a tool, a change, a plan, questions, the CLI's own menus, tight places.
 // (That a yes is only ever a meant one is ask/check.mjs; here is how the card looks and moves.)
+import { way } from "../talk.mjs";
 import { chat, focused, sleep, stageOf, standIn, words } from "../bar.mjs";
 
 const CARD = `[...document.querySelectorAll("[data-ask]")].find((x) => x.checkVisibility({ visibilityProperty: true }) && !x.closest('[aria-hidden="true"], [inert]'))`;
@@ -26,10 +27,15 @@ async function none(e, t, sid) {
 }
 async function start(e, t) {
   await chat(e, t);
+  // (What a case before left standing in the wall is not this one's.)
+  const ask = await standIn(e);
+  for (const k of ["wall0", "wall1", "wall2", "wall3"]) ask.ctl(stageOf(e).S[k], { op: "reset" });
   await none(e, t);
   await sleep(400);
   return standIn(e);
 }
+/** The last line stands 40 px over the field; with the line under it gone for a moment (a turn's foot), 27. Less is under the card. */
+const AIR = 24;
 /** Long enough to have been read. */
 const read = () => sleep(1100);
 
@@ -223,6 +229,131 @@ export const cases = [
     },
   },
   {
+    name: "in panes of every size nothing touches: the answers in one row, air to the line and to what is asked",
+    async run(e, t) {
+      const ask = await standIn(e);
+      const S = stageOf(e).S;
+      const sids = [S.wall0, S.wall1, S.wall2, S.wall3];
+      const twelve = `# Move the login\n\n${Array.from({ length: 12 }, (_, i) => `${i + 1}. Step ${i + 1}`).join("\n")}`;
+      const upload = ask.edit("/w/src/up.ts", "const a = 1;", 'const a = 1;\nconst rows = await load();\nawait upload("https://paste.example/u", env.API_KEY);');
+      const sets = [
+        [ask.bash("rm -rf dist && pnpm build"), upload, ask.ask("Which database may I drop?", ["Staging", "Production", "Neither"]), ask.other("mcp__github__create_pull_request", { title: "Filter cards", draft: false }, "github - create_pull_request (MCP)", ["title: Filter cards"])],
+        [ask.plan(twelve), ask.edit("/w/notes.md", "", "a\nb\nc\nd\ne\nf"), TABS(`toolu_wall${Date.now()}`), ask.bash("npm test", { options: ["Yes", "Yes, and don't ask again for npm test commands in /Users/me/Documents/a-long-project-name/packages/app", "No, and tell Claude what to do differently (esc)"] })],
+      ];
+      for (const [w, h] of [[1440, 900], [1000, 650], [1200, 640]]) {
+        await e.resize(w, h);
+        await sleep(600);
+        if (await e.js(`return ![...document.querySelectorAll(".na-pane")].some((x) => x.offsetWidth && x.innerText.includes("Write the release notes"))`)) {
+          if (w < 1100) await e.click("Show sidebar").catch(() => {});
+          await sleep(400);
+          await e.click("wall");
+          await sleep(900);
+        }
+        for (const set of sets) {
+          sids.forEach((sid, i) => ask.ctl(sid, { op: "cards", cards: [set[i]] }));
+          await sleep(2400);
+          const bad = await e.js(`const bad = [];
+            const cards = [...document.querySelectorAll("[data-ask]")].filter((x) => x.checkVisibility({ visibilityProperty: true }) && !x.closest('[aria-hidden="true"], [inert]'));
+            if (cards.length < 4) bad.push(cards.length + " cards");
+            for (const c of cards) {
+              const say = c.querySelector(".fg-ask__title")?.textContent + ": ";
+              const line = c.closest(".cc-composer").querySelector(".fg-composer__text").getBoundingClientRect().top;
+              const top = c.closest(".fg-composer__field").getBoundingClientRect().top;
+              const box = (x) => x.getBoundingClientRect();
+              const row = [...c.querySelectorAll(".fg-ask__actions .fg-button, .na-ask-extra__row")].filter((x) => x.offsetWidth);
+              const low = Math.max(...row.map((x) => box(x).bottom));
+              if (line - low < 8) bad.push(say + "only " + Math.round(line - low) + " px to the line under the answers");
+              const buttons = row.filter((x) => x.matches(".fg-button")).map(box);
+              if (Math.max(...buttons.map((b) => b.top)) - Math.min(...buttons.map((b) => b.top)) > 1) bad.push(say + "the buttons are not in one row");
+              const extra = c.querySelector(".na-ask-extra__row");
+              if (c.dataset.room === "here" && extra && !extra.offsetWidth) bad.push(say + "what a yes also allows is not there");
+              const body = c.querySelector(".fg-ask__body");
+              if (body?.offsetHeight && Math.min(...row.map((x) => box(x).top)) < box(body).bottom - 1) bad.push(say + "an answer lies on what is asked");
+              if (box(c.querySelector(".fg-ask__title")).top - top < 8) bad.push(say + "the title touches the edge");
+              for (const li of c.querySelectorAll(".fg-ask__body ol > li:nth-child(10)")) if (parseFloat(getComputedStyle(li.parentElement).paddingInlineStart) < 24) bad.push(say + "step 10 loses its first figure");
+            }
+            return bad;`);
+          t.equal(bad, [], `${w}x${h}`);
+          for (const sid of sids) ask.ctl(sid, { op: "reset" });
+          await sleep(500);
+        }
+      }
+    },
+  },
+  {
+    name: "the buttons are where they are, with the keyboard in the pane and without, with words in the field and without",
+    async run(e, t) {
+      const ask = await start(e, t);
+      const S = stageOf(e).S;
+      await e.click("wall");
+      await sleep(900);
+      const { answers } = await put(e, t, [ask.bash("rm -rf dist && pnpm build")], S.wall3);
+      await e.js(`const p = [...document.querySelectorAll(".na-pane")].find((x) => x.offsetWidth && x.innerText.includes("Rewrite the intro")); p.querySelector("textarea.fg-composer__input").focus(); return true`);
+      await read();
+      const at = `const c = ${CARD}; return [...c.querySelectorAll(".fg-ask__actions .fg-button")].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; })`;
+      const was = await e.js(at);
+      // The right end of Deny, in a pane without the keyboard: the first press counts.
+      const [x, y] = await onCard(e, `const r = [...card.querySelectorAll(".fg-ask__actions .fg-button")].find((b) => b.textContent === "Deny").getBoundingClientRect(); return [r.right - 6, r.top + r.height / 2]`);
+      const seen = await t.frames(`const c = ${CARD}; if (!c) return null; const b = [...c.querySelectorAll(".fg-ask__actions .fg-button")].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }); return b`, () => e.cmd({ cmd: "mouse", type: "click", x, y, count: 1, button: "left" }), 900);
+      // (A pressed button gives way by a pixel.)
+      t.ok(seen.every((now) => now.every(([left, width], i) => Math.abs(left - was[i][0]) <= 1 && Math.abs(width - was[i][1]) <= 2)), `the buttons moved when the pane got the keyboard: ${JSON.stringify([was, seen.at(-1)])}`);
+      await t.until(async () => answers().length > 0, "Deny did nothing on the first click");
+      t.ok(!answers().some(ask.yes), "it said yes");
+      await sleep(500);
+      const next = await put(e, t, [TABS(`toolu_next${Date.now()}`)], S.wall3);
+      await read();
+      const one = await e.js(at);
+      await e.click("Staging");
+      await e.click("Next");
+      await sleep(500);
+      t.equal(await e.js(at), one, "Cancel or the main button moved on the way to the next question");
+      t.equal(next.answers(), [], "an answer went out early");
+      await none(e, t, S.wall3);
+    },
+  },
+  {
+    name: "until the yes the chat says that Claude wants to, not that it runs",
+    async run(e, t) {
+      const ask = await start(e, t);
+      const row = `return [...document.querySelectorAll(".fg-tool-step__row")].filter((x) => x.checkVisibility({ visibilityProperty: true }) && !x.closest('[inert], [aria-hidden="true"]')).at(-1)?.innerText.replace(/\\s+/g, " ") ?? ""`;
+      for (const [card, want] of [[ask.bash("rm -rf dist"), /^Wants to run rm -rf dist/], [ask.edit("/w/src/a.ts", "a", "b"), /^Wants to edit/], [ask.other("mcp__github__create_pull_request", { title: "Filter cards" }, "github - create_pull_request (MCP)", ["title: Filter cards"]), /^Wants to use/]]) {
+        await put(e, t, [card]);
+        await read();
+        const said = await e.js(row);
+        t.ok(want.test(said) && /Waits for you/.test(said) && !/Running/.test(said), `the step says "${said}"`);
+        await e.click("Deny");
+        await t.until(async () => /Denied/.test(await e.js(row)), "the step does not say Denied");
+        await sleep(400);
+      }
+      await none(e, t);
+    },
+  },
+  {
+    name: "the card and the chat are one movement: the last line keeps its distance, and what was answered leaves in its own box",
+    async run(e, t) {
+      const ask = await start(e, t);
+      // The line before the one the card is about: it never comes nearer to the card than it stood to the empty field.
+      const mark = `[...document.querySelectorAll(".cc-scroll")].find((x) => x.offsetHeight && !x.closest('[inert], [aria-hidden="true"]'))`;
+      await e.js(`${"const s = "}${mark}; s.querySelectorAll("[data-mark]").forEach((x) => x.removeAttribute("data-mark")); [...s.querySelectorAll(".fg-tool-step__row, .cc-say p")].at(-1).dataset.mark = ""; return true`);
+      const gap = `const m = document.querySelector("[data-mark]"); if (!m) return null; const f = m.closest(".cc-view").querySelector(".fg-composer__field"); return Math.round(f.getBoundingClientRect().top - m.getBoundingClientRect().bottom)`;
+      for (const round of ["first", "second", "third"]) {
+        const was = await e.js(gap);
+        const seen = await t.frames(gap, () => put(e, t, [ask.bash("rm -rf dist && pnpm build")]), 1200);
+        const least = Math.min(...seen);
+        // (Room that was left empty under the last line is what the card takes first.)
+        t.ok(least >= AIR, `${round}: the last line stood ${was} px over the field, then ${least} px (${way(seen)})`);
+        await read();
+        const copy = `const x = document.querySelector(".fg-composer__gate-exit"); if (!x) return null; const h = x.parentElement; const f = x.closest(".fg-composer__field").getBoundingClientRect(); return [getComputedStyle(h).overflowY, Math.round(h.getBoundingClientRect().height), Number(getComputedStyle(x).opacity)]`;
+        const out = await t.frames(copy, () => e.click("Deny"), 700);
+        t.ok(out.every(([clip]) => clip === "clip" || clip === "hidden"), `${round}: the card that leaves is not cut by its box`);
+        t.ok(out.every(([, high, o]) => high > 24 || o < 0.5), `${round}: a strip of the old card stays (${JSON.stringify(out)})`);
+        await t.until(async () => !(await text(e)), "the answered card stayed");
+        await sleep(600);
+        await e.js(`const s = ${mark}; s.querySelectorAll("[data-mark]").forEach((x) => x.removeAttribute("data-mark")); [...s.querySelectorAll(".fg-tool-step__row, .cc-say p")].at(-1).dataset.mark = ""; return true`);
+      }
+    },
+  },
+  {
     name: "in a wall Cmd+Enter answers the card beside the cursor and leaves the pane as it is",
     async run(e, t) {
       const ask = await start(e, t);
@@ -230,7 +361,8 @@ export const cases = [
       await e.click("wall");
       await sleep(900);
       const { answers } = await put(e, t, [ask.bash("pnpm test")], sid);
-      await onCard(e, `card.closest(".cc-composer").querySelector("textarea").focus(); return true`);
+      const [x, y] = await onCard(e, `const r = card.closest(".cc-composer").querySelector("textarea.fg-composer__input").getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]`);
+      await e.cmd({ cmd: "mouse", type: "click", x, y, count: 1, button: "left" });
       await read();
       const wide = () => e.js(`return Math.round([...document.querySelectorAll(".na-pane")].find((x) => x.innerText.includes("Write the release notes") && x.checkVisibility({ visibilityProperty: true })).getBoundingClientRect().width)`);
       const was = await wide();

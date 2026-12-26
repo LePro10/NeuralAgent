@@ -25,13 +25,25 @@
     [data-arming] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger):not([data-ask-own]) { animation: none; }
   }
 
-  /* The one key that answers, on the button it presses. Its place is kept while it does nothing:
-     the buttons stand still when an option is chosen or a letter is typed. */
+  /* The one key that answers, on the button it presses, beside its word: the word is in the middle with it and
+     without it, and the button is as wide in a pane that has the keyboard as in one that has not. */
   @media (hover: hover) {
-    [data-keyed] .fg-ask__actions .fg-button--primary::after { content: 'Ctrl ↩' / ''; font-size: var(--fg-text-footnote); font-weight: 400; opacity: 0; transition: opacity var(--fg-duration-fast) var(--fg-ease-out); }
-    [data-keyed='mac'] .fg-ask__actions .fg-button--primary::after { content: '⌘↩' / ''; }
+    [data-mod] .fg-ask__actions .fg-button--primary { position: relative; padding-inline: 40px; }
+    [data-mod='other'] .fg-ask__actions .fg-button--primary { padding-inline: 52px; }
+    [data-mod] .fg-ask__actions .fg-button--primary::after { content: 'Ctrl ↩' / ''; position: absolute; inset-inline-end: 12px; font-size: var(--fg-text-footnote); font-weight: 400; opacity: 0; transition: opacity var(--fg-duration-fast) var(--fg-ease-out); }
+    [data-mod='mac'] .fg-ask__actions .fg-button--primary::after { content: '⌘↩' / ''; }
     [data-confirm] .fg-ask__actions .fg-button--primary::after { opacity: 0.75; }
   }
+  /* (A narrow pane has no room for it: there the button is its word, with the keyboard and without. The key works all the same.) */
+  @container cc-composer (max-width: 400px) {
+    [data-mod] .fg-ask__actions .fg-button--primary { padding-inline: 16px; }
+    [data-mod] .fg-ask__actions .fg-button--primary::after { display: none; }
+  }
+  /* "Next" becomes "Submit" on the last question: in the same place. */
+  [data-ask='question'] .fg-ask__actions .fg-button--primary { min-width: 9.5em; }
+
+  /* (Two figures stand before the words: the kit has room for one, and the box cuts off the first.) */
+  [data-room] .fg-ask__body ol:is([start], :has(> li:nth-child(10))) { padding-inline-start: 2em; }
 
   /* What would not be seen: blank stretches, characters without a shape, letters that look like others. */
   .na-exact mark { padding: 1px 5px; border-radius: var(--fg-radius-xs); background: var(--fg-fill); color: var(--fg-label-secondary); font-family: var(--fg-font-sans); font-size: 0.92em; white-space: nowrap; }
@@ -74,11 +86,11 @@
   /* (The library's plan card has its own two rows, in the part that scrolls away: library-asks.md P16.) */
   [data-ask='plan'] .fg-cc-plan__decide { display: none; }
   /* Under the box that scrolls is a strip for the line that says so. */
-  [data-scrolls] .fg-ask__body + .fg-ask__actions { margin-block-start: 14px; }
+  [data-scrolls]:not([data-room='tight']) .fg-ask__body + .fg-ask__actions { margin-block-start: 14px; }
   /* Where the request does not fit with air around it, the air goes first (useAskGuard.ts): an option and what it means share a line. */
   [data-low] .fg-ask__sheet { --fg-ask-gap: 6px; }
   [data-low] .fg-ask__input { padding-block: 6px; }
-  [data-low][data-scrolls] .fg-ask__body + .fg-ask__actions { margin-block-start: 20px; }
+  [data-low][data-scrolls]:not([data-room='tight']) .fg-ask__body + .fg-ask__actions { margin-block-start: 20px; }
   [data-low] .fg-ask__option { min-height: 0; padding-block: var(--fg-space-1); }
   [data-low] .fg-ask__option-text:has(.fg-ask__option-desc) { flex-flow: row wrap; align-items: baseline; column-gap: var(--fg-space-2); }
   /* Another question's words are there at once: they come up from faint, not from nothing. */
@@ -127,6 +139,10 @@
     font-size: var(--fg-text-footnote);
     line-height: var(--fg-leading-footnote);
   }
+  /* (So low a pane has room for what is asked and the buttons, no more: "Show all of it" says the rest.) */
+  [data-squat][data-room='tight'] .fg-ask__sheet { --fg-ask-gap: 6px; }
+  [data-squat][data-room='tight'] .fg-ask__title { font-size: var(--fg-text-footnote); line-height: var(--fg-leading-footnote); }
+  [data-squat][data-room='tight'] .fg-ask__actions::before { display: none; }
   [data-room='none'] :is(.fg-ask__actions, [data-ask-actions])::before { content: 'The window is too small to show all of it. Make it larger, or answer in the terminal.'; color: var(--fg-warning-text); }
   /* Lifted over the window. */
   :is([data-room='open'], [data-room='none']) {

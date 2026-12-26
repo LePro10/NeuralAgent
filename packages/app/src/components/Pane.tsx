@@ -98,8 +98,8 @@ function usePaneSize(ref: { current: HTMLElement | null }, paneId: string): Step
   return size;
 }
 
-/** The statuses a header says (D96): needs you, failed, working, done and not looked at yet. Ready and ended say nothing. */
-const SAYS = new Set(["waiting", "error", "working", "starting", "done"]);
+/** The statuses a header says (D96): needs you, failed, working, done and not looked at yet. Starting, ready and ended say nothing. */
+const SAYS = new Set(["waiting", "error", "working", "done"]);
 
 /**
  * Failures whose one red pulse a pane has shown (session id + when it failed). The light's error

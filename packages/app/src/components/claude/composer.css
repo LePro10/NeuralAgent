@@ -109,6 +109,9 @@
   .cc-composer .fg-composer__gate { flex: none; }
   /* The same air under the answers as over the title: the line over the field cuts through nothing at any height. */
   .cc-composer :is(.fg-composer__gate, .fg-composer__gate-exit) { padding: 14px var(--fg-space-4) 12px; }
+  .cc-composer :is(.fg-composer__gate, .fg-composer__gate-exit):has(> [data-low]) { padding-block: 10px; }
+  /* What leaves does it in its own box: it never lies over the chat. */
+  .cc-composer .fg-composer__gate-host { overflow: clip; }
   /* What was asked is gone before its height is: no strip of a button is left over. */
   .cc-composer .fg-composer__gate-exit { animation-duration: 90ms; animation-timing-function: ease-out; }
   .cc-composer .fg-composer[data-gate] .fg-composer__plus, .cc-composer .fg-composer[data-gate] .fg-composer__footer { visibility: hidden; transition: none; }
@@ -121,14 +124,14 @@
      keep their places. A phone gives them a row: the words need the width. */
   .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__send { background: none; color: var(--fg-label-tertiary); pointer-events: none; }
   .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__footer .cc-reply { visibility: visible; order: 1; flex: none; pointer-events: auto; }
-  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 236px; }
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { margin-inline-end: 224px; }
   .cc-reply__key { margin-inline-start: var(--fg-space-1); color: var(--fg-label-secondary); }
   @container cc-composer (max-width: 540px) {
-    .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 216px; }
+    .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { margin-inline-end: 204px; }
     .cc-reply__key { display: none; }
     @media (hover: none) {
       .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__field { padding-block-end: var(--cc-row); }
-      .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 16px; }
+      .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { margin-inline-end: 0; padding-inline-end: 16px; }
     }
   }
   /* The words go up again while the answered card closes, then the row comes back under them (they would cross on the way).
@@ -136,7 +139,8 @@
      click's second half still lands in the field. */
   .cc-composer .fg-composer :is(.fg-composer__plus, .fg-composer__footer) { transition: opacity 120ms ease-out 100ms, visibility 0s 100ms; }
   .cc-composer .cc-mic { visibility: visible; }
-  .cc-composer .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 88px; padding-block: 9px; }
+  /* (Room beside the field, not in it: WebKit writes the placeholder on through its padding.) */
+  .cc-composer .fg-composer[data-gate] .fg-composer__input { margin-inline-end: 76px; padding-inline-end: 12px; padding-block: 9px; }
   .cc-composer .fg-composer[data-gate] .fg-composer__text { box-shadow: inset 0 1px 0 var(--fg-separator); }
   /* What was chosen, question by question, before it goes out. */
   .cc-review { display: flex; flex-direction: column; gap: var(--fg-space-3); margin: 0; padding: var(--fg-space-3); }

@@ -24,6 +24,7 @@ import { NO_PAST, type Past } from "./bounded";
 import type { Entry } from "./entries";
 import { putInDraft } from "../files/send";
 import { filesOf, pastedImages, readClipboardFiles } from "./files";
+import { inBrief } from "./asks";
 import type { Gate } from "./Gate";
 import { fastOf } from "./metaInfo";
 import { ADVISORS, advisorValue, DEFAULT_EFFORT, MODES, modeOf } from "./models";
@@ -508,7 +509,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     return () => (seen.disconnect(), strip.removeEventListener("scroll", more), strip.removeEventListener("wheel", wheel));
   }, [files, field]);
   const alone = files > 0 && broken ? "Try the file again or remove it" : files > 0 && !chat.uploading ? `Say something about ${files === 1 ? "it" : "them"}, or press Enter to send` : undefined;
-  const short = gate.placeholder ?? (resets ? `Limit resets ${resets}` : "Reply");
+  const short = (gate.placeholder && inBrief(gate.placeholder)) ?? (resets ? `Limit resets ${resets}` : "Reply");
   const placeholder = ((dict.phase === "recording" ? "Speak, then press the microphone again" : undefined) ?? gate.placeholder ?? alone ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
 
   return (

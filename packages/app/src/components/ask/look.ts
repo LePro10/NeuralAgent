@@ -5,7 +5,7 @@
  */
 
 export interface Look {
-  /** Lines nobody can bring into view: cut off by a box that does not scroll, or by the window. */
+  /** Lines nobody can bring into view: cut off by a box that does not scroll or by the window, or under the card's own buttons. */
   lost: number;
   /** The card lies partly outside a page that scrolls, or a finger holds it aside: there is room for it, it is only not there now. */
   away: boolean;
@@ -71,6 +71,18 @@ function boxesOf(el: Element, known: Map<Element, Box[]>, view: Box): Box[] {
   return out;
 }
 
+type Edges = Pick<DOMRect, "left" | "top" | "right" | "bottom">;
+/** Lies one of the card's own answers on this line, as far as the line is in view? The layout keeps them apart; this is for the day it does not. */
+function underAnswer(line: Edges, boxes: Box[], answers: { el: Element; at: DOMRect }[], el: Element): boolean {
+  let { left, top, right, bottom } = line;
+  for (const b of boxes) {
+    if (b.x !== "open") [left, right] = [Math.max(left, b.left), Math.min(right, b.right)];
+    if (b.y !== "open") [top, bottom] = [Math.max(top, b.top), Math.min(bottom, b.bottom)];
+  }
+  const most = (line.bottom - line.top) * SLACK;
+  return answers.some(({ el: a, at }) => !a.contains(el) && Math.min(right, at.right) - Math.max(left, at.left) > 2 && Math.min(bottom, at.bottom) - Math.max(top, at.top) > most);
+}
+
 /** Every line of text in `root` against what cuts it off. */
 function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"> {
   const known = new Map<Element, Box[]>();
@@ -79,6 +91,7 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
   const card = root.getBoundingClientRect();
   let lost = 0;
   let away = false;
+  const answers = [...root.querySelectorAll(`:is(${ACTIONS}) button`)].map((el) => ({ el, at: el.getBoundingClientRect() })).filter(({ at }) => at.height > 0);
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let t = walk.nextNode(); t; t = walk.nextNode()) {
@@ -90,6 +103,7 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
     range.selectNodeContents(t);
     for (const r of range.getClientRects()) {
       if (r.width < 1 || r.height < 1) continue;
+      if (underAnswer(r, boxes, answers, el)) lost++;
       let { top, bottom, left, right } = r;
       for (const b of boxes) {
         const mine = b.el !== null && root.contains(b.el);

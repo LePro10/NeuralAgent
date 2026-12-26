@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { CvBlock, CvMessage, CvMeta, CvPrompt, CvTask } from "@neuralagent/protocol";
 import { rewindOption } from "../components/claude/actions.ts";
 import { promptKind } from "../components/claude/promptState.ts";
-import { asPermission, believed, fitsScreen, gatePlaceholder, menuView, parseTitle, permissionView, planView, reviewView, sendWhileAsking } from "../components/claude/asks.ts";
+import { asPermission, believed, fitsScreen, gatePlaceholder, inBrief, menuView, parseTitle, permissionView, planView, reviewView, sendWhileAsking } from "../components/claude/asks.ts";
 import { mergeCommands } from "../components/claude/commands.ts";
 import { activityRows, argumentHint, checkpointRows, commandOptions, contextData, findCommand, kitControl, modelRows, modelValue, MORE_GROUP, recentPrompts, rewindWhat, shownModes, usageData } from "../components/claude/composerData.ts";
 import { toEntries } from "../components/claude/entries.ts";
@@ -199,6 +199,8 @@ test("other menus keep the CLI's words; a message is only an answer where the me
   assert.equal(sendWhileAsking("review", BASH), "hold");
   assert.equal(gatePlaceholder("deny"), "Tell Claude what to do instead");
   assert.equal(gatePlaceholder("hold"), undefined);
+  // A narrow pane: whole words before the microphone, not the first half of a sentence.
+  for (const how of ["deny", "feedback", "answer"] as const) assert.ok(inBrief(gatePlaceholder(how)!).length <= 18);
 });
 
 // ── composer data ──

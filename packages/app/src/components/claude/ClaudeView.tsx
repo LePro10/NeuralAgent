@@ -307,7 +307,8 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
       phone={phone}
       focused={focused}
       keys={keys}
-      empty={empty}
+      // (An agent that starts has nothing to reply to, also before its chat has been looked up.)
+      empty={empty || (!conv.ready && session.status === "starting")}
       loading={!conv.ready}
       gate={gate}
       field={field}

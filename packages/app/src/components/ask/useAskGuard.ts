@@ -84,7 +84,7 @@ function tellMore(root: HTMLElement, l: Look | null): void {
     root.append(hint);
   }
   // (Choices are no lines.)
-  const words = m.side ? "More to the right" : m.box.querySelector(".fg-ask__options") ? "More below" : `${m.lines} more ${m.lines === 1 ? "line" : "lines"}`;
+  const words = m.side ? "More to the right" : m.box.querySelector(".fg-ask__options:not(.fg-ask__always)") ? "More below" : `${m.lines} more ${m.lines === 1 ? "line" : "lines"}`;
   if (hint.textContent !== words) hint.textContent = words;
   const [r, c] = [root.getBoundingClientRect(), m.box.getBoundingClientRect()];
   // In the strip under the box that scrolls (ask.css), on nothing one reads.
@@ -124,8 +124,10 @@ export interface GuardProps {
   "data-arming"?: "a" | "b";
   /** The key on the main button, for this keyboard. */
   "data-confirm"?: "mac" | "other";
-  /** That key belongs to this card: its place on the button is kept while it does nothing. */
+  /** That key belongs to this card, also while it does nothing. */
   "data-keyed"?: "mac" | "other";
+  /** What it is called here: its place on the button is kept on every card, or the button would grow when its pane gets the keyboard. */
+  "data-mod": "mac" | "other";
   "data-room": Room;
   /** The end of the command has not been on the screen yet. */
   "data-rest"?: "";
@@ -187,8 +189,12 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     // The boxes of the card only: scrollIntoView would move the pane and the page as well.
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     for (let box = runs.parentElement; box && root!.contains(box); box = box.parentElement)
-      if (box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))
-        box.scrollBy({ top: runs.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 8, behavior });
+      if (box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY)) {
+        const to = runs.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 8;
+        // Only its reason is left under it: all the way down, or the card would go on saying "1 more line".
+        const all = box.scrollHeight - box.clientHeight - box.scrollTop;
+        box.scrollBy({ top: all - to < box.clientHeight / 2 ? all : to, behavior });
+      }
   }, [root]);
   const [early, setEarly] = useState(false);
   const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -265,9 +271,11 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
         const top = Math.max(home.getBoundingClientRect().top, v?.offsetTop ?? 0, roof);
         // The host stands on the message field: its foot stays where it is while its height moves.
         const host = root.closest(".fg-composer__gate-host");
-        const foot = host ? host.getBoundingClientRect().bottom - parseFloat(getComputedStyle(root.parentElement!).paddingBottom) : root.getBoundingClientRect().bottom;
-        const high = Math.max(96, Math.round((foot - top - 24) / 4) * 4);
+        const around = host ? getComputedStyle(root.parentElement!) : null;
+        const foot = host ? host.getBoundingClientRect().bottom - parseFloat(around!.paddingBottom) : root.getBoundingClientRect().bottom;
+        const high = Math.max(96, Math.floor((foot - top - 10 - parseFloat(around?.paddingTop ?? "14")) / 2) * 2);
         max = `min(70dvh, 560px, ${high}px)`;
+        root.toggleAttribute("data-squat", high < 124);
       }
       if (root.style.getPropertyValue("--fg-gate-max-h") !== max) root.style.setProperty("--fg-gate-max-h", max);
     };
@@ -553,6 +561,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       onClickCapture,
       onKeyDownCapture,
       "data-room": room,
+      "data-mod": mac ? "mac" : "other",
       ...(rest ? { "data-rest": "" as const } : {}),
       ...(wait ? { "data-arming": wait } : {}),
       ...(early ? { "data-early": "" as const } : {}),
