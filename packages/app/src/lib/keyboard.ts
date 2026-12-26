@@ -63,9 +63,9 @@ export function focusField(el: Element | null | undefined) {
   field?.focus({ preventScroll: true });
 }
 
-const CONTROL = "a, button, input, textarea, select, summary, iframe, [contenteditable], [role]:not([role=region], [role=group], [role=log], [role=presentation])";
-/** Something that has the keyboard only because it was clicked, or to scroll it (a turn, a block of code): nothing is typed or pressed there. */
-export const onlyRead = (el: Element) => !el.closest(".xterm") && !el.matches(CONTROL);
+const CONTROL = "a, button, input, textarea, select, summary, iframe, [contenteditable], [role]:not([role=article], [role=region], [role=group], [role=log], [role=figure], [role=presentation])";
+/** Something of a chat that has the keyboard only because it was clicked, or to scroll it (a turn, a block of code): nothing is typed or pressed there. */
+export const onlyRead = (el: Element) => !!el.closest(".cc-scroll") && !el.matches(CONTROL);
 
 const FRONT_PANE = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind]) .na-pane[data-focused]";
 /** The pane in front gets the keyboard. */
