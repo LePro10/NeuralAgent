@@ -145,6 +145,6 @@ export const powerRowsMissing = (settings: Pick<Settings, "awake_waiting" | "kee
 export const awakeWaitingShows = (s: Pick<Settings, "awake_waiting" | "keep_awake"> | undefined) => !!s && s.awake_waiting !== undefined && s.keep_awake !== "off";
 /** What the row does and when not, as crates/na-daemon/src/awake.rs decides it: no paired phone, no staying awake. */
 export const awakeWaitingNote = (mode: Settings["keep_awake"]) =>
-  `Needs a paired phone, so your answer arrives. For up to 2 hours, ${mode === "while_working_on_power" ? "only on power" : "not on a battery below 20%"}`;
+  `Needs a paired phone. For up to 2 hours, ${mode === "while_working_on_power" ? "only on power" : "not on a battery below 20%"}`;
 
 export const sectionMeta = (id: string) => SECTIONS.find((s) => s.id === id);
