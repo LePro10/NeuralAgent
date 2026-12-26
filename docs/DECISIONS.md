@@ -1285,7 +1285,7 @@ them) settled these lasting choices:
   Right-clicked rows and tabs get a fill, not an outline.
 - **New agent starts at once**: no prompt field in the launcher (desktop and phone); the agent's
   own composer takes the first message. Agents carry their real marks (`AgentLogo.tsx`, inline
-  SVG, nominative use); same-name profiles show their command.
+  SVG, nominative use; shapes and sources: `packages/ui/ui/lib/agentMarks.ts`, the website's too); same-name profiles show their command.
 - **Every Claude pane keeps its composer** (this reverses D96's "only the focused pane has one");
   an unfocused one rests without light or blur. The composer takes the Intelligence look only
   with the light set to "Always" (superseded by D100: the library default is back).

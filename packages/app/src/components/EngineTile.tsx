@@ -1,6 +1,6 @@
 import { ActivityMark, cn, type Activity } from "@neuralagent/ui";
 import type { ReactNode } from "react";
-import { AgentGlyph } from "./AgentGlyph";
+import { AgentLogo } from "./AgentLogo";
 
 type TileSize = "sm" | "md" | "chip" | "lg";
 
@@ -14,7 +14,7 @@ const GLYPH: Record<TileSize, number> = { sm: 14, md: 16, chip: 17, lg: 22 };
 
 /**
  * A quiet icon tile (the library's list-row tile): a lit fill with the glyph in ink, brighter when
- * `selected`. No colour per engine: the glyph names the agent, colour stays for status. The
+ * `selected`. No colour per engine: the mark names the agent, colour stays for status. The
  * activity mark sits on it (light ring while working, a dot when it waits, finished or failed).
  */
 export function QuietTile({ size = "md", round, selected, activity, edge, className, children }: {
@@ -44,11 +44,11 @@ export function QuietTile({ size = "md", round, selected, activity, edge, classN
   );
 }
 
-/** An agent's tile: its engine's glyph on a quiet tile, plus its activity mark. */
+/** An agent's tile: its engine's mark on a quiet tile, plus its activity mark. */
 export function EngineTile({ engine, size = "md", ...rest }: { engine: string; size?: TileSize; round?: boolean; selected?: boolean; activity?: Activity; edge?: string; className?: string }) {
   return (
     <QuietTile size={size} {...rest}>
-      <AgentGlyph engine={engine} size={GLYPH[size]} />
+      <AgentLogo engine={engine} size={GLYPH[size]} tone="mono" />
     </QuietTile>
   );
 }

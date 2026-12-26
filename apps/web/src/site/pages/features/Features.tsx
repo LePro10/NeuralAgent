@@ -6,6 +6,7 @@ import { FAQ } from "../../content/faq";
 import { SPEC } from "../../content/spec";
 import { Phone, Picture, Window } from "../../frame/Device";
 import { Actions, SiteFrame } from "../../frame/SiteFrame";
+import { AgentMark } from "../../ui/AgentMark";
 import { Column, PageHead } from "../shared/PageHead";
 
 /** `code` and [text](href) in an answer. */
@@ -40,7 +41,7 @@ export function Features() {
       ))}
       <Column id="which" className="ft-group" aria-labelledby="ft-which">
         <h2 id="ft-which" className="pg-h2">The agents</h2>
-        <p className="ft-names">{AGENTS.map((a) => a.name).join(", ")}.</p>
+        <ul className="ft-agents">{AGENTS.map((a) => <li key={a.id}><AgentMark id={a.id} size={22} />{a.name}</li>)}</ul>
       </Column>
       <Column id="faq" className="ft-group ft-faq" aria-labelledby="ft-faq">
         <h2 id="ft-faq" className="pg-h2">Questions</h2>

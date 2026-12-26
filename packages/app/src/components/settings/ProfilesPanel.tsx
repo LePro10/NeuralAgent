@@ -7,7 +7,7 @@ import { useState } from "react";
 import { joinArgs, splitArgs } from "../../lib/profiles";
 import { useClient, useDaemon } from "../../lib/store";
 import { useTypeFirst } from "../../lib/typeFirst";
-import { AgentGlyph } from "../AgentGlyph";
+import { AgentLogo } from "../AgentLogo";
 import { Actions, Block, Path, Stack, fail, useConfirm } from "./kit";
 import { useSettingsNav } from "./nav";
 import type { Detail } from "./sections";
@@ -37,7 +37,7 @@ export function ProfilesPanel() {
           {custom.map((p) => (
             <SettingRow
               key={p.id}
-              icon={<AgentGlyph engine={p.engine} size={16} />}
+              icon={<AgentLogo profile={p} size={18} tone="mono" />}
               iconColor="gray"
               label={p.name}
               description={<Path>{[p.command, joinArgs(p.args)].filter(Boolean).join(" ")}</Path>}
@@ -111,7 +111,7 @@ function ProfileEditor({ profile, onDone }: { profile: Profile | null; onDone: (
             fullWidth
             value={engine}
             onValueChange={setEngine}
-            options={[...installed.map((c) => ({ value: c.id, label: c.name, description: c.command })), { value: CUSTOM, label: "Other command", description: "Any program on your PATH" }]}
+            options={[...installed.map((c) => ({ value: c.id, label: c.name, icon: <AgentLogo engine={c.id} size={18} />, description: c.command })), { value: CUSTOM, label: "Other command", icon: <AgentLogo engine={CUSTOM} size={18} />, description: "Any program on your PATH" }]}
           />
           {engine === CUSTOM && (
             <TextField label="Command" description="The program name or a full path." value={command} onChange={(e) => setCommand(e.target.value)} placeholder="my-agent" spellCheck={false} autoCapitalize="off" />

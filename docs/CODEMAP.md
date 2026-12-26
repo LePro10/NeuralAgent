@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (957 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (959 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -211,7 +211,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **platforms.ts** (75) — The builds the release manifest can contain (`/api/releases/latest` → `downloads`, keys from · `interface Kind, KINDS, listKinds(), type MacArch, useMacArch(), primaryKind(), fileName(), WEB_REMOTE`
 
 ## apps/web/src/site/pages/features/
-- **Features.tsx** (59) — /features/: everything the app does, in plain lines, and the questions people ask (content/faq.ts; the same s… · `Features()`
+- **Features.tsx** (60) — /features/: everything the app does, in plain lines, and the questions people ask (content/faq.ts; the same s… · `Features()`
 
 ## apps/web/src/site/pages/legal/
 - **Legal.tsx** (59) — /imprint/, /privacy/, /terms/: a calm, well-set document. The wording is in content.tsx and stays as it is. · `Legal()`
@@ -227,6 +227,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **PageHead.tsx** (22) — The head every page starts with, on the page's one left edge: a title, a line under it, what can be done here. · `PageHead(), Column()`
 
 ## apps/web/src/site/ui/
+- **AgentMark.tsx** (8) — An agent CLI's real mark, drawn into the page's HTML when the site is built: the same shapes as in the app · `AgentMark()`
 - **hit.ts** (51) — Cookieless visit counting (docs/notes/insights.md): one anonymous beacon per page view to the · `downloadKind(), countVisits()`
 - **release.ts** (70) — The visitor's system and the latest release. No React in here: the plain pages use it as it is (client.ts); t… · `interface Latest, type Os, detectOs(), OS_LABEL, isMobileOs, type ReleaseStatus, interface ReleaseState, release(), interface Cta, cta(), shortDate()`
 - **useRelease.ts** (14) — release.ts for the pages React runs. The first render is the one of the static HTML: an unknown system, no re… · `useRelease()`
@@ -363,8 +364,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **AccountRow.tsx** (36) — The person at the foot of the desktop sidebar: portrait (Google/GitHub photo when the relay · `AccountRow()`
 - **AddWorkspace.tsx** (398) — "Add workspace": a library Dialog that opens on the folders of this computer. That is what nearly · `sshLabel, sameHost, parseHost(), addWorkspaceFlow(), changeFolderFlow(), AddWorkspaceSheet()`
 - **AgentCatalog.tsx** (33) — "Install agents…" from anywhere (`useCatalogSheet().setOpen(true)`) opens Settings → Agents · `AgentCatalog()`
-- **AgentGlyph.tsx** (36) — `AgentGlyph(), GlyphTile()`
-- **AgentLogo.tsx** (125) — The mark of the CLI behind an agent profile: Anthropic's Claude mark (Claude Code), OpenAI's · `type AgentLogoId, agentLogoId(), interface AgentLogoProps, AgentLogo(), agentLogoName`
+- **AgentLogo.tsx** (57) — The mark of the CLI behind an agent profile, for every agent of the catalog, and a terminal symbol for · `interface AgentLogoProps, AgentLogo()`
 - **AgentsDashboard.tsx** (187) — Desktop: the Agents page, the app's start page. It answers one question: who wants me, what are · `AgentsDashboard()`
 - **BrowserPane.tsx** (300) — A page next to the agents, usually the dev server of the app an agent is building: the address row · `BrowserPane()`
 - **CallAudioToggle.tsx** (26) — Earpiece / speaker switch among the call controls. Hidden where the browser cannot choose. · `CallAudioToggle()`
@@ -388,7 +388,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **TerminalView.tsx** (529) — One xterm.js view of a daemon session. The daemon holds the real terminal; this view attaches · `isAppShortcut(), TerminalView()`
 - **UpdateBadge.tsx** (85) — The running version, which becomes the Update action when a new one is out (lib/updates.ts). · `UpdateBadge()`
 - **UpdateDialog.tsx** (107) — "Version X is ready": what changed since this version, Install now / Later (desktop) or Reload · `UpdateDialog()`
-- **UsagePage.tsx** (331) — Usage answers three questions in this order: how much of my plan is left, when does it come back, · `UsagePage()`
+- **UsagePage.tsx** (335) — Usage answers three questions in this order: how much of my plan is left, when does it come back, · `UsagePage()`
 - **VoiceHud.tsx** (95) — `type VoiceLevelSource, VoiceHud()`
 - **WorkspaceView.tsx** (311) — The workspace (D96, the heart of the desktop app): its bar in the window toolbar (tabs and the · `WorkspaceView`
 - **ZoomControl.tsx** (96) — Desktop interface size: applies the chosen size to the window's web view and handles the zoom · `ZoomControl()`
@@ -588,7 +588,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **NewTab.tsx** (75) — "New tab" (⌘T, the tab strip's "+", a tab's menu): a small dialog that asks what the tab starts · `NewTabDialog()`
 - **PaneDrag.tsx** (109) — Dragging a pane by its header: onto another pane's middle the two change places, onto one of its edges the · `startPaneDrag(), DragGhost()`
 - **RenameTab.tsx** (22) — "Rename tab…": one field. · `RenameTabDialog()`
-- **WorkspaceBar.tsx** (363) — The workspace's part of the window toolbar (DesktopApp's slot, via <InToolbar>): · `TAB_PREFIX, WorkspaceBar(), TipText()`
+- **WorkspaceBar.tsx** (364) — The workspace's part of the window toolbar (DesktopApp's slot, via <InToolbar>): · `TAB_PREFIX, WorkspaceBar(), TipText()`
 - **agents.test.ts** (40)
 - **agents.ts** (69) — Which agent a new pane offers first (the launcher in an empty pane and the toolbar's "New agent" · `lastUsedProfile(), orderAgents(), dedupeAgents(), choiceDetails()`
 - **crashReason.test.ts** (24)
@@ -838,6 +838,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **Wallpaper.tsx** (47) — The wallpaper behind the window and the phone (R9), drawn as the first child of `FluidApp`: · `wallpaperTile, useWallpaperUrl(), Wallpaper()`
 
 ## packages/ui/ui/lib/
+- **agentMarks.test.ts** (52) — Agents of the catalog that show the terminal symbol, each with its reason (no usable mark, not allowed, …).
+- **agentMarks.ts** (159) — The real marks of the agent CLIs, as plain data: paths on a 24-unit grid and their colours. No React and no · `type MarkColor, interface MarkShape, interface AgentMark, AGENT_MARKS, type AgentMarkId, agentMarkId(), type MarkTone, markFill(), agentMarkSvg()`
 - **aiLight.ts** (21) — The AI light for this surface (design.ts): what was chosen in Settings, else the default of the desktop or · `useLight(), useAiLight()`
 - **chrome.test.ts** (63)
 - **chrome.ts** (97) — Pure rules behind the phone chrome (keyboard, hide-on-scroll, toasts), kept free of · `type KeyboardPlatform, interface ViewportSample, interface KeyboardState, KB_MIN, keyboardState(), detectPlatform(), interface ScrollSample, interface HideState, HIDE_START, hideStep(), neighbour()`

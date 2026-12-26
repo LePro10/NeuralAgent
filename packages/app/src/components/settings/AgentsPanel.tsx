@@ -99,7 +99,7 @@ export function AgentsPanel() {
             description="What New agent starts on the Agents page"
             keywords={["new agent"]}
             value={agents.find((a) => a.id === settings?.default_profile) ? settings!.default_profile! : agents[0]!.id}
-            options={agents.map((a) => ({ value: a.id, label: twinName(a, agents) }))}
+            options={agents.map((a) => ({ value: a.id, label: twinName(a, agents), icon: <AgentLogo profile={a} size={16} /> }))}
             onChange={(default_profile) => void set({ default_profile })}
           />
         )}
