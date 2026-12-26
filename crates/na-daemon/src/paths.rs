@@ -29,9 +29,6 @@ impl Paths {
     pub fn lock(&self) -> PathBuf {
         self.root.join("daemon.lock")
     }
-    pub fn state(&self) -> PathBuf {
-        self.root.join("state.json")
-    }
     pub fn log(&self) -> PathBuf {
         self.root.join("logs").join("daemon.log")
     }
@@ -60,6 +57,15 @@ pub fn write_private(path: &Path, data: &[u8]) -> Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     let tmp = path.with_extension("tmp");
+    let written = write_to(&tmp, path, data);
+    if written.is_err() {
+        // On a full disk the half of it takes the space the next try needs.
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written
+}
+
+fn write_to(tmp: &Path, path: &Path, data: &[u8]) -> Result<()> {
     {
         use std::io::Write;
         let mut opts = std::fs::OpenOptions::new();
@@ -69,10 +75,10 @@ pub fn write_private(path: &Path, data: &[u8]) -> Result<()> {
             use std::os::unix::fs::OpenOptionsExt;
             opts.mode(0o600);
         }
-        let mut f = opts.open(&tmp).with_context(|| format!("open {}", tmp.display()))?;
+        let mut f = opts.open(tmp).with_context(|| format!("open {}", tmp.display()))?;
         f.write_all(data)?;
         f.sync_all()?;
     }
-    std::fs::rename(&tmp, path)?;
+    std::fs::rename(tmp, path)?;
     Ok(())
 }

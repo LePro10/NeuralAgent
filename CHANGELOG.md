@@ -24,7 +24,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Everything opens complete, the first time too:** pages, workspaces, dialogs, menus, search and notes appear whole and move once.
 - **Settings is one calm page after the other:** one size of words, shorter texts, and what it shows is there when you open it. Search marks what it found, and Return opens it.
 - A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
-- **Menus and dialogs come out of what you pressed and go back into it, whole:** seen from the first moment to the last, with nothing left over. Cmd+K comes out of Search, and opening it closes the menus that are open.
+- **Menus and dialogs come out of what you pressed and go back into it, whole:** seen from the first moment to the last, with nothing left over. After Remove, Delete or Add they close where they stand. Cmd+K comes out of Search, and opening it closes the menus that are open.
 - **A small window or large text:** the buttons of every dialog stay in sight, and the list in the middle scrolls.
 - **Panes move as one.** Opening, closing, zooming, dragging and resizing glide once and together, chats and terminals stay as they are, and the cursor is in the pane you chose.
 - **The wall, the sidebar and the toolbar move like one solid thing.** Gaps stay the same all the way, and a chat, a terminal or a file list never leaves its pane.
@@ -59,10 +59,15 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ### Fixed
 - An agent that finishes twice has one note, not two through each other. A menu that is open when light and dark change goes along.
+- After the window or the interface size changed, no second outline lies across Settings.
+- A menu opened with the keyboard has its first row chosen, so Return works, and the words under the blue highlight can be read all the way.
+- "Take the tour again" starts at once. When the microphone is denied, the note says in full where to allow it.
+- "Copied" no longer lies on the title of what you copied from.
 - Escape after a click no longer leaves a blue ring on the button, and closes one thing at a time.
 - **Text you are reading stays where it is.** Opening a step, a change or an older part no longer moves the line under the pointer, and at the end new output only ever moves up, softly.
 - A look at the terminal and back leaves the chat where you were reading, and the pane is never empty on the way.
 - A click on the chat leaves the keyboard in the message field. It went onto the words, and what you typed next was lost.
+- Tab goes up into a long chat and stays in view, also while older messages load.
 - Copy and Rewind no longer lie over the words of your message, and copying code no longer stops the chat from following.
 - Several questions on one card: the tabs and the buttons stay where they are, whichever question you open.
 - In the list of what works in the background, commands and monitors open what they write. Rewind names pictures and files.
@@ -81,6 +86,12 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Keys in a terminal always arrive in the order you typed them**, also on a slow connection or a busy computer. Typed while the connection drops, they arrive once it is back, none twice; if the computer was away for longer, the app says that they were not sent.
 - **Two tabs in one browser no longer sign each other out.** With the web app open twice, both could land on the sign-in page after a while.
 - **Adding the same phone or browser again no longer fills your device list**: it takes its old place, and leftover entries of it disappear.
+- **Your workspaces, layouts and settings survive a damaged file.** NeuralAgent goes back to its last good copy, keeps the old file and tells you. If changes cannot be saved, for example because the disk is full, it says so and keeps trying.
+- **"Needs your input" reaches your phone also when the connection was down at that moment.** It comes once the computer is back online, unless you answered meanwhile.
+- **A merge ends the agent only once its work is merged.** After a conflict the agent is still there to solve it, and an unfinished merge of your own is left alone.
+- An agent's own folder is only removed when it is certain that nothing in it would be lost. An agent you restart, merge or discard no longer counts as failed.
+- More than eighty terminals at once work.
+- After a restart of the background service, your phone no longer mixes what was there before with what is there now.
 - If the background service restarts while you type a command, the rest of the line is dropped and the app says so. Half a command never runs.
 - A program that does not read its input no longer holds up typing in other terminals, and pasting more than 8 MB says so instead of dropping the connection again and again.
 - **Long lines survive a narrow screen:** opening a terminal on your phone or in a small pane no longer cuts off its output for good.

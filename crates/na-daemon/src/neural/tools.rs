@@ -576,6 +576,7 @@ impl Core {
             return (false, crate::permissions::NEEDS_FDA.to_string());
         }
         let mut c = tokio::process::Command::new("/bin/sh");
+        crate::limits::original(c.as_std_mut());
         c.arg("-c").arg(cmd).current_dir(dir).env_clear().envs(self.env.vars.iter()).kill_on_drop(true);
         c.stdin(std::process::Stdio::null());
         let r = tokio::time::timeout(std::time::Duration::from_secs(300), c.output()).await;

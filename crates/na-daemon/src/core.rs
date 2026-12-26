@@ -98,6 +98,9 @@ struct Inner {
 
 pub struct Core {
     inner: Mutex<Inner>,
+    pub(crate) saving: Mutex<crate::saved::Saving>,
+    /// One save at a time.
+    writing: Mutex<()>,
     events: broadcast::Sender<(u64, Event)>,
     live: Mutex<HashMap<Id, Live>>,
     pub env: LoginEnv,
@@ -134,10 +137,16 @@ pub struct Subscription {
 
 impl Core {
     pub fn load(paths: Paths, env: LoginEnv) -> Arc<Core> {
-        let persisted: Persisted = std::fs::read_to_string(paths.state())
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).map_err(|e| tracing::error!("state.json unreadable: {e}")).ok())
-            .unwrap_or_default();
+        let (mut persisted, trouble): (Persisted, _) = crate::saved::state(&paths.root);
+        let trouble = trouble.or(crate::saved::keys(&paths.root));
+        if trouble.is_some() {
+            // A pane whose session was left out.
+            for l in persisted.layouts.values_mut() {
+                for id in layout::sessions_in(l).into_iter().filter(|id| !persisted.sessions.contains_key(id)) {
+                    layout::clear_session(l, &id);
+                }
+            }
+        }
         let mut state = State {
             workspaces: persisted.workspaces,
             layouts: persisted.layouts,
@@ -151,6 +160,7 @@ impl Core {
             orchestrator: OrchState { messages: persisted.orchestrator, ..Default::default() },
             // Their agents stopped with the previous daemon.
             neural: crate::neural::load(&paths.root),
+            trouble: trouble.clone(),
         };
         state.profiles.extend(persisted.profiles.into_iter().filter(|p| !p.builtin));
         // Processes from a previous daemon run are gone (reboot / crash).
@@ -172,7 +182,19 @@ impl Core {
         let (events, _) = broadcast::channel(4096);
         let audit = crate::audit::Audit::new(paths.root.join("audit.jsonl"));
         Arc::new(Core {
-            inner: Mutex::new(Inner { state, seq: 0, ring: VecDeque::new(), dirty: false, busy_days: persisted.busy_days }),
+            inner: Mutex::new(Inner {
+                state,
+                // Not from 0: a client that comes back with the number of an earlier start must not find
+                // it here and put this start's events on top of that one's state. (Clients see that from
+                // `HelloOk.run` too; older ones do not.) No start makes an event per microsecond.
+                seq: now_ms().max(0) as u64 * 1000,
+                ring: VecDeque::new(),
+                // What was recovered is not on the disk yet.
+                dirty: trouble.is_some(),
+                busy_days: persisted.busy_days,
+            }),
+            saving: Mutex::new(crate::saved::Saving::new(trouble)),
+            writing: Mutex::new(()),
             events,
             live: Mutex::new(HashMap::new()),
             env,
@@ -253,6 +275,7 @@ impl Core {
     }
 
     pub fn save_if_dirty(&self) -> Result<()> {
+        let _one_at_a_time = self.writing.lock();
         let data = {
             let mut g = self.inner.lock();
             if !g.dirty || self.closing.load(std::sync::atomic::Ordering::SeqCst) {
@@ -272,7 +295,12 @@ impl Core {
                 orchestrator: s.orchestrator.messages.iter().filter(|m| !m.text.is_empty()).cloned().collect(),
             })?
         };
-        write_private(&self.paths.state(), &data)
+        let saved = write_private(&crate::saved::path(&self.paths.root), &data);
+        match &saved {
+            Ok(()) => crate::saved::copy(&self.paths.root, &data),
+            Err(_) => self.inner.lock().dirty = true,
+        }
+        saved
     }
 
     /// A profile by id, including the `install:<agent>` pseudo profiles.
@@ -369,7 +397,9 @@ impl Core {
                 let wait = std::time::Duration::from_secs(if op == "update.install" { 1800 } else { 130 });
                 self.host_ctl.call(&op, args, wait).await
             }
-            Request::HostNotice { topic, .. } if topic == "neural" => Err(err(ErrorCode::BadRequest, "reserved topic")),
+            Request::HostNotice { topic, .. } if topic == "neural" || topic == "trouble" => {
+                Err(err(ErrorCode::BadRequest, "reserved topic"))
+            }
             Request::HostNotice { topic, data } => {
                 self.emit(Event::HostNotice { topic, data });
                 Ok(Value::Null)
@@ -437,11 +467,17 @@ impl Core {
             }
             Request::SessionRestart { id } => {
                 let old = self.session(&id)?;
-                if let Ok(p) = self.pty(&id) {
-                    p.kill();
-                }
+                self.session_kill(&id);
                 self.live.lock().remove(&id);
-                self.spawn_into(old, None).map(|s| json!(s))
+                self.spawn_into(old, None).map(|s| json!(s)).inspect_err(|_| {
+                    // The one before is gone all the same.
+                    self.update_session(&id, |s| {
+                        s.alive = false;
+                        s.running = None;
+                        s.status = AgentStatus::Exited;
+                        s.status_since = now_ms();
+                    });
+                })
             }
             Request::SessionRename { id, title } => {
                 self.session(&id)?;
@@ -606,20 +642,39 @@ impl Core {
             }
             Request::WorktreeMerge { session_id } => {
                 let (s, wt, repo) = self.worktree_of(&session_id)?;
-                if let Ok(p) = self.pty(&session_id) {
-                    p.kill();
-                }
                 let message = format!("{} (NeuralAgent)", s.title);
-                let msg = blocking(move || crate::git::worktree_merge(Path::new(&repo), &wt, &message).map_err(git_err)).await?;
+                // The agent goes on until its work is merged: if it cannot be, the agent is the one to ask.
+                let merge = {
+                    let (repo, wt) = (repo.clone(), wt.clone());
+                    move || crate::git::worktree_merge(Path::new(&repo), &wt, &message)
+                };
+                let first = merge.clone();
+                blocking(move || first().map_err(git_err)).await?;
+                self.session_kill(&session_id);
+                // What it wrote in its last moment, too.
+                let msg = blocking(move || {
+                    let (commits, target) = merge().map_err(|e| {
+                        git_err(
+                            e.context(format!("The agent's work was merged, but not what it wrote last. Its folder is kept: {}", wt.path)),
+                        )
+                    })?;
+                    if let Err(e) = crate::git::worktree_remove_clean(Path::new(&repo), &wt) {
+                        tracing::warn!("merged worktree {} stays: {e:#}", wt.path);
+                    }
+                    Ok(match commits {
+                        0 => "No changes to merge; the worktree was removed".into(),
+                        1 => format!("Merged 1 commit into {target}"),
+                        n => format!("Merged {n} commits into {target}"),
+                    })
+                })
+                .await?;
                 self.session_close(&session_id);
                 self.refresh_git();
                 Ok(json!(msg))
             }
             Request::WorktreeDiscard { session_id } => {
                 let (_, wt, repo) = self.worktree_of(&session_id)?;
-                if let Ok(p) = self.pty(&session_id) {
-                    p.kill();
-                }
+                self.session_kill(&session_id);
                 blocking(move || crate::git::worktree_remove(Path::new(&repo), &wt).map_err(git_err)).await?;
                 self.session_close(&session_id);
                 Ok(Value::Null)
@@ -632,7 +687,8 @@ impl Core {
                     return Err(err(ErrorCode::BadRequest, format!("{bad:?} is not a valid name")));
                 }
                 let _guard = self.mcp_lock.lock();
-                let mut secrets = crate::mcp::load_secrets(&self.paths.root);
+                let mut secrets =
+                    crate::mcp::secrets_to_change(&self.paths.root).map_err(|e| err(ErrorCode::Internal, format!("{e:#}")))?;
                 let vals = secrets.entry(server.id.clone()).or_default();
                 vals.extend(values);
                 vals.retain(|k, _| server.secrets.contains(k));
@@ -647,7 +703,8 @@ impl Core {
             }
             Request::McpDelete { id } => {
                 let _guard = self.mcp_lock.lock();
-                let mut secrets = crate::mcp::load_secrets(&self.paths.root);
+                let mut secrets =
+                    crate::mcp::secrets_to_change(&self.paths.root).map_err(|e| err(ErrorCode::Internal, format!("{e:#}")))?;
                 if secrets.remove(&id).is_some() {
                     crate::mcp::save_secrets(&self.paths.root, &secrets).map_err(|e| err(ErrorCode::Internal, format!("{e:#}")))?;
                 }
@@ -661,7 +718,8 @@ impl Core {
                 let found = blocking(move || Ok(crate::mcp::import(&home, &codex_home))).await?;
                 let _guard = self.mcp_lock.lock();
                 let mut list = self.read(|s| s.mcp.clone());
-                let mut secrets = crate::mcp::load_secrets(&self.paths.root);
+                let mut secrets =
+                    crate::mcp::secrets_to_change(&self.paths.root).map_err(|e| err(ErrorCode::Internal, format!("{e:#}")))?;
                 let mut added = 0;
                 for (server, vals) in found {
                     if list.iter().any(|s| s.id == server.id) {
@@ -1013,7 +1071,14 @@ impl Core {
             status_source: StatusSource::Output,
             running: None,
         };
-        let s = self.spawn_into(session, start.prompt)?;
+        let made = session.worktree.clone();
+        let s = self.spawn_into(session, start.prompt).inspect_err(|_| {
+            if let Some(wt) = made
+                && let Err(e) = crate::git::worktree_remove_clean(Path::new(&ws.path), &wt)
+            {
+                tracing::warn!("removing unused worktree {}: {e:#}", wt.path);
+            }
+        })?;
         // show it somewhere
         let mut l = self.read(|st| st.layouts.get(&ws.id).cloned()).unwrap_or_else(layout::default_layout);
         if !layout::sessions_in(&l).contains(&s.id) {
@@ -1066,6 +1131,7 @@ impl Core {
         let known = Arc::new(Mutex::new(()));
         let not_yet = known.lock();
         let heard = known.clone();
+        let mine = hook_token.clone();
         let running = crate::running::Running::of(&launch.program);
         let pty = Pty::spawn(
             Spawn {
@@ -1081,7 +1147,10 @@ impl Core {
             },
             move |note| {
                 drop(heard.lock());
-                if let Some(core) = weak.upgrade() {
+                // After a restart the last words of the process before must not count as this one's.
+                if let Some(core) = weak.upgrade()
+                    && core.live.lock().get(&sid).is_some_and(|l| l.hook_token == mine)
+                {
                     core.on_note(&sid, note);
                 }
             },
@@ -1202,7 +1271,7 @@ impl Core {
         }) {
             std::thread::spawn(move || {
                 if !crate::git::worktree_dirty(&wt)
-                    && let Err(e) = crate::git::worktree_remove(Path::new(&repo), &wt)
+                    && let Err(e) = crate::git::worktree_remove_clean(Path::new(&repo), &wt)
                 {
                     tracing::warn!("removing unused worktree {}: {e:#}", wt.path);
                 }
@@ -1655,7 +1724,9 @@ impl Core {
 
     pub fn shutdown(&self) {
         // Save first, while sessions still count as running, then stop them.
-        let _ = self.save_if_dirty();
+        if let Err(e) = self.save_if_dirty() {
+            tracing::error!("saving at the end: {e:#}");
+        }
         self.closing.store(true, std::sync::atomic::Ordering::SeqCst);
         for (_, l) in self.live.lock().drain() {
             l.pty.kill();
@@ -1777,6 +1848,8 @@ pub fn apply(s: &mut State, ev: &Event) {
                 s.neural = n;
             }
         }
+        // In the same way: what went wrong with what is kept for the person (`saved`).
+        Event::HostNotice { topic, data } if topic == "trouble" => s.trouble = data.as_str().map(str::to_string),
         Event::Attention { .. } | Event::HostNotice { .. } => {}
         Event::OrchMessage { message } => {
             let msgs = &mut s.orchestrator.messages;
@@ -1803,14 +1876,15 @@ fn host_name(raw: &str) -> String {
 
 fn host_id(paths: &Paths) -> Id {
     let p = paths.root.join("host_id");
-    if let Ok(s) = std::fs::read_to_string(&p) {
-        let s = s.trim().to_string();
-        if !s.is_empty() {
-            return s;
+    let id = uuid::Uuid::new_v4().to_string();
+    match std::fs::read_to_string(&p) {
+        Ok(s) if !s.trim().is_empty() => return s.trim().to_string(),
+        // There, but not to be read right now: it stays what it is.
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => tracing::error!("host_id cannot be read: {e}"),
+        _ => {
+            let _ = write_private(&p, id.as_bytes());
         }
     }
-    let id = uuid::Uuid::new_v4().to_string();
-    let _ = write_private(&p, id.as_bytes());
     id
 }
 

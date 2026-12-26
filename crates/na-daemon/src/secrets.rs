@@ -44,7 +44,7 @@ mod store {
         all(root).remove(account)
     }
     pub fn set(root: &Path, account: &str, v: Option<&str>) -> anyhow::Result<()> {
-        let mut m = all(root);
+        let mut m: BTreeMap<String, String> = crate::saved::to_change(&path(root))?;
         match v {
             Some(v) => m.insert(account.to_string(), v.to_string()),
             None => m.remove(account),
@@ -62,7 +62,7 @@ mod store {
             return false;
         }
         let _ = std::fs::write(&marker, b"");
-        let mut m = all(root);
+        let Ok(mut m) = crate::saved::to_change::<BTreeMap<String, String>>(&path(root)) else { return false };
         let mut moved = false;
         for a in accounts {
             if m.contains_key(a) {

@@ -94,7 +94,8 @@ impl Audit {
 
     fn append(&self, entry: &AuditEntry) -> anyhow::Result<()> {
         if std::fs::metadata(&self.file).is_ok_and(|m| m.len() > MAX_BYTES) {
-            let text = std::fs::read_to_string(&self.file).unwrap_or_default();
+            let text = std::fs::read(&self.file)?;
+            let text = String::from_utf8_lossy(&text);
             let lines: Vec<&str> = text.lines().collect();
             let keep = lines[lines.len() / 2..].join("\n") + "\n";
             crate::paths::write_private(&self.file, keep.as_bytes())?;
@@ -112,8 +113,8 @@ impl Audit {
     /// Newest first.
     pub fn list(&self, limit: usize) -> Vec<AuditEntry> {
         let _g = self.lock.lock();
-        let text = std::fs::read_to_string(&self.file).unwrap_or_default();
-        text.lines().rev().filter_map(|l| serde_json::from_str(l).ok()).take(limit).collect()
+        let text = std::fs::read(&self.file).unwrap_or_default();
+        String::from_utf8_lossy(&text).lines().rev().filter_map(|l| serde_json::from_str(l).ok()).take(limit).collect()
     }
 }
 

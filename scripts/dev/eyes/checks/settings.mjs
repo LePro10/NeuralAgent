@@ -141,6 +141,27 @@ export const cases = [
     },
   },
   {
+    name: "the window or the interface changes its size: one rim, and it is the dialog's",
+    async run(e, t) {
+      await open(e, t);
+      // (its line lies over the whole dialog: with an old size it runs through the middle of it)
+      const rim = () => e.js(`const p = document.querySelector(".na-settings"), r = getComputedStyle(p, "::after"); return [parseFloat(r.width) - p.offsetWidth, parseFloat(r.height) - p.offsetHeight].map(Math.round)`);
+      await e.resize(900, 600);
+      await sleep(400);
+      t.equal(await rim(), [0, 0], "the rim beside the dialog's edge in a smaller window");
+      await e.resize(1440, 900);
+      await sleep(400);
+      t.equal(await rim(), [0, 0], "the rim beside the dialog's edge in the large window again");
+      for (let i = 0; i < 3; i++) await e.key("cmd+=");
+      await sleep(400);
+      t.equal(await rim(), [0, 0], "the rim beside the dialog's edge with a large interface");
+      await e.key("cmd+0");
+      await sleep(400);
+      t.equal(await rim(), [0, 0], "the rim beside the dialog's edge at 100 % again");
+      await shut(e, t);
+    },
+  },
+  {
     name: "a small window: clear of the window's own buttons, nothing runs through the head",
     size: [901, 600],
     async run(e, t) {

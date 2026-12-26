@@ -426,11 +426,12 @@ export class DaemonClient {
         this.host = m.host;
         this.daemonVersion = m.daemon_version;
         this.features = m.features ?? [];
-        this.startedAnew(m.run ?? "");
+        const same = this.startedAnew(m.run ?? "");
         if (this.hostUi) t.send(JSON.stringify({ t: "host_ui_register", on: true }));
         for (const l of this.helloListeners) l(m.daemon_version);
-        // Resume where we were; the daemon answers with replayed events or a snapshot.
-        t.send(JSON.stringify(this.state ? { t: "sub", since: this.seq } : { t: "sub" }));
+        // Resume where we were; the daemon answers with replayed events or a snapshot. One that started
+        // anew counts its events anew: the old number would put them on top of a state that is not theirs.
+        t.send(JSON.stringify(this.state && same ? { t: "sub", since: this.seq } : { t: "sub" }));
         if (this.calling) t.send(JSON.stringify({ t: "call_start" }));
         clearInterval(this.beat);
         this.lastTick = Date.now();
@@ -757,12 +758,13 @@ export class DaemonClient {
   /**
    * Hello from a daemon: if it is not the one from before, its terminals are new ones, with an empty
    * line. The rest of a line that began in the old one would be a command of its own, so what waits
-   * is dropped, and what follows too until the typing pauses.
+   * is dropped, and what follows too until the typing pauses. Returns whether it is surely the one from
+   * before (an older one does not say).
    */
-  private startedAnew(run: string) {
+  private startedAnew(run: string): boolean {
     const before = this.run;
     this.run = run;
-    if (before === null || before === run) return;
+    if (before === null || before === run) return !!run;
     const now = Date.now();
     let lost = false;
     for (const sid of new Set([...this.lines.keys(), ...this.typed.keys()])) {
@@ -774,6 +776,7 @@ export class DaemonClient {
     }
     this.lines.clear();
     if (lost) this.lostInput("restarted");
+    return false;
   }
 
   /** The connection is back: input goes on where it stopped, or is dropped when it is too old. */

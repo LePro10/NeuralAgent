@@ -79,10 +79,15 @@ export const cases = [
   {
     name: "the tour again: Settings makes room, Escape ends it, and it comes a second time",
     async run(e, t) {
+      // (a workspace is on the screen: the tour need not open one first)
+      await e.click("wall");
+      await sleep(600);
       for (let time = 0; time < 2; time++) {
         await open(e, t, "about");
-        await press(e, "Take the tour again");
-        await t.until(() => e.js(`return !document.querySelector(".na-settings") && !!document.querySelector(".fg-tour, .fg-tour__panel")`), "the tour does not start");
+        const seen = await t.frames(`return { at: performance.now(), idle: !document.querySelector(".na-settings, .fg-tour, .fg-tour__panel"), on: !!document.querySelector(".fg-tour, .fg-tour__panel") }`, () => press(e, "Take the tour again"), 2500);
+        t.ok(seen.at(-1).on, "the tour does not start");
+        const idle = seen.filter((f) => f.idle).map((f) => f.at);
+        t.ok(!idle.length || idle.at(-1) - idle[0] < 500, `between Settings and the tour nothing happens for ${Math.round(idle.at(-1) - idle[0])} ms`);
         await sleep(400);
         await e.key("escape");
         await t.until(() => e.js(`return !document.querySelector(".fg-tour, .fg-tour__panel")`), "Escape does not end the tour");

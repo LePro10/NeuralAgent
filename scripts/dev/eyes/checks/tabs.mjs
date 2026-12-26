@@ -1,5 +1,6 @@
 // The workspace's bar: tabs, their dialogs and menus, Layout, New agent, the branch.
 import { sleep } from "../../lib.mjs";
+import { leaves } from "./shell.mjs";
 import { FRONT, focused, go, rest, tiles } from "./panes.mjs";
 
 /** The stand-in: never one of the real agents this computer may have. */
@@ -135,7 +136,9 @@ export const cases = [
       await e.click("Rename tab…");
       await t.until(() => e.js(`return document.activeElement.matches('[role="dialog"] input') && document.activeElement.value === "Docs"`), "the dialog did not come from the menu");
       await e.type("Nothing");
-      await e.key("escape");
+      const at = await e.js(`const r = document.querySelectorAll(".na-wsbar__tabs [role=tab]")[1].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]`);
+      const { to } = await leaves(e, t, () => e.key("escape"));
+      t.ok(Math.hypot(to.x - at[0], to.y - at[1]) < 90, `it does not go back into its tab: ${JSON.stringify({ to, at })}`);
       await calm(e, t, "Rename, left by Escape,");
       t.equal((await names(e))[1], "Docs", "the name after Escape");
       await e.click("css=.na-wsbar__tabs [aria-selected=true] .na-wsbar__close");

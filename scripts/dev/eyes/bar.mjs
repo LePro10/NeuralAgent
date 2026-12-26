@@ -27,8 +27,13 @@ export async function chat(e, t, title = "Fix the login test") {
   const open = () => e.js(`return [...document.querySelectorAll('[aria-label^="Rename the agent"]')].some((x) => x.checkVisibility({ visibilityProperty: true }) && !x.closest('[aria-hidden="true"], [inert]') && x.getAttribute("aria-label").includes(${JSON.stringify(title)})) && !!(${BAR})`);
   // (After a start with an empty store: no welcome tour over the bar.)
   if (await e.js(`if (JSON.parse(localStorage.getItem("neuralagent.seen"))?.tours.includes("welcome")) return false; localStorage.setItem("neuralagent.seen", JSON.stringify({ version: "99.0.0", tours: ["welcome"], owed: [] })); return true`)) await e.reload();
-  // (By its workspace: the agent's own row may be folded away.)
-  if (!(await open())) await e.click(title === "Fix the login test" ? "landing-site" : title);
+  if (!(await open())) {
+    // (The case before may have left its workspace folded, or its pane on the terminal.)
+    await e.js(`for (const b of document.querySelectorAll('.na-side__nav [aria-label="Show its agents"]')) b.click(); return true`);
+    await e.click(title);
+    await sleep(500);
+    if (!(await open())) await e.click("Chat");
+  }
   await t.until(open, `the chat of ${title} did not open`);
   await clear(e, t);
 }

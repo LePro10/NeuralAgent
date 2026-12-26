@@ -196,6 +196,43 @@ fn write_input(mut w: Box<dyn Write + Send>, rx: std::sync::mpsc::Receiver<Vec<u
     }
 }
 
+/// Starts the program in the terminal, as `SlavePty::spawn_command` does, but with the limits it would
+/// have without us (`limits`): nothing else can be done between fork and exec there.
+#[cfg(unix)]
+fn start(tty: &std::path::Path, cmd: &CommandBuilder) -> Result<Box<dyn Child + Send + Sync>> {
+    use std::os::unix::fs::OpenOptionsExt;
+    use std::os::unix::process::CommandExt;
+    let tty = std::fs::OpenOptions::new().read(true).write(true).custom_flags(libc::O_NOCTTY).open(tty)?;
+    let argv = cmd.get_argv();
+    let mut c = std::process::Command::new(argv.first().context("no program")?);
+    c.args(&argv[1..]).env_clear().envs(cmd.iter_full_env_as_str());
+    let dir = cmd.get_cwd().map(std::path::PathBuf::from).filter(|d| d.is_dir());
+    c.current_dir(dir.or_else(dirs::home_dir).unwrap_or_else(|| "/".into()));
+    c.stdin(tty.try_clone()?).stdout(tty.try_clone()?).stderr(tty);
+    // SAFETY: only system calls between fork and exec.
+    unsafe {
+        c.pre_exec(|| {
+            for s in [libc::SIGCHLD, libc::SIGHUP, libc::SIGINT, libc::SIGQUIT, libc::SIGTERM, libc::SIGALRM] {
+                libc::signal(s, libc::SIG_DFL);
+            }
+            let mut none: libc::sigset_t = std::mem::zeroed();
+            libc::sigemptyset(&mut none);
+            libc::sigprocmask(libc::SIG_SETMASK, &none, std::ptr::null_mut());
+            // Its own session, with this terminal in charge of it.
+            if libc::setsid() == -1 || libc::ioctl(0, libc::TIOCSCTTY as _, 0) == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            // Nothing of ours stays open in it. (Marked, not closed: std still reports a failed exec.)
+            for fd in 3..crate::limits::WANT as libc::c_int {
+                libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC);
+            }
+            Ok(())
+        });
+    }
+    crate::limits::original(&mut c);
+    Ok(Box::new(c.spawn()?))
+}
+
 struct InputState {
     queued: Arc<AtomicUsize>,
     broken: Arc<AtomicBool>,
@@ -219,7 +256,14 @@ impl Pty {
         for (k, v) in &spec.env {
             cmd.env(k, v);
         }
-        let child = pair.slave.spawn_command(cmd).with_context(|| format!("spawn {}", spec.program))?;
+        #[cfg(unix)]
+        let child = match pair.master.tty_name() {
+            Some(tty) => start(&tty, &cmd),
+            None => pair.slave.spawn_command(cmd),
+        };
+        #[cfg(not(unix))]
+        let child = pair.slave.spawn_command(cmd);
+        let child = child.with_context(|| format!("spawn {}", spec.program))?;
         drop(pair.slave);
 
         let mut reader = pair.master.try_clone_reader().context("pty reader")?;

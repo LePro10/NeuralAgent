@@ -34,4 +34,10 @@ orchestrator: OrchState,
 /**
  * Neural's tasks, memory, observations and confirmations (absent from older daemons).
  */
-neural?: NeuralState, };
+neural?: NeuralState, 
+/**
+ * Something went wrong with what the service keeps for the person (its saved state could not be
+ * read, or cannot be saved), in plain words: a short headline sentence, then the rest. Changes travel as a host notice of the
+ * topic `trouble`, which older clients ignore; older daemons never set it.
+ */
+trouble?: string, };

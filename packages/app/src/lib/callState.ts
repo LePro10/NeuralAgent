@@ -77,6 +77,12 @@ export function micErrorText(e: { name?: string; message?: string } | undefined,
   }
 }
 
+/** The reason as a note: what happened, and under it what to do (a title is cut off after a few lines, this is not). */
+export function errorNote(text: string): { title: string; detail?: string } {
+  const [, title, detail] = /^(.+?)\. (.+)$/s.exec(text) ?? [];
+  return detail ? { title, detail } : { title: text };
+}
+
 /** The computer did not take the call: the reason in words, from the connection's state. */
 export function noAnswerText(connected: boolean): string {
   return connected ? "Your computer did not answer the call. Try again in a moment." : "Can't reach your computer right now. Check that it is on and online.";

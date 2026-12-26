@@ -258,7 +258,7 @@ pub fn detect(env: &LoginEnv) -> Vec<CatalogEntry> {
 }
 
 fn version(env: &LoginEnv, exe: &Path) -> Option<String> {
-    let mut child = Command::new(exe)
+    let mut child = crate::limits::original(&mut Command::new(exe))
         .arg("--version")
         .env_clear()
         .envs(&env.vars)
