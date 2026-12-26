@@ -46,7 +46,7 @@ import { useClient, useDaemon, usePlatform } from "../lib/store";
 import { openUpdateDialog, useUpdates } from "../lib/updates";
 import { Tile } from "./settings/kit";
 import { SettingsNavCtx, type SettingsNav } from "./settings/nav";
-import { searchSettings, type IndexRow } from "./settings/searchIndex";
+import { powerRowsMissing, searchSettings, type IndexRow } from "./settings/searchIndex";
 import { useSections, type Detail, type SectionDef, type SectionGroup } from "./settings/sections";
 import { KEPT, warmSettings } from "./settings/warm";
 
@@ -85,7 +85,8 @@ export function SettingsPage({ section, detail }: { section?: string; detail?: s
 /** Rows this device does not draw, whatever is found of them: search leads to none of these. */
 function useAbsent(): string[] {
   const platform = usePlatform();
-  return useMemo(() => [...(platform.zoom ? [] : ["appearance/zoom"]), ...(platform.push?.scope ? [] : ["notifications/notify-scope"])], [platform]);
+  const settings = useDaemon((c) => c.state?.settings);
+  return useMemo(() => [...(platform.zoom ? [] : ["appearance/zoom"]), ...(platform.push?.scope ? [] : ["notifications/notify-scope"]), ...powerRowsMissing(settings)], [platform, settings]);
 }
 
 /** The phone's Settings tab: search, the computer on top, then every section, then History and Usage. */

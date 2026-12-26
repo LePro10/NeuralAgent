@@ -1756,7 +1756,7 @@ stand-in for each address in the code only covers the addresses somebody thought
 ## D125 — Where the yes stands is one switch; the phone is calm while agents work (2026-12-23, published as D108)
 - **Where the yes stands is one switch** (2026-12-26). Published as "yes left, everywhere"; the
   redesign had the way out left and the action right. Nobody can show that the owner chose one of them, so it was one
-  word to turn round and is now a choice in Settings (D-next), by default the action on the right. Every dialog, form,
+  word to turn round and is now a choice in Settings (D129), by default the action on the right. Every dialog, form,
   sheet, permission card, the Agents page and the phone follow it (`inOrder`, `Answers`, `AllowDeny`, `useYesSide`),
   `buttonOrder.test.ts` tries both sides and allows no pair written by hand.
 - The buttons change places in the page itself; reversing them in CSS would leave the Tab key and screen readers in
@@ -1842,7 +1842,7 @@ Completes D115 and D114.
   raises its own limit to 10 240. Agents, shells, git and ssh get the original one back, which has to happen between
   fork and exec; `portable-pty` has no place for that, so the service starts the program in the terminal itself.
 
-## D-next — What is a matter of taste is a choice in pictures (2026-12-26)
+## D129 — What is a matter of taste is a choice in pictures (2026-12-26)
 Completes D125 and D100.
 - **Why**: which side Allow stands on, and when an agent is lit, have no right answer; the owner likes a good default that can
   be changed. A word like "Only alerts" says little, so each choice is a small picture made of the app's real parts
@@ -1863,3 +1863,9 @@ Completes D125 and D100.
   about half of the processor time of a calm wall of twelve (12 and 14 %; 7 and 6 % with no light moving, tried with a style sheet on the
   build before), and a light must not say where the keyboard is.
 - **Left out**: text size in chats (the interface size does it) and density (a second set of measures for every page).
+
+## D130 — A waiting agent keeps the computer awake (2026-12-26)
+- **A question keeps the computer awake** (`awake_waiting`, on; `awake.rs`), else the yes from the phone arrives nowhere. For two
+  hours per question, not on battery below 20 %, and only while a phone is paired and remote access is on: without one nobody could
+  answer. A switch under "Keep the computer awake" and not a fourth choice there: it goes with "on power" as well, and
+  older clients know the three values only. System sleep only, as before; a closed lid still sleeps.

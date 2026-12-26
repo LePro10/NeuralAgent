@@ -1,4 +1,4 @@
-// Where the yes stands is one choice of the person, "Allow button" (D125, D-next): a habit must not hit the wrong
+// Where the yes stands is one choice of the person, "Allow button" (D125, D129): a habit must not hit the wrong
 // button. Read from the source, so a new dialog is held to it as well.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";

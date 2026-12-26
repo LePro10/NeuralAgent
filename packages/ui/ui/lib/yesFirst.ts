@@ -1,5 +1,5 @@
 /**
- * Where the yes stands, in every dialog, form, sheet, permission card, the Agents page and the phone (D125, D-next):
+ * Where the yes stands, in every dialog, form, sheet, permission card, the Agents page and the phone (D125, D129):
  * a choice of the person (Settings, Appearance, "Allow button"), given to Fluid Goo as `actionsOrder`
  * (`fluid/DesignRoot.tsx`). The page itself follows it, not CSS, so the picture, the Tab key and a screen reader
  * agree on the order.

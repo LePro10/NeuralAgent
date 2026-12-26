@@ -47,6 +47,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **"Needs your input" reaches your phone also when the connection was down at that moment.**
 - **An agent's own folder is only removed when nothing in it would be lost**, and a merge ends the agent only once its work is merged.
 - **Two tabs in one browser no longer sign each other out**, and adding the same phone again no longer fills your device list.
+- **With a paired phone, the computer stays awake for up to two hours while an agent waits for you**, so your answer arrives.
 - **The Linux app starts again.**
 - Letters typed right after you picked an agent, clicked the chat or got a new question all land in the message field.
 - A question could be missing in an agent's own pane when the Agents page or the phone was open too.

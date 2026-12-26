@@ -10,7 +10,7 @@
  * So: while more than `DRIFT_BUDGET` panes work, all of them hold their lights still (same colours, same
  * rims, lit; only the slow colour drift pauses, and only for the working tone: orange breathing and the
  * red pulse stay). With a few panes every light moves. The one with the keyboard used to go on: it alone
- * cost half of what a calm wall of twelve costs, and a light must not say where the keyboard is (D100, D-next).
+ * cost half of what a calm wall of twelve costs, and a light must not say where the keyboard is (D100, D129).
  */
 import { useEffect, useId, useSyncExternalStore } from "react";
 
