@@ -8,7 +8,7 @@ plan: [PLAN.md](PLAN.md); decisions: [DECISIONS.md](DECISIONS.md). Older handoff
 
 ## Round of 2026-12-25: speed, glass, app, chat, website (branch `round-app-0221`)
 Nothing of it is pushed, released or deployed. Reports (git-ignored, on the owner's Mac):
-`research-local/round-2026-12-25/`. Decisions D104-D111; user notes under `[Unreleased]`.
+`research-local/round-2026-12-25/`. Decisions D104-D113; user notes under `[Unreleased]`.
 
 **Done**
 - Speed: bounded chats, shared frame, finished animations freed, wake word gate, terminal fixes

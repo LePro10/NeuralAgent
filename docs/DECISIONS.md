@@ -1506,3 +1506,31 @@ movement can be blamed and avoided. A beautiful effect that glitches once is wor
 which is close to it in both themes. Per surface, all are painted: sidebar panel, toolbar toggle and
 title capsules, composer field and round buttons, pane header buttons, menus and dialogs.
 To bring it back for a surface, film it in the real window first (`scripts/dev/eyes.mjs`).
+
+## D113 — Paper, glass, one light (2026-12-26)
+Revises D105 (what is glass) and parts of D99, D100 and D112.
+- **Why**: glass everywhere made the window a collection of controls: rims inside rims, capsules round
+  titles, a pane that changed its head at 720 px, pages on the bare wallpaper, violet at a field at rest.
+- **What**: three kinds of surface, tokens and rules in `packages/ui/ui/styles/paper.css`.
+  **Paper** is what you read and write (sidebar, pane, page, message field): opaque, one line, one step of
+  brightness per level, the same steps in light and dark. **Glass** is only what floats for a moment (menus,
+  palette, dialogs, tooltips, toasts, jump button, drag preview), in the dark lighter than what is under it,
+  never glass on glass. **Light** is colour as light, only for an agent's state and once per place: a hair-thin
+  ring while it works, a wider orange one that glows when it needs you.
+- **One thing beside the sidebar**: agent, Agents, Usage and every page are a pane with the same bare head;
+  text stands at one left edge (760 px column); content fades out in the paper's own colour (no mask, no
+  blur over text). The sidebar's toggle never moves, and the head's middle is the window buttons' at every
+  interface size up to 120 %.
+- **Prompt bar**: every function stays, at rest it is ink. The context shows on hover and when it matters;
+  the pickers are words without arrows; Send is blue only when there is something to send.
+- **Moves once**: the sidebar and everything beside it travel together from where they are (`desktop/slide.ts`);
+  Settings is whole from its first frame; the page no longer steps back behind a dialog (macOS keeps the
+  window buttons in place); light fades in where it belongs instead of pouring out of Send.
+- **Kept against the reviews**: the working ring and its settings and defaults (D100, the owner's wish), only
+  finer; streamed words keep their short colour front (the owner chose it in Fluid Goo); mode and model stay
+  visible at rest, because what an agent may do must not need a hover.
+- **Against the prototype**: "New agent" is a word, not a blue button: blue on every screen all day is not
+  "the one main action". The Settings list stays on glass beside a paper section: a dialog floats, and there
+  the glass has something to bend.
+- **Rejected**: glass sidebar over a paper window (two materials at one height); hiding the pane heads
+  until hover (nine panes without names); a mask on the conversation (paid on every scroll frame).
