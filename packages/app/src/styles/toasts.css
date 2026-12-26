@@ -14,7 +14,7 @@
  * placement (and a top offset for an app's own bar) would belong there.
  */
 @media (min-width: 600px) {
-  :root:has(.na-desk) .fg-toaster.fg-toaster--top {
+  :root[data-shell='desktop'] .fg-toaster.fg-toaster--top {
     top: calc(env(safe-area-inset-top, 0px) + 60px);
     left: auto;
     inset-inline-end: 16px;
@@ -46,7 +46,7 @@
   }
 }
 
-:root:has([data-mode="phone"]) .fg-toaster.fg-toaster--top {
+:root[data-shell='phone'] .fg-toaster.fg-toaster--top {
   top: calc(var(--fg-safe-top, env(safe-area-inset-top, 0px)) + 56px);
 }
 
