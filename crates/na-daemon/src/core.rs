@@ -24,6 +24,10 @@ use crate::pty::{Pty, PtyNote, Spawn};
 
 const RING: usize = 2048;
 
+/// What a person reads when something was closed or removed while they still looked at it.
+pub const NO_SESSION: &str = "This agent was closed.";
+pub const NO_WORKSPACE: &str = "This workspace was removed.";
+
 pub fn now_ms() -> Millis {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
@@ -243,7 +247,11 @@ impl Core {
     // ───────────── state plumbing ─────────────
 
     pub fn emit(&self, ev: Event) {
-        let mut g = self.inner.lock();
+        self.emit_locked(&mut self.inner.lock(), ev);
+    }
+
+    /// `emit` for whoever read what the event is made of under the same lock: nobody's change gets lost between.
+    fn emit_locked(&self, g: &mut Inner, ev: Event) {
         apply(&mut g.state, &ev);
         g.seq += 1;
         let seq = g.seq;
@@ -313,22 +321,40 @@ impl Core {
     }
 
     fn session(&self, id: &Id) -> std::result::Result<Session, ApiError> {
-        self.read(|s| s.sessions.get(id).cloned()).ok_or_else(|| err(ErrorCode::NotFound, "no such session"))
+        self.read(|s| s.sessions.get(id).cloned()).ok_or_else(|| err(ErrorCode::NotFound, NO_SESSION))
     }
 
+    /// `f` runs under the state's lock: it must not ask the core for anything.
     pub(crate) fn update_session(&self, id: &Id, f: impl FnOnce(&mut Session)) {
-        let updated = {
-            let g = self.inner.lock();
-            g.state.sessions.get(id).cloned()
-        };
-        if let Some(mut s) = updated {
+        let mut g = self.inner.lock();
+        if let Some(mut s) = g.state.sessions.get(id).cloned() {
             f(&mut s);
-            self.emit(Event::SessionUpsert { session: s });
+            self.emit_locked(&mut g, Event::SessionUpsert { session: s });
+        }
+    }
+
+    /// Changes a workspace as it is now, not as somebody read it a while ago. `None`: it was removed.
+    fn update_workspace(&self, id: &Id, f: impl FnOnce(&mut Workspace)) -> Option<Workspace> {
+        let mut g = self.inner.lock();
+        let mut w = g.state.workspaces.iter().find(|w| &w.id == id).cloned()?;
+        f(&mut w);
+        self.emit_locked(&mut g, Event::WorkspaceUpsert { workspace: w.clone() });
+        Some(w)
+    }
+
+    /// The git summary of a folder: only if the workspace is still there, and still that folder.
+    fn set_git(&self, read: &Workspace, git: Option<GitSummary>) {
+        let mut g = self.inner.lock();
+        let Some(w) = g.state.workspaces.iter().find(|w| w.id == read.id && w.path == read.path && w.ssh == read.ssh) else { return };
+        let what = |g: &Option<GitSummary>| g.as_ref().map(|g| (g.branch.clone(), g.changed, g.ahead, g.behind));
+        if what(&git) != what(&w.git) {
+            let workspace = Workspace { git, ..w.clone() };
+            self.emit_locked(&mut g, Event::WorkspaceUpsert { workspace });
         }
     }
 
     pub fn pty(&self, id: &Id) -> std::result::Result<Arc<Pty>, ApiError> {
-        self.live.lock().get(id).map(|l| l.pty.clone()).ok_or_else(|| err(ErrorCode::NotFound, "session is not running"))
+        self.live.lock().get(id).map(|l| l.pty.clone()).ok_or_else(|| err(ErrorCode::NotFound, "This agent has stopped. Restart it first."))
     }
 
     pub fn hook_token_ok(&self, sid: &Id, token: &str) -> bool {
@@ -416,24 +442,30 @@ impl Core {
             Request::WorkspaceUpdate { id, name, approved, pinned, order, path } => {
                 let mut ws = self
                     .read(|s| s.workspaces.iter().find(|w| w.id == id).cloned())
-                    .ok_or_else(|| err(ErrorCode::NotFound, "no such workspace"))?;
-                if let Some(v) = name {
-                    ws.name = v;
-                }
-                if let Some(v) = approved {
-                    ws.approved = v;
-                }
-                if let Some(v) = pinned {
-                    ws.pinned = v;
-                }
-                if let Some(v) = order {
-                    ws.order = v;
-                }
+                    .ok_or_else(|| err(ErrorCode::NotFound, NO_WORKSPACE))?;
+                let moved = path.is_some();
                 if let Some(v) = path {
                     self.workspace_move(&mut ws, &v).await?;
                 }
-                self.emit(Event::WorkspaceUpsert { workspace: ws.clone() });
-                Ok(json!(ws))
+                self.update_workspace(&id, |w| {
+                    if let Some(v) = name {
+                        w.name = v;
+                    }
+                    if let Some(v) = approved {
+                        w.approved = v;
+                    }
+                    if let Some(v) = pinned {
+                        w.pinned = v;
+                    }
+                    if let Some(v) = order {
+                        w.order = v;
+                    }
+                    if moved {
+                        (w.path, w.git) = (ws.path, ws.git);
+                    }
+                })
+                .map(|w| json!(w))
+                .ok_or_else(|| err(ErrorCode::NotFound, NO_WORKSPACE))
             }
             Request::WorkspaceRemove { id } => {
                 let sids: Vec<Id> = self.read(|s| s.sessions.values().filter(|x| x.workspace_id == id).map(|x| x.id.clone()).collect());
@@ -445,7 +477,7 @@ impl Core {
             }
             Request::LayoutSet { workspace_id, layout } => {
                 if !self.read(|s| s.workspaces.iter().any(|w| w.id == workspace_id)) {
-                    return Err(err(ErrorCode::NotFound, "no such workspace"));
+                    return Err(err(ErrorCode::NotFound, NO_WORKSPACE));
                 }
                 self.emit(Event::LayoutSet { workspace_id, layout });
                 Ok(Value::Null)
@@ -458,7 +490,7 @@ impl Core {
             Request::SessionStart(start) => self.session_start(start).map(|s| json!(s)),
             Request::SessionStop { id } => {
                 self.pty(&id)?;
-                self.session_kill(&id);
+                self.kill_and_wait(&id).await?;
                 Ok(Value::Null)
             }
             Request::SessionClose { id } => {
@@ -467,9 +499,11 @@ impl Core {
                 Ok(Value::Null)
             }
             Request::SessionRestart { id } => {
+                self.session(&id)?;
+                self.kill_and_wait(&id).await?;
+                let live = self.live.lock().remove(&id);
+                self.book_busy(&id, live.and_then(|l| l.working_since));
                 let old = self.session(&id)?;
-                self.session_kill(&id);
-                self.live.lock().remove(&id);
                 self.spawn_into(old, None).map(|s| json!(s)).inspect_err(|_| {
                     // The one before is gone all the same.
                     self.update_session(&id, |s| {
@@ -651,7 +685,7 @@ impl Core {
                 };
                 let first = merge.clone();
                 blocking(move || first().map_err(git_err)).await?;
-                self.session_kill(&session_id);
+                self.kill_and_wait(&session_id).await?;
                 // What it wrote in its last moment, too.
                 let msg = blocking(move || {
                     let (commits, target) = merge().map_err(|e| {
@@ -675,7 +709,7 @@ impl Core {
             }
             Request::WorktreeDiscard { session_id } => {
                 let (_, wt, repo) = self.worktree_of(&session_id)?;
-                self.session_kill(&session_id);
+                self.kill_and_wait(&session_id).await?;
                 blocking(move || crate::git::worktree_remove(Path::new(&repo), &wt).map_err(git_err)).await?;
                 self.session_close(&session_id);
                 Ok(Value::Null)
@@ -779,10 +813,12 @@ impl Core {
                 // The first search reads every transcript once; keep that off the async threads.
                 let me = self.clone();
                 let limit = limit.unwrap_or(50).min(200) as usize;
-                tokio::task::spawn_blocking(move || me.history.search(&me.env.home, &query, limit, allow))
-                    .await
-                    .map(|hits| json!(hits))
-                    .map_err(|e| err(ErrorCode::Internal, e.to_string()))
+                tokio::task::spawn_blocking(move || {
+                    me.history.search(&crate::usage::Roots::new(&me.env.home, [&me.env.vars].into_iter()), &query, limit, allow)
+                })
+                .await
+                .map(|hits| json!(hits))
+                .map_err(|e| err(ErrorCode::Internal, e.to_string()))
             }
         }
     }
@@ -804,7 +840,7 @@ impl Core {
             None => {
                 let w = self
                     .read(|s| s.workspaces.iter().find(|w| &w.id == ws).cloned())
-                    .ok_or_else(|| err(ErrorCode::NotFound, "no such workspace"))?;
+                    .ok_or_else(|| err(ErrorCode::NotFound, NO_WORKSPACE))?;
                 if w.ssh.is_some() {
                     return Err(err(ErrorCode::Unavailable, "Changes are not shown for folders on other computers yet"));
                 }
@@ -818,7 +854,7 @@ impl Core {
         let wt = s.worktree.clone().ok_or_else(|| err(ErrorCode::BadRequest, "this agent does not have its own worktree"))?;
         let repo = self
             .read(|st| st.workspaces.iter().find(|w| w.id == s.workspace_id && w.ssh.is_none()).map(|w| w.path.clone()))
-            .ok_or_else(|| err(ErrorCode::NotFound, "no such workspace"))?;
+            .ok_or_else(|| err(ErrorCode::NotFound, NO_WORKSPACE))?;
         Ok((s, wt, repo))
     }
 
@@ -834,26 +870,13 @@ impl Core {
         for w in self.read(|s| s.workspaces.clone()) {
             if let Some(h) = &w.ssh {
                 // Only while the connection is open or a key works: never a login prompt here.
-                let git = crate::ssh::git_summary(h, &w.path);
-                if git.as_ref().map(|g| (&g.branch, g.changed, g.ahead, g.behind))
-                    != w.git.as_ref().map(|g| (&g.branch, g.changed, g.ahead, g.behind))
-                {
-                    self.emit(Event::WorkspaceUpsert { workspace: Workspace { git, ..w } });
-                }
+                self.set_git(&w, crate::ssh::git_summary(h, &w.path));
                 continue;
             }
             if gate.shut(Path::new(&w.path)).is_some() {
                 continue;
             }
-            let git = crate::git::summary(Path::new(&w.path));
-            let same = match (&git, &w.git) {
-                (Some(a), Some(b)) => a.branch == b.branch && a.changed == b.changed && a.ahead == b.ahead && a.behind == b.behind,
-                (None, None) => true,
-                _ => false,
-            };
-            if !same {
-                self.emit(Event::WorkspaceUpsert { workspace: Workspace { git, ..w } });
-            }
+            self.set_git(&w, crate::git::summary(Path::new(&w.path)));
         }
         BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
     }
@@ -861,7 +884,7 @@ impl Core {
     /// Where conversations are kept: the usual places and what the profiles' environments name.
     fn usage_roots(&self) -> crate::usage::Roots {
         let envs: Vec<_> = self.read(|s| s.profiles.iter().filter(|p| !p.env.is_empty()).map(|p| p.env.clone()).collect());
-        crate::usage::Roots::new(&self.env.home, envs.iter())
+        crate::usage::Roots::new(&self.env.home, envs.iter().chain([&self.env.vars]))
     }
 
     /// Reads new transcript lines: usage of running agents and the Codex limits.
@@ -1002,6 +1025,33 @@ impl Core {
         Ok(())
     }
 
+    /// `session_kill` for the async threads: a program may take a moment to end.
+    async fn kill_and_wait(self: &Arc<Self>, id: &Id) -> std::result::Result<(), ApiError> {
+        let (me, id) = (self.clone(), id.clone());
+        blocking(move || {
+            me.session_kill(&id);
+            Ok(())
+        })
+        .await
+    }
+
+    /// Working time that ends without a change of status (closed, restarted, ended, shut down).
+    fn book_busy(&self, id: &Id, since: Option<Instant>) {
+        let Some(ms) = since.map(|t| t.elapsed().as_millis() as i64).filter(|ms| *ms > 0) else { return };
+        self.update_session(id, |s| s.busy_ms += ms);
+        self.book_day(ms);
+    }
+
+    fn book_day(&self, ms: i64) {
+        let mut g = self.inner.lock();
+        *g.busy_days.entry(crate::usage::today()).or_default() += ms;
+        // a little over a year is enough for the usage page
+        while g.busy_days.len() > 400 {
+            g.busy_days.pop_first();
+        }
+        g.dirty = true;
+    }
+
     /// Stops the process; its exit is not an error.
     pub(crate) fn session_kill(&self, id: &Id) {
         let pty = {
@@ -1021,8 +1071,10 @@ impl Core {
     pub(crate) fn session_start_as(self: &Arc<Self>, start: StartSession, id: Option<Id>) -> std::result::Result<Session, ApiError> {
         let ws = self
             .read(|s| s.workspaces.iter().find(|w| w.id == start.workspace_id).cloned())
-            .ok_or_else(|| err(ErrorCode::NotFound, "no such workspace"))?;
-        let profile = self.profile(&start.profile_id).ok_or_else(|| err(ErrorCode::NotFound, "no such profile"))?;
+            .ok_or_else(|| err(ErrorCode::NotFound, NO_WORKSPACE))?;
+        let profile = self
+            .profile(&start.profile_id)
+            .ok_or_else(|| err(ErrorCode::NotFound, "This agent is not installed any more. Look under Settings, Agents."))?;
         let mut cwd = match &start.cwd {
             Some(c) if ws.ssh.is_some() && Path::new(c).starts_with(&ws.path) => c.clone(),
             Some(c) if Path::new(c).starts_with(&ws.path) && Path::new(c).is_dir() => c.clone(),
@@ -1093,6 +1145,10 @@ impl Core {
     /// Starts (or restarts) the process for `session` and publishes it.
     fn spawn_into(self: &Arc<Self>, mut session: Session, prompt: Option<String>) -> std::result::Result<Session, ApiError> {
         let profile = self.profile(&session.profile_id).ok_or_else(|| err(ErrorCode::NotFound, "profile was deleted"))?;
+        let ssh = self.read(|s| s.workspaces.iter().any(|w| w.id == session.workspace_id && w.ssh.is_some()));
+        if !ssh && gone(Path::new(&session.cwd)) {
+            return Err(err(ErrorCode::NotFound, format!("The folder {} is not there.", session.cwd)));
+        }
         // A dev server from the previous run is gone.
         session.preview_url = None;
         let exe = std::env::current_exe().map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
@@ -1257,8 +1313,12 @@ impl Core {
     }
 
     fn session_close(self: &Arc<Self>, id: &Id) {
-        if let Some(l) = self.live.lock().remove(id) {
-            l.pty.kill();
+        // (Taken out in a step of its own: every other terminal waits for this lock.)
+        let gone = self.live.lock().remove(id);
+        let mut pty = None;
+        if let Some(l) = gone {
+            self.book_busy(id, l.working_since);
+            pty = Some(l.pty);
             // Installers often end with a question ("Start now?"); closing the pane still counts.
             if self.read(|s| s.sessions.get(id).is_some_and(|x| x.profile_id.starts_with(crate::profiles::INSTALL_PREFIX))) {
                 let core = self.clone();
@@ -1271,13 +1331,21 @@ impl Core {
             let x = s.sessions.get(id)?;
             Some((x.worktree.clone()?, s.workspaces.iter().find(|w| w.id == x.workspace_id && w.ssh.is_none())?.path.clone()))
         }) {
+            let pty = pty.take();
             std::thread::spawn(move || {
+                if let Some(p) = pty {
+                    p.kill();
+                }
                 if !crate::git::worktree_dirty(&wt)
                     && let Err(e) = crate::git::worktree_remove_clean(Path::new(&repo), &wt)
                 {
                     tracing::warn!("removing unused worktree {}: {e:#}", wt.path);
                 }
             });
+        }
+        // It may take a moment to end, and nobody has to wait for that.
+        if let Some(p) = pty {
+            std::thread::spawn(move || p.kill());
         }
         let ws = self.read(|s| s.sessions.get(id).map(|x| x.workspace_id.clone()));
         if let Some(ws) = ws
@@ -1325,6 +1393,7 @@ impl Core {
                 let failed = code.unwrap_or(0) != 0 && !live.stopped;
                 // Its last words (a CLI that fails at once dies before the status tick reads them).
                 let last = live.pty.last_line();
+                self.book_busy(sid, live.working_since);
                 self.update_session(sid, |s| {
                     s.alive = false;
                     s.asks = None;
@@ -1357,10 +1426,29 @@ impl Core {
 
     /// Moves a session to `next`, keeping busy time and raising attention for done/waiting/error.
     pub(crate) fn transition(&self, id: &Id, next: AgentStatus, attention: Option<String>, extra: impl FnOnce(&mut Session)) {
-        let Some(cur) = self.read(|st| st.sessions.get(id).map(|s| s.status)) else { return };
+        self.transition_from(id, None, next, attention, extra);
+    }
+
+    /// `from`: the status `next` was worked out from. If a hook was faster, it knows better.
+    fn transition_from(
+        &self,
+        id: &Id,
+        from: Option<AgentStatus>,
+        next: AgentStatus,
+        attention: Option<String>,
+        extra: impl FnOnce(&mut Session),
+    ) {
+        // Both locks for the whole step, `live` first (as everywhere).
+        let mut live = self.live.lock();
+        let mut g = self.inner.lock();
+        let Some(mut x) = g.state.sessions.get(id).cloned() else { return };
+        let cur = x.status;
+        if from.is_some_and(|f| f != cur) {
+            return;
+        }
         let mut busy_add = 0i64;
         if next != cur
-            && let Some(l) = self.live.lock().get_mut(id)
+            && let Some(l) = live.get_mut(id)
         {
             if next == AgentStatus::Working {
                 l.working_since.get_or_insert_with(Instant::now);
@@ -1376,23 +1464,17 @@ impl Core {
                 l.entered = None;
             }
         }
-        self.update_session(id, |x| {
-            if x.status != next {
-                x.status = next;
-                x.status_since = now_ms();
-            }
-            x.asks = if next == AgentStatus::Waiting { attention.clone().filter(|t| !t.is_empty()).or(x.asks.take()) } else { None };
-            x.busy_ms += busy_add;
-            extra(x);
-        });
+        if x.status != next {
+            x.status = next;
+            x.status_since = now_ms();
+        }
+        x.asks = if next == AgentStatus::Waiting { attention.clone().filter(|t| !t.is_empty()).or(x.asks.take()) } else { None };
+        x.busy_ms += busy_add;
+        extra(&mut x);
+        self.emit_locked(&mut g, Event::SessionUpsert { session: x });
+        drop((live, g));
         if busy_add > 0 {
-            let mut g = self.inner.lock();
-            *g.busy_days.entry(crate::usage::today()).or_default() += busy_add;
-            // a little over a year is enough for the usage page
-            while g.busy_days.len() > 400 {
-                g.busy_days.pop_first();
-            }
-            g.dirty = true;
+            self.book_day(busy_add);
         }
         let kind = match next {
             AgentStatus::Done => Some(AttentionKind::Done),
@@ -1458,7 +1540,7 @@ impl Core {
                 if let Some(l) = self.live.lock().get_mut(&id) {
                     l.ask = None;
                 }
-                self.transition(&id, next, None, |x| x.last_line = line.clone());
+                self.transition_from(&id, Some(s.status), next, None, |x| x.last_line = line.clone());
                 continue;
             }
             let mut active = last_output.is_some_and(|t| t.elapsed() < Duration::from_millis(1200));
@@ -1494,7 +1576,9 @@ impl Core {
             let question = look.then(|| pty.screen_text()).and_then(|screen| agent_question(&screen));
             if let Some(q) = question {
                 if s.status == AgentStatus::Working {
-                    self.transition(&id, AgentStatus::Waiting, Some(question_line(&q.title)), |x| x.last_line = line.clone());
+                    self.transition_from(&id, Some(s.status), AgentStatus::Waiting, Some(question_line(&q.title)), |x| {
+                        x.last_line = line.clone()
+                    });
                 }
                 continue;
             }
@@ -1525,7 +1609,7 @@ impl Core {
                 },
             };
             if next != s.status {
-                self.transition(&id, next, line.clone(), |x| x.last_line = line.clone());
+                self.transition_from(&id, Some(s.status), next, line.clone(), |x| x.last_line = line.clone());
             } else if line != s.last_line && line_due(line_sent, Instant::now()) {
                 self.update_session(&id, |x| x.last_line = line.clone());
                 if let Some(l) = self.live.lock().get_mut(&id) {
@@ -1732,14 +1816,22 @@ impl Core {
     }
 
     pub fn shutdown(&self) {
+        // The turns that are cut off here count, too.
+        let cut: Vec<_> = self.live.lock().iter_mut().filter_map(|(id, l)| Some((id.clone(), l.working_since.take()?))).collect();
+        for (id, since) in cut {
+            self.book_busy(&id, Some(since));
+        }
         // Save first, while sessions still count as running, then stop them.
         if let Err(e) = self.save_if_dirty() {
             tracing::error!("saving at the end: {e:#}");
         }
         self.closing.store(true, std::sync::atomic::Ordering::SeqCst);
-        for (_, l) in self.live.lock().drain() {
-            l.pty.kill();
-        }
+        let live: Vec<Live> = self.live.lock().drain().map(|(_, l)| l).collect();
+        std::thread::scope(|s| {
+            for l in &live {
+                s.spawn(|| l.pty.kill());
+            }
+        });
     }
 }
 
@@ -1792,8 +1884,10 @@ fn transcript_tail(path: &Path) -> Option<Vec<Value>> {
     let len = f.metadata().ok()?.len();
     let start = len.saturating_sub(256 * 1024);
     f.seek(SeekFrom::Start(start)).ok()?;
-    let mut buf = String::new();
-    f.take(256 * 1024).read_to_string(&mut buf).ok()?;
+    // The cut may fall inside a character: that must not cost the whole tail.
+    let mut raw = vec![];
+    f.take(256 * 1024).read_to_end(&mut raw).ok()?;
+    let buf = String::from_utf8_lossy(&raw);
     Some(buf.lines().rev().filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect())
 }
 
@@ -1908,6 +2002,14 @@ async fn blocking<T: Send + 'static>(
     tokio::task::spawn_blocking(f).await.map_err(|e| err(ErrorCode::Internal, e.to_string()))?
 }
 
+/// Surely no folder (a disk that is not connected, a renamed project); not one that may not be looked at.
+fn gone(folder: &Path) -> bool {
+    match std::fs::metadata(folder) {
+        Ok(m) => !m.is_dir(),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
 /// `Claude (Haiku)` → `claude-haiku`, for worktree folder and branch names.
 fn slug(name: &str) -> String {
     let s: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
@@ -1985,6 +2087,115 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// A core with one workspace `w` and an agent `p` that runs `script` in it.
+    #[cfg(unix)]
+    fn with_agent(script: &str) -> (std::sync::Arc<super::Core>, std::path::PathBuf) {
+        use serde_json::{from_value, json};
+        let root = std::env::temp_dir().join(format!("na-core-test-{}-{}", std::process::id(), rand::random::<u32>()));
+        let core = super::test_core_in(root.clone());
+        let w = json!({ "id": "w", "name": "w", "path": root, "approved": true, "pinned": false, "order": 0, "created_at": 0 });
+        core.emit(super::Event::WorkspaceUpsert { workspace: from_value(w).unwrap() });
+        let p = json!({ "id": "p", "name": "p", "engine": "custom", "command": "/bin/sh", "args": ["-c", script], "env": {}, "icon": "x", "builtin": false });
+        core.emit(super::Event::ProfilesSet { profiles: vec![from_value(p).unwrap()] });
+        (core, root)
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn closing_one_agent_holds_up_no_other_and_its_time_counts() {
+        use std::time::{Duration, Instant};
+        // It takes no notice of being told to go: ending it takes a moment.
+        let (core, root) = with_agent("trap '' HUP; while :; do sleep 1; done");
+        let start = || core.session_start(serde_json::from_value(serde_json::json!({ "workspace_id": "w", "profile_id": "p" })).unwrap());
+        let (a, b) = (start().unwrap().id, start().unwrap().id);
+        core.transition(&a, super::AgentStatus::Working, None, |_| {});
+        core.transition(&b, super::AgentStatus::Working, None, |_| {});
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let pid = core.pty(&a).unwrap().pid().unwrap() as i32;
+        // (The quickest of a few: the computer may be busy.)
+        let more = [start().unwrap().id, start().unwrap().id];
+        let close = |id: &String| {
+            let at = Instant::now();
+            core.session_close(id);
+            assert!(core.pty(&b).is_ok());
+            at.elapsed()
+        };
+        let quickest = [&a, &more[0], &more[1]].into_iter().map(close).min().unwrap();
+        assert!(quickest < Duration::from_millis(150), "{quickest:?}");
+        let day = || core.busy_days().values().sum::<i64>();
+        let first = day();
+        assert!(first >= 300, "{first}");
+        // It does end.
+        for _ in 0..100 {
+            if unsafe { libc::kill(pid, 0) } != 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_ne!(unsafe { libc::kill(pid, 0) }, 0, "still there");
+        // What the last one did until the end of the service is saved with it.
+        core.shutdown();
+        assert!(day() >= first + 300 && core.read(|s| s.sessions[&b].busy_ms) >= 300);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_agent_does_not_start_where_its_folder_is_gone() {
+        let (core, root) = with_agent("sleep 60");
+        let cwd = root.join("disk");
+        std::fs::create_dir_all(&cwd).unwrap();
+        let start = serde_json::json!({ "workspace_id": "w", "profile_id": "p", "cwd": cwd });
+        let s = core.session_start(serde_json::from_value(start).unwrap()).unwrap();
+        std::fs::remove_dir(&cwd).unwrap();
+        let e = core.spawn_into(s, None).unwrap_err();
+        assert!(e.message.contains("is not there"), "{}", e.message);
+        core.shutdown();
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn a_late_answer_overwrites_nothing() {
+        use super::*;
+        let core = test_core();
+        let w = json!({ "id": "w", "name": "old", "path": "/w", "approved": true, "pinned": false, "order": 0, "created_at": 0 });
+        core.emit(Event::WorkspaceUpsert { workspace: serde_json::from_value(w).unwrap() });
+        let id = "w".to_string();
+        let git = |changed: u64| serde_json::from_value(json!({ "branch": "main", "changed": changed, "ahead": 0, "behind": 0 })).ok();
+        assert!(git(1).is_some());
+        // `git status` was asked for this one; meanwhile it was renamed and closed to phones.
+        let read = core.read(|s| s.workspaces[0].clone());
+        core.update_workspace(&id, |w| (w.name, w.approved) = ("new".into(), false)).unwrap();
+        core.set_git(&read, git(1));
+        core.read(|s| {
+            let w = &s.workspaces[0];
+            assert!(w.git.is_some() && w.name == "new" && !w.approved);
+        });
+        // Another folder: the answer is not about it.
+        core.update_workspace(&id, |w| (w.path, w.git) = ("/x".into(), None)).unwrap();
+        core.set_git(&read, git(2));
+        assert!(core.read(|s| s.workspaces[0].git.is_none()));
+        // Removed: it stays removed.
+        core.emit(Event::WorkspaceRemoved { id: id.clone() });
+        core.set_git(&read, git(3));
+        assert!(core.update_workspace(&id, |_| {}).is_none());
+        assert!(core.read(|s| s.workspaces.is_empty()));
+    }
+
+    #[test]
+    fn a_status_worked_out_from_an_older_one_does_not_count() {
+        use super::*;
+        let core = test_core();
+        let s = json!({ "id": "a", "workspace_id": "w", "profile_id": "claude", "title": "a", "cwd": "/", "status": "waiting",
+            "status_since": 0, "started_at": 0, "busy_ms": 0, "cols": 80, "rows": 24, "alive": true, "status_source": "hooks" });
+        core.emit(Event::SessionUpsert { session: serde_json::from_value(s).unwrap() });
+        let id = "a".to_string();
+        core.transition_from(&id, Some(AgentStatus::Working), AgentStatus::Done, None, |_| {});
+        assert_eq!(core.read(|s| s.sessions["a"].status), AgentStatus::Waiting);
+        core.transition_from(&id, Some(AgentStatus::Waiting), AgentStatus::Working, None, |_| {});
+        assert_eq!(core.read(|s| s.sessions["a"].status), AgentStatus::Working);
+    }
+
     #[test]
     fn a_waiting_agent_carries_what_it_asks_and_nothing_else_does() {
         use na_protocol::AgentStatus::*;
@@ -2060,6 +2271,11 @@ mod tests {
         std::fs::write(&path, format!("{ok}\n{err}\n")).unwrap();
         assert_eq!(super::turn_failed(&path), Some(true));
         assert_eq!(super::turn_failed(&dir.join("missing")), None);
+        // A long one, cut in the middle of a character.
+        for pad in 0..3 {
+            std::fs::write(&path, format!("{}{}\n{ok}\n", "x".repeat(pad), "\u{2500}".repeat(100_000))).unwrap();
+            assert_eq!(super::turn_failed(&path), Some(false));
+        }
         std::fs::remove_dir_all(&dir).ok();
     }
 }

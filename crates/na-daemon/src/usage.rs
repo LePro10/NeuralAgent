@@ -141,12 +141,12 @@ impl Bucket {
 /// Where the CLIs keep their conversations.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Roots {
-    claude: Vec<PathBuf>,
-    codex: Vec<PathBuf>,
+    pub claude: Vec<PathBuf>,
+    pub codex: Vec<PathBuf>,
 }
 
 impl Roots {
-    /// The usual folders, and those named by the environment: this service's and each profile's.
+    /// The usual folders, and those named by the environment: this service's, the login shell's and each profile's.
     pub fn new<'a>(home: &Path, envs: impl Iterator<Item = &'a BTreeMap<String, String>>) -> Self {
         let mut r = Roots::default();
         // (By its real path: a folder named twice is counted once.)

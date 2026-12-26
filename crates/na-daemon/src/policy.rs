@@ -17,6 +17,11 @@ pub fn check(core: &Core, client: &ClientInfo, req: &Request) -> Result<(), ApiE
     let approved = |ws: &String| core.read(|s| s.workspaces.iter().any(|w| &w.id == ws && w.approved));
     let remote = matches!(client.kind, ClientKind::Web | ClientKind::Android);
     let needs = |what: &str| Err(err(ErrorCode::NeedsApproval, format!("{what} needs confirmation on the desktop")));
+    // The owner at another device can turn that on from there; Neural cannot.
+    let closed = |what: &str| match remote {
+        true => Err(err(ErrorCode::NeedsApproval, "This project is not approved for phones. Turn on Approved in Settings, Workspaces.")),
+        false => needs(what),
+    };
     match req {
         // The emergency switch works from anywhere; everything else about the account is desktop-only.
         Request::RemoteEnable { enabled: false } => Ok(()),
@@ -28,12 +33,12 @@ pub fn check(core: &Core, client: &ClientInfo, req: &Request) -> Result<(), ApiE
         | Request::RemoteRevoke { .. } => needs("changing remote access"),
         Request::WorkspaceAdd { ssh: Some(_), .. } if client.kind == ClientKind::Orchestrator => needs("connecting to another computer"),
         Request::SessionStart(st) if st.profile_id.starts_with(crate::profiles::INSTALL_PREFIX) => needs("installing a CLI"),
-        Request::SessionStart(st) if !approved(&st.workspace_id) => needs("starting an agent outside an approved workspace"),
+        Request::SessionStart(st) if !approved(&st.workspace_id) => closed("starting an agent outside an approved workspace"),
         Request::SessionStart(st) if st.profile_id == "shell" && client.kind == ClientKind::Orchestrator => needs("opening a raw shell"),
         Request::SessionPrompt { id, .. } | Request::SessionStop { id } | Request::SessionRestart { id } => match ws_of_session(id) {
             Some((ws, _)) if approved(&ws) => Ok(()),
-            Some(_) => needs("controlling an agent outside an approved workspace"),
-            None => Err(err(ErrorCode::NotFound, "no such session")),
+            Some(_) => closed("controlling an agent outside an approved workspace"),
+            None => Err(err(ErrorCode::NotFound, crate::core::NO_SESSION)),
         },
         Request::Upload { sid, .. }
         | Request::UploadCancel { sid, .. }
@@ -41,27 +46,27 @@ pub fn check(core: &Core, client: &ClientInfo, req: &Request) -> Result<(), ApiE
         | Request::CvFile { sid, .. }
         | Request::CvTaskOutput { sid, .. } => match ws_of_session(sid) {
             Some((ws, _)) if approved(&ws) => Ok(()),
-            Some(_) => needs("adding files for an agent outside an approved workspace"),
-            None => Err(err(ErrorCode::NotFound, "no such session")),
+            Some(_) => closed("adding files for an agent outside an approved workspace"),
+            None => Err(err(ErrorCode::NotFound, crate::core::NO_SESSION)),
         },
         Request::CvAction { sid, .. } => match ws_of_session(sid) {
             Some((ws, _)) if approved(&ws) => Ok(()),
-            Some(_) => needs("controlling an agent outside an approved workspace"),
-            None => Err(err(ErrorCode::NotFound, "no such session")),
+            Some(_) => closed("controlling an agent outside an approved workspace"),
+            None => Err(err(ErrorCode::NotFound, crate::core::NO_SESSION)),
         },
         Request::TermWrite { sid, .. } => match ws_of_session(sid) {
             Some((_, profile)) if profile == "shell" && client.kind == ClientKind::Orchestrator => needs("typing into a raw shell"),
             Some((ws, _)) if approved(&ws) => Ok(()),
-            Some(_) => needs("typing into an agent outside an approved workspace"),
-            None => Err(err(ErrorCode::NotFound, "no such session")),
+            Some(_) => closed("typing into an agent outside an approved workspace"),
+            None => Err(err(ErrorCode::NotFound, crate::core::NO_SESSION)),
         },
         Request::GitChanges { workspace_id, .. } | Request::GitDiff { workspace_id, .. } if !approved(workspace_id) => {
-            needs("looking at changes outside an approved workspace")
+            closed("looking at changes outside an approved workspace")
         }
         Request::WorktreeMerge { session_id } | Request::WorktreeDiscard { session_id } => match ws_of_session(session_id) {
             Some((ws, _)) if approved(&ws) => Ok(()),
-            Some(_) => needs("merging or discarding outside an approved workspace"),
-            None => Err(err(ErrorCode::NotFound, "no such session")),
+            Some(_) => closed("merging or discarding outside an approved workspace"),
+            None => Err(err(ErrorCode::NotFound, crate::core::NO_SESSION)),
         },
         // Host settings and updates (D42): the account's own phones and browsers may do these
         // (the relay only lets the signed-in owner's approved devices connect); Neural may not.
