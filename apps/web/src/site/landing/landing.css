@@ -67,7 +67,7 @@
    The stage stands still in the window of the browser; the words go by beside it as the page is scrolled. When the next words come, the
    pane takes its new shape and place in its own time, and the day behind it goes on. Nothing follows the wheel. */
 @media (min-width: 1000px) and (min-height: 600px) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .home { --w0: min(86vw, 1560px, (100svh - 56px) * 1.6812); --h0: calc(var(--w0) / 1.6812); --side: clamp(40px, 6vw, 150px);
+  .home { --w0: min(86vw, 1560px, (100svh - 56px) * 1.6812); --h0: calc(var(--w0) / 1.6812); --side: max(clamp(40px, 6vw, 110px), var(--edge));
     --w1: clamp(520px, 45vw, 900px); --h1: min(76svh, var(--w1) * 1.04); --w2: clamp(520px, 45vw, 900px); --h2: min(88svh, 940px); --h3: min(88svh, 880px); --w3: calc(var(--h3) * 0.46127);
     transition: background-color var(--turn), color var(--turn); }
   .run { display: block; }
@@ -76,7 +76,7 @@
   .words + .stage ~ .words { display: flex; align-items: center; min-height: 100svh; padding-block: 0; text-align: left; }
   .words + .stage ~ .words { padding-left: var(--side); }
   .words + .stage ~ .words > div { width: 39vw; }
-  .words h2 { font-size: clamp(52px, 5.3vw, 116px); }
+  .words h2 { font-size: clamp(52px, 5.3vw, 98px); }
   .words + .stage ~ .words .lead { max-width: 24em; margin-inline: 0; }
   .words + .stage ~ .words .actions { justify-content: start; margin-top: 30px; }
   .words { transition: opacity 0.35s; }
@@ -88,7 +88,7 @@
     transition: left var(--turn), top var(--turn), width var(--turn), height var(--turn), border-radius var(--turn), box-shadow var(--turn); }
   .home[data-now="1"] .pane--one { --w: var(--w1); --h: var(--h1); --r: 40px; --x: calc(100% - var(--side) - var(--w)); --pan: 29vw; --down: 0svh; --glow: var(--glow-golden); }
   .home[data-now="2"] .pane--one { --w: var(--w2); --h: var(--h2); --r: 40px; --x: calc(100% - var(--side) - var(--w)); --pan: 29vw; --down: 0svh; --glow: var(--glow-blue); }
-  .home[data-now="3"] .pane--one { --w: var(--w3); --h: var(--h3); --r: calc(var(--w3) * 0.14); --x: calc(75% - var(--w) / 2); --pan: 30vw; --down: 0svh; --glow: var(--glow-night); }
+  .home[data-now="3"] .pane--one { --w: var(--w3); --h: var(--h3); --r: calc(var(--w3) * 0.14); --x: calc(100% - var(--side) - (var(--w1) + var(--w)) / 2); --pan: 30vw; --down: 0svh; --glow: var(--glow-night); }
   .pane--one::before, .pane--one::after { content: ""; display: block; transition: border-radius var(--turn); }
 
   /* The opening: the landscape stands still in the browser's window, the pane is a hole in the wall in front of it. */
@@ -117,7 +117,7 @@
   .part--agents .card { width: calc(var(--h2) * 0.555); }
 
   /* First the view is there, then the app comes onto the glass, paper by paper. */
-  .home:not([data-now="1"], [data-now="2"], [data-now="3"]) .part--window .only-wide .frost { animation: na-frost 0.6s calc(0.35s + var(--i) * 0.09s) both; }
-  .home:not([data-now="1"], [data-now="2"], [data-now="3"]) .part--window :is(.card, .lights, .scrim) { animation: na-frost 0.7s 0.62s both; }
+  .home:not([data-now="1"], [data-now="2"], [data-now="3"]) .part--window .only-wide .frost { animation: na-frost 0.6s calc(0.7s + var(--i) * 0.09s) both; }
+  .home:not([data-now="1"], [data-now="2"], [data-now="3"]) .part--window :is(.card, .lights, .scrim) { animation: na-frost 0.7s 0.95s both; }
 }
 @keyframes na-frost { from { opacity: 0; } }
