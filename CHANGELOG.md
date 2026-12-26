@@ -21,6 +21,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ### Improved
 - **A permission counts only when you meant it:** only on a card you had a moment to read, and only for the request it showed. Every place with Allow says what it allows, and a long command leads you to its end first.
 - **A calmer window.** Agents, pages and the prompt bar are plain, readable surfaces with one kind of header; glass is for what floats: menus, search and dialogs. In a wall the one that needs you stands out.
+- **The prompt bar keeps still.** The microphone says at once that it is starting, menus are complete when they open and end inside the window, and a press on the bar leaves the cursor in your words.
+- **What Claude asks opens in one movement**, on buttons that stay where they are. In a small pane a question shows all its options, and Deny always works.
 - The sidebar opens in one movement, and Settings is complete from the first moment.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
@@ -35,6 +37,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - The cursor stays in the message field after you send, and a new card no longer takes the keys while you type.
 - Pictures reach Claude as pictures, and messages you take back are not sent later.
 - Terminal: no black boxes behind dim or italic text, readable inverse text, long lines survive a narrow pane.
+- Requests with a long command, or in a narrow terminal, no longer lose their Allow or appear twice.
 - After Deny, "needs you" goes away in about two seconds.
 - An ended chat scrolls on the phone, and opening a file no longer pushes the window sideways.
 
