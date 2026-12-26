@@ -20,23 +20,31 @@
 .na-desk {
   /* One measure: the gap between panes, the margin around them, the sidebar's inset. */
   --na-gap: 8px;
-  /* A pane's corner and the height of its head. The head's middle is the toolbar's (y 30), so a title
+  /* A pane's corner and the height of its head. The head's middle is the toolbar's, so a title
      stands at one height whether its pane is a page, a lone agent or the first of a wall. */
   --na-pane-r: max(6px, calc(var(--fg-shell-window-radius, calc(var(--fg-shell-radius, var(--fg-radius-lg)) + var(--fg-shell-inset, 8px))) - var(--fg-shell-inset, 8px)));
   --na-pane-radius: min(calc(var(--na-pane-r) * var(--fg-corner-scale, 1)), 50%);
   --na-head-h: 44px;
+  --na-row-h: calc(2 * var(--na-gap) + var(--na-head-h));
   /* The sidebar's toggle: right of the window's own buttons (they end at 84 px of the screen, whatever
      the interface size), else in the corner. */
   --na-toggle-x: 16px;
   --na-toggle-end: calc(var(--na-toggle-x) + var(--fg-control-sm));
 }
 
+/* The window's buttons do not grow with the interface size: their middle is 31 px down on the screen. The
+   head's stays beside it (up to 120 %; then the symbols need the room). */
 .na-desk[data-lights] {
+  --na-head-h: clamp(36px, calc(62px / var(--na-zoom, 1) - 2 * var(--na-gap)), 46px);
   --na-toggle-x: calc(84px / var(--na-zoom, 1) + 10px);
 }
 
 :root:not([data-wallpaper]) .na-desk {
   background: var(--na-ground);
+}
+
+.na-desk.na-desk > .fg-shell__frame > .fg-shell__main {
+  --fg-shell-toolbar-h: var(--na-row-h);
 }
 
 /* ------------------------------------------------------------------ paper has no glass on it
@@ -178,6 +186,8 @@
  * window. */
 .na-desk > .fg-shell__frame > .fg-shell__main > .fg-shell__header {
   z-index: auto;
+  height: var(--na-row-h);
+  min-height: 0;
   gap: 4px;
   /* The pane's margin and the head's own: the title starts 16 px into the pane, the last symbol's box ends 7 px before its edge. */
   padding: 0 calc(var(--na-gap) + 7px) 0 16px;
@@ -195,7 +205,7 @@
 /* One button in one place, over the sidebar and without it. */
 .na-desk > .fg-shell__frame > .fg-shell__main > .fg-shell__header > .fg-shell__toggle.fg-toolbar-button {
   position: fixed;
-  top: calc(30px - var(--fg-control-sm) / 2);
+  top: calc((var(--na-row-h) - var(--fg-control-sm)) / 2);
   left: var(--na-toggle-x);
   z-index: 30;
   --fg-tb-size: var(--fg-control-sm);
@@ -298,6 +308,12 @@
   animation: na-needs-in var(--fg-duration-soft) var(--fg-ease-goo) both;
 }
 
+/* (As a line of text the word hung a pixel above the symbols beside it.) */
+.na-needs .fg-toolbar-button__label {
+  display: flex;
+  align-items: center;
+}
+
 .na-needs__count {
   display: none;
   font-variant-numeric: tabular-nums;
@@ -358,7 +374,7 @@
 
 /* The row of the window's buttons and the toggle, as high as a pane's head. */
 .na-side__top {
-  height: calc(var(--na-head-h) + 2px);
+  height: var(--na-head-h);
 }
 
 /* The search field only opens the palette: it reads as a field, and behaves as a button. */

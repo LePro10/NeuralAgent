@@ -69,6 +69,16 @@
   display: none;
 }
 
+/* Light is not movement: it comes up where it belongs, it does not run in from the Send button. */
+.fg-ai-light:not(.fg-mobile-shell__light):not(.is-full) .fg-ai-light__pour {
+  -webkit-mask: none;
+  mask: none;
+}
+
+.fg-ai-light:not(.fg-mobile-shell__light).is-on {
+  transition-duration: 200ms;
+}
+
 /* On paper a chosen segment is a flat step of brightness, not a drop of glass (inside a dialog too: never
    glass on glass). fluid-goo gap: `data-fg-glass="off"` leaves the drop its rim and sheen. */
 .fg-segmented {

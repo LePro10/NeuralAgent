@@ -75,9 +75,9 @@
   /* Scrollbars that take room (Windows, Linux): a thin quiet one instead of the 15 px classic bar. */
   .cc-scroll[data-bars="classic"] { scrollbar-width: thin; scrollbar-color: var(--fg-fill-primary) transparent; }
   /* A scrollbar that takes room takes it on both sides, out of the inset: the words stay on the prompt bar's
-     line (13 px is a thin bar's width in WebKit; `max` for engines whose bar is wider than the inset). */
-  .cc-scroll[data-bars="classic"] { scrollbar-gutter: stable both-edges; }
-  .cc-scroll[data-bars="classic"] > .cc-column { padding-inline: max(0px, calc(var(--cc-inset) - 13px)); max-width: calc(var(--cc-measure) + 2 * max(0px, calc(var(--cc-inset) - 13px))); }
+     line (13 px of the screen is a thin bar's width in WebKit; `max` for engines whose bar is wider than the inset). */
+  .cc-scroll[data-bars="classic"] { --cc-bar: calc(13px / var(--na-zoom, 1)); scrollbar-gutter: stable both-edges; }
+  .cc-scroll[data-bars="classic"] > .cc-column { padding-inline: max(0px, calc(var(--cc-inset) - var(--cc-bar))); max-width: calc(var(--cc-measure) + 2 * max(0px, calc(var(--cc-inset) - var(--cc-bar)))); }
   .cc-column {
     display: flex;
     flex-direction: column;
