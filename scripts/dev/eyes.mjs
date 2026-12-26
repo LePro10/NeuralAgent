@@ -114,9 +114,13 @@ export async function attach(name = "a") {
   async function point(target, { wait = 4000, nth = 0 } = {}) {
     const xy = /^xy=([\d.]+),([\d.]+)$/.exec(target);
     if (xy) return { x: Number(xy[1]), y: Number(xy[2]), what: target };
-    for (const end = Date.now() + wait; ; await sleep(100)) {
+    let was = null;
+    for (const end = Date.now() + wait; ; await sleep(was ? 16 : 100)) {
       const r = await page("find", { target, nth });
-      if (!r.missing) return r;
+      // Nobody hits what has not come to rest: a menu's row in its first frame is somewhere else in the next one.
+      if (!r.missing && ((was && Math.hypot(r.x - was.x, r.y - was.y) < 2) || Date.now() > end)) return r;
+      was = r.missing ? null : r;
+      if (was) continue;
       if (Date.now() > end) throw new Error(`nothing called "${target}" on the screen. There is: ${r.names.join(" | ")}`);
     }
   }
