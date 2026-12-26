@@ -684,6 +684,32 @@ mod tests {
         c.ask(Request::SessionClose { id: sid }).await;
     }
 
+    /// A message to an agent takes a moment to be typed in: what is typed after it (Esc to stop it) comes after it.
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn keys_after_a_message_wait_until_it_is_in() {
+        let core = crate::core::test_core();
+        let mut c = Client::new(&core).await;
+        let sid = c.terminal().await;
+        let file = core.paths.root.join("typed.txt");
+        c.ask(Client::write(&sid, &format!("stty -echo; cat > '{}'\r", file.display()))).await;
+        until("cat runs", || file.exists()).await;
+        let acting = core.acting(&sid);
+        let busy = acting.lock().await;
+        c.send(Request::SessionPrompt { id: sid.clone(), text: "message".into() }).await;
+        for k in ["a", "b", "c", "\r"] {
+            c.send(Client::write(&sid, k)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "", "keys came before the message");
+        drop(busy);
+        until("both in their order", || std::fs::read_to_string(&file).is_ok_and(|t| t == "\x1b[200~message\x1b[201~\nabc\n")).await;
+        // Then keys are at once again.
+        c.ask(Client::write(&sid, "x\r")).await;
+        until("the next line", || std::fs::read_to_string(&file).is_ok_and(|t| t.ends_with("abc\nx\n"))).await;
+        c.ask(Request::SessionClose { id: sid }).await;
+    }
+
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_program_that_reads_nothing_holds_up_nobody() {
