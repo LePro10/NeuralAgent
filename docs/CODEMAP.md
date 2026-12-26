@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (942 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (940 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -349,8 +349,6 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## packages/app/src/components/
 - **AccountRow.tsx** (36) — The person at the foot of the desktop sidebar: portrait (Google/GitHub photo when the relay · `AccountRow()`
-- **AddWorkspace.tsx** (392) — "Add workspace": a library Dialog that opens on the folders of this computer. That is what nearly · `sshLabel, sameHost, parseHost(), addWorkspaceFlow(), changeFolderFlow(), AddWorkspaceSheet()`
-- **AddWorkspace.tsx** (392) — "Add workspace": a library Dialog that opens on the folders of this computer. That is what nearly · `sshLabel, sameHost, parseHost(), addWorkspaceFlow(), changeFolderFlow(), AddWorkspaceSheet()`
 - **AddWorkspace.tsx** (392) — "Add workspace": a library Dialog that opens on the folders of this computer. That is what nearly · `sshLabel, sameHost, parseHost(), addWorkspaceFlow(), changeFolderFlow(), AddWorkspaceSheet()`
 - **AgentCatalog.tsx** (33) — "Install agents…" from anywhere (`useCatalogSheet().setOpen(true)`) opens Settings → Agents · `AgentCatalog()`
 - **AgentGlyph.tsx** (36) — `AgentGlyph(), GlyphTile()`
