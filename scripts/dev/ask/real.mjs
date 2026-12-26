@@ -11,7 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 import { permissionView, planView } from "../../../packages/app/src/components/claude/asks.ts";
 import { connect, daemonBin, sleep, startDetached, stopPid, testHome, waitForFile } from "../lib.mjs";
@@ -146,7 +146,7 @@ const pid = startDetached(daemonBin(), ["serve"], { env: { NEURALAGENT_HOME: HOM
 // Ended from outside: the daemon was started detached and would go on for ever.
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"])
   process.once(sig, async () => {
-    await stopPid(pid, "neuralagentd").catch(() => {});
+    await stopPid(pid, basename(daemonBin())).catch(() => {});
     if (!o.keep) for (const d of [HOME, R]) rmSync(d, { recursive: true, force: true });
     process.exit(1);
   });
@@ -236,7 +236,7 @@ try {
   }
 } finally {
   c?.close();
-  await stopPid(pid, "neuralagentd");
+  await stopPid(pid, basename(daemonBin()));
   api.close();
   api.closeAllConnections();
   if (!o.keep) for (const d of [HOME, R]) rmSync(d, { recursive: true, force: true });
