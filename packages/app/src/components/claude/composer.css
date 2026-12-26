@@ -20,7 +20,7 @@
     --na-ring-radius: 20px;
   }
   .cc-composer .fg-composer { position: relative; }
-  .cc-composer .fg-composer .fg-composer__field { border-radius: 20px; padding-block-end: var(--cc-row); transition: padding var(--fg-duration-goo) var(--fg-ease-out), box-shadow var(--fg-duration-fast) var(--fg-ease-out); }
+  .cc-composer .fg-composer .fg-composer__field { border-radius: 20px; min-height: calc(40px + var(--cc-row)); padding-block-end: var(--cc-row); transition: padding 160ms var(--fg-ease-out) 160ms, box-shadow var(--fg-duration-fast) var(--fg-ease-out); }
   /* Paper: its own ground and one line. The keyboard makes the line stronger, never coloured. */
   .cc-composer .fg-composer .fg-composer__field.fg-material {
     border-image-source: none;
@@ -103,30 +103,44 @@
 
   /* While Claude asks, the card and the field under it are all there is: no row, no "+", and no
      Stop (Deny, Cancel and Escape are the card's own ways out). */
-  .cc-composer .fg-composer[data-gate] .fg-composer__field { padding-block-end: 0; }
+  /* The words go down to the foot at once and the card grows out of them upwards: it stands on its
+     buttons, which are in their place from the first frame, and what is above them comes into view.
+     (Its top never springs past its place: the height it may have is that of what it says.) */
+  .cc-composer .fg-composer[data-gate] .fg-composer__field { padding-block-end: 0; transition: box-shadow var(--fg-duration-fast) var(--fg-ease-out); }
+  .cc-composer .fg-composer[data-gate] .fg-composer__gate-host { display: flex; flex-direction: column; justify-content: flex-end; max-height: max-content; }
+  .cc-composer .fg-composer__gate { flex: none; }
   .cc-composer .fg-composer[data-gate] .fg-composer__plus, .cc-composer .fg-composer[data-gate] .fg-composer__footer { visibility: hidden; transition: none; }
   .cc-composer .fg-composer[data-gate] .fg-composer__plus { opacity: 0; }
   /* (The microphone stays: an answer can be spoken, and what is being said is never cut off.) */
-  .cc-composer .fg-composer[data-gate] .cc-mic { visibility: visible; }
   .cc-composer .fg-composer[data-gate] .fg-composer__footer * { pointer-events: none; }
   .cc-composer .fg-composer[data-gate] .fg-composer__footer .cc-mic { pointer-events: auto; }
-  /* Words in the field while Claude asks: what sending them does stands on its button, instead of
-     the circle that means "send a message". A narrow bar gives it a row of its own. */
-  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__trailing { display: none; }
-  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__footer { padding-inline-end: var(--cc-edge); }
-  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__footer .cc-reply { visibility: visible; order: 3; flex: none; pointer-events: auto; }
-  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 200px; }
+  /* Words in the field while Claude asks: what sending them does stands on its own button, and the
+     circle that means "send a message" stays as quiet as over an empty field. The microphone and it
+     keep their places. A phone gives them a row: the words need the width. */
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__send { background: none; color: var(--fg-label-tertiary); pointer-events: none; }
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__footer .cc-reply { visibility: visible; order: 1; flex: none; pointer-events: auto; }
+  .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 236px; }
   .cc-reply__key { margin-inline-start: var(--fg-space-1); color: var(--fg-label-secondary); }
   @container cc-composer (max-width: 540px) {
-    .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__field { padding-block-end: var(--cc-row); }
-    .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 16px; }
+    .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 216px; }
+    .cc-reply__key { display: none; }
+    @media (hover: none) {
+      .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__field { padding-block-end: var(--cc-row); }
+      .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 16px; }
+    }
   }
   /* The answered card closes first, then its row comes back (they would cross on the way).
      A small tile that was clicked grows first in the same way: until its row stands there, the
      click's second half still lands in the field. */
   .cc-composer .fg-composer :is(.fg-composer__plus, .fg-composer__footer) { transition: opacity 140ms ease-out 180ms, visibility 0s 180ms; }
-  .cc-composer .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 88px; padding-block: 10px 9px; }
+  .cc-composer .cc-mic { visibility: visible; }
+  .cc-composer .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 88px; padding-block: 9px; }
   .cc-composer .fg-composer[data-gate] .fg-composer__text { box-shadow: inset 0 1px 0 var(--fg-separator); }
+  /* What was chosen, question by question, before it goes out. */
+  .cc-review { display: flex; flex-direction: column; gap: var(--fg-space-3); margin: 0; padding: var(--fg-space-3); }
+  .cc-review:empty { display: none; }
+  .cc-review dt { color: var(--fg-label-secondary); }
+  .cc-review dd { margin: 0; white-space: pre-line; }
   /* A long draft makes room for the question: three lines of it stay in view. */
   .cc-composer .fg-composer[data-gate] .fg-composer__input { max-height: 86px; overflow-y: auto !important; }
   /* One "allow for the session" stands on the buttons' line, not on a row of its own with a lone
@@ -153,7 +167,7 @@
   }
   /* A resting small tile: one line, the words and Stop. A click brings the rest. */
   @container cc-composer (max-width: 420px) {
-    .cc-composer--rest .fg-composer:not([data-gate]) .fg-composer__field { padding-block-end: 0; }
+    .cc-composer--rest .fg-composer:not([data-gate]) .fg-composer__field { min-height: 0; padding-block-end: 0; }
     .cc-composer--rest .fg-composer:not([data-gate]) .fg-composer__input { padding-inline-end: 44px; padding-block: 9px; }
     .cc-composer.cc-composer--rest .fg-composer :is(.fg-composer__plus, .fg-composer__footer) { visibility: hidden; opacity: 0; transition: none; }
     .cc-composer--rest .fg-composer:not([data-gate]) .fg-composer__send:not(.is-visible) { opacity: 0 !important; }

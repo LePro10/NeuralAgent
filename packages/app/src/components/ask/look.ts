@@ -36,6 +36,15 @@ interface Box {
   bottom: number;
   x: "open" | "cut" | "scroll";
   y: "open" | "cut" | "scroll";
+  /** So much of its lower end lies under a row that stays there. */
+  foot?: number;
+}
+/** The choice that stays in view at the foot of the box while the rest scrolls behind it (ask.css). */
+const FOOT = ".fg-ask__always";
+const stays = (el: Element) => getComputedStyle(el).position === "sticky";
+export function footOf(box: HTMLElement): number {
+  const row = box.matches(".fg-ask__body") ? box.querySelector<HTMLElement>(FOOT) : null;
+  return row && stays(row) ? row.offsetHeight : 0;
 }
 const cuts = (overflow: string, over: boolean): Box["x"] => (overflow === "visible" ? "open" : (overflow === "auto" || overflow === "scroll") && over ? "scroll" : "cut");
 
@@ -63,8 +72,11 @@ function boxesOf(el: Element, known: Map<Element, Box[]>, view: Box): Box[] {
     const h = el as HTMLElement;
     const r = h.getBoundingClientRect();
     const [left, top] = [r.left + h.clientLeft, r.top + h.clientTop];
-    out = [{ el: h, left, top, right: left + (h.clientWidth || r.width), bottom: top + (h.clientHeight || r.height), x: cuts(s.overflowX, h.scrollWidth > h.clientWidth + 1), y: cuts(s.overflowY, h.scrollHeight > h.clientHeight + 1) }, ...up];
+    const foot = footOf(h);
+    out = [{ el: h, left, top, foot, right: left + (h.clientWidth || r.width), bottom: top + (h.clientHeight || r.height) - foot, x: cuts(s.overflowX, h.scrollWidth > h.clientWidth + 1), y: cuts(s.overflowY, h.scrollHeight > h.clientHeight + 1) }, ...up];
   }
+  // (That row itself is not behind itself.)
+  if (el.matches(FOOT) && stays(el)) out = out.map((b) => (b.foot ? { ...b, bottom: b.bottom + b.foot, foot: 0 } : b));
   known.set(el, out);
   return out;
 }
@@ -118,7 +130,7 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
       }
     }
   }
-  const tight = [...more.keys()].some((s) => s.scrollHeight > s.clientHeight + 1 && s.clientHeight < MIN_SEEN);
+  const tight = [...more.keys()].some((s) => s.scrollHeight > s.clientHeight + 1 && s.clientHeight - footOf(s) < MIN_SEEN);
   return { lost, away, tight, more: [...more].filter(([, m]) => m.below.size || m.side.size).map(([box, m]) => ({ box, lines: m.below.size || m.side.size, side: !m.below.size })) };
 }
 

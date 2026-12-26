@@ -12,19 +12,25 @@
     background: linear-gradient(var(--na-arm-fill), var(--na-arm-fill)) 0 0 / 0% 100% no-repeat color-mix(in oklab, var(--na-arm-fill) 45%, var(--fg-surface-raised));
     animation: na-arm-a var(--na-arm, 600ms) linear both;
   }
+  /* (It cannot be read yet: nothing fills that would have to start over.) */
+  [data-arming][data-unread] :is(.fg-ask__actions, [data-ask-actions]) .fg-button { animation-play-state: paused; }
   [data-arming='b'] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger):not([data-ask-own]) { animation-name: na-arm-b; }
   [data-arming] :is(.fg-ask__actions, [data-ask-actions]) .fg-button:not(.fg-button--primary, .fg-button--danger, [data-ask-own]) { opacity: 0.6; }
+  /* A no works also where the request cannot be read. */
+  [data-arming]:is([data-room='tight'], [data-room='none']) :is(.fg-ask__actions, [data-ask-actions]) .fg-button { cursor: pointer; opacity: 1; }
   :is(.fg-ask__actions, [data-ask-actions]) .fg-button { transition: opacity var(--fg-duration-fast) var(--fg-ease-out); }
-  @keyframes na-arm-a { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
-  @keyframes na-arm-b { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+  @keyframes na-arm-a { from { background-size: var(--na-arm-from, 0%) 100%; } to { background-size: 100% 100%; } }
+  @keyframes na-arm-b { from { background-size: var(--na-arm-from, 0%) 100%; } to { background-size: 100% 100%; } }
   @media (prefers-reduced-motion: reduce) {
     [data-arming] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger):not([data-ask-own]) { animation: none; }
   }
 
-  /* The one key that answers, on the button it presses. */
+  /* The one key that answers, on the button it presses. Its place is kept while it does nothing:
+     the buttons stand still when an option is chosen or a letter is typed. */
   @media (hover: hover) {
-    [data-confirm] .fg-ask__actions .fg-button--primary:not(:disabled)::after { content: 'Ctrl ↩' / ''; font-size: var(--fg-text-footnote); font-weight: 400; opacity: 0.75; }
-    [data-confirm='mac'] .fg-ask__actions .fg-button--primary:not(:disabled)::after { content: '⌘↩' / ''; }
+    [data-keyed] .fg-ask__actions .fg-button--primary::after { content: 'Ctrl ↩' / ''; font-size: var(--fg-text-footnote); font-weight: 400; opacity: 0; transition: opacity var(--fg-duration-fast) var(--fg-ease-out); }
+    [data-keyed='mac'] .fg-ask__actions .fg-button--primary::after { content: '⌘↩' / ''; }
+    [data-confirm] .fg-ask__actions .fg-button--primary::after { opacity: 0.75; }
   }
 
   /* What would not be seen: blank stretches, characters without a shape, letters that look like others. */
@@ -41,6 +47,20 @@
   /* (The kit gives a command a box of its own of 12 lines, inside the body that scrolls too: two
      boxes to scroll in a low pane, and less than fits in a high one.) */
   [data-room] .fg-ask__input { max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  /* Under the box that scrolls is a strip for the line that says so. What a yes would also allow stays
+     in view above it (look.ts counts what lies behind that row as not seen). */
+  [data-scrolls] .fg-ask__body + .fg-ask__actions { margin-block-start: 14px; }
+  [data-scrolls]:not([data-low]) .fg-ask__body .fg-ask__always:has(> :only-child) { position: sticky; inset-block-end: 0; z-index: 1; width: auto; max-width: none; align-self: stretch; margin-inline-end: 0; background: var(--na-ask-ground, var(--na-paper-field)); }
+  /* A low pane: an option and what it means share a line. */
+  [data-low] .fg-ask__sheet { gap: var(--fg-space-2); }
+  [data-low][data-scrolls] .fg-ask__body + .fg-ask__actions { margin-block-start: 18px; }
+  [data-low] .fg-ask__option { min-height: 0; padding-block: var(--fg-space-1); }
+  [data-low] .fg-ask__option-text { flex-flow: row wrap; align-items: baseline; column-gap: var(--fg-space-2); }
+  /* Another question's words are there at once: they come up from faint, not from nothing. */
+  [data-room] :is(.fg-ask__titles, .fg-ask__panel) { animation: na-ask-swap var(--fg-duration-swap) var(--fg-ease-out); }
+  @keyframes na-ask-swap { from { opacity: 0.4; } }
+  /* Words changed side by side are one mark, not a row of beads. */
+  [data-room] .fg-diff__word { border-radius: 0; }
   /* Neural's card lies in a page: a long request scrolls in the card, not the card out of the page. */
   .na-neural-ask[data-room='here'] .fg-ask__body { max-height: 45dvh; overflow: hidden auto; }
   /* A command among other options: the same well as on the permission card. */
@@ -74,6 +94,7 @@
 
   /* No room for the request in its place: it says so, and the way to all of it stands where Allow would. */
   [data-room='tight'] :is(.fg-ask__body, .na-ask__what, .na-ask__note) { display: none; }
+  [data-room='tight'].fg-ask--gate { max-height: none; }
   :is([data-room='tight'], [data-room='none']) :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger):not([data-ask-own]) { display: none; }
   :is([data-room='tight'], [data-room='none']) :is(.fg-ask__actions, [data-ask-actions])::before {
     content: 'There is no room here to show all of it.';
@@ -99,10 +120,13 @@
     overflow: hidden auto;
     border: 0;
     border-radius: var(--fg-radius-xl);
-    background: var(--fg-surface-raised);
+    --na-ask-ground: var(--fg-surface-raised);
+    background: var(--na-ask-ground);
+    transition: opacity var(--fg-duration-small) var(--fg-ease-out), scale var(--fg-duration-small) var(--fg-ease-out);
+    @starting-style { opacity: 0; scale: 0.97; }
     box-shadow: var(--fg-shadow-overlay, 0 24px 80px -16px color-mix(in srgb, black 50%, transparent)), 0 0 0 var(--fg-divider-size) var(--fg-separator);
     color: var(--fg-label);
   }
-  :is([data-room='open'], [data-room='none'])::backdrop { background: var(--fg-scrim, color-mix(in srgb, black 30%, transparent)); }
+  :is([data-room='open'], [data-room='none'])::backdrop { background: color-mix(in srgb, black 45%, transparent); transition: opacity var(--fg-duration-small) var(--fg-ease-out); @starting-style { opacity: 0; } }
   :is([data-room='open'], [data-room='none']) [data-ask-own='back'] { order: -1; margin-inline-end: auto; }
 }

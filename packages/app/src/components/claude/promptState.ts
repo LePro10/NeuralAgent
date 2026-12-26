@@ -42,7 +42,9 @@ const YES = /^yes\.?$/i;
 export function promptKind(p: CvPrompt, pending?: PendingUse | null): PromptKind {
   const k = (p as PromptX).kind;
   if (k && KINDS.has(k as PromptKind)) {
-    if (k === "question" && isReviewPrompt(p)) return "review";
+    if (k !== "permission" && k !== "plan" && isReviewPrompt(p)) return "review";
+    // Rows to tick that are no question of Claude's: the CLI's own list, in its own words.
+    if (k === "question" && !(p as PromptX).question && !isQuestionPrompt(p, pending)) return "menu";
     return k as PromptKind;
   }
   if (isReviewPrompt(p)) return "review";

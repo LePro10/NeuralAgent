@@ -12,12 +12,12 @@
  *
  * Where the request does not fit, the main button gives way to "Show all of it", which lifts the
  * card out of its place over the window (`AskRoom.tsx`). If that is not enough either, it cannot be
- * allowed here.
+ * allowed here. A no needs no reading: Deny, Cancel and Escape work there all the same.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { useOnScreen } from "../workspace/onScreen";
 import { armedAt, arming, press, READ_MS, type Arming } from "./arming";
-import { ACTIONS, look, readable, type Look } from "./look";
+import { ACTIONS, footOf, look, readable, type Look } from "./look";
 
 export const isMac = () => typeof navigator !== "undefined" && /^(Mac|iP)/.test(navigator.platform);
 
@@ -74,13 +74,17 @@ function tellMore(root: HTMLElement, l: Look | null): void {
     hint.dataset.askHint = "";
     root.append(hint);
   }
-  const words = m.side ? "More to the right" : `${m.lines} more ${m.lines === 1 ? "line" : "lines"}`;
+  // (Choices are no lines.)
+  const words = m.side ? "More to the right" : m.box.querySelector(".fg-ask__options:not(.fg-ask__always)") ? "More below" : `${m.lines} more ${m.lines === 1 ? "line" : "lines"}`;
   if (hint.textContent !== words) hint.textContent = words;
   const [r, c] = [root.getBoundingClientRect(), m.box.getBoundingClientRect()];
-  hint.style.insetBlockStart = `${Math.round(c.bottom - r.top - 28)}px`;
+  // In the strip under the box that scrolls (ask.css), on nothing one reads.
+  hint.style.insetBlockStart = `${Math.round(c.bottom - r.top + (m.box.matches(".fg-ask__body") ? 2 : -28))}px`;
 }
 
 const PRIMARY = ":is(.fg-button--primary, .fg-button--danger)";
+/** Deny, Cancel, "Keep planning": nothing happens by it. */
+const refuses = (el: HTMLElement): boolean => el.matches(`:is(${ACTIONS}) button:not(${PRIMARY})`);
 
 /** Where the whole request stands. `tight`: not here, it has to be opened. `none`: not even over the whole window. */
 export type Room = "here" | "tight" | "open" | "none";
@@ -88,6 +92,8 @@ export type Room = "here" | "tight" | "open" | "none";
 export interface GuardHandle {
   /** An act from outside the card (words sent from the field, Escape there) that answers it: does it count now? */
   may: () => boolean;
+  /** The same for an act that lets nothing happen: it counts also where the request cannot be read. */
+  mayRefuse: () => boolean;
 }
 
 export interface GuardOptions {
@@ -109,6 +115,8 @@ export interface GuardProps {
   "data-arming"?: "a" | "b";
   /** The key on the main button, for this keyboard. */
   "data-confirm"?: "mac" | "other";
+  /** That key belongs to this card: its place on the button is kept while it does nothing. */
+  "data-keyed"?: "mac" | "other";
   "data-room": Room;
   /** The end of the command has not been on the screen yet. */
   "data-rest"?: "";
@@ -134,16 +142,26 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const a = useRef<Arming>(arming(0, false));
   const [wait, setWait] = useState<"a" | "b" | null>("a");
+  const waiting = useRef(wait);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  /** Shows the wait, and ends it when it is over. */
-  const tell = useCallback(() => {
+  /** Shows the wait, and ends it when it is over. What is filled stays filled, unless it starts `over`. */
+  const tell = useCallback((over?: boolean) => {
     clearTimeout(timer.current);
     const left = armedAt(a.current) - performance.now();
-    if (left <= 0) return setWait(null);
-    root?.style.setProperty("--na-arm", `${Math.round(Math.min(left, 5000))}ms`);
-    setWait((w) => (w === "a" ? "b" : "a"));
-    if (left < 1e6) timer.current = setTimeout(tell, left);
+    const main = root?.querySelector(`:is(${ACTIONS}) ${PRIMARY}:not([data-ask-own])`);
+    const from = !over && waiting.current && main ? parseFloat(getComputedStyle(main).backgroundSize) || 0 : 0;
+    waiting.current = left <= 0 ? null : waiting.current === "a" ? "b" : "a";
+    if (root) {
+      // Both at once: a new length on the fill that runs would make it jump.
+      root.style.setProperty("--na-arm-from", `${from}%`);
+      root.style.setProperty("--na-arm", `${Math.round(Math.min(left, 5000))}ms`);
+      root.toggleAttribute("data-unread", left > 1e6);
+      if (waiting.current) root.dataset.arming = waiting.current;
+      else delete root.dataset.arming;
+    }
+    setWait(waiting.current);
+    if (left > 0 && left < 1e6) timer.current = setTimeout(() => tell(), left);
   }, [root]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -161,7 +179,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     for (let box = runs.parentElement; box && root!.contains(box); box = box.parentElement)
       if (box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))
-        box.scrollBy({ top: runs.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 8, behavior });
+        box.scrollBy({ top: runs.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + footOf(box) + 8, behavior });
   }, [root]);
   const [early, setEarly] = useState(false);
   const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -169,13 +187,16 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
   /** Measures the card now, and notes since when it can be read. */
   const measure = useRef<() => void>(() => {});
 
+  /** Since when it stands there folded, its buttons in front. */
+  const folded = useRef<number | null>(null);
   const judge = useCallback(
-    (held: boolean) => {
+    (held: boolean, no = false) => {
       measure.current();
-      const r = press(a.current, performance.now(), held);
-      a.current = r.next;
+      const shown = no ? (a.current.shown ?? folded.current) : a.current.shown;
+      const r = press({ ...a.current, shown }, performance.now(), held);
+      a.current = { ...r.next, shown: a.current.shown };
       if (!r.ok) {
-        tell();
+        tell(true);
         // (While it cannot be read the card says why; a held key is nobody's impatience.)
         if (!held && a.current.shown !== null) {
           setEarly(true);
@@ -187,7 +208,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     },
     [tell],
   );
-  if (handle) handle.current = { may: () => judge(false) };
+  if (handle) handle.current = { may: () => judge(false), mayRefuse: () => judge(false, true) };
 
   useLayoutEffect(() => {
     if (!root) return;
@@ -231,7 +252,9 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
         // The host stands on the message field: its foot stays where it is while its height moves.
         const host = root.closest(".fg-composer__gate-host");
         const foot = host ? host.getBoundingClientRect().bottom - parseFloat(getComputedStyle(root.parentElement!).paddingBottom) : root.getBoundingClientRect().bottom;
-        max = `min(70dvh, 560px, ${Math.max(96, Math.round((foot - top - 24) / 4) * 4)}px)`;
+        const high = Math.max(96, Math.round((foot - top - 24) / 4) * 4);
+        max = `min(70dvh, 560px, ${high}px)`;
+        root.toggleAttribute("data-low", high < 280);
       }
       if (root.style.getPropertyValue("--fg-gate-max-h") !== max) root.style.setProperty("--fg-gate-max-h", max);
     };
@@ -273,10 +296,11 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       fit();
       const l = look(root);
       if (gate && l.more.length) root.dataset.scrolls = "";
-      const folded = roomNow.current === "tight" || roomNow.current === "none";
-      tellMore(root, folded ? null : l);
+      const cannot = roomNow.current === "tight" || roomNow.current === "none";
+      folded.current = cannot && onScreen && !l.cover ? (folded.current ?? t) : null;
+      tellMore(root, cannot ? null : l);
       // It does not fit: not a moment's matter (it opens, the pane grows), but settled so.
-      if (folded || !(l.lost || l.tight)) short = null;
+      if (cannot || !(l.lost || l.tight)) short = null;
       else if (onScreen && t - settled > 450) {
         short ??= t;
         if (t - short > 200) setRoom((roomNow.current = roomNow.current === "open" ? "none" : "tight"));
@@ -290,7 +314,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       }
       // (It grows into its place: what was pressed there just before counts for all of it.)
       a.current = { ...a.current, before: Math.max(a.current.before, pressedOn(root.getBoundingClientRect(), came)) };
-      const seen = onScreen && !folded && readable(l);
+      const seen = onScreen && !cannot && readable(l);
       if (seen && !ended.current) {
         if (!l.behind) {
           ended.current = true;
@@ -367,8 +391,9 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
 
   const onPointerDownCapture = useCallback(
     (e: PointerEvent<HTMLElement>) => {
-      if (!control(e.target)) return void (down.current = null);
-      const ok = judge(false);
+      const el = control(e.target);
+      if (!el) return void (down.current = null);
+      const ok = judge(false, refuses(el));
       down.current = { ok, t: performance.now() };
       if (ok) return;
       // The mouse came for the field, which was here a moment ago: it gets the keys.
@@ -380,13 +405,14 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
   );
   const onClickCapture = useCallback(
     (e: MouseEvent<HTMLElement>) => {
-      if (own.current || !control(e.target)) return;
+      const el = control(e.target);
+      if (own.current || !el) return;
       const now = performance.now();
       const began = down.current ?? (key.current && now - key.current.t < 10_000 ? key.current : null);
       down.current = key.current = null;
       // No press seen here. A finger or a mouse pressed somewhere else, before this card stood; or
       // nothing was pressed at all: a screen reader or a switch clicks, and means this button.
-      const ok = began ? began.ok : !pressing && judge(false);
+      const ok = began ? began.ok : !pressing && judge(false, refuses(el));
       if (ok) return;
       e.preventDefault();
       e.stopPropagation();
@@ -413,16 +439,17 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       if (e.nativeEvent.isComposing) return;
       const stop = () => (e.preventDefault(), e.stopPropagation());
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) return stop(), go(e.repeat);
-      if (t.matches(TEXT)) return;
+      // Out of the card's own field, back to the words.
+      if (t.matches(TEXT)) return e.key === "Escape" && !over && field?.() ? (stop(), field()!.focus({ preventScroll: true })) : undefined;
       // Lifted over the window, Escape puts it back; in its place it says no.
       if (e.key === "Escape" && over) return stop(), close();
-      if (e.key === "Escape") return judge(e.repeat) ? undefined : stop();
+      if (e.key === "Escape") return judge(e.repeat, true) ? undefined : stop();
       // The library's plan card says yes to Shift+Tab; here the key only walks through the controls.
       if (e.key === "Tab") return e.shiftKey ? e.stopPropagation() : undefined;
       if (e.key === "Enter" || e.key === " ") {
         const c = t.closest<HTMLElement>(CONTROL);
         if (c?.closest("[data-free]")) return;
-        const ok = judge(e.repeat);
+        const ok = judge(e.repeat, c !== null && refuses(c));
         key.current = { ok, t: performance.now() };
         if (!ok || !c) return stop();
         if (e.key === " " || c.matches("button, a")) return;
@@ -489,6 +516,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       ...(rest ? { "data-rest": "" as const } : {}),
       ...(wait ? { "data-arming": wait } : {}),
       ...(early ? { "data-early": "" as const } : {}),
+      ...(keys ? { "data-keyed": mac ? ("mac" as const) : ("other" as const) } : {}),
       ...(keys && (!words || over) ? { "data-confirm": mac ? ("mac" as const) : ("other" as const) } : {}),
     },
   };
