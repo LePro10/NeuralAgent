@@ -110,4 +110,8 @@ export type * from "./UsageRow";
 export type * from "./Workspace";
 export type * from "./WorkspaceLayout";
 export type * from "./WorktreeInfo";
+export type * from "./WorktreeLeft";
+export type * from "./WorktreeLoss";
+export type * from "./WorktreeSize";
+export type * from "./WorktreeWork";
 export type * from "./serde_json/JsonValue";

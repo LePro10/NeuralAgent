@@ -1,16 +1,19 @@
 //! Search over past agent conversations on this computer, so they can be resumed: Claude Code
 //! (`~/.claude/projects/<folder>/<id>.jsonl`) and Codex (`~/.codex/sessions/Y/M/D/*.jsonl`).
 //! Only titles and the user's own prompts are indexed, never tool output or answers. The index
-//! lives in memory and re-reads a file only when it changed.
+//! lives in memory and reads only what was added to a file since the last look.
 
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
 use na_protocol::HistoryEntry;
 use parking_lot::Mutex;
 use serde_json::Value;
+
+use crate::usage::Roots;
 
 /// Prompts kept per conversation and characters per prompt.
 const MAX_PROMPTS: usize = 200;
@@ -18,7 +21,6 @@ const MAX_PROMPT_CHARS: usize = 600;
 /// Lines longer than this are tool output or attachments, never a typed prompt.
 const MAX_LINE: usize = 64 * 1024;
 
-#[derive(Clone)]
 struct Convo {
     engine: &'static str,
     id: String,
@@ -29,23 +31,32 @@ struct Convo {
 }
 
 /// Per transcript file: modified time and size when read, and what it contained.
-type Indexed = (SystemTime, u64, Option<Convo>);
+struct Indexed {
+    mtime: SystemTime,
+    len: u64,
+    /// Read up to here (the end of a line): the next look goes on from there.
+    offset: u64,
+    convo: Convo,
+}
 
 #[derive(Default)]
 pub struct History {
     files: Mutex<HashMap<PathBuf, Indexed>>,
+    /// The newest search: one that is no longer it stops reading, nobody waits for its answer.
+    newest: AtomicU64,
 }
 
 impl History {
     /// Newest first; every word of `query` must appear (case-insensitive). `allow` filters by cwd.
-    pub fn search(&self, home: &Path, query: &str, limit: usize, allow: impl Fn(&str) -> bool) -> Vec<HistoryEntry> {
-        self.refresh(home);
+    pub fn search(&self, roots: &Roots, query: &str, limit: usize, allow: impl Fn(&str) -> bool) -> Vec<HistoryEntry> {
+        let me = self.newest.fetch_add(1, Ordering::SeqCst) + 1;
+        self.refresh(roots, || self.newest.load(Ordering::SeqCst) != me);
         let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
         let files = self.files.lock();
         let mut hits: Vec<HistoryEntry> = files
             .values()
-            .filter_map(|(_, _, c)| c.as_ref())
-            .filter(|c| !c.prompts.is_empty() && allow(&c.cwd))
+            .map(|f| &f.convo)
+            .filter(|c| !c.id.is_empty() && !c.prompts.is_empty() && allow(&c.cwd))
             .filter_map(|c| matches(c, &words))
             .collect();
         hits.sort_by_key(|h| std::cmp::Reverse(h.updated_at));
@@ -53,12 +64,12 @@ impl History {
         hits
     }
 
-    fn refresh(&self, home: &Path) {
+    fn refresh(&self, roots: &Roots, given_up: impl Fn() -> bool) {
         let mut found = vec![];
-        for dir in subdirs(&home.join(".claude/projects")) {
+        for dir in roots.claude.iter().flat_map(|c| subdirs(&c.join("projects"))) {
             found.extend(jsonl(&dir).into_iter().map(|p| (p, "claude")));
         }
-        for y in subdirs(&home.join(".codex/sessions")) {
+        for y in roots.codex.iter().flat_map(|c| subdirs(&c.join("sessions"))) {
             for m in subdirs(&y) {
                 for d in subdirs(&m) {
                     found.extend(jsonl(&d).into_iter().map(|p| (p, "codex")));
@@ -69,13 +80,27 @@ impl History {
         let live: std::collections::HashSet<&PathBuf> = found.iter().map(|(p, _)| p).collect();
         files.retain(|p, _| live.contains(p));
         for (path, engine) in &found {
+            if given_up() {
+                return;
+            }
             let Ok(meta) = std::fs::metadata(path) else { continue };
             let (mtime, len) = (meta.modified().unwrap_or(SystemTime::UNIX_EPOCH), meta.len());
-            if files.get(path).is_some_and(|(t, l, _)| *t == mtime && *l == len) {
-                continue;
+            // Transcripts only grow: what was read stays. A shorter one is another file.
+            let (offset, mut convo) = match files.remove(path) {
+                Some(f) if f.mtime == mtime && f.len == len => {
+                    files.insert(path.clone(), f);
+                    continue;
+                }
+                Some(f) if f.len <= len => (f.offset, f.convo),
+                _ => (0, Convo::new(path, engine)),
+            };
+            convo.updated_at = mtime.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+            match read(path, offset, &mut convo) {
+                Ok(offset) => {
+                    files.insert(path.clone(), Indexed { mtime, len, offset, convo });
+                }
+                Err(e) => tracing::debug!("history {}: {e}", path.display()),
             }
-            let convo = read(path, engine, mtime).map_err(|e| tracing::debug!("history {}: {e}", path.display())).ok().flatten();
-            files.insert(path.clone(), (mtime, len, convo));
         }
     }
 }
@@ -94,38 +119,40 @@ fn jsonl(dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-fn read(path: &Path, engine: &'static str, mtime: SystemTime) -> std::io::Result<Option<Convo>> {
-    let mut c = Convo {
-        engine,
-        id: String::new(),
-        cwd: String::new(),
-        title: None,
-        prompts: vec![],
-        updated_at: mtime.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64),
-    };
-    if engine == "claude" {
-        c.id = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+impl Convo {
+    fn new(path: &Path, engine: &'static str) -> Convo {
+        // (Codex says its id in the file.)
+        let id = if engine == "claude" { path.file_stem().map(|s| s.to_string_lossy().into_owned()) } else { None };
+        Convo { engine, id: id.unwrap_or_default(), cwd: String::new(), title: None, prompts: vec![], updated_at: 0 }
     }
-    let mut r = BufReader::new(std::fs::File::open(path)?);
+}
+
+/// Reads on from `offset`; returns where the last whole line ended.
+fn read(path: &Path, mut offset: u64, c: &mut Convo) -> std::io::Result<u64> {
+    let mut f = std::fs::File::open(path)?;
+    f.seek(SeekFrom::Start(offset))?;
+    let mut r = BufReader::with_capacity(256 * 1024, f);
     let mut line = Vec::new();
     loop {
         line.clear();
-        if r.read_until(b'\n', &mut line)? == 0 {
-            break;
+        let n = r.read_until(b'\n', &mut line)?;
+        // A last line without an end: taken once it can be read, else when the rest is there.
+        if n == 0 || (line.last() != Some(&b'\n') && serde_json::from_slice::<serde::de::IgnoredAny>(&line).is_err()) {
+            return Ok(offset);
         }
+        offset += n as u64;
         if line.len() > MAX_LINE {
             continue;
         }
-        match engine {
-            "claude" => claude_line(&mut c, &line),
-            _ => codex_line(&mut c, &line),
+        match c.engine {
+            "claude" => claude_line(c, &line),
+            _ => codex_line(c, &line),
         }
     }
-    Ok((!c.id.is_empty()).then_some(c))
 }
 
 fn has(line: &[u8], needle: &str) -> bool {
-    line.windows(needle.len()).any(|w| w == needle.as_bytes())
+    memchr::memmem::find(line, needle.as_bytes()).is_some()
 }
 
 fn claude_line(c: &mut Convo, line: &[u8]) {
@@ -261,18 +288,38 @@ mod tests {
         std::fs::write(codex.join("rollout-1.jsonl"), codex_lines.join("\n")).unwrap();
 
         let h = History::default();
-        let all = h.search(&home, "", 10, |_| true);
+        let roots = Roots { claude: vec![home.join(".claude")], codex: vec![home.join(".codex")] };
+        let all = h.search(&roots, "", 10, |_| true);
         assert_eq!(all.len(), 2);
-        let hit = h.search(&home, "LOGIN website", 10, |_| true);
+        let hit = h.search(&roots, "LOGIN website", 10, |_| true);
         assert_eq!(hit.len(), 1);
         assert_eq!((hit[0].engine.as_str(), hit[0].id.as_str(), hit[0].title.as_str()), ("claude", "abc", "Login redirect fix"));
         assert_eq!(hit[0].prompts, 1, "wrapper messages and tool output are not prompts");
         assert!(hit[0].snippet.as_deref().unwrap().contains("login redirect"));
-        assert!(h.search(&home, "secret", 10, |_| true).is_empty(), "tool output is not indexed");
-        assert!(h.search(&home, "answer", 10, |_| true).is_empty(), "answers are not indexed");
-        let codex_hit = h.search(&home, "rate limiting", 10, |_| true);
+        assert!(h.search(&roots, "secret", 10, |_| true).is_empty(), "tool output is not indexed");
+        assert!(h.search(&roots, "answer", 10, |_| true).is_empty(), "answers are not indexed");
+        let codex_hit = h.search(&roots, "rate limiting", 10, |_| true);
         assert_eq!((codex_hit[0].engine.as_str(), codex_hit[0].id.as_str(), codex_hit[0].cwd.as_str()), ("codex", "019a", "/api"));
-        assert!(h.search(&home, "", 10, |cwd| cwd == "/api").iter().all(|e| e.cwd == "/api"));
+        assert!(h.search(&roots, "", 10, |cwd| cwd == "/api").iter().all(|e| e.cwd == "/api"));
+
+        // It goes on where it stopped: what was read is not read again, half a line waits for its end.
+        let add = |s: &str| {
+            use std::io::Write;
+            let mut f = std::fs::OpenOptions::new().append(true).open(claude.join("abc.jsonl")).unwrap();
+            f.write_all(s.as_bytes()).unwrap();
+        };
+        let prompts = || h.search(&roots, "login", 10, |_| true)[0].prompts;
+        let more = r#"{"type":"user","cwd":"/w","message":{"role":"user","content":"Now the signup page"}}"#;
+        add(&format!("\n{}", &more[..40]));
+        assert_eq!(prompts(), 1);
+        add(&more[40..]);
+        assert_eq!(prompts(), 2);
+        add("\n");
+        assert_eq!(prompts(), 2);
+        // Another, shorter file in its place starts over.
+        std::fs::write(claude.join("abc.jsonl"), more).unwrap();
+        assert!(h.search(&roots, "login", 10, |_| true).is_empty());
+        assert_eq!(h.search(&roots, "signup", 10, |_| true)[0].prompts, 1);
         let _ = std::fs::remove_dir_all(home);
     }
 }

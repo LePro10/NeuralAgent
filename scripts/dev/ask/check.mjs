@@ -1139,6 +1139,50 @@ const GROUPS = {
       await p2.close();
       return { ok: yes(t).length === 1, got: k.answers(sid, t) };
     },
+    async "Allow changes sides (Settings, another window) under a hand that is on its way"() {
+      // (The other window writes it, this one hears of it: the page's own storage event.)
+      const p2 = await p.context().newPage();
+      await p2.goto(app.url);
+      const side = (yes) => p2.evaluate((yes) => localStorage.setItem("neuralagent.design", JSON.stringify({ ...JSON.parse(localStorage.getItem("neuralagent.design") ?? "{}"), yes })), yes);
+      const order = () => k.card(p).evaluate((c) => [...c.querySelectorAll(".fg-ask__actions .fg-button")].filter((b) => b.checkVisibility()).map((b) => [Math.round(b.getBoundingClientRect().x), b.innerText.trim().split("\n")[0]]).sort((a, b) => a[0] - b[0]).map((b) => b[1]).join());
+      const got = {};
+      try {
+        const t = Date.now();
+        await open(bash("pnpm test"));
+        await read();
+        got.right = await order();
+        const at = await center(k.button(p));
+        const deny = await center(k.button(p, "Deny"));
+        // Where Allow was stands Deny now, and the other way round: neither counts in that moment.
+        await focusAllow();
+        await side("left");
+        await p.waitForFunction(() => document.documentElement.dataset.yes === "left");
+        await p.mouse.click(...at);
+        await p.mouse.click(...deny);
+        got.early = k.answers(sid, t);
+        got.left = await order();
+        await focusAllow();
+        await kb.press("Tab");
+        got.tab = await p.evaluate(() => document.activeElement.innerText.trim());
+        await read();
+        await k.button(p).click();
+        await sleep(600);
+        got.then = yes(t).length;
+        // What stands in for Allow stands where Allow will be.
+        await k.fresh(p, sid);
+        await open(bash(Array.from({ length: 60 }, (_, i) => `touch made-${i}.txt`).join("\n")));
+        await read();
+        got.long = await order();
+      } finally {
+        await side("right");
+        await p2.close();
+      }
+      await p.waitForFunction(() => document.documentElement.dataset.yes === "right");
+      got.back = await order();
+      const [a, b] = [got.long.split(","), got.back.split(",")];
+      const instead = (x) => /^Show/.test(x);
+      return { ok: got.right === "Deny,Allow" && !got.early.length && got.left === "Allow,Deny" && got.tab === "Deny" && got.then === 1 && instead(a[0]) && instead(b.at(-1)), got };
+    },
     async "the Agents page answers only what it shows whole"() {
       await p.getByRole("button", { name: "Agents", exact: true }).first().click();
       await sleep(700);

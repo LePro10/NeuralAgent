@@ -144,7 +144,8 @@ mod tests {
         }
 
         async fn connected(&self, times: u32) {
-            for _ in 0..600 {
+            // (Every new try waits twice as long as the one before: 1, 2, 4, 8, 16 seconds.)
+            for _ in 0..2000 {
                 if *self.opened.lock() >= times {
                     return;
                 }
@@ -226,6 +227,21 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(300)).await;
         relay.line.send(Line::Up).unwrap();
         relay.connected(4).await;
+        relay.heard(&want).await;
+
+        // The line dies and nobody ever cuts it: the silence alone brings a new one.
+        relay.line.send(Line::Dead).unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        asks(&core, "done");
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        relay.connected(5).await;
+        // (What lies in that line is lost, as it would be; here it would be read after all.)
+        relay.line.send(Line::Down).unwrap();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let so_far = *relay.opened.lock();
+        relay.line.send(Line::Up).unwrap();
+        relay.connected(so_far + 1).await;
+        want.push("done waiting");
         relay.heard(&want).await;
         std::fs::remove_dir_all(&core.paths.root).ok();
     }

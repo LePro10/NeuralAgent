@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { SECTION_IDS } from "../../lib/settingsRoute.ts";
-import { GROUPS, ROWS, SECTIONS, matches, searchSettings } from "./searchIndex.ts";
+import { GROUPS, ROWS, SECTIONS, awakeWaitingNote, matches, powerRowsMissing, searchSettings } from "./searchIndex.ts";
 
 test("every section id has exactly one entry, in a known group", () => {
   assert.deepEqual([...SECTIONS.map((s) => s.id)].sort(), [...SECTION_IDS].sort());
@@ -42,6 +42,10 @@ test("search finds rows that live inside a section", () => {
   assert.ok(hit("terminal").includes("agents/claude-view"));
   assert.ok(hit("tour").includes("about/tour"));
   assert.ok(hit("glow").includes("appearance/light"));
+  assert.ok(hit("ai light").includes("appearance/light"));
+  assert.deepEqual(hit("deny"), ["appearance/allow-button"]);
+  assert.ok(hit("button order").includes("appearance/allow-button"));
+  assert.ok(hit("fingerprint").includes("remote/key"));
   assert.ok(hit("qr").includes("remote/pair"));
   assert.ok(hit("wallpaper").includes("appearance/wallpaper"));
   assert.ok(hit("alert sound").includes("notifications/sound"));
@@ -75,4 +79,18 @@ test("screen corners are found where the screen has some", () => {
   const hit = (touch: boolean) => searchSettings("corner", undefined, undefined, touch).rows.map((r) => r.anchor);
   assert.deepEqual(hit(true), ["screen-corners"]);
   assert.deepEqual(hit(false), []);
+});
+
+test("search does not lead to a row of System that is not drawn", () => {
+  const rows = (q: string, ...at: Parameters<typeof powerRowsMissing>) => searchSettings(q, undefined, powerRowsMissing(...at)).rows.map((r) => r.anchor);
+  const settings = { keep_awake: "while_working", awake_waiting: true } as const;
+  assert.ok(rows("waits for you", settings).includes("awake-waiting"));
+  assert.ok(!rows("waits for you", { ...settings, keep_awake: "off" }).includes("awake-waiting"));
+  assert.ok(!rows("waits for you", { keep_awake: "while_working" }).includes("awake-waiting"));
+});
+
+test("the row about a waiting agent says when it does nothing", () => {
+  assert.match(awakeWaitingNote("while_working"), /paired phone.*battery below 20%/);
+  assert.match(awakeWaitingNote("while_working_on_power"), /paired phone.*only on power/);
+  assert.doesNotMatch(awakeWaitingNote("while_working_on_power"), /battery/);
 });

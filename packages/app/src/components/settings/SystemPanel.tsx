@@ -13,6 +13,7 @@ import { useClient, usePlatform } from "../../lib/store";
 import { ago } from "../../lib/time";
 import { Controls, SelectRow, Stack, SwitchRow, Value, fail, useConfirm, useSettings } from "./kit";
 import { useSettingsNav } from "./nav";
+import { awakeWaitingNote, awakeWaitingShows } from "./searchIndex";
 import { KEPT, askHost, askStatus } from "./warm";
 
 const STATE: Record<PermissionState, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
@@ -24,12 +25,6 @@ const STATE: Record<PermissionState, { label: string; tone: "success" | "warning
 
 /** The permissions still to switch on, in the order the guided setup walks them. */
 export const toSetUp = (s: SystemStatus | null) => (s?.permissions ?? []).filter((p) => !p.optional && p.state !== "granted" && p.state !== "unknown");
-
-/** Settings row value: "2 missing" or nothing. */
-export function systemSummary(s: SystemStatus | null): string | undefined {
-  const n = toSetUp(s).length;
-  return n ? `${n} missing` : undefined;
-}
 
 /** The OS status, live: polled while the panel shows (and faster during the guided setup). */
 function useSystemStatus(client: DaemonClient, platform: Platform, fast: boolean) {
@@ -395,6 +390,16 @@ function Power() {
         options={KEEP}
         onChange={(keep_awake) => void set({ keep_awake })}
       />
+      {awakeWaitingShows(settings) && (
+        <SwitchRow
+          anchor="awake-waiting"
+          label="Also while one waits for you"
+          description={awakeWaitingNote(settings.keep_awake)}
+          keywords={["sleep", "battery", "phone", "awake"]}
+          checked={!!settings.awake_waiting}
+          onChange={(awake_waiting) => void set({ awake_waiting })}
+        />
+      )}
       <SwitchRow
         anchor="resume"
         label="Resume agents after a restart"

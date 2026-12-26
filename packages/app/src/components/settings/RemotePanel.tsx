@@ -149,7 +149,7 @@ function Account({ remote }: { remote: RemoteState }) {
 
       {remote.fingerprint && (
         <SettingsGroup title="Security" footer="A phone shows the same code when it connects for the first time.">
-          <SettingRow label="This computer's key" control={<KeyText>{remote.fingerprint}</KeyText>} />
+          <SettingRow data-setting="key" label="This computer’s key" control={<KeyText>{remote.fingerprint}</KeyText>} />
         </SettingsGroup>
       )}
       <SettingsGroup data-setting="sign-out">
@@ -279,11 +279,11 @@ function FilesHome() {
   if (!settings || !supported || platform.kind !== "desktop") return null;
   const on = settings.remote_files_home === true;
   return (
-    <SettingsGroup title="Files" footer="Phones always see the files of approved projects.">
+    <SettingsGroup title="Files" footer="Phones always see the files of approved workspaces.">
       <SwitchRow
         anchor="home"
         label="Home folder on phones"
-        description={on ? "Phones can browse your whole home folder" : "Phones see approved projects only"}
+        description={on ? `Phones can look into your home folder, but not change it. Folders with keys${platform.trafficLights ? ", Documents, Desktop and Downloads" : ""} stay closed` : "Phones see approved workspaces only"}
         checked={on}
         onChange={(remote_files_home) => void set({ remote_files_home })}
       />

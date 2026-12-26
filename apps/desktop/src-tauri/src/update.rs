@@ -9,6 +9,7 @@
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
+use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::{Updater, UpdaterExt};
 
 #[derive(Serialize, Clone)]
@@ -68,6 +69,11 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
     let Some(update) = updater(&app)?.check().await.map_err(|e| e.to_string())? else {
         return Err("already up to date".into());
     };
+    // The release carries an AppImage, which cannot replace a .deb: do not download it for nothing.
+    if tauri::utils::platform::bundle_type() == Some(tauri::utils::config::BundleType::Deb) {
+        let _ = app.opener().open_url(format!("{}/download/", server()), None::<&str>);
+        return Err("This copy came as a .deb. Get the new one from the download page, which opens now.".into());
+    }
     tracing::info!(from = %update.current_version, to = %update.version, "installing update");
     let mut done = 0u64;
     let events = app.clone();

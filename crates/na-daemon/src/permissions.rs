@@ -294,7 +294,9 @@ pub fn check(core: &Core, client: &ClientInfo, req: &Request) -> Result<(), ApiE
         Request::GitChanges { workspace_id, session_id } | Request::GitDiff { workspace_id, session_id, .. } => {
             ws(workspace_id).into_iter().chain(session_id.as_ref().and_then(cwd)).collect()
         }
-        Request::WorktreeMerge { session_id } | Request::WorktreeDiscard { session_id } => ws_of(session_id).into_iter().collect(),
+        Request::WorktreeWork { session_id } | Request::WorktreeMerge { session_id } | Request::WorktreeDiscard { session_id, .. } => {
+            ws_of(session_id).into_iter().collect()
+        }
         _ => return Ok(()),
     };
     let gate = core.folder_gate(Some(client));

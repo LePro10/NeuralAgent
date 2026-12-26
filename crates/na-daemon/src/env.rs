@@ -206,6 +206,7 @@ fn capture_unix(shell: &str) -> Option<BTreeMap<String, String>> {
         Ok(b) => b,
         Err(_) => {
             let _ = child.kill();
+            let _ = child.wait();
             tracing::warn!("login shell env capture timed out");
             return None;
         }

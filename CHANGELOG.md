@@ -18,6 +18,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Every agent has its real mark:** Cursor, Copilot, Grok, Amp, Droid, Kimi, Qwen, Antigravity and Aider too.
 - **A quick first start:** NeuralAgent says when no coding agent is there, offers Claude Code, and finds one you install yourself.
 - **PDF, sound and film open in the desktop app**, and a link to a file in a chat opens it beside the chat.
+- **When an agent in its own folder is done**, one row says what it changed: Merge, Keep or Discard. Folders no agent uses any more are in Settings, Workspaces, with what is only there.
 - **Connect your own NeuralCore (optional)** and search your notes or mail from Cmd+K.
 - **A new website**, and "Continue with Neural" at sign-in where a relay offers it.
 
@@ -30,6 +31,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Files feels like Finder.** An open file follows what an agent changes, what you type is kept until you save or discard it, and links between Markdown files work.
 - **The preview tells you what is going on**, shows the page once a server runs, and no longer reloads when you split or resize.
 - **Shortcuts act on what you see:** in a zoom, behind a dialog, with the keyboard alone. Cmd+1 to 9 follow the sidebar.
+- **You choose, in small pictures** (Settings → Appearance): whether Allow stands left or right, and whether an agent is lit when it needs you, also while it works, or never.
 - **Settings** is one calm page after the other, with a search that leads to the setting itself.
 - **The phone feels like one app.** An agent slides over the list and follows your finger back, and the screen's edge lights up only when an agent needs you or failed.
 - **Android:** a page of its own without internet, a way to unblock notifications, and notifications that go once you answered. Android 8 or newer is needed now.
@@ -46,6 +48,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **"Needs your input" reaches your phone also when the connection was down at that moment.**
 - **An agent's own folder is only removed when nothing in it would be lost**, and a merge ends the agent only once its work is merged.
 - **Two tabs in one browser no longer sign each other out**, and adding the same phone again no longer fills your device list.
+- **With a paired phone, the computer stays awake for up to two hours while an agent waits for you**, so your answer arrives.
 - **The Linux app starts again.**
 - Letters typed right after you picked an agent, clicked the chat or got a new question all land in the message field.
 - A question could be missing in an agent's own pane when the Agents page or the phone was open too.
@@ -59,6 +62,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - On the phone a chat opens at its end, and signing in, pairing and a lost connection say in plain words what to do next.
 - A link inside a PDF opens in your browser instead of replacing the app.
 - No black window at the start when you chose light on a dark Mac.
+- **"Quit and stop all agents" stays quit**, also with NeuralAgent set to start at login. A program that will not end no longer holds up the other terminals.
+- After a change of Wi-Fi your computer is back online for your phone within about a minute and a half, not after many minutes.
 
 ## [0.7.1] - 2026-12-12
 

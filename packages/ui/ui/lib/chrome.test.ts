@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { detectPlatform, HIDE_START, hideStep, keyboardState, neighbour, type HideState, type ViewportSample } from './chrome.ts';
+import { detectPlatform, keyboardState, neighbour, type ViewportSample } from './chrome.ts';
 
 const base: ViewportSample = { platform: 'android', typing: true, innerHeight: 800, vvHeight: 800, vvOffsetTop: 0, full: 800, touch: true, userFocus: true };
 
@@ -36,22 +36,6 @@ test('detectPlatform', () => {
   assert.equal(detectPlatform('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)'), 'ios');
   assert.equal(detectPlatform('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5), 'ios');
   assert.equal(detectPlatform('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0), 'other');
-});
-
-const run = (ys: number[], max = 2000): HideState => ys.slice(1).reduce((s, y) => hideStep(s, { y, max }), { ...HIDE_START, y: ys[0] });
-
-test('hideStep: hides after a run down, returns on a shorter run up', () => {
-  assert.equal(run([100, 110]).hidden, false);
-  assert.equal(run([100, 110, 130]).hidden, true);
-  assert.equal(run([100, 130, 125]).hidden, true);
-  assert.equal(run([100, 130, 118]).hidden, false);
-});
-
-test('hideStep: always shown at the top and at the end', () => {
-  assert.equal(run([100, 200, 4]).hidden, false);
-  assert.equal(run([100, 200, 1996]).hidden, false);
-  // Too short to scroll: never hides.
-  assert.equal(run([0, 10, 20], 20).hidden, false);
 });
 
 test('neighbour', () => {

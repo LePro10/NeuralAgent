@@ -7,6 +7,7 @@ import { Select, SettingRow, Switch, type DialogAction, type SelectOption, type 
 import { Dialog } from "../Dialog";
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { useClient, useDaemon } from "../../lib/store";
+import { sendPatch } from "./coming";
 import { pathPieces, tildePath } from "./path";
 
 export const fail = (e: unknown) => toast((e as Error).message ?? String(e), { tone: "danger" });
@@ -15,7 +16,7 @@ export const fail = (e: unknown) => toast((e as Error).message ?? String(e), { t
 export function useSettings() {
   const client = useClient();
   const settings = useDaemon((c) => c.state?.settings);
-  const set = (patch: Partial<Settings>) => settings && client.req({ m: "settings_set", p: { settings: { ...settings, ...patch } } }).catch(fail);
+  const set = (patch: Partial<Settings>) => settings && sendPatch(client, settings, patch, (all) => client.req({ m: "settings_set", p: { settings: all } })).catch(fail);
   return { settings, set };
 }
 

@@ -299,6 +299,8 @@ fn version(env: &LoginEnv, exe: &Path) -> Option<String> {
             Ok(None) if start.elapsed() < Duration::from_secs(6) => std::thread::sleep(Duration::from_millis(50)),
             _ => {
                 let _ = child.kill();
+                // (Or it stays behind as a zombie, one for every look.)
+                let _ = child.wait();
                 return None;
             }
         }

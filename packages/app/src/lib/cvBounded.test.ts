@@ -157,3 +157,16 @@ test("an update of a message that left memory does not come back as a new one", 
   assert.deepEqual(ids(live), before);
   assert.equal((live.get().past.prompts.find((p) => p.i === 100) as { checkpoint?: boolean }).checkpoint, true);
 });
+
+test("an older page that comes after the conversation was replaced is not put in front of the new one", async () => {
+  const { client, on } = fake();
+  const live = conversationOf(client, "late", 1);
+  const off = live.mount();
+  on()!.reset(page(300, 420));
+  const asked = live.loadOlder();
+  on()!.reset({ ...page(0, 3), meta: { transcript: "b" } } as unknown as CvAttachResult);
+  await asked;
+  assert.deepEqual(ids(live), [0, 1, 2]);
+  assert.equal(live.get().loadingOlder, false);
+  off();
+});

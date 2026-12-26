@@ -3374,7 +3374,6 @@ dependencies = [
  "arboard",
  "base64 0.22.1",
  "block2",
- "bzip2 0.6.1",
  "cpal",
  "dirs",
  "enigo",
@@ -3387,7 +3386,6 @@ dependencies = [
  "png",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "sherpa-onnx",
  "tar",
  "tauri",
@@ -3400,7 +3398,6 @@ dependencies = [
  "tauri-plugin-updater",
  "tracing",
  "tracing-subscriber",
- "ureq 3.5.0",
  "windows 0.62.2",
 ]
 

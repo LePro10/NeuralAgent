@@ -51,30 +51,27 @@ impl Host {
 
     /// Asks the desktop app to do `op`.
     pub async fn call(&self, op: &str, args: Option<Value>, wait: Duration) -> Result<Value, ApiError> {
-        let out = self
-            .ui
-            .lock()
-            .as_ref()
-            .map(|(_, o)| o.clone())
-            .ok_or_else(|| err(ErrorCode::Unavailable, "The NeuralAgent app is not open on the host computer"))?;
+        let out = self.ui.lock().as_ref().map(|(_, o)| o.clone()).ok_or_else(|| err(ErrorCode::Unavailable, NOT_OPEN))?;
         let call = self.next.fetch_add(1, Ordering::Relaxed) + 1;
         let (tx, rx) = oneshot::channel();
         self.pending.lock().insert(call, tx);
         if out.send(ServerMsg::HostCall { call, op: op.into(), args }).await.is_err() {
             self.pending.lock().remove(&call);
-            return Err(err(ErrorCode::Unavailable, "The NeuralAgent app is not open on the host computer"));
+            return Err(err(ErrorCode::Unavailable, NOT_OPEN));
         }
         match tokio::time::timeout(wait, rx).await {
             Ok(Ok(Ok(v))) => Ok(v),
             Ok(Ok(Err(e))) => Err(err(ErrorCode::Unavailable, e)),
-            Ok(Err(_)) => Err(err(ErrorCode::Unavailable, "The NeuralAgent app on the host closed")),
+            Ok(Err(_)) => Err(err(ErrorCode::Unavailable, "NeuralAgent was closed on your computer. Open it there and try again.")),
             Err(_) => {
                 self.pending.lock().remove(&call);
-                Err(err(ErrorCode::Unavailable, "The NeuralAgent app on the host did not answer"))
+                Err(err(ErrorCode::Unavailable, "NeuralAgent on your computer did not answer. Try again."))
             }
         }
     }
 }
+
+const NOT_OPEN: &str = "NeuralAgent is not open on your computer. Open it there and try again.";
 
 impl Core {
     pub fn models_list(&self) -> Vec<ModelInfo> {

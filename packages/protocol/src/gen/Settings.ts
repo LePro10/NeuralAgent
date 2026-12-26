@@ -5,7 +5,12 @@ import type { DiscordPresence } from "./DiscordPresence";
 import type { KeepAwake } from "./KeepAwake";
 import type { LlmSettings } from "./LlmSettings";
 
-export type Settings = { keep_awake: KeepAwake, resume_on_start: boolean, theme: string, discord_presence: DiscordPresence, default_profile: string, 
+export type Settings = { keep_awake: KeepAwake, 
+/**
+ * Also while an agent waits for an answer that a phone could give (not with `keep_awake` off;
+ * limits: `awake.rs` of the daemon). Missing from old daemons, and then on.
+ */
+awake_waiting?: boolean, resume_on_start: boolean, theme: string, discord_presence: DiscordPresence, default_profile: string, 
 /**
  * The model Neural (the orchestrator) uses. The key is kept separately (`LlmKeySet`).
  */

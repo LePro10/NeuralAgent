@@ -10,7 +10,7 @@
 // The chat decides how it scrolls: once it docks its composer, the shell's scroller is the
 // conversation ("flow"); until then, and for the terminal, the body fills the room between bar
 // and dock and scrolls for itself ("fill").
-import type { Session } from "@neuralagent/protocol";
+import { RequestError, type Session } from "@neuralagent/protocol";
 import { inOrder, PromptDialog, toast } from "@neuralagent/ui";
 import {
   ActionSheet,
@@ -39,14 +39,18 @@ import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode
 import { humanError } from "../../lib/agentReason";
 import { agentSays } from "../../lib/agentui";
 import { phoneRouter } from "../../lib/phoneRoute";
+import { islandShown, runOf } from "../../lib/runIsland";
 import { Docked, useShellSlots } from "../../lib/shellSlots";
-import { useChanges, useClient, useDaemon } from "../../lib/store";
+import { isLocal } from "../../lib/previewBridge";
+import { useChanges, useClient, useDaemon, usePlatform } from "../../lib/store";
 import { useSeen } from "../workspace/useSeen";
 import { ClaudeView } from "../claude/ClaudeView";
 import { useRunStep } from "../claude/useRunStep";
 import { KeyBar } from "../KeyBar";
 import { showTerminalText } from "../TerminalText";
 import { TerminalView } from "../TerminalView";
+import { useCloseAsk } from "../trees/tree";
+import { useTreeRow } from "../trees/TreeRow";
 import { setAgentChat, useAgentChat } from "../workspace/ClaudeViewSwitch";
 import { IslandOverrideContext, type IslandOverride } from "../workspace/islandOverride";
 import { launchable } from "../../lib/profiles";
@@ -89,6 +93,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
   onBody: (body: AgentBody) => void;
 }) {
   const client = useClient();
+  const platform = usePlatform();
   const session = useDaemon((c) => c.state?.sessions[sid]);
   // What the chat is doing now ("Running npm test"), for the run capsule (useRunStep.ts).
   const step = useRunStep(sid);
@@ -154,13 +159,23 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
   const back = () => void phoneRouter().pop();
   const fail = (e: unknown) => void toast((e as Error).message, { tone: "danger" });
   const restart = () => void client.req({ m: "session_restart", p: { id: sid } }).catch(fail);
-  const close = () => client.req({ m: "session_close", p: { id: sid } }).then(back, fail);
+  // Merged or discarded here: back to where one came from, unless one went there meanwhile.
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+  const tree = useTreeRow(session, true, () => here.current && back());
+  const askClose = useCloseAsk();
+  // (After Merge or Discard the agent is gone already.)
+  const close = () => client.req({ m: "session_close", p: { id: sid } }).then(back, (e) => (e instanceof RequestError && e.code === "not_found" ? back() : fail(e)));
 
   const actions: ActionSheetAction[] = [];
   if (session) {
     if (claude) actions.push(chat ? { id: "view", label: "Show the terminal", icon: <TerminalIcon /> } : { id: "view", label: "Show the chat", icon: <BubbleLeftIcon /> });
     actions.push({ id: "rename", label: "Rename", icon: <PencilIcon /> });
-    if (session.preview_url) actions.push({ id: "preview", label: "Open the preview", description: session.preview_url.replace(/^https?:\/\//, ""), icon: <GlobeIcon /> });
+    // (localhost is the computer's own: from a phone it leads nowhere.)
+    if (session.preview_url && (platform.kind === "desktop" || !isLocal(session.preview_url))) actions.push({ id: "preview", label: "Open the preview", description: session.preview_url.replace(/^https?:\/\//, ""), icon: <GlobeIcon /> });
     if (session.worktree) actions.push({ id: "changes", label: "Review its changes", description: session.worktree.branch, icon: <ArrowTriangleBranchIcon /> });
     else if (ws?.git) actions.push({ id: "changes", label: "Changes", description: ws.git.changed ? `${ws.git.branch} · ${ws.git.changed} changed` : ws.git.branch, icon: <ArrowTriangleBranchIcon /> });
     if (!chat) actions.push({ id: "copy", label: "Select and copy text", icon: <CopyIcon /> });
@@ -173,19 +188,18 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
     if (!session) return;
     if (a === "view") setAgentChat(sid, !chat);
     if (a === "rename") setRenaming(true);
-    if (a === "preview" && session.preview_url) window.open(session.preview_url, "_blank");
+    if (a === "preview" && session.preview_url) platform.openExternal(session.preview_url);
     if (a === "changes") showChanges(session.workspace_id, session.worktree ? sid : undefined);
     if (a === "copy") showTerminalText(sid);
     if (a === "new" && ws && next) void start(ws.id, next);
     if (a === "restart") restart();
     if (a === "stop") void client.req({ m: "session_stop", p: { id: sid } }).catch(fail);
-    if (a === "close") session.alive ? setClosing(true) : void close();
+    if (a === "close") void askClose(session, close, () => (session.alive ? setClosing(true) : void close()));
   };
 
-  // The run island: only while there is something to say. A chat says it in its prompt bar and its
-  // cards; what is left for the island there is an agent that is gone (it has Restart).
-  const run: RunState | null = !session ? null : session.status === "error" ? "error" : !session.alive ? null : session.status === "waiting" ? "paused" : session.status === "working" || session.status === "starting" ? "running" : null;
-  const shown = run !== null && !layer && !(chat && docks && session?.alive);
+  // The run island: only while there is something to say that the chat does not say itself (runIsland.ts).
+  const run = runOf(session);
+  const shown = islandShown(session, { says: chat && docks, covered: !!layer });
   const kept = useKept(shown, 320);
   const last = useRef<RunState>("running");
   if (run) last.current = run;
@@ -255,6 +269,11 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
         )}
       </IslandOverrideContext.Provider>
       {/* What stands on the composer: the connection first, else that the agent has stopped. */}
+      {session && dock && tree && !disconnected && (
+        <Docked>
+          <div data-na-dock="notice">{tree}</div>
+        </Docked>
+      )}
       {session && dock && (disconnected || stopped) && (
         <Docked>
           <div data-na-dock="notice">

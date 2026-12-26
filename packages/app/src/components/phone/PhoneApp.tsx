@@ -10,7 +10,7 @@
 //    dock holds the composer (or the terminal's keys), the shell's scroller is the conversation, and
 //    the shell wears the agent's state as light (orange when it needs you, red when it failed).
 import { isArchived } from "../../lib/archive";
-import { PageFrameContext, Surface, openLayerCount, useAiLight } from "@neuralagent/ui";
+import { PageFrameContext, Surface, agentScreenLight, openLayerCount, useAiLight, useLight } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, MobileShell, PaneStack, TabBar, TabBarAccessoryButton, TabBarAccessoryContent, type PaneStackEntry, type TabBarItem, type TabBarLinkProps } from "fluid-goo";
 import { MotionConfig } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -192,20 +192,10 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   // The AI light as chosen in Settings → Appearance, place by place (design.ts; by default calm while agents work):
   // the island = the run bar, the composer, the screen edge = a pane's edge.
   const light = useAiLight();
-  // On an agent's screen one light leads. While it works that is the prompt field, while it wants
-  // you (orange, red) the screen's edge; the island above only says the status. With the leading
-  // place off in Settings, the other one keeps its light as chosen.
+  const chosen = useLight();
+  // On an agent's screen one light leads (`agentScreenLight` says which).
   const wants = session?.status === "waiting" || session?.status === "error";
-  const edge = light.window !== "off";
-  const agentLight = useMemo(
-    () => ({
-      ...light,
-      window: edge && light.composer ? ("alerts" as const) : light.window,
-      composer: light.composer && !(wants && edge),
-      runBar: light.runBar === "hidden" ? light.runBar : edge || light.composer ? ("plain" as const) : light.runBar,
-    }),
-    [light, wants, edge],
-  );
+  const agentLight = useMemo(() => ({ ...light, ...agentScreenLight(chosen, wants) }), [light, chosen, wants]);
 
   // Back in the bar and the swipe: the page leaves at once, the history follows.
   const onPanes = (next: PaneStackEntry[]) => {

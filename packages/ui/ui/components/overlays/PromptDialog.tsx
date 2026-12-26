@@ -1,6 +1,6 @@
 /**
- * One line of text to type, such as a new name. fluid-goo gap: its own PromptDialog has a fixed order of the
- * buttons and no prop for it (`YES_FIRST`, lib/yesFirst.ts). The rest is as there.
+ * One line of text to type, such as a new name. As fluid-goo's own, but it stays open and says why
+ * when the change fails, and typing never replaces what was typed meanwhile.
  */
 import { Dialog, TextField } from 'fluid-goo';
 import { useLayoutEffect, useRef, useState } from 'react';

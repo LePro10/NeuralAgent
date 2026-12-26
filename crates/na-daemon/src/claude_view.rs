@@ -789,7 +789,7 @@ impl TailState {
         self.offset = base + pos as u64;
         // Not set in this session: the default from the settings, for the model in use.
         if !self.effort_seen
-            && let Some(dir) = claude_dir()
+            && let Some(dir) = self.path.as_deref().and_then(config_of).or_else(claude_dir)
         {
             let e = settings_effort(&dir, self.meta.model.as_deref());
             meta_changed |= self.meta.effort != e;
@@ -797,7 +797,7 @@ impl TailState {
         }
         if !self.advisor_seen
             && !self.sidechain
-            && let Some(dir) = claude_dir()
+            && let Some(dir) = self.path.as_deref().and_then(config_of).or_else(claude_dir)
         {
             let a = settings_advisor(&dir);
             meta_changed |= self.meta.advisor != a;
@@ -1146,12 +1146,14 @@ pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
         return None;
     }
     // A dialog taller than the screen says so at its foot ("↑ 41 more lines"): this is its end only.
-    let cut = lines[end + 1..=last].iter().any(|l| l.trim_start().starts_with('↑') && l.contains("more line")).then_some(true);
+    let mut cut = lines[end + 1..=last].iter().any(|l| l.trim_start().starts_with('↑') && l.contains("more line")).then_some(true);
     // The question: the lines above the options, up to the nearest solid rule (the box's top
     // edge). Blank lines inside are kept. A dashed box holds the command or diff itself: it is
     // kept between ``` lines, and reading goes on above it.
     let mut title: Vec<String> = vec![];
+    let (mut read, mut whole) = (0, false);
     for l in lines[..start].iter().rev().take(60) {
+        read += 1;
         let t = l.trim().trim_matches('│').trim();
         if t.is_empty() {
             if !title.is_empty() {
@@ -1167,12 +1169,17 @@ pub fn detect_prompt(screen: &str) -> Option<CvPrompt> {
             if title.is_empty() {
                 continue;
             }
+            whole = true;
             break;
         }
         title.push(t.to_string());
         if title.len() >= 48 {
             break;
         }
+    }
+    // Reading stopped before the box did: its first lines are missing.
+    if !whole && lines[..start - read].last().is_some_and(|l| !is_border(l) && !is_rule(l.trim().trim_matches('│').trim())) {
+        cut = Some(true);
     }
     while title.last().is_some_and(|l| l.is_empty()) {
         title.pop();
@@ -1231,13 +1238,20 @@ pub fn detect_mode(screen: &str) -> Option<&'static str> {
 
 // ───────────── slash commands, files ─────────────
 
+/// Claude's config folder as this service sees it. (An agent can have another: `Core::claude_dir_of`.)
 pub fn claude_dir() -> Option<PathBuf> {
     std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).or_else(|| dirs::home_dir().map(|h| h.join(".claude")))
 }
 
-/// The file is inside Claude Code's config dir (after resolving links).
-fn in_claude_dir(p: &Path) -> bool {
-    claude_dir().and_then(|d| d.canonicalize().ok()).zip(p.canonicalize().ok()).is_some_and(|(d, p)| p.starts_with(d))
+/// The config folder a transcript lies in (`<config>/projects/<folder>/<id>.jsonl`).
+fn config_of(transcript: &Path) -> Option<PathBuf> {
+    transcript.ancestors().find(|a| a.file_name().is_some_and(|n| n == "projects"))?.parent().map(Path::to_path_buf)
+}
+
+/// The file is inside one of these folders (after resolving links).
+fn is_in(dirs: &[PathBuf], p: &Path) -> bool {
+    let Ok(p) = p.canonicalize() else { return false };
+    dirs.iter().filter_map(|d| d.canonicalize().ok()).any(|d| p.starts_with(d))
 }
 
 /// Where `cv_file` / `cv_task_output` may read: Claude's session, plan and task folders, the
@@ -1248,10 +1262,10 @@ struct ReadRoots {
     project: Option<PathBuf>,
 }
 
-fn read_roots(cwd: Option<&str>) -> ReadRoots {
+fn read_roots(config: &[PathBuf], cwd: Option<&str>) -> ReadRoots {
     let canon = |p: PathBuf| p.canonicalize().ok();
     ReadRoots {
-        dirs: claude_dir().iter().flat_map(|c| ["projects", "plans", "tasks"].map(|d| c.join(d))).filter_map(canon).collect(),
+        dirs: config.iter().flat_map(|c| ["projects", "plans", "tasks"].map(|d| c.join(d))).filter_map(canon).collect(),
         temps: [std::env::temp_dir(), PathBuf::from("/tmp")].into_iter().filter_map(canon).collect(),
         project: cwd.filter(|c| !c.is_empty()).map(PathBuf::from).and_then(canon),
     }
@@ -1412,10 +1426,30 @@ impl Core {
             .clone()
     }
 
+    /// The config folder this agent's Claude works with: its profile can name one, or the login shell (the
+    /// service itself does not run in that).
+    fn claude_dir_of(&self, sid: &Id) -> Option<PathBuf> {
+        const KEY: &str = "CLAUDE_CONFIG_DIR";
+        let set = |v: Option<&String>| v.map(PathBuf::from).filter(|p| p.is_absolute());
+        self.read(|s| {
+            let profile = &s.sessions.get(sid)?.profile_id;
+            set(s.profiles.iter().find(|p| &p.id == profile)?.env.get(KEY))
+        })
+        .or_else(|| set(self.env.vars.get(KEY)))
+        .or_else(claude_dir)
+    }
+
+    /// Where this agent's files may lie: its own config folder and the usual one.
+    fn claude_dirs(&self, sid: &Id) -> Vec<PathBuf> {
+        let (own, usual) = (self.claude_dir_of(sid), claude_dir());
+        let other = usual.filter(|u| Some(u) != own.as_ref());
+        own.into_iter().chain(other).collect()
+    }
+
     /// A hook told us where the session's transcript is (it changes after `/clear` and `/resume`).
     pub fn cv_note_path(&self, sid: &Id, path: &str) {
         // Only Claude's own transcripts (`<config dir>/**/*.jsonl`): a hook payload must not point the reader elsewhere.
-        if !in_claude_dir(Path::new(path)) || Path::new(path).extension().is_none_or(|e| e != "jsonl") {
+        if !is_in(&self.claude_dirs(sid), Path::new(path)) || Path::new(path).extension().is_none_or(|e| e != "jsonl") {
             return;
         }
         let tail = self.cv_tail(sid);
@@ -1439,7 +1473,7 @@ impl Core {
             return;
         }
         let Some((cwd, es)) = self.read(|s| s.sessions.get(sid).map(|x| (x.cwd.clone(), x.engine_session.clone()))) else { return };
-        let (Some(es), Some(dir)) = (es, claude_dir()) else { return };
+        let (Some(es), Some(dir)) = (es, self.claude_dir_of(sid)) else { return };
         let p = dir.join("projects").join(project_dir_name(&cwd)).join(format!("{es}.jsonl"));
         if p.exists() {
             st.path = Some(p);
@@ -1694,7 +1728,7 @@ impl Core {
     /// subagent's transcript (read-only, no prompts or tasks).
     pub fn cv_attach(&self, sid: &Id, agent: Option<&str>) -> Result<(CvAttachResult, broadcast::Receiver<CvEvent>), ApiError> {
         if self.read(|s| !s.sessions.contains_key(sid)) {
-            return Err(err(ErrorCode::NotFound, "no such session"));
+            return Err(err(ErrorCode::NotFound, crate::core::NO_SESSION));
         }
         if let Some(a) = agent {
             let path = self.cv_path(sid, Some(a))?;
@@ -1905,7 +1939,7 @@ impl Core {
     fn cv_confined(&self, sid: &Id, path: &str) -> Result<PathBuf, ApiError> {
         // A project folder macOS guards stays out until it may be read (permissions::Gate).
         let cwd = self.read(|s| s.sessions.get(sid).map(|x| x.cwd.clone())).filter(|c| self.folder_ok(Path::new(c)));
-        confined(Path::new(path), &read_roots(cwd.as_deref()))
+        confined(Path::new(path), &read_roots(&self.claude_dirs(sid), cwd.as_deref()))
             .ok_or_else(|| err(ErrorCode::Forbidden, "this file is outside the conversation's folders"))
     }
 
@@ -1916,7 +1950,7 @@ impl Core {
             cv_commands::collect_commands(&Path::new(&cwd).join(".claude/commands"), "", "project", &mut out, 0);
             cv_commands::collect_skills(&Path::new(&cwd).join(".claude/skills"), "", "skill", &mut out);
         }
-        if let Some(c) = claude_dir() {
+        if let Some(c) = self.claude_dir_of(sid) {
             cv_commands::collect_commands(&c.join("commands"), "", "user", &mut out, 0);
             cv_commands::collect_skills(&c.join("skills"), "", "skill", &mut out);
             cv_commands::collect_plugins(&c, &mut out);
@@ -1955,7 +1989,7 @@ impl Core {
 
     pub fn cv_upload(&self, sid: &Id, name: &str, data: &str, piece: Option<UploadPiece>) -> Result<UploadResult, na_protocol::ApiError> {
         if self.read(|s| !s.sessions.contains_key(sid)) {
-            return Err(err(ErrorCode::NotFound, "no such session"));
+            return Err(err(ErrorCode::NotFound, crate::core::NO_SESSION));
         }
         match piece {
             Some(p) => store_piece(&self.paths.root, sid, name, data, &p),
@@ -1966,7 +2000,7 @@ impl Core {
     /// A chat's upload in pieces was stopped or failed: its part goes.
     pub fn cv_upload_cancel(&self, sid: &Id, id: &str) -> Result<(), na_protocol::ApiError> {
         if self.read(|s| !s.sessions.contains_key(sid)) {
-            return Err(err(ErrorCode::NotFound, "no such session"));
+            return Err(err(ErrorCode::NotFound, crate::core::NO_SESSION));
         }
         crate::files::drop_part(&self.paths.root.join("uploads").join(safe_name(sid)), id)
     }
@@ -2503,6 +2537,48 @@ mod tests {
         // Another scope is another request.
         let print = |s: &str| cv_screen::fingerprint(&detect_prompt(s).unwrap());
         assert_ne!(print(bash), print(&bash.replace("/very/long", "/very")));
+    }
+
+    #[test]
+    fn a_request_longer_than_what_is_read_says_so() {
+        let tall = |n: usize| {
+            let lines: String = (1..=n).map(|i| format!("│ echo step {i} │\n")).collect();
+            format!("older\n╭──────────╮\n│ Bash command │\n{lines}│ Do you want to proceed? │\n│ ❯ 1. Yes │\n│   2. No │\n╰──────────╯\n")
+        };
+        let p = detect_prompt(&tall(55)).unwrap();
+        assert!(!p.title.contains("Bash command") && p.cut == Some(true));
+        // Read whole, to the box's edge.
+        for n in [5, 46] {
+            let p = detect_prompt(&tall(n)).unwrap();
+            assert!(p.title.starts_with("Bash command") && p.cut.is_none(), "{n}");
+        }
+    }
+
+    #[test]
+    fn an_agent_can_have_a_config_folder_of_its_own() {
+        let root = std::env::temp_dir().join(format!("na-cv-config-{}-{}", std::process::id(), rand::random::<u32>()));
+        let core = crate::core::test_core_in(root.clone());
+        let work = root.join("work");
+        let folder = work.join("projects").join(project_dir_name("/w"));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("c1.jsonl"), "").unwrap();
+        std::fs::write(root.join("other.jsonl"), "").unwrap();
+        let env = json!({ "CLAUDE_CONFIG_DIR": work });
+        let p = json!({ "id": "p", "name": "p", "engine": "claude", "command": "claude", "args": [], "env": env, "icon": "x", "builtin": false });
+        core.emit(Event::ProfilesSet { profiles: vec![serde_json::from_value(p).unwrap()] });
+        for (id, conv) in [("hook", None), ("guess", Some("c1"))] {
+            let s = json!({ "id": id, "workspace_id": "w", "profile_id": "p", "title": id, "cwd": "/w", "status": "working", "engine_session": conv,
+                "status_since": 0, "started_at": 0, "busy_ms": 0, "cols": 80, "rows": 24, "alive": true, "status_source": "hooks" });
+            core.emit(Event::SessionUpsert { session: serde_json::from_value(s).unwrap() });
+        }
+        let at = |id: &str| core.cv_main_path(&id.to_string());
+        core.cv_note_path(&"hook".to_string(), &root.join("other.jsonl").to_string_lossy());
+        assert_eq!(at("hook"), None, "still only Claude's own folders");
+        core.cv_note_path(&"hook".to_string(), &folder.join("c1.jsonl").to_string_lossy());
+        assert_eq!(at("hook"), Some(folder.join("c1.jsonl")));
+        assert_eq!(at("guess"), Some(folder.join("c1.jsonl")));
+        assert_eq!(config_of(&folder.join("c1.jsonl")), Some(work));
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]

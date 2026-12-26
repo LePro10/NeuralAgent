@@ -233,6 +233,37 @@ fn start(tty: &std::path::Path, cmd: &CommandBuilder) -> Result<Box<dyn Child + 
     Ok(Box::new(c.spawn()?))
 }
 
+/// Says when the process has ended, whoever still holds its terminal, unless the reader was faster.
+#[cfg(unix)]
+fn watch_end(
+    pid: u32,
+    child: std::sync::Weak<Mutex<Box<dyn Child + Send + Sync>>>,
+    exited: Arc<AtomicBool>,
+    tell: impl Fn(Option<i32>) + Send + 'static,
+) -> Result<()> {
+    let wait = move || {
+        // Sleeps until it ends and leaves it to be reaped below or by the reader.
+        loop {
+            // SAFETY: writes to `info` only.
+            let r = unsafe {
+                let mut info: libc::siginfo_t = std::mem::zeroed();
+                libc::waitid(libc::P_PID, pid as libc::id_t, &mut info, libc::WEXITED | libc::WNOWAIT)
+            };
+            if r == 0 || std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
+                break;
+            }
+        }
+        // The reader gets a moment for the last words.
+        std::thread::sleep(Duration::from_millis(300));
+        let code = child.upgrade().and_then(|c| c.lock().try_wait().ok().flatten()).map(|s| s.exit_code() as i32);
+        if !exited.swap(true, Ordering::SeqCst) {
+            tell(code);
+        }
+    };
+    std::thread::Builder::new().name("pty-wait".into()).spawn(wait).context("spawn wait thread")?;
+    Ok(())
+}
+
 struct InputState {
     queued: Arc<AtomicUsize>,
     broken: Arc<AtomicBool>,
@@ -307,6 +338,7 @@ impl Pty {
             .name("pty-read".into())
             .spawn(move || {
                 let notify = note;
+                let mut pause = Duration::from_millis(2);
                 let mut buf = vec![0u8; 64 * 1024];
                 loop {
                     let n = match reader.read(&mut buf) {
@@ -341,7 +373,18 @@ impl Pty {
                         notify(PtyNote::Url(url));
                     }
                 }
-                let code = reap.lock().wait().ok().map(|s| s.exit_code() as i32);
+                // Never `wait` here: a program can give up its terminal and live on, and whoever
+                // stops it needs this lock.
+                let code = loop {
+                    match reap.lock().try_wait() {
+                        Ok(Some(st)) => break Some(st.exit_code() as i32),
+                        Ok(None) => {}
+                        Err(_) => break None,
+                    }
+                    // (Usually it is gone already, or within a few milliseconds.)
+                    std::thread::sleep(pause);
+                    pause = (pause * 2).min(Duration::from_millis(100));
+                };
                 if !done.swap(true, std::sync::atomic::Ordering::SeqCst) {
                     notify(PtyNote::Exited(code));
                 }
@@ -373,8 +416,13 @@ impl Pty {
                 })
                 .context("spawn wait thread")?;
         }
-        #[cfg(not(windows))]
-        let _ = (notify, exited);
+        // On Linux the terminal stays open while anything started in it still runs (`npm run dev &`,
+        // then `exit`), so there the reader may never see the end either. (macOS closes the terminal
+        // together with its first process.) `master` stays: `mode` reads from it.
+        #[cfg(unix)]
+        if let (false, Some(pid)) = (cfg!(target_os = "macos"), pty.pid) {
+            watch_end(pid, Arc::downgrade(&pty.child), exited, move |code| notify(PtyNote::Exited(code)))?;
+        }
 
         Ok(pty)
     }
@@ -615,6 +663,52 @@ mod tests {
         assert_eq!(q.screen().scrollback_len(), p.screen().scrollback_len());
         q.screen_mut().set_scrollback(100);
         assert!(q.screen().contents().starts_with("line 0"));
+    }
+
+    #[cfg(unix)]
+    fn sh(script: &str, notify: impl Fn(PtyNote) + Send + Sync + 'static) -> Arc<Pty> {
+        let spec = Spawn {
+            program: "/bin/sh".into(),
+            args: vec!["-c".into(), script.into()],
+            cwd: std::env::temp_dir().to_string_lossy().into_owned(),
+            env: vec![],
+            env_remove: vec![],
+            cols: 80,
+            rows: 24,
+            shell: false,
+            here: true,
+        };
+        Pty::spawn(spec, notify).unwrap()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_gave_up_its_terminal_can_be_stopped() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let pty = sh("exec sleep 60 </dev/null >/dev/null 2>&1", move |n| {
+            if let PtyNote::Exited(c) = n {
+                let _ = tx.send(c);
+            }
+        });
+        assert!(rx.recv_timeout(Duration::from_millis(1000)).is_err(), "it still runs");
+        let (killed, done) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            pty.kill();
+            let _ = killed.send(());
+        });
+        done.recv_timeout(Duration::from_secs(5)).expect("stopping it hangs");
+        rx.recv_timeout(Duration::from_secs(5)).expect("its end is not reported");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_end_of_a_process_is_seen_without_its_terminal() {
+        let child = std::process::Command::new("/bin/sh").args(["-c", "sleep 0.3; exit 7"]).spawn().unwrap();
+        let (pid, child) = (child.id(), Arc::new(Mutex::new(Box::new(child) as Box<dyn Child + Send + Sync>)));
+        let (tx, rx) = std::sync::mpsc::channel();
+        watch_end(pid, Arc::downgrade(&child), Default::default(), move |code| tx.send(code).unwrap()).unwrap();
+        assert!(rx.recv_timeout(Duration::from_millis(100)).is_err(), "too early");
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(Some(7)));
     }
 
     #[test]

@@ -1754,13 +1754,13 @@ Alternatives: a network namespace needs rights that CI on macOS and Windows and 
 stand-in for each address in the code only covers the addresses somebody thought of.
 
 ## D125 — Where the yes stands is one switch; the phone is calm while agents work (2026-12-23, published as D108)
-- **Where the yes stands is one switch** (since 2026-12-26): `YES_FIRST` in `packages/ui/ui/lib/yesFirst.ts`. Published
-  as "yes left, everywhere"; the redesign had the way out left and the action right. Nobody can show that the owner
-  chose one of them, so it is one word to turn round, for now `false` (action on the right). Every dialog, form,
-  sheet, permission card, the Agents page and the phone read it (`inOrder`, `Answers`, `AllowDeny`, `useYesFirst`),
-  `buttonOrder.test.ts` tries both values and allows no pair written by hand.
-- Fluid Goo's asks put the way out first and have no prop for it, so the answer is moved in the page itself;
-  reversing it in CSS would leave the Tab key and screen readers in the old order.
+- **Where the yes stands is one switch** (2026-12-26). Published as "yes left, everywhere"; the
+  redesign had the way out left and the action right. Nobody can show that the owner chose one of them, so it was one
+  word to turn round and is now a choice in Settings (D129), by default the action on the right. Every dialog, form,
+  sheet, permission card, the Agents page and the phone follow it (`inOrder`, `Answers`, `AllowDeny`, `useYesSide`),
+  `buttonOrder.test.ts` tries both sides and allows no pair written by hand.
+- The buttons change places in the page itself; reversing them in CSS would leave the Tab key and screen readers in
+  the old order.
 - A button keeps its place while a dialog is open: the list of agents to send a file to stays as it was opened.
   Why: the same question looked mirrored in two places, and a habit then hits the wrong button.
 - **An Allow in the agents list counts only for the question you saw**: the button has to stand still for a second
@@ -1841,3 +1841,50 @@ Completes D115 and D114.
 - **Open files**: three per terminal, nothing leaks (`scripts/dev/open-files.mjs`), but macOS gives 256. The service
   raises its own limit to 10 240. Agents, shells, git and ssh get the original one back, which has to happen between
   fork and exec; `portable-pty` has no place for that, so the service starts the program in the terminal itself.
+
+## D129 — What is a matter of taste is a choice in pictures (2026-12-26)
+Completes D125 and D100.
+- **Why**: which side Allow stands on, and when an agent is lit, have no right answer; the owner likes a good default that can
+  be changed. A word like "Only alerts" says little, so each choice is a small picture made of the app's real parts
+  (`settings/PictureChoice.tsx`, `LookChoices.tsx`): it follows the theme and the accent and cannot say something else than the panes do.
+- **"Allow button": Left / Right**, right as before. It counts for every yes beside a way out, at once and in every window of the app
+  on this device. The library turns the pairs round (`actionsOrder`, given by `DesignRoot`); a pair in the code is always written with the way
+  out first (`inOrder`). Only "Show the end" and "Show all of it", which stand in for Allow, are still moved by us (`putInstead`).
+- **The buttons of an open request changed places**: neither a yes nor a no counts for the moment of D104 (`useAskGuard`), and the
+  keyboard stays on the button it was on, not on the place. An open dialog (Stop, Delete) takes no click for the same moment
+  (`lib/holdPresses.ts`): the choice can be made in another window.
+- **"Light around agents": When one needs you / Also while they work / Off.** The defaults stay (desktop: also while they work,
+  D113; phone: when one needs you, D125), and so does what somebody chose before. The phone's status island follows it: two
+  settings that only made sense together are one. An agent that failed keeps its red mark in all three: on
+  the desktop the pane's red line, on the phone the island with the reason and Restart, in a chat too (`lib/runIsland.ts`).
+- **On the phone one place leads** (`agentScreenLight`): with "Also while they work" the screen's edge is lit while the agent works and
+  the message field is not; with the other two the field is. Before, all three looked the same as long as the field's light was on.
+- **In a crowd every working light stands still**, also the one with the keyboard (more than `DRIFT_BUDGET` panes): that one alone took
+  about half of the processor time of a calm wall of twelve (12 and 14 %; 7 and 6 % with no light moving, tried with a style sheet on the
+  build before), and a light must not say where the keyboard is.
+- **Left out**: text size in chats (the interface size does it) and density (a second set of measures for every page).
+
+## D130 — A waiting agent keeps the computer awake (2026-12-26)
+- **A question keeps the computer awake** (`awake_waiting`, on; `awake.rs`), else the yes from the phone arrives nowhere. For two
+  hours per question, not on battery below 20 %, and only while a phone is paired and remote access is on: without one nobody could
+  answer. A switch under "Keep the computer awake" and not a fourth choice there: it goes with "on power" as well, and
+  older clients know the three values only. System sleep only, as before; a closed lid still sleeps.
+
+## D131 — The end of an agent's own folder: three answers, and nothing goes unseen (2026-12-26)
+Completes D23 and D128 (`trees.rs`, `components/trees/`, `settings/LeftFolders.tsx`).
+- **Why**: an agent in its own worktree said "done", and the next step was hidden in the changes sheet. Closed agents left folders
+  behind that nobody ever saw again.
+- **One row over the prompt bar** when its turn is over and there is work in the folder: what is in it, and Merge, Keep, Discard. Not while
+  it works or waits. Keep is about this state of the folder: more work is a new question. Closing such an agent asks the same.
+- **A merge goes where the work came from** (`WorktreeInfo.from`), not into what happens to be checked out now. When that branch is not open, the
+  merge is made beside it, and the person's folder does not move. When it is open in another folder, or the project is in the middle of a merge or a
+  rebase, nothing is done and the reason is said. A conflict names the files, changes nothing, and the agent can be asked to solve it.
+- **"Lost" means: nowhere else.** Commits on no other branch, tag or remote; files not committed; ignored files that no program makes again and the
+  project does not have as well (`.env`); repositories inside with work of their own. What cannot be checked counts as work. A second press is
+  asked for only when something would be lost, and it names it. The answer carries the state that was seen (`mark`): if anything
+  has changed since, nothing is deleted.
+- **Settings, Workspaces lists the folders no agent uses.** Only ours: they lie in `.neuralagent/worktrees` and have our note in git's own folder for
+  them (older ones: our branch of the same name). Another data folder's are left alone. "Remove all that are empty" checks each one again.
+- **Never `git worktree prune`**: it also forgets the person's own worktrees on a drive that is not connected.
+- **Rejected**: removing old folders by age (a guess); a dialog at the end of each turn (it interrupts); a merge with `--autostash` (it moves the
+  person's open changes).

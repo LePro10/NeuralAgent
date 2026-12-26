@@ -7,10 +7,10 @@
  * ran at ≈ 28 / 30 fps; with the lights of the resting panes held still, at ≈ 69 / 65 fps, as
  * without any light (research-local/round-2026-12-11/E-report.md).
  *
- * So: while more than `DRIFT_BUDGET` panes work, a working pane that does not have the keyboard
- * holds its lights still (same colours, same rims, lit; only the slow colour drift pauses, and
- * only for the working tone: orange breathing and the red pulse stay). With a few panes every
- * light moves.
+ * So: while more than `DRIFT_BUDGET` panes work, all of them hold their lights still (same colours, same
+ * rims, lit; only the slow colour drift pauses, and only for the working tone: orange breathing and the
+ * red pulse stay). With a few panes every light moves. The one with the keyboard used to go on: it alone
+ * cost half of what a calm wall of twelve costs, and a light must not say where the keyboard is (D100, D129).
  */
 import { useEffect, useId, useSyncExternalStore } from "react";
 

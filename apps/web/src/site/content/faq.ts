@@ -26,7 +26,7 @@ export const FAQ: Faq[] = [
   },
   {
     q: "What can the relay see?",
-    a: "The relay sees who is connected and when: your account, device names and public keys, connection times and how much data moves. It never sees what your agents show or do, that is ciphertext. A push notification also tells Google, Apple or Mozilla that an event happened, such as an agent needing you. Two limits are worth knowing: a phone added by signing in trusts the relay's key directory the first time (QR pairing avoids that), and the relay also serves the web app, so encryption does not help against a compromised server shipping malicious web code. [The details are on the security page.](/security/)",
+    a: "The relay sees who is connected and when: your account, device names and public keys, connection times and how much data moves. It never sees what your agents show or do: that is ciphertext. A push notification also tells Google, Apple or Mozilla that an event happened, such as an agent needing you. Two limits are worth knowing: a phone added by signing in trusts the relay's key directory the first time (QR pairing avoids that), and the relay also serves the web app, so encryption does not help against a compromised server shipping malicious web code. [The details are on the security page.](/security/)",
   },
   {
     q: "What happens when I update the app?",
@@ -42,15 +42,15 @@ export const FAQ: Faq[] = [
   },
   {
     q: "What about my iPhone?",
-    a: "There is no App Store app. Open the [web remote](/app/) in Safari, sign in, then Add to Home Screen. Push notifications need that install. On Android there is an app with a widget, a quick-settings tile, push and lock-screen calls.",
+    a: "There is no App Store app. Open the [web remote](/app/) in Safari, sign in, then Add to Home Screen. Push notifications need that install. On Android there is an app with a widget, a quick-settings tile and push notifications.",
   },
   {
     q: "What can my phone see on my computer?",
-    a: "Projects added from a phone are approved at once. The home folder is read-only if you allow it, and .ssh, .aws, .config, Desktop, Documents, Downloads and Library stay closed to phones.",
+    a: "The projects you approve for phones. A project you add from the phone is approved at once. Your home folder only if you allow it, and then read-only: folders with keys, such as .ssh, .aws and .config, stay closed. On a Mac, Desktop, Documents, Downloads and Library do too.",
   },
   {
     q: "Does NeuralAgent track me?",
-    a: "The website sets no cookies and uses no analytics or ads. The desktop app needs no account and only asks agent.neuralhub.dev for new versions, which sends your system, architecture and app version. If you use remote access, the relay stores the small set of account and device data listed in the [privacy policy](/privacy/).",
+    a: "Not you as a person. The website sets no cookies, shows no ads and counts page views without telling visitors apart. The desktop app needs no account. Once a day it sends anonymous usage statistics: the app version, your system and how often features were used, never prompts, code or names. You can turn that off in Settings, Privacy and support. It also asks agent.neuralhub.dev for new versions. If you use remote access, the relay stores the small set of account and device data listed in the [privacy policy](/privacy/).",
   },
   {
     q: "Is it open source?",

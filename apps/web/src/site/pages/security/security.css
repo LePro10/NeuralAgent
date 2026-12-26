@@ -27,6 +27,7 @@
 .sc-repro { margin-top: clamp(24px, 4cqi, 48px); display: grid; gap: 12px; }
 .sc-repro summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--link); }
 .sc-repro[open] summary { margin-bottom: 4px; }
+.sc-repro .block { margin-top: 16px; }
 
 .sc-block { padding-top: clamp(64px, 9cqi, 128px); }
 .sc-llead { margin-bottom: 0; }

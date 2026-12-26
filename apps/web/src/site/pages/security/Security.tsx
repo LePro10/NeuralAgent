@@ -6,7 +6,7 @@ import { Phone, Picture } from "../../frame/Device";
 import { CIPHER_HEX, FACTS, LEAVES, LIMITS, NONCE_HEX, PLAIN, SEAL_STEPS, group4 } from "../../content/security";
 import { Column, PageHead } from "../shared/PageHead";
 
-const REPRODUCE = `// Browser console or Node 20+. Reproduces the envelope below.
+const REPRODUCE = `// Browser console or Node 20+. Reproduces the bytes in step two.
 const key = await crypto.subtle.importKey(
   "raw",
   await crypto.subtle.digest("SHA-256", new TextEncoder().encode("NeuralAgent site demo key")),

@@ -30,6 +30,7 @@ import {
 import { useClient, useDaemon } from "../../lib/store";
 import { questionGone } from "../../lib/keyboard";
 import { useWorktreeStart } from "../../lib/worktree";
+import { useCloseAsk } from "../trees/tree";
 import { wallAtRest } from "./wallMotion";
 import { pickSessions, type Sessions } from "./wsSessions";
 import { useWsUi } from "./wsUi";
@@ -73,12 +74,13 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
   const sessions = useWorkspaceSessions(workspaceId);
   const wsPath = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.path);
   const worktree = useWorktreeStart(workspaceId);
+  const askClose = useCloseAsk();
   const tab = layout ? activeTab(layout) : undefined;
   const [ask, setAsk] = useState<Ask | null>(null);
 
   // The newest values for callbacks that outlive a render (pane actions, keys, menus).
-  const now = useRef({ layout, sessions, wsPath, worktree });
-  now.current = { layout, sessions, wsPath, worktree };
+  const now = useRef({ layout, sessions, wsPath, worktree, askClose });
+  now.current = { layout, sessions, wsPath, worktree, askClose };
 
   const save = useCallback(
     (l: WorkspaceLayout) => client.req({ m: "layout_set", p: { workspace_id: workspaceId, layout: l } }).then(() => {}, (e: Error) => toast.error(e.message)),
@@ -174,8 +176,12 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
         zoom: () => void inMine((x) => ({ ...x, zoomed: x.zoomed === paneId || panes(x.root).length === 1 ? undefined : paneId, focused: paneId })),
         close: () => {
           const s = liveIn(paneId);
-          if (s?.alive) setAsk({ kind: "close-pane", tabId: tabOfPane(paneId)!.id, paneId, title: s.title });
-          else void closeNow(paneId);
+          const plain = () => {
+            const t = tabOfPane(paneId);
+            if (s?.alive && t) setAsk({ kind: "close-pane", tabId: t.id, paneId, title: s.title });
+            else void closeNow(paneId);
+          };
+          void now.current.askClose(s, () => closeNow(paneId), plain);
         },
         setContent: (content) => void inMine((x) => setContent(x, paneId, content)),
         preview: (url) =>
@@ -272,9 +278,11 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
 
   async function closeTabNow(t: Tab) {
     const l = now.current.layout;
-    if (!l) return;
+    // (As it is now: an agent may have been started in it from the phone while the question stood.)
+    const cur = l?.tabs.find((x) => x.id === t.id);
+    if (!l || !cur) return;
     await save(withoutTab(l, t.id));
-    for (const s of sessionsOf(t)) await client.req({ m: "session_close", p: { id: s } }).catch(() => {});
+    for (const s of sessionsOf(cur)) await client.req({ m: "session_close", p: { id: s } }).catch(() => {});
   }
 
   /** The answer to the open dialog. */

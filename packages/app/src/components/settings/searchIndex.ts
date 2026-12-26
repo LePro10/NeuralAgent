@@ -2,6 +2,7 @@
 // a person is likely to look for by name. Pure data and matching, so it can be tested; the
 // sections' content lives in the panels, and each row here names the `data-setting` anchor of the
 // row it leads to.
+import type { Settings } from "@neuralagent/protocol";
 import { isArchived } from "../../lib/archive.ts";
 import type { SectionId } from "../../lib/settingsRoute.ts";
 
@@ -27,7 +28,7 @@ export interface SectionMeta {
 }
 
 export const SECTIONS: SectionMeta[] = [
-  { id: "appearance", group: "general", title: "Appearance", keywords: ["theme", "dark", "light", "mode", "colour", "color", "accent", "glass", "tint", "ai light", "glow", "interface size", "zoom", "look", "design"] },
+  { id: "appearance", group: "general", title: "Appearance", keywords: ["theme", "dark", "light", "mode", "colour", "color", "accent", "glass", "tint", "ai light", "glow", "allow", "interface size", "zoom", "look", "design"] },
   { id: "notifications", group: "general", title: "Notifications", keywords: ["alerts", "sound", "push", "chime", "notify"] },
   { id: "agents", group: "agents", title: "Agents", keywords: ["install", "cli", "claude", "codex", "gemini", "opencode", "catalog", "default agent", "chat", "terminal", "view"] },
   { id: "profiles", group: "agents", title: "Profiles", keywords: ["launch", "arguments", "model", "custom", "command"] },
@@ -60,10 +61,13 @@ export const ROWS: IndexRow[] = [
   { section: "appearance", anchor: "clarity", label: "Glass clarity", keywords: ["translucency", "frosted", "clear", "transparent", "blur"] },
   { section: "appearance", anchor: "tint", label: "Window tint", keywords: ["accent", "colour", "color"] },
   { section: "appearance", anchor: "wallpaper", label: "Background", keywords: ["wallpaper", "picture", "image"] },
-  { section: "appearance", anchor: "light", label: "AI light", keywords: ["glow", "edge", "border", "needs you", "alerts", "composer"] },
+  { section: "appearance", anchor: "light", label: "Light around agents", keywords: ["ai light", "glow", "ring", "edge", "border", "orange", "needs you", "alerts", "working", "island"] },
+  { section: "appearance", anchor: "light-composer", label: "Light on the message field", keywords: ["ai light", "glow", "composer", "prompt"] },
+  { section: "appearance", anchor: "allow-button", label: "Allow button: left or right", keywords: ["deny", "cancel", "ok", "yes", "button order", "side", "dialog", "swap"] },
   { section: "appearance", anchor: "screen-corners", label: "Screen corners", keywords: ["radius", "round", "edge", "border"], touch: true },
   { section: "appearance", anchor: "zoom", label: "Interface size", keywords: ["zoom", "scale", "bigger", "smaller", "text size", "font"] },
   { section: "notifications", anchor: "alerts", label: "When an agent finishes, needs you or fails", keywords: ["sound", "chime", "push", "notification"] },
+  { section: "notifications", anchor: "notify-scope", label: "Notify me about", keywords: ["which agents", "only mine", "all agents", "prompted"] },
   { section: "notifications", anchor: "test", label: "Send a test alert", keywords: ["try", "sound", "chime"] },
   { section: "notifications", anchor: "sound", label: "Alert sound", keywords: ["sound", "chime", "tone", "finished", "glass", "drop", "bell"] },
   { section: "agents", anchor: "default-agent", label: "Default agent", keywords: ["new agent"] },
@@ -74,6 +78,7 @@ export const ROWS: IndexRow[] = [
   { section: "mcp", anchor: "add", label: "Add an MCP server", keywords: ["new", "tool", "github"] },
   { section: "mcp", anchor: "import", label: "Import from Claude Code and Codex", keywords: ["copy", "existing", "servers"] },
   { section: "workspaces", anchor: "list", label: "Approved workspaces", keywords: ["approve", "phones", "without asking"] },
+  { section: "workspaces", anchor: "left", label: "Folders no agent uses", keywords: ["worktree", "worktrees", "branch", "left over", "clean up", "merge", "discard", "disk space"] },
   { section: "neural", anchor: "provider", label: "Model provider", keywords: ["neuralhub", "anthropic", "openai", "ollama"] },
   { section: "neural", anchor: "key", label: "API key", keywords: ["secret", "token", "keychain"] },
   { section: "neural", anchor: "models", label: "Chat and call model", keywords: ["model name", "address", "base url"] },
@@ -91,13 +96,15 @@ export const ROWS: IndexRow[] = [
   { section: "remote", anchor: "devices", label: "Paired devices", keywords: ["remove", "revoke", "phone", "browser"] },
   { section: "remote", anchor: "home", label: "Home folder on phones", keywords: ["files", "browse"] },
   { section: "remote", anchor: "activity", label: "Remote activity", keywords: ["audit", "log", "what phones did"] },
+  { section: "remote", anchor: "key", label: "This computer’s key", keywords: ["security", "fingerprint", "code", "compare", "end to end", "encryption"] },
   { section: "remote", anchor: "sign-out", label: "Sign out", keywords: ["account", "log out", "everywhere"] },
   { section: "system", anchor: "permissions", label: "Permissions", keywords: ["full disk access", "accessibility", "microphone", "screen recording", "repair"] },
   { section: "system", anchor: "autostart", label: "Start at login", keywords: ["autostart", "boot", "background service", "startup", "open the window"] },
   { section: "system", anchor: "keep-awake", label: "Keep the computer awake", keywords: ["sleep", "battery", "power", "caffeinate"] },
+  { section: "system", anchor: "awake-waiting", label: "Keep awake also while one waits for you", keywords: ["sleep", "battery", "phone"] },
   { section: "system", anchor: "resume", label: "Resume agents after a restart", keywords: ["restart", "crash", "continue"] },
   { section: "system", anchor: "service", label: "Background service", keywords: ["daemon", "restart the service", "running since"] },
-  { section: "discord", anchor: "level", label: "Show on my Discord profile", keywords: ["rich presence", "off", "stats", "detailed", "custom"] },
+  { section: "discord", anchor: "level", label: "Show on my Discord profile", keywords: ["rich presence", "off", "stats", "detailed", "custom", "project names", "party size", "elapsed time"] },
   { section: "about", anchor: "updates", label: "Check for updates", keywords: ["version", "install", "update", "new version"] },
   { section: "about", anchor: "notes", label: "What’s new", keywords: ["release notes", "changelog", "changes"] },
   { section: "about", anchor: "tour", label: "Take the tour again", keywords: ["welcome", "intro", "onboarding", "help"] },
@@ -135,5 +142,14 @@ export function searchSettings(query: string, available: readonly SectionId[] = 
   const rows = ROWS.filter((r) => on.has(r.section) && (touch || !r.touch) && !(shelved && r.section === "voice" && r.anchor === "wake") && !without.includes(`${r.section}/${r.anchor}`) && matches(query, r.label, (r.keywords ?? []).join(" ")));
   return { sections, rows };
 }
+
+/** The rows of System → Long tasks that are not drawn right now (`without`). */
+export const powerRowsMissing = (settings: Pick<Settings, "awake_waiting" | "keep_awake"> | undefined): string[] =>
+  awakeWaitingShows(settings) ? [] : ["system/awake-waiting"];
+/** An older service does not know it, and with "Never" there is nothing to add to. */
+export const awakeWaitingShows = (s: Pick<Settings, "awake_waiting" | "keep_awake"> | undefined) => !!s && s.awake_waiting !== undefined && s.keep_awake !== "off";
+/** What the row does and when not, as crates/na-daemon/src/awake.rs decides it: no paired phone, no staying awake. */
+export const awakeWaitingNote = (mode: Settings["keep_awake"]) =>
+  `Needs a paired phone. For up to 2 hours, ${mode === "while_working_on_power" ? "only on power" : "not on a battery below 20%"}`;
 
 export const sectionMeta = (id: string) => SECTIONS.find((s) => s.id === id);

@@ -2,15 +2,15 @@
 // The Claude Code kit's ChangesList (path, status as symbol and word, line counts; a row opens its
 // diff, which is fetched then) in Fluid Goo's Drawer: from the trailing edge on the desktop, where a
 // diff gets the window's height, and a bottom sheet with detents on the phone. Styles: tools.css.
-import type { GitChanges, GitDiff, GitFile, GitFileStatus } from "@neuralagent/protocol";
-import { Answers, inOrder, toast, useLayoutMode } from "@neuralagent/ui";
+import type { GitChanges, GitDiff, GitFile, GitFileStatus, WorktreeWork } from "@neuralagent/protocol";
+import { Answers, toast, useLayoutMode } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, ArrowTriangleBranchIcon, Banner, Button, Drawer, EmptyState, Skeleton, TrashIcon, type DiffFileStatus } from "fluid-goo";
-import { Dialog } from "./Dialog";
 import { ChangesList, type ChangedFile, type ChangesPanelLabels } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useKeysAfter } from "../lib/keyboard";
 import { useChanges, useClient, useDaemon } from "../lib/store";
 import { useBackCloses } from "./phone/overlay";
+import { lookAt, mergeInTurn, useTreeAnswers } from "./trees/tree";
 import { windowState } from "./workspace/windowState";
 
 /** fluid-goo gap: the kit knows four states; untracked files read as added, conflicts as modified. */
@@ -37,23 +37,27 @@ export function ChangesSheet() {
   const [diffs, setDiffs] = useState<Record<string, Diff>>({});
   const [expanded, setExpanded] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const [work, setWork] = useState<WorktreeWork | null>(null);
+  const { discard } = useTreeAnswers();
   const p = target ? { workspace_id: target.workspaceId, ...(target.sessionId ? { session_id: target.sessionId } : {}) } : null;
   const key = p ? `${p.workspace_id}/${target?.sessionId ?? ""}` : "";
   useBackCloses(!!target && phone, close);
   useKeysAfter(!!target);
-  useBackCloses(asking, () => setAsking(false));
 
   /** The diffs asked for since the list was read: after a refresh the old one stands until the new one is there. */
   const fetched = useRef(new Set<string>());
 
   const seen = useRef("");
+  const open = useRef(key);
+  open.current = key;
   /** `quiet`: nobody asked, so an answer that is the same draws nothing, and none leaves what stands there. */
   const load = useCallback(async (quiet = false) => {
     if (!p) return;
     if (!quiet) setError(null);
     try {
       const c = (await client.req({ m: "git_changes", p })) as GitChanges;
+      if (open.current !== key) return; // (another list was opened meanwhile)
+      setError(null);
       // Numbers count as numbers, as in Files: part 2 before part 10.
       c.files.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: "base" }));
       const said = JSON.stringify(c);
@@ -66,7 +70,8 @@ export function ChangesSheet() {
       const hit = asked && c.files.find((f) => asked === f.path || asked.endsWith(`/${f.path}`));
       setExpanded((open) => (hit ? [hit.path] : open.filter((path) => c.files.some((f) => f.path === path))));
     } catch (e) {
-      if (quiet) return;
+      if (quiet || open.current !== key) return;
+      seen.current = "";
       setError((e as Error).message);
       setChanges(null);
     }
@@ -79,6 +84,19 @@ export function ChangesSheet() {
     const t = setInterval(() => windowState().focused && void load(true), 4000);
     return () => clearInterval(t);
   }, [key, load]);
+
+  // Where a merge of it goes.
+  const mine = target?.sessionId;
+  useEffect(() => {
+    setWork(null);
+    if (!mine) return;
+    let on = true;
+    client.req({ m: "worktree_work", p: { session_id: mine } }).then(
+      (w) => on && setWork(w as WorktreeWork),
+      () => {},
+    );
+    return () => void (on = false);
+  }, [client, mine]);
 
   useEffect(() => {
     setChanges(null);
@@ -135,12 +153,12 @@ export function ChangesSheet() {
   };
 
   const wt = session?.worktree;
-  const base = workspace?.git?.branch ?? "the workspace";
+  const base = work?.into ?? wt?.from ?? workspace?.git?.branch ?? "the workspace";
   const merge = async () => {
     if (!session) return;
     setBusy(true);
     try {
-      const msg = (await client.req({ m: "worktree_merge", p: { session_id: session.id } })) as string;
+      const msg = await mergeInTurn(client, session.id);
       toast(msg, { tone: "success" });
       close();
     } catch (e) {
@@ -149,10 +167,10 @@ export function ChangesSheet() {
       setBusy(false);
     }
   };
-  const discard = async () => {
+  // What is said to be lost is what is there now, not what the list showed.
+  const askDiscard = async () => {
     if (!session) return;
-    await client.req({ m: "worktree_discard", p: { session_id: session.id } }).catch((e) => toast((e as Error).message, { tone: "danger" }));
-    close();
+    await discard(session, await lookAt(client, session.id), close);
   };
 
   const branch = changes && (
@@ -202,7 +220,7 @@ export function ChangesSheet() {
             </Button>
           }
           out={
-            <Button variant="soft" size={phone ? "lg" : "md"} leadingIcon={<TrashIcon />} onClick={() => setAsking(true)}>
+            <Button variant="soft" size={phone ? "lg" : "md"} leadingIcon={<TrashIcon />} onClick={() => void askDiscard()}>
               Discard
             </Button>
           }
@@ -225,14 +243,6 @@ export function ChangesSheet() {
       >
         {body}
       </Drawer>
-      <Dialog
-        open={asking}
-        onOpenChange={setAsking}
-        size="sm"
-        title="Discard this worktree?"
-        description={`Everything ${session?.title ?? "the agent"} changed on ${wt?.branch ?? "its branch"} is deleted and the agent closes.`}
-        actions={inOrder({ label: "Discard", variant: "destructive", onClick: discard }, { label: "Cancel" })}
-      />
     </>
   );
 }

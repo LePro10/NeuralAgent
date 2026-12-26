@@ -18,7 +18,7 @@ export const KINDS: Kind[] = [
   { kind: "windows", os: "windows", name: "Windows", detail: "64-bit installer · .exe" },
   { kind: "linux", os: "linux", name: "Linux", detail: "x86_64 · AppImage" },
   { kind: "linux-deb", os: "linux", name: "Linux", detail: "Debian, Ubuntu · .deb" },
-  { kind: "android", os: "android", name: "Android", detail: "APK, Android 7.0 or later" },
+  { kind: "android", os: "android", name: "Android", detail: "APK, Android 8.0 or later" },
 ];
 
 /** Every build in the manifest: the known kinds first (in table order), then any kind this page does not know yet. */

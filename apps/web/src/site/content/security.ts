@@ -50,4 +50,6 @@ export const LEAVES: { what: string; where: string }[] = [
   { what: "Messages to your phone", where: "Cross the relay as ciphertext, between your own devices only." },
   { what: "Account and device data", where: "Kept by the relay when you use remote access: account, device names, public keys, last seen, traffic volume. Listed in the privacy policy." },
   { what: "Update check", where: "The desktop app asks agent.neuralhub.dev for new versions and sends your system, architecture and app version." },
+  { what: "Usage statistics", where: "Once a day, anonymously: app version, system and how often features were used. Never prompts, code or names. You can turn it off in Settings, Privacy and support." },
+  { what: "Problem reports", where: "Only when you press Send, after you have seen what they contain." },
 ];

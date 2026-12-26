@@ -2,8 +2,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { SCENES, type DemoScene, type DemoSignal } from "../api.ts";
+import { SCENES, STORY, type DemoScene, type DemoSignal } from "../api.ts";
+import { makeClock } from "./clock.ts";
+import { buildHouse } from "./house.ts";
 import { createWorld } from "./index.ts";
+import { makeRng } from "./rng.ts";
+import { Sim } from "./sim.ts";
 import { open, snapshotOf } from "./harness.ts";
 
 const NOW = Date.UTC(2026, 9, 31, 12, 0, 0);
@@ -253,4 +257,12 @@ test("alive for twelve minutes: no throw, bounded buffers, still talking", async
   assert.ok(again.ok, "still answering after twelve minutes");
   c.close();
   w.dispose();
+});
+
+test("the site's story ends at the real time, so the app's own clocks agree with it", async () => {
+  for (const scene of STORY) {
+    const sim = new Sim(makeClock({ start: NOW, auto: false }), makeRng(1), 0);
+    await buildHouse(sim, scene, NOW);
+    assert.ok(Math.abs(sim.now() - NOW) < 1000, `${scene} is ${Math.round((sim.now() - NOW) / 1000)} s off`);
+  }
 });

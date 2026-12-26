@@ -130,7 +130,7 @@ export const cases = [
         await sleep(400);
         for (const way of ["Cancel", "escape", "Discard"]) {
           await e.click(`css=${D} .na-changes__actions button`);
-          const asks = () => e.js(`return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some((d) => d.innerText.includes("Discard this worktree?"))`);
+          const asks = () => e.js(`return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some((d) => d.innerText.includes("Discard the work of") && d.innerText.includes("1 changed file is nowhere else"))`);
           await t.until(asks, "it does not ask");
           await sleep(350);
           if (way === "escape") await e.key("escape");

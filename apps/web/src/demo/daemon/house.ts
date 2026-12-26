@@ -90,9 +90,17 @@ function layout(sim: Sim, ws: string, claude: Session) {
   sim.emit({ e: "layout_set", workspace_id: ws, layout: { tabs, active_tab: tabs[0]!.id } });
 }
 
-/** Build `scene` into `sim` (fresh or reset). */
+/**
+ * Build `scene` into `sim` (fresh or reset) so that it ends at `realNow`: the app counts from the real time, so a world
+ * that ended earlier would show a job of twenty seconds as one of two minutes. How long a scene takes is the same every time,
+ * so the first pass measures it and the second one starts that much earlier.
+ */
 export async function buildHouse(sim: Sim, scene: DemoScene, realNow: number): Promise<void> {
-  const start = realNow - 90 * SEC - (scene === "evening" ? 45 * 60 * SEC : 0);
+  await play(sim, scene, realNow);
+  await play(sim, scene, realNow - (sim.now() - realNow));
+}
+
+async function play(sim: Sim, scene: DemoScene, start: number): Promise<void> {
   sim.reset(start);
   const list: Workspace[] = [HOUSE, ...OTHERS].map((name, i) => ({ id: sim.id("workspace"), name, path: join(ROOT, name), approved: true, pinned: i === 0, order: i, created_at: start - (9 - i) * 86_400_000 }));
   for (const w of list) {
