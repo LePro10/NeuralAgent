@@ -110,7 +110,8 @@
   }
 
   .na-phone__bleed .na-agents,
-  .na-phone__bleed .na-list {
+  .na-phone__bleed .na-list,
+  .na-phone__bleed > .na-list__note {
     --na-gutter: var(--fg-mobile-gutter, 16px);
   }
 
@@ -165,6 +166,34 @@
   }
 
   /* ───────────────────────── the agent screen ───────────────────────── */
+
+  /* Pushed over the tabs (AgentLayer.tsx): a whole screen of its own ground, a dim under it, and an
+     edge that throws a shadow only while it travels. Sideways is the swipe back, up and down scrolls. */
+  .na-phone-dim {
+    position: fixed;
+    inset: 0;
+    background: light-dark(color-mix(in srgb, black 10%, transparent), color-mix(in srgb, black 20%, transparent));
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .na-phone-dim[data-on] {
+    pointer-events: auto;
+  }
+
+  .na-phone[data-space='agent'],
+  .na-phone[data-space='agent'] > .fg-mobile-shell__scroller {
+    touch-action: pan-y;
+  }
+
+  .na-phone[data-space='agent'] {
+    background: var(--fg-window);
+  }
+
+  .na-phone[data-moving] {
+    will-change: transform;
+    box-shadow: var(--fg-shadow-modal);
+  }
 
   /* The dock is in the layout: the conversation needs no room under it, and its end room sits
      inside the content (a sticky run island cannot leave its scroller's content box).
