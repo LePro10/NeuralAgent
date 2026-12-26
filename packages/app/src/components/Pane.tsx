@@ -51,6 +51,7 @@ import { FilesPane } from "./files/FilesPane";
 import { ClaudeView } from "./claude/ClaudeView";
 import { AgentStatus } from "./status/AgentStatus";
 import { TerminalView } from "./TerminalView";
+import { useTreeRow } from "./trees/TreeRow";
 import { ClaudeViewSwitch } from "./workspace/ClaudeViewSwitch";
 import { crashReason } from "./workspace/crashReason";
 import { combo, KEYS } from "./workspace/keys";
@@ -403,22 +404,28 @@ const Body = memo(function Body({ workspaceId, paneId, content, session, sid, cl
   chrome?: PaneChrome;
 }) {
   const ended = session && !session.alive ? <Ended session={session} /> : undefined;
+  const tree = useTreeRow(session);
   if (sid && session)
     return (
       <>
         {face.kept && (
           <WallShownContext.Provider key={`chat ${session.id}`} value={face.flag}>
             <div className="na-pane__chat" data-behind={face.chat ? undefined : ""} inert={!claudeView}>
-              <ClaudeView session={session} webgl={webgl} focused={focused} keys={keys && claudeView} shown={claudeView} onFocus={actions.focus} ended={ended} />
+              <ClaudeView session={session} webgl={webgl} focused={focused} keys={keys && claudeView} shown={claudeView} onFocus={actions.focus} ended={ended} above={claudeView ? tree : null} />
             </div>
           </WallShownContext.Provider>
         )}
         {!claudeView && (
-          <div key={`terminal ${session.id}`} className="na-pane__term" data-coming={face.chat ? "" : undefined}>
+          <div key={`terminal ${session.id}`} className="na-pane__term" data-coming={face.chat ? "" : undefined} data-foot={tree && session.alive ? "" : undefined}>
             <TerminalView sid={sid} focused={keys} startedAt={session.started_at} webgl={webgl} glass onFocus={actions.focus} onReady={face.drawn} />
           </div>
         )}
-        {!claudeView && ended}
+        {!claudeView && (tree || ended) && (
+          <Foot>
+            {tree}
+            {ended}
+          </Foot>
+        )}
       </>
     );
   if (content.kind === "browser") return <BrowserPane url={content.url} keys={keys} chrome={chrome} onFocus={actions.focus} onNavigate={(url) => actions.setContent({ kind: "browser", url })} />;
@@ -453,6 +460,29 @@ function Waiting({ children }: { children: ReactNode }) {
  * is already said by the header's "Failed" and the red rim: the banner adds only why, or how on.
  * `said`: the pane tells the whole story already (it ended before a word was said), so there is only the way on.
  */
+/** What stands under a terminal, which ends above it (trees.css `--na-foot`): in a narrow pane it has two lines. */
+function Foot({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const body = el?.parentElement;
+    if (!el || !body) return;
+    const measure = () => body.style.setProperty("--na-foot", `${el.offsetHeight + 14}px`);
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => {
+      seen.disconnect();
+      body.style.removeProperty("--na-foot");
+    };
+  }, []);
+  return (
+    <div ref={box} className="na-pane__foot">
+      {children}
+    </div>
+  );
+}
+
 function Ended({ session, said }: { session: Session; said?: boolean }) {
   const client = useClient();
   const crashed = session.status === "error";

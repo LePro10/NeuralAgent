@@ -8,6 +8,7 @@ import { useClient, useDaemon, usePlatform } from "../../lib/store";
 import { addWorkspaceFlow } from "../AddWorkspace";
 import { Actions, Block, Path, PathLine, Stack, SwitchRow, Value, fail, useConfirm } from "./kit";
 import { useSettingsNav } from "./nav";
+import { LeftFolders } from "./LeftFolders";
 
 export function WorkspacesPanel() {
   const workspaces = useDaemon((c) => c.state?.workspaces);
@@ -59,6 +60,7 @@ export function WorkspacesPanel() {
           );
         })}
       </SettingsGroup>
+      <LeftFolders />
     </Stack>
   );
 }

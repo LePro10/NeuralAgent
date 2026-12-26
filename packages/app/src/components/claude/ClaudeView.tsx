@@ -75,6 +75,8 @@ export interface ClaudeViewProps {
   shown?: boolean;
   /** Stands where the prompt bar was once the agent has stopped. */
   ended?: ReactElement<{ said?: boolean }>;
+  /** Stands on the prompt bar (or on `ended`): the finished agent's own folder. */
+  above?: ReactNode;
 }
 
 export function ClaudeView(props: ClaudeViewProps) {
@@ -99,7 +101,7 @@ export function ClaudeView(props: ClaudeViewProps) {
 
 const NO_CALLS: OpenCalls = new Map();
 
-function Chat({ session, webgl, onFocus, focused = true, keys = focused, shown = true, ended }: ClaudeViewProps) {
+function Chat({ session, webgl, onFocus, focused = true, keys = focused, shown = true, ended, above }: ClaudeViewProps) {
   const sid = session.id;
   const client = useClient();
   const phone = useLayoutMode() === "phone";
@@ -387,7 +389,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, shown =
               <Docked>{composer}</Docked>
             ) : composer || ended ? (
               <div ref={setDock} className="cc-dock" style={phone ? { paddingBottom: keyboard.open ? 8 : "max(10px, var(--safe-bottom))" } : undefined}>
-                <div className="cc-dock__inner">{composer ?? (endedEarly && ended ? cloneElement(ended, { said: true }) : ended)}</div>
+                <div className="cc-dock__inner">{above}{composer ?? (endedEarly && ended ? cloneElement(ended, { said: true }) : ended)}</div>
               </div>
             ) : null}
           </div>

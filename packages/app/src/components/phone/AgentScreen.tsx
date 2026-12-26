@@ -10,7 +10,7 @@
 // The chat decides how it scrolls: once it docks its composer, the shell's scroller is the
 // conversation ("flow"); until then, and for the terminal, the body fills the room between bar
 // and dock and scrolls for itself ("fill").
-import type { Session } from "@neuralagent/protocol";
+import { RequestError, type Session } from "@neuralagent/protocol";
 import { inOrder, PromptDialog, toast } from "@neuralagent/ui";
 import {
   ActionSheet,
@@ -49,6 +49,8 @@ import { useRunStep } from "../claude/useRunStep";
 import { KeyBar } from "../KeyBar";
 import { showTerminalText } from "../TerminalText";
 import { TerminalView } from "../TerminalView";
+import { useCloseAsk } from "../trees/tree";
+import { useTreeRow } from "../trees/TreeRow";
 import { setAgentChat, useAgentChat } from "../workspace/ClaudeViewSwitch";
 import { IslandOverrideContext, type IslandOverride } from "../workspace/islandOverride";
 import { launchable } from "../../lib/profiles";
@@ -157,7 +159,16 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
   const back = () => void phoneRouter().pop();
   const fail = (e: unknown) => void toast((e as Error).message, { tone: "danger" });
   const restart = () => void client.req({ m: "session_restart", p: { id: sid } }).catch(fail);
-  const close = () => client.req({ m: "session_close", p: { id: sid } }).then(back, fail);
+  // Merged or discarded here: back to where one came from, unless one went there meanwhile.
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+  const tree = useTreeRow(session, true, () => here.current && back());
+  const askClose = useCloseAsk();
+  // (After Merge or Discard the agent is gone already.)
+  const close = () => client.req({ m: "session_close", p: { id: sid } }).then(back, (e) => (e instanceof RequestError && e.code === "not_found" ? back() : fail(e)));
 
   const actions: ActionSheetAction[] = [];
   if (session) {
@@ -183,7 +194,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
     if (a === "new" && ws && next) void start(ws.id, next);
     if (a === "restart") restart();
     if (a === "stop") void client.req({ m: "session_stop", p: { id: sid } }).catch(fail);
-    if (a === "close") session.alive ? setClosing(true) : void close();
+    if (a === "close") void askClose(session, close, () => (session.alive ? setClosing(true) : void close()));
   };
 
   // The run island: only while there is something to say that the chat does not say itself (runIsland.ts).
@@ -258,6 +269,11 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
         )}
       </IslandOverrideContext.Provider>
       {/* What stands on the composer: the connection first, else that the agent has stopped. */}
+      {session && dock && tree && !disconnected && (
+        <Docked>
+          <div data-na-dock="notice">{tree}</div>
+        </Docked>
+      )}
       {session && dock && (disconnected || stopped) && (
         <Docked>
           <div data-na-dock="notice">

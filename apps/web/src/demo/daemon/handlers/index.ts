@@ -186,6 +186,15 @@ function dispatch(sim: Sim, conn: Conn, req: Request): unknown {
       return F.gitChanges(sim, req.p);
     case "git_diff":
       return F.gitDiff(sim, req.p);
+    case "worktree_work":
+      return F.worktreeWork(sim, req.p);
+    case "worktrees_left":
+      return [];
+    case "worktree_left_size":
+    case "worktree_left_merge":
+    case "worktree_left_discard":
+    case "worktrees_left_clear":
+      throw new ApiErr("not_found", "That folder is gone");
     case "worktree_merge":
       return F.worktreeMerge(sim, req.p);
     case "worktree_discard":

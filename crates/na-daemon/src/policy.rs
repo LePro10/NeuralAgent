@@ -63,11 +63,19 @@ pub fn check(core: &Core, client: &ClientInfo, req: &Request) -> Result<(), ApiE
         Request::GitChanges { workspace_id, .. } | Request::GitDiff { workspace_id, .. } if !approved(workspace_id) => {
             closed("looking at changes outside an approved workspace")
         }
-        Request::WorktreeMerge { session_id } | Request::WorktreeDiscard { session_id } => match ws_of_session(session_id) {
-            Some((ws, _)) if approved(&ws) => Ok(()),
-            Some(_) => closed("merging or discarding outside an approved workspace"),
-            None => Err(err(ErrorCode::NotFound, crate::core::NO_SESSION)),
-        },
+        // Left folders: the list has only those of approved projects for others than the desktop.
+        Request::WorktreeLeftMerge { .. } | Request::WorktreeLeftDiscard { .. } | Request::WorktreesLeftClear { .. }
+            if client.kind == ClientKind::Orchestrator =>
+        {
+            Err(err(ErrorCode::Forbidden, "only the user can do this"))
+        }
+        Request::WorktreeWork { session_id } | Request::WorktreeMerge { session_id } | Request::WorktreeDiscard { session_id, .. } => {
+            match ws_of_session(session_id) {
+                Some((ws, _)) if approved(&ws) => Ok(()),
+                Some(_) => closed("an agent's own folder outside an approved workspace"),
+                None => Err(err(ErrorCode::NotFound, crate::core::NO_SESSION)),
+            }
+        }
         // Host settings and updates (D42): the account's own phones and browsers may do these
         // (the relay only lets the signed-in owner's approved devices connect); Neural may not.
         Request::SettingsSet { .. } | Request::LlmKeySet { .. } if remote => Ok(()),

@@ -18,6 +18,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Every agent has its real mark:** Cursor, Copilot, Grok, Amp, Droid, Kimi, Qwen, Antigravity and Aider too.
 - **A quick first start:** NeuralAgent says when no coding agent is there, offers Claude Code, and finds one you install yourself.
 - **PDF, sound and film open in the desktop app**, and a link to a file in a chat opens it beside the chat.
+- **When an agent in its own folder is done**, one row says what it changed: Merge, Keep or Discard. Folders no agent uses any more are in Settings, Workspaces, with what is only there.
 - **Connect your own NeuralCore (optional)** and search your notes or mail from Cmd+K.
 - **A new website**, and "Continue with Neural" at sign-in where a relay offers it.
 

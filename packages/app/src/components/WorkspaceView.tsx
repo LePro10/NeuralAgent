@@ -31,7 +31,7 @@ import { twinNumbers } from "./workspace/twins";
 import { overWebgl } from "./workspace/webglBudget";
 import { WallFlag, WallShownContext } from "./workspace/wallShown";
 import { isWhole } from "./workspace/stage";
-import { useWorkspace, type Ask } from "./workspace/useWorkspace";
+import { sessionsOf, useWorkspace, type Ask } from "./workspace/useWorkspace";
 import { TAB_PREFIX, WorkspaceBar } from "./workspace/WorkspaceBar";
 
 /** How long a wall that came back keeps its transitions off (workspace.css `[data-back]`). */
@@ -194,7 +194,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
         title={asked?.kind === "close-tab" ? `Close ${asked.tab.title}?` : asked?.kind === "close-pane" ? `Stop ${asked.title}?` : ""}
         description={
           asked?.kind === "close-tab"
-            ? `${asked.live === 1 ? "1 running agent stops" : `${asked.live} running agents stop`}.`
+            ? `${asked.live === 1 ? "1 running agent stops" : `${asked.live} running agents stop`}.${sessionsOf(asked.tab).some((id) => api.sessions?.[id]?.worktree) ? " Work in an agent's own folder stays: Settings, Workspaces." : ""}`
             : "The agent stops and its pane closes."
         }
         // (The question goes at the press, then its pane does: `answer` waits for that by itself.)
