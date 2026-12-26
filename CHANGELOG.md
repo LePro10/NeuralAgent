@@ -24,7 +24,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Everything opens complete, the first time too:** pages, workspaces, dialogs, menus, search and notes appear whole and move once.
 - **Settings is one calm page after the other:** one size of words, shorter texts, and what it shows is there when you open it. Search marks what it found, and Return opens it.
 - A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
-- **Menus and dialogs come out of what you pressed and go back into it, whole:** seen from the first moment to the last, with nothing left over. Cmd+K comes out of Search, and opening it closes the menus that are open.
+- **Menus and dialogs come out of what you pressed and go back into it, whole:** seen from the first moment to the last, with nothing left over. After Remove, Delete or Add they close where they stand. Cmd+K comes out of Search, and opening it closes the menus that are open.
 - **A small window or large text:** the buttons of every dialog stay in sight, and the list in the middle scrolls.
 - **Panes move as one.** Opening, closing, zooming, dragging and resizing glide once and together, chats and terminals stay as they are, and the cursor is in the pane you chose.
 - **The wall, the sidebar and the toolbar move like one solid thing.** Gaps stay the same all the way, and a chat, a terminal or a file list never leaves its pane.
@@ -48,6 +48,10 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ### Fixed
 - An agent that finishes twice has one note, not two through each other. A menu that is open when light and dark change goes along.
+- After the window or the interface size changed, no second outline lies across Settings.
+- A menu opened with the keyboard has its first row chosen, so Return works, and the words under the blue highlight can be read all the way.
+- "Take the tour again" starts at once. When the microphone is denied, the note says in full where to allow it.
+- "Copied" no longer lies on the title of what you copied from.
 - Escape after a click no longer leaves a blue ring on the button, and closes one thing at a time.
 - **Text you are reading stays where it is.** Opening a step, a change or an older part no longer moves the line under the pointer, and at the end new output only ever moves up, softly.
 - In a small window a long project name no longer covers or pushes out the buttons at the top.
