@@ -17,8 +17,8 @@ export interface StickView {
 }
 
 export interface StickOptions {
-  /** Called before the view goes to its end: the last chance to change the content's height. */
-  fit?: (view: HTMLElement) => void;
+  /** Called before the view goes to its end: the last chance to change the content's height. Says how much it took off. */
+  fit?: (view: HTMLElement) => number;
   /** The conversation's entries (user messages, turns, notices): what comes at their end while unpinned is "new". */
   entries: readonly { key: string }[];
   /** Another conversation: start pinned at its end. */
@@ -139,7 +139,7 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
   // the view's (the window, a pane beside it, the prompt bar): put right before it is painted.
   useLayoutEffect(() => {
     if (!el || !content || !room.current) return;
-    const p = new ReadingPlace({ view: el, content, foot: content.querySelector<HTMLElement>(".cc-foot"), room: room.current }, model, (view) => fit.current?.(view));
+    const p = new ReadingPlace({ view: el, content, foot: content.querySelector<HTMLElement>(".cc-foot"), room: room.current }, model, (view) => fit.current?.(view) ?? 0);
     place.current = p;
     p.settle();
     if (typeof ResizeObserver === "undefined") return;

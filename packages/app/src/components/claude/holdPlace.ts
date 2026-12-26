@@ -3,6 +3,8 @@
  *
  * One rule: the words on screen move only for new output at their end, or by the reader's own hand.
  * - At the end new output pushes them up, by its height, as one glide.
+ * - The prompt bar moves by itself (a card opens in it): the words go with it, by as much and in the same
+ *   frame. What glides at that moment glides on. Room held is what the bar grows into first.
  * - What gets shorter at the end (a finished step's line that goes, a list that folds) leaves its room
  *   empty under the last line: nothing comes down, and the next output grows into that room.
  * - What the reader opened themselves grows downwards under the line they pressed. The view no longer
@@ -23,8 +25,10 @@ export interface Before {
   /** The content became taller or shorter since the last look (without what lies under the prompt bar). */
   grew: boolean;
   shrank: boolean;
-  /** Width, height and the prompt bar are the same as at the last look. */
+  /** Width and height are the same as at the last look. */
   sameView: boolean;
+  /** So much of the change of `end` is the prompt bar's own (negative: it got lower). */
+  bar?: number;
   pinned: boolean;
   /**
    * The reader pressed something in the content and nothing new came since: what grows is theirs.
@@ -37,9 +41,9 @@ export interface After {
   top: number;
   room: number;
   pinned: boolean;
-  /** How far the words on screen go up with this change (negative: down). */
+  /** How far the words on screen go up with this change, without the prompt bar's own way (negative: down). */
   by: number;
-  /** New output: they glide there. Else they are there at once (a resized pane, a taller prompt bar). */
+  /** New output: they glide there. Else they are there at once (a resized pane). */
   glide: boolean;
 }
 
@@ -49,10 +53,12 @@ export const REVEAL = 132;
 export function place(b: Before): After {
   const here = Math.max(0, b.top + (b.shift ?? 0));
   if (b.pinned && !(b.pressed && b.grew)) {
-    const over = here - b.end;
+    const bar = b.bar ?? 0;
+    const at = here + (bar > 0 ? Math.max(0, bar - b.room) : b.room > 0 ? 0 : bar);
+    const over = at - b.end;
     // (Less than a pixel is what the engine rounds away: nothing moves for it, and no room is held.)
-    if (b.shift !== null && over > 0 && (b.sameView || b.room > 0)) return { top: here, room: over > 1 ? over : 0, pinned: true, by: 0, glide: false };
-    return { top: b.end, room: 0, pinned: true, by: b.shift === null ? 0 : b.end - here, glide: b.sameView && b.shift !== null && over < -1 };
+    if (b.shift !== null && over > 0 && (b.sameView || b.room > 0)) return { top: at, room: over > 1 ? over : 0, pinned: true, by: 0, glide: false };
+    return { top: b.end, room: 0, pinned: true, by: b.shift === null ? 0 : b.end - at, glide: b.sameView && b.shift !== null && over < -1 };
   }
   let top = here;
   const o = b.pressed?.opened;
