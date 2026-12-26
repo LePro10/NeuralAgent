@@ -110,3 +110,44 @@
   --fg-ai-p2: var(--fg-label);
   --fg-ai-p3: var(--fg-label);
 }
+
+/* Never glass on glass: what a dialog holds is flat. fluid-goo gap: overlays do not say `data-fg-glass="off"`
+   to their content. */
+.fg-dialog__panel :is(.fg-button--soft, .fg-button--glass, .fg-field__control) {
+  border-image-source: none;
+  background: var(--fg-fill-tertiary);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (hover: hover) {
+  .fg-dialog__panel :is(.fg-button--soft, .fg-button--glass):hover:not(:disabled) {
+    background: var(--fg-fill-secondary);
+  }
+}
+
+.fg-dialog__panel :is(.fg-button--soft, .fg-button--glass).is-pressed {
+  background: var(--fg-fill-primary);
+}
+
+.fg-dialog__panel .fg-field__control.fg-material::before,
+.fg-dialog__panel .fg-field__control.fg-material::after {
+  display: none;
+}
+
+.fg-dialog__panel .fg-field__control:has(:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--na-line-strong);
+}
+
+/* Blue is the one main action on screen. In the window a second way out is a word in ink that fills under the
+   pointer (on a phone, where nothing hovers, a word to tap stays blue). */
+:root[data-shell='desktop'] .fg-button--plain {
+  --fg-button-accent-text: var(--fg-label-secondary);
+}
+
+@media (hover: hover) {
+  :root[data-shell='desktop'] .fg-button--plain:hover:not(:disabled) {
+    --fg-button-accent-text: var(--fg-label);
+  }
+}

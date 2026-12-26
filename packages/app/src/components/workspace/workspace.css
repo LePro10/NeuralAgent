@@ -621,6 +621,17 @@ body[data-pane-drag] * {
   box-shadow: none;
 }
 
+/* The first name stands where a workspace's name does; the line says which one is open, in ink. */
+.na-wsbar__tabs {
+  margin-inline-start: -10px;
+}
+
+.na-wsbar__tabs .fg-tabs__line {
+  height: 2px;
+  border-radius: var(--fg-radius-full);
+  background: var(--fg-label);
+}
+
 /* fluid-goo gap: a context menu rings the element it opened on with a square outline; here that
    is the whole strip. The tab the menu is about wears a quiet fill instead, rounded like the tab
    (a right-click is a pointer: never a blue line). */
