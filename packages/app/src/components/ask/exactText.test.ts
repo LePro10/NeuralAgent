@@ -58,9 +58,11 @@ test("right-to-left words are kept in their own place", () => {
 });
 
 test("a huge text is quick", () => {
-  const t0 = performance.now();
+  // The time it computes, not the clock on the wall: a busy computer is no reason to be red.
+  const t0 = process.cpuUsage();
   exact("abc \u200b".repeat(40_000) + " ".repeat(200_000) + "\n".repeat(100_000));
-  assert.ok(performance.now() - t0 < 1500);
+  const { user, system } = process.cpuUsage(t0);
+  assert.ok((user + system) / 1000 < 1500);
 });
 
 test("a link says where it goes, code stays code", () => {

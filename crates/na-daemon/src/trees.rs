@@ -870,7 +870,10 @@ mod tests {
 
     /// A project whose folder has a space and an umlaut, with one commit.
     fn repo() -> PathBuf {
-        let d = std::env::temp_dir().canonicalize().unwrap().join(format!("na-trees-{}", rand::random::<u32>())).join("Über uns");
+        let tmp = std::env::temp_dir().canonicalize().unwrap().to_string_lossy().into_owned();
+        // (Windows answers `\\?\C:\…`, which git does not take as the place of a new folder.)
+        let tmp = Path::new(tmp.strip_prefix(r"\\?\").unwrap_or(&tmp));
+        let d = tmp.join(format!("na-trees-{}", rand::random::<u32>())).join("Über uns");
         init(&d);
         put(&d, ".gitignore", ".env\nnode_modules/\ndist/\n*.db\n");
         commit(&d, "a.txt", "one\ntwo\n");
