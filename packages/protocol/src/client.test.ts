@@ -97,6 +97,27 @@ test("requests made while reconnecting wait for the connection", async () => {
   }
 });
 
+test("letters typed while the connection comes back arrive in their order", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
+  try {
+    const { c, ts } = await setup();
+    ts[0]!.onclose?.("gone");
+    c.write("s", "l");
+    mock.timers.tick(10);
+    await flush();
+    // The new connection stands, its hello is still on the way.
+    c.write("s", "s");
+    ts[1]!.in({ t: "hello_ok", v: 1, daemon_version: "1", host });
+    await flush();
+    c.write("s", "\r");
+    const typed = ts[1]!.sent.filter((m) => m.t === "req" && m.req.m === "term_write").map((m) => m.req.p.data);
+    assert.deepEqual(typed, ["l", "s", "\r"]);
+    c.close();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 test("poke checks an open connection quickly and reconnects a dead one", async () => {
   mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
   try {

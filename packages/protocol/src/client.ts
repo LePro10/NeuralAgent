@@ -519,7 +519,8 @@ export class DaemonClient {
         t.send(text);
       });
     };
-    if (this.t) return send(this.t);
+    // (Not before its hello: what waited for the connection goes out first, a terminal's letters in their order.)
+    if (this.t && this.live) return send(this.t);
     return this.whenLive(REQUEST_WAIT).then(send);
   }
 
