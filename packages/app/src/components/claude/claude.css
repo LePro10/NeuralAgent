@@ -91,7 +91,8 @@
     margin-inline: auto;
     padding: var(--fg-space-5) var(--cc-inset) var(--fg-space-6);
   }
-  .cc-column--shell { min-height: 0; flex: 1 0 auto; }
+  /* (Its line is held in ChatScroll.tsx, in both engines the same way.) */
+  .cc-column--shell { min-height: 0; flex: 1 0 auto; overflow-anchor: none; }
   .cc-sentinel { height: 1px; flex: none; }
   .cc-older { margin-block-end: var(--fg-space-3); }
   .cc-transcript { flex: 1 0 auto; }

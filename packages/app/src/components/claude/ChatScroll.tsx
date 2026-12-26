@@ -276,7 +276,10 @@ function scrollerOf(el: HTMLElement | null): HTMLElement | null {
 
 const ShellScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function ShellScroll(p, ref) {
   const shell = useMobileShell();
-  const rows = useRows(p, () => shell?.conversation?.following ?? true);
+  const engine = shell?.conversation;
+  /** Being put at its end: the shell does not follow for two frames, the chat still does. */
+  const placing = useRef(0);
+  const rows = useRows(p, () => placing.current > 0 || (engine?.following ?? true));
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   const [top, setTop] = useState<HTMLDivElement | null>(null);
   const [end, setEnd] = useState<HTMLDivElement | null>(null);
@@ -294,11 +297,35 @@ const ShellScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function Shell
   // The line at the top edge is remembered while the document still shows the old state, and put back
   // once the new one is in. At the end the shell's own glue does it. (Off the end by the scroller's own
   // word, too: the shell says so only with its next render, and rows may come on top before that.)
-  const away = shell?.conversation?.following === false || (root !== null && root.scrollHeight - root.scrollTop - root.clientHeight > 2);
-  const anchor = root && content && away ? holdLine(root, content) : null;
+  const firstWas = useRef<string | null>(null);
+  const away = engine?.following === false || (root !== null && root.scrollHeight - root.scrollTop - root.clientHeight > 2);
+  const anchor = root && content && firstWas.current !== null && (away || rows.firstKey !== firstWas.current) ? holdLine(root, content) : null;
   useLayoutEffect(() => {
-    if (root && content && anchor) root.scrollTop += moved(root, content, anchor);
+    if (!root || !content) return;
+    const by = anchor ? moved(root, content, anchor) : 0;
+    const opens = firstWas.current === null && rows.firstKey !== null;
+    firstWas.current = rows.firstKey;
+    if (!opens && away && !placing.current) root.scrollTop += by;
+    // The whole conversation as it opens, and older rows on top, are no new lines at the end: the shell would
+    // glide past all of them. It lets go, the view stands at its end, and it follows from there. (fluid-goo 0.22.1)
+    else if (engine && (opens || by > 1)) {
+      engine.release();
+      root.scrollTop = root.scrollHeight;
+      cancelAnimationFrame(placing.current);
+      // (Two frames: the shell looks at the new height at the end of this one. A hand on it means reading.)
+      const hand = new AbortController();
+      const stop = () => (hand.abort(), cancelAnimationFrame(placing.current), (placing.current = 0));
+      for (const e of ["wheel", "touchstart"]) root.addEventListener(e, stop, { passive: true, signal: hand.signal });
+      placing.current = requestAnimationFrame(() => {
+        placing.current = requestAnimationFrame(() => {
+          stop();
+          root.scrollTop = root.scrollHeight;
+          engine.follow();
+        });
+      });
+    }
   });
+  useEffect(() => () => cancelAnimationFrame(placing.current), []);
 
   return (
     <div ref={setContent} className="cc-column cc-column--shell">
