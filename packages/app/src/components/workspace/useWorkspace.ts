@@ -6,9 +6,11 @@ import { toast } from "@neuralagent/ui";
 import type { PaneContent, Profile, Session, SplitDir, Tab, WorkspaceLayout } from "@neuralagent/protocol";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
+  MAX_PANES,
   activeTab,
   arrange as arrangeTab,
   evenOut as evenOutTab,
+  freeTabTitle,
   movePane,
   newTab,
   panes,
@@ -18,12 +20,14 @@ import {
   setSizes,
   splitDirFor,
   splitPane,
+  splitThatFits,
   updateTab,
   withoutTab,
   type DropEdge,
 } from "../../lib/layout";
 import { useClient, useDaemon } from "../../lib/store";
 import { useWorktreeStart } from "../../lib/worktree";
+import { wallAtRest } from "./wallMotion";
 import { pickSessions, type Sessions } from "./wsSessions";
 import { useWsUi } from "./wsUi";
 
@@ -113,6 +117,8 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
         return;
       }
       await save(updateTab(l, t.id, (x) => removePane(x, paneId)));
+      // Its last picture goes with the frame; the agent ends when that is gone.
+      await wallAtRest();
       if (pane?.content.kind === "terminal") await client.req({ m: "session_close", p: { id: pane.content.session } }).catch(() => {});
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,9 +135,9 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
           m: "session_start",
           p: { workspace_id: workspaceId, profile_id: p.id, ...(paneId && { pane_id: paneId }), ...(text && { prompt: text }), ...now.current.worktree(p.engine) },
         });
+        // "Starting" stays until the agent stands in the pane (Pane.tsx).
       } catch (e) {
         toast.error((e as Error).message);
-      } finally {
         if (paneId) ui.setPending(paneId, null);
       }
     },
@@ -155,8 +161,14 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
           if (!l || !t || (l.active_tab === t.id && t.focused === paneId)) return;
           void save({ ...updateTab(l, t.id, (x) => ({ ...x, focused: paneId })), active_tab: t.id });
         },
-        split: (dir) => void inMine((x) => splitPane(x, paneId, dir)),
-        zoom: () => void inMine((x) => ({ ...x, zoomed: x.zoomed === paneId ? undefined : paneId, focused: paneId })),
+        split: (dir) => {
+          const t = tabOfPane(paneId);
+          if (!t) return;
+          const fits = splitThatFits(t, paneId, dir, box.current?.clientWidth ?? 0, box.current?.clientHeight ?? 0);
+          if (fits) void inMine((x) => splitPane(x, paneId, fits));
+          else toast(panes(t.root).length >= MAX_PANES ? `A tab holds ${MAX_PANES} panes` : "No room to split this pane");
+        },
+        zoom: () => void inMine((x) => ({ ...x, zoomed: x.zoomed === paneId || panes(x.root).length === 1 ? undefined : paneId, focused: paneId })),
         close: () => {
           const s = liveIn(paneId);
           if (s?.alive) setAsk({ kind: "close-pane", tabId: tabOfPane(paneId)!.id, paneId, title: s.title });
@@ -202,7 +214,7 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
       openTab: async (start: TabStart) => {
         const l = now.current.layout;
         if (!l) return;
-        const title = start && "profile" in start ? start.profile.name : start?.content.kind === "files" ? "Files" : start?.content.kind === "browser" ? "Preview" : `Tab ${l.tabs.length + 1}`;
+        const title = start && "profile" in start ? start.profile.name : start?.content.kind === "files" ? "Files" : start?.content.kind === "browser" ? "Preview" : freeTabTitle(l);
         const base = newTab(title);
         const t = start && "content" in start && base.root.type === "pane" ? { ...base, root: { ...base.root, content: start.content } } : base;
         if (start && "profile" in start) useWsUi.getState().setPending(t.focused, start.profile.name);

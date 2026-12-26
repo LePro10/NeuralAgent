@@ -37,6 +37,7 @@ import {
   type MenuEntry,
 } from "fluid-goo";
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { focusField, keysStayIn } from "../../lib/keyboard";
 import { panes } from "../../lib/layout";
 import { TitleText } from "../desktop/PageFrame";
 import { useCatalogSheet, useChanges, useDaemon, useUi } from "../../lib/store";
@@ -47,6 +48,7 @@ import { useFilesSupported } from "../files/support";
 import { useOffline } from "../phone/ConnectionBanner";
 import { combo, KEYS, shortcut } from "./keys";
 import { RowsIcon } from "./paneMenu";
+import { twinNumbers } from "./twins";
 import { sessionsOf, useWorkspaceSessions, type WorkspaceApi } from "./useWorkspace";
 
 /** Grid presets of the layout menu (one pane needs none: closing panes gets there). */
@@ -77,6 +79,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   const filesOk = useFilesSupported();
   const agents = useAgentChoices();
   const lastClicked = useRef<string | null>(null);
+  const strip = useRef<HTMLDivElement>(null);
 
   // When the bar runs out of room the tabs give way first (they shrink to their minimum and
   // scroll); only a bar that still overflows then folds its labels: 1 = the branch shows just its
@@ -98,6 +101,9 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
       setFold(fold + 1);
     } else if (fold > 0 && width > (foldedAt.current[fold - 1] ?? Infinity) + 8) setFold(fold - 1);
   });
+
+  // The tab in front is in sight, however narrow the strip gets.
+  useLayoutEffect(() => strip.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ inline: "nearest", block: "nearest" }), [width, fold, tab?.id, tabCount]);
 
   const tabMenu = (t: Tab | undefined): MenuEntry[] =>
     t
@@ -132,6 +138,8 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   // tab in front and the one under the pointer show a close button (Chrome's and Safari's way);
   // keyboard and screen readers close a tab from its menu (Shift+F10) or the Layout menu.
   const closable = layout.tabs.length > 1;
+  // Two tabs of one name are numbered, as their panes and rows are.
+  const twins = twinNumbers(layout.tabs.map((t) => t.id), (id) => layout.tabs.find((t) => t.id === id)?.title);
   const items = layout.tabs.map((t) => {
     const mark = t.id === tab.id ? null : urgent(t);
     return {
@@ -139,6 +147,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
       label: (
         <span className="na-wsbar__label" title={t.title}>
           {t.title}
+          {twins.has(t.id) && <span className="na-wsbar__twin"> {twins.get(t.id)}</span>}
         </span>
       ),
       icon: mark ? <AgentStatusSymbol status={mark} size="small" label={mark === "needs" ? "An agent here needs you" : "An agent here failed"} /> : undefined,
@@ -150,6 +159,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
     };
   });
 
+  const inFront = () => document.querySelector(`[data-wall="${CSS.escape(tab.id)}"] [data-focused]`);
   const count = panes(tab.root).length;
   // Nothing runs here yet: the pane itself is the choice of agent, so the bar only names the place.
   const start = lone && panes(tab.root).every((p) => p.content.kind === "empty");
@@ -170,7 +180,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
     { separator: true },
     ...PRESETS.map((n) => ({
       label: `${n} panes`,
-      icon: n === count ? <CheckmarkIcon /> : <span aria-hidden />,
+      icon: <CheckmarkIcon style={n === count ? undefined : { visibility: "hidden" }} />,
       disabled: n < count,
       onSelect: () => ops.arrange(n),
     })),
@@ -197,7 +207,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   ];
 
   return (
-    <div ref={bar} className="na-wsbar">
+    <div ref={bar} className="na-wsbar" {...keysStayIn(inFront)}>
       {!tabbed && (!lone || start) && (
         <div className="na-wsbar__name">
           <TitleText title={name} />
@@ -206,7 +216,18 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
       {lone && <div ref={setTitle} className="na-wsbar__pane" />}
       {tabbed && (
       <div
+        ref={strip}
         className="na-wsbar__tabs"
+        // The arrow keys walk the strip, and the panes behind it leave the keyboard there; Enter goes in.
+        onKeyDownCapture={(e) => {
+          if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) e.currentTarget.dataset.walking = "";
+          else if (e.key === "Enter") {
+            e.preventDefault();
+            delete e.currentTarget.dataset.walking;
+            focusField(inFront());
+          }
+        }}
+        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && document.hasFocus() && delete e.currentTarget.dataset.walking}
         onContextMenuCapture={(e) => {
           lastClicked.current = tabIdOf(e.target as Element);
           marked.current?.removeAttribute("data-na-context");
@@ -262,9 +283,12 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
       <GlassGroup bare role="group" aria-label="Workspace" size="sm" className="na-wsbar__group">
         {git && (
           <Hint label={gitTitle ?? ""}>
-            <GlassGroupButton icon={<ArrowTriangleBranchIcon />} aria-label={gitTitle ?? undefined} onClick={() => showChanges(workspaceId)}>
-              {wide ? <span className="na-wsbar__branch">{branchLabel}</span> : changed ? <span className="na-wsbar__count">{changed}</span> : undefined}
-            </GlassGroupButton>
+            <GlassGroupButton
+              icon={<ArrowTriangleBranchIcon />}
+              label={wide ? <span className="na-wsbar__branch">{branchLabel}</span> : changed ? <span className="na-wsbar__count">{changed}</span> : undefined}
+              aria-label={gitTitle ?? undefined}
+              onClick={() => showChanges(workspaceId)}
+            />
           </Hint>
         )}
         {filesOk && (

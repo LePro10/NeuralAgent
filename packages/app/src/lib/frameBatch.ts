@@ -9,6 +9,8 @@
 
 type Listener = () => void;
 type Subscribe = (l: Listener) => () => void;
+/** `now`: somebody's own hand did this (a layout): it is not one of a burst and does not wait. */
+type Source = (l: (now?: boolean) => void) => () => void;
 
 export interface FrameClock {
   frame: (f: () => void) => number;
@@ -105,7 +107,7 @@ export const BATCH_MAX_MS = 100;
  * Wraps `subscribe` so its listeners hear at most once per frame. One upstream subscription for
  * all listeners; the returned function is stable (pass it to `useSyncExternalStore`).
  */
-export function frameBatched(subscribe: Subscribe, clock: FrameClock = windowFrame): Subscribe {
+export function frameBatched(subscribe: Source, clock: FrameClock = windowFrame): Subscribe {
   const listeners = new Set<Listener>();
   let off: (() => void) | null = null;
   let pending = false;
@@ -123,7 +125,11 @@ export function frameBatched(subscribe: Subscribe, clock: FrameClock = windowFra
     cancel();
     for (const l of [...listeners]) l();
   };
-  const schedule = () => {
+  const schedule = (now?: boolean) => {
+    if (now) {
+      pending = true;
+      return flush();
+    }
     if (pending) return;
     pending = true;
     raf = clock.frame(flush);

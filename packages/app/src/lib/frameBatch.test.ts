@@ -21,8 +21,8 @@ function fakeClock() {
 }
 
 function source() {
-  const ls = new Set<() => void>();
-  return { subscribe: (l: () => void) => (ls.add(l), () => void ls.delete(l)), emit: () => ls.forEach((l) => l()), size: () => ls.size };
+  const ls = new Set<(now?: boolean) => void>();
+  return { subscribe: (l: (now?: boolean) => void) => (ls.add(l), () => void ls.delete(l)), emit: (now?: boolean) => ls.forEach((l) => l(now)), size: () => ls.size };
 }
 
 test("frameBatched: turns a burst into one notification on the next frame", () => {
@@ -43,6 +43,22 @@ test("frameBatched: turns a burst into one notification on the next frame", () =
   s.emit();
   c.frame();
   assert.equal(a, 2);
+});
+
+test("frameBatched: what one's own hand did does not wait for the frame", () => {
+  const c = fakeClock();
+  const s = source();
+  const sub = frameBatched(s.subscribe, c.clock);
+  let n = 0;
+  sub(() => n++);
+  s.emit(true);
+  assert.equal(n, 1);
+  // It takes along what was waiting.
+  s.emit();
+  s.emit(true);
+  c.frame();
+  c.timeout();
+  assert.equal(n, 2);
 });
 
 test("frameBatched: still notifies without frames (hidden window)", () => {

@@ -69,10 +69,10 @@
   content-visibility: hidden;
 }
 
-/* A wall that just came back (WorkspaceView `TabWall`, R19): the focused field takes the keyboard
+/* A wall that just came back (WorkspaceView `TabWall`, R19), or a pane from behind a zoomed one (PaneTree `Tile`): the focused field takes the keyboard
    again, but its focus glow, the pane's focus ring and the prompt bar's row (which waits for an
    answered card to close) are simply there, not faded in. */
-.na-ws__wall[data-back] :is(.fg-composer__focus, .na-pane, .fg-composer__plus, .fg-composer__footer) {
+:is(.na-ws__wall, .na-tile)[data-back] :is(.fg-composer__focus, .na-pane, .fg-composer__plus, .fg-composer__footer) {
   transition: none !important;
 }
 
@@ -83,46 +83,36 @@
   padding: 24px;
 }
 
-/* ------------------------------------------------------------------ the tree */
-.na-split {
-  display: flex;
+/* ------------------------------------------------------------------ the wall */
+/* All panes of a tab, each in its own box (lib/boxes.ts, PaneTree.tsx). `--na-over`: how far the
+   pane that has the workspace to itself reaches up, to the top of the window, level with the
+   sidebar: the toolbar floats on it and is its header. The two gaps are here to be read as px. */
+.na-wall {
+  --na-over: calc(var(--fg-shell-toolbar-h) - var(--na-wall-x));
+
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
-}
-
-.na-split[data-dir='column'] {
-  flex-direction: column;
-}
-
-.na-split__cell {
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
+  column-gap: var(--na-gap);
+  row-gap: var(--na-over);
 }
 
 .na-tile {
+  position: absolute;
+  z-index: 1;
   display: flex;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
 }
 
 /* A zoomed pane covers the wall; the others stay mounted (their terminals keep their state). */
-.na-tile[data-zoomed] {
-  position: absolute;
-  inset: var(--fg-shell-toolbar-h) var(--na-wall-x) var(--na-wall-bottom);
+.na-tile[data-zoomed],
+.na-tile[data-alone] {
   z-index: 3;
 }
 
-/* A pane that has the workspace to itself reaches from the top of the window to its bottom, level
-   with the sidebar; the toolbar floats on it and is its header. Out of the flow like a zoomed one,
-   so the panes behind a zoom keep their size. */
-.na-tile[data-alone] {
-  position: absolute;
-  inset: var(--na-wall-x) var(--na-wall-x) var(--na-wall-bottom);
-  z-index: 3;
+.na-tile[data-leaving] {
+  z-index: 0;
+  pointer-events: none;
 }
 
 /* `opacity` too: a control that sets its own `visibility: visible` (a composer's Stop) showed through. */
@@ -134,18 +124,16 @@
 
 /* The divider is the gap itself, with a wider grip zone; its grip shows on hover and focus. */
 .na-divider {
-  position: relative;
+  /* The grip says where the keyboard is, not a ring around the whole gap. */
+  --fg-focus-ring-width: 0px;
+
+  position: absolute;
   z-index: 2;
-  flex: none;
-  width: var(--na-gap);
-  outline: none;
   cursor: col-resize;
   touch-action: none;
 }
 
 .na-divider[aria-orientation='horizontal'] {
-  width: auto;
-  height: var(--na-gap);
   cursor: row-resize;
 }
 
@@ -383,6 +371,16 @@
   }
 }
 
+/* In a preview's or the files' own toolbar other buttons stand before them: there their room is kept,
+   or those would move away from the pointer that comes for them. */
+.na-pane[data-hosted] .na-pane__actions {
+  display: flex;
+}
+
+.na-pane[data-hosted]:not([data-focused], :hover) .na-pane__actions {
+  visibility: hidden;
+}
+
 .na-pane__group {
   flex: none;
 }
@@ -437,6 +435,39 @@
   user-select: none;
 }
 
+/* The page. Its frame never changes its place in the document, only its size (BrowserPane.tsx). */
+.na-browser {
+  outline: none;
+}
+
+.na-browser__stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.na-browser__screen {
+  width: 100%;
+  height: 100%;
+}
+
+.na-browser__stage:not([data-size='fill']) .na-browser__screen {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--na-line-strong);
+}
+
+.na-browser__page {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: Canvas;
+}
+
 /* BrowserFrame's own buttons are window-toolbar size (38 px); in a pane header they take the
    header's 30 px, like the capsule beside them. */
 .na-pane .na-browser[data-in-pane] .fg-toolbar-button {
@@ -468,6 +499,18 @@
   min-height: 0;
 }
 
+/* The frame moves and this has its size already (wallMotion.ts). A chat hangs on its lower edge, where
+   its prompt bar and its last words are; what has a first line stands under its head. */
+.na-pane__body[data-held] {
+  flex: none;
+}
+
+.na-pane[data-chat] .na-pane__body[data-held] {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+}
+
 .na-pane[data-alone]:not([data-chat]) .na-pane__body {
   padding-top: var(--na-head);
 }
@@ -482,19 +525,31 @@
   font-size: var(--fg-text-footnote);
 }
 
+/* Where the prompt bar was (a chat's dock), or on the last rows of a terminal. */
 .na-pane__ended {
+  display: flex;
+  justify-content: center;
+}
+
+.na-pane__body > .na-pane__ended {
   position: absolute;
   inset-inline: 8px;
   bottom: 8px;
   z-index: 2;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
 }
 
-.na-pane__ended > * {
+/* fluid-goo gap: as a grid the banner keeps its old height when its width changes (WebKit; library-asks.md). */
+.na-pane__ended .fg-banner {
+  display: block;
   max-width: 100%;
-  pointer-events: auto;
+}
+
+/* The prompt bar's paper: it stands in its place. */
+.na-pane__ended .fg-banner__surface {
+  padding-inline: 14px;
+  border-radius: 20px;
+  background: var(--na-paper-field);
+  box-shadow: inset 0 0 0 1px var(--na-line), var(--na-field-shadow);
 }
 
 /* ------------------------------------------------------------------ dragging a pane */
@@ -541,12 +596,7 @@
   top: 0;
   left: 0;
   z-index: 1000;
-  display: none;
   pointer-events: none;
-}
-
-.na-drag-ghost[data-on] {
-  display: block;
 }
 
 .na-drag-ghost__label {
@@ -626,6 +676,11 @@ body[data-pane-drag] * {
   text-overflow: ellipsis;
 }
 
+.na-wsbar__twin {
+  color: var(--fg-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
 /* A tab's close button (in the library's badge slot, without the badge's pill): on the tab in
    front and on the one under the pointer, a small round hit like the window's other symbols. */
 .na-wsbar__tabs .fg-tabs__badge:has(> .na-wsbar__close) {
@@ -698,6 +753,11 @@ body[data-pane-drag] * {
   align-self: stretch;
 }
 
+/* The words of a button here are as large as "New agent". */
+.na-wsbar__group .fg-glass-group__label {
+  font-size: var(--fg-text-footnote);
+}
+
 .na-wsbar__branch {
   max-width: 180px;
   overflow: hidden;
@@ -736,6 +796,7 @@ body[data-pane-drag] * {
 /* Plain rows on whatever they stand on. The one that Enter starts is the filled one. */
 .na-picks {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
 }
 
@@ -758,8 +819,8 @@ body[data-pane-drag] * {
   transition: background-color var(--fg-duration-fast) var(--fg-ease-out);
 }
 
-.na-picks:not(:has(.na-picks__row:focus-visible)) .na-picks__row[data-first],
-.na-picks__row:focus-visible {
+.na-picks:not(:focus-within) .na-picks__row[data-first],
+.na-picks__row:focus {
   background: var(--fg-fill-secondary);
 }
 
@@ -794,8 +855,8 @@ body[data-pane-drag] * {
 }
 
 .na-picks__name {
-  flex: none;
-  max-width: 100%;
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: var(--fg-text-subhead);
   font-weight: var(--fg-weight-medium);
   line-height: var(--fg-leading-subhead);
@@ -803,7 +864,7 @@ body[data-pane-drag] * {
 }
 
 .na-picks__detail {
-  flex: 1;
+  flex: 1 1000 0;
   min-width: 0;
   color: var(--fg-label-secondary);
   font-size: var(--fg-text-footnote);
@@ -820,7 +881,8 @@ body[data-pane-drag] * {
   display: flex;
   height: 100%;
   overflow: auto;
-  padding: 16px;
+  padding: 6px 12px 12px;
+  scrollbar-width: none; /* A row cut by the edge says that it goes on. */
 }
 
 /* One pane alone lies under the window's toolbar. */
@@ -880,6 +942,22 @@ body[data-pane-drag] * {
   }
 }
 
+/* No room for a word: the marks alone. */
+@container (max-width: 120px) {
+  .na-launch__inner {
+    margin: 0;
+  }
+
+  .na-picks__row {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .na-picks__name {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------ new tab (NewTab.tsx) */
 .na-newtab {
   display: grid;
@@ -893,20 +971,35 @@ body[data-pane-drag] * {
 }
 
 /* ------------------------------------------------------------------ add a workspace */
-/* Room for the three buttons in one row, each with its whole name; the last one takes a long folder's name. */
-.na-add-dialog {
-  --fg-dialog-w: 520px;
-}
-
-.na-add__foot > :not(:last-child) {
-  flex: none;
-}
-
+/* Its steps are of one height: the panel stands still when one follows the other, and while the
+   folders are on their way. Nothing in it is wider than the panel. */
 .na-add {
-  display: grid;
-  /* (A long folder name gets shorter; the dialog does not get wider than itself.) */
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  height: 396px;
+}
+
+.na-add > * {
+  flex: none;
+  min-width: 0;
+}
+
+.na-add__places {
+  height: 26px;
+}
+
+.na-add__hosts {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.na-add__failed {
+  display: grid;
+  flex: 1;
+  place-items: center;
 }
 
 .na-add__host {
@@ -916,21 +1009,45 @@ body[data-pane-drag] * {
 }
 
 .na-add__tree {
-  min-height: 300px;
+  height: 300px;
 }
 
 .na-add__wait {
   display: grid;
   place-items: center;
-  height: 300px;
+  height: 100%;
 }
 
 .na-add__foot {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
-.na-add__foot > .na-add__space {
-  flex: 1;
+.na-add__space {
+  flex: 1 0 4px;
+}
+
+/* Words without a pill begin where the folders do. */
+.na-add__foot > .fg-button--plain:first-child {
+  margin-inline-start: -8px;
+}
+
+/* The folder's name is as long as it is: the button takes what is left, and cuts it. */
+.na-add__foot > .fg-button {
+  flex: none;
+}
+
+.na-add__foot > .na-add__do {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.na-add__do :is(.fg-button__label, .na-add__name) {
+  display: block;
+  min-width: 0;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

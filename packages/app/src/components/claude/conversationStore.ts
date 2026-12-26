@@ -28,8 +28,12 @@ export class LiveConversation {
   private client: DaemonClient;
   private sid: string;
   private agent: string | undefined;
+  private restarted: boolean;
 
-  constructor(client: DaemonClient, sid: string, agent?: string) {
+  /** `before`: the same agent's conversation before its restart. It stays to be read until the new one speaks. */
+  constructor(client: DaemonClient, sid: string, agent?: string, before?: LiveConversation) {
+    if (before) this.now = { ...before.now, loadingOlder: false, conv: { ...before.now.conv, prompt: null } };
+    this.restarted = !!before;
     this.client = client;
     this.sid = sid;
     this.agent = agent;
@@ -78,6 +82,8 @@ export class LiveConversation {
    */
   private attached(page: Conversation) {
     const { conv: old, past } = this.now;
+    // Started again, the CLI needs a moment to find its conversation: until then the page is empty.
+    if (this.restarted && !page.messages.length && !page.meta.transcript) return this.set({ ...this.now, conv: { ...page, messages: old.messages, more: old.more, meta: { ...old.meta, ...page.meta } } });
     const first = page.messages[0];
     const at = first ? old.messages.findIndex((m) => m.i === first.i && m.id === first.id) : -1;
     if (at < 0 || old.meta.transcript !== page.meta.transcript) return this.set({ ...this.now, conv: page, past: NO_PAST });
@@ -147,7 +153,8 @@ export function conversationOf(client: DaemonClient, sid: string, startedAt: num
   let all = seen.get(client);
   if (!all) seen.set(client, (all = new Map()));
   const key = `${sid}|${startedAt}|${agent ?? ""}`;
-  const have = all.get(key) ?? new LiveConversation(client, sid, agent);
+  const before = [...all].filter(([k]) => k.startsWith(`${sid}|`) && k.endsWith(`|${agent ?? ""}`)).pop()?.[1];
+  const have = all.get(key) ?? new LiveConversation(client, sid, agent, before);
   all.delete(key);
   all.set(key, have);
   for (const [k, c] of all) {

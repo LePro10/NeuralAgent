@@ -14,7 +14,7 @@ import { toast, useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
 import { Button, ChatGreeting, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
 import { Dialog } from "../Dialog";
 import { TranscriptNotice } from "fluid-goo/claude-code";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { last } from "../../lib/last";
 import { usePhoneNav } from "../../lib/phoneRoute";
 import { sessionStateOf } from "../../lib/status";
@@ -61,6 +61,8 @@ export interface ClaudeViewProps {
   focused?: boolean;
   /** …and has the keyboard (default: `focused`; false while its wall is kept behind another, R19). */
   keys?: boolean;
+  /** Stands where the prompt bar was once the agent has stopped. */
+  ended?: ReactNode;
 }
 
 export function ClaudeView(props: ClaudeViewProps) {
@@ -74,9 +76,8 @@ export function ClaudeView(props: ClaudeViewProps) {
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
-const ENDED = <p className="cc-ended">This session has ended.</p>;
 
-function Chat({ session, webgl, onFocus, focused = true, keys = focused }: ClaudeViewProps) {
+function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }: ClaudeViewProps) {
   const sid = session.id;
   const client = useClient();
   const phone = useLayoutMode() === "phone";
@@ -342,16 +343,15 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
               hover={!phone}
               shell={docked}
               onFollow={follow}
-              // On the phone the shell says it (its stopped banner sits in the dock).
               dock={dock}
-              bottom={leftWords ?? (!session.alive && !docked ? (endedEarly ? null : ENDED) : stalled)}
+              bottom={leftWords ?? (session.alive ? stalled : null)}
             />
 
             {docked ? (
               <Docked>{composer}</Docked>
-            ) : composer ? (
+            ) : composer || ended ? (
               <div ref={setDock} className="cc-dock" style={phone ? { paddingBottom: keyboard.open ? 8 : "max(10px, var(--safe-bottom))" } : undefined}>
-                <div className="cc-dock__inner">{composer}</div>
+                <div className="cc-dock__inner">{composer ?? ended}</div>
               </div>
             ) : null}
           </div>

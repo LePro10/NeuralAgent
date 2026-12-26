@@ -1,4 +1,5 @@
 import { apply } from "./apply.ts";
+import { OwnLayouts } from "./ownLayouts.ts";
 import type {
   ApiError,
   AttachResult,
@@ -13,6 +14,7 @@ import type {
   Request,
   ServerMsg,
   State,
+  WorkspaceLayout,
 } from "./gen/index.ts";
 
 export const PROTOCOL_VERSION = 1;
@@ -84,7 +86,8 @@ interface Attached {
   pending?: Promise<void>;
 }
 
-type Listener = () => void;
+/** `now`: the change was made here, by hand: whoever collects changes for the next frame does not make this one wait. */
+type Listener = (now?: boolean) => void;
 
 /**
  * Connection to one daemon. Keeps a synced copy of the state, reconnects with backoff and
@@ -97,6 +100,10 @@ export class DaemonClient {
   private seq = 0;
   private t: Transport | null = null;
   private nextId = 1;
+  /** Layouts changed here: shown at once, not when the daemon says them back. */
+  private own = new OwnLayouts();
+  /** The save under way, per workspace. */
+  private saving = new Map<string, Promise<void>>();
   private pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   private listeners = new Set<Listener>();
   private eventListeners = new Set<(ev: Event) => void>();
@@ -195,8 +202,8 @@ export class DaemonClient {
     this.t?.send(JSON.stringify({ t: "call_end" }));
   }
 
-  private notify() {
-    for (const l of this.listeners) l();
+  private notify(now?: boolean) {
+    for (const l of this.listeners) l(now);
   }
 
   close() {
@@ -396,6 +403,7 @@ export class DaemonClient {
     switch (m.t) {
       case "snapshot":
         this.state = m.state;
+        this.own.clear();
         this.seq = m.seq;
         this.setStatus("open");
         this.notify();
@@ -403,7 +411,7 @@ export class DaemonClient {
         break;
       case "ev":
         if (!this.state || m.seq <= this.seq) return;
-        this.state = apply(this.state, m.ev);
+        if (m.ev.e !== "layout_set" || this.own.heard(m.ev.workspace_id, m.ev.layout)) this.state = apply(this.state, m.ev);
         this.seq = m.seq;
         if (this.status !== "open") {
           this.status = "open";
@@ -471,6 +479,37 @@ export class DaemonClient {
    * `REQUEST_WAIT`) instead of failing at once, so a short reconnect does not break the UI.
    */
   req<T = unknown>(r: Request): Promise<T> {
+    if (r.m === "layout_set" && this.state) return this.setLayout<T>(r.p.workspace_id, r.p.layout, r);
+    return this.request<T>(r);
+  }
+
+  /** A layout is this window's own doing: it stands before the daemon has answered, so a second change builds on the first. */
+  private setLayout<T>(workspace_id: string, layout: WorkspaceLayout, r: Request): Promise<T> {
+    const show = (l: WorkspaceLayout) => {
+      if (!this.state) return;
+      this.state = apply(this.state, { e: "layout_set", workspace_id, layout: l });
+      this.notify(true);
+    };
+    const took = this.own.changed(workspace_id, layout, this.state?.layouts[workspace_id]);
+    show(layout);
+    // One at a time: the daemon works on the requests of a connection side by side, and the older of
+    // two could be the last to be saved.
+    const before = this.saving.get(workspace_id);
+    const sent = before ? before.then(() => this.request<T>(r)) : this.request<T>(r);
+    const over = sent.then(
+      () => {},
+      () => {},
+    );
+    this.saving.set(workspace_id, over);
+    void over.then(() => this.saving.get(workspace_id) === over && this.saving.delete(workspace_id));
+    return sent.catch((e: unknown) => {
+      const back = took.refused();
+      if (back) show(back);
+      throw e;
+    });
+  }
+
+  private request<T>(r: Request): Promise<T> {
     const send = (t: Transport) => {
       const id = this.nextId++;
       return new Promise<T>((resolve, reject) => {
