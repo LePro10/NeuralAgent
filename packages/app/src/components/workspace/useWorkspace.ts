@@ -234,15 +234,16 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
       split: (dir: SplitDir) => focusedActions()?.split(dir),
       evenOut: () => void edit(evenOutTab),
       arrange: (n: number) => void edit((t) => arrangeTab(t, n)),
-      openFiles: () => {
-        const path = now.current.wsPath;
+      /** The Files pane, as it stands or at `to` (a link in a chat). */
+      openFiles: (to?: { path: string; file?: string }) => {
+        const path = to?.path ?? now.current.wsPath;
         if (!path) return;
         void edit((t) => {
           const all = panes(t.root);
           const have = all.find((p) => p.content.kind === "files");
-          if (have) return { ...t, focused: have.id, zoomed: undefined };
+          const content: PaneContent = { kind: "files", path, ...(to?.file ? { file: to.file } : {}) };
+          if (have) return { ...(to ? setContent(t, have.id, content) : t), focused: have.id, zoomed: undefined };
           const at = all.find((p) => p.id === inUse(t)) ?? all[0]!;
-          const content: PaneContent = { kind: "files", path };
           if (at.content.kind === "empty") return { ...setContent(t, at.id, content), focused: at.id, zoomed: undefined };
           const next = splitPane(t, at.id, splitDirFor(t, at.id, aspect()), content);
           return { ...next, zoomed: undefined };

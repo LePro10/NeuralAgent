@@ -102,14 +102,14 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   const head = useMemo(() => ({ title: titleSlot, tools: toolsSlot }), [titleSlot, toolsSlot]);
 
-  // The palette asked for something here.
+  // The palette, or a link in a chat, asked for something here.
   const asks = useWorkspaceRequest((s) => s.request?.workspaceId === workspaceId);
   const ready = front && !!tab;
   useEffect(() => {
     const asked = asks && ready ? takeRequest(workspaceId) : null;
     if (!asked) return;
     if ("start" in asked) void ops.startAgent(asked.start);
-    else if (asked.act === "files") ops.openFiles();
+    else if (asked.act === "files") ops.openFiles(asked.path ? { path: asked.path, file: asked.file } : undefined);
     else if (asked.act === "zoom") actionsFor(inUse(tab!)).zoom();
     else actionsFor(inUse(tab!)).split(asked.act === "split-right" ? "row" : "column");
     // `tab` only names the focused pane at the moment of asking.

@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (967 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (949 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -362,16 +362,12 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **AgentGlyph.tsx** (36) — `AgentGlyph(), GlyphTile()`
 - **AgentLogo.tsx** (125) — The mark of the CLI behind an agent profile: Anthropic's Claude mark (Claude Code), OpenAI's · `type AgentLogoId, agentLogoId(), interface AgentLogoProps, AgentLogo(), agentLogoName`
 - **AgentsDashboard.tsx** (187) — Desktop: the Agents page, the app's start page. It answers one question: who wants me, what are · `AgentsDashboard()`
-- **AgentsDashboard.tsx** (187) — Desktop: the Agents page, the app's start page. It answers one question: who wants me, what are · `AgentsDashboard()`
-- **AgentsDashboard.tsx** (187) — Desktop: the Agents page, the app's start page. It answers one question: who wants me, what are · `AgentsDashboard()`
 - **BrowserPane.tsx** (300) — A page next to the agents, usually the dev server of the app an agent is building: the address row · `BrowserPane()`
 - **CallAudioToggle.tsx** (26) — Earpiece / speaker switch among the call controls. Hidden where the browser cannot choose. · `CallAudioToggle()`
 - **CallScreen.tsx** (66) — The in-call surface for Neural: orb, running time, what was heard and said, mute / speaker / end. · `CallScreen()`
 - **ChangesSheet.tsx** (239) — What changed in a workspace, or in one agent's worktree (with merge / discard for the latter). · `showFileChange(), ChangesSheet()`
 - **CoreDialog.tsx** (137) — "Ask NeuralCore": the optional link to the user's own NeuralCore (docs/notes/neuralcore.md). · `openCoreDialog, useCoreAvailable, hitsOf(), CoreDialog()`
 - **Dialog.tsx** (9) — The library's dialog; when it goes and nobody has the keyboard, the pane in front takes it. · `Dialog()`
-- **EmptyPane.tsx** (115) — An empty pane is a launcher: the installed agents as one list (workspace/AgentRows.tsx), and a tap · `useAgentChoices(), useNoAgent(), installer, useLastAgent, EmptyPane()`
-- **EmptyPane.tsx** (115) — An empty pane is a launcher: the installed agents as one list (workspace/AgentRows.tsx), and a tap · `useAgentChoices(), useNoAgent(), installer, useLastAgent, EmptyPane()`
 - **EmptyPane.tsx** (115) — An empty pane is a launcher: the installed agents as one list (workspace/AgentRows.tsx), and a tap · `useAgentChoices(), useNoAgent(), installer, useLastAgent, EmptyPane()`
 - **EngineTile.tsx** (58) — `QuietTile(), EngineTile(), tileGlyph`
 - **HistoryPage.tsx** (138) — The workspace whose folder holds `cwd` (the deepest one). · `HistoryPage()`
@@ -420,17 +416,17 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## packages/app/src/components/claude/
 - **ChatScroll.tsx** (344) — Where a conversation scrolls (main chat or a subagent's). · `interface ChatScrollHandle, interface ChatScrollProps, ChatScroll`
-- **ClaudeView.tsx** (463) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
+- **ClaudeView.tsx** (474) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
 - **Composer.tsx** (677) — The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the · `interface ComposerProps, Composer`
 - **Gate.tsx** (589) — What the CLI asks right now, as ONE Gate for the composer's `gate` slot: a permission, a · `interface GateInput, interface Gate, useGate(), RequestBody()`
 - **Images.tsx** (594) — Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under · `ImageSidContext, ImageAgentContext, interface Pic, GalleryContext, Thumb(), NoImage(), Pictures, Viewer()`
-- **Markdown.tsx** (53) — Markdown as the library sets it (`Markdown` from Fluid Goo: headings, lists, task lists, · `useExternalLinks(), Markdown, copyText, plainText()`
-- **Notices.tsx** (93) — The transcript's system lines as the library's `TranscriptNotice`: compaction, hooks, errors, · `BlockNote(), SystemEntry`
+- **Markdown.tsx** (68) — Markdown as the library sets it (`Markdown` from Fluid Goo: headings, lists, task lists, · `useExternalLinks(), useLinked(), Markdown, copyText, plainText()`
+- **Notices.tsx** (94) — The transcript's system lines as the library's `TranscriptNotice`: compaction, hooks, errors, · `BlockNote(), SystemEntry`
 - **RunNote.tsx** (73) — What Claude does right now, beside the button that stops it: one phrase and one clock in the · `RunContext, RunNote`
 - **Steps.tsx** (215) — The steps between two texts as the library's tool rows: one calm line per call (`ToolStep`: · `PermissionReceiptLine(), ToolRow, StepRun, EditRows()`
 - **SubagentView.tsx** (123) — A subagent's own transcript, laid over the conversation: a bar ("‹ Conversation / Explore · `taskOfRef(), SubagentView()`
 - **Subagents.tsx** (87) — Subagents in the transcript: the library's `SubagentCard` per Agent call (type, task, live · `interface AgentRef, TasksContext, AgentCards()`
-- **Transcript.tsx** (462) — The conversation as the library's agent transcript: one document that reads top to bottom. · `time, useEntries(), interface Activity, Transcript`
+- **Transcript.tsx** (463) — The conversation as the library's agent transcript: one document that reads top to bottom. · `time, useEntries(), interface Activity, Transcript`
 - **actions.ts** (217) — Things the Claude view does to the CLI by typing keys into its terminal: answer menus, · `interface Keys, guarded, pressKey(), serverActions, act(), sendPrompt, runKeys(), STOP_AGENTS, interrupt, shellSteps(), memoryPrompt, inputMode(), type Armed, typedMode()` +13
 - **anchor.ts** (51) — For a scroller that is not ours (the phone shell's; a pane has `readingPlace.ts`): keeps the reader's · `interface Anchor, LINES, holdLine(), moved()`
 - **asks.ts** (425) — What the CLI's menu on screen means for the Gate (the composer's glass): a permission with · `interface Permission, interface AlwaysRow, alwaysRow(), asPermission(), parseTitle(), interface RequestView, interface PermissionView, fitsPlan(), believed(), fitsScreen(), askTitle(), requestView(), permissionView(), type PlanChoice` +10
@@ -438,7 +434,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **commands.ts** (379) — The command palette's catalogue: every Claude Code slash command (CLI 2.1.316, see · `type CommandKind, interface Command, GROUPS, CATALOGUE, catalogued, mergeCommands(), scoreCommand(), searchCommands(), interface Section, paletteSections(), commandLine(), opensDialog(), pushRecent(), loadRecent()` +1
 - **composerData.ts** (273) — What the Claude Code composer of the library is fed with, mapped from our data: the command · `interface CommandOption, MORE_GROUP, argumentHint(), commandOptions(), findCommand, kitControl(), shownModes(), interface ModelRow, modelValue, modelRows(), effortRows, interface ContextData, contextData(), interface UsageData` +7
 - **conversationStore.ts** (166) — One live conversation, outside React: it follows the daemon as long as a chat is mounted, keeps · `interface Live, NOTHING, class LiveConversation, conversationOf()`
-- **cwd.ts** (15) — What every part of one chat view shares: the session's folder and how much room there is. · `CwdContext, useRel(), NarrowContext, useNarrow`
+- **cwd.ts** (18) — What every part of one chat view shares: the session's folder and how much room there is. · `CwdContext, ShowPlaceContext, useRel(), NarrowContext, useNarrow`
 - **draftStore.test.ts** (46)
 - **draftStore.ts** (111) — The words that are not Claude's yet, per session, kept on this device over a reload: the draft, · `interface Held, interface KeptChip, interface Draft, readDraft(), writeDraft(), forgetOld(), SEEN_WITHIN, TURN_UP, settleHeld(), joinDraft`
 - **entries.ts** (371) — Messages → what the transcript shows (A3 §2.4, pure; tested in `lib/cvEntries.test.ts`). · `type Step, type Piece, interface Turn, type Entry, interface EntryCache, entryCache, textOf, isStopNote, wasStopped(), isResultOnly(), NOTICE_KINDS, toEntries(), usesOf(), startsPiece()` +7
@@ -478,8 +474,6 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## packages/app/src/components/desktop/
 - **DesktopApp.tsx** (346) — The desktop window (D96): Fluid Goo's `AppShell` with a floating glass sidebar (Sidebar.tsx), · `useShownWorkspace(), DesktopApp()`
-- **DesktopApp.tsx** (346) — The desktop window (D96): Fluid Goo's `AppShell` with a floating glass sidebar (Sidebar.tsx), · `useShownWorkspace(), DesktopApp()`
-- **DesktopApp.tsx** (346) — The desktop window (D96): Fluid Goo's `AppShell` with a floating glass sidebar (Sidebar.tsx), · `useShownWorkspace(), DesktopApp()`
 - **NeedsYou.tsx** (37) — The "needs you" capsule in the window's toolbar (D96, "calm until it is about you"). It is · `NeedsYouCapsule()`
 - **PageFrame.tsx** (124) — How a page sits in the desktop window (D96). Pages call `<Page title actions …>` (from · `interface FrameHost, FrameHostContext, TitleText(), DesktopPageFrame()`
 - **Palette.tsx** (135) — The command palette (⌘K), on Fluid Goo's `CommandPalette`: go to an agent by its name, start one · `interface PaletteProps, Palette()`
@@ -500,8 +494,6 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **Crumbs.tsx** (46) — "project › src › components": each part goes back up to that folder. Always one line: what has no room · `crumbsFor(), Crumbs()`
 - **FileIcon.tsx** (19) — Files explorer: the git mark after a name, in words ("Modified", "New"; on a folder, what changed · `GitMark()`
 - **FileViewer.tsx** (571) — Files explorer (D68): one open file. Code and text with line numbers (CodeView, which stays smooth · `type ViewerChrome, FileViewer()`
-- **FileViewer.tsx** (571) — Files explorer (D68): one open file. Code and text with line numbers (CodeView, which stays smooth · `type ViewerChrome, FileViewer()`
-- **FileViewer.tsx** (571) — Files explorer (D68): one open file. Code and text with line numbers (CodeView, which stays smooth · `type ViewerChrome, FileViewer()`
 - **FilesPane.tsx** (208) — Files explorer (D67), desktop: a pane next to the agents. One row of controls (back, the path down · `FilesPane()`
 - **FolderView.tsx** (432) — Files explorer: one folder. A filter field (and a name search through everything below) and the view · `interface FolderViewProps, FolderView()`
 - **PhoneFiles.tsx** (88) — Files explorer (D67), phones: each folder and each file is its own page in the router · `FilesFolderPage(), FilePage()`
@@ -511,8 +503,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **drafts.ts** (106) — Text typed into a file and not saved yet. It belongs to the file, not to the viewer that is open: going · `interface Draft, MOST_KEPT, draftKey, pathOfDraft, readKept(), writeKept(), useDrafts, outText`
 - **highlight.ts** (191) — A small syntax highlighter for the file viewer: comments, strings, numbers, keywords, types, · `type TokenClass, interface Token, type Line, MAX_HIGHLIGHT, highlight()`
 - **hooks.ts** (366) — Files explorer: loading a folder (kept per path, so going back shows it at once and refreshes · `useFolderReady(), interface FolderState, useFolder(), useFilesStamp, useFolderFollows(), useFileSearch(), interface OpenFile, interface FileState, useFile()`
-- **model.test.ts** (66)
-- **model.ts** (307) — Files explorer (D67): the pure parts. What kind of file this is, how to sort a folder, the · `type FileKind, PREVIEW_BYTES, MAX_TEXT, MAX_MEDIA, CHUNK, langOf(), kindOf(), type DiskLook, diskMoved(), type SortKey, interface Sort, sortEntries(), filterEntries(), interface Crumb` +25
+- **model.test.ts** (79)
+- **model.ts** (317) — Files explorer (D67): the pure parts. What kind of file this is, how to sort a folder, the · `type FileKind, PREVIEW_BYTES, MAX_TEXT, MAX_MEDIA, CHUNK, langOf(), kindOf(), type DiskLook, diskMoved(), type SortKey, interface Sort, sortEntries(), filterEntries(), interface Crumb` +26
 - **prefs.ts** (29) — Files explorer (D67): how this device likes its folders shown (sort, hidden files, wrapping). · `useFilePrefs`
 - **send.ts** (67) — Files explorer (D68): "Send to agent" puts a file's path into an agent's next message. A Claude · `takeInsert(), putInDraft(), agentsFor(), sendPathTo()`
 - **support.ts** (10) — Files explorer (D68): whether the computer's service knows the `file_*` requests. It lists · `useFilesSupported()`
@@ -549,14 +541,10 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **NeuralPanel.tsx** (126) — Settings → Neural: which model Neural, the orchestrator, runs on. Bring your own key: it goes · `PROVIDERS, NeuralPanel()`
 - **NotificationsPanel.tsx** (217) — Settings → Notifications: when an agent finishes, needs you or fails, this device plays a · `useAlertsSummary(), NotificationsPanel()`
 - **PrivacyPanel.tsx** (204) — Settings → Privacy and support (docs/notes/insights.md): the anonymous usage ping (on unless · `PrivacyPanel(), ReportForm()`
-- **PrivacyPanel.tsx** (204) — Settings → Privacy and support (docs/notes/insights.md): the anonymous usage ping (on unless · `PrivacyPanel(), ReportForm()`
-- **PrivacyPanel.tsx** (204) — Settings → Privacy and support (docs/notes/insights.md): the anonymous usage ping (on unless · `PrivacyPanel(), ReportForm()`
 - **ProfilesPanel.tsx** (154) — Settings → Profiles: your own launch profiles (an agent CLI with extra arguments, for example · `profileDetail(), profileKey, ProfilesPanel()`
 - **RemotePanel.tsx** (349) — Settings → Remote access (on the computer): invite-only sign-in, then the switch, "Add phone", · `RemotePanel()`
 - **ScreenCorners.tsx** (92) — Settings → Appearance → Screen corners (phones only): the radius of the screen-edge light. Auto · `hasScreenCorners, ScreenCorners()`
 - **SystemPanel.tsx** (470) — Settings → System (D58-D60): the computer's permissions, how NeuralAgent starts, whether the · `toSetUp, systemSummary(), SystemPanel(), ServiceDetail()`
-- **VoicePanel.tsx** (303) — Settings → Voice: dictation, the wake word and the voice models of the computer. On the · `VoicePanel()`
-- **VoicePanel.tsx** (303) — Settings → Voice: dictation, the wake word and the voice models of the computer. On the · `VoicePanel()`
 - **VoicePanel.tsx** (303) — Settings → Voice: dictation, the wake word and the voice models of the computer. On the · `VoicePanel()`
 - **WallpaperPicker.tsx** (42) — Settings → Appearance → Background: "None" (the window's own light, the default) and the nine · `WallpaperPicker()`
 - **WorkspacesPanel.tsx** (124) — Settings → Workspaces: rename, approve and remove project folders, from any device. An approved · `WorkspacesPanel(), WorkspaceDetail()`
@@ -566,8 +554,6 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **path.test.ts** (22)
 - **path.ts** (15) — Paths and command lines in Settings rows (kit.tsx Path): pure, tested in path.test.ts. · `tildePath(), pathPieces()`
 - **searchIndex.test.ts** (79)
-- **searchIndex.ts** (140) — What Settings search knows: every section (title, group, extra words) and the rows inside them · `type GroupId, GROUPS, interface SectionMeta, SECTIONS, interface IndexRow, ROWS, matches(), interface SearchResult, searchSettings(), sectionMeta`
-- **searchIndex.ts** (140) — What Settings search knows: every section (title, group, extra words) and the rows inside them · `type GroupId, GROUPS, interface SectionMeta, SECTIONS, interface IndexRow, ROWS, matches(), interface SearchResult, searchSettings(), sectionMeta`
 - **searchIndex.ts** (140) — What Settings search knows: every section (title, group, extra words) and the rows inside them · `type GroupId, GROUPS, interface SectionMeta, SECTIONS, interface IndexRow, ROWS, matches(), interface SearchResult, searchSettings(), sectionMeta`
 - **sections.tsx** (175) — The sections of Settings: which exist on this device, what each shows in the list (symbol, a · `interface Detail, interface SectionDef, interface SectionGroup, useSections()`
 - **warm.ts** (56) — What the sections of Settings ask the computer. Asked as soon as Settings opens (`warmSettings`), so a section · `KEPT, askStatus, askHost, askAudit, askDiscord, warmSettings()`
@@ -612,7 +598,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **paneChrome.ts** (17) — A pane whose content has a toolbar of its own (the browser's address row, the files' path) has · `interface PaneChrome, HEAD_CONTROLS`
 - **paneMenu.tsx** (122) — What you can do with one pane, in one place: the pane header's "…" menu. Closing a running · `usePaneSession(), paneTitle(), LayoutIcon, SplitRightIcon, SplitDownIcon, EvenIcon, GridIcon(), paneMenu()`
 - **requests.test.ts** (19)
-- **requests.ts** (24) — Something outside the workspace asks it to do something (the palette: "New Codex", "Split right"): · `type WorkspaceAction, REQUEST_MS, useWorkspaceRequest, requestInWorkspace, takeRequest()`
+- **requests.ts** (24) — Something outside the workspace asks it to do something (the palette: "New Codex", "Split right"; a chat: a l… · `type WorkspaceAction, REQUEST_MS, useWorkspaceRequest, requestInWorkspace, takeRequest()`
 - **seen.test.ts** (41)
 - **seen.ts** (47) — "Done" means finished and not looked at yet (D97). A desktop pane that shows a finished agent · `SEEN_AFTER, interface SeenSession, seenKey, lookedAt(), track(), due(), idOfKey`
 - **selection.ts** (47) — A selection stays in the pane it began in. All panes are siblings in one document (D115), so a drag that runs… · `useSelectionInPane()`
@@ -622,7 +608,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **twins.test.ts** (13)
 - **twins.ts** (19) — Panes whose agents share a name (two agents nobody named: both are called "Gemini", A14 of the · `twinNumbers()`
 - **useSeen.ts** (31) — Sends `session_seen` for finished agents you have looked at (D97; the rules and timing are in · `useSeen()`
-- **useWorkspace.ts** (293) — The workspace's data and everything you can do to it, apart from how it looks (WorkspaceView, · `interface PaneActions, type Ask, type TabStart, sessionsOf, useWorkspaceSessions(), useWorkspace(), type WorkspaceApi`
+- **useWorkspace.ts** (294) — The workspace's data and everything you can do to it, apart from how it looks (WorkspaceView, · `interface PaneActions, type Ask, type TabStart, sessionsOf, useWorkspaceSessions(), useWorkspace(), type WorkspaceApi`
 - **wallMotion.ts** (108) — How the wall moves: every frame goes from where it is seen to its new place, once, all together. · `MOVE_MS, interface Move, wallAtRest, canMove, hold(), class WallMotion`
 - **wallShown.ts** (34) — Is this wall on screen? (R19) Kept tabs and kept workspaces stay mounted behind the one in · `class WallFlag, WallShownContext, useWallShown()`
 - **warm.ts** (45) — What the next click will need is ready before it comes (D114), so the first time is like the tenth: · `useAimed, aim(), useIdleCount()`
@@ -939,9 +925,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **agents.mjs** (338) — The Agents page: who asks is answered here. A row that was away can be answered when it comes · `cases`
 - **changes.mjs** (152) — The changes drawer: from the bar and from a file, its diffs, refresh, and an agent's own worktree. · `cases`
 - **chat.mjs** (224) — Reading a chat: nothing the reader did not ask for moves the words before them. · `cases`
-- **files.mjs** (566) — The Files pane: a folder like Finder's, a file beside or in place of it, the editor that loses · `choose(), cases`
-- **firstrun.mjs** (215) — The first minutes: the tour over a filled window, the welcome screen without a project, and a service that do… · `cases`
-- **firstrun.mjs** (215) — The first minutes: the tour over a filled window, the welcome screen without a project, and a service that do… · `cases`
+- **files.mjs** (597) — The Files pane: a folder like Finder's, a file beside or in place of it, the editor that loses · `choose(), cases`
 - **firstrun.mjs** (215) — The first minutes: the tour over a filled window, the welcome screen without a project, and a service that do… · `cases`
 - **keys.mjs** (326) — Who has the keyboard: what is on top, and always what is seen. A shortcut never reaches a pane that is covere… · `cases`
 - **palette.mjs** (172) — The command palette (cmd+K): comes up whole, finds, goes there, and leaves nothing behind. · `cases`
@@ -958,8 +942,6 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **tabs.mjs** (222) — The workspace's bar: tabs, their dialogs and menus, Layout, New agent, the branch. · `AGENT, STOP, inPane, calm, whole, cases`
 - **terminal.mjs** (105) — The terminal: its menu, its text, the keyboard, what a new size does. · `cases`
 - **usage.mjs** (120) — The Usage page: what is left of the plan, the cost, the rankings, the token table. The figures come · `cases`
-- **voice.mjs** (150) — Voice: the section, the recent dictations, and the call screen that "Hey Neural" opens. · `cases`
-- **voice.mjs** (150) — Voice: the section, the recent dictations, and the call screen that "Hey Neural" opens. · `cases`
 - **voice.mjs** (150) — Voice: the section, the recent dictations, and the call screen that "Hey Neural" opens. · `cases`
 - **workspaces.mjs** (141) — Adding a workspace: folders, a new folder, another computer; removing one. (Nothing real is reached.) · `cases`
 

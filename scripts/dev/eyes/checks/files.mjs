@@ -3,6 +3,8 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { deflateSync, crc32 } from "node:zlib";
 import { sleep } from "../../lib.mjs";
+import { inside } from "../inside.mjs";
+import { chat, press, there } from "../talk.mjs";
 import { FRONT, go, rest, tiles } from "./panes.mjs";
 import { calm } from "./tabs.mjs";
 
@@ -138,6 +140,35 @@ export const cases = [
       t.ok(await inFiles(e), "the keyboard is not in the pane");
       await e.key("cmd+w");
       await t.until(async () => (await tiles(e)).length === before, "the pane does not close");
+    },
+  },
+  {
+    name: "a link to a file in a chat shows it in Files beside the chat; the next one uses the same pane; the web goes to the browser",
+    async run(e, t) {
+      make(e);
+      const w = await chat(e, t);
+      const before = (await tiles(e)).length;
+      const k = `Links ${Date.now() % 1e6}`;
+      await inside(e, `platform.openExternal = (url) => (window.__went ??= []).push(url)`);
+      w.say(`${k}: [notes-link](${DIR}/notes.md), [line-link](${DIR}/code.ts:42), [folder-link](./${DIR}/many/), [full-link](${at(e, "windows.txt")}), [web-link](https://example.com/a.md).`);
+      await there(e, t, k);
+      const opens = (link, end) => press(e, ".cc-say a", link).then(() => t.until(async () => (await has(e, ".na-files__crumbs")) && (await crumbs(e)).endsWith(end), `${link} does not show ${end}`, 8000));
+      await opens("notes-link", "notes.md");
+      await t.until(async () => (await body(e)).includes("the code"), "the file is empty");
+      await there(e, t, k);
+      for (const [link, end] of [["line-link", "code.ts"], ["folder-link", "many"], ["full-link", "windows.txt"]]) {
+        await opens(link, end);
+        t.equal((await tiles(e)).length, before + 1, `panes after ${link}`);
+        await sleep(400);
+      }
+      await press(e, ".cc-say a", "web-link");
+      await sleep(300);
+      t.equal(await e.js(`return window.__went ?? []`), ["https://example.com/a.md"], "what went to the browser");
+      t.ok((await crumbs(e)).endsWith("windows.txt"), "the web link changed Files");
+      await e.click(`css=${F} .na-files__crumbs`);
+      await e.key("cmd+w");
+      await t.until(async () => (await tiles(e)).length === before, "the pane does not close");
+      rmSync(at(e), { recursive: true, force: true });
     },
   },
   {

@@ -17,18 +17,19 @@ import { TranscriptNotice } from "fluid-goo/claude-code";
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react";
 import { useCover } from "../../lib/cover";
 import { last } from "../../lib/last";
-import { usePhoneNav } from "../../lib/phoneRoute";
+import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
 import { sessionStateOf } from "../../lib/status";
 import { Docked, useShellSlots } from "../../lib/shellSlots";
 import { useClient, useDaemon } from "../../lib/store";
 import { KeyBar } from "../KeyBar";
 import { TerminalView } from "../TerminalView";
 import { useOnScreen } from "../workspace/onScreen";
+import { requestInWorkspace } from "../workspace/requests";
 import { act, requestRewind, serverActions, STOP_AGENTS } from "./actions";
 import { withPrompt } from "./bounded";
 import { ChatScroll, type ChatScrollHandle } from "./ChatScroll";
 import { Composer } from "./Composer";
-import { CwdContext, NarrowContext } from "./cwd";
+import { CwdContext, NarrowContext, ShowPlaceContext } from "./cwd";
 import { lastTurn, latestTodo, openTools, pendingUse, wasStopped, type Entry } from "./entries";
 import { filesOf } from "./files";
 import { useGate } from "./Gate";
@@ -75,11 +76,21 @@ export interface ClaudeViewProps {
 }
 
 export function ClaudeView(props: ClaudeViewProps) {
+  const ws = props.session.workspace_id;
+  const phone = useLayoutMode() === "phone";
+  /** A link to a file: beside the chat on a desk, the next page on a phone. */
+  const show = useCallback(
+    ({ path, file }: { path: string; file?: string }) =>
+      phone ? phoneRouter().push(file ? { k: "file", ws, path: file } : { k: "files", ws, path }) : requestInWorkspace(ws, { act: "files", path, file }),
+    [phone, ws],
+  );
   return (
     <CwdContext.Provider value={props.session.cwd}>
-      <ImageSidContext.Provider value={props.session.id}>
-        <Chat {...props} />
-      </ImageSidContext.Provider>
+      <ShowPlaceContext.Provider value={show}>
+        <ImageSidContext.Provider value={props.session.id}>
+          <Chat {...props} />
+        </ImageSidContext.Provider>
+      </ShowPlaceContext.Provider>
     </CwdContext.Provider>
   );
 }

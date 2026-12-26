@@ -319,7 +319,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
         )}
         {filesOk && (
           <Hint label="Files of this project">
-            <GlassGroupButton icon={<FolderIcon />} aria-label="Files" onClick={ops.openFiles} />
+            <GlassGroupButton icon={<FolderIcon />} aria-label="Files" onClick={() => ops.openFiles()} />
           </Hint>
         )}
         <Menu

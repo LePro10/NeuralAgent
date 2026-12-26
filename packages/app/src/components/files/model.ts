@@ -166,6 +166,16 @@ export function relativeLinks(md: string): string {
     .join("");
 }
 
+/**
+ * What a link an agent wrote stands for on this computer: a file, or a folder when it ends like one.
+ * Agents name the line too (`src/a.ts:42`, `src/a.ts#L42`); the file opens, the line is not part of its name.
+ */
+export function linkedPlace(cwd: string, href: string): { path: string; file?: string } | null {
+  const to = linkedPath(`${cwd.replace(/\/+$/, "")}/.`, href.replace(/(?::\d+){1,2}(?=$|[?#])/, ""));
+  if (!to) return null;
+  return /\/\.{0,2}(?:[?#]|$)|^\.{1,2}$/.test(href) ? { path: to } : { path: dirOf(to), file: to };
+}
+
 /** The folder a path is in ("/a/b/c.txt" → "/a/b"). */
 export const dirOf = (path: string) => path.replace(/\/[^/]*\/?$/, "") || "/";
 export const baseName = (path: string) => path.replace(/\/+$/, "").split("/").pop() ?? path;

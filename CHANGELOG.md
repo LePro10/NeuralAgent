@@ -35,7 +35,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **The prompt bar keeps still.** The microphone says at once that it is starting, menus are complete when they open and end inside the window, and a press on the bar leaves the cursor in your words.
 - **What Claude asks opens in one movement**, on buttons that stay where they are. In a small pane a question shows all its options, and Deny always works.
 - The sidebar opens in one movement, and Settings is complete from the first moment.
-- **Files feels like Finder:** one line of controls, a list that keeps its place, arrow keys and letters, and links in a Markdown file open the file they name. What you type is kept until you save or discard it, also when you open another file, close the pane or quit the app.
+- **Files feels like Finder:** one line of controls, a list that keeps its place, arrow keys and letters, and a link to a file opens it there, from a Markdown file and from a chat. What you type is kept until you save or discard it, also when you open another file, close the pane or quit the app.
 - **PDF, sound and film open in the desktop app.**
 - **An open file follows what is on your computer.** When an agent changes it you see the new text, where you were reading. While you are writing, it says that the file has changed, or is gone, and touches nothing you typed. Folders and Changes follow too.
 - **The first start helps you along:** without a coding agent it says so and offers Claude Code, and one you install yourself is found when you come back to the window. The note about usage statistics stands in the sidebar and covers nothing.

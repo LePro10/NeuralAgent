@@ -8,7 +8,7 @@ import { AgentMessage, PersonIcon, TerminalOutput, ToolStep } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
 import { memo, useState } from "react";
 import { textOf } from "./entries";
-import { Markdown, useExternalLinks } from "./Markdown";
+import { Markdown, useExternalLinks, useLinked } from "./Markdown";
 import { Output } from "./tools";
 import { taskLine } from "./toolText";
 import { noticeOf } from "./transcriptData";
@@ -63,6 +63,7 @@ function Summary({ text }: { text: string }) {
 export const SystemEntry = memo(function SystemEntry({ m }: { m: CvMessage }) {
   const onLink = useExternalLinks();
   const text = textOf(m);
+  const linked = useLinked(text);
   const special = m.blocks.find((b) => b.k !== "text" && b.k !== "image");
   if (m.kind === "output") return text ? <TerminalOutput text={text} maxLines={12} wrap copyable={false} /> : null;
   if (m.kind === "summary") return <Summary text={text} />;
@@ -74,7 +75,7 @@ export const SystemEntry = memo(function SystemEntry({ m }: { m: CvMessage }) {
         </TranscriptNotice>
         {text && (
           <div className="cc-aside">
-            <AgentMessage onClickCapture={onLink}>{text}</AgentMessage>
+            <AgentMessage onClickCapture={onLink}>{linked}</AgentMessage>
           </div>
         )}
       </>
