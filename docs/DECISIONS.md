@@ -1417,7 +1417,7 @@ repo); a settings form for the Core token (it would make the feature visible to 
   itself: Enter acts on the focused button, Cmd+Enter (Ctrl+Enter) is the one key for the main button,
   and typing goes to the message field. A request that is not whole says so (`cut`).
   `scripts/dev/ask/check.mjs` attacks all of it against a stand-in CLI.
-- **Waiting times**: a card is armed 400 ms after it stood there whole; a press that was made on its
+- **Waiting times** (counted to the moment the hand acted, not when a busy page got to it): a card is armed 400 ms after it stood there whole; a press that was made on its
   place (or an Enter anywhere) before it came makes that 500 ms; buttons that moved are armed again
   after 250 ms (`components/ask/arming.ts`).
 - **What the yes does** is said wherever Allow stands, by one function (`askTitle`): the chat's card,

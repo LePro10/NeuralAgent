@@ -118,6 +118,8 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
     if (!front || !tab || !isAppShortcut(e)) return;
+    // Cmd+Enter belongs to the card that asks beside the cursor (it says so on its button): the pane stays as it is.
+    if (e.code === "Enter" && document.querySelector('.na-ws:not([data-ws-behind]) [data-keyed="mac"]')) return;
     const a = actionsFor(tab.focused);
     const run: Record<string, () => void> = {
       KeyN: ops.newAgentPane,
