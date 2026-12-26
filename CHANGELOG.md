@@ -33,6 +33,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - Android 8 or newer is needed now (the app did not work properly on Android 7).
 
 ### Fixed
+- **Two tabs in one browser no longer sign each other out.** With the web app open twice, both could land on the sign-in page after a while.
+- **Adding the same phone or browser again no longer fills your device list**: it takes its old place, and leftover entries of it disappear.
 - A device that is signed out from elsewhere is always told so; sometimes it only saw the connection break.
 - **Keys in a terminal always arrive in the order you typed them**, also on a slow connection. Typed while the connection drops, they arrive once it is back, none twice; if the computer was away for longer, the app says that they were not sent.
 - If the background service restarts while you type a command, the rest of the line is dropped and the app says so. Half a command never runs.

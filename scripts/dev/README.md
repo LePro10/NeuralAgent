@@ -83,6 +83,7 @@ pnpm --filter @neuralagent/web build
 node scripts/dev/web-remote.mjs --montage      # sign-in, computers, app, Agents, Settings (phone + desk, dark + light)
 node scripts/dev/web-remote.mjs --keep         # leave it running and explore http://127.0.0.1:8093/app/
 node scripts/dev/web-push.mjs                  # Web Push with a mock push service (Chromium)
+node scripts/dev/web-tabs.mjs                  # two tabs of one browser stay signed in (relay only, no daemon)
 node --experimental-strip-types scripts/dev/conn-repro.mts idle|flood|upload   # reconnect harness (throttled phone link)
 ```
 All use a fresh `/tmp/na-web-*` / `$TMPDIR/na-repro-*` folder, the relay's test sign-in and
