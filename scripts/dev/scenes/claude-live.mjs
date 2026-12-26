@@ -60,7 +60,7 @@ async function seen(p) {
         const users = v.querySelectorAll(".fg-agent-turn--user, [data-role='user'], .cc-user").length;
         const field = v.querySelector("textarea");
         const gate = v.querySelector(".fg-cc-gate, [data-gate], .cc-gate");
-        const note = v.querySelector(".cc-note, .cc-nochat, .cc-ended")?.textContent?.trim();
+        const note = v.querySelector(".cc-note, .cc-nochat")?.textContent?.trim();
         const text = (v.querySelector(".cc-scroll")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(-140);
         return `#${i}${v.dataset.focused ? "*" : ""} users=${users} field=${field ? "yes" : "no"} gate=${gate ? "yes" : "no"}${note ? ` note="${note}"` : ""} tail="${text}"`;
       })

@@ -4,6 +4,7 @@
 import type { Profile } from "@neuralagent/protocol";
 import { Kbd, Spinner } from "fluid-goo";
 import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { walkingTabs } from "../../lib/keyboard";
 import { AgentLogo } from "../AgentLogo";
 import { choiceDetails } from "./agents";
 
@@ -23,7 +24,7 @@ export function AgentRows({ agents, last, active, busy, onStart, "aria-labelledb
   const first = agents.some((p) => p.id === last) ? last : agents[0]?.id;
 
   useEffect(() => {
-    if (active) list.current?.querySelector<HTMLElement>("[data-first]")?.focus({ preventScroll: true });
+    if (active && !walkingTabs()) list.current?.querySelector<HTMLElement>("[data-first]")?.focus({ preventScroll: true });
   }, [active, first]);
 
   // The arrows walk the list; its owner listens for the numbers (`numberOf`).
@@ -48,6 +49,8 @@ export function AgentRows({ agents, last, active, busy, onStart, "aria-labelledb
           data-first={p.id === first || undefined}
           aria-label={`Start ${p.name}${details[p.id] ? ` (${details[p.id]})` : ""}`}
           aria-busy={busy === p.id || undefined}
+          // One row is lit, as in a menu: Enter starts the one under the pointer.
+          onPointerMove={(e) => active && document.activeElement !== e.currentTarget && e.currentTarget.focus({ preventScroll: true, focusVisible: false } as FocusOptions)}
           onClick={() => onStart(p)}
         >
           <span className="na-picks__mark" aria-hidden>

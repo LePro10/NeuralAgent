@@ -7,6 +7,7 @@ import {
   arrange,
   dropEdgeAt,
   evenOut,
+  freeTabTitle,
   frontTabFor,
   gridOf,
   leastShare,
@@ -217,4 +218,11 @@ test("leastShare: 180 px where there is room, never more than a side already has
   assert.equal(leastShare([0.5, 0.5], 0, 900), 0.2);
   assert.equal(leastShare([0.5, 0.5], 0, 9000), MIN_SHARE);
   assert.equal(leastShare([0.1, 0.9], 0, 900), 0.1);
+});
+
+test("a new tab gets the lowest number no tab has", () => {
+  const l = (...titles: string[]): WorkspaceLayout => ({ tabs: titles.map(newTab), active_tab: "" });
+  assert.equal(freeTabTitle(l("Main")), "Tab 2");
+  assert.equal(freeTabTitle(l("Main", "Tab 3")), "Tab 2");
+  assert.equal(freeTabTitle(l("Main", "Tab 2", "Tab 3")), "Tab 4");
 });

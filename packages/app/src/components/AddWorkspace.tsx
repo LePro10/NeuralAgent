@@ -12,13 +12,13 @@
 // 2026-12-11/B-report.md), so the click felt stuck; the daemon lists a folder in 2-7 ms.
 //
 // `addWorkspaceFlow` keeps its contract for every caller: resolves with the new workspace or null.
+import { toast } from "@neuralagent/ui";
 import type { FsEntry, FsRoots, SshHost, SshKnown, Workspace } from "@neuralagent/protocol";
 import {
   Button,
   ChipGroup,
   ClockIcon,
   DisplayIcon,
-  Dialog,
   EmptyState,
   FolderIcon,
   FolderPicker,
@@ -29,9 +29,9 @@ import {
   SettingsGroup,
   Spinner,
   TextField,
-  toast,
   type TreeNode,
 } from "fluid-goo";
+import { Dialog } from "./Dialog";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import type { Platform } from "../lib/platform";
@@ -68,7 +68,7 @@ export async function addWorkspaceFlow(client: Client, platform: Platform): Prom
   try {
     return (await client.req({ m: "workspace_add", p: ssh ? { path, ssh, unchecked: true } : { path } })) as Workspace;
   } catch (e) {
-    toast.danger((e as Error).message);
+    toast.error((e as Error).message);
     return null;
   }
 }
@@ -81,7 +81,7 @@ export async function changeFolderFlow(client: Client, platform: Platform, w: Wo
     await client.req({ m: "workspace_update", p: { id: w.id, path } });
     toast("Folder changed. Agents already running stay where they are.");
   } catch (e) {
-    toast.danger((e as Error).message);
+    toast.error((e as Error).message);
   }
 }
 

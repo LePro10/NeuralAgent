@@ -30,18 +30,17 @@
 }
 
 /* A workspace kept behind the one in front (workspace/KeptWorkspaces.tsx, R19): the same box, so
-   nothing in it refits, neither drawn nor laid out until it comes back, exactly as it was. */
+   nothing in it refits. Its walls are behind, too (below). */
 .na-ws[data-ws-behind] {
   position: absolute;
   inset: 0;
   visibility: hidden;
-  content-visibility: hidden;
   pointer-events: none;
 }
 
 /* The walls of the tabs kept mounted (WorkspaceView `TabWall`): the one in front fills the room,
-   the others lie exactly under it (same box, so nothing in them refits) and are neither drawn nor
-   laid out again until their tab comes back. */
+   the others lie exactly under it (same box, so nothing in them refits) and are not drawn. One that
+   is being built is laid out until nothing is missing in it (stage.ts); then it rests as it is. */
 .na-ws__walls {
   position: relative;
   display: flex;
@@ -63,13 +62,17 @@
   position: absolute;
   inset: 0;
   visibility: hidden;
-  content-visibility: hidden;
   pointer-events: none;
 }
 
-/* A wall that just came back (WorkspaceView `TabWall`, R19): the focused field takes the keyboard
-   again, but its focus glow and the pane's focus ring are simply there, not faded in. */
-.na-ws__wall[data-back] :is(.fg-composer__focus, .na-pane) {
+.na-ws__wall[data-behind='rests'] {
+  content-visibility: hidden;
+}
+
+/* A wall that just came back (WorkspaceView `TabWall`, R19), or a pane from behind a zoomed one (PaneTree `Tile`): the focused field takes the keyboard
+   again, but its focus glow, the pane's focus ring and the prompt bar's row (which waits for an
+   answered card to close) are simply there, not faded in. */
+:is(.na-ws__wall, .na-tile)[data-back] :is(.fg-composer__focus, .na-pane, .fg-composer__plus, .fg-composer__footer) {
   transition: none !important;
 }
 
@@ -189,35 +192,6 @@
   --fg-ai-radius: var(--na-pane-r);
   /* How far the head reaches into what runs on under it. */
   --na-head: var(--na-head-h);
-}
-
-/* Arriving (entrance.ts): the frame of a new pane, or of the panes of a tab switched to, stands
-   where it belongs at once (no scale: a growing frame moved every header control on every tab
-   switch, R3); only its content, mounted a moment later, fades in from under the veil. */
-
-.na-pane__veil {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  background: var(--na-paper);
-  pointer-events: none;
-}
-
-.na-pane[data-ready] .na-pane__veil {
-  animation: na-veil-out var(--fg-duration-small) var(--fg-ease-out) forwards;
-}
-
-@keyframes na-veil-out {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .na-pane__veil {
-    display: none;
-  }
 }
 
 .na-pane__surface {
@@ -551,19 +525,23 @@
   font-size: var(--fg-text-footnote);
 }
 
+/* Where the prompt bar was (a chat's dock), or on the last rows of a terminal. */
 .na-pane__ended {
+  display: flex;
+  justify-content: center;
+}
+
+.na-pane__body > .na-pane__ended {
   position: absolute;
   inset-inline: 8px;
   bottom: 8px;
   z-index: 2;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
 }
 
-.na-pane__ended > * {
+/* fluid-goo gap: as a grid the banner keeps its old height when its width changes (WebKit; library-asks.md). */
+.na-pane__ended .fg-banner {
+  display: block;
   max-width: 100%;
-  pointer-events: auto;
 }
 
 /* ------------------------------------------------------------------ dragging a pane */
@@ -690,6 +668,11 @@ body[data-pane-drag] * {
   text-overflow: ellipsis;
 }
 
+.na-wsbar__twin {
+  color: var(--fg-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
 /* A tab's close button (in the library's badge slot, without the badge's pill): on the tab in
    front and on the one under the pointer, a small round hit like the window's other symbols. */
 .na-wsbar__tabs .fg-tabs__badge:has(> .na-wsbar__close) {
@@ -762,6 +745,11 @@ body[data-pane-drag] * {
   align-self: stretch;
 }
 
+/* The words of a button here are as large as "New agent". */
+.na-wsbar__group .fg-glass-group__label {
+  font-size: var(--fg-text-footnote);
+}
+
 .na-wsbar__branch {
   max-width: 180px;
   overflow: hidden;
@@ -800,6 +788,7 @@ body[data-pane-drag] * {
 /* Plain rows on whatever they stand on. The one that Enter starts is the filled one. */
 .na-picks {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
 }
 
@@ -822,8 +811,8 @@ body[data-pane-drag] * {
   transition: background-color var(--fg-duration-fast) var(--fg-ease-out);
 }
 
-.na-picks:not(:has(.na-picks__row:focus-visible)) .na-picks__row[data-first],
-.na-picks__row:focus-visible {
+.na-picks:not(:focus-within) .na-picks__row[data-first],
+.na-picks__row:focus {
   background: var(--fg-fill-secondary);
 }
 
@@ -858,8 +847,8 @@ body[data-pane-drag] * {
 }
 
 .na-picks__name {
-  flex: none;
-  max-width: 100%;
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: var(--fg-text-subhead);
   font-weight: var(--fg-weight-medium);
   line-height: var(--fg-leading-subhead);
@@ -867,7 +856,7 @@ body[data-pane-drag] * {
 }
 
 .na-picks__detail {
-  flex: 1;
+  flex: 1 1000 0;
   min-width: 0;
   color: var(--fg-label-secondary);
   font-size: var(--fg-text-footnote);
@@ -940,6 +929,22 @@ body[data-pane-drag] * {
   .na-launch__extras,
   .na-picks__key,
   .na-picks__detail {
+    display: none;
+  }
+}
+
+/* No room for a word: the marks alone. */
+@container (max-width: 120px) {
+  .na-launch__inner {
+    margin: 0;
+  }
+
+  .na-picks__row {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .na-picks__name {
     display: none;
   }
 }

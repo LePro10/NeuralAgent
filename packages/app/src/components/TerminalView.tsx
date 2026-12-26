@@ -10,6 +10,7 @@ import { Terminal, type ITheme } from "@xterm/xterm";
 import { ContextMenu, FLUID, cn, haptic, toast, useFluidPrefs, type MenuEntry } from "@neuralagent/ui";
 import { ClipboardPaste, Copy, ScrollText, TextSelect } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { walkingTabs } from "../lib/keyboard";
 import { clearCells } from "../lib/clearCells";
 import { copyFromProgram, copyWithToast, readClipboardText } from "../lib/clipboard";
 import { parseOsc52 } from "../lib/osc52";
@@ -276,6 +277,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
     let detach = () => {};
     let glCanvas: HTMLCanvasElement | undefined;
     let ready = false;
+    el.dataset.loading = ""; // its screen is on its way (workspace/stage.ts)
     void loadFont().then(() => {
       if (disposed) return;
       t.open(el);
@@ -298,7 +300,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
         }
       }
       refit(true);
-      if (focusedRef.current) t.focus();
+      if (focusedRef.current && !walkingTabs()) t.focus();
       detach = client.attach(sid, {
         reset(snapshot, cols, rows) {
           t.reset();
@@ -309,6 +311,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
             replaying = false;
             if (ready) return;
             ready = true;
+            delete el.dataset.loading;
             requestAnimationFrame(() => !disposed && onReadyRef.current?.());
           });
           refit();
@@ -467,7 +470,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
   }, [sid, startedAt, webgl, touch, glass, client, platform]);
 
   useEffect(() => {
-    if (focused) term.current?.focus();
+    if (focused && !walkingTabs()) term.current?.focus();
   }, [focused]);
 
   useEffect(() => adoptRef.current(ptyCols, ptyRows), [ptyCols, ptyRows]);

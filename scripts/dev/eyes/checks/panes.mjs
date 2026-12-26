@@ -2,7 +2,7 @@
 // its frame goes to its new place once and with the others, and the keyboard is where it is expected.
 import { sleep } from "../../lib.mjs";
 
-const FRONT = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind])";
+export const FRONT = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind])";
 /** The front wall's tiles as [id, x, y, w, h], left to right, top to bottom. */
 export const tiles = (e) =>
   e.js(`return [...document.querySelectorAll("${FRONT} .na-tile:not([data-leaving]):not([data-behind])")].map((t) => { const r = t.getBoundingClientRect(); return [t.querySelector("[data-pane-id]").dataset.paneId, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }).sort((a, b) => a[2] - b[2] || a[1] - b[1]);`);
@@ -39,7 +39,7 @@ export function onceTogether(t, seen, what) {
   t.ok(steps > 3, `${what}: it jumped (${steps} places on the way)`);
 }
 const head = (b) => `xy=${b[1] + 120},${b[2] + 20}`;
-const go = async (e, t, ws) => {
+export const go = async (e, t, ws) => {
   await e.click(ws);
   await t.until(() => e.js(`return !!document.querySelector("${FRONT} .na-pane__body > *")`), `${ws} does not show`);
   await sleep(500);

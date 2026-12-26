@@ -193,7 +193,6 @@ export function PaneTree({ node: root, ctx }: { node: LayoutNode; ctx: TreeCtx }
             // On its way out it keeps the place it had; the motion takes it from there.
             at={leaving ? null : boxOf(id)}
             tiles={tiles.current}
-            enters={!last.current}
           />
         );
       })}
@@ -209,12 +208,11 @@ function unitsOf(el: HTMLElement): Units {
   return { width: parseFloat(s.width), height: parseFloat(s.height), gap: parseFloat(s.columnGap) || 0, over: parseFloat(s.rowGap) || 0 };
 }
 
-function Tile({ node, ctx, at, tiles, enters }: { node: PaneNode; ctx: TreeCtx; at: Box | null; tiles: Map<string, HTMLDivElement>; enters: boolean }) {
+function Tile({ node, ctx, at, tiles }: { node: PaneNode; ctx: TreeCtx; at: Box | null; tiles: Map<string, HTMLDivElement> }) {
   const leaving = !at;
   const zoomed = ctx.zoomed === node.id;
   const alone = ctx.alone === node.id;
   const behind = !!ctx.zoomed && !zoomed && !leaving;
-  const [arrived] = useState(!enters);
   const lastAt = useRef(at);
   if (at) lastAt.current = at;
   // Behind a zoomed pane nobody sees this one: for its content that is the same as a wall that is not in
@@ -226,9 +224,22 @@ function Tile({ node, ctx, at, tiles, enters }: { node: PaneNode; ctx: TreeCtx; 
     set();
     return wall.subscribe(set);
   }, [wall, shown, behind]);
+  // Back from behind it: as it was, in its first frame (workspace.css `[data-back]`).
+  const box = useRef<HTMLDivElement | null>(null);
+  const wasBehind = useRef(behind);
+  useLayoutEffect(() => {
+    const back = wasBehind.current && !behind;
+    wasBehind.current = behind;
+    const el = box.current;
+    if (!back || !el) return;
+    el.dataset.back = "";
+    let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => delete el.dataset.back)));
+    return () => (cancelAnimationFrame(raf), void delete el.dataset.back);
+  }, [behind]);
   return (
     <div
       ref={(el) => {
+        box.current = el;
         if (el) tiles.set(node.id, el);
         return () => void tiles.delete(node.id);
       }}
@@ -248,8 +259,8 @@ function Tile({ node, ctx, at, tiles, enters }: { node: PaneNode; ctx: TreeCtx; 
           focused={ctx.focused === node.id}
           zoomed={zoomed}
           alone={alone}
+          single={ctx.order.length === 1}
           leaving={leaving}
-          arrived={arrived}
           webgl={!ctx.plain.has(node.id)}
           index={ctx.order.indexOf(node.id)}
           twin={ctx.twins.get(node.id)}

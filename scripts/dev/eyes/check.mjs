@@ -55,13 +55,17 @@ const frames = async (look, act, ms = 1500) => {
   return e.js("const s = window.__seen; window.__seen = null; return s;");
 };
 
-/** The tabs and panes as the stage was built: a case that failed on its way does not fail the next one. */
+/** The tabs, panes and agents as the stage was built: a case that failed on its way does not fail the next one. */
 async function layouts() {
   const c = await connect(e.home, { name: "eyes-check", subscribe: true });
-  const now = c.state().layouts;
+  const { layouts: now, sessions } = c.state();
   const file = `${e.home}/layouts.json`;
-  if (!existsSync(file)) writeFileSync(file, JSON.stringify(now));
-  else for (const [workspace_id, layout] of Object.entries(JSON.parse(readFileSync(file, "utf8")))) if (now[workspace_id]) await c.req("layout_set", { workspace_id, layout });
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify({ layouts: now, sessions: Object.keys(sessions) }));
+  else {
+    const was = JSON.parse(readFileSync(file, "utf8"));
+    for (const [workspace_id, layout] of Object.entries(was.layouts)) if (now[workspace_id]) await c.req("layout_set", { workspace_id, layout });
+    for (const id of Object.keys(sessions)) if (!was.sessions.includes(id)) await c.req("session_close", { id });
+  }
   c.close();
 }
 

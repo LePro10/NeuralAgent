@@ -6,6 +6,14 @@ export const MAX_PANES = 16;
 
 export const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
+/** The first "Tab n" no tab has. */
+export function freeTabTitle(l: WorkspaceLayout): string {
+  const taken = new Set(l.tabs.map((t) => t.title));
+  let n = 2;
+  while (taken.has(`Tab ${n}`)) n++;
+  return `Tab ${n}`;
+}
+
 export function newTab(title: string): Tab {
   const id = newId();
   return { id: newId(), title, root: { type: "pane", id, content: { kind: "empty" } }, focused: id };
@@ -325,6 +333,6 @@ export function placeAgent(l: WorkspaceLayout, aspect = 16 / 10): { layout: Work
     const next = splitPane(tab, focused.id, splitDirFor(tab, focused.id, aspect));
     return { layout: { ...updateTab(l, tab.id, () => next), active_tab: tab.id }, paneId: next.focused };
   }
-  const t = newTab(`Tab ${l.tabs.length + 1}`);
+  const t = newTab(freeTabTitle(l));
   return { layout: { tabs: [...l.tabs, t], active_tab: t.id }, paneId: t.focused };
 }

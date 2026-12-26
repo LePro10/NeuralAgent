@@ -4,7 +4,7 @@
 // looked at yet); then the quiet rest, folded when long; then a one-tap start. The same rows as the
 // phone (agents/AgentList.tsx). A row opens the agent in its workspace. With agents in many projects
 // a filter in the toolbar narrows the lists; it never hides who needs you (agents/board.ts).
-import { Page } from "@neuralagent/ui";
+import { Page, toast } from "@neuralagent/ui";
 import {
   Button,
   CheckmarkIcon,
@@ -15,7 +15,6 @@ import {
   Menu,
   PlusIcon,
   SquareStackIcon,
-  toast,
   type MenuEntry,
 } from "fluid-goo";
 import { useMemo, useState } from "react";
@@ -155,7 +154,7 @@ function NewAgent({ prominent }: { prominent?: boolean }) {
       await client.req({ m: "session_start", p: { workspace_id: wid, profile_id: agent.id, ...(git && worktrees ? { worktree: true } : {}) } });
       setWorkspace(wid);
     } catch (e) {
-      toast.danger((e as Error).message);
+      toast.error((e as Error).message);
     }
   };
   const items: MenuEntry[] = [

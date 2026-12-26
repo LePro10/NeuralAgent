@@ -11,6 +11,7 @@
 // A row says at most one thing about status: Agents carries how many agents want you, an agent
 // its own mark, a folded workspace the most urgent one of its agents (attention.ts), in the
 // vocabulary of `components/status/AgentStatus`.
+import { toast } from "@neuralagent/ui";
 import type { Session, Workspace } from "@neuralagent/protocol";
 import {
   AGENT_STATUS_LABEL,
@@ -21,7 +22,6 @@ import {
   Badge,
   Button,
   CopyIcon,
-  Dialog,
   FolderBadgePlusIcon,
   FolderFillIcon,
   FolderIcon,
@@ -34,12 +34,12 @@ import {
   SearchField,
   StopFillIcon,
   TrashIcon,
-  toast,
   type ContextMenuEntry,
   type NavItem,
   type NavSection,
 } from "fluid-goo";
-import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
+import { Dialog } from "../Dialog";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type SyntheticEvent } from "react";
 import { AccountRow } from "../AccountRow";
 import { addWorkspaceFlow, changeFolderFlow } from "../AddWorkspace";
 import { UpdateBadge } from "../UpdateBadge";
@@ -47,6 +47,7 @@ import { writeClipboard } from "../../lib/clipboard";
 import { PAGE, type PageDef } from "../../lib/nav";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
+import { aim } from "../workspace/warm";
 import { AGENT_ROW, agentRows, attentionLabel, canMove, focusedAgent, moveWorkspace, rowMark, visibleSessions, type AgentRow, type RowMark } from "./attention";
 
 const MARK_LABEL: Record<RowMark, string> = { needs: AGENT_STATUS_LABEL.needs, failed: AGENT_STATUS_LABEL.failed, working: AGENT_STATUS_LABEL.working, done: AGENT_STATUS_LABEL.done };
@@ -56,7 +57,7 @@ const MARK_LABEL: Record<RowMark, string> = { needs: AGENT_STATUS_LABEL.needs, f
 const Mark = ({ mark }: { mark: RowMark }) => <AgentStatusSymbol status={mark} size="small" label={MARK_LABEL[mark]} />;
 
 /** Search. `onSearch` opens the command palette (it grows out of the field). */
-export function SidebarHead({ onSearch }: { onSearch: () => void }) {
+export function SidebarHead({ onSearch }: { onSearch: (typed: string) => void }) {
   return (
     <div className="na-side__head">
       <div className="na-side__top" data-tauri-drag-region />
@@ -69,12 +70,14 @@ export function SidebarHead({ onSearch }: { onSearch: () => void }) {
           aria-haspopup="dialog"
           trailing={<Kbd keys="mod+k" variant="plain" size="sm" />}
           className="na-side__search"
-          onClick={onSearch}
+          // It is a button: a click never leaves the keyboard's ring on it.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onSearch("")}
           onKeyDown={(e) => {
             // A letter typed here belongs to the palette; Return and Space open it too.
             if (e.key === "Enter" || e.key === " " || (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey)) {
               e.preventDefault();
-              onSearch();
+              onSearch(e.key.length === 1 ? e.key.trim() : "");
             }
           }}
         />
@@ -140,13 +143,22 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     );
   });
   const rows = useMemo(() => JSON.parse(rowsKey) as Record<string, { mark?: RowMark; agents: AgentRow[]; focus?: string }>, [rowsKey]);
+  const root = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Workspace | null>(null);
   // The dialog keeps the name while it leaves.
   const lastRemoving = useRef<Workspace | null>(null);
   if (removing) lastRemoving.current = removing;
 
-  const update = (id: string, p: { name?: string; pinned?: boolean; order?: number }) => client.req({ m: "workspace_update", p: { id, ...p } }).catch((e) => void toast.danger((e as Error).message));
+  // The field is gone with the name it edited: the keyboard stays on the row.
+  const named = (value: string) => {
+    setRenaming(null);
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      root.current?.querySelector<HTMLElement>(`[data-value="${CSS.escape(value)}"] .fg-nav__item`)?.focus({ preventScroll: true });
+    });
+  };
+  const update = (id: string, p: { name?: string; pinned?: boolean; order?: number }) => client.req({ m: "workspace_update", p: { id, ...p } }).catch((e) => void toast.error((e as Error).message));
   const move = (w: Workspace, by: -1 | 1) => moveWorkspace(workspaces, w.id, by).forEach((p) => void update(p.id, { order: p.order }));
 
   const menuFor = (w: Workspace): ContextMenuEntry[] => [
@@ -156,13 +168,13 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     { label: "Move down", icon: <ArrowDownIcon />, disabled: !canMove(workspaces, w.id, 1), onSelect: () => move(w, 1) },
     { separator: true },
     { label: "Change folder…", icon: <FolderIcon />, onSelect: () => void changeFolderFlow(client, platform, w) },
-    { label: "Copy folder path", icon: <CopyIcon />, onSelect: () => void writeClipboard(w.path, platform).then((ok) => (ok ? toast("Path copied") : toast.danger("Could not copy the path"))) },
+    { label: "Copy folder path", icon: <CopyIcon />, onSelect: () => void writeClipboard(w.path, platform).then((ok) => (ok ? toast("Path copied") : toast.error("Could not copy the path"))) },
     { separator: true },
     { label: "Remove…", icon: <TrashIcon />, danger: true, onSelect: () => setRemoving(w) },
   ];
   const agentMenu = (id: string): ContextMenuEntry[] => {
     const alive = !!client.state?.sessions[id]?.alive;
-    const send = (m: "session_restart" | "session_stop") => client.req({ m, p: { id } }).catch((e) => void toast.danger((e as Error).message));
+    const send = (m: "session_restart" | "session_stop") => client.req({ m, p: { id } }).catch((e) => void toast.error((e as Error).message));
     return [
       { label: "Rename", icon: <PencilIcon />, onSelect: () => setRenaming(AGENT_ROW + id) },
       { separator: true },
@@ -200,7 +212,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
             const { mark, agents = [] } = rows[w.id] ?? {};
             return {
               value: w.id,
-              label: <RowName className="na-side__ws" name={w.name} hint={w.ssh ? `${w.ssh.host}:${w.path}` : w.path} what="Workspace name" renaming={renaming === w.id} onRename={(name) => (name && name !== w.name && void update(w.id, { name }), setRenaming(null))} />,
+              label: <RowName className="na-side__ws" name={w.name} hint={w.ssh ? `${w.ssh.host}:${w.path}` : w.path} what="Workspace name" renaming={renaming === w.id} onRename={(name) => (name && name !== w.name && void update(w.id, { name }), named(w.id))} />,
               icon: w.ssh ? <InternaldriveIcon /> : <FolderIcon />,
               activeIcon: w.ssh ? undefined : <FolderFillIcon />,
               badge: mark ? <Mark mark={mark} /> : undefined,
@@ -215,8 +227,8 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
                         what="Agent name"
                         renaming={renaming === AGENT_ROW + a.id}
                         onRename={(name) => {
-                          setRenaming(null);
-                          if (name && name !== a.title) client.req({ m: "session_rename", p: { id: a.id, title: name } }).catch((e) => void toast.danger((e as Error).message));
+                          named(AGENT_ROW + a.id);
+                          if (name && name !== a.title) client.req({ m: "session_rename", p: { id: a.id, title: name } }).catch((e) => void toast.error((e as Error).message));
                         }}
                       />
                     ),
@@ -234,7 +246,6 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
   }, [pages, workspaces, rows, profiles, counts.waiting, counts.broken, renaming]);
 
   // fluid-goo gap: a NavSection takes no attributes, so the tour's target is set on the section's element.
-  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.querySelectorAll(".fg-nav__group")[1]?.setAttribute("data-tour", "workspaces");
   });
@@ -242,11 +253,17 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
   // On a workspace the drop stands on the agent with the keyboard (the library unfolds the way to it).
   const focus = value && value === shown ? rows[value]?.focus : undefined;
   const selected = focus && rows[value]?.agents.some((a) => a.id === focus) ? AGENT_ROW + focus : value;
+  // The workspace the pointer rests on is made ready behind the one on screen (workspace/warm.ts).
+  const aimAt = (e: PointerEvent) => {
+    const row = (e.target as Element).closest<HTMLElement>(".fg-nav__slot")?.dataset.value;
+    const ws = row?.startsWith(AGENT_ROW) ? client.state?.sessions[row.slice(AGENT_ROW.length)]?.workspace_id : row;
+    aim(workspaces.some((w) => w.id === ws) ? ws! : null);
+  };
   const pick = (id: string) => (id.startsWith(AGENT_ROW) ? onAgent(id.slice(AGENT_ROW.length)) : onChange(id));
 
   const shownRemoving = removing ?? lastRemoving.current;
   return (
-    <div ref={root} className="na-side__nav" data-tour="sidebar">
+    <div ref={root} className="na-side__nav" data-tour="sidebar" onPointerOver={aimAt} onPointerLeave={() => aim(null)}>
       <NavList aria-label="Main" sections={sections} value={selected} onValueChange={pick} itemContextMenu={rowMenu} contextMenuLabel="Row actions" expandLabel="Show its agents" collapseLabel="Hide its agents" />
       {/* Not a row of the list: it is an action, and the selection must not travel to it. */}
       {onAdd && (
@@ -266,7 +283,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
           {
             label: "Remove",
             variant: "destructive",
-            onClick: () => (removing ? client.req({ m: "workspace_remove", p: { id: removing.id } }).catch((e) => void toast.danger((e as Error).message)) : undefined),
+            onClick: () => (removing ? client.req({ m: "workspace_remove", p: { id: removing.id } }).catch((e) => void toast.error((e as Error).message)) : undefined),
           },
           { label: "Cancel" },
         ]}
