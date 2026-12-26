@@ -220,15 +220,6 @@ export function BrowserPane({ url, onNavigate, onFocus, keys = false, chrome }: 
       }}
       onPointerDown={(e: PointerEvent<HTMLDivElement>) => chrome && onToolbar(e) && chrome.onPointerDown(e)}
       onDoubleClick={(e: MouseEvent<HTMLDivElement>) => chrome && onToolbar(e) && chrome.onDoubleClick(e)}
-      onClickCapture={(e) => {
-        // fluid-goo gap: BrowserFrame's "open" button has no callback; it would open a tab inside
-        // the app's window, so its click goes to the platform (the system browser) instead.
-        const open = (e.target as Element).closest?.(".fg-browser__open");
-        if (!open) return;
-        e.preventDefault();
-        e.stopPropagation();
-        platform.openExternal(at);
-      }}
     >
       <BrowserFrame
         url={at}
@@ -248,6 +239,8 @@ export function BrowserPane({ url, onNavigate, onFocus, keys = false, chrome }: 
         onBack={() => step(-1)}
         onForward={() => step(1)}
         openLabel="Open in browser"
+        // (In the system's browser: a tab inside the app's window is none.)
+        onOpen={() => platform.openExternal(at)}
         offlineTitle={elsewhere ? "Preview runs on the computer" : `Nothing runs at ${hostOf(at)}`}
         offlineMessage={elsewhere ? "Open it there; showing it on this device comes with remote previews." : "Start the dev server, or ask an agent to. The page comes up here by itself."}
         errorTitle={trouble === "refused" ? `${hostOf(at)} cannot be shown here` : trouble === "address" ? "That is not an address" : `${hostOf(at)} does not answer`}

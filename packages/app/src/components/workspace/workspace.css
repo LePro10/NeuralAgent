@@ -538,9 +538,7 @@
   z-index: 2;
 }
 
-/* fluid-goo gap: as a grid the banner keeps its old height when its width changes (WebKit; library-asks.md). */
 .na-pane__ended .fg-banner {
-  display: block;
   max-width: 100%;
 }
 

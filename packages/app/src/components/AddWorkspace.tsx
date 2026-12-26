@@ -36,7 +36,7 @@ import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import type { Platform } from "../lib/platform";
 import { useClient, useDaemon, usePlatform } from "../lib/store";
-import { keepKeys, pickHostFolder, sameHost, sshLabel } from "./FolderBrowser";
+import { pickHostFolder, sameHost, sshLabel } from "./FolderBrowser";
 
 type Client = ReturnType<typeof useClient>;
 /** `native`: the system's folder dialog picks; `path`: picked here (on `ssh`, a folder of that computer). */
@@ -328,7 +328,7 @@ function Browse({ ssh, first, onHosts, onPick, system }: { ssh?: SshHost; first:
           <ChipGroup type="single" size="sm" aria-label="Places" value={place ?? undefined} onClick={() => setMeant(true)} onValueChange={(v) => v && setPlace(v)} options={places} />
         )}
       </div>
-      <div className="na-add__tree" onKeyDownCapture={keepKeys}>
+      <div className="na-add__tree">
         {tree === null ? (
           <div className="na-add__wait">
             <Spinner size="sm" label="Loading" />
