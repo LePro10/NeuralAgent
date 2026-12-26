@@ -29,7 +29,7 @@
 }
 
 /* Glass: in the dark what is closer is lighter, or a menu reads as a hole in the paper. */
-:is(.fg-portal, .fg-poured, .fg-swell, .fg-toaster, .fg-tooltip, .na-float) {
+:is(.fg-portal, .fg-poured, .fg-swell, .fg-toaster, .fg-tooltip, .cc-jump, .na-drag-ghost, .na-float) {
   --fg-glass-tint: light-dark(rgb(255 255 255), rgb(62 63 70));
 }
 
