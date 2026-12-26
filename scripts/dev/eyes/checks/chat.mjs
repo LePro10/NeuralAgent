@@ -206,6 +206,8 @@ export const cases = [
         writer(e, sid).ctl({ op: "exit" });
         const left = await t.until(() => e.js(`return document.querySelector(".cc-unsent")?.innerText`), "the words are gone", 8000);
         t.ok(/were not sent/.test(left) && /these words never went out/.test(left) && !/·/.test(left), `it says: ${left}`);
+        // (The end of the session is still settling when the words are first there.)
+        await sleep(500);
         await e.click("css=.cc-unsent button");
         await t.until(() => e.js(`return document.body.innerText.includes("Copied")`), "Copy did not say that it did");
       } finally {

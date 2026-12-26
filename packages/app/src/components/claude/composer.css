@@ -151,6 +151,8 @@
   .cc-composer .fg-composer[data-gate] .fg-composer__input { max-height: 86px; overflow-y: auto !important; }
   /* What waits above the bar (queued messages, a banner, background work) has the bar's edges. */
   .cc-composer .fg-agent-composer .fg-agent-composer__above { padding-inline: 0; }
+  /* What the words in the field will be stands right over them, below what works in the background (as "Bash mode"). */
+  .cc-composer .fg-cc-composer__banner { order: 1; }
 
   @container cc-composer (max-width: 540px) {
     .cc-run__step { display: none; }
