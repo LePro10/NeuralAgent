@@ -6,6 +6,10 @@ import type { CSSProperties } from "react";
 import { AGENTS } from "../content";
 import { Phone, Picture, Window } from "../frame/Device";
 import { Actions, SiteFrame } from "../frame/SiteFrame";
+import letterNarrow from "../media/letter-narrow.json";
+import letter from "../media/letter.json";
+import next from "../media/next.json";
+import { AgentMark } from "../ui/AgentMark";
 
 /** The widths of the page's pictures: below 700 the phone is the object, below 1420 the window is a narrower one (its text
     keeps its size). The same steps: landing.css and film.ts. */
@@ -17,13 +21,22 @@ const NEXT = AGENTS.findIndex((a) => a.id === "cursor");
 
 const names = AGENTS.map((a) => a.name);
 
+/** Where the parts of a picture are, in points of the app (site-pictures.mjs writes them beside it): `--<of>-<part>`. */
+const at = (of: string, parts: Record<string, number | string>) => Object.fromEntries(Object.entries(parts).map(([k, v]) => [`--${of}-${k}`, v])) as CSSProperties;
+
+/** The real mark of an agent, as a letter of the text; it never parts from the word behind it. */
+function Agent({ id, children }: { id: string; children: string }) {
+  const [first, ...rest] = children.split(" ");
+  return <><span className="agent"><AgentMark id={id} />{first}</span>{rest.length > 0 && ` ${rest.join(" ")}`}</>;
+}
+
 export function Landing() {
   return (
     <SiteFrame current="/" className="home">
       <section className="hero edge">
         <h1>Give them the work. <br />Go outside.</h1>
         <div className="hero__say">
-          <p className="lead">NeuralAgent runs AI coding agents like Claude Code and Codex on your computer. When one needs you, your phone asks.</p>
+          <p className="lead">NeuralAgent runs AI coding agents like <Agent id="claude">Claude Code</Agent> and <Agent id="codex">Codex</Agent> on your computer. When one needs you, your phone asks.</p>
           <Actions />
         </div>
         <div className="stage" data-film>
@@ -45,10 +58,10 @@ export function Landing() {
       <section className="next edge" aria-labelledby="next-h">
         <div className="next__say">
           <h2 id="next-h">Another idea? <br />Another agent.</h2>
-          <p className="lead">Pick who does it, and it starts next to the others. NeuralAgent runs all {AGENTS.length}, with the accounts you already have.</p>
-          <p className="note">One is missing? It installs with one click.</p>
+          <p className="lead">Pick who does it. It starts next to the others, with the account you already have. <span>The real Claude Code, the real Codex: <span className="one">not a copy.</span></span></p>
+          <p className="note">Not on your computer yet? One click installs it.</p>
         </div>
-        <div className="next__list" data-light="list">
+        <div className="next__list" style={at("l", next)} data-light="list">
           <Picture name="next" w={391} h={620} alt={`The list of agents in NeuralAgent, each with its own mark: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`} />
           {AGENTS.map((a, i) => <i key={a.id} aria-hidden="true" style={{ "--row": i } as CSSProperties} data-on={i === NEXT ? "" : undefined} />)}
         </div>
@@ -58,7 +71,7 @@ export function Landing() {
         <div className="away__say">
           <h2 id="away-h">One tap, <span>from anywhere.</span></h2>
           <p className="lead">You see what an agent wants before it happens. Allow it, say no, or tell it what to do instead.</p>
-          <p className="note">What your phone and computer say to each other is end-to-end encrypted. Remote access is by invitation for now. <a href="/security/">How it works</a></p>
+          <p className="note">Using your phone is by invitation for now. Everything between your phone and your computer is <span className="one">end-to-end</span> encrypted. <a href="/security/">How it works</a></p>
         </div>
         <div className="away__phone" data-light="phone">
           <Phone>
@@ -68,19 +81,22 @@ export function Landing() {
       </section>
 
       <section className="letter edge" aria-labelledby="letter-h">
-        <h2 id="letter-h">That is not an i.</h2>
-        <p className="lead">Claude wants to load a map. But one letter of the address is from another alphabet, and it leads somewhere else. NeuralAgent marks it before you say yes.</p>
-        <div className="letter__card" data-light="letter">
-          <Picture name="letter" w={760} h={208} at={[{ max: SMALL, name: "letter-narrow", w: 341, h: 276 }]} alt="Claude wants to run a command: curl, and an address that reads github.com. The first i in it is marked in orange." />
-          {/* The same line as it looks without the mark: its i, and the rest, which moves aside for the mark (light.ts). */}
-          <Picture className="letter__plain letter__plain--i" name="letter-plain" w={738} h={28} at={[{ max: SMALL, name: "letter-narrow-plain" }]} />
-          <Picture className="letter__plain" name="letter-plain" w={738} h={28} at={[{ max: SMALL, name: "letter-narrow-plain" }]} />
+        <h2 id="letter-h">One of these letters <span>is fake.</span></h2>
+        <p className="lead">It only looks like GitHub. One letter is from another alphabet, so the address leads somewhere else. NeuralAgent marks it before you say yes.</p>
+        <div className="letter__card" style={{ ...at("l", letter), ...at("n", letterNarrow) }} data-light="letter">
+          <Picture name="letter" w={412} h={210} at={[{ max: SMALL, name: "letter-narrow", w: 341, h: 210 }]} alt="Claude wants to run a command: curl, and an address that reads github.com. The first i in it is marked in orange. Below: Deny and Allow." />
+          {/* The beginning (light.ts): the ground of the line, what stands right of the mark, the mark, a plain i, the light. */}
+          <div className="letter__before" aria-hidden="true"><i /><i /><i /><i /><b><i /></b></div>
         </div>
       </section>
 
       <section className="back edge" aria-labelledby="back-h">
         <h2 id="back-h">Come back to this.</h2>
-        <p className="lead">Dark mode. A login that works. Pages that fit a phone.</p>
+        <ul className="did lead">
+          <li><Agent id="codex">Dark mode.</Agent></li>
+          <li><Agent id="claude">A login that works.</Agent></li>
+          <li><Agent id="gemini">Pages that fit a phone.</Agent></li>
+        </ul>
         <div className="result" data-light="evening">
           <Window className="result__site" lights={false}>
             <Picture one name="house-split" w={1280} h={760} at={[{ max: SMALL, name: "house-split-narrow", w: 560, h: 700 }, { max: 1100, name: "house-split-medium", w: 860, h: 600 }]} alt="The lake house website the agents worked on, half by day and half by night: Wake up on the water, over a wooden jetty." />
@@ -92,7 +108,7 @@ export function Landing() {
 
       <section className="end edge" aria-labelledby="end-h">
         <h2 id="end-h" data-light="words">Have the afternoon back.</h2>
-        <p className="lead">Your code stays on your own computer. NeuralAgent is free, and its <a href="https://github.com/LePro10/NeuralAgent">source is open</a>.</p>
+        <p className="lead">NeuralAgent keeps your code on your own computer. It is free, and its <a href="https://github.com/LePro10/NeuralAgent">source is open</a>.</p>
         <Actions />
         <p className="note">For Mac, Windows and Linux.</p>
       </section>
