@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (905 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (907 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -34,7 +34,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## apps/desktop/src/
 - **dev-browser.tsx** (117) — Dev only: the desktop UI in a plain browser (UI tests, debugging). Not part of the build.
 - **hud.tsx** (54)
-- **main.tsx** (239)
+- **main.tsx** (244)
 
 ## apps/desktop/src-tauri/
 - **build.rs** (4)
@@ -46,7 +46,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **duck.rs** (987) — Lowers other audio while the user talks to the computer (D73, `docs/notes/ducking.md`): while · `const DEFAULT_LEVEL, enum Reason, enum Route, struct Target, trait Backend, impl Backend for Box, struct Duck, struct Ducking, voice(), configure(), duck_call(), struct DuckApp, duck_apps(), duck_allow_apps()`
 - **glass.rs** (71) — Apple's own Liquid Glass inside the page (`-apple-visual-effect`, macOS 26 and later), which · `wanted(), plugin()`
 - **hud.rs** (87) — A small pill at the bottom of the screen while dictating or after "Hey Neural", so the user · `create(), update(), hud_call()`
-- **lib.rs** (358) — `run_service(), run()`
+- **lib.rs** (394) — `run_service(), run()`
 - **main.rs** (11) — Prevents an extra console window on Windows in release builds.
 - **mic.rs** (198) — Microphone capture: the default input device as 16 kHz mono f32 chunks. · `take_level(), meter(), struct Mic, probe(), impl Drop for Mic`
 - **models.rs** (3) — Voice models moved to `na_voice::download` so the daemon can manage them for remote clients.
@@ -353,7 +353,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## packages/app/src/
 - **App.tsx** (293) — `App()`
 - **hud.ts** (7) — Entry for the desktop listening pill (apps/desktop/src/hud.tsx): only what the pill needs, so its · `VoiceHud, DesignRoot`
-- **index.ts** (17) — `App, DesignRoot, Surface, DaemonProvider, useClient, useDaemon, usePlatform, useUi, VoiceHud, HostUpdateWatcher, bindCallAudio, storedZoom, launch, useLaunch` +4
+- **index.ts** (18) — `App, DesignRoot, Surface, DaemonProvider, useClient, useDaemon, usePlatform, useUi, VoiceHud, HostUpdateWatcher, bindCallAudio, storedZoom, useTheme, launch` +5
 
 ## packages/app/src/components/
 - **AccountRow.tsx** (36) — The person at the foot of the desktop sidebar: portrait (Google/GitHub photo when the relay · `AccountRow()`
@@ -646,7 +646,9 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **host.ts** (141) — The host computer as seen from any client (D42). Voice models and update checks are daemon · `onHostNotice(), useHostModels(), interface HostVoice, useHostVoice(), interface HostUpdateView, useHostUpdate, checkHostUpdate(), installHostUpdate(), watchHostUpdate()`
 - **inbox.test.ts** (51)
 - **inbox.ts** (48) — The phone's Agents inbox: every agent across all projects, sorted by what it needs from you. · `type InboxItem, interface Inbox, isAgent(), sectionOf(), buildInbox()`
-- **keyboard.ts** (67) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `walkingTabs, keysTaken, focusField(), focusFrontPane, useKeysAfter(), keysStayIn`
+- **keyboard.ts** (68) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `walkingTabs, keysTaken, focusField(), focusFrontPane, useKeysAfter(), keysStayIn`
+- **keyboard.ts** (68) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `walkingTabs, keysTaken, focusField(), focusFrontPane, useKeysAfter(), keysStayIn`
+- **keyboard.ts** (68) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `walkingTabs, keysTaken, focusField(), focusFrontPane, useKeysAfter(), keysStayIn`
 - **last.ts** (9) — `findLastIndex` / `findLast`, which the oldest WebViews we run in do not have. · `lastIndex(), last()`
 - **launch.ts** (128) — The launch screen: one element (#na-launch, lib/launchFrame.ts) that is on screen from the first · `type LaunchPhase, MIN_MS, GRACE_MS, launch, useLaunch()`
 - **launchFrame.test.ts** (66)
@@ -902,7 +904,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **settings.mjs** (15) — Settings: the window, its sections, search. · `cases`
 - **shell.mjs** (299) — The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark. · `PLACE, wholeAllTheWay(), rest, FLOAT, comesAsOne(), cases`
 - **sidebar.mjs** (295) — The sidebar: pages, workspaces and their agents, the menus of its rows, search, Add workspace, the account. · `cases`
-- **tabs.mjs** (216) — The workspace's bar: tabs, their dialogs and menus, Layout, New agent, the branch. · `AGENT, STOP, inPane, calm, whole, cases`
+- **tabs.mjs** (220) — The workspace's bar: tabs, their dialogs and menus, Layout, New agent, the branch. · `AGENT, STOP, inPane, calm, whole, cases`
 - **terminal.mjs** (105) — The terminal: its menu, its text, the keyboard, what a new size does. · `cases`
 - **workspaces.mjs** (141) — Adding a workspace: folders, a new folder, another computer; removing one. (Nothing real is reached.) · `cases`
 

@@ -12,14 +12,15 @@ export const walkingTabs = () => !!document.activeElement?.closest(WALKING);
 /** What floats over the page and is open. (`open` in its attribute, `closed` while it leaves.) */
 const OVER = ':is(.fg-dialog, .fg-drawer, .fg-command)[data-state="open"]';
 
-/** Somebody writes a name in the sidebar, or in what floats over the page: a pane that is finished only now does not take the letters out of it. */
-const writingElsewhere = (me?: Element | null) => {
-  const at = document.activeElement?.closest(`.na-side__rename, ${OVER}`);
-  return !!at && !(me && at.contains(me));
-};
+/**
+ * A name is being written in the sidebar, or something is open over the page (it may only be about to take the
+ * keyboard): a pane that is finished only now does not take the letters.
+ */
+const writingElsewhere = (me: Element | null) =>
+  !!document.activeElement?.closest(".na-side__rename") || [...document.querySelectorAll(OVER)].some((over) => !over.contains(me));
 
 /** The keyboard is in use: what comes to the front leaves it there. (`me`: who asks, when it can be in a dialog itself.) */
-export const keysTaken = (me?: Element | null) => walkingTabs() || writingElsewhere(me);
+export const keysTaken = (me: Element | null = null) => walkingTabs() || writingElsewhere(me);
 
 /** Whatever `el` has for letters gets them. */
 export function focusField(el: Element | null | undefined) {
