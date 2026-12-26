@@ -161,7 +161,7 @@ export function ChangesSheet() {
         <EmptyState size="sm" icon={<ArrowTriangleBranchIcon />} title="No changes" description={wt ? "The agent has not changed anything yet." : "The working tree is clean."} />
       )}
       {changes && changes.files.length > 0 && (
-        <ChangesList files={files} expanded={expanded} onExpandedChange={setExpanded} labels={labels} diffMaxHeight={phone ? 420 : 560} autoFocus={!phone} />
+        <ChangesList files={files} expanded={expanded} onExpandedChange={setExpanded} labels={labels} diffMaxHeight={phone ? 420 : 560} autoFocus={!phone && !!target} />
       )}
       {truncated && <p className="na-changes__note">A diff is too long to show completely.</p>}
     </div>

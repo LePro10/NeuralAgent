@@ -205,11 +205,15 @@ export const cases = [
       await rest(e, t);
       // (Nobody has the keyboard when it opens: the pane has it when it closes.)
       await e.js(`document.activeElement.blur(); return true;`);
-      await e.click("css=.na-wsbar [aria-label*='Show changes']");
-      await t.until(() => e.js(`return !!document.querySelector('[role="dialog"]')`), "the changes did not open");
-      await e.key("escape");
-      await calm(e, t, "the changes");
-      await t.until(() => inPane(e), "the keyboard is not back in the pane");
+      // (Also when they are closed before they are there: the list takes no keyboard on its way out.)
+      for (const wait of [600, 0, 80]) {
+        await e.click("css=.na-wsbar [aria-label*='Show changes']");
+        await t.until(() => e.js(`return !!document.querySelector('[role="dialog"]')`), "the changes did not open");
+        await sleep(wait);
+        await e.key("escape");
+        await calm(e, t, "the changes");
+        await t.until(() => inPane(e), "the keyboard is not back in the pane");
+      }
     },
   },
 ];
