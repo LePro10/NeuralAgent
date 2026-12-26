@@ -20,7 +20,7 @@ stack, settings, the Claude Code kit, the AI light), and much markup was re-draw
 ## Principles (decide by these)
 1. **Calm until it is about you.** A person often has many panes open: the one that asks a
    question or failed must stand out. Orange = needs you (the whole pane), red = failed. Working
-   is a line at the pane's edge and a glow at the prompt bar, quiet in small tiles (D105).
+   is a hair-thin ring at the pane's edge (D113).
 2. **Whole frames, not twins.** Compose screens from the library's frames (`FluidApp`,
    `AppShell`, `MobileShell`, `PaneStack`, `NavigationBar`, `TabBar`, `Settings`, `AgentShell`
    parts, the Claude Code kit, `Tour`, `Changelog`) with a thin adapter from our data. Never
@@ -48,16 +48,17 @@ stack, settings, the Claude Code kit, the AI light), and much markup was re-draw
 **Root.** `DesignRoot` = `FluidApp` (done). Look per device: accent, glass clarity, tint
 (`packages/ui/ui/lib/design.ts`), light/dark/system (`lib/theme.ts`).
 
-**Desktop window** (`AppShell`): floating glass sidebar with search (opens the palette), the
+**Materials**: paper, glass, one light (D113): `packages/ui/ui/styles/paper.css`.
+
+**Desktop window** (`AppShell`): a paper sidebar with search (opens the palette), the
 pages (Neural, Agents with a "needs you" count, Autopilot, History, Usage), the workspaces with
 one status mark each, account and update at the foot. The toolbar belongs to the page. macOS
 traffic lights and the window drag region keep working.
 
 **Workspace** (the heart): tabs, the pane grid (the tiling tree in `lib/layout.ts` stays), and in
-the toolbar a **"needs you" capsule** that appears only when an agent outside your focus waits,
-and jumps to it. A pane is a tile on standard material: header (status, title, on hover or focus
+the toolbar a **"needs you" word** that appears only when an agent outside your focus waits,
+and jumps to it. A pane is paper: one head at every width (logo, title, on hover or focus
 its controls; a Chat | Terminal switch for Claude agents), body, and for chats the composer.
-Edge light per pane only for needs-you (orange, breathing) and failure (red pulse).
 Measured in a wall of 6, 9 and 16 chat panes (2026-12-09, `research-local/redesign/ref/spike-wall-*.png`,
 source `spike-pane-wall.tsx.txt`): the library carries it, with two rules. **The pane tile is a
 plain surface** (`--fg-surface`, hairline), never `Card variant="material"`: that has a backdrop
@@ -66,7 +67,7 @@ filter and the composer's glass would sit inside it. **Every Claude pane keeps i
 rests without light, blur or the pill row in tiles under 300 px, so a wall of 16 stays as fast
 as before, and a click on it focuses the pane and takes the keys.
 
-**Claude chat** (`components/claude/`): one glass prompt bar over the conversation (words on top;
+**Claude chat** (`components/claude/`): one prompt bar of paper over the conversation (words on top;
 "+", mode, model, run, context, microphone, Send/Stop in fixed places), questions, permissions and
 plans grow out of it (the answer rule: D104). Transcript from the kit's turns and tool steps. Our
 data layer stays. No run bar over the chat (D105). Details: [claude-view.md](claude-view.md).
@@ -111,7 +112,9 @@ browser pane, call and voice screens, update dialog. Each is rebuilt from librar
   an ancestor of glass with `opacity < 1`, `filter`, `mask` or `clip-path` (glass goes flat).
 - No hand-made motion where the library moves it. Own motion uses the library's springs
   (`springs`, `useSpring`, `--fg-ease-*`), never ad-hoc durations. Nothing loops while idle.
-- No violet, no decorative gradients, no glow. Orange only for "needs you".
+- No violet, no decorative gradients, no glow. Orange only for "needs you"; blue only for the one main action.
+- Glass only for what floats for a moment, never on glass, never on paper that stays (D113). In CSS write
+  `border-image-source: none`: lightningcss 1.33 turns `border-image: none` into nothing.
 - Touch: targets ≥ 44 px, fields ≥ 16 px, a popover becomes a sheet (`AdaptivePopover`), safe
   areas from `--fg-safe-*`. Switch on pointer type, not width, for touch behaviour.
 - Layout utilities from Tailwind are fine (flex, grid, gap, size). Colours, radii, type and

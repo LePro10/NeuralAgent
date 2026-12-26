@@ -2,6 +2,9 @@ mod autostart;
 mod daemon;
 mod dictations;
 mod duck;
+// Eyes and hands for tests: never in a release build (the module is not even compiled).
+#[cfg(all(debug_assertions, target_os = "macos"))]
+mod eyes;
 mod glass;
 mod hud;
 mod mic;
@@ -158,6 +161,17 @@ fn dev_log(level: String, message: String) {
     }
 }
 
+/// Is this an instance the test harness drives (`eyes`)? Release builds have no harness.
+fn eyes_on(identifier: &str) -> bool {
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    return eyes::init(identifier);
+    #[cfg(not(all(debug_assertions, target_os = "macos")))]
+    {
+        let _ = identifier;
+        false
+    }
+}
+
 /// The app's own log (updates, voice, tray) goes to `<data>/logs/app.log`, next to the service's.
 fn init_logging() {
     let filter = tracing_subscriber::EnvFilter::try_from_env("NEURALAGENT_LOG").unwrap_or_else(|_| "info".into());
@@ -189,7 +203,8 @@ pub fn run_service(args: &[String]) -> i32 {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let context = context();
+    #[allow(unused_mut)]
+    let mut context = context();
     // A test app (another identifier) never runs on the installed app's data: before anything
     // reads or writes it, logging included (test_instance.rs).
     test_instance::init(&context.config().identifier);
@@ -198,17 +213,37 @@ pub fn run() {
         std::process::exit(2);
     }
     init_logging();
-    tauri::Builder::default()
-        // One app window per user: a second start (Start menu, desktop file, Dock while an
-        // update relaunches) shows the running window instead of opening another app.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show_main(app)))
+    // An eyes instance runs several at once, never takes the focus and has no menu bar icon,
+    // notifications or listening pill of its own.
+    let eyes = eyes_on(&context.config().identifier);
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    if eyes {
+        eyes::configure(context.config_mut());
+        eyes::dist(&mut context);
+    }
+    let mut builder = tauri::Builder::default();
+    if !eyes {
+        builder = builder
+            // One app window per user: a second start (Start menu, desktop file, Dock while an
+            // update relaunches) shows the running window instead of opening another app.
+            .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show_main(app)))
+            .plugin(tauri_plugin_notification::init());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.activate_ignoring_other_apps(!eyes);
+    }
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    {
+        builder = builder.plugin(eyes::plugin());
+    }
+    let mut app = builder
         .plugin(tauri_plugin_opener::init())
         .plugin(glass::plugin())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, _, event| voice::on_shortcut(app, event.state)).build())
-        .setup(|app| {
+        .setup(move |app| {
             // Launch: before the page paints, the window shows its own colour. The config's is the
             // dark launch screen's (Fluid Goo's window colour, `--fg-window`: #0e0e10 / #f5f5f7);
             // in light mode use the light one.
@@ -234,6 +269,11 @@ pub fn run() {
             app.manage(duck::Ducking::start(&data));
             let voice = Voice::new(app.handle().clone(), data);
             app.manage(voice.clone());
+            #[cfg(all(debug_assertions, target_os = "macos"))]
+            if eyes {
+                eyes::start(app.handle(), &daemon::data_dir()?)?;
+                return Ok(());
+            }
             if let Err(e) = hud::create(app.handle()) {
                 tracing::warn!("listening pill: {e}");
             }
@@ -284,20 +324,28 @@ pub fn run() {
             system::system_autostart
         ])
         .build(context)
-        .expect("error while starting NeuralAgent")
-        .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
-                // Quitting never leaves other apps' audio lowered.
-                if let Some(d) = app.try_state::<duck::Ducking>() {
-                    d.shutdown();
-                }
-                // macOS: Quit from the Dock / Cmd+Q stops the service too (daemon::on_app_exit).
+        .expect("error while starting NeuralAgent");
+    // No Dock icon, so a start never brings it forward.
+    #[cfg(target_os = "macos")]
+    if eyes {
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
+    app.run(move |app, event| {
+        if let tauri::RunEvent::Exit = event {
+            // Quitting never leaves other apps' audio lowered.
+            if let Some(d) = app.try_state::<duck::Ducking>() {
+                d.shutdown();
+            }
+            // macOS: Quit from the Dock / Cmd+Q stops the service too (daemon::on_app_exit).
+            // (An eyes instance leaves its service to the script that started it.)
+            if !eyes {
                 daemon::on_app_exit();
             }
-            // macOS: clicking the Dock icon brings the hidden window back.
-            #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { .. } = event {
-                tray::show_main(app);
-            }
-        });
+        }
+        // macOS: clicking the Dock icon brings the hidden window back.
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = event {
+            tray::show_main(app);
+        }
+    });
 }

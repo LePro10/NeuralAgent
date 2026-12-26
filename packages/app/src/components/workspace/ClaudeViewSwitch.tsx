@@ -53,21 +53,21 @@ export function useAgentChat(sid: string | null | undefined, _phone?: boolean): 
   return own ? own === "chat" : app;
 }
 
-const OPTIONS = (labels: boolean) => [
-  { value: "chat" as const, icon: <BubbleLeftIcon />, label: labels ? "Chat" : undefined, "aria-label": "Chat" },
-  { value: "terminal" as const, icon: <TerminalIcon />, label: labels ? "Terminal" : undefined, "aria-label": "Terminal" },
+const OPTIONS = [
+  { value: "chat" as const, icon: <BubbleLeftIcon />, "aria-label": "Chat", title: "Chat" },
+  { value: "terminal" as const, icon: <TerminalIcon />, "aria-label": "Terminal", title: "Terminal" },
 ];
 
-/** The Chat | Terminal switch of one Claude agent (its pane header). `labels`: words beside the symbols. */
-export function ClaudeViewSwitch({ sid, labels = true, className }: { sid: string; labels?: boolean; className?: string }) {
+/** The Chat | Terminal switch of one Claude agent (its pane header): two symbols, the same at every width. */
+export function ClaudeViewSwitch({ sid, className }: { sid: string; className?: string }) {
   const chat = useAgentChat(sid);
   return (
     <SegmentedControl
       size="sm"
-      className={className}
+      className={className ? `na-view-switch ${className}` : "na-view-switch"}
       aria-label="Show this agent as"
       data-tour="view-switch"
-      options={OPTIONS(labels)}
+      options={OPTIONS}
       value={chat ? "chat" : "terminal"}
       onValueChange={(v) => setAgentChat(sid, v === "chat")}
     />

@@ -13,13 +13,14 @@ import {
   ArrowClockwiseIcon,
   Banner,
   Button,
+  GlassGroup,
+  GlassGroupButton,
   GlassScope,
   NavigationBarButton,
   Progress,
   SegmentedControl,
   SpendChart,
   Table,
-  ToolbarButton,
   useElementWidth,
   type TableColumn,
 } from "fluid-goo";
@@ -103,7 +104,9 @@ export function UsagePage() {
   const action = phone ? (
     <NavigationBarButton icon={<ArrowClockwiseIcon />} aria-label="Refresh" disabled={loading} onClick={refresh} />
   ) : (
-    <ToolbarButton icon={<ArrowClockwiseIcon />} aria-label="Refresh" title="Read the transcripts again" disabled={loading} onClick={refresh} />
+    <GlassGroup bare size="sm">
+      <GlassGroupButton icon={<ArrowClockwiseIcon />} aria-label="Refresh" title="Read the transcripts again" disabled={loading} onClick={refresh} />
+    </GlassGroup>
   );
 
   return (

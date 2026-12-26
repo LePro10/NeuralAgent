@@ -1417,7 +1417,20 @@ repo); a settings form for the Core token (it would make the feature visible to 
   itself: Enter acts on the focused button, Cmd+Enter (Ctrl+Enter) is the one key for the main button,
   and typing goes to the message field. A request that is not whole says so (`cut`).
   `scripts/dev/ask/check.mjs` attacks all of it against a stand-in CLI.
-- The waiting times are still being tuned on another branch.
+- **Waiting times**: a card is armed 400 ms after it stood there whole; a press that was made on its
+  place (or an Enter anywhere) before it came makes that 500 ms; buttons that moved are armed again
+  after 250 ms (`components/ask/arming.ts`).
+- **What the yes does** is said wherever Allow stands, by one function (`askTitle`): the chat's card,
+  the Agents page, Neural's card. A command's dialog belongs to a request only if every row of it that
+  is visible is in the command.
+- **"N more lines" is not enough for a command** (or a call to another program): while its end is below
+  the edge, the button says "Show the end" and only scrolls there, so a yes counts for what was shown
+  without reading every line being forced. A change to a file is not held back: it says how much is
+  below, and one press answers it, because a long edit is ordinary and must not become a chore.
+- **Neural** says yes on its own only to the plain "this once" option (the wordings are listed in
+  `neural/guard.rs`); every other yes asks the owner.
+- **Letters**: in a command, every letter or number that is not ASCII inside an otherwise ASCII-looking
+  token is marked; no list of scripts.
 - **Alternatives rejected**: match answers by the command's text (two long commands with the same end
   counted as one); guard only the chat card (the Agents page and Neural answer too); lock the message
   field while a card is open (a draft there becomes the answer on Enter, as in the CLI).
@@ -1456,6 +1469,7 @@ repo); a settings form for the Core token (it would make the feature visible to 
   it; Fluid Goo 0.22.1 then picks the native material by itself (macOS 26+).
 - **Risks**: private API. It can vanish or change with a macOS update (the app then shows its painted
   glass), and it rules out the Mac App Store. `NEURALAGENT_GLASS=0` turns it off.
+  (Off by default since D112.)
 - **Alternatives rejected**: ship Chromium with CEF (alpha in Tauri) or Electron (about 340-400 MB
   installed instead of 66, a second shell, more updates); keep painted glass only.
 
@@ -1493,6 +1507,45 @@ Supersedes the landing part of D102. **Superseded by D114.**
   the question as the notice, once per question and not for a menu its user opened.
 - **Alternatives rejected**: any list on screen counts (sent, typed or quoted lists are no question).
   Tried with stand-in scripts, not with the real Codex or Gemini.
+
+## D112 — The system's glass is off by default (2026-12-26)
+Changes D107. In the owner's window the sidebar's native glass was drawn broken: a light grey strip
+along its left and top edge, the dark body offset against its frame. The material is painted by the
+system outside the page, so CSS cannot see, repair or test it, and it did not reproduce in the test
+window (films of start, sidebar slide, resize, zoom, theme, overlays, hide and cover), so no single
+movement can be blamed and avoided. A beautiful effect that glitches once is worse than none:
+`glass.rs` turns it on only with `NEURALAGENT_GLASS=1`; Fluid Goo's painted glass is used otherwise,
+which is close to it in both themes. Per surface, all are painted: sidebar panel, toolbar toggle and
+title capsules, composer field and round buttons, pane header buttons, menus and dialogs.
+To bring it back for a surface, film it in the real window first (`scripts/dev/eyes.mjs`).
+
+## D113 — Paper, glass, one light (2026-12-26)
+Revises D105 (what is glass) and parts of D99, D100 and D112.
+- **Why**: glass everywhere made the window a collection of controls: rims inside rims, capsules round
+  titles, a pane that changed its head at 720 px, pages on the bare wallpaper, violet at a field at rest.
+- **What**: three kinds of surface, tokens and rules in `packages/ui/ui/styles/paper.css`.
+  **Paper** is what you read and write (sidebar, pane, page, message field): opaque, one line, one step of
+  brightness per level, the same steps in light and dark. **Glass** is only what floats for a moment (menus,
+  palette, dialogs, tooltips, toasts, jump button, drag preview), in the dark lighter than what is under it,
+  never glass on glass. **Light** is colour as light, only for an agent's state and once per place: a hair-thin
+  ring while it works, a wider orange one that glows when it needs you.
+- **One thing beside the sidebar**: agent, Agents, Usage and every page are a pane with the same bare head;
+  text stands at one left edge (760 px column); content fades out in the paper's own colour (no mask, no
+  blur over text). The sidebar's toggle never moves, and the head's middle is the window buttons' at every
+  interface size up to 120 %.
+- **Prompt bar**: every function stays, at rest it is ink. The context shows on hover and when it matters;
+  the pickers are words without arrows; Send is blue only when there is something to send.
+- **Moves once**: the sidebar and everything beside it travel together from where they are (`desktop/slide.ts`);
+  Settings is whole from its first frame; the page no longer steps back behind a dialog (macOS keeps the
+  window buttons in place); light fades in where it belongs instead of pouring out of Send.
+- **Kept against the reviews**: the working ring and its settings and defaults (D100, the owner's wish), only
+  finer; streamed words keep their short colour front (the owner chose it in Fluid Goo); mode and model stay
+  visible at rest, because what an agent may do must not need a hover.
+- **Against the prototype**: "New agent" is a word, not a blue button: blue on every screen all day is not
+  "the one main action". The Settings list stays on glass beside a paper section: a dialog floats, and there
+  the glass has something to bend.
+- **Rejected**: glass sidebar over a paper window (two materials at one height); hiding the pane heads
+  until hover (nine panes without names); a mask on the conversation (paid on every scroll frame).
 
 ## D114 — The website is one object and one afternoon (2026-12-26)
 Supersedes D108 and the website part of D102.

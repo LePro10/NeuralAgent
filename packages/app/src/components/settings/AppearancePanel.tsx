@@ -3,7 +3,7 @@
 // it is saved on this device: the look in `packages/ui/ui/lib/design.ts`, light/dark in
 // `lib/theme.ts`, the size in `lib/zoom.ts`.
 import { EDGE_LIGHTS, FLUID_ACCENTS, RUN_BAR_LIGHTS, fluidAccentColor, haptic, setAiLight, setFluidPrefs, useFluidPrefs, useLayoutMode, type EdgeLight, type RunBarLight } from "@neuralagent/ui";
-import { ArrowUpIcon, Button, CircleLefthalfFilledIcon, ColorPicker, Glass, MoonIcon, SegmentedControl, SettingRow, SettingsGroup, Slider, SunIcon } from "fluid-goo";
+import { ArrowClockwiseIcon, Button, CircleLefthalfFilledIcon, ColorPicker, Glass, MoonIcon, PencilIcon, SegmentedControl, SettingRow, SettingsGroup, Slider, StopFillIcon, SunIcon } from "fluid-goo";
 import { WALLPAPERS, useWallpaper } from "@neuralagent/ui";
 import { usePlatform } from "../../lib/store";
 import { useTheme, type Appearance } from "../../lib/theme";
@@ -50,13 +50,13 @@ export const modeLabel = (a: Appearance | undefined) => MODES.find((m) => m.valu
 export const backgroundDetail = () => ({
   title: "Background",
   node: (
-    <SettingsGroup footer="A picture behind the window for the glass to bend. Light and dark each have their own.">
+    <SettingsGroup footer="A picture behind the window. Light and dark each have their own.">
       <WallpaperPicker />
     </SettingsGroup>
   ),
 });
 
-/** A piece of the app's glass over the lines of a transcript: what clarity and accent do, live. */
+/** A menu of the app's glass over the lines of a transcript: what clarity and accent do, live. */
 function GlassSample() {
   return (
     <div className="na-set-glass" aria-hidden>
@@ -66,10 +66,15 @@ function GlassSample() {
         <p className="na-set-glass__code">✓ auth.test.ts — 14 passed</p>
         <p>Everything is green. Want me to commit it?</p>
       </div>
-      <Glass radius="full" className="na-set-glass__bar">
-        <span>Message your agent</span>
-        <span className="na-set-glass__send">
-          <ArrowUpIcon size={14} />
+      <Glass radius="lg" className="na-set-glass__menu na-float">
+        <span>
+          <PencilIcon size={14} /> Rename
+        </span>
+        <span>
+          <ArrowClockwiseIcon size={14} /> Restart
+        </span>
+        <span>
+          <StopFillIcon size={14} /> Stop
         </span>
       </Glass>
     </div>
@@ -92,7 +97,7 @@ export function AppearancePanel() {
           data-setting="clarity"
           className="na-set-row--stack"
           label="Glass"
-          description="How much shows through bars, menus and sheets"
+          description="How much shows through menus and dialogs"
           keywords={["clarity", "translucency", "frosted", "clear", "blur"]}
           control={<SegmentedControl aria-label="Glass clarity" size="sm" options={CLARITY} value={clarityOf(translucency)} onValueChange={(v) => setFluidPrefs({ translucency: Number(v) })} />}
         />

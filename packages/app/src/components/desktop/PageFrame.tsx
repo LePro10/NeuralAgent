@@ -2,22 +2,25 @@
 // `@neuralagent/ui`) and never know the shell; this is the frame the desktop window gives them
 // through `PageFrameContext`:
 //
-//   title, back, actions → the window's toolbar row (the page's name is said once, there)
+//   the page             → a pane, like an agent's (paper, the wall's margins and corner)
+//   title, back, actions → the window's toolbar row, which is that pane's head
 //   eyebrow              → a quiet second word next to the title
 //   heading, header      → the top of the content
 //   children             → Fluid Goo's `Page` (gutter that grows with the window, width cap),
 //                          inside the one scroll container of the page, which is as tall as the
-//                          window: it runs on under the toolbar's glass
+//                          pane: it fades out under the head
 //
 // The old light props (`place`, `signal`, `ambient*`, `reveal`) are not drawn: the window has one light.
-import { ChevronLeftIcon, Page as GooPage, ToolbarButton, ToolbarTitle, useAppShellScrollEdge } from "fluid-goo";
+import { ChevronLeftIcon, GlassGroup, GlassGroupButton, Page as GooPage } from "fluid-goo";
 import { useNavBack, type PageProps } from "@neuralagent/ui";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-/** Content width caps, as the pages were written for: a reading column, or `wide`. */
-const WIDTH = 920;
-const WIDTH_WIDE = 1240;
+/**
+ * One column for every page, a conversation's: its words start on the same x (claude.css
+ * `--cc-measure` and `--cc-inset`), so no edge jumps from an agent to Agents to Usage.
+ */
+const WIDTH = 760 + 2 * 20;
 
 export interface FrameHost {
   /** Toolbar element for back + title. */
@@ -32,7 +35,7 @@ export interface FrameHost {
 
 export const FrameHostContext = createContext<FrameHost | null>(null);
 
-/** The page's name in the toolbar: headline weight, with an optional quiet second word. Goes into the library's `ToolbarTitle`. */
+/** The page's name in the toolbar: headline weight, with an optional quiet second word. Bare: no capsule around a title. */
 export function TitleText({ title, detail }: { title: ReactNode; detail?: ReactNode }) {
   return (
     <h1 className="na-bar__title">
@@ -42,7 +45,7 @@ export function TitleText({ title, detail }: { title: ReactNode; detail?: ReactN
   );
 }
 
-export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, header, children, wide, heading, scrollRef, scrollTopKey, className }: PageProps) {
+export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, header, children, heading, scrollRef, scrollTopKey, className }: PageProps) {
   const host = useContext(FrameHostContext);
   const id = useId();
   const scroller = useRef<HTMLDivElement | null>(null);
@@ -57,9 +60,6 @@ export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, h
   }, [enter, leave, id]);
   const speaking = !!host && host.top === id;
 
-  // The title stands on a pill of glass while this page's content runs under it.
-  useAppShellScrollEdge(scroller, speaking);
-
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
@@ -70,6 +70,7 @@ export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, h
   }, [scrollTopKey]);
 
   return (
+    <div className="na-sheet">
     <div
       ref={(n) => {
         scroller.current = n;
@@ -82,22 +83,21 @@ export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, h
         createPortal(
           <>
             {back && (
-              <ToolbarButton icon={<ChevronLeftIcon size={17} weight="semibold" />} aria-label={`Back to ${back.label}`} title={`Back to ${back.label}`} onClick={back.onBack}>
-                {back.label}
-              </ToolbarButton>
+              <GlassGroup bare size="sm" className="na-bar__back">
+                <GlassGroupButton icon={<ChevronLeftIcon size={17} weight="semibold" />} aria-label={`Back to ${back.label}`} title={`Back to ${back.label}`} onClick={back.onBack} />
+              </GlassGroup>
             )}
-            <ToolbarTitle>
-              <TitleText title={title} detail={eyebrow} />
-            </ToolbarTitle>
+            <TitleText title={title} detail={eyebrow} />
           </>,
           host.lead,
         )}
       {speaking && host.actions && actions != null && createPortal(actions, host.actions)}
-      <GooPage maxWidth={wide ? WIDTH_WIDE : WIDTH} className="na-page__body">
+      <GooPage maxWidth={WIDTH} className="na-page__body">
         {heading != null && <div className="na-page__heading">{heading}</div>}
         {header != null && <div className="na-page__header">{header}</div>}
         {children}
       </GooPage>
+    </div>
     </div>
   );
 }

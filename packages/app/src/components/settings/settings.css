@@ -7,25 +7,12 @@
  */
 
 /* ------------------------------------------------------------------ the dialog (desktop)
- * A wide dialog: the section list on the leading side, the section beside it.
- * 900 px window: 836 × ~600 (list 232, content 604). From 1104 px on: 1040 wide; 760 high from
- * an 824 px high window on. Wider would only stretch the rows: a setting's label and its control
- * should stay within one glance.
- * fluid-goo gap: Dialog's largest size is 640 px and it has no frame with a sidebar (the library
- * builds this only inside ClaudeCodeSettings), so the width is set on the morph wrapper here. */
-.fg-dialog-morph:has(.na-settings) {
-  width: min(1040px, calc(100vw - 64px));
-  /* fluid-goo gap: the dialog's glass keeps the menu radius (--fg-radius-lg) while its panel clips
-     its content at the sheet radius (--fg-radius-2xl), so the opaque section column was cut on a
-     wider curve than the glass and a crescent of bare glass showed at the corners. One radius for
-     both, the sidebar's (the window's other floating glass). */
-  --fg-dialog-radius: var(--fg-radius-lg);
-}
-
+ * The section list on the dialog's glass, the section beside it on paper (D113). 860 wide: a
+ * setting's label and its control stay within one glance. */
 .fg-dialog__panel.na-settings {
-  --na-settings-side: 232px;
-  max-width: none;
-  height: min(760px, calc(100dvh - 64px));
+  --fg-dialog-w: 860px;
+  --na-settings-side: 224px;
+  height: min(700px, calc(100dvh - 64px));
 }
 
 .na-settings .fg-dialog__content {
@@ -72,10 +59,6 @@
   gap: var(--fg-space-3);
   min-height: 0;
   padding: var(--fg-space-4) var(--fg-space-2) var(--fg-space-3);
-  /* The list is read, not glanced at: the thick material over the dialog's glass, so the page
-     behind (its headings, its buttons) does not show through the section names. */
-  background: color-mix(in srgb, var(--fg-window) var(--fg-material-thick), transparent);
-  box-shadow: inset -1px 0 0 var(--fg-separator);
 }
 
 .na-settings__side > .fg-search {
@@ -120,6 +103,11 @@
 .na-settings__main {
   display: flex;
   flex-direction: column;
+  background: var(--na-paper);
+  --fg-window: var(--na-paper);
+  --fg-window-light: none;
+  /* The dialog's lit rim ends where the glass ends: the paper has its own line. */
+  box-shadow: inset 0 0 0 1px var(--na-line);
   min-width: 0;
   min-height: 0;
 }
@@ -134,20 +122,6 @@
   flex: 1 1 auto;
   height: auto;
   min-height: 0;
-  /* It mounts once the dialog's grow has landed (SettingsPage useLanded) and fades in. */
-  animation: na-settings-in var(--fg-duration-standard) var(--fg-ease-out) backwards;
-}
-
-@keyframes na-settings-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .na-settings__stack {
-    animation: none;
-  }
 }
 
 .na-settings .fg-pane-stack__top {
@@ -304,25 +278,23 @@
   color: var(--fg-system-green-text);
   font-family: var(--fg-font-mono);
 }
-.na-set-glass__bar {
+/* A menu as the app opens them: the one thing on the page that is glass. */
+.na-set-glass__menu {
   position: absolute;
-  inset: auto var(--fg-space-6) var(--fg-space-2);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 44px;
-  padding-inline: var(--fg-space-4) var(--fg-space-2);
+  inset: 52px var(--fg-space-6) auto auto;
+  display: grid;
+  gap: 2px;
+  width: 168px;
+  padding: 6px;
   color: var(--fg-label);
   font-size: var(--fg-text-subhead);
 }
-.na-set-glass__send {
-  display: grid;
-  place-items: center;
-  width: 28px;
+.na-set-glass__menu > span {
+  display: flex;
+  gap: var(--fg-space-2);
+  align-items: center;
   height: 28px;
-  border-radius: var(--fg-radius-full);
-  background: var(--fg-accent);
-  color: var(--fg-on-accent);
+  padding-inline: var(--fg-space-2);
 }
 
 /* ------------------------------------------------------------------ appearance: the AI light sample */
@@ -345,6 +317,7 @@
   border-radius: var(--fg-radius-lg);
   background: var(--fg-bg);
   box-shadow: inset 0 0 0 1px var(--fg-separator);
+  --na-ring-radius: var(--fg-radius-lg);
 }
 
 .na-set-light__line {
@@ -372,6 +345,7 @@
   border-radius: var(--fg-radius-full);
   background: var(--fg-fill-quaternary);
   box-shadow: inset 0 0 0 1px var(--fg-separator);
+  --na-ring-radius: 18px;
 }
 
 /* ------------------------------------------------------------------ notes (dictations, reports) */

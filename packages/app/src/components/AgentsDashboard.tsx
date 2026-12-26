@@ -15,7 +15,6 @@ import {
   Menu,
   PlusIcon,
   SquareStackIcon,
-  ToolbarButton,
   toast,
   type MenuEntry,
 } from "fluid-goo";
@@ -127,9 +126,9 @@ function ProjectFilter({ projects, value, onChange }: { projects: { id: string; 
       placement="bottom-end"
       items={items}
       trigger={
-        <ToolbarButton icon={<FolderIcon />} active={!!name} aria-label={name ? `Project: ${name}` : "All projects"} title="Show the agents of one project">
+        <Button variant="ghost" size="sm" leadingIcon={<FolderIcon />} aria-label={name ? `Project: ${name}` : "All projects"} title="Show the agents of one project">
           <span className="na-board__filter">{name ?? "All projects"}</span>
-        </ToolbarButton>
+        </Button>
       }
     />
   );
@@ -170,9 +169,9 @@ function NewAgent({ prominent }: { prominent?: boolean }) {
       aria-label="New agent"
       placement={prominent ? "bottom-start" : "bottom-end"}
       items={items}
-      // The same rank as in a workspace's toolbar: one action, one look.
+      // A word in the toolbar, as in a workspace; blue only where it is all there is to do.
       trigger={
-        <Button variant="primary" size={prominent ? "md" : "sm"} leadingIcon={<PlusIcon />}>
+        <Button variant={prominent ? "primary" : "ghost"} size={prominent ? "md" : "sm"} leadingIcon={<PlusIcon />}>
           New agent
         </Button>
       }

@@ -12,11 +12,9 @@
 // A section can show a detail above itself (a profile, an MCP server, a workspace) through
 // `useSettingsNav`. Search finds sections and the rows inside them (`settings/searchIndex.ts`).
 //
-// Opening on the desktop: the dialog grows out of what opened it (the account row, ⌘,). A section
-// costs tens of milliseconds to mount, which used to land in the first frames of that grow and made
-// it start late and stutter. So the dialog opens with the section list only, and the section itself
-// mounts once the grow has landed (`useLanded`) and fades in. Switching sections later, or
-// a request while Settings is open, shows the section at once.
+// Opening on the desktop: the dialog grows out of what opened it (the account row, ⌘,) and is whole from
+// its first frame. It mounts in one go before the grow starts, so nothing pops in while it moves (D113;
+// it used to wait for the landing, and the right half stood empty for 400 ms).
 import { isArchived } from "../lib/archive";
 import { Page, PageFrameContext, type PageProps } from "@neuralagent/ui";
 import {
@@ -28,7 +26,6 @@ import {
   DisplayIcon,
   EmptyState,
   GaugeIcon,
-  GROW,
   NavList,
   NavigationBar,
   PaneStack,
@@ -36,8 +33,6 @@ import {
   SettingRow,
   Settings,
   SettingsGroup,
-  prefersReducedMotion,
-  settleTime,
   type NavSection,
   type PaneStackEntry,
 } from "fluid-goo";
@@ -247,23 +242,7 @@ function OwnPageFrame({ header, children }: PageProps) {
   );
 }
 
-/**
- * False while the dialog's grow is still on its way (the library's `grow` spring, until it is within
- * 0.1 % of its size: about a pixel, so even its tail keeps its pace), then true. Starts true under
- * reduced motion (no grow to protect).
- */
-function useLanded() {
-  const [landed, setLanded] = useState(prefersReducedMotion);
-  useEffect(() => {
-    if (landed) return;
-    const t = window.setTimeout(() => setLanded(true), settleTime(GROW, 0.001) * 1000);
-    return () => window.clearTimeout(t);
-  }, []);
-  return landed;
-}
-
 function DialogBody() {
-  const landed = useLanded();
   const groups = useSections();
   const all = flat(groups);
   const [query, setQuery] = useState("");
@@ -354,16 +333,14 @@ function DialogBody() {
           </div>
         </nav>
         <div ref={main} className="na-settings__main">
-          {landed && (
-            <PaneStack className="na-settings__stack" swipeBack={false} panes={panes} onPanesChange={(next) => next.length === 0 && setDetail(null)}>
-              <NavigationBar title={section.title} titleDisplay="inline" />
-              <PageFrameContext.Provider value={OwnPageFrame}>
-                <Settings key={section.id} className="na-settings__content">
-                  {section.render()}
-                </Settings>
-              </PageFrameContext.Provider>
-            </PaneStack>
-          )}
+          <PaneStack className="na-settings__stack" swipeBack={false} panes={panes} onPanesChange={(next) => next.length === 0 && setDetail(null)}>
+            <NavigationBar title={section.title} titleDisplay="inline" />
+            <PageFrameContext.Provider value={OwnPageFrame}>
+              <Settings key={section.id} className="na-settings__content">
+                {section.render()}
+              </Settings>
+            </PageFrameContext.Provider>
+          </PaneStack>
         </div>
       </div>
     </SettingsNavCtx.Provider>

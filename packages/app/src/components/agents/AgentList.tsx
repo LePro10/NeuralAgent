@@ -81,8 +81,7 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
           <section key={sec.id} className="na-list" data-section={sec.id} aria-label={sec.label}>
             {/* The tour points at the first agent that waits. */}
             <h2 className="na-list__heading" data-tour={sec.id === "needs" ? "needs-you" : undefined}>
-              {/* The one moving word on the page says that work goes on (a row's edge says which). */}
-              <span className={sec.id === "working" ? "fg-ai-shimmer" : undefined}>{sec.label}</span>
+              {sec.label}
             </h2>
             <ul className="na-list__rows">
               {sec.shown.map(({ s }) => (

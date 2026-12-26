@@ -12,16 +12,16 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ## [Unreleased]
 
 ### New
-- **Real glass on the Mac** (macOS 26 and later): menus, bars and dialogs bend what is behind them.
-- **A new prompt bar and chat.** One piece of glass with every control in a fixed place; the conversation runs on behind it. Questions come as one card, files and long pastes as chips.
+- **A new prompt bar and chat.** Every control has a fixed place and stays quiet until you need it. Questions come as one card, files and long pastes as chips.
 - **Your agents by name** in the sidebar and in Cmd+K, which also starts agents and opens files. Cmd+J jumps to the next one that needs you.
 - **New website:** three jobs, one question on your phone, and the finished result, shown in the real app.
 - **Connect your own NeuralCore (optional)** and search your notes or mail from the command palette. Without it nothing changes.
 - **"Continue with Neural" at sign-in**, only on relays that have a Neural sign-in server set up.
 
 ### Improved
-- **A permission counts only when you meant it:** only on a card you had a moment to read, and only for the request it showed.
-- **A calmer window.** A single agent gets all of it; in a wall the one that needs you stands out.
+- **A permission counts only when you meant it:** only on a card you had a moment to read, and only for the request it showed. Every place with Allow says what it allows, and a long command leads you to its end first.
+- **A calmer window.** Agents, pages and the prompt bar are plain, readable surfaces with one kind of header; glass is for what floats: menus, search and dialogs. In a wall the one that needs you stands out.
+- The sidebar opens in one movement, and Settings is complete from the first moment.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
 - The app's logo now appears everywhere in the app, from the menu bar to the launch screen.

@@ -48,6 +48,9 @@ flate2 = "1.1.10"
 libc = "0.2.191"
 # Same version as tauri/wry (src/glass.rs).
 objc2 = "0.6.5"
+# The test harness (src/eyes, debug builds only).
+objc2-foundation = "0.3"
+block2 = "0.6.2"
 
 # Lowering other apps' audio while the user talks (src/duck/win.rs). Same version as cpal/tauri.
 [target.'cfg(windows)'.dependencies]

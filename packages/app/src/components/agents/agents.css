@@ -117,6 +117,7 @@
 
   .na-agent-row__open > svg {
     flex: none;
+    color: var(--fg-label-secondary);
   }
 
   .na-agent-row__title {
@@ -338,9 +339,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--fg-space-6);
+    /* The page's column (PageFrame): with the rows' own gutter the text stands where a chat's does. */
     width: 100%;
-    max-width: 720px;
-    margin-inline: auto;
     padding-block-end: var(--fg-space-8);
   }
 

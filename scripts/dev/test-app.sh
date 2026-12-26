@@ -11,7 +11,7 @@
 #
 # NA_TESTAPP_HOME (default /tmp/na-testapp, must be under /tmp). NA_TESTAPP_RELAY: the relay its
 # service may sign in to (default: none, so remote sign-in cannot add a device to the account).
-# NEURALAGENT_GLASS=0: start without real glass (src/glass.rs).
+# NEURALAGENT_GLASS=1: start with the system's glass, off by default (src/glass.rs).
 # NA_TESTAPP_NEVER: more pids that must never be signalled (space separated).
 set -euo pipefail
 
@@ -139,7 +139,7 @@ cmd_start() {
     --env "NEURALAGENT_DAEMON_BIN=$DAEMON" \
     --env "NEURALAGENT_TELEMETRY=0" \
     --env "NEURALAGENT_RELAY=$RELAY" \
-    --env "NEURALAGENT_GLASS=${NEURALAGENT_GLASS:-1}" \
+    --env "NEURALAGENT_GLASS=${NEURALAGENT_GLASS:-0}" \
     --stdout "$TEST_HOME/logs/app.out.log" --stderr "$TEST_HOME/logs/app.err.log"
   for _ in $(seq 1 150); do [ -s "$TEST_HOME/testapp.json" ] && break; sleep 0.2; done
   [ -s "$TEST_HOME/testapp.json" ] || die "no testapp.json after 30 s; see $TEST_HOME/logs/app.err.log"

@@ -1,9 +1,11 @@
 /*
- * The prompt bar: one piece of glass. The words on top, everything that acts on them in one row
- * inside the same glass: "+", mode and model at the start; what Claude does right now, the
- * context, the microphone and Send or Stop at the end.
+ * The prompt bar: a field of paper, one step lighter than the pane it lies on. The words on top,
+ * everything that acts on them in one row under them: "+", mode and model at the start; what Claude
+ * does right now, the context, the microphone and Send or Stop at the end. Places are fixed; how loud
+ * they are is not: at rest the row is quiet ink, and what only confirms (how full the
+ * context is while there is plenty) comes with the pointer or when it matters.
  *
- * The library draws a round "+", a field and a row under it. The field is the glass that grows,
+ * The library draws a round "+", a field and a row under it. The field is the part that grows,
  * wears the light, holds the question card and the send button, so it stays exactly that: here it
  * keeps room for the row at its foot (`--cc-row`), and the "+" and the row stand in it.
  * (library-asks.md A15 asks for this as a layout of the kit; then this file goes.)
@@ -15,19 +17,28 @@
     --cc-row: 40px;
     --cc-round: 28px;
     --cc-edge: 6px;
-    /* While Claude works the glow is here, where you act; the pane around it keeps a line (workspace.css). */
-    --fg-ai-reach: 0.7;
+    --na-ring-radius: 20px;
   }
   .cc-composer .fg-composer { position: relative; }
   .cc-composer .fg-composer .fg-composer__field { border-radius: 20px; padding-block-end: var(--cc-row); transition: padding var(--fg-duration-goo) var(--fg-ease-out), box-shadow var(--fg-duration-fast) var(--fg-ease-out); }
+  /* Paper: its own ground and one line. The keyboard makes the line stronger, never coloured. */
+  .cc-composer .fg-composer .fg-composer__field.fg-material {
+    border-image-source: none;
+    background: var(--na-paper-field);
+    box-shadow: inset 0 0 0 1px var(--na-line), var(--na-field-shadow);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .cc-composer .fg-composer__field.fg-material::after, .cc-composer .fg-composer__field.fg-material::before { display: none; }
+  .cc-composer .fg-composer .fg-composer__field.fg-material:has(.fg-composer__input:focus-visible) { box-shadow: inset 0 0 0 1px var(--na-line-strong), var(--na-field-shadow); }
   .cc-composer .fg-composer__input { padding-inline: 16px; padding-block: 12px 6px; }
 
-  /* "+" is a symbol in the glass, not a second glass beside it. */
+  /* "+" is a symbol on the paper. */
   .cc-composer .fg-composer__plus { position: absolute; inset-inline-start: var(--cc-edge); inset-block-end: var(--cc-edge); z-index: 3; }
   .cc-composer .fg-composer__round.fg-material {
     width: var(--cc-round);
     height: var(--cc-round);
-    border-image: none;
+    border-image-source: none;
     background: none;
     box-shadow: none;
     -webkit-backdrop-filter: none;
@@ -61,9 +72,21 @@
   .cc-composer .fg-cc-pill__window { background: var(--fg-cc-pill-fill, transparent); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .cc-composer .fg-composer__trailing { right: var(--cc-edge); bottom: 5px; }
 
-  /* Send has its place from the start (faint until there is something to send): nothing moves at the first letter. */
-  .cc-composer .fg-composer__send:not(.is-visible) { visibility: visible !important; opacity: 0.4 !important; scale: 1 !important; } /* (the kit hides it inline) */
-  .cc-composer .fg-composer__send:not(.is-visible) > * { filter: grayscale(1); }
+  /* Send has its place from the start: an arrow in quiet ink, blue as soon as there is something to send. */
+  .cc-composer .fg-composer__send:not(.is-visible) { visibility: visible !important; opacity: 1 !important; scale: 1 !important; background: none; color: var(--fg-label-tertiary); } /* (the kit hides it inline) */
+  /* Stop is always in reach, and never the loudest thing. */
+  .cc-composer .fg-composer__send.is-stop { background: var(--fg-fill-secondary); color: var(--fg-label); }
+  /* At rest: quiet ink. The pointer on the bar brings the rest of it. */
+  .cc-composer .fg-cc-pill:not(.fg-cc-pill--warning, .fg-cc-pill--danger), .cc-composer .fg-composer__round.fg-material { color: var(--fg-label-secondary); }
+  @media (hover: hover) {
+    /* A word that fills under the pointer needs no arrow to say it opens. */
+    .cc-composer .fg-cc-pill__chevron { display: none; }
+    .cc-composer .fg-cc-context-gauge:not(.is-warning, .is-danger) { opacity: 0; transition: opacity var(--fg-duration-fast) var(--fg-ease-out); }
+    .cc-composer:is(:hover, :focus-within:has(:focus-visible:not(textarea))) .fg-cc-context-gauge, .cc-composer .fg-cc-context-gauge:has([aria-expanded='true']) { opacity: 1; }
+    /* A pane without the keyboard keeps its words, a step further back. */
+    .cc-composer--rest:not(:hover) :is(.fg-cc-pill:not(.fg-cc-pill--warning, .fg-cc-pill--danger), .fg-composer__round.fg-material, .cc-run) { color: var(--fg-label-tertiary); }
+    .cc-composer--rest:not(:hover) .cc-mic, .cc-composer--rest:not(:hover) .fg-composer__send:not(.is-visible) { opacity: 0 !important; }
+  }
   /* What runs, what is left, what hears you, what sends. */
   .cc-composer .cc-mic { order: 2; }
 
@@ -150,7 +173,7 @@
   }
 
   /* (The strip lies over the conversation: a chip has a ground of its own.) */
-  .cc-composer .fg-composer__attachment { flex: none; background: linear-gradient(var(--fg-fill-tertiary), var(--fg-fill-tertiary)) var(--fg-glass-tint); cursor: pointer; }
+  .cc-composer .fg-composer__attachment { flex: none; background: linear-gradient(var(--fg-fill-tertiary), var(--fg-fill-tertiary)) var(--na-paper); cursor: pointer; }
   /* However many files: one line that scrolls sideways, the newest in view. A picture is its own
      name; what has failed says so in words. */
   .cc-composer .fg-composer__attachments { flex-wrap: nowrap; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }

@@ -7,7 +7,7 @@
 // apps/desktop/src-tauri/tauri.conf.json. Measured on macOS with tao's inset: the close button's
 // centre is (x + 7, y − 2), the next ones 23 px further right. `sys` also drops `corner-shape`,
 // as the system WebKit of the app does not have it (round corners at scale 1).
-// It prints the geometry: dots, the sidebar panel's corner, the brand row, the collapsed toolbar.
+// It prints the geometry: dots, the sidebar panel's corner, the row of the window buttons, the collapsed toolbar.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../lib.mjs";
@@ -49,8 +49,7 @@ export default async ({ p, sleep, shot, args }) => {
         panel: box(".fg-shell__sidebar-panel"),
         radius: panel && getComputedStyle(panel).borderTopLeftRadius,
         shape: panel && getComputedStyle(panel).getPropertyValue("corner-shape"),
-        mark: box(".na-side__brand svg, .na-side__brand img"),
-        brand: box(".na-side__brand"),
+        top: box(".na-side__top"),
         search: box(".na-side__search"),
         lights: box(".na-bar__lights"),
         toggle: box(".fg-shell__toggle"),

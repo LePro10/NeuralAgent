@@ -1,15 +1,15 @@
 // One pane of the workspace wall: an agent's chat or terminal, a preview, the files, or the
-// launcher. A tile like the floating sidebar (its radius, glass fill and rim, but no backdrop
-// filter: the focused pane's composer is the glass inside it, redesign.md "pane wall"). The header
+// launcher. A sheet of paper like the sidebar (paper.css: opaque, one line around it). The header
 // is one compact row: the agent's mark, its title (double-click renames it in place), its one
-// status, and on the trailing side, while the pane is focused or hovered, its controls in one glass
-// capsule. The header drags the pane onto another one.
+// status, and on the trailing side, while the pane is focused or hovered, its controls. The header drags the pane onto another one.
 //
-// A chat runs on under its header (the title stands on glass while text is under it); a terminal
+// A chat runs on under its header and fades out there (workspace.css); a terminal
 // starts below it, because every row of its grid counts. A pane that has the workspace to itself
 // has no header row at all: the window's toolbar is its header (`alone`, HeadSlot).
 //
-// Calm until it is about you: the focused pane only catches more light (its rim, a soft lift); a
+// One head for every size and every kind of pane: a bare title, one group of bare symbols (D113).
+//
+// Calm until it is about you: the focused pane only has the stronger line and the darker title; a
 // pane whose agent needs you wears the orange edge light, a failed one a red pulse and a red
 // hairline. A working one wears the run light (the user's "AI light" choice).
 import type { PaneContent, Session } from "@neuralagent/protocol";
@@ -32,7 +32,6 @@ import {
   Menu,
   PlusIcon,
   Spinner,
-  ToolbarTitle,
   Tooltip,
   XmarkIcon,
   planLight,
@@ -42,7 +41,7 @@ import {
 import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { HeadSlot } from "../lib/shellSlots";
-import { sessionStateOf } from "../lib/status";
+import { STATUS, sessionStateOf } from "../lib/status";
 import { useChanges, useClient, useDaemon } from "../lib/store";
 import { AgentLogo } from "./AgentLogo";
 import { BrowserPane } from "./BrowserPane";
@@ -58,7 +57,6 @@ import { usePaneEntrance } from "./workspace/entrance";
 import { HEAD_CONTROLS, type PaneChrome } from "./workspace/paneChrome";
 import { startPaneDrag } from "./workspace/PaneDrag";
 import { paneMenu, paneTitle, usePaneSession } from "./workspace/paneMenu";
-import { useUnderHead } from "./workspace/underHead";
 import type { PaneActions } from "./workspace/useWorkspace";
 import { useWallShown } from "./workspace/wallShown";
 import { useWindowState } from "./workspace/windowState";
@@ -155,7 +153,6 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const inToolbar = alone && shown && !!slot;
   // A chat runs on under the header; what has rows of its own to lose does not.
   const chat = !!sid && !!session && claudeView;
-  useUnderHead(wrap, chat && ready, inToolbar);
 
   // The one loud thing: the edge light for an agent that needs you (orange) or failed (red pulse).
   // A plain terminal that opens is not work: no light for its first seconds.
@@ -219,15 +216,13 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   };
   // A preview or the files have a toolbar of their own: it is the header (paneChrome.ts).
   const hosted = !sid && (content.kind === "browser" || content.kind === "files");
-  // The pane's controls: one glass capsule, the toolbar's kind (a button that comes or goes as the
-  // pane narrows pours in or out of it). "More" only when it holds something the capsule does not
+  // The pane's controls: bare symbols, the toolbar's kind. "More" only when it holds something they do not
   // (a hosted toolbar has a "…" of its own; splitting stays in the window's Layout menu and keys).
   const controls = measured && (
     <div className="na-pane__actions" role="toolbar" aria-label={`${title}: pane`}>
-      {isClaude && sid && size !== "s" && <ClaudeViewSwitch sid={sid} labels={size === "l"} />}
+      {isClaude && sid && size !== "s" && <ClaudeViewSwitch sid={sid} />}
       {/* The same size in every header (a preview's address row sizes its own buttons to it). */}
-      {/* Built anew for a zoom: the group's glass springs after its own place, and across the window that reads as a slide. */}
-      <GlassGroup key={String(zoomed)} size={alone ? "md" : "sm"} className="na-pane__group">
+      <GlassGroup bare size="sm" className="na-pane__group">
         {size !== "s" && !alone && (
           <HeadButton label={zoomed ? "Restore size" : "Zoom"} keys={combo(KEYS.zoom)} icon={zoomed ? <ArrowsCompressIcon /> : <ArrowsExpandIcon />} onClick={actions.zoom} />
         )}
@@ -241,7 +236,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
 
   const isLauncher = !sid && content.kind === "empty";
   const name = (
-    <ToolbarTitle className="na-pane__name">
+    <span className="na-pane__name">
       <span className="na-pane__symbol" aria-hidden>
         {symbol}
       </span>
@@ -268,11 +263,11 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
         </span>
       )}
       {alone && where && <span className="na-pane__where">{where}</span>}
-      {/* A chat that has the room says all this itself, in its prompt bar and its cards. */}
-      {session && SAYS.has(session.status) && (session.alive || session.status === "error") && !(chat && (alone || size === "l")) && (
+      {/* Said once: the light at the pane's edge says it, or a chat that has the room in its prompt bar and its cards. */}
+      {session && SAYS.has(session.status) && (session.alive || session.status === "error") && !(lit && session.status !== "error") && !(chat && (alone || size === "l")) && (
         <AgentStatus className="na-pane__status" status={session.status} alive={session.alive} since={session.status_since} variant={size === "l" || (measured === "mw" && !!attention) ? "pill" : "dot"} />
       )}
-    </ToolbarTitle>
+    </span>
   );
 
   return (
@@ -292,7 +287,8 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       data-hosted={hosted || undefined}
       onPointerDownCapture={actions.focus}
     >
-      <section className="na-pane__surface" aria-label={title}>
+      {/* (What the light says to the eye.) */}
+      <section className="na-pane__surface" aria-label={lit && session ? `${title}, ${STATUS[session.status].label}` : title}>
         {!hosted && !alone && (
           <header className="na-pane__head" {...gestures} onContextMenu={context.getTriggerProps(null).onContextMenu}>
             {name}

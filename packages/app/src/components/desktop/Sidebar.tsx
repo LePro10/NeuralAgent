@@ -1,7 +1,8 @@
 // The desktop sidebar (D96), three parts for Fluid Goo's `AppShell`:
-//   SidebarHead  brand + the search field that opens the palette (pinned above the rows)
+//   SidebarHead  the search field that opens the palette (pinned above the rows), under the row with
+//                the window's buttons and the sidebar's own toggle. No brand: you know where you are
 //   SidebarNav   the pages, then the workspaces (Fluid Goo's `NavList`: one selection drop)
-//   SidebarFoot  the account (opens Settings) and the version / Update (pinned below the rows)
+//   SidebarFoot  the account (opens Settings), and Update when there is one (pinned below the rows)
 //
 // The sidebar is the list of your agents: a workspace opens to its agents by name, and a click goes
 // to that agent's pane. The one selection drop stands on the agent that has the keyboard. The
@@ -38,7 +39,6 @@ import {
   type NavItem,
   type NavSection,
 } from "fluid-goo";
-import { LogoMark } from "@neuralagent/ui";
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { AccountRow } from "../AccountRow";
 import { addWorkspaceFlow, changeFolderFlow } from "../AddWorkspace";
@@ -55,14 +55,11 @@ const MARK_LABEL: Record<RowMark, string> = { needs: AGENT_STATUS_LABEL.needs, f
 
 const Mark = ({ mark }: { mark: RowMark }) => <AgentStatusSymbol status={mark} size="small" label={MARK_LABEL[mark]} />;
 
-/** Brand and search. `onSearch` opens the command palette (it grows out of the field). */
+/** Search. `onSearch` opens the command palette (it grows out of the field). */
 export function SidebarHead({ onSearch }: { onSearch: () => void }) {
   return (
     <div className="na-side__head">
-      <div className="na-side__brand" data-tauri-drag-region>
-        <LogoMark size={20} />
-        <span>NeuralAgent</span>
-      </div>
+      <div className="na-side__top" data-tauri-drag-region />
       <div data-tour="search">
         <SearchField
           size="sm"

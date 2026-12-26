@@ -1,8 +1,9 @@
 // The running version, which becomes the Update action when a new one is out (lib/updates.ts).
 // Desktop: under the account at the sidebar's foot. Phones: on the Settings page (`phone`).
 //
-// Without an update it is one quiet line ("NeuralAgent 0.3.2") that opens "what's new in this
-// version". With one, it is the one tinted button of the sidebar: "Update to 0.4.0".
+// Without an update the sidebar says nothing (the version is in Settings → About); the phone has one
+// quiet line ("NeuralAgent 0.3.2") that opens "what's new in this version". With one, it is the one
+// tinted button of the sidebar: "Update to 0.4.0".
 import { ArrowDownIcon, Button, ExclamationmarkTriangleFillIcon } from "fluid-goo";
 import { openUpdateDialog, useUpdates } from "../lib/updates";
 
@@ -31,6 +32,7 @@ export function UpdateBadge({ phone, onOpen }: { phone?: boolean; onOpen?: () =>
   }
 
   const failed = !!u.service?.error;
+  if (!phone && !failed) return null;
   return (
     <button
       type="button"

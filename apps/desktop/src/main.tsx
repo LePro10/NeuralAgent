@@ -1,4 +1,4 @@
-import { App, DaemonProvider, DesignRoot, storedZoom, type ChangelogEntry, type Dictation, type DuckApp, type Platform, type ServiceSwitch, type SystemAutostart, type SystemStatus, type UpdateInfo, type VoiceStatus } from "@neuralagent/app";
+import { App, DaemonProvider, DesignRoot, Surface, storedZoom, type ChangelogEntry, type Dictation, type DuckApp, type Platform, type ServiceSwitch, type SystemAutostart, type SystemStatus, type UpdateInfo, type VoiceStatus } from "@neuralagent/app";
 import "@neuralagent/app/styles.css";
 import { DaemonClient, webSocketTransport } from "@neuralagent/protocol";
 import { getVersion } from "@tauri-apps/api/app";
@@ -227,7 +227,10 @@ void zoomed.then(() =>
     <StrictMode>
       <DesignRoot>
         <DaemonProvider client={client} platform={platform}>
-          <App />
+          {/* A window on a computer is the computer's app, however narrow somebody makes it (D113). */}
+          <Surface mode="desktop">
+            <App />
+          </Surface>
         </DaemonProvider>
       </DesignRoot>
     </StrictMode>,

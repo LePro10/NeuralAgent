@@ -12,8 +12,8 @@
 
 ## The chat since 2026-12-25 (D104, D105, D106)
 Where the older sections below differ, this wins.
-- **Prompt bar** (`Composer.tsx`, `composer.css`, `RunNote.tsx`): one piece of glass, the conversation
-  runs on under it and under the toolbar. A tile at rest shows one line and Stop. Dictation says itself
+- **Prompt bar** (`Composer.tsx`, `composer.css`, `RunNote.tsx`): a field of paper; the
+  conversation fades out above it and under the pane's head (D113). At rest it is ink: context on hover, Send blue with text. A tile at rest shows one line and Stop. Dictation says itself
   in the row; the limit's reset time is the placeholder. There is no run bar.
 - **Files** are chips (pictures as thumbnails), never paths in the draft; a paste of 30 lines or 3000
   characters is a chip that unfolds.
