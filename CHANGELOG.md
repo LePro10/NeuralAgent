@@ -24,7 +24,13 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Everything opens complete, the first time too:** pages, workspaces, dialogs, menus, search and notes appear whole and move once.
 - **Settings is one calm page after the other:** one size of words, shorter texts, and what it shows is there when you open it. Search marks what it found, and Return opens it.
 - A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
+- **Menus and dialogs come out of what you pressed and go back into it, whole:** seen from the first moment to the last, with nothing left over. Cmd+K comes out of Search, and opening it closes the menus that are open.
+- **A small window or large text:** the buttons of every dialog stay in sight, and the list in the middle scrolls.
 - **Panes move as one.** Opening, closing, zooming, dragging and resizing glide once and together, chats and terminals stay as they are, and the cursor is in the pane you chose.
+- **The wall, the sidebar and the toolbar move like one solid thing.** Gaps stay the same all the way, and a chat, a terminal or a file list never leaves its pane.
+- **Shortcuts act on what you see:** in a zoom, behind a dialog and with a menu open. Cmd+1 to 9 follow the sidebar's order, Cmd+J goes to every agent that waits.
+- The Layout menu shows every arrangement as a small picture.
+- **With the keyboard alone:** Tab makes the pane it reaches the one in use, and every button shows that it has the keyboard.
 - **The preview tells you what is going on:** when no server runs it says so and shows the page once one does. It no longer reloads when you split or resize, goes to any address you type, and Back, Forward and the app's shortcuts work inside the page.
 - **The prompt bar keeps still.** The microphone says at once that it is starting, menus are complete when they open and end inside the window, and a press on the bar leaves the cursor in your words.
 - **What Claude asks opens in one movement**, on buttons that stay where they are, and the chat moves with it. "Always allow" has a check mark beside the buttons, in a small pane too. A question shows all its options there, and Deny always works.
@@ -32,17 +38,28 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - The sidebar opens in one movement, and Settings is complete from the first moment.
 - **Files feels like Finder:** one line of controls, a list that keeps its place, arrow keys and letters, and links in a Markdown file open the file they name. What you type is kept until you save or discard it, also when you open another file, close the pane or quit the app.
 - **PDF, sound and film open in the desktop app.**
-- **Answering on the Agents page is safe and quick:** an answered row stays where it is until your mouse has left, so the next Allow never slides under it. Deny and Allow stand in the same order as in the chat.
+- **Answering on the Agents page is safe and quick:** an answered row stays where it is until your mouse has left, so the next Allow never slides under it. Deny and Allow have their place from the start and stand in the same order as in the chat. If the list has just moved under your finger, Allow waits a second.
 - Usage reads a long history once and then only what is new, and counts agents with a config folder of their own.
+- **Updates finish while your agents run:** after an update the sidebar shows "Finish the update". One tap switches the background service, and your agents carry on in their conversations. If one is in the middle of something, or anything runs in a terminal (an editor, a server, a loop, a background job) or was left running by an agent, the app names it first and offers to wait until it is done. A few things look just like an empty terminal, such as a script waiting for a single key, so have a quick look before you switch.
+- **A terminal says "working" while a command runs in it**, also one that prints nothing (`sleep`, a quiet build), and no longer just because you opened it on another screen, changed its size or typed. A development server that waits for requests is not working, and neither is `tail -f`.
+- **Choose the agent when you start one from the Agents page:** "Another agent" in the New agent menu.
 - **The phone feels like one app.** An agent slides over the list and follows your finger back, bars and background no longer flash, and the list is where you left it. Words fade out under the clock instead of running through it.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
+- **Your phone is calmer while agents work:** the screen's edge lights up only when an agent needs you or failed. Settings → Appearance brings the full light back.
+- The phone sorts agents into the same groups as the computer, and the number on the Agents tab is orange instead of red.
+- **Android:** without internet the app shows "No connection" with Try again instead of an error page. If notifications are blocked, Settings → Notifications opens the phone's settings for you. A notification goes away once you answered or read it on the computer.
+- Android 8 or newer is needed now (the app did not work properly on Android 7).
+- The web app loads faster the first time: its files are sent compressed.
+- Settings → Voice shows only what dictation uses; the wake word and call models of the removed assistant are gone, and nothing listens for a wake word any more.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
 - The app's logo now appears everywhere in the app, from the menu bar to the launch screen.
-- Much less memory and processor use over a day, also while it only listens for "Hey Neural".
+- Much less memory and processor use over a day.
 - Codex and other agents without hooks show "needs you" when a menu on their screen asks something.
 - **Autopilot and its connectors are removed for good** (switched off since 0.7.0).
 
 ### Fixed
+- An agent that finishes twice has one note, not two through each other. A menu that is open when light and dark change goes along.
+- Escape after a click no longer leaves a blue ring on the button, and closes one thing at a time.
 - **Text you are reading stays where it is.** Opening a step, a change or an older part no longer moves the line under the pointer, and at the end new output only ever moves up, softly.
 - A look at the terminal and back leaves the chat where you were reading, and the pane is never empty on the way.
 - A click on the chat leaves the keyboard in the message field. It went onto the words, and what you typed next was lost.
@@ -53,11 +70,20 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - In a low pane the buttons of a request could lie on the last line of what it asked, and the first click on Deny could miss.
 - "Thinking…" no longer goes out and comes back after you send, and new steps no longer run through it.
 - A double click on Allow on the Agents page no longer opens the agent as well.
+- In a small window a long project name no longer covers or pushes out the buttons at the top.
+- Words selected by dragging stay in their pane, and typing while Neural picks up no longer ends the call.
+- "Stop and close" moves once: the question goes, then the pane.
+- Letters typed right after you picked an agent are all in its field.
 - An agent that cannot start says so at once; now and then it looked as if it was still starting.
 - What a background command writes can be read while it runs. Arabic and Hebrew answers read from the right.
 - Pictures open out of their place in the chat; a zoomed one can no longer get lost, a dark one with a clear background can be seen.
 - On the phone a chat opens at its end, and its last line is no longer behind the message field.
-- **Letters typed quickly into a terminal** could arrive in another order when the computer was busy or the connection was coming back.
+- **Keys in a terminal always arrive in the order you typed them**, also on a slow connection or a busy computer. Typed while the connection drops, they arrive once it is back, none twice; if the computer was away for longer, the app says that they were not sent.
+- **Two tabs in one browser no longer sign each other out.** With the web app open twice, both could land on the sign-in page after a while.
+- **Adding the same phone or browser again no longer fills your device list**: it takes its old place, and leftover entries of it disappear.
+- If the background service restarts while you type a command, the rest of the line is dropped and the app says so. Half a command never runs.
+- A program that does not read its input no longer holds up typing in other terminals, and pasting more than 8 MB says so instead of dropping the connection again and again.
+- **Long lines survive a narrow screen:** opening a terminal on your phone or in a small pane no longer cuts off its output for good.
 - An agent started on your phone or by another agent no longer takes the keyboard while you are writing.
 - After you dragged a divider, panes opened or closed from your phone show up at once again.
 - A link inside a PDF opens in your browser; it could replace the app before.
@@ -72,13 +98,13 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - What you type after a click in the sidebar goes to the agent in front, and a name you are typing is no longer cut off by a chat.
 - Escape, or one click outside, closes only what is on top, and a half-written problem report is still there when you come back.
 - The interface size slider no longer runs away while you drag it.
-- Remote access no longer says phones can reach this computer while it is offline, and "Hey Neural" no longer opens a call that can only fail.
+- Remote access no longer says phones can reach this computer while it is offline, and a device that is signed out from elsewhere is always told so.
 - An update that did not install says so above its notes, with a way to try again; removing a workspace says how many agents end.
 - Pointing at a note no longer puts another agent's "Open" under the pointer, and long agent names fit.
 - The cursor stays in the message field after you send, and a new card no longer takes the keys while you type.
 - Pictures reach Claude as pictures, and messages you take back are not sent later.
-- Terminal: no black boxes behind dim or italic text, readable inverse text, long lines survive a narrow pane.
-- An idle terminal no longer shows "Working" when its size changes, and a key that closes a menu no longer reaches the shell.
+- Terminal: no black boxes behind dim or italic text, readable inverse text.
+- A key that closes a menu no longer reaches the shell.
 - The project's branch and its number of changed files stand in the toolbar again; tabs with the same name are numbered.
 - Requests with a long command, or in a narrow terminal, no longer lose their Allow or appear twice.
 - On the phone, a question you swiped aside or scrolled past can still be answered, and one tap no longer turns your home folder into the project.
@@ -87,6 +113,12 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - On an Android phone the list of agents no longer runs away by itself after you answered one.
 - After Deny, "needs you" goes away in about two seconds.
 - An ended chat scrolls on the phone, and opening a file no longer pushes the window sideways.
+- The tour and the news after an update start also while an agent's question is open.
+- **The Linux app starts again**: it ended right after the start.
+- The Projects page on the phone counts terminals as terminals, not as agents.
+- The search field in the sidebar fills its width again.
+- A picture that could not be sent to an agent says why instead of disappearing.
+- Android: the screen no longer stays unlocked and awake after a call that never started, and the app's sign-in is not part of phone backups.
 
 ## [0.7.1] - 2026-12-12
 

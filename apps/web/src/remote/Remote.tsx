@@ -1,7 +1,7 @@
 import { App as AgentApp, bindCallAudio, DaemonProvider, HostUpdateWatcher, KeyText, launch as launchScreen, LaunchNote, startOver, updateNotice, useClient, useDaemon, useLaunch, type Platform } from "@neuralagent/app";
 import { DaemonClient } from "@neuralagent/protocol";
 import { parsePairLink, type RelayDevice } from "@neuralagent/remote";
-import { LogoMark, Page, detectPlatform, toast } from "@neuralagent/ui";
+import { detectPlatform, inOrder, LogoMark, Page, toast } from "@neuralagent/ui";
 import {
   ArrowClockwiseIcon,
   ArrowUpArrowDownIcon,
@@ -101,7 +101,7 @@ function useAsk(): [(a: Ask) => void, React.ReactNode] {
       size="sm"
       title={shown?.title}
       description={shown?.message}
-      actions={[{ label: "Cancel" }, { label: shown?.label ?? "OK", variant: "destructive", onClick: () => shown?.run() }]}
+      actions={inOrder({ label: shown?.label ?? "OK", variant: "destructive", onClick: () => shown?.run() }, { label: "Cancel" })}
     />
   );
   return [(a) => (setLast(a), setAsk(a)), node];
@@ -522,6 +522,7 @@ function Connected({ host, onSwitch }: { host: RelayDevice; onSwitch: () => void
         state: pushState,
         enable: enablePush,
         disable: disablePush,
+        openSettings: native ? () => native!.plugin.openNotificationSettings() : undefined,
         silent: setPushSilent,
         scope: { get: getNotifyScope, set: setNotifyScope },
         device: () => account.deviceId,

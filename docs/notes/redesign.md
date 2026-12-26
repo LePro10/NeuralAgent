@@ -120,10 +120,13 @@ browser pane, call and voice screens, update dialog. Each is rebuilt from librar
 - Layout utilities from Tailwind are fine (flex, grid, gap, size). Colours, radii, type and
   shadows come from tokens; `pnpm lint:tokens` must pass (no raw hex, no arbitrary values in app
   code). Prefer `--fg-*` through the existing Tailwind bridge (`packages/ui/ui/styles/fluid.css`).
-- New code never uses `byDesign`, `FLUID` or a `*.fluid.tsx` name. When you rebuild a screen,
-  delete its old neural branch and its twin in the same change.
+- One design, one file per component: the halves of the design before and `byDesign` are deleted, and
+  `oneDesign.test.ts` keeps it so.
 - Logic stays, markup goes: keep hooks, stores, protocol calls and pure helpers (and their
   tests). Split big files into data hook + view.
+- Buttons of a question or a form: never in an order written by hand. Where the yes stands is one switch, `YES_FIRST`
+  in `packages/ui/ui/lib/yesFirst.ts` (D125): `inOrder(yes, out)` for a Dialog's `actions`, `<Answers yes out>` for
+  buttons, `AllowDeny` and `useYesFirst` for Allow and Deny.
 - User-facing text: plain, short English. No raw protocol words on screen ("PermissionRequest").
 - Shared files (`packages/app/src/App.tsx`, `packages/ui/ui/index.ts`, `package.json`,
   `styles/app.css`, `docs/*`, `CHANGELOG.md`) belong to the orchestrator. Need a change there:

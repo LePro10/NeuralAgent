@@ -72,6 +72,23 @@
   }
 }
 
+/* ------------------------------------------------------------------ the keyboard's ring
+ * One ring, inside its button. What stands on the paper is packed close and sits in boxes that cut (a name with dots,
+ * a folding list, a pane): outside of its button a ring is cut off there, inside it cannot be. */
+.na-desk {
+  --na-ring: inset 0 0 0 2px var(--fg-focus-ring-color);
+}
+
+.na-desk :is(.fg-shell__header, .fg-shell__sidebar, .na-pane__head, .na-files__head, .fg-browser__toolbar) {
+  --fg-focus-ring-width: 2px;
+  --fg-focus-ring-offset: -2px;
+}
+
+.na-desk .fg-shell__toggle:focus-visible,
+.na-desk :is(.fg-shell__header, .fg-shell__sidebar, .na-pane__head, .na-files__head, .fg-browser__toolbar) :is(.fg-toolbar-button, .fg-segmented__item, .fg-nav__item, .fg-nav__disclosure, .fg-nav__label--button):focus-visible {
+  box-shadow: var(--na-ring);
+}
+
 /* ------------------------------------------------------------------ content
  * The toolbar floats: the content is as tall as the window and runs on under it. A page owns
  * its scrolling (DesktopPageFrame) or lays itself out (a workspace, Neural), so the shell's content
@@ -111,9 +128,9 @@
   overflow: clip;
 }
 
-/* The sidebar slides on one curve with what stands beside it (desktop/slide.ts), and the column itself
-   stands still: every part of it travels its own way. (The empty animation tells AppShell when it is over.)
-   fluid-goo gap: AppShell slides the whole column at its new width. */
+/* The sidebar comes and goes by the width of its column alone (desktop/slide.ts): it hangs on the column's end, and what
+   is beside it is laid out for what is left. (The empty animation tells AppShell when it is over.)
+   fluid-goo gap: AppShell closes the column in one step and slides sidebar and page as two bodies. */
 .na-desk[data-sidebar-motion] > .fg-shell__frame > .fg-shell__sidebar {
   transition: none;
 }
@@ -122,13 +139,12 @@
   animation: na-still 420ms linear;
 }
 
-/* What travels comes from beyond the column's edge: nothing around it cuts it off on the way. */
-.na-desk[data-sidebar-motion] > .fg-shell__frame > .fg-shell__main :is(.fg-shell__content, .na-bar__slot) {
-  overflow: visible;
-}
-
-.na-desk[data-sidebar-motion='expand'] .na-pane__surface {
-  overflow: visible;
+.na-desk.fg-shell.fg-shell--collapsible[data-breakpoint][data-slides] > .fg-shell__frame > .fg-shell__sidebar {
+  justify-self: end;
+  box-sizing: border-box;
+  width: var(--fg-shell-sidebar);
+  translate: none;
+  visibility: visible;
 }
 
 @keyframes na-still {
@@ -206,6 +222,11 @@
   padding: var(--fg-shell-toolbar-h) var(--na-gap) var(--na-gap);
 }
 
+.na-desk__banner .fg-banner__surface {
+  border-radius: var(--na-pane-radius);
+  corner-shape: var(--fg-corner-shape);
+}
+
 .na-desk__banner + .na-desk__page {
   --fg-shell-toolbar-h: 0px;
 }
@@ -217,7 +238,7 @@
 }
 
 /* ------------------------------------------------------------------ toolbar row
- * [corner: window buttons, sidebar toggle] [back · title] [slot: the workspace's bar] [page tools] [needs you]
+ * [corner: window buttons, sidebar toggle] [back · title] [slot: the workspace's bar] [needs you] [page tools]
  * It has no surface: it is the head of the pane under it (or of the wall). Its empty space drags the
  * window. */
 .na-desk > .fg-shell__frame > .fg-shell__main > .fg-shell__header {
@@ -225,8 +246,9 @@
   height: var(--na-row-h);
   min-height: 0;
   gap: 4px;
-  /* The pane's margin and the head's own: the title starts 16 px into the pane, the last symbol's box ends 7 px before its edge. */
-  padding: 0 calc(var(--na-gap) + 7px) 0 16px;
+  /* The pane's margin and the head's own: the title starts 16 px into the pane, the last symbol's box ends 7 px before
+     its edge. Without the sidebar it starts right of the window's buttons and the toggle. */
+  padding: 0 calc(var(--na-gap) + 7px) 0 calc(var(--na-toggle-end) + 12px);
 }
 
 .na-desk:not(.is-sidebar-collapsed) > .fg-shell__frame > .fg-shell__main > .fg-shell__header {
@@ -249,17 +271,6 @@
   height: var(--fg-control-sm);
   margin: 0;
   color: var(--fg-label-secondary);
-}
-
-.na-bar__corner {
-  display: none;
-  flex: none;
-  /* up to the toggle's end and a gap, less the row's own padding and gap */
-  width: calc(var(--na-toggle-end) + 12px - 16px - 4px);
-}
-
-.na-desk.is-sidebar-collapsed .na-bar__corner {
-  display: block;
 }
 
 .na-bar__lead {
@@ -288,6 +299,9 @@
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  /* What it cuts begins before its first word: the hover fill of a first tab or button reaches past it. */
+  margin-inline-start: -10px;
+  padding-inline-start: 10px;
 }
 
 .na-bar__slot::-webkit-scrollbar {
@@ -341,6 +355,7 @@
 /* It arrives quietly: its own opacity and size, once. */
 .na-needs {
   flex: none;
+  margin-inline-end: 8px;
   animation: na-needs-in var(--fg-duration-soft) var(--fg-ease-goo) both;
 }
 
@@ -395,6 +410,8 @@
 
 .na-side__head {
   display: grid;
+  /* The search field shrinks with the sidebar ("Ctrl K" is wider than "⌘K"). */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* The row of the window's buttons and the toggle, as high as a pane's head. */
@@ -414,6 +431,11 @@
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+/* (It opens the palette: like a button, and unlike a field, it shows the keyboard by the ring.) */
+.na-desk .fg-shell__sidebar .fg-field__control:has(:focus-visible) {
+  box-shadow: var(--na-ring);
 }
 
 .na-desk .fg-shell__sidebar .fg-field__control::before,
@@ -473,6 +495,11 @@
   background: var(--fg-nav-selection);
 }
 
+/* The list fades out at its ends: a row that is brought into sight stands clear of that. */
+.na-side__nav .fg-nav__slot {
+  scroll-margin-block: 28px;
+}
+
 /* A workspace opens in the time between two clicks, all its rows at once. */
 .na-side__nav .fg-nav__sub,
 .na-side__nav .fg-nav__sub > .fg-nav__items {
@@ -482,11 +509,6 @@
 
 .na-side__nav .fg-nav__disclosure > svg {
   transition: rotate 200ms var(--fg-ease-out);
-}
-
-/* The keyboard's ring lies inside the row: the folding list around it cuts off what is outside. */
-.na-side__nav :is(.fg-nav__item, .fg-nav__disclosure):focus-visible {
-  box-shadow: inset 0 0 0 2px var(--fg-focus-ring-color);
 }
 
 /* The number of an agent whose name is taken (as in its pane's header). */
@@ -504,10 +526,10 @@
 /* "Add workspace" sits under the rows, its symbol and text on the rows' columns. */
 .na-side__add {
   justify-content: flex-start;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
   margin-top: 2px;
-  padding-inline: 9px 8px;
+  padding-inline: 10px 8px;
   color: var(--fg-label-secondary);
   font-weight: var(--fg-weight-regular);
 }
@@ -636,6 +658,25 @@
   cursor: pointer;
 }
 
+.na-side__note {
+  margin: 0;
+  padding: 0 8px 2px;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-caption1);
+  line-height: var(--fg-leading-caption1);
+}
+
+.na-switch__cost {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-label);
+  font-size: var(--fg-text-subheadline);
+  line-height: var(--fg-leading-subheadline);
+}
+
 .na-version[data-failed] {
   color: var(--fg-system-orange-text);
 }
@@ -676,7 +717,7 @@
 
 /* What scrolls fades out under the head: the paper's own colour, so nothing is masked or blurred. */
 .na-sheet::before,
-.na-pane[data-chat] > .na-pane__surface > .na-pane__body::before {
+.na-pane[data-chat] > .na-pane__surface::before {
   content: '';
   position: absolute;
   inset: 0 0 auto;
@@ -741,12 +782,4 @@
 
 .na-page__header {
   margin-bottom: 20px;
-}
-
-/* ------------------------------------------------------------------ welcome */
-.na-welcome {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 24px 24px 12vh;
 }

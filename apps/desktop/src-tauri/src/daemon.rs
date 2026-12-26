@@ -246,9 +246,11 @@ pub fn on_app_exit() {
     }
 }
 
-/// Stops the daemon so that its host starts the newest installed version (after an update).
+/// Stops the daemon so that its host starts the newest installed version (after an update). Agents
+/// that run continue there in their conversations.
 pub fn restart_newest() -> Result<()> {
     let dir = data_dir()?;
+    let _ = std::fs::write(dir.join(crate::service::RESUME), b"");
     let _ = std::fs::write(dir.join(crate::service::RESTART), b"");
     kill(&dir)
 }

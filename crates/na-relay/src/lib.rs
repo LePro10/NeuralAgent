@@ -85,6 +85,8 @@ pub struct Relay {
     pub pairs: Ttl<String, Pair>,
     pub push: push::Push,
     pub geo: geo::Geo,
+    /// Held while tokens are looked up and replaced, so that two requests never do it at the same time.
+    pub signing_in: Mutex<()>,
     limiter: Mutex<HashMap<IpAddr, (i64, u32)>>,
 }
 
@@ -112,6 +114,7 @@ impl Relay {
             codes: Ttl::default(),
             access: Ttl::default(),
             pairs: Ttl::default(),
+            signing_in: Mutex::new(()),
             limiter: Mutex::new(HashMap::new()),
         })
     }
@@ -137,6 +140,11 @@ impl Relay {
     /// Forgets a device's access tokens and closes its connection.
     pub fn sign_out_device(&self, device_id: &str, reason: &str) {
         let _ = self.db.revoke_device(device_id);
+        self.end_session(device_id, reason);
+    }
+
+    /// The same for a device that stays on the list: it signed in again.
+    pub fn end_session(&self, device_id: &str, reason: &str) {
         self.access.remove_where(|a| a.device_id == device_id);
         self.hub.kick_device(device_id, reason);
     }

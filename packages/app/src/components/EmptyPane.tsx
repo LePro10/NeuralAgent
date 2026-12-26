@@ -20,8 +20,8 @@ export function useAgentChoices(): Profile[] {
   return useMemo(() => orderAgents(dedupeAgents(launchable(profiles, catalog))), [profiles, catalog]);
 }
 
-/** The agent started last in this workspace (else anywhere): the obvious choice. */
-export const useLastAgent = (workspaceId: string) => useDaemon((c) => lastUsedProfile(c.state?.sessions, workspaceId));
+/** The agent started last in this workspace (else anywhere), else the default agent (Settings → Agents): the obvious choice. */
+export const useLastAgent = (workspaceId: string) => useDaemon((c) => lastUsedProfile(c.state?.sessions, workspaceId) ?? c.state?.settings.default_profile ?? undefined);
 
 export function EmptyPane({ workspaceId, paneId, focused, actions }: { workspaceId: string; paneId: string; focused: boolean; actions: PaneActions }) {
   const agents = useAgentChoices();

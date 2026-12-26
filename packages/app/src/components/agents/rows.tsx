@@ -10,7 +10,7 @@
 // The row's menu: right click or touch and hold, Shift+F10; a swipe on touch; a button on hover
 // with a mouse.
 import type { CvPrompt, Session } from "@neuralagent/protocol";
-import { haptic } from "@neuralagent/ui";
+import { AllowDeny, haptic, useYesFirst } from "@neuralagent/ui";
 import { AgentStatusSymbol, Button, EllipsisIcon, Menu, SwipeActions, useContextMenu, type MenuEntry, type SwipeAction } from "fluid-goo";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { humanError } from "../../lib/agentReason";
@@ -235,19 +235,13 @@ const Request = ({ quick, id }: { quick: QuickAnswer; id?: string }) => (
 function Quick({ quick, agent, size, choose }: { quick: QuickAnswer; agent: string; size?: "sm"; choose: (n: string) => void }) {
   const guard = useAskGuard({});
   const what = useId();
+  const row = useYesFirst<HTMLDivElement>();
   return (
     <div className="na-ask__quick" role="group" aria-label={`${agent} asks`} aria-describedby={`${what}-title ${what}`} {...guard.props}>
       <Request quick={quick} id={what} />
       {/* The buttons answer; they must not start the row's swipe or its menu. In the chat's order. */}
-      <div className="na-ask__actions" data-ask-actions onPointerDown={(e) => e.stopPropagation()}>
-        {quick.deny && (
-          <Button variant="soft" size={size} onClick={() => choose(quick.deny!)}>
-            Deny
-          </Button>
-        )}
-        <Button variant="primary" size={size} onClick={() => choose(quick.allow)}>
-          Allow
-        </Button>
+      <div ref={row} className="na-ask__actions" data-ask-actions onPointerDown={(e) => e.stopPropagation()}>
+        <AllowDeny size={size} onAllow={() => choose(quick.allow)} onDeny={quick.deny ? () => choose(quick.deny!) : undefined} />
       </div>
       <AskRoom guard={guard} size={size} />
     </div>

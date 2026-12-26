@@ -407,13 +407,21 @@ fn access_for(r: &Relay, user: &User, device: &Device) -> String {
 
 fn new_device(r: &Relay, user: User, d: &NewDevice) -> ApiResult<Tokens> {
     let refresh = token();
-    let device =
+    let one_at_a_time = r.signing_in.lock();
+    let added =
         r.db.add_device(&user.id, d.name.trim(), &d.platform, &d.kind, d.pubkey.as_deref(), &hash(&refresh))
             .map_err(|e| ApiError::bad(e.to_string()))?;
+    // It was signed in before: that sign-in is over. "Signed out" would make the device forget the new one.
+    for id in &added.ended {
+        r.end_session(id, crate::hub::REPLACED);
+    }
+    let device = added.device;
+    let access = access_for(r, &user, &device);
+    drop(one_at_a_time);
     let _ = r.db.bump("signins", 1);
     // The account's other devices list the new one right away (e.g. the computer that showed the QR).
     r.hub.presence(r, &user.id);
-    Ok(Tokens { access: access_for(r, &user, &device), refresh, expires_in: ACCESS_TTL, device_id: device.id, user })
+    Ok(Tokens { access, refresh, expires_in: ACCESS_TTL, device_id: device.id, user })
 }
 
 #[derive(Deserialize)]
@@ -468,6 +476,7 @@ pub struct RefreshBody {
 pub async fn refresh(State(r): State<Arc<Relay>>, v: crate::telemetry::Visitor, Json(b): Json<RefreshBody>) -> ApiResult<Json<Tokens>> {
     let ip = v.ip;
     r.limit(ip)?;
+    let _one_at_a_time = r.signing_in.lock();
     let device = match r.db.refresh(&hash(&b.refresh))? {
         Refresh::Ok(d) => d,
         Refresh::Reused(d) => {

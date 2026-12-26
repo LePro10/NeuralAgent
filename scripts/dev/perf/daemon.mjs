@@ -273,7 +273,7 @@ export class FakeDaemon {
 
   onMsg(sock, m) {
     const reply = (x) => sock.write(frame(JSON.stringify(x)));
-    if (m.t === "hello") return reply({ t: "hello_ok", v: 1, daemon_version: "0.7.1", host: { host_id: "perf", name: "Perf", os: "macos", home: "/Users/perf" }, features: ["cv_stop_task", "attention_by"] });
+    if (m.t === "hello") return reply({ t: "hello_ok", v: 1, daemon_version: "0.7.1", host: { host_id: "perf", name: "Perf", os: "macos", home: "/Users/test" }, features: ["cv_stop_task", "attention_by"] });
     if (m.t === "sub") return reply({ t: "snapshot", seq: this.seq, state: this.state });
     if (m.t === "ping") return reply({ t: "pong", at: m.at });
     if (m.t !== "req") return;

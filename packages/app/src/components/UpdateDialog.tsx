@@ -3,6 +3,7 @@
 // new in <version>" for the running version (Settings → About, the version in the sidebar). State:
 // lib/updates.ts. Frame and notes are shared with "What's new" after an update (components/tour/).
 // It waits while a start moment (What's new, a tour) is on screen, then comes up by itself.
+import { inOrder } from "@neuralagent/ui";
 import { Banner, Button, Progress } from "fluid-goo";
 import { useEffect, useRef } from "react";
 import { usePlatform } from "../lib/store";
@@ -42,8 +43,7 @@ export function UpdateDialog() {
       : undefined;
 
   const actions: NotesAction[] = offer
-    ? [
-        { label: "Later", disabled: u.installing },
+    ? inOrder<NotesAction>(
         {
           label: web ? "Reload" : u.installError ? "Try again" : "Install now",
           preferred: true,
@@ -51,8 +51,9 @@ export function UpdateDialog() {
           disabled: u.installing,
           onClick: () => applyUpdate(),
         },
-      ]
-    : [{ label: "Changelog", keepOpen: true, onClick: () => platform.openExternal(CHANGELOG_URL) }, { label: "Done", preferred: true }];
+        { label: "Later", disabled: u.installing },
+      )
+    : inOrder<NotesAction>({ label: "Done", preferred: true }, { label: "Changelog", keepOpen: true, onClick: () => platform.openExternal(CHANGELOG_URL) });
 
   // Above the notes, which scroll: how far it is, or that it did not work, is always in sight.
   const state =
@@ -79,7 +80,7 @@ export function UpdateDialog() {
             ) : undefined
           }
         >
-          {svc.error ?? "It switches to this version by itself as soon as no agent or terminal is running."}
+          {svc.error ?? "It switches to this version by itself once nothing runs any more, or with “Finish the update” in the sidebar."}
         </Banner>
       )}
       {notes === "failed" ? (

@@ -4,6 +4,7 @@ export * from './StreamingText';
 export * from './Sources';
 export * from './Message';
 export * from './Thinking';
+export * from './Ask';
 export * from './ConfirmCard';
 export * from './Waveform';
 export * from './Composer';

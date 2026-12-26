@@ -9,6 +9,8 @@ import { openLayerCount } from "@neuralagent/ui";
 interface NeuralAgentPlugin {
   pushState(): Promise<{ available: boolean; permission: "granted" | "denied" | "prompt" }>;
   pushToken(): Promise<{ token: string }>;
+  /** APKs before this reject. */
+  openNotificationSettings(): Promise<void>;
   dropToken(): Promise<void>;
   setStatus(o: { computer: string; running: number; working: number; waiting: number }): Promise<void>;
   setNames(o: { json: string }): Promise<void>;

@@ -281,4 +281,27 @@ export const cases = [
       await t.until(async () => !(await rows(e)).some((r) => r.id === s.id("wall0")), "the row stays", 9000);
     },
   },
+  {
+    name: "New agent: the default agent at once, every other one under Another agent with the same workspaces",
+    async run(e, t) {
+      await open(e, t);
+      const items = () => e.js(`return [...document.querySelectorAll('[role="menuitem"]')].filter((m) => m.checkVisibility()).map((m) => m.innerText.trim())`);
+      await e.click("New agent");
+      const first = await t.until(async () => ((await items()).length ? items() : null), "the menu does not open");
+      t.ok(first.includes("Another agent") && first.at(-1) === "Install agents…", `the menu says ${first}`);
+      const spaces = first.slice(0, first.indexOf("Another agent"));
+      t.ok(spaces.length > 0, "no workspace for the default agent");
+      await sleep(400);
+      await e.click("Another agent");
+      const second = await t.until(async () => ((await items()).length > first.length ? (await items()).filter((x) => !first.includes(x)) : null), "the other agents do not open");
+      await sleep(400);
+      await e.click(second[0]);
+      await t.until(async () => (await items()).filter((x) => x === spaces[0]).length === 2, "the other agent has not the same workspaces");
+      for (let i = 0; i < 3 && (await items()).length; i++) {
+        await e.key("escape");
+        await sleep(300);
+      }
+      t.equal(await items(), [], "the menu stays");
+    },
+  },
 ];

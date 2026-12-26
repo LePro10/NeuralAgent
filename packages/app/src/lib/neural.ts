@@ -1,6 +1,9 @@
 import type { NeuralObs, NeuralState, NeuralTask, NeuralTaskStatus, ObsKind, OrchMessage, State } from "@neuralagent/protocol";
 import type { Activity } from "@neuralagent/ui";
 
+/** "Hey Neural" was heard, and there is nobody to talk to. */
+export const NO_CALL = "Neural cannot take calls: it has no model yet.";
+
 /** What an older daemon (no Neural v2) sends: nothing. */
 export const EMPTY_NEURAL: NeuralState = { mode: "active", tasks: [], notes: [], observations: [], pending: [], summary_upto: 0 };
 

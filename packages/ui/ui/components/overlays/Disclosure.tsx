@@ -1,30 +1,26 @@
 /**
- * Inline editing instead of a sheet. A row that opens its content right
- * under itself — like the date and time pickers in iOS Settings: the rows
- * below slide down, nothing covers the screen, a second tap closes it.
+ * Disclosure and InlinePicker, same props as ours.
  *
- * `Disclosure` takes any content; `InlinePicker` is the common case — pick
- * one of a few values (times, durations, colours) from chips or a short list.
- * While open, the row's value shows in the place's signal colour, so it is
- * clear which row the open area belongs to.
+ * Disclosure is one item of Fluid Goo's Accordion (its markup and classes: `fg-accordion__trigger`,
+ * accent symbol, `__meta` for the value, the chevron that turns, the panel that opens on
+ * `grid-template-rows`). The package's Accordion is not used itself because ours is a single,
+ * optionally controlled row with a value and a detail line. While open the value wears the accent.
+ * Content mounts while open (and while it closes).
  *
- * Use inside a <List> (separators line up) or on its own.
+ * InlinePicker: chips are Fluid Goo buttons (`soft`, the chosen one `primary`); the list is
+ * Fluid Goo's inline list (`fg-list--inline` rows, checkmark trailing).
  */
-import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronDown, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
-import { SPRING } from '../../lib/motion';
-import { byDesign } from '../../lib/design';
-import { FluidDisclosure, FluidInlinePicker } from './Disclosure.fluid';
+import { CheckmarkIcon, ChevronRightIcon } from 'fluid-goo';
+import { usePresence } from './fluidParts';
 
-/** Height settles without overshoot; content follows a beat later. */
-const OPEN = { ...SPRING.sheet, damping: 40 };
+export interface PickerOption<T extends string> { value: T; label: string; detail?: string }
 
-function NeuralDisclosure({ title, value, Icon, detail, open: controlled, onOpenChange, defaultOpen = false, children, className }: {
+export function Disclosure({ title, value, Icon, detail, open: controlled, onOpenChange, defaultOpen = false, children, className }: {
   title: ReactNode;
-  /** Current value at the right ("17:30", "Weekly"). Turns to the signal colour while open. */
   value?: ReactNode;
   Icon?: LucideIcon;
   detail?: ReactNode;
@@ -38,67 +34,38 @@ function NeuralDisclosure({ title, value, Icon, detail, open: controlled, onOpen
   const open = controlled ?? own;
   const id = useId();
   const set = (v: boolean) => { haptic('select'); if (controlled === undefined) setOwn(v); onOpenChange?.(v); };
+  const { mounted } = usePresence(open, 420);
   return (
-    <div className={className} data-lead={Icon ? '' : undefined}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => set(!open)}
-        className="flex min-h-[46px] w-full items-center gap-3 px-3.5 py-2 text-left transition-colors duration-150 hover:bg-fill-1 active:bg-fill-2 active:duration-0"
-      >
-        {Icon && <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-tile bg-fill-3 text-ink"><Icon size={14} strokeWidth={1.7} /></span>}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-body leading-snug text-bright">{title}</span>
-          {detail && <span className="mt-px block truncate text-detail text-dim">{detail}</span>}
-        </span>
-        {value !== undefined && (
-          <span className={cn('shrink-0 text-small tabular transition-colors duration-300', open ? 'text-tab' : 'text-dim')}>{value}</span>
-        )}
-        <motion.span className="-mr-1 text-faint" animate={{ rotate: open ? 180 : 0 }} transition={OPEN}>
-          <ChevronDown size={15} strokeWidth={1.75} />
-        </motion.span>
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            id={id}
-            key="panel"
-            className="overflow-hidden"
-            initial={{ height: 0 }}
-            animate={{ height: 'auto', transition: OPEN }}
-            exit={{ height: 0, transition: { ...OPEN, stiffness: 520 } }}
-          >
-            <motion.div
-              initial={{ opacity: 0, y: -6, filter: 'blur(4px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.34, delay: 0.05, ease: [0.22, 1, 0.36, 1] } }}
-              exit={{ opacity: 0, transition: { duration: 0.1 } }}
-              className="px-3.5 pt-0.5 pb-3"
-            >
-              {children}
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <div className={cn('fg-accordion fg-accordion--plain', className)} data-lead={Icon ? '' : undefined}>
+      <div className={cn('fg-accordion__item', Icon && 'has-icon', open && 'is-open')}>
+        <button type="button" id={`${id}-t`} className="fg-accordion__trigger !min-h-[46px]" aria-expanded={open} aria-controls={id} onClick={() => set(!open)}>
+          {Icon && <span className="fg-accordion__icon" aria-hidden="true"><Icon strokeWidth={1.75} /></span>}
+          <span className="fg-accordion__title min-w-0">
+            <span className="block truncate">{title}</span>
+            {detail && <span className="block truncate" style={{ color: 'var(--fg-label-secondary)', fontSize: 'var(--fg-text-footnote)', fontWeight: 'var(--fg-weight-regular)' }}>{detail}</span>}
+          </span>
+          {value !== undefined && (
+            <span className="fg-accordion__meta shrink-0" style={{ color: open ? 'var(--fg-accent)' : undefined, transition: 'color .3s var(--fg-ease-out)' }}>{value}</span>
+          )}
+          <span className="fg-accordion__chevron" aria-hidden="true"><ChevronRightIcon size={13} weight="bold" /></span>
+        </button>
+        <div id={id} role="region" aria-labelledby={`${id}-t`} className="fg-accordion__panel" inert={!open || undefined}>
+          <div className="fg-accordion__inner">
+            <div className="fg-accordion__content">{mounted && children}</div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
 
-export interface PickerOption<T extends string> { value: T; label: string; detail?: string }
-
-/**
- * Pick one value inline. `chips` (default) for short values like times;
- * `list` for longer labels. Picking closes it after a short beat, so you
- * see the choice land.
- */
-function NeuralInlinePicker<T extends string>({ title, value, options, onChange, Icon, kind = 'chips', format, open, onOpenChange, className }: {
+export function InlinePicker<T extends string>({ title, value, options, onChange, Icon, kind = 'chips', format, open, onOpenChange, className }: {
   title: ReactNode;
   value: T;
   options: PickerOption<T>[];
   onChange: (v: T) => void;
   Icon?: LucideIcon;
   kind?: 'chips' | 'list';
-  /** Text of the current value at the right (defaults to the option's label). */
   format?: (v: T) => ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -117,46 +84,27 @@ function NeuralInlinePicker<T extends string>({ title, value, options, onChange,
     <Disclosure title={title} Icon={Icon} value={format ? format(value) : current?.label} open={isOpen} onOpenChange={setOpen} className={className}>
       {kind === 'chips' ? (
         <div role="radiogroup" className="flex flex-wrap gap-1.5">
-          {options.map((o, i) => {
+          {options.map((o) => {
             const on = o.value === value;
             return (
-              <motion.button
-                key={o.value}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => pick(o.value)}
-                initial={{ opacity: 0, scale: 0.92 }}
-                animate={{ opacity: 1, scale: 1, transition: { duration: 0.2, delay: 0.05 + i * 0.022, ease: [0.22, 1, 0.36, 1] } }}
-                className={cn(
-                  'pressable h-8 rounded-full px-3 text-chip tabular',
-                  on ? 'bg-bright text-bg shadow-lit' : 'bg-fill-1 text-ink shadow-edge hover:bg-fill-2 hover:text-bright',
-                )}
-              >
+              <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => pick(o.value)}
+                className={cn('fg-button fg-button--sm tabular-nums', on ? 'fg-button--primary' : 'fg-button--soft')}>
                 {o.label}
-              </motion.button>
+              </button>
             );
           })}
         </div>
       ) : (
-        <div role="radiogroup" className="-mx-1.5 overflow-hidden rounded-field">
-          {options.map((o, i) => {
+        <div role="radiogroup" className="fg-list fg-list--inline">
+          {options.map((o) => {
             const on = o.value === value;
             return (
-              <motion.button
-                key={o.value}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => pick(o.value)}
-                initial={{ opacity: 0, y: -3 }}
-                animate={{ opacity: 1, y: 0, transition: { duration: 0.2, delay: 0.04 + i * 0.02 } }}
-                className="flex min-h-10 w-full items-center gap-2.5 rounded-item px-1.5 text-left text-chip text-bright transition-colors hover:bg-fill-2 active:bg-fill-3"
-              >
-                <span className="grid w-4 place-items-center text-tab">{on && <Check size={14} strokeWidth={2.3} />}</span>
-                <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                {o.detail && <span className="text-meta text-dim">{o.detail}</span>}
-              </motion.button>
+              <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => pick(o.value)}
+                className="fg-list__row w-full border-0 bg-transparent text-left font-[inherit] hover:bg-[var(--fg-fill-quaternary)]">
+                <span className="fg-list__text"><span className="fg-list__label truncate">{o.label}</span></span>
+                {o.detail && <span className="fg-list__trailing">{o.detail}</span>}
+                <span className="grid w-4 shrink-0 place-items-center" style={{ color: 'var(--fg-accent)' }}>{on && <CheckmarkIcon size={13} weight="bold" />}</span>
+              </button>
             );
           })}
         </div>
@@ -164,6 +112,3 @@ function NeuralInlinePicker<T extends string>({ title, value, options, onChange,
     </Disclosure>
   );
 }
-
-export const Disclosure = byDesign(NeuralDisclosure, FluidDisclosure);
-export const InlinePicker = byDesign(NeuralInlinePicker, FluidInlinePicker);

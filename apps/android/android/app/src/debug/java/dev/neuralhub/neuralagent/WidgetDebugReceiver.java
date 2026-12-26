@@ -31,7 +31,7 @@ public class WidgetDebugReceiver extends BroadcastReceiver {
             m.put("a", i.getStringExtra("a"));
             m.put("l", i.getStringExtra("l"));
             m.put("at", String.valueOf(System.currentTimeMillis()));
-            WidgetData.glance(c, m);
+            WidgetData.glance(c, m, System.currentTimeMillis());
         } else if (i.hasExtra("pin")) {
             // Asks the launcher to place one widget (AgentWidget, NeedsYouWidget, StripWidget, UsageWidget).
             android.appwidget.AppWidgetManager.getInstance(c).requestPinAppWidget(

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LayoutNode } from "@neuralagent/protocol";
-import { ALONE, WHOLE, css, fold, layOut, nearest, px, roomPx, steady, type Units } from "./boxes.ts";
+import { ALONE, WHOLE, belowBar, css, fold, layOut, nearest, px, roomPx, steady, type Units } from "./boxes.ts";
 
 const pane = (id: string): LayoutNode => ({ type: "pane", id, content: { kind: "empty" } });
 const split = (id: string, dir: "row" | "column", sizes: number[], ...children: LayoutNode[]): LayoutNode => ({ type: "split", id, dir, sizes, children });
@@ -59,4 +59,17 @@ test("steady: nobody who is there moves in the page, whatever the layout does", 
   assert.deepEqual(steady(["a", "b"], ["a", "n", "b"]), ["a", "n", "b"]);
   assert.deepEqual(steady(["b", "a"], ["a", "n", "b", "m"]), ["b", "m", "a", "n"]);
   assert.deepEqual(steady(["a", "b"], ["n", "b"]), ["n", "b"]);
+});
+
+test("the room under the toolbar is not a way: it is a pane's, or not, from the first frame", () => {
+  const all = { x: 0, w: 1000 };
+  const alone = { ...all, y: -52, h: 852 };
+  const normal = { ...all, y: 0, h: 800 };
+  // The launcher becomes the files: nothing moves. The lone chat gets a neighbour: only its width goes.
+  assert.deepEqual(belowBar(alone, normal), normal);
+  assert.deepEqual(belowBar(alone, { ...normal, w: 496 }), normal);
+  assert.deepEqual(belowBar({ ...normal, w: 496 }, alone), { ...alone, w: 496 });
+  // From the lower half it does come up, its lower edge where it was.
+  assert.deepEqual(belowBar({ ...all, y: 404, h: 396 }, alone), { ...all, y: 404, h: 396 });
+  assert.deepEqual(belowBar({ ...all, y: -20, h: 500 }, { ...normal, h: 396 }), { ...all, y: 0, h: 480 });
 });

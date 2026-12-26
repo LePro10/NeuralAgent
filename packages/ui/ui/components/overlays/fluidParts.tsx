@@ -1,5 +1,5 @@
 /**
- * Shared pieces of the fluid overlays (D94). Not exported from the package.
+ * Shared pieces of the fluid overlays. Not exported from the package.
  *
  * Fluid Goo's own overlays portal to `document.body` and run their own Escape/focus handling.
  * Ours must portal into the Surface target (AppShell, device preview), sit in our z-order and

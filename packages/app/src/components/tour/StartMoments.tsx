@@ -8,7 +8,7 @@
 // down, while the window is hidden, or while the person is busy typing or clicking (auto only).
 // The welcome tour also waits for its anchor: on the desktop a workspace on screen (the welcome
 // screen "Add workspace" comes first), on the phone the tab bar.
-import { useLayoutMode } from "@neuralagent/ui";
+import { inOrder, useLayoutMode } from "@neuralagent/ui";
 import { useEffect, useRef, useState } from "react";
 import { useLaunch } from "../../lib/launch";
 import { TOUR_EVENT, useSettingsRoute } from "../../lib/settingsRoute";
@@ -21,7 +21,7 @@ import { ReleaseNotes } from "../ReleaseNotes";
 import { AppTour, type TourEnd } from "./AppTour";
 import { installFocusRings } from "./focusRings";
 import { useStartMoment } from "./moments";
-import { NotesSheet } from "./NotesSheet";
+import { NotesSheet, type NotesAction } from "./NotesSheet";
 import { modalUp, onScreen } from "./screen";
 
 // Rings only after keyboard use, in both shells (this overlay is mounted once for both): the tour's
@@ -182,10 +182,7 @@ export function StartMoments() {
           open={newsOpen}
           onOpenChange={(open) => !open && closeNews()}
           title="What’s new in NeuralAgent"
-          actions={[
-            { label: "Done", preferred: !news.tour },
-            ...(news.tour ? [{ label: "Show me", preferred: true, onClick: () => void (showMe.current = true) }] : []),
-          ]}
+          actions={news.tour ? inOrder<NotesAction>({ label: "Show me", preferred: true, onClick: () => void (showMe.current = true) }, { label: "Done" }) : [{ label: "Done", preferred: true }]}
         >
           <ReleaseNotes entries={news.notes} seenVersion={news.since} />
         </NotesSheet>

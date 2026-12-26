@@ -92,7 +92,13 @@ pub fn path(root: &Path, id: &str) -> Option<PathBuf> {
 /// Downloads, checks and unpacks one model. `progress` gets 0..1. A failed try leaves no
 /// partial files behind.
 pub fn download(root: &Path, spec: &Spec, progress: impl Fn(f32)) -> Result<PathBuf> {
-    let result = fetch(root, spec, progress);
+    // Another place for the same files (tests). What it sends still has to match the checksum above.
+    let base = std::env::var("NEURALAGENT_MODELS_URL").ok().filter(|u| !u.is_empty());
+    download_from(base.as_deref().unwrap_or(BASE), root, spec, progress)
+}
+
+fn download_from(base: &str, root: &Path, spec: &Spec, progress: impl Fn(f32)) -> Result<PathBuf> {
+    let result = fetch(base, root, spec, progress);
     if result.is_err() {
         let file_name = spec.url.rsplit('/').next().unwrap_or(spec.id);
         let _ = std::fs::remove_file(root.join(format!(".{file_name}.part")));
@@ -101,7 +107,7 @@ pub fn download(root: &Path, spec: &Spec, progress: impl Fn(f32)) -> Result<Path
     result
 }
 
-fn fetch(root: &Path, spec: &Spec, progress: impl Fn(f32)) -> Result<PathBuf> {
+fn fetch(base: &str, root: &Path, spec: &Spec, progress: impl Fn(f32)) -> Result<PathBuf> {
     std::fs::create_dir_all(root)?;
     let dest = root.join(spec.folder);
     if dest.exists() {
@@ -110,7 +116,7 @@ fn fetch(root: &Path, spec: &Spec, progress: impl Fn(f32)) -> Result<PathBuf> {
     let file_name = spec.url.rsplit('/').next().unwrap_or(spec.id);
     let partial = root.join(format!(".{file_name}.part"));
     {
-        let mut res = ureq::get(&format!("{BASE}/{}", spec.url)).call().context("download failed")?;
+        let mut res = ureq::get(&format!("{base}/{}", spec.url)).call().context("download failed")?;
         let total = res.body().content_length().unwrap_or(spec.size).max(1);
         let mut body = res.body_mut().as_reader();
         let mut out = std::fs::File::create(&partial)?;
@@ -159,7 +165,30 @@ fn fetch(root: &Path, spec: &Spec, progress: impl Fn(f32)) -> Result<PathBuf> {
 mod tests {
     use super::*;
 
-    /// Downloads the two small models (needs the network): `cargo test -- --ignored`.
+    /// One file from a server on this computer: checked, put in place, nothing left of a bad one.
+    #[test]
+    fn takes_only_the_file_it_expects() {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", server.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for conn in server.incoming().flatten() {
+                let mut conn = conn;
+                let _ = conn.read(&mut [0u8; 4096]);
+                let _ = conn.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 5\r\nconnection: close\r\n\r\nmodel");
+            }
+        });
+        let root = std::env::temp_dir().join(format!("na-models-local-{}", std::process::id()));
+        let good = Spec { sha256: "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4", ..*spec(VAD).unwrap() };
+        let p = download_from(&base, &root, &good, |_| {}).unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"model");
+        assert_eq!(path(&root, VAD), Some(p));
+        let other = root.join("bad");
+        assert!(download_from(&base, &other, spec(VAD).unwrap(), |_| {}).unwrap_err().to_string().contains("checksum"));
+        assert_eq!(std::fs::read_dir(&other).unwrap().count(), 0);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Downloads the two small models for real: `NA_NET=open cargo test -p na-voice -- --ignored`.
     #[test]
     #[ignore]
     fn downloads_and_checks() {

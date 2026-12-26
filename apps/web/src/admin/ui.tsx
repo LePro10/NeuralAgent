@@ -1,5 +1,6 @@
 // Small shared pieces of the admin screens, all built from Fluid Goo parts.
-import { Banner, Button, Dialog, EmptyState, Skeleton, Stat, toast } from "fluid-goo";
+import { inOrder } from "@neuralagent/ui";
+import { Banner, Button, Dialog, EmptyState, Skeleton, Stat, toast, type DialogAction } from "fluid-goo";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Count } from "./api";
 
@@ -44,8 +45,7 @@ export function useConfirm(): [(a: Ask) => void, ReactNode] {
       size="sm"
       title={shown?.title}
       description={shown?.message}
-      actions={[
-        { label: "Cancel" },
+      actions={inOrder<DialogAction>(
         {
           label: shown?.label ?? "OK",
           variant: "destructive",
@@ -57,7 +57,8 @@ export function useConfirm(): [(a: Ask) => void, ReactNode] {
             }
           },
         },
-      ]}
+        { label: "Cancel" },
+      )}
     />
   );
   return [(a) => (setLast(a), setAsk(a)), node];

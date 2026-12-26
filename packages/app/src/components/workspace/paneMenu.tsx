@@ -8,7 +8,6 @@ import {
   ArrowsCompressIcon,
   ArrowsExpandIcon,
   BubbleLeftIcon,
-  ColumnsIcon,
   DocTextIcon,
   GlobeIcon,
   PencilIcon,
@@ -48,9 +47,35 @@ export function paneTitle(content: PaneContent | undefined, session: Session | u
   return "New agent";
 }
 
-/** Split down has no symbol of its own in the library: the columns symbol, turned. */
-// fluid-goo gap: no "rows" / split-down symbol next to ColumnsIcon.
-export const RowsIcon = () => <ColumnsIcon style={{ rotate: "90deg" }} />;
+/** A window and its panes. (Four squares are the Agents page.) */
+// fluid-goo gap: no symbols for a window's layout, only three columns.
+const paneIcon = (lines: string) => () => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <rect x="3" y="4.5" width="18" height="15" rx="3.5" />
+    <path d={lines} />
+  </svg>
+);
+export const LayoutIcon = paneIcon("M12 4.5v15M12 12h9");
+export const SplitRightIcon = paneIcon("M12 4.5v15");
+export const SplitDownIcon = paneIcon("M3 12h18");
+export const EvenIcon = paneIcon("M9 4.5v15M15 4.5v15");
+/** So many panes, as they would stand (lib/layout.ts `gridOf`). */
+export function GridIcon({ n }: { n: number }) {
+  const cols = Math.ceil(Math.sqrt(n));
+  const rows = Math.ceil(n / cols);
+  const gap = n > 9 ? 1.6 : 2;
+  const h = (16 - gap * (rows - 1)) / rows;
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden>
+      {Array.from({ length: n }, (_, i) => {
+        const row = Math.floor(i / cols);
+        const inRow = Math.min(cols, n - row * cols);
+        const w = (20 - gap * (inRow - 1)) / inRow;
+        return <rect key={i} x={2 + (i % cols) * (w + gap)} y={4 + row * (h + gap)} width={w} height={h} rx={n > 4 ? 1 : 1.6} />;
+      })}
+    </svg>
+  );
+}
 
 export function paneMenu({ client, session, sid, isClaude, claudeView, zoomed, actions, compact, shown, onRename, onChanges }: {
   client: DaemonClient;
@@ -87,8 +112,8 @@ export function paneMenu({ client, session, sid, isClaude, claudeView, zoomed, a
     session?.alive && { label: "Stop", icon: <StopFillIcon />, onSelect: () => void client.req({ m: "session_stop", p: { id: session.id } }).catch(fail) },
   );
   group(
-    !shown?.split && { label: "Split right", icon: <ColumnsIcon />, shortcut: shortcut("splitRight"), onSelect: () => actions.split("row") },
-    !shown?.split && { label: "Split down", icon: <RowsIcon />, shortcut: shortcut("splitDown"), onSelect: () => actions.split("column") },
+    !shown?.split && { label: "Split right", icon: <SplitRightIcon />, shortcut: shortcut("splitRight"), onSelect: () => actions.split("row") },
+    !shown?.split && { label: "Split down", icon: <SplitDownIcon />, shortcut: shortcut("splitDown"), onSelect: () => actions.split("column") },
     !shown?.zoom && { label: zoomed ? "Restore size" : "Zoom", icon: zoomed ? <ArrowsCompressIcon /> : <ArrowsExpandIcon />, shortcut: shortcut("zoom"), onSelect: actions.zoom },
   );
   group({ label: session?.alive ? "Stop and close" : "Close", icon: <XmarkIcon />, danger: true, shortcut: shortcut("close"), onSelect: actions.close });

@@ -1,5 +1,5 @@
 /**
- * Shared bits of the fluid twins in core/ and data/ (D94): how our tones and system colours map
+ * Shared bits of core/: how our tones and system colours map
  * onto Fluid Goo's, and the `--fg-*` colours the hand-built twins paint with.
  *
  * Fluid Goo's stylesheet is unlayered, so its `fg-*` rules beat every Tailwind utility. Twins

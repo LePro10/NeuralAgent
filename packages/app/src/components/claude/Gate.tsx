@@ -16,7 +16,7 @@
  * dialog the CLI shows at that moment. An answer it refuses brings the card back, and the words.
  */
 import type { CvAnswer, CvMeta, CvOption, CvPrompt, CvQuestionItem } from "@neuralagent/protocol";
-import { toast } from "@neuralagent/ui";
+import { toast, useYesFirst } from "@neuralagent/ui";
 import { AgentAsk, Button, ChevronDownIcon, TerminalOutput, type AgentAskProps, type AskPermissionAnswer, type AskPlanAnswer, type AskQuestionAnswer } from "fluid-goo";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useClient } from "../../lib/store";
@@ -56,9 +56,12 @@ function Change({ children }: { children: ReactNode }) {
 /** One request on the glass, guarded (`useAskGuard.ts`): it never takes the focus by itself. */
 function Ask({ guard, extra, ...props }: { guard: GuardOptions; extra?: Extra } & AgentAskProps) {
   const g = useAskGuard(guard);
+  const card = useYesFirst<HTMLDivElement>();
+  const guarded = g.props.ref;
+  const ref = useCallback((el: HTMLDivElement | null) => ((card.current = el), guarded(el)), [card, guarded]);
   return (
     <>
-      <AgentAsk autoFocus={false} {...props} {...g.props} />
+      <AgentAsk autoFocus={false} {...props} {...g.props} ref={ref} />
       {extra && <AskExtra actions={g.actions} extra={extra} />}
       <AskRoom guard={g} />
     </>

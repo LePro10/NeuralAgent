@@ -4,7 +4,7 @@
 // same through the daemon: `host_system` for the service and `host_ui` "system.status" (answered
 // by the desktop app while it is open) for permissions.
 import type { DaemonClient, HostSystem, KeepAwake } from "@neuralagent/protocol";
-import { toast } from "@neuralagent/ui";
+import { Answers, toast } from "@neuralagent/ui";
 import { Badge, Banner, Button, Menu, SettingRow, SettingsGroup, Skeleton } from "fluid-goo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useKept } from "../../lib/kept";
@@ -280,14 +280,18 @@ function Guide({ api, status, ids, onDone, onRestart, canRestart }: { api: Syste
       tone="info"
       title={`Step ${step} of ${ids.length}: ${current.title}`}
       actions={
-        <>
-          <Button size="sm" onClick={() => void api.request(current.id).catch(fail)}>
-            Open again
-          </Button>
-          <Button size="sm" variant="soft" onClick={() => setSkipped((s) => [...s, current.id])}>
-            Skip
-          </Button>
-        </>
+        <Answers
+          yes={
+            <Button size="sm" onClick={() => void api.request(current.id).catch(fail)}>
+              Open again
+            </Button>
+          }
+          out={
+            <Button size="sm" variant="soft" onClick={() => setSkipped((s) => [...s, current.id])}>
+              Skip
+            </Button>
+          }
+        />
       }
     >
       {HOW[current.id] ?? current.detail} This page goes on by itself once it is on.

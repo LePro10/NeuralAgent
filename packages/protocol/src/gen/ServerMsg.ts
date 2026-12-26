@@ -14,7 +14,12 @@ export type ServerMsg = { "t": "hello_ok", v: number, daemon_version: string, ho
 /**
  * [`DAEMON_FEATURES`]; absent from older daemons.
  */
-features?: Array<string>, } | { "t": "res", id: number, ok: boolean, r?: JsonValue, err?: ApiError, } | { "t": "snapshot", seq: number, state: State, } | { "t": "ev", seq: number, ev: Event, } | { "t": "term", sid: string, seq: number, d: string, } | { "t": "term_reset", sid: string, snapshot: string, seq: number, cols: number, rows: number, } | { "t": "pong", at: number, } | { "t": "call", ev: CallEvent, } | { "t": "cv", sid: string, ev: CvEvent, 
+features?: Array<string>, 
+/**
+ * A new value with every start of the daemon: whatever ran in a terminal before is gone, so
+ * input meant for it must not be sent any more. Absent from older daemons.
+ */
+run?: string, } | { "t": "res", id: number, ok: boolean, r?: JsonValue, err?: ApiError, } | { "t": "snapshot", seq: number, state: State, } | { "t": "ev", seq: number, ev: Event, } | { "t": "term", sid: string, seq: number, d: string, } | { "t": "term_reset", sid: string, snapshot: string, seq: number, cols: number, rows: number, } | { "t": "pong", at: number, } | { "t": "call", ev: CallEvent, } | { "t": "cv", sid: string, ev: CvEvent, 
 /**
  * Set for a subagent's transcript (attached with `agent`).
  */

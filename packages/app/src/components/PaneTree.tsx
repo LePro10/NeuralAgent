@@ -11,10 +11,11 @@
 // sizes are saved once, on release. A zoomed pane covers the wall; the others stay mounted under it.
 import type { LayoutNode } from "@neuralagent/protocol";
 import { memo, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
-import { ALONE, WHOLE, css, fold, layOut, nearest, px, roomPx, steady, type Box, type Px, type Seam, type Units } from "../lib/boxes";
+import { ALONE, WHOLE, belowBar, css, fold, layOut, nearest, px, roomPx, steady, type Box, type Px, type Seam, type Units } from "../lib/boxes";
 import { leastShare, moveDivider, panes } from "../lib/layout";
 import { Pane } from "./Pane";
 import { settle } from "./desktop/settling";
+import { useSelectionInPane } from "./workspace/selection";
 import { WallMotion, canMove, hold, type Move } from "./workspace/wallMotion";
 import type { PaneActions } from "./workspace/useWorkspace";
 import { WallFlag, WallShownContext } from "./workspace/wallShown";
@@ -80,7 +81,9 @@ export function PaneTree({ node: root, ctx }: { node: LayoutNode; ctx: TreeCtx }
       leavingTo.current.clear();
       setStage((s) => (s.going.size ? { ...s, going: new Map(), order: s.order.filter((id) => s.nodes.has(id)) } : s));
     };
-    if (!shown.get() || !canMove()) {
+    // One pane in place of another over the whole wall is another place, as another tab is: a cut.
+    const other = !!was.zoomed && !!ctx.zoomed && was.zoomed !== ctx.zoomed;
+    if (!shown.get() || !canMove() || other) {
       motion.stop();
       return done();
     }
@@ -100,7 +103,7 @@ export function PaneTree({ node: root, ctx }: { node: LayoutNode; ctx: TreeCtx }
         const by = nearest(to, both(then));
         from = by ? fold(to, there.get(by)!, seen(by) ?? then.get(by)!, u.gap) : to;
       }
-      moves.push({ el, from, to, over: id === ctx.focused || id === was.zoomed || id === ctx.zoomed });
+      moves.push({ el, from: belowBar(from, to), to, at: now.at.get(id), over: id === ctx.focused || id === was.zoomed || id === ctx.zoomed });
     }
     for (const id of going.keys()) {
       const el = tiles.current.get(id);
@@ -116,11 +119,12 @@ export function PaneTree({ node: root, ctx }: { node: LayoutNode; ctx: TreeCtx }
       moves.push({ el, from, to, over: id === was.zoomed });
     }
     const covered = ctx.zoomed && ctx.zoomed !== was.zoomed ? [...tiles.current].filter(([id]) => id !== ctx.zoomed).map(([, el]) => el) : [];
-    motion.play(moves, covered, done);
+    motion.play(moves, covered, u, done);
     // What the boxes are made of; the rest is read as it is at that moment.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boxes, ctx.zoomed, ctx.alone]);
   useLayoutEffect(() => () => motion.stop(), [motion]);
+  useSelectionInPane(wall);
 
   const startDrag = (seam: Seam) => (e: RPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;

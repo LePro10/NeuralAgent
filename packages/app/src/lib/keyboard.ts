@@ -1,7 +1,22 @@
 // Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the
 // launcher's first row); not while somebody walks the tab strip with the arrow keys: there the panes
 // change under it, and Enter goes into the one that is shown.
+//
+// One rule for every shortcut of the app: what is on top has the keyboard. While a dialog, Settings, the palette or
+// another layer is open, the page under it hears none of them (`layerWithKeys`; desktop/shortcuts.ts says what works in
+// a layer). A menu is no layer: a shortcut closes it and does its work, as the menu's own rows say it will.
+import { dismissTopOverlay, getOpenOverlays } from "fluid-goo";
 import { useEffect, useRef, type MouseEvent } from "react";
+import { keysOf, type KeyLayer } from "./keyLayer";
+import { useSettingsRoute } from "./settingsRoute";
+
+/** The layer that has the keyboard; null: the page has it. (The picture viewer and a call are the app's own, the rest is in the library's register.) */
+export const layerWithKeys = (): KeyLayer | null => keysOf(getOpenOverlays().map((o) => o.kind), useSettingsRoute.getState().open, !!document.querySelector(".cc-viewer, [data-na-covers]"));
+
+/** A shortcut of the page closes the menus that are open over it. */
+export function closeMenus() {
+  for (let n = getOpenOverlays().length; n > 0 && !layerWithKeys(); n--) if (!dismissTopOverlay()) return;
+}
 
 /** Files: the text being edited, else the folder, else (the folder put aside) the file. */
 const FILES = ".na-file__editor textarea, .na-files:not(:has(.na-file__editor)) .na-files__side:not([inert]) .na-files__scroll, .na-files:not(:has(.na-file__editor)) .na-files__side[inert] ~ .na-files__viewer .na-file__body";
@@ -37,6 +52,31 @@ export function whenKeysFree(take: () => void): () => void {
   return () => cancelAnimationFrame(frame);
 }
 
+/** The question that was just answered has left the window: what it asked about does not move behind it. */
+export async function questionGone() {
+  for (const end = performance.now() + 1000; document.querySelector(".fg-dialog") && performance.now() < end; ) await new Promise(requestAnimationFrame);
+}
+
+/**
+ * The pane one works in is the one with the keyboard, also when Tab or a screen reader took it there. `focus` into a pane
+ * that is not the one in use: true when a person went there, and then what they chose keeps the keyboard, it does not go on
+ * to the pane's field. What the app or a closing menu gives back is not such a way.
+ */
+let tabbed = false;
+let went: EventTarget | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", (e) => (tabbed = e.key === "Tab" && !e.metaKey && !e.ctrlKey), true);
+  window.addEventListener("pointerdown", () => (tabbed = false), true);
+}
+export function wentTo(focus: { target: EventTarget; relatedTarget: EventTarget | null }): boolean {
+  const from = focus.relatedTarget;
+  if (!tabbed && !(from instanceof Element && from.isConnected && from.closest("#root") && !from.closest('[role="menu"], [role="dialog"]'))) return false;
+  went = focus.target;
+  return true;
+}
+/** Somebody went to this place of the pane that `field` is in, and is still there. */
+export const isThere = (field: Element | null | undefined) => !!went && went === document.activeElement && !!field && field.closest(".na-pane") === document.activeElement!.closest(".na-pane");
+
 /** So long after a letter somebody is still in the middle of writing. */
 const WRITING_MS = 2000;
 let wrote: { into: Element; at: number } | null = null;
@@ -66,6 +106,50 @@ export function focusField(el: Element | null | undefined) {
 const CONTROL = "a, button, input, textarea, select, summary, iframe, [contenteditable], [role]:not([role=article], [role=region], [role=group], [role=log], [role=figure], [role=presentation])";
 /** Something of a chat that has the keyboard only because it was clicked, or to scroll it (a turn, a block of code): nothing is typed or pressed there. */
 export const onlyRead = (el: Element) => !!el.closest(".cc-scroll") && !el.matches(CONTROL);
+
+/**
+ * Letters typed for a pane that is still on its way (`coming`: its workspace is being built; or the palette it was
+ * chosen in is just leaving) wait here and are in its field as soon as it has the keyboard.
+ */
+let early = "";
+let looking = 0;
+let look = () => {};
+export function typeEarly(letter: string, coming: () => boolean) {
+  early = letter === "Backspace" ? early.slice(0, -1) : early + letter;
+  if (looking) return;
+  const end = performance.now() + 3000;
+  look = () => {
+    cancelAnimationFrame(looking);
+    looking = 0;
+    const at = document.activeElement;
+    // (Somebody writes in something else by now, or opened it: the letters were not for that.)
+    const elsewhere = !!layerWithKeys() || (!!at?.matches("input, textarea, [contenteditable]") && !keysFree(at) && !at.closest(FRONT_PANE));
+    if (elsewhere || performance.now() > end) return void (early = "");
+    const field = coming() ? null : frontField();
+    if (!field) return void (looking = requestAnimationFrame(look));
+    const letters = early;
+    early = "";
+    if (letters) document.execCommand("insertText", false, letters);
+  };
+  looking = requestAnimationFrame(look);
+}
+/** Letters are waiting (they are put in now if their field is there): the next one goes after them. */
+export const typedEarly = () => looking > 0 && (look(), looking > 0);
+
+/** The keyboard goes to the pane in front if nobody has it; its field, when it takes letters. */
+export function frontField(): HTMLElement | null {
+  const at = document.activeElement;
+  if (!at || at === document.body || at.closest(FLOATS)) focusFrontPane();
+  const now = document.activeElement;
+  return now instanceof HTMLElement && now.matches("textarea, input") && now.closest(FRONT_PANE) ? now : null;
+}
+/** The pane in front is there and what it has for letters is not yet (a chat that is being read). */
+export const fieldComing = () => {
+  const pane = document.querySelector(FRONT_PANE);
+  return !!pane && !pane.querySelector(FIELD);
+};
+/** Nobody has the keyboard: it is on the page itself, or in something that is on its way out. */
+export const keysFree = (at: EventTarget | null) => at === document.body || (at instanceof Element && !!at.closest(FLOATS) && !layerWithKeys());
 
 const FRONT_PANE = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind]) .na-pane[data-focused]";
 /** The pane in front gets the keyboard. */

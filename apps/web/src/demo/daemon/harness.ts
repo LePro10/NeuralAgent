@@ -10,7 +10,10 @@ export interface Probe {
   close(): void;
 }
 
-const settle = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Only says what hung. Never a measure of speed: 60 ms of work take seconds on a busy machine. */
+const HUNG = 30_000;
+
+const tick = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Open a connection, say hello, subscribe and wait for the snapshot. `drive`: virtual time moves on while a request waits (handlers that sleep on the world clock). */
 export async function open(w: DemoWorld, view: DemoView = "desk", drive = false): Promise<Probe> {
@@ -30,7 +33,7 @@ export async function open(w: DemoWorld, view: DemoView = "desk", drive = false)
   // the machine is. A ping's answer comes after everything sent before it. The task in front lets promise continuations
   // of the last `advance` queue their messages first.
   const drain = async () => {
-    await settle(0);
+    await tick(0);
     const at = -++pings; // never the time of a real ping
     await new Promise<void>((resolve) => {
       pongs.set(at, resolve);
@@ -38,14 +41,14 @@ export async function open(w: DemoWorld, view: DemoView = "desk", drive = false)
     });
     pongs.delete(at);
   };
-  const until = async (pred: () => boolean, ms = 3000) => {
+  const until = async (pred: () => boolean, ms = HUNG) => {
     const t0 = Date.now();
     while (!pred()) {
       if (Date.now() - t0 > ms) throw new Error("timed out waiting");
-      await settle(4);
+      await tick(4);
     }
   };
-  const req = (m: string, p?: unknown, ms = 3000) =>
+  const req = (m: string, p?: unknown, ms = HUNG) =>
     new Promise<any>((resolve, reject) => {
       const i = id++;
       const timer = setTimeout(() => {

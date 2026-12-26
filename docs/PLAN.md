@@ -133,7 +133,7 @@ Each device holds an X25519 identity key (OS keychain / Android Keystore-wrapped
 IndexedDB non-extractable). Session: client ephemeral + static keys × host static key →
 HKDF-SHA256 → two AES-256-GCM keys, 96-bit counter nonces, replay window. Host checks the
 client's static key against the account's device list. QR pairing additionally pins the
-host key fingerprint. Honest limits in DECISIONS D28 and `ADMIN-HANDBUCH.md` (server ships the web code; protects
+host key fingerprint. Honest limits in DECISIONS D28 (server ships the web code; protects
 against passive reading, not against a compromised server).
 
 ## 4. Milestones
@@ -148,7 +148,7 @@ feature matrix → polish → update STATUS → commit + push.
 | M2 | Catalog, detection, one-click install, profiles, hooks/status, dashboard, notifications | Claude/Codex status via hooks verified live; install of a missing CLI works in a pane |
 | M3 | Voice: STT engine + system-wide push-to-talk + wake word "Hey Neural"; STT/TTS benchmark | dictation types into any app; wake word triggers; numbers in DECISIONS |
 | M4 | Git + worktrees, browser preview, MCP, usage & cost, session search + resume, tray, keep-awake, Discord | each feature used on a real project |
-| M5 | Relay + accounts + access requests + admin + E2E + pairing + pull deploy on .96 | second test user isolated (tests), approve flow incl. mails, live unlock |
+| M5 | Relay + accounts + access requests + admin + E2E + pairing + pull deploy | second test user isolated (tests), approve flow incl. mails, live unlock |
 | M6 | Web remote/PWA + APK (Capacitor) + push + widget + tile + mobile layout | APK in emulator controls agents live, push tap opens the agent |
 | M7 | Orchestrator: chat + live call (local STT/TTS, barge-in, AEC), lock-screen call on Android | end-to-end test by text and by voice passes, < 1 s latency logged |
 | M8 | Swarm | team of 4 hands off tasks, messages visible on desktop + phone |
@@ -161,7 +161,7 @@ feature matrix → polish → update STATUS → commit + push.
 * macOS app runs; Windows/Linux builds green in CI (marked "built, not manually tested").
 * Releases on `agent.neuralhub.dev`, auto-update works.
 * APK in emulator: paired, live control, orchestrator chat + call, push, widget, tile.
-* Relay on .96 with pull deployment.
+* Relay with pull deployment.
 * E2E test (text + voice) passes: orchestrator starts an agent in folder X with prompt Y, pane
   appears on desktop and in the APK, output + done status + push come back.
 * Account flow fully tested with a second user; isolation proven by tests.

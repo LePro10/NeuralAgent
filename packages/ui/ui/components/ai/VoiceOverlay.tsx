@@ -65,15 +65,15 @@ export function VoiceOverlay({ state, transcript = '', spokenWords = 0, heard, m
     if (b && l) b.scrollTo({ top: l.offsetTop - b.clientHeight / 2 + l.offsetHeight / 2, behavior: 'smooth' });
   }, [current]);
   const speaking = state === 'speaking' && !!transcript;
-  // It covers the window: the keyboard is in the call, not in what is behind it, and goes back afterwards.
+  // It covers the window: the keyboard is in the call, not in what is behind it, and goes back afterwards. On none of its
+  // buttons: it can open while somebody types, and the next space would hang up.
   const root = useRef<HTMLDivElement>(null);
-  const end = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const behind = document.getElementById('root');
-    if (behind?.contains(root.current)) return end.current?.focus({ preventScroll: true });
+    if (behind?.contains(root.current)) return root.current?.focus({ preventScroll: true });
     behind?.setAttribute('inert', '');
-    end.current?.focus({ preventScroll: true });
+    root.current?.focus({ preventScroll: true });
     return () => {
       behind?.removeAttribute('inert');
       before?.focus({ preventScroll: true });
@@ -83,14 +83,14 @@ export function VoiceOverlay({ state, transcript = '', spokenWords = 0, heard, m
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.18 } }} transition={{ duration: 0.2 }}
-      ref={root} role="dialog" aria-modal="true" aria-label={call ? `Call with ${label}` : label}
+      ref={root} tabIndex={-1} data-na-covers role="dialog" aria-modal="true" aria-label={call ? `Call with ${label}` : label}
       onKeyDown={(e) => {
         if (e.key !== 'Escape' || e.defaultPrevented) return;
         e.preventDefault();
         e.stopPropagation();
         onEnd();
       }}
-      className={cn('absolute inset-0 z-30 flex flex-col items-center overflow-hidden', className)}
+      className={cn('absolute inset-0 z-30 flex flex-col items-center overflow-hidden outline-none', className)}
       style={{ background: 'var(--fg-bg)', paddingTop: 'calc(var(--safe-top) + 14px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}>
 
       {call ? (
@@ -145,7 +145,7 @@ export function VoiceOverlay({ state, transcript = '', spokenWords = 0, heard, m
           : onMute && <VoiceControl label={muted ? 'Unmute' : 'Mute'} caption={call ? 'Mute' : undefined} active={muted} disabled={state === 'connecting'} onClick={onMute}>{muted ? <MicOff size={21} strokeWidth={1.75} /> : <Mic size={21} strokeWidth={1.75} />}</VoiceControl>}
         {controls}
         <span className="flex flex-col items-center gap-1.5">
-          <button ref={end} type="button" aria-label={call ? 'End call' : 'End voice mode'} onClick={() => { haptic('heavy'); onEnd(); }}
+          <button type="button" aria-label={call ? 'End call' : 'End voice mode'} onClick={() => { haptic('heavy'); onEnd(); }}
             className={cn('grid place-items-center rounded-full transition-[scale,filter] duration-200 hover:brightness-110 active:scale-90', call ? 'h-[64px] w-[64px]' : 'h-[52px] w-[52px]')}
             style={{ background: 'var(--fg-system-red)', color: 'var(--fg-on-solid)', boxShadow: '0 6px 20px -6px var(--fg-system-red)' }}>
             {call ? <PhoneOff size={24} strokeWidth={1.8} /> : <X size={21} strokeWidth={1.75} />}

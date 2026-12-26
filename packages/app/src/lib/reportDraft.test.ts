@@ -4,7 +4,7 @@ import { contactOk, wholeReport } from "./reportDraft.ts";
 
 test("an address nobody can answer to is refused before sending, none is fine", () => {
   for (const ok of ["", "  ", "me@example.com", " me@mail.example.com "]) assert.ok(contactOk(ok), ok);
-  for (const bad of ["name.example.com", "me@", "@example.com", "me@example", "a b@c.de"]) assert.ok(!contactOk(bad), bad);
+  for (const bad of ["name.example.com", "me@", "@example.com", "me@example", "a b@example.com"]) assert.ok(!contactOk(bad), bad);
 });
 
 test("the preview holds what the person wrote and what the computer adds", () => {

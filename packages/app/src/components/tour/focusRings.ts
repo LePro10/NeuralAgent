@@ -14,6 +14,8 @@
 // lib/ once App.tsx installs it.
 
 const ATTR = "data-na-rings";
+const TOUCHED = "data-na-touched";
+const FLOAT = '[role="dialog"], [role="menu"]';
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "Fn", "FnLock", "Hyper", "Super", "OS"]);
 
 /** Typing goes here: a key pressed in it is text, not a move of the focus. */
@@ -32,6 +34,9 @@ export function isKeyboardUse(e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKe
   return !inText;
 }
 
+/** Tab, the arrows and their like: the focus goes where a person takes it, and what it reaches shows it. */
+const isWay = (e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey">) => !e.metaKey && !e.ctrlKey && !MODIFIERS.has(e.key);
+
 let installed = false;
 
 export function installFocusRings(doc: Document = document): void {
@@ -40,6 +45,26 @@ export function installFocusRings(doc: Document = document): void {
   const root = doc.documentElement;
   const pointer = () => root.getAttribute(ATTR) !== "pointer" && root.setAttribute(ATTR, "pointer");
   pointer();
-  window.addEventListener("keydown", (e) => isKeyboardUse(e, isTextTarget(e.target)) && root.removeAttribute(ATTR), true);
+  // A row that was clicked, and that a dialog gives the focus back to, has no ring either when a key closed the dialog.
+  let byKey: Element | null = null;
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (!isKeyboardUse(e, isTextTarget(e.target))) return;
+      root.removeAttribute(ATTR);
+      if (isWay(e)) (byKey = doc.activeElement)?.removeAttribute(TOUCHED);
+    },
+    true,
+  );
+  window.addEventListener(
+    "focusin",
+    (e) => {
+      const el = e.target as Element;
+      if (root.getAttribute(ATTR) === "pointer") el.setAttribute(TOUCHED, "");
+      // From one place to the next by a key it has its ring; out of a dialog or a menu it is only given back.
+      else if (byKey && (e.relatedTarget ?? doc.body) === byKey && byKey.closest(FLOAT) === el.closest(FLOAT)) el.removeAttribute(TOUCHED);
+    },
+    true,
+  );
   window.addEventListener("pointerdown", pointer, true);
 }

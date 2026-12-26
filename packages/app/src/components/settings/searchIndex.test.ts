@@ -31,6 +31,9 @@ test("search finds sections by title, keyword and group", () => {
   assert.deepEqual(searchSettings("discord").sections.map((s) => s.id), ["discord"]);
   assert.ok(searchSettings("zoom").sections.some((s) => s.id === "appearance"));
   assert.deepEqual(searchSettings("this computer").sections.map((s) => s.id), ["remote", "system", "discord"]);
+  // Neural is shelved: nothing leads to what is not shown.
+  assert.deepEqual(searchSettings("voice").sections.map((s) => s.id), ["voice"]);
+  for (const q of ["hey neural", "wake word", "orchestrator", "earpiece"]) assert.deepEqual(searchSettings(q), { sections: [], rows: [] }, q);
 });
 
 test("search finds rows that live inside a section", () => {
@@ -51,9 +54,9 @@ test("sections that are not on this device are left out", () => {
 });
 
 test("a row its section does not draw right now is not found", () => {
-  const hit = (without?: string[]) => searchSettings("hey neural", undefined, without).rows.map((r) => r.anchor);
-  assert.ok(hit().includes("wake"));
-  assert.ok(!hit(["voice/wake"]).includes("wake"));
+  const hit = (without?: string[]) => searchSettings("dictate", undefined, without).rows.map((r) => r.anchor);
+  assert.ok(hit().includes("dictation"));
+  assert.ok(!hit(["voice/dictation"]).includes("dictation"));
 });
 
 test("every indexed row is a row a section really draws (its anchor is in a panel's source)", () => {

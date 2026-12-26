@@ -25,7 +25,7 @@ unchecked?: boolean, } } | { "m": "workspace_update", "p": { id: string, name?: 
 /**
  * Switch the workspace to another folder (on the same computer).
  */
-path?: string, } } | { "m": "workspace_remove", "p": { id: string, } } | { "m": "layout_set", "p": { workspace_id: string, layout: WorkspaceLayout, } } | { "m": "session_start", "p": StartSession } | { "m": "session_stop", "p": { id: string, } } | { "m": "session_close", "p": { id: string, } } | { "m": "session_restart", "p": { id: string, } } | { "m": "session_rename", "p": { id: string, title: string, } } | { "m": "session_seen", "p": { id: string, } } | { "m": "session_prompt", "p": { id: string, text: string, } } | { "m": "term_attach", "p": { sid: string, } } | { "m": "term_detach", "p": { sid: string, } } | { "m": "term_write", "p": { sid: string, data: string, } } | { "m": "cv_attach", "p": { sid: string, 
+path?: string, } } | { "m": "workspace_remove", "p": { id: string, } } | { "m": "layout_set", "p": { workspace_id: string, layout: WorkspaceLayout, } } | { "m": "session_start", "p": StartSession } | { "m": "session_stop", "p": { id: string, } } | { "m": "session_close", "p": { id: string, } } | { "m": "session_restart", "p": { id: string, } } | { "m": "session_rename", "p": { id: string, title: string, } } | { "m": "session_seen", "p": { id: string, } } | { "m": "session_prompt", "p": { id: string, text: string, } } | { "m": "term_attach", "p": { sid: string, } } | { "m": "term_detach", "p": { sid: string, } } | { "m": "term_write", "p": { sid: string, data: string, typist?: string, n?: number, } } | { "m": "cv_attach", "p": { sid: string, 
 /**
  * A subagent's own transcript (`CvTask.id` / `CvToolMeta.agent_id`) instead of the main one.
  */

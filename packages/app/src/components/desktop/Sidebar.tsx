@@ -11,7 +11,7 @@
 // A row says at most one thing about status: Agents carries how many agents want you, an agent
 // its own mark, a folded workspace the most urgent one of its agents (attention.ts), in the
 // vocabulary of `components/status/AgentStatus`.
-import { toast } from "@neuralagent/ui";
+import { inOrder, toast } from "@neuralagent/ui";
 import type { Session, Workspace } from "@neuralagent/protocol";
 import {
   AGENT_STATUS_LABEL,
@@ -250,11 +250,36 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
   // fluid-goo gap: a NavSection takes no attributes, so the tour's target is set on the section's element.
   useEffect(() => {
     root.current?.querySelectorAll(".fg-nav__group")[1]?.setAttribute("data-tour", "workspaces");
+    // Nor can a fold button say whose agents it shows: its own words and the row's name are put together here.
+    root.current?.querySelectorAll<HTMLElement>(".fg-nav__slot--parent").forEach((slot) => {
+      const [fold, words] = [slot.querySelector(".fg-nav__disclosure"), slot.querySelector(".na-side__words")];
+      if (!fold || !words) return;
+      fold.id = `na-fold-${slot.dataset.value}`;
+      words.id = `na-name-${slot.dataset.value}`;
+      fold.setAttribute("aria-labelledby", `${fold.id} ${words.id}`);
+    });
   });
 
   // On a workspace the drop stands on the agent with the keyboard (the library unfolds the way to it).
   const focus = value && value === shown ? rows[value]?.focus : undefined;
   const selected = focus && rows[value]?.agents.some((a) => a.id === focus) ? AGENT_ROW + focus : value;
+  // However it was chosen (⌘J, ⌘3, the palette), the chosen row is in sight: at once, and again when its workspace has unfolded.
+  useEffect(() => {
+    const nav = root.current;
+    if (!nav || !selected) return;
+    const show = () => nav.querySelector(`[data-value="${CSS.escape(selected)}"]`)?.scrollIntoView({ block: "nearest" });
+    show();
+    const unfolded = (e: TransitionEvent) => (e.target as Element).classList.contains("fg-nav__sub") && show();
+    const done = () => {
+      nav.removeEventListener("transitionend", unfolded);
+      window.removeEventListener("wheel", done);
+      clearTimeout(t);
+    };
+    const t = setTimeout(done, 600);
+    nav.addEventListener("transitionend", unfolded);
+    window.addEventListener("wheel", done, { passive: true });
+    return done;
+  }, [selected]);
   // The workspace the pointer rests on is made ready behind the one on screen (workspace/warm.ts).
   const aimAt = (e: PointerEvent) => {
     const row = (e.target as Element).closest<HTMLElement>(".fg-nav__slot")?.dataset.value;
@@ -277,18 +302,16 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
         open={!!removing}
         onOpenChange={(open) => !open && setRemoving(null)}
         size="sm"
-        icon={<TrashIcon />}
-        tint="var(--fg-system-red)"
         title={`Remove ${shownRemoving?.name ?? "workspace"}?`}
         description="It leaves NeuralAgent and its agents stop. The folder and its files stay on the computer."
-        actions={[
+        actions={inOrder(
           {
             label: "Remove",
             variant: "destructive",
             onClick: () => (removing ? client.req({ m: "workspace_remove", p: { id: removing.id } }).catch((e) => void toast.error((e as Error).message)) : undefined),
           },
           { label: "Cancel" },
-        ]}
+        )}
       />
     </div>
   );
