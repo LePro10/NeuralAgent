@@ -25,6 +25,7 @@ import {
   AUDIO_START_MS,
   type CallHold,
   type CallNotice,
+  type CallPlace,
   micErrorText,
   noAnswerText,
   OFFLINE_TIMEOUT_MS,
@@ -66,7 +67,8 @@ const STATE: Record<CallState, VoiceState> = { connecting: "connecting", listeni
 
 const WORKLET = new URL("./mic-worklet.js", import.meta.url);
 const MIC: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
-const isNativeAndroid = () => !!(globalThis as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.().includes("android");
+const place = (): CallPlace =>
+  (globalThis as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.().includes("android") ? "android" : "__TAURI_INTERNALS__" in globalThis ? "desktop" : "browser";
 
 let current: Session | null = null;
 
@@ -85,7 +87,7 @@ export async function startCall(client: DaemonClient, start: CallStart = {}) {
   try {
     await s.open();
   } catch (e) {
-    if (current === s) endCall(micErrorText(e as Error, isNativeAndroid()));
+    if (current === s) endCall(micErrorText(e as Error, place()));
   }
 }
 
@@ -313,7 +315,7 @@ class Session {
       this.stream = stream;
       this.attach(stream);
     } catch (e) {
-      if (current === this) endCall(`The microphone stopped. ${micErrorText(e as Error, isNativeAndroid())}`);
+      if (current === this) endCall(`The microphone stopped. ${micErrorText(e as Error, place())}`);
     }
   }
 

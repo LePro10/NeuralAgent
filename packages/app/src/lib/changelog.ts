@@ -55,6 +55,21 @@ export function notesFromMarkdown(version: string, md: string | null | undefined
   return entry;
 }
 
+/**
+ * What the update dialog shows, from what is there now: the notes between this version and the offer (else the
+ * manifest's own), or this version's. null: still loading; "failed": they could not be loaded.
+ */
+export function dialogNotes(u: { current: string; offer: { version: string; notes: string | null } | null; changelog: ChangelogEntry[] | null; changelogFailed: boolean }, mode: "offer" | "current"): ChangelogEntry[] | null | "failed" {
+  const offer = mode === "offer" ? u.offer : null;
+  if (u.changelog) {
+    const own = offer ? notesBetween(u.changelog, u.current, offer.version) : u.changelog.filter((e) => e.version === u.current);
+    if (own.length) return own;
+  }
+  const one = offer && (u.changelog || u.changelogFailed) ? notesFromMarkdown(offer.version, offer.notes) : null;
+  if (one) return [one];
+  return u.changelog ? [] : u.changelogFailed ? "failed" : null;
+}
+
 export type InlinePart = { t: "text" | "b" | "code"; s: string } | { t: "link"; s: string; href: string };
 
 /** `**bold**`, `` `code` `` and `[text](https://…)` inside an entry; the rest stays text. */

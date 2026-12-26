@@ -34,7 +34,7 @@ export function McpPanel() {
   const remove = (s: McpServer) =>
     confirm({
       title: `Delete “${s.id}”?`,
-      message: "Agents started from now on no longer get this server. Its stored secrets are deleted too.",
+      message: "New agents no longer get it, and its stored secrets are deleted.",
       label: "Delete",
       run: () => client.req({ m: "mcp_delete", p: { id: s.id } }),
     });
@@ -57,7 +57,7 @@ export function McpPanel() {
       {servers.length > 0 && (
         <SettingsGroup
           title="Servers"
-          footer="Every Claude Code, Codex and OpenCode agent started here gets the servers that are on. Secret values stay on this computer and reach agents only through their environment."
+          footer="Every new Claude Code, Codex and OpenCode agent gets the servers that are on."
         >
           {servers.map((s) => (
             <SettingRow
@@ -90,9 +90,12 @@ export function McpPanel() {
           icon={<DownloadIcon />}
           iconColor="gray"
           label="Import from Claude Code and Codex"
-          description={importing ? "Importing…" : "Copies the servers you already use there"}
-          disabled={importing}
-          onClick={() => void importAll()}
+          description="Copies the servers you already use there"
+          control={
+            <Button size="sm" variant="soft" loading={importing} onClick={() => void importAll()}>
+              Import
+            </Button>
+          }
         />
       </SettingsGroup>
       {confirming}
@@ -151,12 +154,10 @@ function McpEditor({ server, onDone }: { server: McpServer | null; onDone: () =>
   const remove = () =>
     confirm({
       title: `Delete “${id}”?`,
-      message: "Agents started from now on no longer get this server. Its stored secrets are deleted too.",
+      message: "New agents no longer get it, and its stored secrets are deleted.",
       label: "Delete",
-      run: async () => {
-        await client.req({ m: "mcp_delete", p: { id } });
-        onDone();
-      },
+      run: () => client.req({ m: "mcp_delete", p: { id } }),
+      then: onDone,
     });
 
   const secretName = type === "stdio" ? "variable" : "header";
@@ -190,7 +191,7 @@ function McpEditor({ server, onDone }: { server: McpServer | null; onDone: () =>
               <TextField label="Command" description="The program name or a full path." value={command} onChange={(e) => setCommand(e.target.value)} placeholder="npx" autoCapitalize="off" spellCheck={false} />
               <TextField
                 label="Arguments"
-                description={'Separated by spaces. Quote values with spaces: "two words".'}
+                description={'Quote values with spaces: "two words"'}
                 value={args}
                 onChange={(e) => setArgs(e.target.value)}
                 placeholder="-y @modelcontextprotocol/server-github"
