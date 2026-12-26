@@ -43,6 +43,8 @@ struct Ask {
     tool: CvPromptTool,
     /// Fingerprint of the tool and its whole input (`tool.input` may be clipped).
     body: String,
+    /// Fingerprint of every text of the input, letter by letter (`keys` leave out what a screen may lose).
+    said: String,
     /// Every text of the input, squeezed, to compare with the screen.
     keys: Vec<String>,
     /// The command, squeezed, when the tool runs one.
@@ -63,6 +65,8 @@ pub struct Asks {
     /// Several requests fit the part the screen shows.
     unsure: bool,
     print: String,
+    /// What the dialog said when it was looked at last.
+    drawn: Drawn,
     since: Option<Instant>,
     /// Counts dialogs: the same words a second time are another request.
     dialogs: u64,
@@ -72,16 +76,56 @@ pub struct Asks {
     stuck: Option<u64>,
 }
 
-/// Text without whitespace, box lines and anything invisible: how wrapped screen text compares with the original.
+/// Text without whitespace, box lines and anything invisible: how wrapped screen text compares with the
+/// original. Emoji are one mark however many stand there: made of several signs they take more room in a
+/// terminal than the CLI counts, and what it draws next lies on some of them. (The card shows the
+/// request's own; two requests that differ in nothing else are told apart by `said`.)
 fn squeeze(s: &str) -> String {
-    s.chars()
-        .filter(|c| {
-            !c.is_whitespace()
-                && !c.is_control()
-                && !matches!(*c, '│' | '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
-        })
-        .collect()
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if c.is_whitespace()
+            || c.is_control()
+            || matches!(c, '│' | '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}')
+        {
+            continue;
+        }
+        if !matches!(c, '\u{1f000}'..='\u{1faff}') {
+            out.push(c);
+        } else if !out.ends_with(PICTURE) {
+            out.push(PICTURE);
+        }
+    }
+    out
 }
+const PICTURE: char = '\u{1f5bc}';
+
+/// The words of a dialog, however wide the terminal is.
+#[derive(Default, PartialEq)]
+struct Drawn {
+    rows: Vec<String>,
+    options: Vec<(String, String)>,
+}
+
+impl Drawn {
+    fn of(p: &CvPrompt) -> Self {
+        Drawn {
+            rows: p.title.lines().map(str::trim).filter(|l| *l != "```").map(squeeze).filter(|l| !l.is_empty() && l != "…").collect(),
+            options: p.options.iter().map(|o| (o.n.clone(), squeeze(&cv_screen::whole_label(o)))).collect(),
+        }
+    }
+    /// The same words, wrapped at another width.
+    fn wrapped(&self, now: &Drawn) -> bool {
+        self.options == now.options && self.rows.concat() == now.rows.concat()
+    }
+    /// All of it still stands there, in its order, and more has come (the CLI draws "…" in a change's place first).
+    fn grown(&self, now: &Drawn) -> bool {
+        let mut rows = now.rows.iter();
+        self.options == now.options && !self.rows.is_empty() && self.rows.iter().all(|r| rows.any(|x| x == r))
+    }
+}
+
+/// How long after it appeared a dialog may still be drawn.
+const DRAWING: Duration = Duration::from_secs(3);
 
 fn texts(v: &Value, key: &str, out: &mut Vec<String>) {
     match v {
@@ -89,6 +133,19 @@ fn texts(v: &Value, key: &str, out: &mut Vec<String>) {
         Value::String(s) if key != "description" => out.push(squeeze(s)),
         Value::Array(a) => a.iter().for_each(|x| texts(x, key, out)),
         Value::Object(o) => o.iter().for_each(|(k, x)| texts(x, k, out)),
+        _ => {}
+    }
+}
+
+/// Every text `texts` compares, as it is.
+fn exact(v: &Value, key: &str, h: &mut Sha256) {
+    match v {
+        Value::String(s) if key != "description" => {
+            h.update((s.len() as u64).to_le_bytes());
+            h.update(s.as_bytes());
+        }
+        Value::Array(a) => a.iter().for_each(|x| exact(x, key, h)),
+        Value::Object(o) => o.iter().for_each(|(k, x)| exact(x, k, h)),
         _ => {}
     }
 }
@@ -225,7 +282,8 @@ fn fit(p: &CvPrompt, a: &Ask) -> Option<(usize, bool, usize)> {
 /// opened? A call can wait behind another dialog, or be left over from a session that was killed:
 /// a yes to "the plan" would then answer whatever the terminal really asks.
 pub fn about(p: &CvPrompt, name: &str, input: &Value) -> bool {
-    let said = |words: &[&str]| p.options.iter().any(|o| words.iter().any(|w| o.label.to_lowercase().contains(w)));
+    let labels: Vec<String> = p.options.iter().map(|o| cv_screen::whole_label(o).to_lowercase()).collect();
+    let said = |words: &[&str]| labels.iter().any(|l| words.iter().any(|w| l.contains(w)));
     let kind = cv_screen::classify(p);
     if name == "ExitPlanMode" {
         return kind == "plan" || said(&["manually approve edits", "keep planning", "claude what to change"]);
@@ -249,6 +307,13 @@ impl Asks {
     pub fn plan(&self) -> Option<(Option<&str>, Option<&str>)> {
         let a = self.open.iter().rev().find(|a| a.tool.name == "ExitPlanMode")?;
         Some((a.tool.tool_use_id.as_deref(), a.tool.input["plan"].as_str().filter(|p| !p.trim().is_empty())))
+    }
+
+    /// The questions the dialog on the screen asks, from the hook: (the call, its input). The transcript
+    /// has them too, but may be written a moment later.
+    pub fn question(&self, p: &CvPrompt) -> Option<(&str, &Value)> {
+        let a = self.open.iter().rev().find(|a| a.tool.name == "AskUserQuestion" && !a.clipped && about(p, &a.tool.name, &a.tool.input))?;
+        Some((a.tool.tool_use_id.as_deref()?, &a.tool.input))
     }
 
     /// `PreToolUse`: a call begins.
@@ -278,8 +343,11 @@ impl Asks {
         let mut clipped = false;
         let mut keys = vec![];
         texts(input, "", &mut keys);
+        let mut said = Sha256::new();
+        exact(input, "", &mut said);
         self.count += 1;
         self.open.push(Ask {
+            said: hex(said),
             n: self.count,
             at: now,
             tool: CvPromptTool { name, input: both_ends(input, &mut clipped), tool_use_id, agent_id, agent: text("agent_type") },
@@ -355,15 +423,24 @@ impl Asks {
             return;
         };
         let print = cv_screen::fingerprint(p);
-        if self.since.is_none() || print != self.print {
+        let drawn = Drawn::of(p);
+        let mut grown = None;
+        if self.since.is_none() || print != self.print && !self.drawn.wrapped(&drawn) {
+            // Its own request is known, nobody typed, and the CLI goes on drawing it: that is news on
+            // the screen, not another request, and what the client shows does not change.
+            let same = self.since.is_some_and(|t| now.saturating_duration_since(t) < DRAWING)
+                && !self.typed
+                && !self.unsure
+                && self.shown().is_some_and(|a| fit(p, a).is_some())
+                && self.drawn.grown(&drawn);
             // The same request drawn anew (another width) keeps its place; another one takes it.
             if self.since.is_some() && !self.shown().is_some_and(|a| fit(p, a).is_some()) {
                 self.leave();
             }
-            self.print = print;
             self.since.get_or_insert(now);
-            self.dialogs += 1;
+            grown = Some((same.then_some(self.shown).flatten(), print));
         }
+        self.drawn = drawn;
         let best = self.open.iter().filter_map(|a| fit(p, a).map(|f| (f, a))).max_by(|x, y| {
             // The better fit; of equals the one that shows already, then the oldest.
             x.0.cmp(&y.0).then((Some(x.1.n) == self.shown).cmp(&(Some(y.1.n) == self.shown))).then(y.1.n.cmp(&x.1.n))
@@ -373,7 +450,15 @@ impl Asks {
             None => ((0, false, 0), None, String::new()),
         };
         // Two different requests look the same in the part the screen shows: neither is the one for sure.
-        self.unsure = n.is_some() && !score.1 && self.open.iter().any(|a| a.body != body && fit(p, a) == Some(score));
+        // (Even where all of a request is on the screen, that shows no blanks: `a b` and `ab` are two.)
+        let said = self.open.iter().find(|a| Some(a.n) == n).map(|a| a.said.clone()).unwrap_or_default();
+        self.unsure = n.is_some() && self.open.iter().any(|a| a.body != body && (!score.1 || a.said != said) && fit(p, a) == Some(score));
+        if let Some((was, print)) = grown
+            && (was.is_none() || was != n || self.unsure)
+        {
+            self.print = print;
+            self.dialogs += 1;
+        }
         self.shown = n;
     }
 

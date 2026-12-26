@@ -465,3 +465,82 @@ fn a_request_is_not_the_dialogs_when_one_row_of_it_differs() {
     t.asks("npm test");
     assert_eq!(t.shows(dialog(&text).as_ref()).0.as_deref(), Some("npm test"));
 }
+
+/// `lines` between the CLI's own header and question, options as given.
+fn drawn_as(lines: &str, options: &[&str]) -> CvPrompt {
+    let rows: String = options.iter().enumerate().map(|(i, o)| format!(" {} {}. {o}\n", if i == 0 { "❯" } else { " " }, i + 1)).collect();
+    dialog(&format!("────────────────────────\n{lines}\n Do you want to make this edit to price.ts?\n{rows}\n esc to cancel")).unwrap()
+}
+
+#[test]
+fn a_dialog_that_is_still_drawn_is_one_request() {
+    // Claude Code 2.1.358: the question stands there first, the change comes a moment later.
+    let (yes, box_) = (["Yes", "No"], "╌".repeat(20));
+    let first = drawn_as(&format!(" Edit file\n price.ts\n{box_}\n …\n{box_}"), &yes);
+    let full = drawn_as(&format!(" Edit file\n price.ts\n{box_}\n 1 - a * 2\n 1 + a * 3\n{box_}"), &yes);
+    let edit =
+        |new: &str| json!({ "tool_name": "Edit", "tool_input": { "file_path": "/w/price.ts", "old_string": "a * 2", "new_string": new } });
+    let mut t = T::new();
+    t.0.requested(&edit("a * 3"), t.1);
+    let one = t.shows(Some(&first)).1;
+    assert_eq!(t.shows(Some(&full)).1, one);
+    assert_eq!(t.shows(Some(&full)).1, one);
+    // Nothing is known about it: what comes later is news to whoever read the first rows.
+    let mut t = T::new();
+    let one = t.shows(Some(&first)).1;
+    assert_ne!(t.shows(Some(&full)).1, one);
+    // Another change of the same file, other options, or somebody typed: another request.
+    let mut t = T::new();
+    t.0.requested(&edit("a * 3"), t.1);
+    let one = t.shows(Some(&first)).1;
+    let mut u = T::new();
+    u.0.requested(&edit("a * 3"), u.1);
+    assert_eq!(u.shows(Some(&first)).1, one);
+    u.0.typed();
+    assert_ne!(u.shows(Some(&full)).1, one);
+    t.0.requested(&edit("a * 4"), t.1);
+    let other = drawn_as(&format!(" Edit file\n price.ts\n{box_}\n 1 - a * 2\n 1 + a * 4\n{box_}"), &yes);
+    assert_ne!(t.shows(Some(&other)).1, one);
+    let mut v = T::new();
+    v.0.requested(&edit("a * 3"), v.1);
+    assert_eq!(v.shows(Some(&first)).1, one);
+    let more = drawn_as(&format!(" Edit file\n price.ts\n{box_}\n 1 - a * 2\n 1 + a * 3\n{box_}"), &["Yes", "Yes, allow all edits", "No"]);
+    assert_ne!(v.shows(Some(&more)).1, one);
+}
+
+#[test]
+fn another_width_is_the_same_request() {
+    let long = drawn_as(" Edit file\n price.ts\n", &["Yes", "Yes, and always allow access to /work/app", "No"]);
+    let narrow = drawn_as(" Edit file\n price\n .ts\n", &["Yes", "Yes, and always\n      allow access to /wo\n      rk/app", "No"]);
+    let mut t = T::new();
+    let one = t.shows(Some(&long)).1;
+    assert_eq!(t.shows(Some(&narrow)).1, one);
+}
+
+#[test]
+fn emoji_a_terminal_cannot_draw_do_not_hide_the_tool() {
+    let mut t = T::new();
+    let family = "touch 👩‍👩‍👧‍👦🎉-a.txt";
+    t.asks(family);
+    assert_eq!(t.shows(Some(&screen("touch 👩‍🎉-a.txt"))).0.as_deref(), Some(family));
+    // Everything else counts as before, and so does where they stand.
+    assert_eq!(t.shows(Some(&screen("touch 👩‍🎉-b.txt"))).0, None);
+    t.asks(family);
+    assert_eq!(t.shows(Some(&screen("touch -a.txt"))).0, None);
+    // Two that differ in nothing the screen can show for sure: neither is claimed.
+    for (a, b) in [("rm 🎉.txt", "rm 🔥.txt"), ("rm -rf a b", "rm -rf ab")] {
+        let mut t = T::new();
+        t.asks(a);
+        t.asks(b);
+        assert_eq!(t.shows(Some(&screen(a))).0, None);
+        assert!(t.0.tool().1);
+    }
+}
+
+#[test]
+fn a_plan_in_a_narrow_terminal_is_a_plan() {
+    // Claude Code 2.1.358 at 34 columns: a rule cuts the header off, the labels go on in the next row.
+    let p = dialog("  ──────────────────────────────\n   Would you like to proceed?\n\n   ❯ 1. Yes, and use auto mode\n     2. Yes, manually approve\n        edits\n     3. Tell Claude what to\n        change\n        shift+tab to approve\n        with this feedback\n\n   ctrl+g to edit in Vim ·\n   esc to cancel").unwrap();
+    assert!(about(&p, "ExitPlanMode", &Value::Null));
+    assert!(!about(&screen("npm test"), "ExitPlanMode", &Value::Null));
+}

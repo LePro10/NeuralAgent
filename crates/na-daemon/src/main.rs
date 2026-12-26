@@ -143,15 +143,7 @@ fn serve() -> Result<()> {
             // The Claude view reads transcripts and screens ~3×/s: blocking file IO, so not on
             // the async workers.
             let core = core.clone();
-            std::thread::Builder::new()
-                .name("claude-view".into())
-                .spawn(move || {
-                    loop {
-                        std::thread::sleep(Duration::from_millis(333));
-                        core.cv_tick();
-                    }
-                })
-                .expect("start the claude view thread");
+            std::thread::Builder::new().name("claude-view".into()).spawn(move || core.cv_watch()).expect("start the claude view thread");
         }
         {
             let core = core.clone();

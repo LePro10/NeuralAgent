@@ -245,10 +245,24 @@ pub fn fingerprint(p: &CvPrompt) -> String {
     format!("{h:016x}")
 }
 
+/// An option's words in one line. (In a narrow terminal a label goes on in the next rows, which are
+/// read as the option's description.)
+pub fn whole_label(o: &CvOption) -> String {
+    [o.label.as_str(), o.description.as_deref().unwrap_or("")].join(" ").split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// What a menu asks, from its words (the hooks and the pending tool call refine this).
 pub fn classify(p: &CvPrompt) -> &'static str {
+    // The labels as they stand; if they say nothing, with the rows below them.
+    match classify_by(p, |o| o.label.clone()) {
+        "menu" => classify_by(p, whole_label),
+        kind => kind,
+    }
+}
+
+fn classify_by(p: &CvPrompt, words: impl Fn(&CvOption) -> String) -> &'static str {
     let title = p.title.to_lowercase();
-    let labels: Vec<String> = p.options.iter().map(|o| o.label.to_lowercase()).collect();
+    let labels: Vec<String> = p.options.iter().map(|o| words(o).to_lowercase()).collect();
     let any = |n: &str| labels.iter().any(|l| l.contains(n));
     if any("keep planning") || any("auto-accept edits") && title.contains("plan") || title.contains("ready to code") {
         "plan"
