@@ -294,17 +294,15 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
         open={!!removing}
         onOpenChange={(open) => !open && setRemoving(null)}
         size="sm"
-        icon={<TrashIcon />}
-        tint="var(--fg-system-red)"
         title={`Remove ${shownRemoving?.name ?? "workspace"}?`}
         description="It leaves NeuralAgent and its agents stop. The folder and its files stay on the computer."
         actions={[
+          { label: "Cancel" },
           {
             label: "Remove",
             variant: "destructive",
             onClick: () => (removing ? client.req({ m: "workspace_remove", p: { id: removing.id } }).catch((e) => void toast.error((e as Error).message)) : undefined),
           },
-          { label: "Cancel" },
         ]}
       />
     </div>

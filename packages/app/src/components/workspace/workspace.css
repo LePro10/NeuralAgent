@@ -394,7 +394,8 @@
   flex: none;
 }
 
-/* Chat | Terminal: two symbols, the one on screen filled. No track around them. */
+/* Chat | Terminal: two symbols, the one on screen filled. No track around them; the fill is the library's
+   drop, so it glides over as one round piece. */
 .na-view-switch.fg-segmented {
   --fg-glass-fill: transparent;
   border-image-source: none;
@@ -404,18 +405,13 @@
   backdrop-filter: none;
 }
 
-.na-view-switch.fg-segmented::before,
-.na-view-switch .fg-segmented__thumb {
+.na-view-switch.fg-segmented::before {
   display: none;
 }
 
-.na-view-switch .fg-segmented__item {
-  border-radius: var(--fg-radius-full);
-  transition: background-color var(--fg-duration-fast) var(--fg-ease-out), color var(--fg-duration-fast) var(--fg-ease-out);
-}
-
-.na-view-switch .fg-segmented__item[aria-checked='true'] {
-  background: var(--fg-fill-tertiary);
+.na-view-switch.na-view-switch .fg-segmented__thumb {
+  --fg-drop-fill: var(--fg-fill-tertiary);
+  --fg-drop-shadow: none;
 }
 
 /* A preview's address row and the files' path row are the pane's header (paneChrome.ts): the
@@ -1019,9 +1015,36 @@ body[data-pane-drag] * {
 }
 
 /* ------------------------------------------------------------------ new tab (NewTab.tsx) */
+/* (`na-held-dialog`, also "Add workspace": in a low window the list in the middle gets less room and scrolls;
+   what stands over and under it stays.) */
+.na-held-dialog .fg-dialog__body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 .na-newtab {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
+  min-height: 0;
+}
+
+/* (The room around the rows is for the keyboard's ring.) */
+.na-newtab > .na-picks {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.na-newtab > .na-picks::-webkit-scrollbar {
+  display: none;
 }
 
 .na-newtab__other {
@@ -1032,13 +1055,15 @@ body[data-pane-drag] * {
 
 /* ------------------------------------------------------------------ add a workspace */
 /* Its steps are of one height: the panel stands still when one follows the other, and while the
-   folders are on their way. Nothing in it is wider than the panel. */
+   folders are on their way. Nothing in it is wider than the panel. In a low window only the folders get
+   less room. */
 .na-add {
   display: flex;
+  flex: 0 1 396px;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-  height: 396px;
+  min-height: 0;
 }
 
 .na-add > * {
@@ -1068,9 +1093,19 @@ body[data-pane-drag] * {
   padding: 12px 16px;
 }
 
-.na-add__tree {
+.na-add > .na-add__tree {
   position: relative;
-  height: 300px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.na-add__tree > .fg-folder-picker {
+  height: 100%;
+}
+
+.na-add__tree .fg-folder-picker__well {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 /* A folder without folders says so (gone as soon as one is made). */

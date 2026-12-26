@@ -135,6 +135,46 @@ export const cases = [
     },
   },
   {
+    name: "one light in a list, as wide as its rows; the mouse leaves no ring on the button when Escape closes it",
+    async run(e, t) {
+      await chat(e, t);
+      await e.click("css=.cc-composer [aria-label^='Model'], .cc-composer .fg-cc-model-picker");
+      await opened(e, t, "model");
+      await sleep(700);
+      const seen = await e.js(`const p = ${panel}, l = p.querySelector(".fg-list"), on = l.querySelector('[aria-selected="true"]'), d = l.querySelector(".fg-list__drop");
+        const lit = [...l.querySelectorAll('[role="option"]')].filter((x) => { const c = getComputedStyle(x).backgroundColor; return c !== "transparent" && !/, 0\\)$/.test(c); }).length;
+        return { lit, check: !!on.querySelector("svg"), row: Math.round(on.getBoundingClientRect().right), drop: Math.round(d.getBoundingClientRect().right), capitals: [...document.querySelectorAll(".fg-poured *")].filter((x) => getComputedStyle(x).textTransform === "uppercase").length };`);
+      t.equal(seen.lit, 0, "rows with a ground of their own besides the light that glides");
+      t.ok(seen.check, "the chosen row has no check mark");
+      t.equal(seen.drop, seen.row, "the light's right edge and the row's");
+      t.equal(seen.capitals, 0, "headings in capitals");
+      await e.key("escape");
+      await gone(e, t, "model");
+      // (the sidebar's row and a button of the bar: what was pressed has the keyboard again, and no ring)
+      for (const open of [() => e.click("wall", { button: "right" }), () => e.click("New agent")]) {
+        await open();
+        await t.until(() => e.js(`return !!document.querySelector(".fg-poured.is-out")`), "no menu");
+        await sleep(500);
+        await e.key("escape");
+        await t.until(() => e.js(`return !document.querySelector(".fg-poured.is-out")`), "the menu stays");
+        const ring = await e.js(`const a = document.activeElement, c = getComputedStyle(a); return a !== document.body && a.matches(":focus-visible") && !a.matches("textarea, input") && c.outlineStyle !== "none" && parseFloat(c.outlineWidth) > 0 && !/, 0\\)$|transparent/.test(c.outlineColor) ? a.outerHTML.slice(0, 80) : null`);
+        t.equal(ring, null, "a keyboard's ring after a click");
+      }
+    },
+  },
+  {
+    name: "Chat and Terminal: one round light glides from one to the other",
+    async run(e, t) {
+      await chat(e, t);
+      const look = `const s = [...document.querySelectorAll(".na-view-switch")].find((x) => x.checkVisibility({ visibilityProperty: true })); if (!s) return null; const d = s.querySelector(".fg-segmented__thumb"); return { shown: getComputedStyle(d).display !== "none", r: d.style.getPropertyValue("--fg-drop-r"), grounds: [...s.querySelectorAll(".fg-segmented__item")].filter((x) => { const c = getComputedStyle(x).backgroundColor; return c !== "transparent" && !/, 0\\)$/.test(c); }).length };`;
+      for (const to of ["Terminal", "Chat"]) {
+        const seen = await t.frames(look, () => e.click(`css=.na-view-switch [aria-checked="false"]`), 900);
+        t.ok(seen.length > 3 && seen.every((f) => f.shown && parseFloat(f.r) > 8), `on the way to ${to} the light is no round drop: ${JSON.stringify(seen.at(-1))}`);
+        t.equal(Math.max(...seen.map((f) => f.grounds)), 0, "a second ground under it");
+      }
+    },
+  },
+  {
     name: "context and usage open from the bar",
     async run(e, t) {
       await chat(e, t);

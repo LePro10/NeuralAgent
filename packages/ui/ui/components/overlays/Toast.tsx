@@ -8,8 +8,8 @@
  *
  * On a phone a toast comes loose from the control that was just used, or from what `from` names (an
  * agent's row), and falls back into it. In the window it comes up at its own place: the way there
- * crossed the whole sidebar. What the app adds: the same text without an action shows once while
- * it is up; `desktopOnly` toasts (an agent "finished": the phone has its inbox for that) are not
+ * crossed the whole sidebar. What the app adds: the same text without an action, and what is `about`
+ * the same thing, shows once while it is up; `desktopOnly` toasts (an agent "finished": the phone has its inbox for that) are not
  * shown in the phone shell; errors and toasts with an action stay longer.
  */
 import { toast as gooToast, type StatusGlyphKind } from 'fluid-goo';
@@ -29,6 +29,8 @@ export interface ToastOptions {
   progress?: number;
   /** What the message is about (default: the control used just now); on a phone it comes loose from there. */
   from?: Element | (() => Element | null) | null;
+  /** Who or what it is about: a newer one about the same takes the place of the one that is up. */
+  about?: string;
   /** Milliseconds; `loading` stays until updated. */
   duration?: number;
   /** Not shown in the phone shell. */
@@ -45,8 +47,9 @@ export interface ToastHandle {
 const MS = 3800;
 const durationOf = (o: ToastOptions) => o.duration ?? (o.tone === 'loading' ? Infinity : o.tone === 'danger' ? 6000 : o.undo ? MS + 1200 : MS);
 
-/** Plain toasts up right now, by their words: the same words show once. */
+/** Toasts up right now, by what they are about, plain ones by their words: the same shows once. */
 const up = new Map<string, number>();
+const wordsOf = (text: string, o: ToastOptions) => (o.about ? `about ${o.about}` : o.undo ? '' : `${text}\n${o.detail ?? ''}`);
 
 const inPhoneShell = () => typeof document !== 'undefined' && !!document.querySelector('[data-mode="phone"]');
 
@@ -62,12 +65,14 @@ const looks = (o: ToastOptions) => ({
 
 function raise(text: string, opts: ToastOptions = {}): ToastHandle {
   if (opts.desktopOnly && inPhoneShell()) return { dismiss: () => {}, update: () => {} };
-  let words = opts.undo ? '' : `${text}\n${opts.detail ?? ''}`;
+  let words = wordsOf(text, opts);
   const forget = () => {
     if (up.get(words) === id) up.delete(words);
   };
+  const there = up.get(words);
+  if (there && opts.about) gooToast.update(there, { title: text, ...looks(opts) });
   const id: number =
-    up.get(words) ?? gooToast(text, { ...looks(opts), from: inPhoneShell() ? opts.from : null, onDismiss: () => forget() });
+    there ?? gooToast(text, { ...looks(opts), from: inPhoneShell() ? opts.from : null, onDismiss: () => forget() });
   if (words) up.set(words, id);
   return {
     dismiss: () => gooToast.dismiss(id),
@@ -75,7 +80,7 @@ function raise(text: string, opts: ToastOptions = {}): ToastHandle {
       // It is gone (swiped away while the work went on): the end of the work is still worth a word.
       if (!gooToast.update(id, { title: next, ...looks(o) })) return void (o.tone !== 'loading' && raise(next, o));
       forget();
-      words = o.undo ? '' : `${next}\n${o.detail ?? ''}`;
+      words = wordsOf(next, o);
       if (words) up.set(words, id);
     },
   };

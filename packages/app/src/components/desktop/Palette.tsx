@@ -47,6 +47,13 @@ export interface PaletteProps {
   onToggleSidebar: () => void;
 }
 
+/** It comes out of the sidebar's Search and goes back there, also by ⌘K; with the sidebar away it opens in its place. */
+const SEARCH = {
+  get current() {
+    return document.querySelector<HTMLElement>(".na-side__search");
+  },
+};
+
 export function Palette({ open, onOpenChange, words, onWords, pages, workspaces, markOf, shown, onGo, onAgent, onNext, onSettings, onAddWorkspace, sidebarShown, onToggleSidebar }: PaletteProps) {
   const core = useCoreAvailable();
   // Closed, it follows nothing; on its way out it keeps the list it had.
@@ -123,5 +130,5 @@ export function Palette({ open, onOpenChange, words, onWords, pages, workspaces,
     [agents, profiles, choices, shown?.id, filesOk, !!onNext, workspaces, pages, sidebarShown, core, workspaces.map(markOf).join("|")],
   );
   // The window's own key handler opens it (shortcuts.ts: a focused terminal keeps plain Ctrl+K).
-  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} query={words} onQueryChange={onWords} hotkey={false} placeholder="Find an agent, or start one…" aria-label="Command palette" />;
+  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} originRef={SEARCH} query={words} onQueryChange={onWords} hotkey={false} placeholder="Find an agent, or start one…" aria-label="Command palette" />;
 }

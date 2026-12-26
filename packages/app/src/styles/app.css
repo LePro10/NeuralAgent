@@ -14,7 +14,7 @@
 @import "../components/files/files.css";
 /* Where the one toast stack sits on the desktop and the phone. */
 @import "./toasts.css";
-/* Menus, selects, popovers: no scrollbar flash (lib/menuFit.ts). */
+/* Menus, the palette, dialogs. */
 @import "./menus.css";
 /* Changes sheet, folder picker, browser pane (components/ChangesSheet, AddWorkspace, BrowserPane). */
 @import "../components/tools.css";
