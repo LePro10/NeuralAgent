@@ -81,10 +81,12 @@ export class ReadingPlace {
 
   /**
    * Holds `px` of room. A view that scrolls (`over`) always gets a pixel more than needed: the engine rounds how
-   * far it scrolls, and rounded down that pulled every line down by one.
+   * far it scrolls, and rounded down that pulled every line down by one. What fits into what is held stays as it is: a
+   * wheel that runs into that pixel would get another one each time.
    */
   private hold(px: number, over: boolean) {
-    const tall = px || over ? Math.ceil(px) + 1 : 0;
+    const fits = over && px <= this.tall + 0.5 && px > this.tall - 2;
+    const tall = fits ? this.tall : px || over ? Math.ceil(px) + 1 : 0;
     this.room = px;
     if (tall === this.tall) return;
     this.tall = tall;

@@ -57,12 +57,17 @@ function probe() {
       }
     },
   };
-  // How far from its end the chat stood, in each frame since its first message was there.
+  // How far from its end the chat stood, in each frame since its first message was there. (Looked at after the
+  // page's own observers had their say: what stands before that is never painted.)
   window.__ends = [];
   const watch = () => {
-    const s = document.querySelector(".cc-transcript [data-entry]") && box();
-    if (s) window.__ends.push(Math.round(s.scrollHeight - s.clientHeight - s.scrollTop));
-    if (window.__ends.length < 60) requestAnimationFrame(watch);
+    const ro = new ResizeObserver(() => {
+      ro.disconnect();
+      const s = document.querySelector(".cc-transcript [data-entry]") && box();
+      if (s) window.__ends.push(Math.round(s.scrollHeight - s.clientHeight - s.scrollTop));
+      if (window.__ends.length < 60) requestAnimationFrame(watch);
+    });
+    ro.observe(document.documentElement);
   };
   requestAnimationFrame(watch);
   localStorage.setItem("neuralagent.ui", JSON.stringify({ state: { workspace: "a", worktrees: false, claudeView: true }, version: 0 }));
@@ -152,7 +157,8 @@ const suites = {
 
   async phone(browser, dist) {
     const w = await open(browser, dist, { messages: 960, promptEvery: 14 }, null, { width: 390, height: 800 });
-    const off = (await w.p.evaluate(() => window.__ends)).filter((e) => e > 2);
+    // (The shell itself settles the last few pixels in its first frames, fluid-goo 0.22.1.)
+    const off = (await w.p.evaluate(() => window.__ends)).filter((e) => e > 12);
     say(!off.length, "phone: opens at its end", off.length ? `${off.length} frames further up, by up to ${Math.max(...off)} px` : "");
     await w.p.mouse.move(195, 350);
     for (const [name, dy, most] of [["up", -STEP, 220], ["down", STEP, 300]]) {

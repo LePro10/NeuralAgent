@@ -25,8 +25,10 @@ const strange = areas.filter((a) => !known.includes(a));
 if (strange.length) throw new Error(`no such area: ${strange.join(", ")}. There is: ${known.join(", ")}`);
 
 const SIZE = [1440, 900];
-/** Only errors count. (The browser reports a size handed out one frame later as one; nothing is lost.) */
-const isError = (x) => x.kind !== "console.warn" && !/^(ResizeObserver loop|task queue exceeded)/.test(x.msg);
+/** Said by the browser and by xterm on a busy computer: a size handed out one frame later, work cut into pieces. */
+const BUSY = /^(ResizeObserver loop|task queue exceeded)/;
+/** Only errors count. */
+const isError = (x) => x.kind !== "console.warn" && !BUSY.test(x.msg);
 const failed = `/tmp/na-eyes-${o.name}-failed`;
 mkdirSync(failed, { recursive: true });
 
