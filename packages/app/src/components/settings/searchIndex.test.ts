@@ -42,6 +42,10 @@ test("search finds rows that live inside a section", () => {
   assert.ok(hit("terminal").includes("agents/claude-view"));
   assert.ok(hit("tour").includes("about/tour"));
   assert.ok(hit("glow").includes("appearance/light"));
+  assert.ok(hit("ai light").includes("appearance/light"));
+  assert.deepEqual(hit("deny"), ["appearance/allow-button"]);
+  assert.ok(hit("button order").includes("appearance/allow-button"));
+  assert.ok(hit("fingerprint").includes("remote/key"));
   assert.ok(hit("qr").includes("remote/pair"));
   assert.ok(hit("wallpaper").includes("appearance/wallpaper"));
   assert.ok(hit("alert sound").includes("notifications/sound"));

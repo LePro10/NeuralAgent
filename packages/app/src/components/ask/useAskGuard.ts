@@ -15,6 +15,7 @@
  * allowed here. A no needs no reading: Deny, Cancel and Escape work there all the same.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useYesSide } from "@neuralagent/ui";
 import { useOnScreen } from "../workspace/onScreen";
 import { armedAt, arming, press, PUSH_MS, READ_MS, type Arming } from "./arming";
 import { ACTIONS, look, readable, type Look } from "./look";
@@ -414,6 +415,16 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       measure.current = () => {};
     };
   }, [root, onScreen, tell]);
+
+  // The answers changed places (Settings, "Allow button"): the row stands where it stood, what one aims at does not.
+  const side = useYesSide();
+  const sideWas = useRef(side);
+  useLayoutEffect(() => {
+    if (sideWas.current === side) return;
+    sideWas.current = side;
+    a.current = { ...a.current, moved: performance.now() };
+    tell(true);
+  }, [side, tell]);
 
   // Over the window it stands in the browser's top layer: nothing around it can cut it off there.
   const over = room === "open" || room === "none";

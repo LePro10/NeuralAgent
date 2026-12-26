@@ -2,7 +2,7 @@
 // Settings dialog), a bottom `Drawer` with detents on
 // the phone. One list of actions for both: the Dialog's alert-style capsules, the Drawer's footer.
 import { useLayoutMode } from "@neuralagent/ui";
-import { Button, Drawer } from "fluid-goo";
+import { Button, Drawer, useActionsOrder } from "fluid-goo";
 import { Dialog } from "../Dialog";
 import { useState, type ReactNode } from "react";
 
@@ -30,6 +30,7 @@ export function NotesSheet({
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
   description?: ReactNode;
+  /** One, or a pair from `inOrder`. */
   actions: NotesAction[];
   /** Stands above the notes and does not scroll with them (progress, an error). */
   state?: ReactNode;
@@ -38,6 +39,8 @@ export function NotesSheet({
   const phone = useLayoutMode() === "phone";
   // Phone: the action whose promise runs (the Dialog shows that by itself).
   const [busy, setBusy] = useState<string | null>(null);
+  // (The Dialog turns a pair round by itself.)
+  const yesFirst = useActionsOrder() === "action-first";
   if (phone) {
     return (
       <Drawer
@@ -49,7 +52,7 @@ export function NotesSheet({
         description={description}
         footer={
           <div className="na-notes__footer">
-            {actions.map((a) => (
+            {(yesFirst ? [...actions].reverse() : actions).map((a) => (
               <Button
                 key={a.label}
                 size="lg"

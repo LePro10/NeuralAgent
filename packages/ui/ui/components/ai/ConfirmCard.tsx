@@ -13,7 +13,6 @@
 import type { ReactNode } from 'react';
 import { haptic } from '../../lib/haptics';
 import { CheckmarkShieldIcon, PermissionPrompt } from 'fluid-goo';
-import { useYesFirst } from './Ask';
 
 export type Decision = 'approved' | 'denied' | null;
 
@@ -34,7 +33,6 @@ export interface ConfirmCardProps {
 export function ConfirmCard({ title, detail, children, decision, onDecide, approveLabel = 'Allow', denyLabel = 'Deny', danger, className }: ConfirmCardProps) {
   return (
     <PermissionPrompt
-      ref={useYesFirst<HTMLDivElement>()}
       tool=""
       icon={<CheckmarkShieldIcon size={18} weight="semibold" />}
       eyebrow="Needs your approval"

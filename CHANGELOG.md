@@ -30,6 +30,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Files feels like Finder.** An open file follows what an agent changes, what you type is kept until you save or discard it, and links between Markdown files work.
 - **The preview tells you what is going on**, shows the page once a server runs, and no longer reloads when you split or resize.
 - **Shortcuts act on what you see:** in a zoom, behind a dialog, with the keyboard alone. Cmd+1 to 9 follow the sidebar.
+- **You choose, in small pictures** (Settings → Appearance): whether Allow stands left or right, and whether an agent is lit when it needs you, also while it works, or never.
 - **Settings** is one calm page after the other, with a search that leads to the setting itself.
 - **The phone feels like one app.** An agent slides over the list and follows your finger back, and the screen's edge lights up only when an agent needs you or failed.
 - **Android:** a page of its own without internet, a way to unblock notifications, and notifications that go once you answered. Android 8 or newer is needed now.

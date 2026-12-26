@@ -178,9 +178,9 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const [shownBefore] = useState(() => (failure && pulsed.has(failure) ? failure : null));
   // (A window that is put away keeps its light and only holds it still: it comes back as it was left.)
   const lit = plan.window && !(failure && failure === shownBefore);
-  // A big wall: a resting working pane holds its lights still, lit (claude/lightBudget.ts).
+  // A big wall: working panes hold their lights still, lit (claude/lightBudget.ts).
   // Only panes on screen count (a kept wall behind holds its drift anyway: it is not drawn).
-  const still = useCrowdedLights(plan.phase.on && plan.phase.tone === "run" && shown) && !focused;
+  const still = useCrowdedLights(plan.phase.on && plan.phase.tone === "run" && shown);
   // A light already on when the pane mounts (a tab or workspace built again, a split) glows up in
   // place; only a light that comes on later (work starts) pours in (R19).
   const litAtMount = useRef(lit);

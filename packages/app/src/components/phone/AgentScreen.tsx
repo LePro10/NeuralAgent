@@ -39,6 +39,7 @@ import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode
 import { humanError } from "../../lib/agentReason";
 import { agentSays } from "../../lib/agentui";
 import { phoneRouter } from "../../lib/phoneRoute";
+import { islandShown, runOf } from "../../lib/runIsland";
 import { Docked, useShellSlots } from "../../lib/shellSlots";
 import { isLocal } from "../../lib/previewBridge";
 import { useChanges, useClient, useDaemon, usePlatform } from "../../lib/store";
@@ -185,10 +186,9 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
     if (a === "close") session.alive ? setClosing(true) : void close();
   };
 
-  // The run island: only while there is something to say. A chat says it in its prompt bar and its
-  // cards; what is left for the island there is an agent that is gone (it has Restart).
-  const run: RunState | null = !session ? null : session.status === "error" ? "error" : !session.alive ? null : session.status === "waiting" ? "paused" : session.status === "working" || session.status === "starting" ? "running" : null;
-  const shown = run !== null && !layer && !(chat && docks && session?.alive);
+  // The run island: only while there is something to say that the chat does not say itself (runIsland.ts).
+  const run = runOf(session);
+  const shown = islandShown(session, { says: chat && docks, covered: !!layer });
   const kept = useKept(shown, 320);
   const last = useRef<RunState>("running");
   if (run) last.current = run;

@@ -230,7 +230,7 @@
 }
 
 /* fluid-goo gap: the AI light's error tone is one pulse by contract; the failure stays said by a
-   red line (and the head's "Failed") until the agent runs again. */
+   red line (and the head's "Failed") until the agent runs again, also with the light turned off. */
 .na-pane[data-attention='failed']::after {
   box-shadow: inset 0 0 0 1px var(--fg-system-red);
 }
@@ -242,19 +242,19 @@
   --na-ring-radius: var(--na-pane-radius);
 }
 
-.na-pane[data-attention='needs']::after {
+.na-pane[data-lit][data-attention='needs']::after {
   box-shadow: inset 0 0 0 1px var(--fg-system-orange), inset 0 0 22px -4px color-mix(in srgb, var(--fg-system-orange) 34%, transparent);
 }
 
-/* A big wall of working panes: a resting pane keeps every light on but holds its drift still
+/* A big wall of working panes: every light stays on but holds its drift still
    (claude/lightBudget.ts, measured). Only the working tone: orange breathing and the red pulse stay.
    In a window that is put away all of them stand (`all`), and go on from there. */
 .na-pane[data-light-still] .fg-ai-light[data-tone='run'] *,
 .na-pane[data-light-still] .fg-ai-light[data-tone='run'] *::before,
 .na-pane[data-light-still] .fg-ai-light[data-tone='run'] *::after,
-.na-pane[data-light-still='all'] .fg-ai-light *,
-.na-pane[data-light-still='all'] .fg-ai-light *::before,
-.na-pane[data-light-still='all'] .fg-ai-light *::after {
+:is(.na-pane, .na-set-pick)[data-light-still='all'] .fg-ai-light *,
+:is(.na-pane, .na-set-pick)[data-light-still='all'] .fg-ai-light *::before,
+:is(.na-pane, .na-set-pick)[data-light-still='all'] .fg-ai-light *::after {
   animation-play-state: paused;
 }
 
