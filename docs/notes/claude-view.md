@@ -37,6 +37,8 @@ Where the older sections below differ, this wins.
   cuts `scrollTop` off, so it is read while the render is prepared (`noted`); it scrolls whole pixels, so there is
   always one more than needed; a press counts as the reader's until something new comes. The phone shell scrolls
   itself (`ShellScroll`, `anchor.ts`). Tests in the real window: `eyes/checks/{chat,steps,permission,pictures}.mjs`.
+  Tab counts as reading: what it reaches above the end unpins the chat, and while the last thing done was Tab, the
+  element with the keyboard is the first line held (older steps come in under a message, not above it).
 - **Background commands**: while one runs only the CLI's note to Claude names its output file
   (`cv_tasks::background_note`); the row says "in the background" and opens that output.
 - **Chat and terminal are two faces of a pane** (`workspace/face.ts`): the chat stays in sight until the terminal has its
