@@ -12,7 +12,9 @@ export const isOpen = (e) => e.js(`return !!document.querySelector(".na-settings
 export async function open(e, t, section) {
   if (!(await isOpen(e))) await e.key("cmd+,");
   await t.until(() => e.js(`return !!document.querySelector(".na-settings .fg-nav__item") && !document.querySelector(".fg-dialog__backdrop.is-leaving")`), "Settings does not open");
-  if (section) await e.click(`css=.na-settings__nav [data-value="${section}"] button`);
+  if (!section) return;
+  await e.click(`css=.na-settings__nav [data-value="${section}"] button`);
+  await t.until(() => e.js(`return !!document.querySelector('.na-settings__nav [data-value="${section}"][data-active]') && !!document.querySelector("${MAIN} h2")`), `the section ${section} does not come`);
 }
 export async function shut(e, t) {
   for (let i = 0; i < 5 && (await isOpen(e)); i++) {
@@ -38,6 +40,14 @@ export const pick = async (e, t, select, option) => {
   await e.click(option);
   await t.until(() => e.js(`return !document.querySelector(".fg-poured")`), "the menu stays");
 };
+/** The button of the question that does it. */
+export const yes = (e) => e.click("css=.na-set-ask .fg-dialog__actions button:last-child");
+/** A button or row of the page (never one behind Settings), also one further down. */
+export const press = async (e, name) => {
+  await e.js(`document.querySelector("[data-check]")?.removeAttribute("data-check"); const b = [...document.querySelectorAll("${MAIN} button, ${MAIN} .fg-setting__hit")].filter((x) => x.checkVisibility({ visibilityProperty: true })).find((x) => (x.getAttribute("aria-label") || x.innerText || x.closest(".fg-setting")?.innerText || "").trim().startsWith(${JSON.stringify(name)})); b?.setAttribute("data-check", ""); b?.scrollIntoView({ block: "center" }); return true`);
+  await sleep(120);
+  await e.click("css=[data-check]");
+};
 const service = async (e, run) => {
   const c = await connect(e.home, { name: "eyes-check", subscribe: true });
   try {
@@ -55,7 +65,7 @@ export const cases = [
     async run(e, t) {
       const ways = [() => e.key("escape"), () => e.click("Close Settings"), () => e.click("xy=1300,860")];
       for (const close of ways) {
-        const seen = await t.frames(`const d = document.querySelector(".na-settings"); return d ? d.innerText.includes("Theme") && !!d.querySelector('[aria-label="Close Settings"]') : null;`, () => e.click("css=.na-account"), 900);
+        const seen = await t.frames(`const d = document.querySelector(".na-settings"); return d ? d.querySelector(".na-settings__scroll").innerText.length > 40 && !!d.querySelector('[aria-label="Close Settings"]') : null;`, () => e.click("css=.na-account"), 900);
         t.ok(seen.length > 5, "Settings did not open");
         t.ok(seen.every(Boolean), `its content or its close button was missing in ${seen.filter((x) => !x).length} of ${seen.length} frames`);
         await close();
@@ -87,8 +97,8 @@ export const cases = [
     async run(e, t) {
       await open(e, t, "profiles");
       await rests(e, t, "Profiles");
-      for (const back of [() => e.key("escape"), () => e.click("Back")]) {
-        const seen = await t.frames(SHEETS, () => e.click("New profile"), 900);
+      for (const back of [() => e.key("escape"), () => press(e, "Back")]) {
+        const seen = await t.frames(SHEETS, () => press(e, "New profile"), 900);
         const on = seen.filter((s) => s.length === 2);
         t.ok(on.length > 3, "the detail does not slide");
         t.ok(on.every((s) => s[0].title === "Profiles" && s[1].title === "New profile" && s.every((x) => x.words > 20)), "a sheet had no title or no content on the way");
@@ -102,11 +112,11 @@ export const cases = [
         t.ok(await isOpen(e), "Settings closed with its detail");
       }
       // Turned around on its way.
-      await e.click("New profile");
+      await press(e, "New profile");
       await sleep(110);
       await e.key("escape");
       await rests(e, t, "Profiles");
-      await e.click("New profile");
+      await press(e, "New profile");
       await rests(e, t, "New profile");
       // Another section leaves the detail behind.
       await open(e, t, "privacy");
@@ -145,7 +155,7 @@ export const cases = [
       t.ok(head.line < 2, `title and close button stand ${head.line} px apart`);
       await e.click(`css=.na-settings__nav [data-value="mcp"] button`);
       await rests(e, t, "MCP servers");
-      await e.click("Add server");
+      await press(e, "Add server");
       await rests(e, t, "Add server");
       const lines = await e.js(`const s = document.querySelector("${MAIN} .na-settings__sheet:last-of-type"), all = [...document.querySelectorAll("${MAIN} .na-settings__scroll")].at(-1); return [...all.querySelectorAll(".fg-field__label")].map((x) => Math.round(x.getBoundingClientRect().x))`);
       t.ok(new Set(lines).size === 1, `the labels begin at ${lines.join(", ")} px`);
@@ -197,7 +207,7 @@ export const cases = [
       await e.click(`css=${MAIN} [data-setting="wallpaper"] .fg-setting__hit, ${MAIN} [data-setting="wallpaper"]`);
       await rests(e, t, "Background");
       await e.click("None");
-      await e.click("Back");
+      await press(e, "Back");
       await t.until(async () => (await e.js(`return ${row("Background")}?.innerText ?? ""`)).includes("None"), "the row does not say which background it is");
       // The window takes the size when the slider is let go, not under the pointer.
       await e.js(`document.querySelector('${MAIN} [data-setting="zoom"]').scrollIntoView({ block: "center" }); return true`);
@@ -208,7 +218,7 @@ export const cases = [
       const sizes = seen.map((s) => s.w).filter((w, i, l) => w !== l[i - 1]);
       t.ok(sizes.length === 2, `the window took ${sizes.length} sizes on the way (${sizes.join(", ")})`);
       t.ok(new Set(seen.map((s) => s.says)).size > 1, "the number does not follow");
-      await e.click("Reset");
+      await press(e, "Reset");
       await t.until(() => e.js(`return innerWidth === 1440 && [...document.querySelectorAll('${MAIN} [data-setting="zoom"] button')].at(-1).disabled`), "Reset does not bring 100% back");
       await shut(e, t);
     },
@@ -224,11 +234,11 @@ export const cases = [
       await pick(e, t, alerts, was);
       await open(e, t, "agents");
       await rests(e, t, "Agents");
-      await e.click("Chat");
+      await press(e, "Chat");
       await sleep(300);
       const chat = await e.js(`return ${row("Open Claude agents as")}.querySelector('[aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]')?.innerText`);
       t.equal(chat, "Chat", "the switch does not stay");
-      await e.click("Terminal");
+      await press(e, "Terminal");
       await sleep(700);
       await says(e, t, "Available");
       await shut(e, t);
@@ -238,23 +248,23 @@ export const cases = [
     name: "Profiles: made, opened, asked about, deleted; the list never shows an old page behind",
     async run(e, t) {
       await open(e, t, "profiles");
-      await e.click("New profile");
+      await press(e, "New profile");
       await rests(e, t, "New profile");
       await e.type("Check profile");
-      await e.click("Save");
+      await press(e, "Save");
       await rests(e, t, "Profiles");
       await says(e, t, "Check profile");
-      await e.click("Check profile");
+      await press(e, "Check profile");
       await rests(e, t, "Check profile");
-      await e.click("Delete profile");
+      await press(e, "Delete profile");
       await question(e, t, "Delete");
       await e.key("escape");
       await answered(e, t);
       t.equal(await title(e), "Check profile", "Escape closed more than the question");
-      await e.click("Delete profile");
+      await press(e, "Delete profile");
       await question(e, t, "Delete");
       await sleep(300);
-      const seen = await t.frames(SHEETS, () => e.click("css=.na-set-ask .fg-button:last-child"), 1200);
+      const seen = await t.frames(SHEETS, () => yes(e), 1200);
       t.ok(seen.every((s) => s.every((x) => x.words > 10)), "the page went blank while it left");
       await rests(e, t, "Profiles");
       t.ok(!(await text(e)).includes("Check profile"), "the profile is still there");
@@ -265,36 +275,35 @@ export const cases = [
     name: "MCP servers: added with a secret that is never shown again, switched, edited, deleted",
     async run(e, t) {
       await open(e, t, "mcp");
-      await e.click("Add server");
+      await press(e, "Add server");
       await rests(e, t, "Add server");
       t.equal(await focus(e), "Name", "the first field has not got the keyboard");
       await e.type("check");
-      await e.click("Command", { nth: 1 }).catch(() => {});
       await e.click('css=input[placeholder="npx"]');
       await e.type("true");
-      await e.click("Add variable");
+      await press(e, "Add variable");
       await e.click('css=input[placeholder="GITHUB_TOKEN"]');
       await e.type("CHECK");
       await e.click('css=input[placeholder="Value"]');
       await e.type("not-a-secret");
-      await e.click("Save");
+      await press(e, "Save");
       await rests(e, t, "MCP servers");
       await says(e, t, "check");
-      await e.click("check on");
+      await press(e, "check on");
       await t.until(() => service(e, (c) => c.state().mcp.find((s) => s.id === "check")?.enabled === false), "the switch does nothing");
-      await e.click("check actions");
+      await press(e, "check actions");
       await sleep(400);
       await e.click("Edit");
       await rests(e, t, "check");
       t.ok(!(await e.js(`return document.querySelector("${MAIN}").innerHTML.includes("not-a-secret")`)), "the stored value is shown");
-      await e.click("Cancel");
+      await press(e, "Cancel");
       await rests(e, t, "MCP servers");
-      await e.click("check actions");
+      await press(e, "check actions");
       await sleep(400);
       await e.click("Delete");
       await question(e, t, "Delete");
       await sleep(300);
-      await e.click("css=.na-set-ask .fg-button:last-child");
+      await yes(e);
       await answered(e, t);
       await t.until(async () => !(await text(e)).includes("check actions") && (await text(e)).includes("None yet"), "the server is still there");
       await shut(e, t);
@@ -307,27 +316,27 @@ export const cases = [
       mkdirSync(path, { recursive: true });
       await service(e, (c) => c.req("workspace_add", { path }));
       await open(e, t, "workspaces");
-      await e.click("removable");
+      await press(e, "removable");
       await rests(e, t, "removable");
-      await e.click(`css=${MAIN} .fg-pane:last-child input:not([type="checkbox"])`).catch(() => e.click("Name"));
-      await e.key("cmd+a");
+      await e.do("dbl:Name");
       await e.type("renamed");
       await e.key("enter");
       await t.until(async () => (await title(e)) === "renamed", "Return does not rename");
-      await e.click("Remove workspace");
+      await press(e, "Remove workspace");
       await question(e, t, "Remove renamed?");
       await e.click("Cancel");
       await answered(e, t);
-      await e.click("Remove workspace");
+      await press(e, "Remove workspace");
       await question(e, t, "files");
       await sleep(300);
-      const seen = await t.frames(SHEETS, () => e.click("css=.na-set-ask .fg-button:last-child"), 1200);
+      const seen = await t.frames(SHEETS, () => yes(e), 1200);
       t.ok(seen.every((s) => s.every((x) => x.title !== "Workspace removed" && x.words > 10)), "the page lost its words while it left");
       await rests(e, t, "Workspaces");
       t.ok(!(await text(e)).includes("renamed"), "the workspace is still there");
       // One with agents in it: the question says that they end.
-      await e.click(`css=${MAIN} .fg-setting:nth-child(2)`);
-      await e.click("Remove workspace");
+      await press(e, "wall");
+      await rests(e, t, "wall");
+      await press(e, "Remove workspace");
       await question(e, t, "agents");
       await e.key("escape");
       await answered(e, t);
@@ -339,15 +348,15 @@ export const cases = [
     async run(e, t) {
       await open(e, t, "system");
       await says(e, t, "Full Disk Access");
-      await e.click("Repair");
+      await press(e, "Repair");
       await t.until(() => e.js(`return !!document.querySelector(".fg-poured.is-ready")`), "the menu does not open");
       await e.key("escape");
       await t.until(() => e.js(`return !document.querySelector(".fg-poured")`), "the menu stays");
       await e.js(`document.querySelector('[data-setting="service"]').scrollIntoView({ block: "center" }); return true`);
-      await e.click("Background service");
+      await press(e, "Background service");
       await rests(e, t, "Background service");
       if ((await text(e)).includes("Restart the service")) {
-        await e.click("Restart the service");
+        await press(e, "Restart the service");
         await question(e, t, "resume");
         await e.key("escape");
         await answered(e, t);
@@ -371,19 +380,19 @@ export const cases = [
       t.ok(!/phones .*can reach/i.test(await text(e)), "it says phones can reach a computer that is not online");
       await say(e, { remote: { ...signedIn, status: "online" } });
       await says(e, t, "Online");
-      const seen = await t.frames(`const s = document.querySelector("${MAIN} .na-settings__scroll"); return Math.round(document.querySelector('[data-setting="devices"]').getBoundingClientRect().top);`, () => e.click("Show code"), 900);
+      const seen = await t.frames(`const s = document.querySelector("${MAIN} .na-settings__scroll"); return Math.round(document.querySelector('[data-setting="devices"]').getBoundingClientRect().top);`, () => press(e, "Show code"), 900);
       const way = seen.filter((y, i, l) => y !== l[i - 1]);
       t.ok(way.length > 3 && way.every((y, i) => !i || y >= way[i - 1] - 1), "the code does not unfold in one move");
       t.equal(await focus(e), "Done", "the keyboard is not at the code");
-      await e.click("Done");
+      await press(e, "Done");
       await t.until(async () => (await focus(e)).includes("code"), "the keyboard does not go back");
       await sleep(500);
-      await e.click("Remove");
+      await press(e, "Remove");
       await question(e, t, "Remove Test phone?");
       await e.key("escape");
       await answered(e, t);
       await e.js(`document.querySelector('[data-setting="sign-out"]').scrollIntoView(); return true`);
-      await e.click("Sign out everywhere");
+      await press(e, "Sign out everywhere");
       await question(e, t, "Every phone");
       await e.click("Cancel");
       await answered(e, t);
@@ -418,17 +427,17 @@ export const cases = [
     name: "Report a problem: what is written survives closing; a wrong address and a report that did not go are said",
     async run(e, t) {
       await open(e, t, "privacy");
-      await e.click("Show");
+      await press(e, "Show");
       await t.until(() => e.js(`return !!document.querySelector("${MAIN} .na-set-code")`), "what is sent is not shown");
-      await e.click("Hide");
-      await e.click("Report a problem");
+      await press(e, "Hide");
+      await press(e, "Report a problem");
       await rests(e, t, "Report a problem");
       await e.type("It stops");
       await e.key("escape");
       await e.key("escape");
       await shut(e, t);
       await open(e, t, "privacy");
-      await e.click("Report a problem");
+      await press(e, "Report a problem");
       await rests(e, t, "Report a problem");
       t.equal(await e.js(`return document.activeElement.value`), "It stops", "what was written is gone");
       await e.click('css=input[type="email"]');
@@ -438,15 +447,14 @@ export const cases = [
       t.ok(await e.js(`return [...document.querySelectorAll("${MAIN} button")].find((x) => x.innerText.trim() === "Send report").disabled`), "it can be sent with a wrong address");
       await e.click('css=input[type="email"]');
       await e.type("@example.com");
-      await e.click("Look at the report");
+      await press(e, "Look at the report");
       await t.until(() => e.js(`return document.querySelector("${MAIN} .na-set-code")?.innerText.includes("It stops")`), "the report does not show what was written");
       await inside(e, `answers.diagnostics_send = () => Promise.reject(new Error("stand-in"))`);
-      await e.js(`[...document.querySelectorAll("${MAIN} button")].find((x) => x.innerText.trim() === "Send report").scrollIntoView({ block: "center" }); return true`);
-      await e.click("Send report");
+      await press(e, "Send report");
       await says(e, t, "The report was not sent");
       t.equal(await ask(e, `document.querySelector('${MAIN} input').value`), "It stops", "what was written is gone");
       await inside(e, `answers.diagnostics_send = () => ({ id: "TEST-1" })`);
-      await e.click("Send report");
+      await press(e, "Send report");
       await says(e, t, "Report TEST-1 sent");
       await shut(e, t);
     },

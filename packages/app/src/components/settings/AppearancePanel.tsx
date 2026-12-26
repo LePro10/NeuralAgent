@@ -5,7 +5,7 @@
 import { EDGE_LIGHTS, FLUID_ACCENTS, RUN_BAR_LIGHTS, fluidAccentColor, haptic, setAiLight, setFluidPrefs, useFluidPrefs, useLayoutMode, type EdgeLight, type RunBarLight } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, Button, CircleLefthalfFilledIcon, ColorPicker, Glass, MoonIcon, PencilIcon, SegmentedControl, SettingRow, SettingsGroup, Slider, StopFillIcon, SunIcon } from "fluid-goo";
 import { WALLPAPERS, useWallpaper } from "@neuralagent/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePlatform } from "../../lib/store";
 import { useTheme, type Appearance } from "../../lib/theme";
 import { useZoom, ZOOM_STEPS } from "../../lib/zoom";
@@ -203,6 +203,16 @@ function InterfaceSize() {
   // Only its number follows the hand: the window takes the size when it lets go, or the slider would move under it.
   const [held, setHeld] = useState<number | null>(null);
   const shown = held ?? Math.round(scale * 100);
+  // At its new size the page would stand elsewhere: the slider stays in sight.
+  const row = useRef<HTMLDivElement>(null);
+  const was = useRef(scale);
+  useEffect(() => {
+    if (was.current === scale) return;
+    was.current = scale;
+    const show = () => row.current?.scrollIntoView({ block: "nearest" });
+    window.addEventListener("resize", show, { once: true });
+    return () => window.removeEventListener("resize", show);
+  }, [scale]);
   const mod = navigator.userAgent.includes("Mac") ? "⌘" : "Ctrl ";
   const min = Math.round(ZOOM_STEPS[0]! * 100);
   const max = Math.round(ZOOM_STEPS.at(-1)! * 100);
@@ -212,6 +222,7 @@ function InterfaceSize() {
       footer={`Also ${mod}+ and ${mod}−, and ${mod}0 for 100%.`}
     >
       <SettingRow
+        ref={row}
         data-setting="zoom"
         label="Size"
         keywords={["zoom", "scale", "text size"]}
