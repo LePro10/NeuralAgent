@@ -39,6 +39,11 @@
 /* Usage: limit cards, the range's figures, chart and tables (components/usage). */
 @import "../components/usage/usage.css";
 
+/* Light turns to dark in one cut (lib/theme.ts). */
+:root[data-na-theming] :is(*, *::before, *::after) {
+  transition: none !important;
+}
+
 @source "../";
 @source "../../../ui/ui";
 

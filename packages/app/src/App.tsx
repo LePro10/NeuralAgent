@@ -216,7 +216,7 @@ export function App() {
       const title = s?.title ?? "Agent";
       if (wantsSound(mode)) chime(ev.kind);
       if (looking) {
-        // It comes loose from that agent's row (or its workspace's) and goes back there.
+        // On a phone it comes loose from that agent's row (or its workspace's) and goes back there.
         toast(title, {
           detail: ALERT_TEXT[ev.kind],
           from: () => rowOnScreen(ev.session_id, s?.workspace_id),

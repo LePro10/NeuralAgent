@@ -72,6 +72,10 @@
 :root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast__text {
   flex-basis: 100%;
 }
+:root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast__trail {
+  /* Its buttons under the words begin where the words do. */
+  margin-inline-start: 0;
+}
 /* One card at a time in the sidebar: the ones behind it (the library's peeking stack) wait out of
    sight and fan out above it while the pointer is on the stack. */
 :root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top:not(.is-expanded) .fg-toast.is-behind {

@@ -11,6 +11,7 @@
 // A row says at most one thing about status: Agents carries how many agents want you, an agent
 // its own mark, a folded workspace the most urgent one of its agents (attention.ts), in the
 // vocabulary of `components/status/AgentStatus`.
+import { toast } from "@neuralagent/ui";
 import type { Session, Workspace } from "@neuralagent/protocol";
 import {
   AGENT_STATUS_LABEL,
@@ -33,7 +34,6 @@ import {
   SearchField,
   StopFillIcon,
   TrashIcon,
-  toast,
   type ContextMenuEntry,
   type NavItem,
   type NavSection,
@@ -158,7 +158,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
       root.current?.querySelector<HTMLElement>(`[data-value="${CSS.escape(value)}"] .fg-nav__item`)?.focus({ preventScroll: true });
     });
   };
-  const update = (id: string, p: { name?: string; pinned?: boolean; order?: number }) => client.req({ m: "workspace_update", p: { id, ...p } }).catch((e) => void toast.danger((e as Error).message));
+  const update = (id: string, p: { name?: string; pinned?: boolean; order?: number }) => client.req({ m: "workspace_update", p: { id, ...p } }).catch((e) => void toast.error((e as Error).message));
   const move = (w: Workspace, by: -1 | 1) => moveWorkspace(workspaces, w.id, by).forEach((p) => void update(p.id, { order: p.order }));
 
   const menuFor = (w: Workspace): ContextMenuEntry[] => [
@@ -168,13 +168,13 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     { label: "Move down", icon: <ArrowDownIcon />, disabled: !canMove(workspaces, w.id, 1), onSelect: () => move(w, 1) },
     { separator: true },
     { label: "Change folder…", icon: <FolderIcon />, onSelect: () => void changeFolderFlow(client, platform, w) },
-    { label: "Copy folder path", icon: <CopyIcon />, onSelect: () => void writeClipboard(w.path, platform).then((ok) => (ok ? toast("Path copied") : toast.danger("Could not copy the path"))) },
+    { label: "Copy folder path", icon: <CopyIcon />, onSelect: () => void writeClipboard(w.path, platform).then((ok) => (ok ? toast("Path copied") : toast.error("Could not copy the path"))) },
     { separator: true },
     { label: "Remove…", icon: <TrashIcon />, danger: true, onSelect: () => setRemoving(w) },
   ];
   const agentMenu = (id: string): ContextMenuEntry[] => {
     const alive = !!client.state?.sessions[id]?.alive;
-    const send = (m: "session_restart" | "session_stop") => client.req({ m, p: { id } }).catch((e) => void toast.danger((e as Error).message));
+    const send = (m: "session_restart" | "session_stop") => client.req({ m, p: { id } }).catch((e) => void toast.error((e as Error).message));
     return [
       { label: "Rename", icon: <PencilIcon />, onSelect: () => setRenaming(AGENT_ROW + id) },
       { separator: true },
@@ -228,7 +228,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
                         renaming={renaming === AGENT_ROW + a.id}
                         onRename={(name) => {
                           named(AGENT_ROW + a.id);
-                          if (name && name !== a.title) client.req({ m: "session_rename", p: { id: a.id, title: name } }).catch((e) => void toast.danger((e as Error).message));
+                          if (name && name !== a.title) client.req({ m: "session_rename", p: { id: a.id, title: name } }).catch((e) => void toast.error((e as Error).message));
                         }}
                       />
                     ),
@@ -283,7 +283,7 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
           {
             label: "Remove",
             variant: "destructive",
-            onClick: () => (removing ? client.req({ m: "workspace_remove", p: { id: removing.id } }).catch((e) => void toast.danger((e as Error).message)) : undefined),
+            onClick: () => (removing ? client.req({ m: "workspace_remove", p: { id: removing.id } }).catch((e) => void toast.error((e as Error).message)) : undefined),
           },
           { label: "Cancel" },
         ]}

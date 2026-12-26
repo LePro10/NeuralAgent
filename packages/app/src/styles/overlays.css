@@ -104,6 +104,34 @@
   pointer-events: auto;
 }
 
+/* A toast: from the edge its stack stands at (down from the toolbar, up from the sidebar's foot), its size at once.
+   The library's own arrival is a squashed drop that swells. */
+:root[data-shell='desktop'] .fg-toaster .fg-toast {
+  transition:
+    opacity 160ms linear,
+    translate 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    scale 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-shell='desktop'] .fg-toaster .fg-toast[data-state='closed'] {
+  translate: -50% calc(var(--fg-toast-offset, 0px) + var(--na-toast-from, -10px));
+  scale: var(--fg-toast-scale, 1);
+  transition:
+    opacity 110ms linear,
+    translate 130ms ease-out;
+}
+
+:root[data-shell='desktop']:is([data-na-toast='sidebar'], [data-na-notice]) .fg-toaster {
+  --na-toast-from: 10px;
+}
+
+/* There the stack stands on its lower edge and is as high as what is in it: one that leaves holds on to that edge,
+   or it falls by its own height over the foot. */
+:root[data-shell='desktop']:is([data-na-toast='sidebar'], [data-na-notice]) .fg-toaster .fg-toast[data-state='closed'] {
+  top: auto;
+  bottom: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root[data-shell='desktop'] :is(.fg-swell__window, .fg-poured__window) {
     scale: none !important;

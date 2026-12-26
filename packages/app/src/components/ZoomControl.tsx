@@ -29,7 +29,7 @@ export function ZoomControl() {
     const set = (next: number) => {
       const z = clampZoom(next);
       useZoom.getState().setScale(z);
-      toast.hud(zoomLabel(z));
+      toast.hud(zoomLabel(z), { from: null });
     };
     const current = () => useZoom.getState().scale;
 

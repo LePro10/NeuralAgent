@@ -2,8 +2,8 @@
 // WorkspaceBar, Pane). Edits are pure functions of lib/layout.ts, saved with `layout_set`; the
 // daemon echoes the layout to every device. Pane actions are stable per pane (memoised panes do
 // not re-render when a neighbour changes) and always act on the newest layout.
+import { toast } from "@neuralagent/ui";
 import type { PaneContent, Profile, Session, SplitDir, Tab, WorkspaceLayout } from "@neuralagent/protocol";
-import { toast } from "fluid-goo";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   activeTab,
@@ -74,7 +74,7 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
   now.current = { layout, sessions, wsPath, worktree };
 
   const save = useCallback(
-    (l: WorkspaceLayout) => client.req({ m: "layout_set", p: { workspace_id: workspaceId, layout: l } }).then(() => {}, (e: Error) => toast.danger(e.message)),
+    (l: WorkspaceLayout) => client.req({ m: "layout_set", p: { workspace_id: workspaceId, layout: l } }).then(() => {}, (e: Error) => toast.error(e.message)),
     [client, workspaceId],
   );
   /** Edits one tab (default: the one in front) of the newest layout. */
@@ -130,7 +130,7 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
           p: { workspace_id: workspaceId, profile_id: p.id, ...(paneId && { pane_id: paneId }), ...(text && { prompt: text }), ...now.current.worktree(p.engine) },
         });
       } catch (e) {
-        toast.danger((e as Error).message);
+        toast.error((e as Error).message);
       } finally {
         if (paneId) ui.setPending(paneId, null);
       }
