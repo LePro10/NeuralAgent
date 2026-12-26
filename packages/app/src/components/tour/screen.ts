@@ -81,16 +81,18 @@ const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 /**
  * After a preparation: two frames for React and layout, at least `minMs` (a page or tab that was
  * switched to settles in; some of that motion runs on springs outside the Web Animations list),
- * then until the finite animations and transitions have ended (the sidebar sliding out), at most
- * `ms` more.
+ * then until the animations that end within `ms` have ended (the sidebar sliding out). What hangs on
+ * a scroll position, or holds something for as long as an agent works, never ends by itself.
  */
-export async function settle(minMs = 0, ms = 900): Promise<void> {
+export async function settle(minMs: number, ms = 900): Promise<void> {
   const t0 = performance.now();
   await frame();
   await frame();
   const left = minMs - (performance.now() - t0);
   if (left > 0) await new Promise((r) => setTimeout(r, left));
-  const finite = document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity);
+  const finite = document
+    .getAnimations()
+    .filter((a) => a.playState === "running" && a.timeline === document.timeline && Number(a.effect?.getComputedTiming().endTime) - Number(a.currentTime) <= ms);
   if (!finite.length) return;
   await Promise.race([Promise.allSettled(finite.map((a) => a.finished)), new Promise((r) => setTimeout(r, ms))]);
   await frame();

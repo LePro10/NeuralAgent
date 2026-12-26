@@ -61,7 +61,8 @@ export function AppTour({ tour, onEnd }: { tour: TourDef; onEnd: (how: TourEnd) 
           if (done?.undo) undo.current.push(done.undo);
           changed ||= !!done;
         }
-        await settle(changed ? SETTLE_MS : 0);
+        // Everything was there already: nothing to wait for.
+        if (changed) await settle(SETTLE_MS);
         if (!mounted.current) return;
         const list = stepsOnScreen(tour, onScreen, { search: formatHotkey("mod+k") });
         if (!list) return end("empty");
