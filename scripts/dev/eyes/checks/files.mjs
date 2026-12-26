@@ -1,6 +1,6 @@
 // The Files pane: a folder like Finder's, a file beside or in place of it, the editor that loses
 // nothing, pictures, PDF, sound and film, and files that must not run anything here.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { deflateSync, crc32 } from "node:zlib";
 import { sleep } from "../../lib.mjs";
 import { FRONT, go, rest, tiles } from "./panes.mjs";
@@ -102,6 +102,9 @@ async function open(e, t) {
   await calm(e, t, "New tab");
   await t.until(() => inFiles(e), "Files has no keyboard");
   await enter(e, t, DIR);
+  // (The folder as the case before knew it stands there for a moment.)
+  const real = readdirSync(at(e)).sort().join();
+  await t.until(async () => (await names(e)).sort().join() === real, "the list is not what is in the folder", 9000);
 }
 async function enter(e, t, name) {
   await e.click(row(name));
@@ -194,6 +197,26 @@ export const cases = [
       await choose(e, t, "a-folder-with-a-long-name");
       await calm(e, t, "Folders above");
       await t.until(async () => (await names(e)).join() === "another-one-inside-it", "the folder above does not open");
+      await leave(e, t);
+    },
+  },
+  {
+    name: "one folder with a very long name: cut in the header, before the buttons",
+    async run(e, t) {
+      await open(e, t);
+      const long = "a-folder-somebody-gave-a-name-that-never-ends-because-it-says-everything-there-is-to-say-about-it";
+      mkdirSync(at(e, long), { recursive: true });
+      await t.until(() => has(e, `[data-row="${long}"]`), "the new folder is not in the list", 9000);
+      await enter(e, t, long);
+      for (const [w, h] of [[1440, 900], [1000, 650], [760, 600]]) {
+        await e.resize(w, h);
+        await sleep(400);
+        const r = await e.js(`const h = document.querySelector("${F} .na-files__head"), c = h.querySelector(".na-files__crumbs").getBoundingClientRect(), b = [...h.querySelectorAll("button")].filter((x) => x.checkVisibility() && !x.closest(".na-files__crumbs")).map((x) => x.getBoundingClientRect()); return { over: b.some((x) => x.left < c.right - 1 && x.right > c.left + 1), out: h.scrollWidth - h.clientWidth, last: Math.round(Math.max(...[...h.querySelectorAll(".na-files__crumbs *")].filter((x) => x.checkVisibility()).map((x) => x.getBoundingClientRect().right)) - c.right) };`);
+        t.ok(!r.over && r.out <= 1 && r.last <= 1, `${w}x${h}: ${JSON.stringify(r)}`);
+      }
+      await e.resize(1440, 900);
+      await rest(e, t);
+      await sleep(400);
       await leave(e, t);
     },
   },

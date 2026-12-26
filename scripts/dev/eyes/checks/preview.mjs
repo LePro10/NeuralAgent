@@ -69,6 +69,27 @@ export const cases = [
     },
   },
   {
+    name: "the address stands in the middle of its pane, wide and narrow, and lies over none of the buttons",
+    async run(e, t) {
+      const s = await serve();
+      try {
+        await open(e, t, `localhost:${s.port}`);
+        await shows(e, t, "/", s);
+        for (const [w, h, middle] of [[1440, 900, true], [1000, 650, true], [760, 600, false]]) {
+          await e.resize(w, h);
+          await rest(e, t);
+          await sleep(300);
+          const r = await e.js(`const p = document.querySelector("${PANE}").getBoundingClientRect(), bar = document.querySelector("${PANE} .fg-browser__toolbar"), a = bar.querySelector(".fg-browser__address").getBoundingClientRect(); return { off: Math.round((a.left + a.right - p.left - p.right) / 2), wide: Math.round(a.width), over: [...bar.querySelectorAll("button")].filter((b) => b.checkVisibility() && !b.closest(".fg-browser__address")).map((b) => b.getBoundingClientRect()).some((b) => b.left < a.right - 1 && b.right > a.left + 1), out: bar.scrollWidth - bar.clientWidth };`);
+          t.ok(!r.over && r.out <= 1 && r.wide > 150 && (!middle || Math.abs(r.off) <= 2), `${w}x${h}: ${JSON.stringify(r)}`);
+        }
+        await e.resize(1440, 900);
+        await leave(e, t);
+      } finally {
+        await s.stop();
+      }
+    },
+  },
+  {
     name: "splits, sizes, a zoom and a closed neighbour never load the page again; Back and Forward",
     async run(e, t) {
       const s = await serve();

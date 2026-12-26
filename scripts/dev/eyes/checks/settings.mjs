@@ -344,6 +344,35 @@ export const cases = [
     },
   },
   {
+    name: "a small window at 140 %: no section is wider than its page, a path is one line with its end",
+    size: [901, 600],
+    async run(e, t) {
+      const path = `${e.home}-cli/ws/a-folder-with-quite-a-long-name/and-one-more-of-them/the-project`;
+      mkdirSync(path, { recursive: true });
+      const id = (await service(e, (c) => c.req("workspace_add", { path }))).id;
+      await open(e, t, "appearance");
+      for (let i = 0; i < 4; i++) await e.key("cmd+=");
+      await t.until(() => e.js(`return innerWidth < 650`), "the interface does not grow");
+      try {
+        for (const s of await e.js(`return [...document.querySelectorAll(".na-settings__nav [data-value]")].map((x) => x.dataset.value)`)) {
+          await e.js(`document.querySelector('.na-settings__nav [data-value="${s}"] button').click(); return 1`);
+          await t.until(() => e.js(`return !!document.querySelector('.na-settings__nav [data-value="${s}"][data-active]')`), `${s} does not come`);
+          await sleep(500);
+          const out = await e.js(`const c = [...document.querySelectorAll("${MAIN} .na-settings__scroll")].at(-1); return c.scrollWidth - c.clientWidth;`);
+          t.ok(out <= 1, `${s} is ${out} px wider than its page`);
+          if (s !== "workspaces") continue;
+          await t.until(() => e.js(`return !!document.querySelector("${MAIN} .na-set-pathline")`), "no path");
+          const lines = await e.js(`return [...document.querySelectorAll("${MAIN} .na-set-pathline")].map((x) => { const last = x.lastElementChild; return { high: x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).fontSize), end: last.scrollWidth <= last.clientWidth + 1 || last.textContent.length > 40, says: x.title }; })`);
+          t.ok(lines.some((l) => l.says.endsWith("the-project")) && lines.every((l) => l.high < 3 && l.end), JSON.stringify(lines));
+        }
+      } finally {
+        await e.key("cmd+0");
+        await service(e, (c) => c.req("workspace_remove", { id })).catch(() => {});
+      }
+      await shut(e, t);
+    },
+  },
+  {
     name: "System: repair and restart ask first; the service has its own page",
     async run(e, t) {
       await open(e, t, "system");

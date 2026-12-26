@@ -12,7 +12,7 @@
 import type { CvPrompt, Session } from "@neuralagent/protocol";
 import { haptic } from "@neuralagent/ui";
 import { AgentStatusSymbol, Button, EllipsisIcon, Menu, SwipeActions, useContextMenu, type MenuEntry, type SwipeAction } from "fluid-goo";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { humanError } from "../../lib/agentReason";
 import { agentSays, shortAgo } from "../../lib/agentui";
 import { sessionStateOf } from "../../lib/status";
@@ -160,6 +160,9 @@ function useAsked(sid: string, on: boolean): { asked: Asked; live: boolean } {
   return { asked, live };
 }
 
+/** How high each agent's last question stood, and since when it waited: coming back to the page, its row has that room at once. */
+const rooms = new Map<string, { since: number; high: number }>();
+
 /**
  * Under a waiting agent: what it asks, and Allow / Deny when that is a plain yes or no that stands
  * here whole. Anything else (a longer command, a change, options, a plan) is answered on the
@@ -179,6 +182,13 @@ function Ask({ s, said, live, waiting, touch, onOpen }: { s: Session; said: stri
   const quick = useMemo(() => quickAnswer(prompt), [prompt]);
   const question = (prompt && promptQuestion(prompt)) || said || "Needs your answer";
   const size = touch ? undefined : "sm";
+  const since = s.status_since;
+  const room = rooms.get(s.id);
+  const whole = !live || asked.known;
+  useLayoutEffect(() => {
+    if (!whole || !box) return;
+    return () => void rooms.set(s.id, { since, high: box.offsetHeight });
+  }, [whole, box, s.id, since]);
   const choose = (a: string) => {
     haptic("select");
     setSent(n);
@@ -198,9 +208,9 @@ function Ask({ s, said, live, waiting, touch, onOpen }: { s: Session; said: stri
   );
   // For a moment nobody knows the whole request: the row keeps the room of the usual one. When that takes long (a
   // slow connection), what the computer said about it and the way to the agent stand in it (agents.css).
-  if (live && !asked.known)
+  if (!whole)
     return (
-      <div ref={setBox} className="na-ask na-ask--coming">
+      <div ref={setBox} className="na-ask na-ask--coming" style={{ minHeight: room?.since === since ? room.high : undefined }}>
         <p className="na-ask__text">{question}</p>
         {answer}
       </div>
