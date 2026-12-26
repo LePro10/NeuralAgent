@@ -12,9 +12,9 @@ To ship: relay and website first (old apps keep working with it), then the deskt
 apps, daemons and relays work in any mix.
 
 ## Open
-- [ ] **Final website pictures** after the last visible app change: `pnpm site:pictures`, look, build
-  ([notes/website.md](notes/website.md)).
-- [ ] The owner decides: which side the yes stands on (`YES_FIRST` in `packages/ui`, D125), and "workspace" or
+- [ ] **fluid-goo 0.23.0 must be published first**: `node_modules` here holds its unpublished build. Then raise the
+  version in `packages/app`, `packages/ui` and the lockfile. Without it nobody else can build this state.
+- [ ] The owner decides: which side the yes stands on (`YES_FIRST` in `packages/ui`), and "workspace" or
   "project" as the one word in the UI.
 - A waiting question is only quoted for Claude's menus; a pane under 100 px hides its name behind header buttons;
   `docs/brand/build-web-icons.mjs` still builds the old "N".
