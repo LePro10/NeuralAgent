@@ -46,7 +46,7 @@ import { useClient, useDaemon, usePlatform } from "../lib/store";
 import { openUpdateDialog, useUpdates } from "../lib/updates";
 import { Tile } from "./settings/kit";
 import { SettingsNavCtx, type SettingsNav } from "./settings/nav";
-import { searchSettings, type IndexRow } from "./settings/searchIndex";
+import { powerRowsMissing, searchSettings, type IndexRow } from "./settings/searchIndex";
 import { useSections, type Detail, type SectionDef, type SectionGroup } from "./settings/sections";
 import { KEPT, warmSettings } from "./settings/warm";
 
@@ -89,7 +89,8 @@ export function PhoneSettingsRoot() {
   const retap = usePhoneNav((s) => (s.tab === "settings" ? s.retap : 0));
   const searching = query.trim() !== "";
   const all = flat(groups);
-  const rows = searching ? searchSettings(query, all.map((s) => s.id), ["appearance/wallpaper"]).rows : [];
+  const settings = useDaemon((c) => c.state?.settings);
+  const rows = searching ? searchSettings(query, all.map((s) => s.id), ["appearance/wallpaper", ...powerRowsMissing(settings, false)]).rows : [];
   const open = (s: SectionDef) => phoneRouter().push({ k: "section", id: s.id });
   const jump = (r: IndexRow) => {
     useSettingsRoute.setState({ anchor: r.anchor });
@@ -302,7 +303,9 @@ function DialogBody() {
   const searching = query.trim() !== "";
   const client = useClient();
   const wake = canCall(client.state) || !!recall<VoiceStatus>(client, KEPT.voice)?.config.wake_word;
-  const found = useMemo(() => (searching ? searchSettings(query, all.map((s) => s.id), wake ? [] : ["voice/wake"]) : null), [query, searching, wake, all.map((s) => s.id).join()]);
+  const { quit } = usePlatform();
+  const missing = [...(wake ? [] : ["voice/wake"]), ...powerRowsMissing(client.state?.settings, !!quit)];
+  const found = useMemo(() => (searching ? searchSettings(query, all.map((s) => s.id), missing) : null), [query, searching, missing.join(), all.map((s) => s.id).join()]);
   const item = (s: SectionDef) => ({
     value: s.id,
     label: s.title,

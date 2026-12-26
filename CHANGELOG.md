@@ -37,6 +37,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - A terminal says "working" only while a command runs in it. Codex and other agents show "needs you" when a menu on their screen asks something.
 - Usage reads a long history once, then only what is new, and its bars show what is left of your plan, like a battery.
 - **Autopilot and its connectors are removed for good** (switched off since 0.7.0), and nothing listens for a wake word any more.
+- **Cmd+Q on the Mac asks before it stops agents** that work or wait for you. Return keeps them running.
 
 ### Fixed
 - **Keys in a terminal always arrive in the order you typed them**, also on a slow connection. If the background service restarts while you type a command, half a command never runs.
@@ -46,6 +47,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **"Needs your input" reaches your phone also when the connection was down at that moment.**
 - **An agent's own folder is only removed when nothing in it would be lost**, and a merge ends the agent only once its work is merged.
 - **Two tabs in one browser no longer sign each other out**, and adding the same phone again no longer fills your device list.
+- **The computer stays awake for up to two hours while an agent waits for you**, so your answer from the phone arrives.
 - **The Linux app starts again.**
 - Letters typed right after you picked an agent, clicked the chat or got a new question all land in the message field.
 - A question could be missing in an agent's own pane when the Agents page or the phone was open too.

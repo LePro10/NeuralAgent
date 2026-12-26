@@ -2,6 +2,7 @@
 // a person is likely to look for by name. Pure data and matching, so it can be tested; the
 // sections' content lives in the panels, and each row here names the `data-setting` anchor of the
 // row it leads to.
+import type { Settings } from "@neuralagent/protocol";
 import { isArchived } from "../../lib/archive.ts";
 import type { SectionId } from "../../lib/settingsRoute.ts";
 
@@ -95,7 +96,9 @@ export const ROWS: IndexRow[] = [
   { section: "system", anchor: "permissions", label: "Permissions", keywords: ["full disk access", "accessibility", "microphone", "screen recording", "repair"] },
   { section: "system", anchor: "autostart", label: "Start at login", keywords: ["autostart", "boot", "background service", "startup", "open the window"] },
   { section: "system", anchor: "keep-awake", label: "Keep the computer awake", keywords: ["sleep", "battery", "power", "caffeinate"] },
+  { section: "system", anchor: "awake-waiting", label: "Keep awake also while one waits for you", keywords: ["sleep", "battery", "phone"] },
   { section: "system", anchor: "resume", label: "Resume agents after a restart", keywords: ["restart", "crash", "continue"] },
+  { section: "system", anchor: "quit-asks", label: "Ask before quitting", keywords: ["quit", "close", "cmd+q", "stop agents"] },
   { section: "system", anchor: "service", label: "Background service", keywords: ["daemon", "restart the service", "running since"] },
   { section: "discord", anchor: "level", label: "Show on my Discord profile", keywords: ["rich presence", "off", "stats", "detailed", "custom"] },
   { section: "about", anchor: "updates", label: "Check for updates", keywords: ["version", "install", "update", "new version"] },
@@ -135,5 +138,13 @@ export function searchSettings(query: string, available: readonly SectionId[] = 
   const rows = ROWS.filter((r) => on.has(r.section) && (touch || !r.touch) && !(shelved && r.section === "voice" && r.anchor === "wake") && !without.includes(`${r.section}/${r.anchor}`) && matches(query, r.label, (r.keywords ?? []).join(" ")));
   return { sections, rows };
 }
+
+/** The rows of System → Long tasks that are not drawn right now (`without`). */
+export const powerRowsMissing = (settings: Pick<Settings, "awake_waiting" | "keep_awake"> | undefined, quit: boolean): string[] => [
+  ...(awakeWaitingShows(settings) ? [] : ["system/awake-waiting"]),
+  ...(quit ? [] : ["system/quit-asks"]),
+];
+/** An older service does not know it, and with "Never" there is nothing to add to. */
+export const awakeWaitingShows = (s: Pick<Settings, "awake_waiting" | "keep_awake"> | undefined) => !!s && s.awake_waiting !== undefined && s.keep_awake !== "off";
 
 export const sectionMeta = (id: string) => SECTIONS.find((s) => s.id === id);

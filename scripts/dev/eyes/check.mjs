@@ -4,10 +4,11 @@
 //   node scripts/dev/eyes/check.mjs [area …] [--name x] [--dist dir] [--only text] [--keep]
 //
 // Areas are the files in ./checks. Each exports `cases`, a list of
-//   { name, stage?: "full" | "empty", fresh?: true, size?: [w, h], run: async (e, t) => {} }
+//   { name, stage?: "full" | "empty", fresh?: true, ends?: true, size?: [w, h], run: async (e, t) => {} }
 // `e` is the window (attach() in ../eyes.mjs), `t` has ok(), equal(), until(), frames() and film().
 // `fresh`: the app is started anew before the case, for what is wrong only on first use (no welcome tour in the way;
 // `fresh: "first run"` brings that too, as on a device that has never had the app).
+// `ends`: the case quits the app; it is started anew behind it.
 // A case leaves the window as it found it; after a failure the app is started anew.
 // Exit code 1 when a case fails; pictures of failures: /tmp/na-eyes-<name>-failed/.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -143,7 +144,14 @@ try {
         if (c.fresh && (!other || c.fresh === "first run")) await anew(c.fresh === "first run");
         await e.resize(...(c.size ?? SIZE));
         const before = (await e.errors()).length;
-        await c.run(e, { ...t, frames, film: (ms, ...actions) => e.film(`/tmp/na-eyes-${o.name}-film`, { ms, actions }) });
+        const tools = { ...t, frames, film: (ms, ...actions) => e.film(`/tmp/na-eyes-${o.name}-film`, { ms, actions }) };
+        if (c.ends) {
+          await c.run(e, tools);
+          await anew().then(layouts);
+          console.log(`ok    ${area}: ${c.name} (${Date.now() - t0} ms)`);
+          continue;
+        }
+        await c.run(e, tools);
         const errors = (await e.errors()).slice(before).filter(isError);
         t.ok(!errors.length, `errors in the page: ${JSON.stringify(errors).slice(0, 300)}`);
         console.log(`ok    ${area}: ${c.name} (${Date.now() - t0} ms)`);

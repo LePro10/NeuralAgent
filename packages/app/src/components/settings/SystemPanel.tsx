@@ -8,11 +8,13 @@ import { Answers, toast } from "@neuralagent/ui";
 import { Badge, Banner, Button, Menu, SettingRow, SettingsGroup, Skeleton } from "fluid-goo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useKept } from "../../lib/kept";
+import { setQuitAsks, useQuitAsks } from "../../lib/quit";
 import type { PermissionState, Platform, ServiceStart, SystemApi, SystemAutostart, SystemPermission, SystemStatus } from "../../lib/platform";
 import { useClient, usePlatform } from "../../lib/store";
 import { ago } from "../../lib/time";
 import { Controls, SelectRow, Stack, SwitchRow, Value, fail, useConfirm, useSettings } from "./kit";
 import { useSettingsNav } from "./nav";
+import { awakeWaitingShows } from "./searchIndex";
 import { KEPT, askHost, askStatus } from "./warm";
 
 const STATE: Record<PermissionState, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
@@ -383,6 +385,8 @@ const KEEP: { value: KeepAwake; label: string; description: string }[] = [
 /** Sleep and restarts: so long tasks finish, and go on after the computer or the service stopped. */
 function Power() {
   const { settings, set } = useSettings();
+  const { quit } = usePlatform();
+  const quitAsks = useQuitAsks((s) => s.on);
   if (!settings) return null;
   return (
     <SettingsGroup title="Long tasks">
@@ -395,6 +399,16 @@ function Power() {
         options={KEEP}
         onChange={(keep_awake) => void set({ keep_awake })}
       />
+      {awakeWaitingShows(settings) && (
+        <SwitchRow
+          anchor="awake-waiting"
+          label="Also while one waits for you"
+          description="So your answer from the phone arrives. For 2 hours, and not on a battery below 20%"
+          keywords={["sleep", "battery", "phone", "awake"]}
+          checked={!!settings.awake_waiting}
+          onChange={(awake_waiting) => void set({ awake_waiting })}
+        />
+      )}
       <SwitchRow
         anchor="resume"
         label="Resume agents after a restart"
@@ -403,6 +417,16 @@ function Power() {
         checked={settings.resume_on_start}
         onChange={(resume_on_start) => void set({ resume_on_start })}
       />
+      {quit && (
+        <SwitchRow
+          anchor="quit-asks"
+          label="Ask before quitting"
+          description="Only while agents work or wait: quitting stops them"
+          keywords={["quit", "close", "cmd+q", "stop agents"]}
+          checked={quitAsks}
+          onChange={setQuitAsks}
+        />
+      )}
     </SettingsGroup>
   );
 }

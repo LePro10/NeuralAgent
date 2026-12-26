@@ -1841,3 +1841,15 @@ Completes D115 and D114.
 - **Open files**: three per terminal, nothing leaks (`scripts/dev/open-files.mjs`), but macOS gives 256. The service
   raises its own limit to 10 240. Agents, shells, git and ssh get the original one back, which has to happen between
   fork and exec; `portable-pty` has no place for that, so the service starts the program in the terminal itself.
+
+## D-next — The computer and the phone while agents work (2026-12-26)
+- **Cmd+Q asks before it stops agents** (macOS, where a quit ends the service, D93), only while one works or waits: "Quit and
+  stop 3 agents?" with their names. **Return keeps them running**: whoever got there by habit, next to Cmd+W, loses nothing.
+  Only the app menu's own entry asks (`quit.rs`). A logout, a shutdown and the Dock's Quit are one and the same system event and go
+  through without a word: nothing here can hold up a computer that shuts down. The menu bar's entries say what they do.
+- **In doubt the agents go on**: a page that does not answer within three seconds, or is not connected yet, quits the app
+  and leaves the service. Settings → System → "Ask before quitting" (on) belongs to the window, not to the service.
+- **A question keeps the computer awake** (`awake_waiting`, on; `awake.rs`), else the yes from the phone arrives nowhere. For two
+  hours per question, not on battery below 20 %, and only while a phone is paired and remote access is on: without one nobody could
+  answer. A switch under "Keep the computer awake" and not a fourth choice there: it goes with "on power" as well, and
+  older clients know the three values only. System sleep only, as before; a closed lid still sleeps.

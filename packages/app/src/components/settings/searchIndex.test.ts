@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { SECTION_IDS } from "../../lib/settingsRoute.ts";
-import { GROUPS, ROWS, SECTIONS, matches, searchSettings } from "./searchIndex.ts";
+import { GROUPS, ROWS, SECTIONS, matches, powerRowsMissing, searchSettings } from "./searchIndex.ts";
 
 test("every section id has exactly one entry, in a known group", () => {
   assert.deepEqual([...SECTIONS.map((s) => s.id)].sort(), [...SECTION_IDS].sort());
@@ -75,4 +75,14 @@ test("screen corners are found where the screen has some", () => {
   const hit = (touch: boolean) => searchSettings("corner", undefined, undefined, touch).rows.map((r) => r.anchor);
   assert.deepEqual(hit(true), ["screen-corners"]);
   assert.deepEqual(hit(false), []);
+});
+
+test("search does not lead to a row of System that is not drawn", () => {
+  const rows = (q: string, ...at: Parameters<typeof powerRowsMissing>) => searchSettings(q, undefined, powerRowsMissing(...at)).rows.map((r) => r.anchor);
+  const settings = { keep_awake: "while_working", awake_waiting: true } as const;
+  assert.deepEqual(rows("cmd+q", settings, true), ["quit-asks"]);
+  assert.deepEqual(rows("cmd+q", settings, false), []);
+  assert.ok(rows("waits for you", settings, true).includes("awake-waiting"));
+  assert.ok(!rows("waits for you", { ...settings, keep_awake: "off" }, true).includes("awake-waiting"));
+  assert.ok(!rows("waits for you", { keep_awake: "while_working" }, true).includes("awake-waiting"));
 });

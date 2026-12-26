@@ -233,6 +233,12 @@ fn quit_stops_service(macos: bool, keep: bool, host_mode: Option<&str>) -> bool 
     macos && !keep && host_mode != Some("boot")
 }
 
+/// Would a plain Quit stop the agents now (`quit.rs` asks first)?
+pub fn quit_stops_agents() -> bool {
+    let mode = data_dir().ok().and_then(|dir| crate::service::active_mode(&dir));
+    quit_stops_service(cfg!(target_os = "macos"), false, mode.as_deref())
+}
+
 /// Called once when the app exits (`RunEvent::Exit`).
 pub fn on_app_exit() {
     let keep = KEEP_SERVICE.load(std::sync::atomic::Ordering::SeqCst);
