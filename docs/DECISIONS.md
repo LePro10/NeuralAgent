@@ -1323,9 +1323,7 @@ Second look of the owner (list: `research-local/round-2026-12-11/issues.md` R1�
   before the first paint and the header capsule waits for it (no wobble).
 - **Add workspace lists folders in the dialog**: macOS's NSOpenPanel costs 1–1.6 s to appear, the
   daemon 1–7 ms. "Choose in Finder…" stays one button away.
-- **Menus clip a fitting list** (`lib/menuFit.ts` + `styles/menus.css`): the gliding highlight
-  overshot the list by 1 px and flashed a scrollbar; lists whose rows fit get `overflow-y: clip`,
-  long ones still scroll. **The palette has a fixed result height** (no resize morph per keystroke).
+- **Menus clip a fitting list**: the library does it itself since 0.23 (our `lib/menuFit.ts` is gone). **The palette has a fixed result height** (no resize morph per keystroke).
 - **Settings glyphs are monochrome** (bare symbol, no tile; a grey tile was tried and read as a
   checkbox). **Pages are centred** (`margin-inline: auto` on the page body; the toolbar title stays
   left). **Wallpapers are optional** (nine, own store `neuralagent.wallpaper`, a fixed layer under

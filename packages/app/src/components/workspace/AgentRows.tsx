@@ -28,7 +28,7 @@ export function AgentRows({ agents, last, active, busy, onStart, "aria-labelledb
     if (!row) return;
     row.focus({ preventScroll: true });
     // In a small pane: what Enter would start is in sight. (Only its own list scrolls, never the wall.)
-    const box = row.closest<HTMLElement>(".na-launch");
+    const box = row.closest<HTMLElement>(".na-launch, .na-newtab > .na-picks");
     if (box) box.scrollTop += Math.max(0, row.getBoundingClientRect().bottom + 12 - box.getBoundingClientRect().bottom);
   }, [active, first]);
 

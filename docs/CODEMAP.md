@@ -659,7 +659,6 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **launchFrame.ts** (60) — The launch screen's first frame, written into every app entry page (desktop index.html and · `MARK_PX, SCHEME_ACCENT, DESIGN_ACCENTS, THEME_SCRIPT, MARK_LAYERS, LAUNCH_MARKUP, LAUNCH_MARKER, launchFrame()`
 - **layout.test.ts** (229)
 - **layout.ts** (339) — Pure layout-tree edits. The client changes the tree and sends `layout_set`; the daemon only · `MAX_PANES, newId, freeTabTitle(), newTab(), panes(), activeTab(), updateTab(), splitPane(), removePane(), setContent(), setSizes(), swapPanes(), order(), gridOf()` +16
-- **menuFit.ts** (55) — Menus, selects and popovers from Fluid Goo are `overflow-y: auto` lists with an absolutely · `startMenuFit()`
 - **mic-worklet.js** (39) — Microphone for calls with Neural: mono, downsampled to 16 kHz, 40 ms PCM16 frames,
 - **nav.tsx** (55) — The app's pages, once (D96): the desktop sidebar, the command palette and the phone's tabs all · `PAGE, HOME, LEGACY_HOME, type PhoneTab, interface PageDef, ALL_PAGES, PAGES, PHONE_TABS, onAgentsPage, pageOf`
 - **neural.test.ts** (43)

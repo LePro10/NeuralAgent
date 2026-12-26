@@ -28,7 +28,6 @@ import type { HudCallState } from "./lib/platform";
 import { useUpdateWatch } from "./lib/updates";
 import { useUsageNotice } from "./lib/usageNotice";
 import { startTheme } from "./lib/theme";
-import "./lib/menuFit";
 
 startTheme();
 
@@ -227,6 +226,7 @@ export function App() {
         whenPointerIsOff(() =>
           toast(title, {
             detail: ALERT_TEXT[ev.kind],
+            about: ev.session_id,
             from: () => rowOnScreen(ev.session_id, s?.workspace_id),
             actionLabel: "Open",
             undo: () => (phoneRef.current ? phoneRouter().openAgent(ev.session_id) : setOpening(ev.session_id)),
