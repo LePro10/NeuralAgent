@@ -1,5 +1,5 @@
 // The prompt bar and its card as the eyes' checks use them (checks/prompt, pickers, permission).
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { sleep } from "../lib.mjs";
 
 export { sleep };
@@ -47,3 +47,10 @@ export const picture = (e, name = "shot.png") =>
     const b = await new Promise((r) => c.toBlob(r)); window.dispatchEvent(new CustomEvent("na-paste-image", { detail: new File([b], ${JSON.stringify(name)}, { type: "image/png" }) })); return true;`);
 /** Text from the clipboard. */
 export const paste = (e, text) => inBar(e, `const d = new DataTransfer(); d.setData("text/plain", ${JSON.stringify(text)}); field.focus(); return field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }))`);
+/** The agent of `chat()` starts a command that goes on in the background. */
+export function inBackground(e, id, name) {
+  const { S } = stageOf(e);
+  const line = (o) => appendFileSync(`${e.home}-cli/claude/projects/ask/${S.long}.jsonl`, `${JSON.stringify({ timestamp: new Date().toISOString(), sessionId: S.long, uuid: `bar-${Date.now()}-${Math.random()}`, ...o })}\n`);
+  line({ type: "assistant", message: { id: `m-${id}`, role: "assistant", model: "claude-opus-5-5", content: [{ type: "tool_use", id: `toolu_${id}`, name: "Bash", input: { command: "sleep 600", description: name, run_in_background: true } }], usage: { input_tokens: 1200, output_tokens: 300 } } });
+  line({ type: "user", toolUseResult: { stdout: "", backgroundTaskId: id }, message: { role: "user", content: [{ type: "tool_result", tool_use_id: `toolu_${id}`, content: `Command running in background with ID: ${id}` }] } });
+}

@@ -1,6 +1,5 @@
 // What the prompt bar opens: the `/` and `@` lists, mode, model, context, usage, tasks, rewind.
-import { appendFileSync } from "node:fs";
-import { chat, clear, focused, gone, inBar, sleep, stageOf, standIn, typesOn, words } from "../bar.mjs";
+import { chat, clear, focused, gone, inBackground, inBar, sleep, stageOf, standIn, typesOn, words } from "../bar.mjs";
 
 const list = `[...document.querySelectorAll(".fg-agent-composer__popup")].find((x) => x.offsetWidth)`;
 const rows = (e) => e.js(`const l = ${list}; return l ? [...l.querySelectorAll('[role="option"]')].map((r) => r.innerText.split("\\n")[0]) : []`);
@@ -233,15 +232,9 @@ export const cases = [
   {
     name: "work in the background: its row opens what it does",
     async run(e, t) {
-      const { S } = stageOf(e);
       await chat(e, t);
-      const line = (o) => appendFileSync(`${e.home}-cli/claude/projects/ask/${S.long}.jsonl`, `${JSON.stringify({ timestamp: new Date().toISOString(), sessionId: S.long, uuid: `bar-${Date.now()}-${Math.random()}`, ...o })}\n`);
-      const start = (id, name) => {
-        line({ type: "assistant", message: { id: `m-${id}`, role: "assistant", model: "claude-opus-5-5", content: [{ type: "tool_use", id: `toolu_${id}`, name: "Bash", input: { command: "sleep 600", description: name, run_in_background: true } }], usage: { input_tokens: 1200, output_tokens: 300 } } });
-        line({ type: "user", toolUseResult: { stdout: "", backgroundTaskId: id }, message: { role: "user", content: [{ type: "tool_result", tool_use_id: `toolu_${id}`, content: `Command running in background with ID: ${id}` }] } });
-      };
-      start("b1", "Watch the build");
-      start("b2", "Serve the site");
+      inBackground(e, "b1", "Watch the build");
+      inBackground(e, "b2", "Serve the site");
       // (How many, depends on what the cases before left at work.)
       const pill = `[...document.querySelectorAll("button")].find((b) => /^\\d+ working/.test(b.innerText) && b.checkVisibility({ visibilityProperty: true }) && !b.closest("[inert]"))`;
       await t.until(() => e.js(`return !!${pill}`), "nothing says that something works", 8000);

@@ -1,6 +1,6 @@
 // The prompt bar: typing, drafts, attachments, dictation, the queue.
 import { mkdirSync, rmSync } from "node:fs";
-import { chat, clear, focused, gone, inBar, paste, picture, sleep, stageOf, standIn, typesOn, words } from "../bar.mjs";
+import { chat, clear, focused, gone, inBackground, inBar, paste, picture, sleep, stageOf, standIn, typesOn, words } from "../bar.mjs";
 
 const chips = (e) => inBar(e, `return bar.querySelectorAll(".fg-composer__attachment:not(.is-leaving)").length`);
 const emptyStrip = async (e, t) => {
@@ -162,6 +162,14 @@ export const cases = [
       const note = await line();
       t.ok(bash?.text.startsWith("Bash mode") && note?.text.startsWith("Memory note"), `the lines say ${bash?.text} and ${note?.text}`);
       t.equal(note.at, bash.at, "the two lines stand in different places");
+      await clear(e, t);
+      // Work that starts in the background says so above the line, and nothing moves for it.
+      for (const c of "# ") await e.type(c);
+      await t.until(line, "no memory note");
+      inBackground(e, `note${Date.now()}`, "Watch the notes");
+      await t.until(() => inBar(e, `return /working/.test(bar.querySelector(".fg-cc-activity")?.innerText ?? "")`), "nothing says that something works", 8000);
+      await sleep(500);
+      t.equal((await line()).at, bash.at, "the pill of what works moved the line");
       await clear(e, t);
       await t.until(async () => (await line()) === null, "the line stays");
       t.equal(await inBar(e, "return bar.querySelector('.fg-composer__field').getBoundingClientRect().top"), rest, "the field moved");
