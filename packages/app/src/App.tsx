@@ -16,6 +16,7 @@ import { FolderBrowserSheet } from "./components/FolderBrowser";
 import { endCall, holdCall, startCall, useCall } from "./lib/call";
 import { deskPlaceOf, phonePlaceOf } from "./lib/handover";
 import { useLaunch } from "./lib/launch";
+import { keepMenusOverScrolls } from "./lib/menuScroll";
 import { openAgentOnDesktop } from "./lib/openAgent";
 import { phoneRouter, usePhoneNav } from "./lib/phoneRoute";
 import { ALERT_TEXT, alertNotice, chime, useAlerts, wantsNotify, wantsSound } from "./lib/alerts";
@@ -29,6 +30,7 @@ import { startTheme } from "./lib/theme";
 import "./lib/menuFit";
 
 startTheme();
+keepMenusOverScrolls();
 
 /** Height of the strip along the window's top edge that drags the window (macOS: the title bar's place). */
 const DRAG_STRIP = 40;

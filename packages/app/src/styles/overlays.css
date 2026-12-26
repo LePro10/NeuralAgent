@@ -98,9 +98,9 @@
   transform: none !important;
 }
 
-/* To be pressed from the first frame, not once the library's flight has come by. */
+/* To be pressed from the first frame, not once the library's flight has come by; and no longer than it is there. */
 :root[data-shell='desktop'] :is(.fg-dialog, .fg-command)[data-state='open'] .fg-swell__frame > *,
-:root[data-shell='desktop'] .fg-poured.is-out:has(.fg-context-menu) .fg-poured__inner {
+:root[data-shell='desktop']:has([data-fg-context-open]) .fg-poured.is-out:has(.fg-context-menu) .fg-poured__inner {
   pointer-events: auto;
 }
 
