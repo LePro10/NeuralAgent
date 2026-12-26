@@ -187,7 +187,7 @@ export const cases = [
       await t.until(async () => (await layers(e)).length === 1, "no palette");
       await nothing("the palette", ["palette"], KEYS.filter((k) => k !== "cmd+enter")); // (Return is Return there, with ⌘ too)
       await e.type("usa");
-      t.equal(await e.js(`return document.activeElement.matches(".fg-command input") && document.activeElement.value`), "usa", "the palette's field");
+      await t.until(() => e.js(`return document.activeElement.matches(".fg-command input") && document.activeElement.value === "usa"`), "what was typed is not in the palette's field");
       // ⌘, goes on to Settings, ⌘K from there to the palette: one takes the other's place.
       await e.key("cmd+,");
       await t.until(async () => JSON.stringify(await layers(e)) === `["Settings"]`, "⌘, over the palette is not Settings alone");
