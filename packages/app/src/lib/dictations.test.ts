@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { dictationTime, wordCount } from "./dictations.ts";
 
 const now = new Date(2026, 10, 2, 18, 30).getTime();
-const hm = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+const hm = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 test("today shows only the time", () => {
   const at = new Date(2026, 10, 2, 18, 4).getTime();

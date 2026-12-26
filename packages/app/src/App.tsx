@@ -14,6 +14,7 @@ import { ChangesSheet } from "./components/ChangesSheet";
 import { AddWorkspaceSheet } from "./components/AddWorkspace";
 import { FolderBrowserSheet } from "./components/FolderBrowser";
 import { endCall, holdCall, startCall, useCall } from "./lib/call";
+import { canCall } from "./lib/callState";
 import { deskPlaceOf, phonePlaceOf } from "./lib/handover";
 import { useLaunch } from "./lib/launch";
 import { keepMenusOverScrolls } from "./lib/menuScroll";
@@ -21,7 +22,8 @@ import { openAgentOnDesktop } from "./lib/openAgent";
 import { phoneRouter, usePhoneNav } from "./lib/phoneRoute";
 import { ALERT_TEXT, alertNotice, chime, useAlerts, wantsNotify, wantsSound } from "./lib/alerts";
 import { alertsFor, storedScope } from "./lib/notifyScope";
-import { closeSettings, openSettings } from "./lib/settingsRoute";
+import { oneLayerPerPress } from "./lib/layers";
+import { closeSettings, openSettings, requestSettingsSection } from "./lib/settingsRoute";
 import { useClient, useDaemon, usePlatform, useUi } from "./lib/store";
 import type { HudCallState } from "./lib/platform";
 import { useUpdateWatch } from "./lib/updates";
@@ -128,6 +130,7 @@ export function App() {
   const { up: launching } = useLaunch();
   const setWorkspace = useUi((u) => u.setWorkspace);
   useUpdateWatch(); // version label, Update button and dialog (lib/updates.ts)
+  useEffect(oneLayerPerPress, []);
   useUsageNotice(); // once: anonymous usage stats are on (lib/usageNotice.ts)
   useWindowDrag();
   // Phones get their own shell and router; the effects below serve both.
@@ -142,7 +145,10 @@ export function App() {
   // window plays the answers while it is hidden). What was said with the wake word comes first.
   useEffect(() => {
     const voice = platform.voice;
-    return voice?.onWake(() => void startCall(client, { wake: true, preroll: voice.preroll }));
+    return voice?.onWake(() => {
+      if (canCall(client.state)) return void startCall(client, { wake: true, preroll: voice.preroll });
+      toast("Neural cannot take calls: it has no model yet.", { actionLabel: "Wake word", undo: () => requestSettingsSection("voice", "wake") });
+    });
   }, [platform.voice, client]);
   // The listening pill shows a wake word call outside the window, with a hang-up button.
   const pill = useCall((c): HudCallState | null => (!c.on || !c.wake ? null : !c.ready || c.state === "connecting" ? "connecting" : c.state === "thinking" || c.state === "speaking" ? c.state : "listening"));

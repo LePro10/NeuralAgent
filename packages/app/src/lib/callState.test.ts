@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { callSubtitle, micErrorText, noAnswerText, runningTime, WAKE_IDLE_MS, wakeIdle } from "./callState.ts";
+import { callSubtitle, canCall, micErrorText, noAnswerText, runningTime, WAKE_IDLE_MS, wakeIdle } from "./callState.ts";
 
 test("connecting until the microphone is open and the computer listens", () => {
   assert.equal(callSubtitle({ live: true, ready: false, notice: undefined, seconds: 0 }), "Connecting…");
@@ -27,7 +27,8 @@ test("running time", () => {
 
 test("microphone failures in plain words", () => {
   assert.match(micErrorText({ name: "NotAllowedError" }), /Allow the microphone for this site/);
-  assert.match(micErrorText({ name: "NotAllowedError" }, true), /Android settings/);
+  assert.match(micErrorText({ name: "NotAllowedError" }, "android"), /Android settings/);
+  assert.match(micErrorText({ name: "NotAllowedError" }, "desktop"), /Settings → System/);
   assert.equal(micErrorText({ name: "NotFoundError" }), "No microphone found.");
   assert.match(micErrorText({ name: "NotReadableError" }), /busy/);
   assert.match(micErrorText({ name: "NoSecureContext" }), /https/);
@@ -40,4 +41,10 @@ test("a wake word call hangs up only after a long quiet", () => {
   assert.equal(wakeIdle(5_000), false, "a breath or a pause to think");
   assert.equal(wakeIdle(WAKE_IDLE_MS - 1), false);
   assert.equal(wakeIdle(WAKE_IDLE_MS), true);
+});
+
+test("no call without a model: it could only fail", () => {
+  assert.equal(canCall(null), false);
+  assert.equal(canCall({ orchestrator: { ready: false } }), false);
+  assert.equal(canCall({ orchestrator: { ready: true } }), true);
 });
