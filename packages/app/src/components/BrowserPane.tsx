@@ -13,6 +13,7 @@
 import { ArrowClockwiseIcon, ArrowUpForwardSquareIcon, BrowserFrame, Button, CopyIcon, MacwindowIcon, RotateRightIcon, devicePresets, type DeviceId, type MenuEntry } from "fluid-goo";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { copyWithToast } from "../lib/clipboard";
+import { keysTaken } from "../lib/keyboard";
 import { answers, hostOf, isLocal, pageSays, wayFrom, went, type Way } from "../lib/previewBridge";
 import { usePlatform } from "../lib/store";
 import { useOnScreen } from "./workspace/onScreen";
@@ -169,7 +170,7 @@ export function BrowserPane({ url, onNavigate, onFocus, keys = false, chrome }: 
 
   // The pane was chosen from the keyboard: the page gets the keys, not the field that had them before.
   useEffect(() => {
-    if (!keys || box.current?.contains(document.activeElement)) return;
+    if (!keys || keysTaken() || box.current?.contains(document.activeElement)) return;
     (frame.current ?? box.current)?.focus({ preventScroll: true });
   }, [keys, there]);
 

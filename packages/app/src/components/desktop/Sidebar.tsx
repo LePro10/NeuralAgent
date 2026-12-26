@@ -39,7 +39,7 @@ import {
   type NavSection,
 } from "fluid-goo";
 import { Dialog } from "../Dialog";
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type SyntheticEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from "react";
 import { AccountRow } from "../AccountRow";
 import { addWorkspaceFlow, changeFolderFlow } from "../AddWorkspace";
 import { UpdateBadge } from "../UpdateBadge";
@@ -87,6 +87,8 @@ export function SidebarHead({ onSearch }: { onSearch: (typed: string) => void })
 }
 
 const stop = (e: SyntheticEvent) => e.stopPropagation();
+/** Space let go in a field inside a button presses the button: the row would open in the middle of a name. */
+const stopKeyUp = (e: KeyboardEvent) => (e.stopPropagation(), e.key === " " && e.preventDefault());
 
 /** A workspace's or an agent's name in its row; while renaming, the same text edits where it stands. */
 function RowName({ name, nth, hint = name, what, className, renaming, onRename }: { name: string; nth?: number; hint?: string; what: string; className: string; renaming: boolean; onRename: (name: string | null) => void }) {
@@ -99,7 +101,7 @@ function RowName({ name, nth, hint = name, what, className, renaming, onRename }
     );
   return (
     // The row behind is a button: keys and clicks in the field stay in the field.
-    <span className="na-side__rename" onClick={stop} onPointerDown={stop} onKeyDown={stop} onKeyUp={stop}>
+    <span className="na-side__rename" onClick={stop} onPointerDown={stop} onKeyDown={stop} onKeyUp={stopKeyUp}>
       <InlineEdit defaultValue={name} defaultEditing required maxLength={80} aria-label={what} onValueChange={(next) => onRename(next.trim() || null)} onEditingChange={(editing) => !editing && onRename(null)} />
     </span>
   );

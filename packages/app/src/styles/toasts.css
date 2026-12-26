@@ -58,23 +58,39 @@
   width: var(--na-notice-width);
   translate: none;
 }
-/* In the narrow sidebar a one-line toast becomes a small card: the words, then the button. */
-:root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast--compact {
+/* In the narrow sidebar a toast is a small card: the words over its whole width, then the button. */
+:root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast {
+  /* (The account row stands right under it: a menu's shadow would lie on its words.) */
+  --fg-overlay-menu-shadow: var(--fg-shadow-sm);
+
   width: 100%;
   border-radius: var(--fg-radius-lg);
 }
-:root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast--compact .fg-toast__content {
+:root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast__content {
   width: 100%;
   max-width: none;
   flex-wrap: wrap;
+  gap: var(--fg-space-2) var(--fg-space-3);
   padding: var(--fg-space-3) var(--fg-space-3) var(--fg-space-3) var(--fg-space-4);
 }
 :root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast__text {
-  flex-basis: 100%;
+  flex: 1 1 0;
 }
 :root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast__trail {
-  /* Its buttons under the words begin where the words do. */
+  /* A row of its own, beginning where the words do. */
+  flex: 0 0 100%;
   margin-inline-start: 0;
+}
+:root:is([data-na-notice], [data-na-toast='sidebar']) .fg-toaster.fg-toaster--top .fg-toast__action {
+  align-self: flex-start;
+}
+/* An agent's name has two lines at most. (A message without a second line is the message: whole.) */
+.fg-toast--rich .fg-toast__title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 /* One card at a time in the sidebar: the ones behind it (the library's peeking stack) wait out of
    sight and fan out above it while the pointer is on the stack. */

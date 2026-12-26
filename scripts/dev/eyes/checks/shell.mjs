@@ -1,6 +1,7 @@
 // The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark.
 // "Arrive whole, move once" (D114): what was there stays until what comes is complete, in every single frame.
-import { sleep } from "../../lib.mjs";
+import { appendFileSync, readFileSync } from "node:fs";
+import { connect, sleep } from "../../lib.mjs";
 
 const FRONT = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind])";
 /** Per frame: what is on screen, how many panes, and how many of them still wait for their content. */
@@ -27,6 +28,31 @@ export function comesAsOne(t, seen, what) {
   t.ok(on.every((f) => Math.abs(f.glass - f.content) < 0.05), `${what}: glass and content do not come together`);
   t.ok(on.every((f) => f.w > end.w * 0.95 && f.words > 0), `${what}: it was small or empty on the way`);
   t.ok(end.glass === 1 && end.content === 1, `${what}: it does not get there`);
+}
+
+/** What a stand-in agent is told to do (scripts/dev/ask/cli.mjs). */
+const agent = (e, name) => {
+  const { S } = JSON.parse(readFileSync(`${e.home}/stage.json`, "utf8"));
+  const tell = (o) => appendFileSync(`${e.home}-cli/ctl/${S[name]}.jsonl`, `${JSON.stringify(o)}\n`);
+  return {
+    id: S[name],
+    tell,
+    async finish() {
+      tell({ op: "busy" });
+      await sleep(500);
+      tell({ op: "reset" });
+    },
+  };
+};
+const NOTES = `[...document.querySelectorAll(".fg-toast")]`;
+const note = (e, text) => e.js(`const n = ${NOTES}.find((x) => x.dataset.state !== "closed" && x.innerText.includes(${JSON.stringify(text)})); if (!n) return null; const r = n.getBoundingClientRect(), b = n.querySelector(".fg-toast__action")?.getBoundingClientRect(), t = n.querySelector(".fg-toast__title"); return { x: r.x, y: r.y, w: r.width, h: r.height, below: !!b && b.top >= n.querySelector(".fg-toast__text").getBoundingClientRect().bottom, lines: Math.round(t.getBoundingClientRect().height / parseFloat(getComputedStyle(t).lineHeight)) };`);
+/** A note in every frame: one card, never apart, never empty, a few pixels of way at the most. */
+const NOTE = `const n = ${NOTES}; if (!n.length) return null; const r = n[0].getBoundingClientRect(); return { n: n.length, x: Math.round(r.x), y: r.y, bottom: r.bottom, show: Number(getComputedStyle(n[0]).opacity), inside: Number(getComputedStyle(n[0].querySelector(".fg-toast__content")).opacity), words: n[0].innerText.trim().length, pieces: [...document.querySelectorAll(".fg-toast__piece")].filter((p) => p.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && p.getBoundingClientRect().width > 1).length };`;
+function oneCard(t, seen, what) {
+  t.ok(seen.length > 5, `${what}: nothing was seen`);
+  t.ok(seen.every((f) => f.n === 1 && !f.pieces && f.words && f.inside === 1), `${what}: not one whole card all the way`);
+  t.equal(new Set(seen.map((f) => f.x)).size, 1, `${what}: places from side to side`);
+  t.ok(Math.max(...seen.map((f) => f.y)) - Math.min(...seen.map((f) => f.y)) <= 12, `${what}: it travels`);
 }
 
 export const cases = [
@@ -179,6 +205,94 @@ export const cases = [
       t.ok(light.length > 2, `it does not get light (${seen.length} frames, ${light.length} of them light)`);
       t.equal(new Set(light.map((f) => f.ink)).size, 1, "colours of one name on the way");
       t.equal(Math.max(...light.map((f) => f.running)), 0, "colours that run from one to the other");
+    },
+  },
+  {
+    name: "an agent's note arrives and leaves as one card, in the sidebar and in the window's corner",
+    async run(e, t) {
+      for (const where of ["sidebar", "corner"]) {
+        await e.click("Usage");
+        if (where === "corner") await e.key("cmd+b");
+        await sleep(500);
+        oneCard(t, await t.frames(NOTE, () => agent(e, "wall1").finish(), 2200), `${where}, arriving`);
+        const at = await note(e, "Audit the forms");
+        t.ok(at, "the note is gone already");
+        await e.hover(`xy=${Math.round(at.x + 60)},${Math.round(at.y + 14)}`);
+        await sleep(300);
+        const seen = await t.frames(NOTE, () => e.click("css=.fg-toast:not(.is-behind) .fg-toast__close"), 900);
+        oneCard(t, seen, `${where}, leaving`);
+        if (where === "sidebar") t.ok(Math.max(...seen.map((f) => f.bottom)) < (await e.js(`return document.querySelector(".na-account").getBoundingClientRect().top + 4`)), "the note leaves over the account row");
+        await rest(e, t);
+      }
+      await e.key("cmd+b");
+      await rest(e, t);
+    },
+  },
+  {
+    name: "the pointer on a note: it stays where it is, older ones go above it, a new one waits",
+    async run(e, t) {
+      await e.click("Usage");
+      await e.hover("xy=900,600");
+      await agent(e, "wall1").finish();
+      await t.until(() => note(e, "Audit the forms"), "no first note");
+      await agent(e, "wall2").finish();
+      const at = await t.until(() => note(e, "Speed up the build"), "no second note");
+      await sleep(300);
+      const p = [Math.round(at.x + at.w / 2), Math.round(at.y + at.h / 2)];
+      const under = () => e.js(`return document.elementFromPoint(${p})?.closest(".fg-toast")?.querySelector(".fg-toast__title").textContent`);
+      t.equal(await under(), "Speed up the build", "the note in front");
+      await e.hover(`xy=${p}`);
+      await sleep(600);
+      t.equal(await under(), "Speed up the build", "under the pointer once they fan out");
+      const older = await note(e, "Audit the forms");
+      t.ok(older.y + older.h <= (await note(e, "Speed up the build")).y, "the older one is not above it");
+      await agent(e, "wall3").finish();
+      await sleep(900);
+      t.equal(await under(), "Speed up the build", "under the pointer when another agent is done");
+      await e.hover("xy=900,600");
+      await t.until(() => note(e, "Write the release notes"), "the one that waited does not come");
+      await rest(e, t);
+    },
+  },
+  {
+    name: "a long agent name: two lines over the whole card, the button under them",
+    async run(e, t) {
+      const a = agent(e, "wall1");
+      const c = await connect(e.home, { name: "eyes-check", subscribe: true });
+      try {
+        await c.req("session_rename", { id: a.id, title: "Rewrite the whole checkout form so that it works without a keyboard and with a screen reader" });
+        await e.click("Usage");
+        await e.hover("xy=900,600");
+        await sleep(300);
+        await a.finish();
+        const n = await t.until(() => note(e, "Rewrite the whole checkout"), "no note");
+        t.equal([n.lines, n.below], [2, true], "lines of the name, button under the words");
+        t.ok(n.h < 140, `the note is ${Math.round(n.h)} px high`);
+      } finally {
+        await c.req("session_rename", { id: a.id, title: "Audit the forms" });
+        c.close();
+      }
+      await e.click("css=.fg-toast__close").catch(() => {});
+      await rest(e, t);
+    },
+  },
+  {
+    name: "the Agents page: an agent that asks gets its row and no note; the count is never empty",
+    async run(e, t) {
+      const a = agent(e, "wall3");
+      process.env.NEURALAGENT_HOME = e.home;
+      const { bash } = await import("../../ask/kit.mjs");
+      await e.click("Agents");
+      await e.hover("xy=900,880");
+      await sleep(400);
+      const seen = await t.frames(`return { count: document.querySelector(".na-side__nav .fg-badge").innerText.trim(), show: Number(getComputedStyle(document.querySelector(".na-side__nav .fg-badge__label")).opacity), notes: ${NOTES}.length };`, () => a.tell({ op: "cards", cards: [bash("pnpm publish --dry-run")] }), 2500);
+      t.ok(seen.some((f) => f.count === "2"), "the count does not go to 2");
+      t.ok(seen.every((f) => f.count && f.show === 1), "the count was empty on the way");
+      t.equal(Math.max(...seen.map((f) => f.notes)), 0, "notes beside the row");
+      t.ok(await e.js(`return [...document.querySelectorAll(".na-sheet")].some((x) => x.checkVisibility() && x.innerText.includes("pnpm publish --dry-run"))`), "the row with the question is not there");
+      a.tell({ op: "reset" });
+      await t.until(() => e.js(`return document.querySelector(".na-side__nav .fg-badge").innerText.trim() === "1"`), "the count does not go back", 8000);
+      await rest(e, t);
     },
   },
 ];

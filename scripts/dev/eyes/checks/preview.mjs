@@ -141,6 +141,17 @@ export const cases = [
           await e.key("escape");
           await calm(e, t, key);
         }
+        // The arrow keys walk the tabs past it, and Enter goes into the page.
+        await e.js(`document.querySelector(".na-wsbar__tabs [aria-selected=true]").focus(); return true;`);
+        for (const key of ["arrowleft", "arrowright"]) {
+          await e.key(key);
+          await sleep(400);
+          t.ok(await e.js(`return !!document.activeElement.closest(".na-wsbar__tabs")`), "the preview took the keyboard from the tabs");
+        }
+        await e.key("cmd+1");
+        await e.js(`document.querySelector(".na-wsbar__tabs [aria-selected=true]").focus(); return true;`);
+        await e.key("enter");
+        await t.until(() => e.js(`return document.activeElement.matches("iframe")`), "Enter did not go into the page");
         // Buttons that wait for the pointer have their room: nothing moves away from it.
         const x = () => e.js(`return Math.round(document.querySelector("${PANE} .fg-browser__open, ${PANE} .fg-browser__toolbar [aria-label*='ore']").getBoundingClientRect().x)`);
         await e.key("cmd+2");

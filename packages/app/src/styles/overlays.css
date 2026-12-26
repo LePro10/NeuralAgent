@@ -100,8 +100,14 @@
 
 /* To be pressed from the first frame, not once the library's flight has come by; and no longer than it is there. */
 :root[data-shell='desktop'] :is(.fg-dialog, .fg-command)[data-state='open'] .fg-swell__frame > *,
-:root[data-shell='desktop']:has([data-fg-context-open]) .fg-poured.is-out:has(.fg-context-menu) .fg-poured__inner {
+:root[data-shell='desktop']:has([data-fg-context-open], [aria-haspopup='menu'][aria-expanded='true']) .fg-poured .fg-context-menu {
   pointer-events: auto;
+}
+
+/* The menu takes the pointer, not the layer it lies on: that one reaches past its round corner, which is where it was
+   opened. A second click there closed the menu and then took the keyboard from the pane. */
+:root[data-shell='desktop'] .fg-poured .fg-poured__inner:has(> .fg-context-menu) {
+  pointer-events: none;
 }
 
 /* A toast: from the edge its stack stands at (down from the toolbar, up from the sidebar's foot), its size at once.
@@ -125,11 +131,17 @@
   --na-toast-from: 10px;
 }
 
-/* There the stack stands on its lower edge and is as high as what is in it: one that leaves holds on to that edge,
-   or it falls by its own height over the foot. */
-:root[data-shell='desktop']:is([data-na-toast='sidebar'], [data-na-notice]) .fg-toaster .fg-toast[data-state='closed'] {
+/* There the stack stands on its lower edge: the front one keeps its place, the others fan out above it. (From the
+   top, the front one would jump up under the pointer and an older one's button take its place.) */
+:root[data-shell='desktop']:is([data-na-toast='sidebar'], [data-na-notice]) .fg-toaster .fg-toast {
   top: auto;
   bottom: 0;
+  transform-origin: 50% 100%;
+  translate: -50% calc(var(--fg-toast-offset, 0px) * -1);
+}
+
+:root[data-shell='desktop']:is([data-na-toast='sidebar'], [data-na-notice]) .fg-toaster .fg-toast[data-state='closed'] {
+  translate: -50% calc(var(--fg-toast-offset, 0px) * -1 + var(--na-toast-from));
 }
 
 @media (prefers-reduced-motion: reduce) {

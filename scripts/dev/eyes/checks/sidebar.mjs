@@ -110,6 +110,24 @@ export const cases = [
     },
   },
   {
+    name: "a name that is being typed keeps the keyboard while the workspace is still coming",
+    fresh: true,
+    async run(e, t) {
+      await e.click("wall");
+      await menu(e, t, "api-server");
+      await e.click("Rename");
+      await t.until(() => e.js(`return document.activeElement.matches(".na-side__rename input")`), "Rename does not take the keyboard");
+      await e.key("cmd+a");
+      for (const c of "nightly") {
+        await e.type(c);
+        await sleep(120);
+      }
+      t.equal(await e.js(`return document.activeElement.value`), "nightly", "the name in the field");
+      await e.key("escape");
+      await rest(e, t);
+    },
+  },
+  {
     name: "a right-click menu stays while a chat follows its text",
     async run(e, t) {
       await e.click("wall");
@@ -216,6 +234,9 @@ export const cases = [
       const mine = () => agentsOf(e, "wall");
       const i = (await mine()).length - 1;
       const name = (await mine())[i];
+      // (Another agent is in front: a space in the new name must not open the row.)
+      await e.click((await mine())[0]);
+      await rest(e, t);
       await menu(e, t, name);
       await e.click("Rename");
       await t.until(() => e.js(`return document.activeElement.matches(".na-side__rename input")`), "Rename does not take the keyboard");
@@ -223,6 +244,7 @@ export const cases = [
       await e.type("night shift");
       await e.key("enter");
       await t.until(async () => (await mine())[i] === "night shift", "the agent is not renamed");
+      t.equal(await e.js(`return document.querySelector(".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind]) .na-pane[data-focused]").innerText.includes("night shift")`), false, "renaming opened the agent");
       await rest(e, t);
       const id = (await row(e, "night shift")).match(/agent:(\w+)/)[1];
       const alive = () => daemon(e, (c) => c.state().sessions[id]?.alive);
