@@ -50,7 +50,7 @@ export function Landing() {
         </div>
       </section>
 
-      <section className="away edge" aria-labelledby="away-h">
+      <section id="phone" className="away edge" aria-labelledby="away-h">
         <div className="away__say">
           <h2 id="away-h">One tap, <span>from anywhere.</span></h2>
           <p className="lead">You see what an agent wants before it happens. Allow it, say no, or tell it what to do instead.</p>

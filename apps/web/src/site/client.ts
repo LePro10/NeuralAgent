@@ -4,7 +4,7 @@ import { countVisits } from "./ui/hit";
 import { cta, release } from "./ui/release";
 
 /** Places that moved to another page (the questions stood on the start page until 2026-12). */
-const MOVED: Record<string, string> = { "/#faq": "/features/#faq", "/#questions": "/features/#faq" };
+const MOVED: Record<string, string> = { "/#faq": "/features/#faq", "/#questions": "/features/#faq", "/#download": "/download/" };
 export function start() {
   const moved = MOVED[location.pathname + location.hash];
   if (moved) location.replace(moved);

@@ -393,7 +393,9 @@ export class Run {
     g.lines = lines.length;
     this.term.write(`\r${ERASE_LINE}` + lines.map((l) => l + "\r\n").join(""));
     const prompt: CvPrompt = {
-      title: o.title,
+      // All the CLI's own words, as the real daemon reads them off the screen: the app offers Allow only where they name the
+      // same command as the call.
+      title: [o.title, ...o.body.map((l) => l.replace(/\x1b\[[0-9;]*m/g, "")), o.question].join("\n"),
       id,
       kind: "permission",
       tool: { name: o.tool.name, input: o.tool.input },
