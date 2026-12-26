@@ -46,7 +46,7 @@ export function useSettle(list: RefObject<HTMLElement | null>, form: string) {
     if (was.focus && (document.activeElement === document.body || !document.activeElement)) {
       const rows = rowsOf(now, was.focus.section);
       const to = rows[Math.min(was.focus.at, rows.length - 1)] ?? now.querySelector<HTMLElement>(`[data-agent="${was.focus.agent}"]`);
-      to?.querySelector<HTMLElement>(OPEN)?.focus();
+      to?.querySelector<HTMLElement>(OPEN)?.focus({ preventScroll: true });
     }
     running.current.forEach((a) => a.cancel());
     running.current = [];

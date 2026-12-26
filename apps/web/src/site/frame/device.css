@@ -1,0 +1,32 @@
+/* ── The objects (frame/Device.tsx) ──────────────────────────────────────────────────────────────────────────────
+   Light comes from above, a little from the left: a lit upper edge, a close shadow where a thing stands and a wide soft one
+   under it. A window's corner is concentric with the app's panels inside it (8 px in, 18 px round, so 26 on 1160). */
+.win { position: relative; container-type: inline-size; aspect-ratio: 1160 / 690; border-radius: var(--win-r, 2.24% / 3.77%); box-shadow: var(--sh-contact), var(--sh-near), var(--sh-far); }
+.win__face { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: var(--fill); }
+.win__face :is(picture, img, video) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.win::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--edge-line), inset 0 1px 0 var(--edge-lit); pointer-events: none; }
+.win__lights { --u: calc(100cqw / 1160); position: absolute; left: calc(21 * var(--u)); top: calc(23 * var(--u)); display: flex; gap: calc(8 * var(--u)); }
+.win__lights i { width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.14); } /* token-ok: macOS' own */
+.win__lights i:nth-child(2) { background: #febc2e; } /* token-ok */
+.win__lights i:nth-child(3) { background: #28c840; } /* token-ok */
+
+.phone { position: relative; container-type: inline-size; aspect-ratio: 432.2 / 891.2; --p: calc(100cqw / 432.2); }
+.phone__band { position: absolute; inset: 0; border-radius: calc(73 * var(--p)); box-shadow: var(--sh-contact), var(--sh-near), var(--sh-far);
+  background: conic-gradient(from 316deg at 50% 50%, var(--metal-lit) 0deg, var(--metal) 9deg, var(--metal-deep) 40deg, var(--metal) 74deg, var(--metal-lit) 88deg, var(--metal) 100deg, var(--metal-deep) 140deg, var(--metal-deep) 178deg, var(--metal) 190deg, var(--metal-deep) 220deg, var(--metal) 254deg, var(--metal-lit) 272deg, var(--metal) 286deg, var(--metal-deep) 330deg, var(--metal) 350deg, var(--metal-lit) 360deg); }
+/* The rounding of the metal: bright outside, then falling away towards the glass. */
+.phone__band::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 calc(1.4 * var(--p)) calc(0.5 * var(--p)) rgb(255 255 255 / 0.5), inset 0 0 calc(3 * var(--p)) calc(3.2 * var(--p)) rgb(0 0 0 / 0.22); } /* token-ok: light on metal */
+.phone__band i { position: absolute; z-index: -1; left: calc(-2.6 * var(--p)); width: calc(8 * var(--p)); border-radius: calc(2 * var(--p)); background: linear-gradient(var(--metal-deep), var(--metal) 6%, var(--metal) 94%, var(--metal-deep)); box-shadow: inset calc(1 * var(--p)) 0 0 rgb(255 255 255 / 0.35); } /* token-ok: as above */
+.phone__band i:nth-child(1) { top: 18.6%; height: 3.7%; }
+.phone__band i:nth-child(2) { top: 25.4%; height: 7.1%; }
+.phone__band i:nth-child(3) { top: 34%; height: 7.1%; }
+.phone__band i:nth-child(4) { left: auto; right: calc(-2.6 * var(--p)); top: 28.4%; height: 11.4%; box-shadow: inset calc(-1 * var(--p)) 0 0 rgb(255 255 255 / 0.35); } /* token-ok */
+.phone__glass { position: absolute; inset: calc(4.6 * var(--p)); border-radius: calc(68.4 * var(--p)); background: #050506; box-shadow: 0 0 0 calc(0.7 * var(--p)) rgb(0 0 0 / 0.7), inset 0 0 0 calc(0.8 * var(--p)) rgb(255 255 255 / 0.13); } /* token-ok: the black around the display */
+.phone__screen { position: absolute; inset: calc(19.6 * var(--p)); overflow: hidden; border-radius: calc(53.4 * var(--p)); background: var(--fill); color: #000; } /* token-ok: a status bar is black or white */
+.phone__screen :is(picture, img, video) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.phone__status { position: absolute; inset: 0 0 auto; width: 100%; fill: currentColor; font: 600 17px var(--sans); letter-spacing: -0.02em; } /* token-ok */
+.phone__cell { fill: none; stroke: currentColor; stroke-opacity: 0.4; }
+.phone__island { fill: #000; } /* token-ok */
+.phone__home { position: absolute; left: 50%; bottom: 0.94%; width: 35.4%; height: 0.59%; border-radius: 99px; background: currentColor; translate: -50% 0; }
+@media (prefers-color-scheme: dark) { .phone__screen { color: #fff; } } /* token-ok */
+.phone[data-ink="black"] .phone__screen { color: #000; } /* token-ok */
+.phone[data-ink="white"] .phone__screen { color: #fff; } /* token-ok */

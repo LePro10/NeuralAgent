@@ -32,7 +32,7 @@ export function AgentsInbox() {
     <PhonePageFrame
       title="Agents"
       scrollTopKey={retap}
-      actions={<NewAgentMenu trigger={<NavigationBarButton data-tour="new-agent" icon={<PlusIcon />} aria-label="New agent" />} />}
+      actions={<NewAgentMenu trigger={<NavigationBarButton data-tour="new-agent" icon={<PlusIcon />} aria-label="New agent" disabled={offline} />} />}
     >
       {!loaded ? (
         <Waiting />

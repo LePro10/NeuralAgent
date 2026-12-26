@@ -285,7 +285,21 @@
 
   /* The room of the usual request (what it wants, one line of command, the buttons) until it is there. */
   .na-ask--coming {
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
     min-height: calc(var(--fg-leading-body) + var(--fg-leading-footnote) + 20px + 2 * var(--fg-space-3) + var(--fg-hit-min, 44px) + var(--fg-space-1));
+  }
+
+  .na-ask--coming > .na-ask__actions {
+    animation: na-ask-late 0.3s var(--fg-ease-out) 1.2s both;
+  }
+
+  @keyframes na-ask-late {
+    from {
+      opacity: 0;
+      visibility: hidden;
+    }
   }
 
   /* ───────────── start an agent ───────────── */

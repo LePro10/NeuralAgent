@@ -1,4 +1,4 @@
-// FAQ data. The accordion AND the FAQPage JSON-LD (static, in index.html) come from this one array. After editing it run
+// FAQ data. The accordion AND the FAQPage JSON-LD (static, in features/index.html) come from this one array. After editing it run
 // `node --experimental-strip-types apps/web/src/site/content/sync-static.ts` (the test in static.test.ts fails when they drift).
 // Markup in answers: `code` and [text](href). Facts only (site-audit.md Part B, the privacy page).
 export interface Faq { q: string; a: string }
@@ -57,9 +57,6 @@ export const FAQ: Faq[] = [
     a: "Yes. The code is public on [GitHub](https://github.com/LePro10/NeuralAgent) under the AGPL-3.0.",
   },
 ];
-
-/** The six on the landing page and in its JSON-LD (cost, account, code, relay, notarization, platforms); the rest stays here for a page of its own. */
-export const LANDING_FAQ: Faq[] = [2, 4, 0, 5, 7, 8].map((i) => FAQ[i]!);
 
 /** Plain text for JSON-LD: markup removed. */
 export const plain = (s: string) => s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/`/g, "");

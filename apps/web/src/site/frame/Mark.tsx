@@ -4,7 +4,7 @@ import { AGENT, geometrie, STUFEN } from "@neuralagent/ui/lib/neuralmarke.ts";
 const S = STUFEN.klein;
 const NODES = geometrie(AGENT).knoten;
 
-/** The NeuralAgent mark without its tile: lines and nodes in ink, the one point in the accent (frame.css). */
+/** The NeuralAgent mark without its tile: lines and nodes in ink, the one point in the accent (site.css). */
 export function FrameMark() {
   const [x, y] = AGENT.punkt;
   return (
@@ -14,15 +14,6 @@ export function FrameMark() {
         <circle key={`${n.x}-${n.y}`} cx={n.x} cy={n.y} r={S.knoten} />
       ))}
       <circle className="na-frame-mark__accent" cx={x} cy={y} r={S.punkt} />
-    </svg>
-  );
-}
-
-/** The sign for the menu on a narrow page. */
-export function MenuMark() {
-  return (
-    <svg className="na-frame-menu" viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M1.5 6.5h17M1.5 13.5h17" fill="none" />
     </svg>
   );
 }

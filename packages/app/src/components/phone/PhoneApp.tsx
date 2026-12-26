@@ -5,20 +5,13 @@
 //  - Tabs: the TabBar (Agents · Neural · Projects · Settings) over one PaneStack. The tab's root
 //    is the stack's root pane, the pages pushed in it are its panes (push from the trailing edge,
 //    swipe back, one bar). Every tab keeps its screens (PaneStack rootKey): state and scroll
-//    position stand while another tab is shown. The offsets kept here bring a page back after a
-//    visit to an agent, which takes the tabs' shell off the screen.
-//  - Agent: one agent, full screen, no tab bar. The shell's dock holds the composer (or the
-//    terminal's keys), the shell's scroller is the conversation, and the shell wears the agent's
-//    state as light (orange when it needs you, red when it failed).
-//
-// Opening an agent is a cut as well, not a push. Fluid Goo 0.19 binds the shell's dock to the
-// stack's ROOT pane (MobileShell.tsx: `const talk = hasDock ? (rootPane ?? scroller) : null`;
-// PaneStack.tsx: `shell.adoptScroller(top, live[0])`), so a pushed pane cannot be the docked
-// conversation yet, and the tab bar cannot hide while a pane is pushed. The agent screen is
-// written as "a bar, then content" and can become a pane the day the library allows it.
+//    position stand while another tab is shown.
+//  - Agent: one agent, full screen, no tab bar, pushed over the tabs (AgentLayer.tsx). The shell's
+//    dock holds the composer (or the terminal's keys), the shell's scroller is the conversation, and
+//    the shell wears the agent's state as light (orange when it needs you, red when it failed).
 import { isArchived } from "../../lib/archive";
 import { PageFrameContext, Surface, openLayerCount, useAiLight } from "@neuralagent/ui";
-import { ArrowClockwiseIcon, MobileShell, PaneStack, TabBar, TabBarAccessoryButton, TabBarAccessoryContent, useMobileShell, type PaneStackEntry, type TabBarItem, type TabBarLinkProps } from "fluid-goo";
+import { ArrowClockwiseIcon, MobileShell, PaneStack, TabBar, TabBarAccessoryButton, TabBarAccessoryContent, type PaneStackEntry, type TabBarItem, type TabBarLinkProps } from "fluid-goo";
 import { MotionConfig } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PHONE_TABS } from "../../lib/nav";
@@ -35,6 +28,7 @@ import { PhoneSettingsRoot, PhoneSettingsSection } from "../SettingsPage";
 import { UsagePage } from "../UsagePage";
 import { failureKey } from "../desktop/attention";
 import type { Inbox } from "../../lib/inbox";
+import { useAgentLayer } from "./AgentLayer";
 import { AgentScreen, type AgentBody } from "./AgentScreen";
 import { AgentsInbox, useInbox } from "./AgentsInbox";
 import { OfflineContext, useConnectionWords } from "./ConnectionBanner";
@@ -113,46 +107,6 @@ function useTerminalFont() {
   }, []);
 }
 
-// ───────────── scroll memory ─────────────
-// Every page keeps its place: a visit to an agent and a come back where they were left.
-
-const scrollers = new Map<string, HTMLElement>();
-const offsets = new Map<string, number>();
-const paneKey = (tab: Tab, i: number, r: Route) => `${tab}/${i}:${routeKey(r)}`;
-const rootKey = (tab: Tab) => `${tab}/root`;
-
-function useScrollMemory() {
-  useEffect(
-    () =>
-      // Runs when the route changes, before React has taken the old pages off the screen.
-      usePhoneNav.subscribe((s) => {
-        scrollers.forEach((el, key) => offsets.set(key, el.scrollTop));
-        const live = new Set<string>();
-        for (const t of Object.keys(s.stacks) as Tab[]) {
-          live.add(rootKey(t));
-          s.stacks[t].forEach((r, i) => live.add(paneKey(t, i, r)));
-        }
-        for (const key of offsets.keys()) if (!live.has(key)) offsets.delete(key);
-      }),
-    [],
-  );
-}
-
-/** Inside a pane: remembers its scroller under `id` and puts it back where it was. No element of its own. */
-function PaneScope({ id, children }: { id: string; children: ReactNode }) {
-  const scroller = useMobileShell()?.scroller ?? null;
-  useLayoutEffect(() => {
-    if (!scroller) return;
-    scrollers.set(id, scroller);
-    const y = offsets.get(id);
-    if (y) scroller.scrollTop = y;
-    return () => {
-      if (scrollers.get(id) === scroller) scrollers.delete(id);
-    };
-  }, [id, scroller]);
-  return <>{children}</>;
-}
-
 /**
  * What the Agents tab's badge counts. A failure has been looked at once the list (the Agents tab's
  * root) or its own screen showed it, as on the desktop (DesktopApp).
@@ -169,6 +123,7 @@ function useBadge(inbox: Inbox, listShown: boolean, sid: string | null) {
 
 // ───────────── the app ─────────────
 
+const paneKey = (tab: Tab, i: number, r: Route) => `${tab}/${i}:${routeKey(r)}`;
 const TAB_IDS = PHONE_TABS.map((t) => t.id);
 
 export function PhoneApp({ disconnected, children }: { disconnected: boolean; children: ReactNode }) {
@@ -176,7 +131,6 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   useNameCache();
   useSectionRequests();
   useKeyboardVar();
-  useScrollMemory();
   useTerminalFont();
   const lights = usePlatform().trafficLights;
   const tab = usePhoneNav((s) => s.tab);
@@ -193,7 +147,10 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
     if (shelved) phoneRouter().go({ tab: "agents", stack: [] });
   }, [shelved]);
   const sid = top?.k === "agent" ? top.sid : null;
-  const session = useDaemon((c) => (sid ? c.state?.sessions[sid] : undefined));
+  const tabs = useRef<HTMLDivElement>(null);
+  const dim = useRef<HTMLDivElement>(null);
+  const { shown: agent, screen } = useAgentLayer({ id: sid, under: tabs, dim, onBack: () => void phoneRouter().pop() });
+  const session = useDaemon((c) => (agent ? c.state?.sessions[agent] : undefined));
   // Another agent waits for you while this one is open: Back says so.
   const others = sid ? inbox.needs.some((i) => i.id !== sid && i.s.status !== "error") : false;
   const { waiting, broken } = useBadge(inbox, tab === "agents" && stack.length === 0, sid);
@@ -204,6 +161,9 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
     if (!r) return PHONE_TABS.find((t) => t.id === tab)!.label;
     return liveTitle(c.state, r) ?? titleOf(r);
   });
+  // (What Back says does not change while the screen leaves.)
+  const back = useRef({ under, others });
+  if (sid) back.current = { under, others };
   const pages = useMemo(() => stack.filter((r) => r.k !== "agent"), [stack]);
   // Each page's name until its own bar is there (a string, so the state's other changes do not re-render the shell).
   const titles = useDaemon((c) => pages.map((r) => liveTitle(c.state, r) ?? titleOf(r)).join("\n"));
@@ -214,11 +174,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
       return {
         key,
         title: names[i],
-        element: (
-          <PaneScope id={key}>
-            <RoutePage route={r} />
-          </PaneScope>
-        ),
+        element: <RoutePage route={r} />,
       };
     });
   }, [pages, tab, titles]);
@@ -264,7 +220,31 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
         <MotionConfig reducedMotion="user">
           <Surface portal={layer} mode="phone">
             <PageFrameContext.Provider value={PhonePageFrame}>
-              {sid ? (
+              <MobileShell
+                ref={tabs}
+                mode="page"
+                className="na-phone"
+                data-space="tabs"
+                light={light}
+                tabBar={
+                  <TabBar
+                    data-tour="tabs"
+                    aria-label="Sections"
+                    items={items}
+                    value={tab}
+                    onValueChange={(t) => phoneRouter().tab(t)}
+                    renderLink={tabLink}
+                    bottomAccessoryLabel="Connection"
+                    bottomAccessory={disconnected ? <ConnectionAccessory /> : undefined}
+                  />
+                }
+              >
+                <PaneStack rootKey={tab} rootIndex={TAB_IDS.indexOf(tab)} panes={panes} onPanesChange={onPanes}>
+                  <TabRoot tab={tab} />
+                </PaneStack>
+              </MobileShell>
+              <div ref={dim} className="na-phone-dim" data-on={sid ? "" : undefined} />
+              {agent && (
                 <MobileShell
                   mode="page"
                   className="na-phone"
@@ -273,35 +253,11 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
                   light={agentLight}
                   status={session ? sessionStateOf(session.status, session.alive) : undefined}
                   dock={<div ref={setDock} className="na-dock" />}
+                  {...screen}
                 >
                   <ShellSlotsProvider dock={dock}>
-                    <AgentScreen key={sid} sid={sid} backLabel={under} backMark={others} disconnected={disconnected} onBody={setBody} />
+                    <AgentScreen key={agent} sid={agent} backLabel={back.current.under} backMark={back.current.others} disconnected={disconnected} onBody={setBody} />
                   </ShellSlotsProvider>
-                </MobileShell>
-              ) : (
-                <MobileShell
-                  mode="page"
-                  className="na-phone"
-                  data-space="tabs"
-                  light={light}
-                  tabBar={
-                    <TabBar
-                      data-tour="tabs"
-                      aria-label="Sections"
-                      items={items}
-                      value={tab}
-                      onValueChange={(t) => phoneRouter().tab(t)}
-                      renderLink={tabLink}
-                      bottomAccessoryLabel="Connection"
-                      bottomAccessory={disconnected ? <ConnectionAccessory /> : undefined}
-                    />
-                  }
-                >
-                  <PaneStack rootKey={tab} rootIndex={TAB_IDS.indexOf(tab)} panes={panes} onPanesChange={onPanes}>
-                    <PaneScope id={rootKey(tab)}>
-                      <TabRoot tab={tab} />
-                    </PaneScope>
-                  </PaneStack>
                 </MobileShell>
               )}
               {/* Sheets and screens both shells share, and the overlays of pages that are not rebuilt yet. */}

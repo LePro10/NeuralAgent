@@ -1,11 +1,10 @@
 // /changelog/: every release in plain words, from CHANGELOG.md (virtual:changelog). The newest release is open and digestible
 // (each group shows its first few lines, "Show all N" for the rest); older releases are rows that open in place.
 // Anchors: #v0.7.0 (the older #0.7.0, #v0-7-0 and #next still work).
-import "./changelog.css";
 import { useEffect, useState } from "react";
-import { ButtonLink } from "fluid-goo";
 import { SiteFrame } from "../../frame/SiteFrame";
-import { shortDate, useRelease } from "../../ui/release";
+import { cta, shortDate } from "../../ui/release";
+import { useRelease } from "../../ui/useRelease";
 import { Column, PageHead } from "../shared/PageHead";
 import { Inline } from "./Inline";
 import { autoTitle, count, fromHash, groupMeta, idOf, latest, list, next, type Release } from "./model";
@@ -58,12 +57,10 @@ function Entry({ r, open, onToggle }: { r: Release; open: boolean; onToggle: (op
 }
 
 export function Changelog() {
-  const { cta, phone, status } = useRelease();
+  const { latest: build, os } = useRelease();
+  const get = cta(build, os);
   const [open, setOpen] = useState<Set<string>>(() => {
-    const s = new Set<string>(latest ? [idOf(latest)] : []);
-    const hit = fromHash(location.hash);
-    if (hit) s.add(hit);
-    return s;
+    return new Set<string>(latest ? [idOf(latest)] : []);
   });
 
   // A hash (also the older forms) opens its release and scrolls there once the page is in.
@@ -94,16 +91,14 @@ export function Changelog() {
 
   return (
     <SiteFrame current="/changelog/">
-      <main id="main" className="cl">
+      <div className="cl">
         <PageHead
-          title="What’s new."
-          lead="Every release in plain words. The app updates itself and shows these notes when a new version is ready. Your agents keep running while it does."
+          title="What’s new"
+          lead="Every release, in plain words."
         >
           {latest && (
             <>
-              <ButtonLink size="lg" href={status === "ok" && !phone ? cta.href : "/download/"}>
-                {status === "ok" && !phone ? cta.label : "Download"}
-              </ButtonLink>
+              <a className="pill" href={get.href}>{get.label}</a>
               <p className="pg-note cl-latest">
                 Latest: {latest.version}{latest.date ? `, ${shortDate(latest.date)}` : ""}
                 {next && <>. <a href="#next">What comes next</a></>}
@@ -118,7 +113,7 @@ export function Changelog() {
             ))}
           </ol>
         </Column>
-      </main>
+      </div>
     </SiteFrame>
   );
 }

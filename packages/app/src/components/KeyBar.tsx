@@ -191,6 +191,7 @@ function Key({ icon, label, aria, onPress, pressed, repeat }: {
 function LineInput({ sid, pending, onTaken }: { sid: string; pending: File[]; onTaken: () => void }) {
   const client = useClient();
   const platform = usePlatform();
+  const shell = useDaemon((c) => (c.state?.profiles.find((p) => p.id === c.state?.sessions[sid]?.profile_id)?.engine ?? "shell") === "shell");
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const pick = useRef<HTMLInputElement>(null);
@@ -250,8 +251,8 @@ function LineInput({ sid, pending, onTaken }: { sid: string; pending: File[]; on
         onSubmit={(line) => void submit(line)}
         onAttach={() => pick.current?.click()}
         attachLabel="Add a photo or image"
-        placeholder="Type to the agent"
-        aria-label="Type to the agent"
+        placeholder={shell ? "Type a command" : "Type to the agent"}
+        aria-label={shell ? "Type a command" : "Type to the agent"}
         maxRows={4}
         footer={
           note ? (

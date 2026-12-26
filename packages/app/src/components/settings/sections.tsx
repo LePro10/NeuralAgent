@@ -20,7 +20,6 @@ import {
   type SystemColor,
 } from "fluid-goo";
 import type { ReactNode } from "react";
-import { useAlerts } from "../../lib/alerts";
 import { presenceLabel } from "../../lib/discord";
 import type { SectionId } from "../../lib/settingsRoute";
 import { useDaemon, usePlatform } from "../../lib/store";
@@ -34,13 +33,14 @@ import { DictationHistory } from "./DictationHistory";
 import { DiscordPanel } from "./DiscordPanel";
 import { McpPanel, mcpDetail } from "./McpPanel";
 import { NeuralPanel, PROVIDERS } from "./NeuralPanel";
-import { NotificationsPanel, alertsSummary } from "./NotificationsPanel";
+import { NotificationsPanel, useAlertsSummary } from "./NotificationsPanel";
 import { PrivacyPanel, ReportForm } from "./PrivacyPanel";
 import { ProfilesPanel, profileDetail } from "./ProfilesPanel";
 import { RemotePanel } from "./RemotePanel";
 import { ServiceDetail, SystemPanel } from "./SystemPanel";
 import { VoicePanel } from "./VoicePanel";
 import { WorkspaceDetail, WorkspacesPanel } from "./WorkspacesPanel";
+import { useLayoutMode } from "@neuralagent/ui";
 import { isArchived } from "../../lib/archive";
 import { GROUPS, SECTIONS, type GroupId } from "./searchIndex";
 
@@ -93,6 +93,7 @@ const LOOK: Record<SectionId, { icon: ReactNode; color: SystemColor | "accent" }
 /** Every section of this device, grouped. On a phone or in a browser the computer's group carries its name. */
 export function useSections(): SectionGroup[] {
   const platform = usePlatform();
+  const phone = useLayoutMode() === "phone";
   const remote = platform.kind !== "desktop";
   const hostName = useDaemon((c) => c.host?.name ?? null);
   const settings = useDaemon((c) => c.state?.settings);
@@ -105,14 +106,14 @@ export function useSections(): SectionGroup[] {
   const custom = (profiles ?? []).filter((p) => !p.builtin);
   const u = useUpdates();
   const appearance = useTheme((t) => t.appearance);
-  useAlerts((a) => a.mode);
+  const alerts = useAlertsSummary();
   const host = remote ? hostName : null;
   const servers = (mcp ?? []).filter((s) => s.enabled).length;
   const pending = remoteStatus === "pending";
 
   const content: Record<SectionId, Omit<SectionDef, "id" | "group" | "title" | "icon" | "color" | "keywords"> & { title?: string }> = {
     appearance: { summary: modeLabel(appearance), render: () => <AppearancePanel />, detail: (key) => (key === "background" ? backgroundDetail() : undefined) },
-    notifications: { summary: alertsSummary(), render: () => <NotificationsPanel /> },
+    notifications: { summary: alerts, render: () => <NotificationsPanel /> },
     agents: { summary: installed ? `${installed} installed` : undefined, render: () => <AgentsPanel /> },
     profiles: {
       summary: custom.length ? String(custom.length) : undefined,
@@ -125,6 +126,7 @@ export function useSections(): SectionGroup[] {
     },
     mcp: { summary: servers ? `${servers} on` : undefined, render: () => <McpPanel />, detail: (key, back) => mcpDetail(mcp, key, back) },
     workspaces: {
+      title: phone ? "Projects" : undefined,
       summary: wsList?.length ? String(wsList.length) : undefined,
       render: () => <WorkspacesPanel />,
       detail: (key) => {

@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import { CHANGELOG, readChangelog } from "../../scripts/changelog.mjs";
+import { prerender } from "./prerender";
 import { launchFrame } from "../../packages/app/src/lib/launchFrame";
 
 // One version for everything: the Cargo workspace's (scripts/set-version.mjs).
@@ -32,31 +33,10 @@ function releaseData(): Plugin {
   };
 }
 
-/**
- * The public pages get their own copy of the kit. `fluid-goo` is one module, so with one graph for all entries every page would
- * load whatever the app uses of it (790 kB of script on the landing). A second module id is shaken on its own: the pages load
- * only the pieces they render. (The app and the admin keep the plain one; no page ever holds both.)
- */
-function kitForPages(): Plugin {
-  const page = /\/src\/(site\/|(?:landing|features|security|download|changelog|legal|notfound)\.tsx|demo\/stage\.tsx)/;
-  return {
-    name: "na-kit-for-pages",
-    enforce: "pre",
-    apply: "build",
-    async resolveId(source, importer) {
-      // What a page takes from the app (the agents' marks) and the kit's own second file follow.
-      const mine = importer && (page.test(importer) ? /^fluid-goo$|\/packages\/app\//.test(source) : importer.endsWith("?pages") && /^fluid-goo$|^\.\//.test(source));
-      if (!mine) return null;
-      const r = await this.resolve(source, importer, { skipSelf: true });
-      return r && { ...r, id: `${r.id}?pages` };
-    },
-  };
-}
-
 // Multi-page build. The relay serves dist/ as-is: `/`, `/admin/*`, `/app/*`, `/imprint`, … (see na-relay web.rs).
 export default defineConfig({
   base: "/",
-  plugins: [kitForPages(), react(), tailwindcss(), releaseData(), launchFrame()],
+  plugins: [prerender(releaseData()), react(), tailwindcss(), releaseData(), launchFrame()],
   define: { __NA_WEB__: JSON.stringify({ version, build }) },
   // `pnpm dev` talks to a local relay for the API and the OAuth redirects.
   server: {

@@ -8,6 +8,7 @@
 // leaves (Android: minimises). Overlays (`useLayer` in @neuralagent/ui) push their own entries on
 // top and copy the route along, so closing a sheet with back never changes the page.
 import { create } from "zustand";
+import { closeSettings } from "./settingsRoute.ts";
 
 export type Tab = "agents" | "neural" | "projects" | "settings";
 export const TABS: Tab[] = ["agents", "neural", "projects", "settings"];
@@ -194,7 +195,7 @@ export class PhoneRouter {
   private win: RouterWindow;
   /** How many overlays (sheets, menus) are open; `useLayer`'s count in the app. */
   layers: () => number;
-  private started = false;
+  started = false;
   /** A move asked for before `start` (a notification tapped while the app was still starting). */
   private early: Nav | null = null;
   /** Position of the shown page in the history (0 = Agents root). */
@@ -483,6 +484,24 @@ export class PhoneRouter {
   /** From outside (a notification): the agent over the Agents inbox, so back lands there. */
   openAgentFresh(sid: string) {
     this.go({ tab: "agents", stack: [{ k: "agent", sid }] });
+  }
+}
+
+/** Another computer: every place remembered here was in the last one. Resolves once the history stands at its start. */
+export async function startOver(): Promise<void> {
+  closeSettings();
+  usePhoneNav.setState({ stacks: { ...EMPTY }, sub: null });
+  if (router?.started) {
+    const back = router.idx > 0;
+    router.go({ tab: HOME, stack: [] });
+    if (back) await new Promise((done) => (window.addEventListener("popstate", done, { once: true }), setTimeout(done, SETTLE_MS)));
+    return;
+  }
+  usePhoneNav.setState({ tab: HOME, stack: [] });
+  try {
+    localStorage.removeItem(STORE_KEY);
+  } catch {
+    // private mode: nothing remembered
   }
 }
 

@@ -11,7 +11,7 @@
  */
 import type { CvMessage, CvTask, Session } from "@neuralagent/protocol";
 import { toast, useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
-import { Button, ChatGreeting, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
+import { Button, ChatGreeting, IntelligenceContext, Spinner, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
 import { Dialog } from "../Dialog";
 import { TranscriptNotice } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -54,6 +54,14 @@ const VIEW_ROWS = 36;
 /** Below this width a pane folds look-ups and shortens paths. */
 const NARROW = 460;
 
+/** The conversation is on its way: said only when that takes a while (claude.css), so a quick one just stands there. */
+const OPENING = (
+  <div className="cc-empty cc-opening" role="status">
+    <Spinner size="sm" label="" />
+    Opening the chat
+  </div>
+);
+
 export interface ClaudeViewProps {
   session: Session;
   webgl: boolean;
@@ -95,9 +103,11 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
 
   // Narrow: from the view's own width (a 320 px pane on a wide screen is narrow).
+  // Known before the first paint: the words of a wide view do not stand in a narrow one for a moment.
   const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = root.current;
+    if (el) setNarrow(el.clientWidth < NARROW);
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(([e]) => e && setNarrow(e.contentRect.width < NARROW));
     ro.observe(el);
@@ -296,6 +306,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
       focused={focused}
       keys={keys}
       empty={empty}
+      loading={!conv.ready}
       gate={gate}
       field={field}
       onTerminal={showTerminal}
@@ -345,7 +356,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
               activity={activity}
               // The prompt bar says the state: the turn keeps only its thinking line.
               runBar
-              empty={conv.ready ? greeting : null}
+              empty={conv.ready ? greeting : OPENING}
               todos={todos}
               todosOpen={hasTodos ? todosOpen : undefined}
               onTodosOpen={setTodosOpen}

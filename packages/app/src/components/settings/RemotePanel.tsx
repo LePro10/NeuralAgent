@@ -8,7 +8,8 @@ import { useKept } from "../../lib/kept";
 import { reachText, relayLost } from "../../lib/remoteWords";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
 import { ago } from "../../lib/time";
-import { Actions, Block, Fold, Stack, SwitchRow, Value, fail, useConfirm, useSettings } from "./kit";
+import { Actions, Block, Fold, Stack, SwitchRow, fail, useConfirm, useSettings } from "./kit";
+import { KeyText } from "./KeyText";
 import { KEPT, askAudit } from "./warm";
 
 export function RemotePanel() {
@@ -148,7 +149,7 @@ function Account({ remote }: { remote: RemoteState }) {
 
       {remote.fingerprint && (
         <SettingsGroup title="Security" footer="A phone shows the same code when it connects for the first time.">
-          <SettingRow label="This computer's key" control={<Value mono>{remote.fingerprint}</Value>} />
+          <SettingRow label="This computer's key" control={<KeyText>{remote.fingerprint}</KeyText>} />
         </SettingsGroup>
       )}
       <SettingsGroup data-setting="sign-out">

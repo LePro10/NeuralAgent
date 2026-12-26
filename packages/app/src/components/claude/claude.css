@@ -116,6 +116,9 @@
   .cc-transcript > .fg-agent-transcript__empty { flex: 1 1 auto; }
   .cc-empty { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 0; padding-block: var(--fg-space-6); }
 
+  .cc-opening { gap: var(--fg-space-2); color: var(--fg-label-secondary); font-size: var(--fg-text-subhead); animation: cc-opening 0.3s ease-out 0.7s both; }
+  @keyframes cc-opening { from { opacity: 0; } }
+
   /* Ended before a word was said: what happened, its last words, the code. */
   .cc-over { display: flex; flex-direction: column; align-items: center; gap: var(--fg-space-2); max-width: 44ch; font-size: var(--fg-text-subhead); text-align: center; text-wrap: balance; user-select: text; }
   .cc-over > p { color: var(--fg-label); }
@@ -174,6 +177,10 @@
   @media (hover: hover) {
     .cc-transcript .fg-agent-turn:not(.is-collapsed) .fg-agent-turn__fold { opacity: 0; }
     .cc-transcript .fg-agent-turn__head:hover .fg-agent-turn__fold, .cc-transcript .fg-agent-turn__fold:focus-visible { opacity: 1; }
+  }
+  /* A finger has no hover: the arrow is always there, so the words end before it. */
+  @media (hover: none) {
+    .cc-transcript .fg-agent-turn__head:has(> .fg-agent-turn__aside) .fg-agent-turn__prompt { padding-inline-end: 44px; }
   }
   /* Words keep a readable measure; code, tables and rows use the whole column. */
   .cc-transcript .fg-agent-msg { max-width: none; }
@@ -280,6 +287,8 @@
 
   /* ── inside the composer's glass ── */
   .cc-composer { min-width: 0; }
+  /* A value nobody knows yet is not shown as one: its place is there, the words come with the conversation. */
+  .cc-composer[data-loading] :is(.fg-cc-model-picker, .cc-run, .fg-cc-context-gauge) { visibility: hidden; }
   .cc-queued { display: flex; align-items: center; gap: var(--fg-space-2); min-width: 0; }
   .cc-queued > :not(.cc-queued__text) { flex: none; }
   .cc-queued__text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

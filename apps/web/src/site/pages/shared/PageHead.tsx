@@ -1,27 +1,20 @@
-// The head every sub-page starts with: it stands on the same lake as the landing, the header floats over it. A large title, a
-// lead, optional actions, and a picture of the app that stands half on the lake and half on the page.
-import "./shared.css";
-import type { ReactNode } from "react";
+// The head every page starts with, on the page's one left edge: a title, a line under it, what can be done here.
+import type { HTMLAttributes, ReactNode } from "react";
 
-export function PageHead({ title, lead, children, picture, id }: { title: ReactNode; lead?: ReactNode; children?: ReactNode; picture?: ReactNode; id?: string }) {
+export function PageHead({ title, lead, children }: { title: ReactNode; lead?: ReactNode; children?: ReactNode }) {
   return (
-    <>
-      <header className="pg-head na-lake" id={id} data-picture={picture ? "" : undefined}>
-        <div className="pg-head__in">
-          <h1 className="pg-title">{title}</h1>
-          {lead && <p className="pg-lead">{lead}</p>}
-          {children && <div className="pg-actions">{children}</div>}
-        </div>
-      </header>
-      {picture && <div className="pg-picture">{picture}</div>}
-    </>
+    <header className="pg-head edge">
+      <h1>{title}</h1>
+      {lead && <p className="lead">{lead}</p>}
+      {children && <div className="pg-actions">{children}</div>}
+    </header>
   );
 }
 
-/** A column of the page: the page's own gutters and widest line. */
-export function Column({ children, className, ...rest }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLElement>) {
+/** A part of the page, on the same edge. */
+export function Column({ children, className, ...rest }: { children: ReactNode; className?: string } & HTMLAttributes<HTMLElement>) {
   return (
-    <section {...rest} className={`pg-col${className ? ` ${className}` : ""}`}>
+    <section {...rest} className={`pg-col edge${className ? ` ${className}` : ""}`}>
       {children}
     </section>
   );

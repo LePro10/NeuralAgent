@@ -17,15 +17,14 @@ Nothing of it is pushed, released or deployed. Reports (git-ignored, on the owne
   [notes/claude-view.md](notes/claude-view.md)).
 - Real glass on the Mac (D107), fluid-goo 0.22.1 from npm; one logo (D109).
 - Safe yes (D104, `scripts/dev/ask/check.mjs`): the card in the chat, the Agents page and Neural.
-- Website rebuilt as one stage (D108, [notes/website.md](notes/website.md)).
+- Website rebuilt: one window, one phone, one afternoon (D120, [notes/website.md](notes/website.md)).
 
 **Open**
-- [ ] Website: the owner has seen the new stage and wants it better; a later round works on it. The
-  stills in the repo show the new app (rendered again after every visible change, steps in
-  notes/website.md).
+- [ ] **Final website pictures** (after the last visible app change): `pnpm site:pictures`, look, build
+  (steps in notes/website.md).
 - [ ] Website deploy and app release (ask the owner for the version number).
 - [ ] Smaller: a waiting question is only quoted for Claude's menus; a pane under 100 px hides its name
-  behind header buttons; the site's CSS overrides of kit classes; `docs/brand/build-web-icons.mjs` still
+  behind header buttons; `docs/brand/build-web-icons.mjs` still
   builds the old "N".
 
 **Nobody has checked**

@@ -67,3 +67,9 @@ test("every indexed row is a row a section really draws (its anchor is in a pane
     assert.ok(drawn, `${r.section}/${r.anchor} ("${r.label}") is in the search index but no panel draws it`);
   }
 });
+
+test("screen corners are found where the screen has some", () => {
+  const hit = (touch: boolean) => searchSettings("corner", undefined, undefined, touch).rows.map((r) => r.anchor);
+  assert.deepEqual(hit(true), ["screen-corners"]);
+  assert.deepEqual(hit(false), []);
+});
