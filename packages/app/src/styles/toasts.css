@@ -27,6 +27,7 @@
 
   :root[data-na-toast='beside']:not([data-na-notice]) .fg-toaster.fg-toaster--top {
     top: var(--na-toast-top);
+    left: var(--na-toast-left, auto); /* before a drawer; else at the window's edge */
     width: var(--na-toast-width);
   }
 

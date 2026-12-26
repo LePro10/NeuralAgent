@@ -6,8 +6,8 @@
 //            stays calm (one card; the ones behind it show when the pointer is on it)
 //   trail    the top trailing corner, under the toolbar and under the header of the pane there: it
 //            covers content for a moment, never a button (the sidebar tucked away or full)
-//   above / below / beside  an open dialog takes the middle of the window: the stack goes where the
-//            dialog is not
+//   above / below / beside  an open dialog takes the middle of the window (a drawer its trailing
+//            side): the stack goes where that is not
 // It is measured again when a toast, a menu or a dialog comes or goes, the sidebar moves, or the
 // window changes size. The one-time usage notice (lib/usageNotice.ts) places itself while it is up.
 import { useEffect } from "react";
@@ -69,6 +69,11 @@ export function placeToasts(s: Scene): Placement {
   if (s.vh - dialog.bottom >= h + 2 * EDGE) return { place: "below", vars: { "--na-toast-top": px(dialog.bottom + (s.vh - dialog.bottom - h) / 2) } };
   const right = s.vw - dialog.right;
   if (right >= 200 + 2 * EDGE) return { place: "beside", vars: { "--na-toast-top": px(top), "--na-toast-width": px(right - 2 * EDGE) } };
+  // A drawer at the trailing edge: before it, on what it dims.
+  if (dialog.left >= 200 + 2 * EDGE) {
+    const width = Math.min(w, dialog.left - 2 * EDGE);
+    return { place: "beside", vars: { "--na-toast-top": px(top), "--na-toast-width": px(width), "--na-toast-left": px(dialog.left - EDGE - width) } };
+  }
   // No room anywhere: over the dialog's top edge (its title), never on its close button.
   return { place: "above", vars: { "--na-toast-top": px(EDGE) } };
 }

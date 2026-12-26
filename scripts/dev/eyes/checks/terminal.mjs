@@ -52,6 +52,29 @@ export const cases = [
     },
   },
   {
+    name: "Terminal text in a small window: Copied stands before the drawer, not on its title",
+    async run(e, t) {
+      await go(e, t, "Applications");
+      await e.resize(1000, 700);
+      try {
+        await e.click(`css=${TERM}`);
+        await e.click(`css=${FRONT} [data-focused] [aria-label="More"]`);
+        await e.click("Select and copy text");
+        await e.point("Copy screen");
+        await sleep(600);
+        await e.click("Copy screen");
+        await t.until(() => e.js(`return !!document.querySelector(".fg-toast[data-state=open]")`), "nothing is said");
+        await sleep(400);
+        const [note, drawer] = await e.js(`return [".fg-toast", ".fg-drawer__panel"].map((x) => { const r = document.querySelector(x).getBoundingClientRect(); return [r.left, r.right].map(Math.round); })`);
+        t.ok(note[0] >= 0 && note[1] <= drawer[0], `the note (${note}) lies on the drawer (${drawer})`);
+        await e.key("escape");
+        await calm(e, t, "Terminal text");
+      } finally {
+        await e.resize(1440, 900);
+      }
+    },
+  },
+  {
     name: "Terminal text: from the pane's menu, both ways out, the keyboard is back in the terminal",
     async run(e, t) {
       await go(e, t, "Applications");
