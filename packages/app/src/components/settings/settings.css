@@ -530,54 +530,186 @@
   padding-inline: var(--fg-space-2);
 }
 
-/* ------------------------------------------------------------------ appearance: the AI light sample */
-.na-set-light {
+/* ------------------------------------------------------------------ appearance: choices in pictures (PictureChoice.tsx) */
+.na-set-pick {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--fg-space-3);
-  align-items: center;
-  padding: var(--fg-space-4);
+  padding: var(--fg-space-3) var(--fg-space-4) var(--fg-space-4);
 }
 
-.na-set-light__pane {
+/* The line to the row under it, as between two rows. */
+.na-set-pick:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 var(--fg-space-4);
+  height: var(--fg-divider-size);
+  background: var(--fg-separator);
+}
+
+.na-set-pick__label {
+  color: var(--fg-label);
+  font-size: var(--fg-text-body);
+  line-height: var(--fg-leading-body);
+}
+
+.na-set-pick__what {
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+}
+
+.na-set-pick__options {
+  display: grid;
+  /* Three to a row, also where there are only two: a picture is as large in every setting. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--fg-space-3);
+  margin-top: var(--fg-space-3);
+}
+
+.na-set-pick__option {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--fg-space-2);
-  align-items: flex-start;
-  width: min(280px, 100%);
-  padding: var(--fg-space-4);
-  border-radius: var(--fg-radius-lg);
-  background: var(--fg-bg);
-  box-shadow: inset 0 0 0 1px var(--fg-separator);
-  --na-ring-radius: var(--fg-radius-lg);
+  min-width: 0;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.na-set-light__line {
-  width: 100%;
-  height: 8px;
-  border-radius: var(--fg-radius-full);
-  background: var(--fg-fill-tertiary);
+/* (There for the keyboard and a screen reader; the picture shows it.) */
+.na-set-pick__option > input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
 }
 
-.na-set-light__line--short {
-  width: 62%;
+.na-set-pick__picture {
+  position: relative;
+  display: grid;
+  height: 104px;
+  border-radius: var(--fg-radius-md);
+  background: var(--na-ground);
+  box-shadow: 0 0 0 1px var(--fg-separator);
+  pointer-events: none;
+  transition: box-shadow var(--fg-duration-fast) var(--fg-ease-out);
 }
 
-/* The sample pane's prompt bar: it wears the light and says what the agent does, as in a chat. */
-.na-set-light__field {
+/* The chosen one: a ring with air between it and the picture, so it is never taken for an agent's light. */
+.na-set-pick__option > input:checked + .na-set-pick__picture {
+  box-shadow: 0 0 0 2px var(--na-paper-field), 0 0 0 4.5px var(--fg-accent);
+}
+
+.na-set-pick__option > input:focus-visible + .na-set-pick__picture {
+  box-shadow: 0 0 0 2px var(--na-paper-field), 0 0 0 4.5px var(--fg-accent), 0 0 0 7px color-mix(in srgb, var(--fg-accent) 35%, transparent);
+}
+
+.na-set-pick__option > input:checked ~ .na-set-pick__name {
+  color: var(--fg-label);
+  font-weight: var(--fg-weight-semibold);
+}
+
+/* Two agents of a wall. */
+.na-set-agents {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 10px;
+}
+
+.na-set-agent {
   position: relative;
   display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px;
+  border-radius: var(--fg-radius-sm);
+  background: var(--na-paper);
+  box-shadow: inset 0 0 0 1px var(--na-line);
+  --na-ring-radius: var(--fg-radius-sm);
+  --fg-ai-radius: 8px;
+}
+
+/* As the real pane does (workspace.css). */
+.na-set-agent[data-lit][data-state='waiting'] {
+  box-shadow: inset 0 0 0 1px var(--fg-system-orange), inset 0 0 12px -3px color-mix(in srgb, var(--fg-system-orange) 34%, transparent);
+}
+
+.na-set-agent__head {
+  display: flex;
+  gap: 4px;
   align-items: center;
-  box-sizing: border-box;
+  justify-content: space-between;
+  height: 12px;
+}
+
+.na-set-agent__line {
+  flex: none;
   width: 100%;
-  height: 36px;
-  padding-inline: var(--fg-space-3);
-  margin-top: var(--fg-space-2);
+  height: 5px;
   border-radius: var(--fg-radius-full);
-  background: var(--fg-fill-quaternary);
-  box-shadow: inset 0 0 0 1px var(--fg-separator);
-  --na-ring-radius: 18px;
+  background: var(--fg-fill);
+}
+
+.na-set-agent__head > .na-set-agent__line {
+  width: 45%;
+  background: var(--fg-label-tertiary);
+}
+
+.na-set-agent__line:last-of-type {
+  width: 70%;
+}
+
+/* A request with its two answers. */
+.na-set-request {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-self: center;
+  justify-self: center;
+  padding: 10px 12px 12px;
+  border-radius: var(--fg-radius-md);
+  background: var(--na-paper-field);
+  box-shadow: 0 0 0 1px var(--na-line), var(--na-field-shadow);
+  color: var(--fg-label);
+  text-align: start;
+}
+
+.na-set-request__row {
+  display: flex;
+  gap: 6px;
+}
+
+/* On a phone's width the same parts are drawn smaller, not cut off. */
+@container fg-settings (max-width: 440px) {
+  .na-set-pick__options {
+    gap: var(--fg-space-2);
+  }
+
+  .na-set-pick__picture {
+    height: 88px;
+  }
+
+  .na-set-agents {
+    gap: 4px;
+    padding: 7px;
+  }
+
+  .na-set-agent {
+    padding: 7px;
+  }
+
+  .na-set-pick__options:has(.na-set-request) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ------------------------------------------------------------------ notes (dictations, reports) */

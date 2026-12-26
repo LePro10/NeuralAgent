@@ -41,7 +41,7 @@ export const pick = async (e, t, select, option) => {
   await t.until(() => e.js(`return !document.querySelector(".fg-poured")`), "the menu stays");
 };
 /** The button of the question that does it. */
-export const yes = (e) => e.click("css=.na-set-ask .fg-dialog__actions button:last-child");
+export const yes = (e) => e.click("css=.na-set-ask .fg-dialog__actions button:last-child"); // (Allow right: a case that chooses left puts it back.)
 /** A button or row of the page (never one behind Settings), also one further down. */
 export const press = async (e, name) => {
   await e.js(`document.querySelector("[data-check]")?.removeAttribute("data-check"); const b = [...document.querySelectorAll("${MAIN} button, ${MAIN} .fg-setting__hit")].filter((x) => x.checkVisibility({ visibilityProperty: true })).find((x) => (x.getAttribute("aria-label") || x.innerText || x.closest(".fg-setting")?.innerText || "").trim().startsWith(${JSON.stringify(name)})); b?.setAttribute("data-check", ""); b?.scrollIntoView({ block: "center" }); return true`);
@@ -263,6 +263,63 @@ export const cases = [
       t.ok(new Set(seen.map((s) => s.says)).size > 1, "the number does not follow");
       await press(e, "Reset");
       await t.until(() => e.js(`return innerWidth === 1440 && [...document.querySelectorAll('${MAIN} [data-setting="zoom"] button')].at(-1).disabled`), "Reset does not bring 100% back");
+      await shut(e, t);
+    },
+  },
+  {
+    name: "Appearance: the side of Allow turns a question round, for the eye and the Tab key; the light around agents, by arrow keys",
+    async run(e, t) {
+      const kept = (what) => e.js(`return JSON.parse(localStorage.getItem("neuralagent.design") ?? "{}")${what}`);
+      const chosen = (anchor) => e.js(`return document.querySelector('${MAIN} [data-setting="${anchor}"] input:checked')?.value`);
+      const buttons = () => e.js(`return [...document.querySelectorAll(".na-set-ask .fg-dialog__actions button")].map((b) => [Math.round(b.getBoundingClientRect().x), b.innerText.trim()]).sort((a, b) => a[0] - b[0]).map((b) => b[1])`);
+      const pic = async (anchor, value) => {
+        await e.js(`document.querySelector('${MAIN} [data-setting="${anchor}"]').scrollIntoView({ block: "center" }); return true`);
+        await sleep(200);
+        await e.click(`css=${MAIN} [data-setting="${anchor}"] .na-set-pick__option:has([value="${value}"]) .na-set-pick__name`);
+        await t.until(async () => (await chosen(anchor)) === value, `${anchor} does not become ${value}`);
+      };
+      /** The question of Workspaces, as it stands now. */
+      const asked = async () => {
+        await open(e, t, "workspaces");
+        await press(e, "wall");
+        await rests(e, t, "wall");
+        await press(e, "Remove workspace");
+        await question(e, t, "Remove wall?");
+        await sleep(300);
+        const [seen, order] = [await buttons(), await e.js(`return [...document.querySelectorAll(".na-set-ask .fg-dialog__actions button")].map((b) => b.innerText.trim())`)];
+        t.equal(order, seen, "what is seen and what the Tab key follows");
+        await e.click("Cancel");
+        await answered(e, t);
+        t.ok((await title(e)) === "wall", "Cancel did not cancel");
+        return seen;
+      };
+      await open(e, t, "appearance");
+      await rests(e, t, "Appearance");
+      const light = await chosen("light");
+      try {
+        t.equal(await chosen("allow-button"), "right", "Allow stands right unless somebody chose");
+        t.equal((await asked()).indexOf("Cancel"), 0, "place of Cancel, Allow right");
+        await open(e, t, "appearance");
+        await rests(e, t, "Appearance");
+        await pic("allow-button", "left");
+        t.equal(await kept(".yes"), "left", "what is kept");
+        t.equal((await asked()).indexOf("Cancel"), 1, "place of Cancel, Allow left");
+        await open(e, t, "appearance");
+        await rests(e, t, "Appearance");
+        // The pictures: real buttons that nobody can press or reach.
+        t.ok(await e.js(`return [...document.querySelectorAll("${MAIN} .na-set-pick__picture")].every((x) => x.inert)`), "a button in a picture can be pressed");
+        await pic("light", "alerts");
+        await e.key("arrowright");
+        await t.until(async () => (await chosen("light")) === "always", "the arrow key does not choose");
+        await pic("light", "off");
+        t.equal(await kept(".light.window"), "off", "what is kept");
+        t.equal(await e.js(`return document.querySelectorAll(".na-pane[data-lit]").length`), 0, "panes that are lit with the light off");
+        t.equal(await kept(".yes"), "left", "the side of Allow after another choice");
+      } finally {
+        if (!(await isOpen(e)) || (await title(e)) !== "Appearance") await open(e, t, "appearance");
+        await pic("allow-button", "right");
+        await pic("light", light);
+      }
       await shut(e, t);
     },
   },

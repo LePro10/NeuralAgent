@@ -82,6 +82,12 @@ export function SettingsPage({ section, detail }: { section?: string; detail?: s
   return section ? <PhoneSettingsSection id={section} detail={detail} /> : <PhoneSettingsRoot />;
 }
 
+/** Rows this device does not draw, whatever is found of them: search leads to none of these. */
+function useAbsent(): string[] {
+  const platform = usePlatform();
+  return useMemo(() => [...(platform.zoom ? [] : ["appearance/zoom"]), ...(platform.push?.scope ? [] : ["notifications/notify-scope"])], [platform]);
+}
+
 /** The phone's Settings tab: search, the computer on top, then every section, then History and Usage. */
 export function PhoneSettingsRoot() {
   const groups = useSections();
@@ -89,7 +95,8 @@ export function PhoneSettingsRoot() {
   const retap = usePhoneNav((s) => (s.tab === "settings" ? s.retap : 0));
   const searching = query.trim() !== "";
   const all = flat(groups);
-  const rows = searching ? searchSettings(query, all.map((s) => s.id), ["appearance/wallpaper"]).rows : [];
+  const absent = useAbsent();
+  const rows = searching ? searchSettings(query, all.map((s) => s.id), ["appearance/wallpaper", ...absent]).rows : [];
   const open = (s: SectionDef) => phoneRouter().push({ k: "section", id: s.id });
   const jump = (r: IndexRow) => {
     useSettingsRoute.setState({ anchor: r.anchor });
@@ -302,7 +309,8 @@ function DialogBody() {
   const searching = query.trim() !== "";
   const client = useClient();
   const wake = canCall(client.state) || !!recall<VoiceStatus>(client, KEPT.voice)?.config.wake_word;
-  const found = useMemo(() => (searching ? searchSettings(query, all.map((s) => s.id), wake ? [] : ["voice/wake"]) : null), [query, searching, wake, all.map((s) => s.id).join()]);
+  const absent = useAbsent();
+  const found = useMemo(() => (searching ? searchSettings(query, all.map((s) => s.id), wake ? absent : ["voice/wake", ...absent]) : null), [query, searching, wake, absent, all.map((s) => s.id).join()]);
   const item = (s: SectionDef) => ({
     value: s.id,
     label: s.title,

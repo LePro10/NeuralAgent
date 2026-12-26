@@ -149,7 +149,7 @@ function Account({ remote }: { remote: RemoteState }) {
 
       {remote.fingerprint && (
         <SettingsGroup title="Security" footer="A phone shows the same code when it connects for the first time.">
-          <SettingRow label="This computer's key" control={<KeyText>{remote.fingerprint}</KeyText>} />
+          <SettingRow data-setting="key" label="This computer’s key" control={<KeyText>{remote.fingerprint}</KeyText>} />
         </SettingsGroup>
       )}
       <SettingsGroup data-setting="sign-out">

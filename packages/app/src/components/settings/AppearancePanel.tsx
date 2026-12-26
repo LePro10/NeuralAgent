@@ -1,18 +1,18 @@
 // Settings → Appearance: light or dark, the accent, how clear the glass is and how much of the
-// accent tints the window, when the AI light shows, and (desktop app) the interface size. All of
-// it is saved on this device: the look in `packages/ui/ui/lib/design.ts`, light/dark in
+// accent tints the window, when an agent is lit, the side of Allow (both in pictures, LookChoices.tsx),
+// and (desktop app) the interface size. All of it is saved on this device: the look in `packages/ui/ui/lib/design.ts`, light/dark in
 // `lib/theme.ts`, the size in `lib/zoom.ts`.
-import { EDGE_LIGHTS, FLUID_ACCENTS, RUN_BAR_LIGHTS, fluidAccentColor, haptic, setAiLight, setFluidPrefs, useFluidPrefs, useLayoutMode, useLight, type EdgeLight, type RunBarLight } from "@neuralagent/ui";
+import { FLUID_ACCENTS, fluidAccentColor, haptic, setAiLight, setFluidPrefs, useFluidPrefs, useLayoutMode, useLight } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, Button, CircleLefthalfFilledIcon, ColorPicker, Glass, MoonIcon, PencilIcon, SegmentedControl, SettingRow, SettingsGroup, Slider, StopFillIcon, SunIcon } from "fluid-goo";
 import { WALLPAPERS, useWallpaper } from "@neuralagent/ui";
 import { useEffect, useRef, useState } from "react";
 import { usePlatform } from "../../lib/store";
 import { useTheme, type Appearance } from "../../lib/theme";
 import { useZoom, ZOOM_STEPS } from "../../lib/zoom";
-import { LightPreview } from "./LightPreview";
+import { AllowChoice, LightChoice } from "./LookChoices";
 import { ScreenCorners, hasScreenCorners } from "./ScreenCorners";
 import { WallpaperPicker } from "./WallpaperPicker";
-import { SelectRow, Stack, SwitchRow, Value } from "./kit";
+import { Stack, SwitchRow, Value } from "./kit";
 import { useSettingsNav } from "./nav";
 
 const MODES: { value: Appearance; label: string; icon: React.ReactNode }[] = [
@@ -30,20 +30,6 @@ const CLARITY = [
 ];
 /** The clarity step nearest to a saved value (older versions saved any percentage). */
 const clarityOf = (t: number) => CLARITY.reduce((best, o) => (Math.abs(Number(o.value) - t) < Math.abs(Number(best.value) - t) ? o : best)).value;
-
-// The AI light, place by place (design.ts). It never depends on which pane has the keyboard.
-const RUN_BAR: Record<RunBarLight, { label: string; description: string }> = {
-  lit: { label: "Always", description: "While Claude works, and red when it failed" },
-  alerts: { label: "Only alerts", description: "Orange when it needs you, red when it failed" },
-  plain: { label: "Off", description: "The bar still says what Claude is doing" },
-};
-const EDGE: Record<EdgeLight, { label: string; description: string }> = {
-  always: { label: "Always", description: "While the agent works; orange when it needs you, red when it failed" },
-  alerts: { label: "Only alerts", description: "Orange when it needs you, red when it failed" },
-  off: { label: "Off", description: "No light on the edge" },
-};
-const RUN_BAR_OPTIONS = RUN_BAR_LIGHTS.map((value) => ({ value, ...RUN_BAR[value] }));
-const EDGE_OPTIONS = EDGE_LIGHTS.map((value) => ({ value, ...EDGE[value] }));
 
 export const modeLabel = (a: Appearance | undefined) => MODES.find((m) => m.value === (a ?? "system"))?.label ?? "System";
 
@@ -96,14 +82,6 @@ export function AppearancePanel() {
       <SettingsGroup>
         <GlassSample />
         <SettingRow
-          data-setting="clarity"
-          className="na-set-row--stack"
-          label="Glass"
-          description="How much shows through menus and dialogs"
-          keywords={["clarity", "translucency", "frosted", "clear", "blur"]}
-          control={<SegmentedControl aria-label="Glass clarity" size="sm" options={CLARITY} value={clarityOf(translucency)} onValueChange={(v) => setFluidPrefs({ translucency: Number(v) })} />}
-        />
-        <SettingRow
           data-setting="mode"
           className="na-set-row--stack"
           label="Theme"
@@ -148,6 +126,14 @@ export function AppearancePanel() {
           description="Accent colour in the window"
           control={<Slider className="na-set-slider" aria-label="Tint" min={0} max={100} step={5} value={Math.round(tint * 100)} onValueChange={(v) => setFluidPrefs({ tint: v / 100 })} />}
         />
+        <SettingRow
+          data-setting="clarity"
+          className="na-set-row--stack"
+          label="Glass"
+          description="How much shows through menus and dialogs"
+          keywords={["clarity", "translucency", "frosted", "clear", "blur"]}
+          control={<SegmentedControl aria-label="Glass clarity" size="sm" options={CLARITY} value={clarityOf(translucency)} onValueChange={(v) => setFluidPrefs({ translucency: Number(v) })} />}
+        />
         {!phone && (
           <SettingRow
             data-setting="wallpaper"
@@ -162,35 +148,20 @@ export function AppearancePanel() {
         )}
       </SettingsGroup>
 
-      <SettingsGroup data-setting="light" title="AI light" footer="Shows what an agent is doing.">
-        <LightPreview light={light} />
-        {phone && (
-          <SelectRow stack
-            label="Status island"
-            description="Over an agent's terminal"
-            keywords={["glow", "light", "island", "status", "rgb", "apple intelligence"]}
-            value={light.runBar}
-            options={RUN_BAR_OPTIONS}
-            onChange={(runBar) => setAiLight({ ...light, runBar })}
-          />
-        )}
-        <SelectRow stack
-          anchor="light-edge"
-          label="Pane edge"
-          description={phone ? "The edge of the screen" : undefined}
-          keywords={["glow", "light", "edge", "border", "window", "needs you", "alerts", "rgb", "apple intelligence"]}
-          value={light.window}
-          options={EDGE_OPTIONS}
-          onChange={(window) => setAiLight({ ...light, window })}
-        />
+      <SettingsGroup>
+        <LightChoice />
         <SwitchRow
           anchor="light-composer"
-          label="Message field"
-          description="Glows while Claude works"
-          keywords={["glow", "light", "prompt", "composer", "rgb", "apple intelligence"]}
+          label="Light on the message field"
+          description="While Claude works"
+          keywords={["glow", "light", "prompt", "composer"]}
           checked={light.composer}
           onChange={(composer) => setAiLight({ ...light, composer })}
         />
+      </SettingsGroup>
+
+      <SettingsGroup>
+        <AllowChoice />
       </SettingsGroup>
 
       {hasScreenCorners() && <ScreenCorners />}
@@ -220,14 +191,12 @@ function InterfaceSize() {
   const min = Math.round(ZOOM_STEPS[0]! * 100);
   const max = Math.round(ZOOM_STEPS.at(-1)! * 100);
   return (
-    <SettingsGroup
-      title="Interface size"
-      footer={`Also ${mod}+ and ${mod}−, and ${mod}0 for 100%.`}
-    >
+    <SettingsGroup>
       <SettingRow
         ref={row}
         data-setting="zoom"
-        label="Size"
+        label="Interface size"
+        description={`Also ${mod}+ and ${mod}−, ${mod}0 for 100%`}
         keywords={["zoom", "scale", "text size"]}
         control={
           <span className="na-set-controls">
