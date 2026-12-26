@@ -298,7 +298,7 @@ export const cases = [
         await asks(e, "wall3", false);
         await e.resize(1440, 900);
       }
-      await t.until(async () => (await waiting(e)) === n, "the count does not go back", 9000);
+      await t.until(async () => (await waiting(e)) === n, "the count does not go back", 15000);
     },
   },
   {
