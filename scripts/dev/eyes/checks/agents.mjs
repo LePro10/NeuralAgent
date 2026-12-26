@@ -247,7 +247,7 @@ export const cases = [
     async run(e, t) {
       await e.click("Agents");
       const r = await t.until(() => e.js(`const x = document.querySelector(".na-board__empty .fg-empty"); if (!x) return null; const a = x.getBoundingClientRect(), b = x.closest(".na-page").getBoundingClientRect(); return { off: Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2), text: x.innerText };`), "no empty page");
-      t.ok(r.off < 3 && r.text.includes("No agents yet"), `it says ${r.text}, ${r.off} px beside the middle`);
+      t.ok(r.off < 3 && r.text.includes("Start with a project"), `it says ${r.text}, ${r.off} px beside the middle`);
       await e.click("css=.na-board__empty button");
       await sleep(400);
       await e.key("escape");

@@ -26,10 +26,11 @@ export const NOTICE = /^([\s\S]*?) (finished|needs input|stopped with an error)(
 const MENU_LINE = /^\s*[❯›>]?\s*\d+[.)]\s/;
 
 /**
- * What a row says about an agent: why it waits (from Neural's notice), else its last words,
- * its last screen line (not a menu entry) or its prompt.
+ * What a row says about an agent: what it waits for (the computer's word, or Neural's notice), else its
+ * last words, its last screen line (not a menu entry) or its prompt.
  */
-export function agentSays(s: { id: string; status: string; last_message?: string; last_line?: string; prompt?: string }, notices: { text: string; session_id?: string; role: string }[] = []): string {
+export function agentSays(s: { id: string; status: string; last_message?: string; last_line?: string; prompt?: string; asks?: string }, notices: { text: string; session_id?: string; role: string }[] = []): string {
+  if (s.status === "waiting" && s.asks) return plainText(s.asks);
   if (s.status === "waiting" || s.status === "error") {
     const want = s.status === "waiting" ? "needs input" : "stopped with an error";
     for (let i = notices.length - 1; i >= 0; i--) {
@@ -40,6 +41,8 @@ export function agentSays(s: { id: string; status: string; last_message?: string
       break;
     }
   }
+  // What a waiting agent said or was asked before is not its question ("Working on it.").
+  if (s.status === "waiting") return "";
   // Hook calls and shell plumbing ("…/neuralagentd hook StopFailure") are not something it said.
   const line = s.last_line && !MENU_LINE.test(s.last_line) && !isNoiseLine(s.last_line) ? s.last_line : undefined;
   return plainText(s.last_message ?? line ?? s.prompt ?? "");

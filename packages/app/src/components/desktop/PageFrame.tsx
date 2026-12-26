@@ -22,6 +22,9 @@ import { createPortal } from "react-dom";
  */
 const WIDTH = 760 + 2 * 20;
 
+/** How far down each page was left, for as long as the app runs. */
+const places = new Map<string, number>();
+
 export interface FrameHost {
   /** Toolbar element for back + title. */
   lead: HTMLElement | null;
@@ -45,7 +48,7 @@ export function TitleText({ title, detail }: { title: ReactNode; detail?: ReactN
   );
 }
 
-export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, header, children, heading, scrollRef, scrollTopKey, className }: PageProps) {
+export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, header, children, heading, scrollRef, scrollTopKey, placeKey, className }: PageProps) {
   const host = useContext(FrameHostContext);
   const id = useId();
   const scroller = useRef<HTMLDivElement | null>(null);
@@ -59,6 +62,13 @@ export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, h
     return () => leave?.(id);
   }, [enter, leave, id]);
   const speaking = !!host && host.top === id;
+
+  const at = placeKey ?? (typeof title === "string" ? title : "");
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = places.get(at) ?? 0;
+    // (Only when it comes: another place while it is open moves nothing under the reader.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const first = useRef(true);
   useEffect(() => {
@@ -76,6 +86,7 @@ export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, h
         scroller.current = n;
         if (scrollRef) scrollRef.current = n;
       }}
+      onScroll={(e) => e.target === e.currentTarget && places.set(at, e.currentTarget.scrollTop)}
       className={"na-page" + (className ? ` ${className}` : "")}
     >
       {speaking &&
