@@ -52,6 +52,17 @@ export function Window({ children, className, lights = true, style }: { children
   );
 }
 
+/** The top of an iPhone's screen: time, signal, battery. */
+export const PhoneStatus = () => (
+  <svg className="phone__status" viewBox="0 0 393 59" aria-hidden="true">
+    <text x="66.500" y="37.500" textAnchor="middle">12:05</text>
+    <rect x="280" y="33" width="3.200" height="4.500" rx="1" /><rect x="285" y="30.800" width="3.200" height="6.700" rx="1" /><rect x="290" y="28.300" width="3.200" height="9.200" rx="1" /><rect x="295" y="25.500" width="3.200" height="12" rx="1" />
+    <path d="M313.500 28.200c2.600 0 5 1 6.800 2.700l1.300-1.400a11.800 11.800 0 0 0-16.200 0l1.300 1.400a9.800 9.800 0 0 1 6.800-2.700Zm0 3.900c1.600 0 3 .6 4.100 1.600l1.300-1.400a7.900 7.900 0 0 0-10.800 0l1.300 1.400c1.100-1 2.500-1.600 4.100-1.600Zm0 3.300c-.7 0-1.400.3-1.900.7l1.900 2 1.900-2c-.5-.4-1.200-.7-1.900-.7Z" />
+    <rect className="phone__cell" x="329.500" y="25.500" width="24" height="12" rx="3.800" /><rect x="331" y="27" width="21" height="9" rx="2.400" /><path d="M355 29.500v4c.8-.3 1.400-1.100 1.400-2s-.6-1.700-1.400-2Z" opacity=".45" />
+    <rect className="phone__island" x="134" y="11" width="125" height="37" rx="18.500" />
+  </svg>
+);
+
 /** `ink`: the colour of the status bar over a picture that is the same in light and dark. */
 export function Phone({ children, className, ink }: { children: ReactNode; className?: string; ink?: "black" | "white" }) {
   return (
@@ -60,13 +71,7 @@ export function Phone({ children, className, ink }: { children: ReactNode; class
       <div className="phone__glass" />
       <div className="phone__screen">
         {children}
-        <svg className="phone__status" viewBox="0 0 393 59" aria-hidden="true">
-          <text x="66.500" y="37.500" textAnchor="middle">12:05</text>
-          <rect x="280" y="33" width="3.200" height="4.500" rx="1" /><rect x="285" y="30.800" width="3.200" height="6.700" rx="1" /><rect x="290" y="28.300" width="3.200" height="9.200" rx="1" /><rect x="295" y="25.500" width="3.200" height="12" rx="1" />
-          <path d="M313.500 28.200c2.600 0 5 1 6.800 2.700l1.300-1.400a11.800 11.800 0 0 0-16.200 0l1.300 1.400a9.800 9.800 0 0 1 6.800-2.700Zm0 3.900c1.600 0 3 .6 4.100 1.600l1.300-1.400a7.900 7.900 0 0 0-10.800 0l1.300 1.400c1.100-1 2.500-1.600 4.100-1.600Zm0 3.300c-.7 0-1.400.3-1.900.7l1.900 2 1.900-2c-.5-.4-1.200-.7-1.900-.7Z" />
-          <rect className="phone__cell" x="329.500" y="25.500" width="24" height="12" rx="3.800" /><rect x="331" y="27" width="21" height="9" rx="2.400" /><path d="M355 29.500v4c.8-.3 1.400-1.100 1.400-2s-.6-1.700-1.400-2Z" opacity=".45" />
-          <rect className="phone__island" x="134" y="11" width="125" height="37" rx="18.500" />
-        </svg>
+        <PhoneStatus />
         <i className="phone__home" />
       </div>
     </div>

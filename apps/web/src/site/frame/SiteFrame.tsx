@@ -1,11 +1,11 @@
-// The frame of every public page: the place it stands in, the header, the page, the footer. Plain markup, no state. A page says where it
+// The frame of every public page: the room, the header, the page, the footer. Plain markup, no state. A page says where it
 // is (`current`) and takes its hour from PLACE.pages (../place.ts). Styles: ../place.css. Links: FRAME_NAV and FRAME_FOOTER in
 // ../content.ts. `<a data-get>` is filled in by client.ts.
 import type { ReactNode } from "react";
 import { FRAME_FOOTER, FRAME_NAV } from "../content";
 import { PLACE } from "../place";
 import { FrameMark } from "./Mark";
-import { Hours, Place } from "./Place";
+import { Hours } from "./Place";
 
 /** The same header on every page, /demo/ included; the Download button always stands in the same place. */
 export function SiteHeader({ current, get = "/download/" }: { current: string; get?: string }) {
@@ -31,7 +31,6 @@ export function SiteFrame({ children, current, get, className }: { children: Rea
     <Hours value={PLACE.pages[current] ?? PLACE.pages["/404"]!}>
       <div className={`page${className ? ` ${className}` : ""}`} id="top">
         <a className="skip" href="#main">Skip to the page</a>
-        <Place />
         <SiteHeader current={current} get={get} />
         <main id="main">{children}</main>
         <footer className="foot edge">
@@ -55,7 +54,7 @@ export function SiteFrame({ children, current, get, className }: { children: Rea
   );
 }
 
-/** The two things a visitor can do, in that order and in the same light. client.ts names the visitor's system. */
+/** The two things a visitor can do, in that order. client.ts names the visitor's system. */
 export function Actions() {
   return (
     <p className="actions">

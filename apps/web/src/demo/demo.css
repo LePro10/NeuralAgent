@@ -33,7 +33,7 @@ html:not([data-stage]) #site { display: none; }
 html[data-stage] { background: var(--ground) !important; }
 html[data-stage] :is(body, #root, .fg-app) { background: none; }
 html[data-stage] .fg-app::before, html[data-stage] .fg-app::after { display: none; }
-html[data-stage] #site { --ink: var(--sky-ink); --btn: var(--sky-btn); --btn-over: var(--sky-btn-over); --btn-ink: var(--sky-btn-ink); color: var(--ink); }
+html[data-stage] #site { --ink: var(--room-ink); --btn: var(--room-btn); --btn-over: var(--room-btn-over); --btn-ink: var(--room-btn-ink); color: var(--ink); }
 html[data-stage] #site .bar { z-index: 6; }
 html[data-stage] .na-boot {
   position: fixed;
@@ -51,7 +51,7 @@ html[data-stage] .na-boot {
 }
 
 /* From page to page (site/place.css): the stage are this page's words. */
-@media (prefers-reduced-motion: no-preference) { html[data-stage] #root { view-transition-name: words; } }
+@media (prefers-reduced-motion: no-preference) { html[data-stage] #root { view-transition-name: words; } .stage-pane { view-transition-name: pane; } }
 
 /* ── frame (the app itself) ── */
 
@@ -68,7 +68,7 @@ html[data-stage] .na-boot {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  color: var(--sky-ink);
+  color: var(--room-soft);
   font-family: var(--fg-font-sans);
 }
 .stage-probe {
@@ -112,12 +112,12 @@ html[data-stage] .na-boot {
 /* The three controls are one family with the site's quiet button. */
 .stage-tools :is(.fg-segmented, .fg-select__button) {
   border-radius: 99px;
-  background: var(--sky-quiet);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22); /* token-ok: the site's hairline on the sky */
-  color: var(--sky-ink);
+  background: var(--room-fill);
+  box-shadow: none;
+  color: var(--room-ink);
 }
 .stage-tools .fg-select__button { padding-inline: 14px 11px; }
-.stage-tools .fg-select__button:hover { background: var(--sky-quiet-over); }
+.stage-tools .fg-select__button:hover { background: var(--room-quiet-over); }
 .stage-host {
   display: inline-flex;
   align-items: center;
@@ -158,21 +158,13 @@ html[data-stage] .na-boot {
   width: calc(var(--w) * var(--s) * 1px);
   height: calc(var(--h) * var(--s) * 1px);
 }
-/* The window stands in glass (site/place.css .slab): the polished edge is 8 px wide, its corner runs around the window's own. */
-.stage-device:has(> .stage-slab) {
-  width: calc(var(--w) * var(--s) * 1px + 16px);
-  height: calc(var(--h) * var(--s) * 1px + 16px);
-}
-.stage-slab {
-  --rim: 8px;
-  --r: calc(26px * var(--s) + 8px);
-  --tint: var(--slab-app);
-  height: 100%;
-}
+/* The window is the site's pane (site/place.css .pane): the view lies behind the app, whose ground is clear. */
+.stage-pane { --r: calc(26px * var(--s)); --rim: 4px; height: 100%; }
 .stage-back { display: contents; }
-.stage-slab .win { position: absolute; inset: 8px; aspect-ratio: auto; border-radius: calc(26px * var(--s)); box-shadow: none; }
-.stage-slab .win::after { display: none; }
-.stage-slab :is(.win__face, .stage-screen, .stage-screen iframe) { background: none; }
+.stage-pane .scrim { position: absolute; z-index: -1; inset: 0 0 auto; height: 13%; background: linear-gradient(var(--frost-top), var(--frost-top)), linear-gradient(var(--frost-top) 50%, transparent); -webkit-mask: linear-gradient(#000 50%, transparent); mask: linear-gradient(#000 50%, transparent); } /* token-ok: a mask */
+.stage-pane .win { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.stage-pane .win::after { display: none; }
+.stage-pane :is(.win__face, .stage-screen, .stage-screen iframe) { background: none; }
 /* The phone's body around its screen. */
 .stage-device[data-view="phone"]:has(> .phone) {
   width: calc(432.2 * var(--s) * 1px);
@@ -203,18 +195,6 @@ html[data-stage] .na-boot {
 .stage-screen[data-live="true"] iframe {
   opacity: 1;
 }
-/* The picture of the scene stays under the app and fades out once the app has its first picture. */
-.stage-poster {
-  position: absolute;
-  inset: 0;
-  background-position: top center;
-  background-repeat: no-repeat;
-  background-size: cover;
-  transition: opacity 260ms var(--ease-out-soft);
-}
-.stage-screen[data-live="true"] .stage-poster {
-  opacity: 0;
-}
 .stage-starting {
   position: absolute;
   left: 50%;
@@ -236,7 +216,7 @@ html[data-stage] .na-boot {
 }
 .stage[data-full="true"] .stage-screen {
   border-radius: 26px 26px 0 0;
-  box-shadow: 0 -10px 40px -12px rgb(4 10 26 / 0.5); /* token-ok: the site's glass shadow, upwards */
+  box-shadow: 0 -10px 40px -12px rgb(4 10 26 / 0.18); /* token-ok: the site's glass shadow, upwards */
 }
 
 @media (max-width: 1099px) {
@@ -266,8 +246,7 @@ html[data-kb] #site .bar, html[data-kb] .stage-row { display: none; }
 html[data-kb] .stage { grid-template-rows: minmax(0, 1fr); }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage-screen iframe,
-  .stage-poster {
+  .stage-screen iframe {
     transition: none;
   }
 }

@@ -1,8 +1,8 @@
-// The full-screen /demo/ page: the same place and header as every page of the site (in the HTML already, #site, site/render.tsx), and
+// The full-screen /demo/ page: the same room and header as every page of the site (in the HTML already, #site, site/render.tsx), and
 // under them one quiet row (what this is, which device, which scene) and one frame (window or phone) of the live demo. The world lives
 // here (window.__naDemo) and the frame iframe uses it. Light on purpose: the app itself loads inside the iframe.
 //
-// Layouts: a room of at least 900 px shows the window in glass (or an iPhone); anything smaller, a phone held either way and a touch
+// Layouts: a room of at least 900 px shows the window with the view in it (or an iPhone); anything smaller, a phone held either way and a touch
 // tablet below 1100 px get the app itself over the rest of the screen, in its phone layout.
 import { createRoot } from "react-dom/client";
 import "fluid-goo/styles/site.css";
@@ -25,11 +25,7 @@ const PICK: { value: DemoScene; label: string }[] = [
 ];
 /** The window as the start page shows it, and an iPhone: its screen, inside a body of 432.2 x 891.2 (site/frame/Device.tsx). */
 const DESK = { w: 1160, h: 690 };
-/** The polished edge of the glass around the window, both sides (demo.css .stage-slab). */
-const RIM = 16;
 const PHONE = { w: 393, h: 852, body: { w: 432.2, h: 891.2 }, top: 59, bottom: 34 };
-/** The picture of the first scene, shown while the app starts: the start page's own first picture. */
-const FIRST = import.meta.glob("../site/media/window-start-*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const NOTE = "The real app on a simulated computer. Nothing you do here leaves this page.";
 const HINT = "Keyboard: press Shift+Escape, or Escape twice, to leave the demo and get back to the toolbar.";
 
@@ -119,12 +115,13 @@ function HostStrip({ world }: { world: DemoWorld }) {
   );
 }
 
-/** The glass the window stands in, as prepared in the HTML (its pictures have their final addresses there). */
+/** The view in the window, as prepared in the HTML (its pictures have their final addresses there). */
 const GLASS = (document.getElementById("glass") as HTMLTemplateElement | null)?.innerHTML ?? "";
 
 /** The place follows the look of the app: its hour is chosen by the system's scheme (`<source media>`) until the visitor picks another. */
 function lightPlace(appearance: "dark" | "light") {
-  document.documentElement.dataset.appearance = appearance;
+  const root = document.documentElement;
+  root.dataset.appearance = root.dataset.fgTheme = root.style.colorScheme = appearance;
   const own = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   for (const el of document.querySelectorAll<HTMLSourceElement>(".sky source")) {
     const media = (el.dataset.media ??= el.media);
@@ -215,7 +212,7 @@ function Stage({ q }: { q: URLSearchParams }) {
     if (!rw || !rh) return { w: 0, h: 0, s: 1, full: compact };
     if (compact) return { w: rw, h: rh, s: 1, full: true };
     if (shown === "phone") return { w: PHONE.w, h: PHONE.h, s: Math.min(1.1, rw / PHONE.body.w, rh / PHONE.body.h), full: false };
-    return { ...DESK, s: Math.min(1.4, (rw - RIM) / DESK.w, (rh - RIM) / DESK.h), full: false };
+    return { ...DESK, s: Math.min(1.4, rw / DESK.w, rh / DESK.h), full: false };
   }, [compact, shown, room]);
 
   const src = useMemo(() => {
@@ -242,7 +239,7 @@ function Stage({ q }: { q: URLSearchParams }) {
   }, [insets.top, insets.bottom]);
   useEffect(applyInsets, [applyInsets]);
 
-  // The poster stays until the app has its first state and its own launch layer has gone.
+  // Until the app has its first state and its own launch layer has gone, the window shows its view and nothing else.
   const sized = size.w > 0;
   useEffect(() => {
     setLive(false);
@@ -324,10 +321,8 @@ function Stage({ q }: { q: URLSearchParams }) {
     document.documentElement.toggleAttribute("data-kb", !!kb.h);
   }, [kb.h]);
   const style = { "--stage-h": kb.h ? `${kb.h}px` : undefined, "--stage-top": kb.h ? `${kb.top}px` : undefined } as React.CSSProperties;
-  const first = shown === "desk" && scene === "work" && !compact ? FIRST[`../site/media/window-start-${appearance}.webp`] : undefined;
   const screen = (
     <div className="stage-screen" data-live={live} aria-busy={!live}>
-      <div className="stage-poster" aria-hidden="true" style={first ? { backgroundImage: `url(${first})` } : undefined} />
       {!live && (
         <p className="stage-starting" role="status">
           Starting the app…
@@ -340,9 +335,8 @@ function Stage({ q }: { q: URLSearchParams }) {
   );
   const device = { "--w": size.w, "--h": size.h, "--s": size.s } as React.CSSProperties;
 
-  // The row lies on the sky, which is dark at every hour: its controls are the library's dark ones in both looks.
   return (
-    <FluidApp accent="var(--fg-system-blue)" theme="dark" toaster={false}>
+    <FluidApp accent="var(--fg-system-blue)" theme={appearance} toaster={false}>
       <div className="stage" data-full={size.full} style={style}>
         <div ref={probe} className="stage-probe" aria-hidden="true" />
         <div className="stage-row">
@@ -372,9 +366,11 @@ function Stage({ q }: { q: URLSearchParams }) {
             ) : shown === "phone" ? (
               <Phone ink={appearance === "dark" ? "white" : "black"}>{screen}</Phone>
             ) : (
-              <div className="slab stage-slab">
-                <div className="stage-back" dangerouslySetInnerHTML={{ __html: GLASS }} />
-                <Window>{screen}</Window>
+              <div className="pane stage-pane">
+                <div className="pane__in">
+                  <div className="stage-back" dangerouslySetInnerHTML={{ __html: GLASS }} />
+                  <Window>{screen}</Window>
+                </div>
               </div>
             )}
           </div>

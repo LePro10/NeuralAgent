@@ -1,5 +1,6 @@
 // What every public page does in the browser, and all of it on the plain ones: counts the visit, names the visitor's system on
 // the download buttons, shows the version in the footer, brings old addresses to their new place.
+import { depth } from "./depth";
 import { passages } from "./hours";
 import { countVisits } from "./ui/hit";
 import { getLabel, release } from "./ui/release";
@@ -13,6 +14,7 @@ export function start() {
   countVisits();
 
   passages();
+  depth();
   for (const a of document.querySelectorAll("a[data-get]")) a.textContent = getLabel();
   release((r) => {
     if (!r.latest) return;

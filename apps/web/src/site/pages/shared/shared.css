@@ -1,10 +1,20 @@
-/* What the pages beside the start page share: the head in the sky, the parts of the sheet under it, code. The rest is in site.css. */
-.pg-head { display: flex; flex-direction: column; align-items: center; padding-block: clamp(36px, 8.5svh, 104px) clamp(44px, 8svh, 88px); text-align: center; text-shadow: var(--sky-shade); }
-.pg-head .lead { max-width: 30em; margin-top: 16px; text-wrap: balance; }
-.pg-head .lead a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
-.pg-head .pill { text-shadow: none; }
+/* What the pages beside the start page share: the head with its window, the parts of the sheet under it, code. The rest is in site.css. */
+.pg-head { display: grid; gap: 36px; padding-block: clamp(28px, 6svh, 64px) clamp(28px, 5svh, 56px); }
+.pg-words { text-align: center; }
+.pg-words .lead { max-width: 28em; margin: 16px auto 0; text-wrap: balance; }
+.pg-words .lead a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 .pg-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 26px; }
 .sheet .pg-actions { justify-content: start; }
+.pg-head .pane { height: clamp(230px, 64vw, 460px); }
+.pg-head .pane__in { display: grid; place-content: center; }
+@media (min-width: 900px) {
+  .pg-head { grid-template-columns: minmax(0, 1fr) clamp(430px, 47vw, 900px); gap: clamp(36px, 4.5vw, 100px); align-items: center; padding-top: 20px; }
+  .pg-words { text-align: left; }
+  .pg-words h1 { font-size: clamp(50px, 5.1vw, 104px); }
+  .pg-words .lead { margin-inline: 0; }
+  .pg-words :is(.pg-actions, .actions) { justify-content: start; margin-inline: 0; }
+  .pg-head .pane { height: clamp(380px, 62svh, 720px); --r: 40px; }
+}
 .pg-h2 { margin: 0; font-size: clamp(28px, 1.4rem + 1.2vw, 40px); line-height: 1.1; letter-spacing: -0.03em; }
 .pg-h2 + .lead { margin-top: 10px; }
 .sheet .lead { font-size: 19px; line-height: 1.45; letter-spacing: -0.014em; }
@@ -20,5 +30,5 @@
 .copy .pill { min-height: 44px; min-width: 88px; padding: 0 20px; font-size: 15px; }
 .block { margin: 0; padding: 20px 22px; border-radius: 22px; background: var(--fill); overflow-x: auto; }
 .block code { padding: 0; background: none; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
-/* 404: nothing stands in the place. */
-.nf main { min-height: 62svh; }
+/* 404: nothing stands in the window. */
+.nf .pg-head .pane { height: clamp(300px, 76svh, 860px); }

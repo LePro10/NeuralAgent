@@ -1,5 +1,6 @@
 /* /changelog/. Release rows on hairlines; the newest open, in readable type. Tokens only. */
 .cl-head { display: grid; gap: 10px; justify-items: center; }
+@media (min-width: 900px) { .cl-head { justify-items: start; } }
 .cl-head .pill { min-width: 212px; }
 .cl-latest { margin-top: 8px; font-size: 15px; letter-spacing: -0.006em; }
 .cl-latest a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }

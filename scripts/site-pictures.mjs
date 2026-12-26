@@ -255,22 +255,31 @@ const STILLS = [
   // For a phone: the four agents of that window in the app's own list there.
   { name: "glass-agents", camera: { ...VIEWS.phone, w: 360, h: 800 }, scene: "grid", go: "agents", crop: workingRows, glass: true, clear: true },
   { name: "glass-done", camera: { ...VIEWS.phone, w: 360 }, scene: "evening", crop: finishedRows, glass: true, clear: true },
+  // The phone in the evening, as glass: the pane the window of the start page ends as.
+  { name: "glass-phone", camera: { ...VIEWS.phone, w: 393, h: 852 }, scene: "evening", crop: wholeScreen, glass: true, clear: true },
+  // The pane to start an agent in: all thirteen, as the app lists them.
+  { name: "glass-next", camera: { view: "desk", w: 1160, h: 690, dpr: 3, q: "&split=44" }, scene: "next", crop: startPane, glass: true, clear: true },
   { name: "letter-narrow", camera: { view: "desk", w: 1120, h: 690, dpr: 2, q: "&split=44" }, scene: "letter", crop: questionCard, inside: true, scale: 3.2, also: plainLetter },
 ];
 
 /** For the start page, where the app stands as glass on a landscape: the window's ground is clear and its paper lets a little
     light through. The picture has no background; the page puts its own glass behind it (landing/landing.css). */
 const GLASS = {
-  light: "--na-paper: rgb(252 253 255 / 0.72) !important; --na-paper-field: rgb(255 255 255 / 0.8) !important; --na-paper-well: rgb(20 30 50 / 0.07) !important",
-  dark: "--na-paper: rgb(16 18 26 / 0.62) !important; --na-paper-field: rgb(30 33 44 / 0.62) !important; --na-paper-well: rgb(0 0 0 / 0.3) !important",
+  light: "--na-paper: rgb(252 253 255 / 0.4) !important; --na-paper-field: rgb(255 255 255 / 0.5) !important; --na-paper-well: rgb(20 30 50 / 0.07) !important",
+  dark: "--na-paper: rgb(12 14 22 / 0.34) !important; --na-paper-field: rgb(60 66 84 / 0.4) !important; --na-paper-well: rgb(0 0 0 / 0.3) !important",
 };
-const glassStyle = (look) => `:root, :root * { ${GLASS[look]} } html, body, #root, #root > div, .fg-app, .na-desk, .na-window { background: transparent !important } .na-wallpaper, .fg-app::before, .fg-app::after { display: none !important }`;
+const glassStyle = (look) => `:root, :root * { ${GLASS[look]}; ${look === "light" ? "--fg-label-secondary: rgb(48 53 66) !important; --color-dim: rgb(48 53 66) !important" : "--fg-label-secondary: rgb(206 212 226) !important; --color-dim: rgb(206 212 226) !important"} } html, body, #root, #root > div, .fg-app, .na-desk, .na-window { background: transparent !important } .na-wallpaper, .fg-app::before, .fg-app::after { display: none !important }`;
 
 /** In the page (phone): the three agents of the list, their rows. */
 function finishedRows() {
   const rows = [...document.querySelectorAll("button, a, li, [role=button]")].filter((e) => /^(Fix the login|Add dark mode|Make it work on phones)/.test(e.textContent.trim()) && e.getBoundingClientRect().height > 40).map((e) => e.getBoundingClientRect());
   const y = Math.min(...rows.map((r) => r.y));
   return { x: 0, y, width: innerWidth, height: Math.max(...rows.map((r) => r.bottom)) - y, radius: "0px" };
+}
+
+/** In the page: all of it. */
+function wholeScreen() {
+  return { x: 0, y: 0, width: innerWidth, height: innerHeight, radius: "0px" };
 }
 
 /** In the page (phone): the agents at work, their rows. */
@@ -284,7 +293,8 @@ function workingRows() {
 function clearGround({ x, y, width, height }) {
   for (const el of document.querySelectorAll("*")) {
     const r = el.getBoundingClientRect();
-    if (r.x > x + 2 || r.y > y + 2 || r.right < x + width - 2 || r.bottom < y + height - 2) continue;
+    const edge = r.y <= y && r.height > 0 && r.height < height / 4; // the soft edge a phone's list scrolls under
+    if (r.x > x + 2 || r.y > y + 2 || r.right < x + width - 2 || (r.bottom < y + height - 2 && !edge)) continue;
     el.setAttribute("data-clear", "");
     for (const [k, v] of [["background", "transparent"], ["box-shadow", "none"], ["backdrop-filter", "none"]]) el.style.setProperty(k, v, "important");
   }
@@ -368,6 +378,8 @@ async function stills(browser, base) {
       if (s.glass) {
         await page.addStyleTag({ content: glassStyle(look) });
         await settle(page);
+        // Where its papers lie: the page frosts the landscape there and nowhere else (site/landing/landing.css, --x --y --w --h).
+        if (process.env.RECTS) console.log(await page.evaluate(() => [...document.querySelectorAll("*")].filter((e) => /rgba\(252, 253, 255|rgba\(12, 14, 22/.test(getComputedStyle(e).backgroundColor)).map((e) => { const r = e.getBoundingClientRect(); return `${e.className.toString().slice(0, 50)} ${r.x} ${r.y} ${r.width} ${r.height} r${getComputedStyle(e).borderRadius}`; }).join("\n")));
       }
       const png = join(TMP, `${s.name}.png`);
       const clip = s.crop && (await page.evaluate(s.crop));

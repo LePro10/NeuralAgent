@@ -1,4 +1,4 @@
-// 404: the place at night, and nothing in it. Like every page on the frame. The closest known page is guessed; the footer has all the others.
+// 404: the window at night, and nothing in it. Like every page on the frame. The closest known page is guessed; the footer has all the others.
 import { useEffect, useMemo, useState } from "react";
 import { SiteFrame } from "../../frame/SiteFrame";
 import { PageHead } from "../shared/PageHead";
@@ -53,7 +53,7 @@ export function NotFound() {
   return (
     <SiteFrame current="/404" className="nf">
       <PageHead
-        title="Nothing here."
+        title="Nothing here but the view."
         lead={
           near ? (
             <>

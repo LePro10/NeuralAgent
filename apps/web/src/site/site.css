@@ -1,11 +1,11 @@
-/* The website's one stylesheet: the place (place.css: landscape, glass, buttons, header, footer), type, and what several pages share.
+/* The website's one stylesheet: the place (place.css: the room, the window, buttons, header, footer), type, and what several pages share.
    Pages add their own next to it. System fonts: the site is set in the visitor's own, like the app. Colours come from place.ts. */
 @import "./place.css";
 @import "./frame/device.css";
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--ground); }
-body { margin: 0; color: var(--sky-ink); font: 17px/1.47 var(--sans); letter-spacing: -0.011em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; overflow-x: clip; }
+body { margin: 0; color: var(--room-ink); font: 17px/1.47 var(--sans); letter-spacing: -0.011em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; overflow-x: clip; }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 img, video { display: block; }

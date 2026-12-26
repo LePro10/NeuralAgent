@@ -53,9 +53,8 @@
             var narrow = window.innerWidth < 900 || window.innerHeight < 500 || (matchMedia("(pointer: coarse)").matches && window.innerWidth < 1100);
             h.dataset.stage = narrow ? "full" : "wide";
             h.dataset.appearance = look.appearance;
-            // The page around the app is a sky, dark at every hour; the app inside has the look itself.
-            h.dataset.fgTheme = "dark";
-            h.style.colorScheme = "dark";
+            h.dataset.fgTheme = look.appearance;
+            h.style.colorScheme = look.appearance;
           }
         } catch (e) {}
       })();
