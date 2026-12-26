@@ -31,6 +31,9 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - The sidebar opens in one movement, and Settings is complete from the first moment.
 - **Files feels like Finder:** one line of controls, a list that keeps its place, arrow keys and letters, and links in a Markdown file open the file they name. What you type is kept until you save or discard it, also when you open another file, close the pane or quit the app.
 - **PDF, sound and film open in the desktop app.**
+- **An open file follows what is on your computer.** When an agent changes it you see the new text, where you were reading. While you are writing, it says that the file has changed, or is gone, and touches nothing you typed. Folders and Changes follow too.
+- **The first start helps you along:** without a coding agent it says so and offers Claude Code, and one you install yourself is found when you come back to the window. The note about usage statistics stands in the sidebar and covers nothing.
+- **The Agents page says what each waiting agent asks**, and all of them can be answered there, not only the first ones. Pages are where you left them when you come back.
 - **Answering on the Agents page is safe and quick:** an answered row stays where it is until your mouse has left, so the next Allow never slides under it. Deny and Allow stand in the same order as in the chat.
 - Usage reads a long history once and then only what is new, and counts agents with a config folder of their own.
 - **The phone feels like one app.** An agent slides over the list and follows your finger back, bars and background no longer flash, and the list is where you left it. Words fade out under the clock instead of running through it.
@@ -52,6 +55,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - After you dragged a divider, panes opened or closed from your phone show up at once again.
 - A link inside a PDF opens in your browser; it could replace the app before.
 - A question on the Agents page that was scrolled away can be answered again when it comes back.
+- Long paths in Settings, long folder names in Files and wide tables no longer run into what stands beside them, also in a small window with large type.
 - A question could be missing in an agent's own pane when the Agents page or the phone was open too.
 - "Show all of it" on a question that does not fit can be pressed.
 - Renaming an agent in the sidebar to a name with a space cut the name and sent the rest to that agent.
