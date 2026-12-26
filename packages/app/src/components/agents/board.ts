@@ -61,3 +61,10 @@ export function fold<T>(items: T[], open: boolean, over = 8, keep = 5): { shown:
   if (open || items.length <= over) return { shown: items, more: 0 };
   return { shown: items.slice(0, keep), more: items.length - keep };
 }
+
+/**
+ * While the mouse rests on the rows that ask, none of them leaves or changes place: an answered one
+ * says so where it stands, a new one comes at the end. The next agent's Allow never slides to where
+ * the last one was pressed.
+ */
+export const holdPlaces = (shown: readonly string[], now: readonly string[]): string[] => [...shown, ...now.filter((id) => !shown.includes(id))];

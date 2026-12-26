@@ -4,14 +4,15 @@ import type { Session } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, ArrowUpForwardSquareIcon, Button, PencilIcon, PromptDialog, StopFillIcon, TrashIcon, type MenuEntry, type SwipeAction } from "fluid-goo";
 import { Dialog } from "../Dialog";
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useNow } from "../../lib/agentui";
 import type { InboxItem } from "../../lib/inbox";
 import { useClient, useDaemon } from "../../lib/store";
 import { agentNumbers } from "../desktop/attention";
 import { useBackCloses } from "../phone/overlay";
-import { fold } from "./board";
+import { fold, holdPlaces } from "./board";
 import { AgentRow } from "./rows";
+import { useSettle } from "./settle";
 
 export interface AgentSection {
   id: "needs" | "failed" | "working" | "finished" | "others";
@@ -31,11 +32,12 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
   showProject?: (s: Session) => boolean;
   touch?: boolean;
   onOpen: (sid: string) => void;
-  /** Stands first ("Nothing needs you right now"). */
+  /** Stands first while no agent asks ("Nothing needs you right now"). */
   note?: ReactNode;
 }) {
   const client = useClient();
   const workspaces = useDaemon((c) => c.state?.workspaces);
+  const sessions = useDaemon((c) => c.state?.sessions);
   const numbers = useDaemon((c) => JSON.stringify([...agentNumbers(c.state)]));
   const nth = useMemo(() => new Map(JSON.parse(numbers) as [string, number][]), [numbers]);
   const now = useNow(15000);
@@ -71,15 +73,33 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
     rows[rows.indexOf(target) + step]?.focus();
   };
 
+  // While the mouse rests on "Needs you" its rows keep their places, the answered ones too.
+  const [resting, setResting] = useState(false);
+  const places = useRef<string[]>([]);
+  const asking = sections.find((sec) => sec.id === "needs")?.items.map((i) => i.id) ?? [];
+  places.current = resting ? holdPlaces(places.current, asking).filter((id) => sessions?.[id]) : asking;
+  const held = new Set(places.current.filter((id) => !asking.includes(id)));
+  if (resting && !places.current.length) setResting(false);
+
+  const list = sections
+    .map((sec) => (sec.id === "needs" ? { ...sec, items: places.current.map((id): InboxItem => ({ kind: "agent", id, s: sessions![id]!, since: 0 })) } : { ...sec, items: sec.items.filter((i) => !held.has(i.id)) }))
+    .filter((sec) => sec.items.length)
+    .map((sec) => ({ ...sec, ...(sec.folds ? fold(sec.items, unfolded) : { shown: sec.items, more: 0 }) }));
+  const root = useRef<HTMLDivElement>(null);
+  useSettle(root, JSON.stringify(list.map((sec) => [sec.id, sec.shown.map((i) => i.id)])));
+
   let waiting = 0;
   return (
-    <div className="na-agents" role="group" aria-label={label} onKeyDown={onKeyDown}>
-      {note}
-      {sections
-        .filter((sec) => sec.items.length)
-        .map((sec) => ({ ...sec, ...(sec.folds ? fold(sec.items, unfolded) : { shown: sec.items, more: 0 }) }))
-        .map((sec) => (
-          <section key={sec.id} className="na-list" data-section={sec.id} aria-label={sec.label}>
+    <div ref={root} className="na-agents" role="group" aria-label={label} onKeyDown={onKeyDown}>
+      {places.current.length === 0 && note}
+      {list.map((sec) => (
+          <section
+            key={sec.id}
+            className="na-list"
+            data-section={sec.id}
+            aria-label={sec.label}
+            {...(sec.id === "needs" && { onPointerEnter: (e: PointerEvent) => e.pointerType === "mouse" && setResting(true), onPointerLeave: () => setResting(false) })}
+          >
             {/* The tour points at the first agent that waits. */}
             <h2 className="na-list__heading" data-tour={sec.id === "needs" ? "needs-you" : undefined}>
               {sec.label}
@@ -93,6 +113,7 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
                   nth={nth.get(s.id)}
                   now={now}
                   touch={touch}
+                  held={held.has(s.id)}
                   live={s.alive && s.status === "waiting" && waiting++ < LIVE_ANSWERS}
                   menu={menu(s)}
                   swipe={swipe(s)}
