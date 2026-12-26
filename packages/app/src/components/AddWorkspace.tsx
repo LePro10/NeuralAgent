@@ -18,7 +18,6 @@ import {
   ChipGroup,
   ClockIcon,
   DisplayIcon,
-  Dialog,
   EmptyState,
   FolderIcon,
   FolderPicker,
@@ -32,6 +31,7 @@ import {
   toast,
   type TreeNode,
 } from "fluid-goo";
+import { Dialog } from "./Dialog";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import type { Platform } from "../lib/platform";

@@ -8,7 +8,8 @@
  * component may unmount when its pane loses focus.
  */
 import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
-import { Button, ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
+import { Button, ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
+import { Dialog } from "../Dialog";
 import { toast } from "@neuralagent/ui";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, SessionBanner, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";

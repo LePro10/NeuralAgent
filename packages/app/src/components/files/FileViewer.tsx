@@ -12,7 +12,6 @@ import {
   Button,
   CheckmarkIcon,
   CodeEditor,
-  Dialog,
   EllipsisIcon,
   EmptyState,
   Menu,
@@ -27,6 +26,7 @@ import {
   type CodeEditorHandle,
   type MenuEntry,
 } from "fluid-goo";
+import { Dialog } from "../Dialog";
 import { ArrowClockwiseIcon, ChevronLeftForwardslashChevronRightIcon, DocTextIcon, Line3HorizontalIcon } from "fluid-goo";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useClient, usePlatform } from "../../lib/store";

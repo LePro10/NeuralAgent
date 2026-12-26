@@ -2,7 +2,8 @@
 // out of what opened it and stacks above the Settings dialog), a bottom `Drawer` with detents on
 // the phone. One list of actions for both: the Dialog's alert-style capsules, the Drawer's footer.
 import { useLayoutMode } from "@neuralagent/ui";
-import { Button, Dialog, Drawer } from "fluid-goo";
+import { Button, Drawer } from "fluid-goo";
+import { Dialog } from "../Dialog";
 import { useState, type ReactNode } from "react";
 
 export interface NotesAction {

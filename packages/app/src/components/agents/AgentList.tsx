@@ -2,7 +2,8 @@
 // desktop's Agents page: the rows (rows.tsx), what can be done with one, and the two dialogs.
 import type { Session } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
-import { ArrowClockwiseIcon, ArrowUpForwardSquareIcon, Button, Dialog, PencilIcon, PromptDialog, StopFillIcon, TrashIcon, type MenuEntry, type SwipeAction } from "fluid-goo";
+import { ArrowClockwiseIcon, ArrowUpForwardSquareIcon, Button, PencilIcon, PromptDialog, StopFillIcon, TrashIcon, type MenuEntry, type SwipeAction } from "fluid-goo";
+import { Dialog } from "../Dialog";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useNow } from "../../lib/agentui";
 import type { InboxItem } from "../../lib/inbox";

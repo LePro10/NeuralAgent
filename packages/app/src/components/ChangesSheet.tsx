@@ -4,7 +4,8 @@
 // diff gets the window's height, and a bottom sheet with detents on the phone. Styles: tools.css.
 import type { GitChanges, GitDiff, GitFile, GitFileStatus } from "@neuralagent/protocol";
 import { toast, useLayoutMode } from "@neuralagent/ui";
-import { ArrowClockwiseIcon, ArrowTriangleBranchIcon, Banner, Button, Dialog, Drawer, EmptyState, Skeleton, TrashIcon, type DiffFileStatus } from "fluid-goo";
+import { ArrowClockwiseIcon, ArrowTriangleBranchIcon, Banner, Button, Drawer, EmptyState, Skeleton, TrashIcon, type DiffFileStatus } from "fluid-goo";
+import { Dialog } from "./Dialog";
 import { ChangesList, type ChangedFile, type ChangesPanelLabels } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useChanges, useClient, useDaemon } from "../lib/store";
