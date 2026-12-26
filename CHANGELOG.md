@@ -27,7 +27,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Panes move as one.** Opening, closing, zooming, dragging and resizing glide once and together, chats and terminals stay as they are, and the cursor is in the pane you chose.
 - **The preview tells you what is going on:** when no server runs it says so and shows the page once one does. It no longer reloads when you split or resize, goes to any address you type, and Back, Forward and the app's shortcuts work inside the page.
 - **The prompt bar keeps still.** The microphone says at once that it is starting, menus are complete when they open and end inside the window, and a press on the bar leaves the cursor in your words.
-- **What Claude asks opens in one movement**, on buttons that stay where they are. In a small pane a question shows all its options, and Deny always works.
+- **What Claude asks opens in one movement**, on buttons that stay where they are, and the chat moves with it. "Always allow" has a check mark beside the buttons, in a small pane too. A question shows all its options there, and Deny always works.
+- **The chat has two edges** instead of four: your message, steps, code, tables and the prompt bar stand in one column. New words are uncovered by a light that travels over them.
 - The sidebar opens in one movement, and Settings is complete from the first moment.
 - **Files feels like Finder:** one line of controls, a list that keeps its place, arrow keys and letters, and links in a Markdown file open the file they name. What you type is kept until you save or discard it, also when you open another file, close the pane or quit the app.
 - **PDF, sound and film open in the desktop app.**
@@ -43,6 +44,10 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ### Fixed
 - **Text you are reading stays where it is.** Opening a step, a change or an older part no longer moves the line under the pointer, and at the end new output only ever moves up, softly.
+- While Claude waits for your yes the chat says so. It said "Running" before you had answered.
+- In a low pane the buttons of a request could lie on the last line of what it asked, and the first click on Deny could miss.
+- "Thinking…" no longer goes out and comes back after you send, and new steps no longer run through it.
+- A double click on Allow on the Agents page no longer opens the agent as well.
 - An agent that cannot start says so at once; now and then it looked as if it was still starting.
 - What a background command writes can be read while it runs. Arabic and Hebrew answers read from the right.
 - Pictures open out of their place in the chat; a zoomed one can no longer get lost, a dark one with a clear background can be seen.
