@@ -51,11 +51,14 @@
      in view above it (look.ts counts what lies behind that row as not seen). */
   [data-scrolls] .fg-ask__body + .fg-ask__actions { margin-block-start: 14px; }
   [data-scrolls]:not([data-low]) .fg-ask__body .fg-ask__always:has(> :only-child) { position: sticky; inset-block-end: 0; z-index: 1; width: auto; max-width: none; align-self: stretch; margin-inline-end: 0; background: var(--na-ask-ground, var(--na-paper-field)); }
-  /* A low pane: an option and what it means share a line. */
-  [data-low] .fg-ask__sheet { gap: var(--fg-space-2); }
-  [data-low][data-scrolls] .fg-ask__body + .fg-ask__actions { margin-block-start: 18px; }
+  /* (As a grid WebKit keeps the height of two lines after the pane got wider.) */
+  [data-room] .fg-ask__always .fg-ask__item { display: block; }
+  /* A low pane gives up its empty space before a line of the request: an option and what it means share a line. */
+  [data-low] .fg-ask__sheet { --fg-ask-gap: var(--fg-space-1); }
+  [data-low] .fg-ask__input { padding-block: var(--fg-space-1); }
+  [data-low][data-scrolls] .fg-ask__body + .fg-ask__actions { margin-block-start: 22px; }
   [data-low] .fg-ask__option { min-height: 0; padding-block: var(--fg-space-1); }
-  [data-low] .fg-ask__option-text { flex-flow: row wrap; align-items: baseline; column-gap: var(--fg-space-2); }
+  [data-low] .fg-ask__option-text:has(.fg-ask__option-desc) { flex-flow: row wrap; align-items: baseline; column-gap: var(--fg-space-2); }
   /* Another question's words are there at once: they come up from faint, not from nothing. */
   [data-room] :is(.fg-ask__titles, .fg-ask__panel) { animation: na-ask-swap var(--fg-duration-swap) var(--fg-ease-out); }
   @keyframes na-ask-swap { from { opacity: 0.4; } }
