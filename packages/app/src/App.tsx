@@ -2,7 +2,6 @@ import type { LostInput } from "@neuralagent/protocol";
 import { toast, useLayoutMode } from "@neuralagent/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LaunchScreen } from "./components/LaunchScreen";
-import { QuitDialog } from "./components/QuitDialog";
 import { UpdateDialog } from "./components/UpdateDialog";
 import { StartMoments } from "./components/tour/StartMoments";
 import { AgentCatalog } from "./components/AgentCatalog";
@@ -271,13 +270,10 @@ export function App() {
   const trayCounts = [agentStatuses.length, agentStatuses.filter((s) => s === "working").length, agentStatuses.filter((s) => s === "waiting").length].join(",");
   const remoteStatus = state?.remote.status;
   const remoteOn = !remoteStatus || ["signed_out", "pending", "denied", "blocked"].includes(remoteStatus) ? null : !state?.remote.paused;
-  // (Nothing before the service has told: "none works" would let Cmd+Q stop agents without a question, lib/quit.ts.)
-  const known = !!state;
   useEffect(() => {
-    if (!known) return;
     const [running, working, waiting] = trayCounts.split(",").map(Number);
     platform.trayStatus?.({ running, working, waiting, remote: remoteOn });
-  }, [known, trayCounts, remoteOn, platform]);
+  }, [trayCounts, remoteOn, platform]);
   // The tray's emergency switch for remote access.
   useEffect(
     () =>
@@ -299,7 +295,6 @@ export function App() {
       {state && <ChangesSheet />}
       {state && <AddWorkspaceSheet />}
       <UpdateDialog />
-      <QuitDialog />
       {/* What's new after an update, the welcome tour, one at a time (components/tour). */}
       {state && <StartMoments />}
       {/* A call stays on screen wherever you go meanwhile. */}

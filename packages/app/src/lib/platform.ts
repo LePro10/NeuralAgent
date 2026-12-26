@@ -31,11 +31,6 @@ export interface Platform {
   trayStatus?: (counts: { running: number; working: number; waiting: number; remote: boolean | null }) => void;
   /** "Disconnect remote" / "Reconnect remote" was picked in the tray menu. */
   onTrayRemote?: (cb: () => void) => () => void;
-  /**
-   * macOS app: quitting stops the agents, so the shell asks first (src-tauri/src/quit.rs, components/QuitDialog.tsx).
-   * `answer`: "asked" when the question is on the screen, then "stop" or "keep" the agents; both quit.
-   */
-  quit?: { onAsk: (cb: () => void) => () => void; answer: (what: "asked" | "stop" | "keep") => void };
   /** Remote clients: their own account page (which computer, devices, sign out) in place of the desktop's Remote page. */
   account?: { label: string; render: () => ReactNode };
   /**

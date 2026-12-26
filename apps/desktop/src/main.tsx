@@ -52,7 +52,6 @@ const platform: Platform = {
   focused: () => focused,
   trayStatus: (counts) => void invoke("tray_update", counts).catch(() => {}),
   onTrayRemote: (cb) => subscribe<null>("tray-remote", cb),
-  quit: mac ? { onAsk: (cb) => subscribe<null>("quit-asked", cb), answer: (what) => void invoke("quit_answer", { what }).catch(() => {}) } : undefined,
   trafficLights: mac,
   startDrag: () => void getCurrentWindow().startDragging(),
   copyText: (text) => invoke("clipboard_write_text", { text }),

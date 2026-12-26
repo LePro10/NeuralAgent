@@ -11,7 +11,6 @@ mod mic;
 mod models;
 mod permissions;
 mod preview;
-mod quit;
 mod service;
 mod system;
 mod test_instance;
@@ -69,12 +68,6 @@ async fn daemon_stop() -> Result<(), String> {
 #[tauri::command]
 fn tray_update(app: tauri::AppHandle, running: u32, working: u32, waiting: u32, remote: Option<bool>) -> Result<(), String> {
     tray::update(&app, running, working, waiting, remote).map_err(|e| e.to_string())
-}
-
-/// The answer to "Quit and stop 3 agents?" (quit.rs).
-#[tauri::command]
-fn quit_answer(app: tauri::AppHandle, what: String) {
-    quit::answer(&app, &what);
 }
 
 #[tauri::command]
@@ -260,7 +253,6 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     {
         builder = builder.activate_ignoring_other_apps(!eyes);
-        builder = builder.menu(quit::menu).on_menu_event(|app, event| quit::on_menu(app, event.id().as_ref()));
     }
     #[cfg(all(debug_assertions, target_os = "macos"))]
     {
@@ -341,7 +333,6 @@ pub fn run() {
             clipboard_write_text,
             clipboard_text,
             tray_update,
-            quit_answer,
             voice_status,
             voice_set,
             voice_download,

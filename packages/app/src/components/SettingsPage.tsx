@@ -90,7 +90,7 @@ export function PhoneSettingsRoot() {
   const searching = query.trim() !== "";
   const all = flat(groups);
   const settings = useDaemon((c) => c.state?.settings);
-  const rows = searching ? searchSettings(query, all.map((s) => s.id), ["appearance/wallpaper", ...powerRowsMissing(settings, false)]).rows : [];
+  const rows = searching ? searchSettings(query, all.map((s) => s.id), ["appearance/wallpaper", ...powerRowsMissing(settings)]).rows : [];
   const open = (s: SectionDef) => phoneRouter().push({ k: "section", id: s.id });
   const jump = (r: IndexRow) => {
     useSettingsRoute.setState({ anchor: r.anchor });
@@ -303,8 +303,7 @@ function DialogBody() {
   const searching = query.trim() !== "";
   const client = useClient();
   const wake = canCall(client.state) || !!recall<VoiceStatus>(client, KEPT.voice)?.config.wake_word;
-  const { quit } = usePlatform();
-  const missing = [...(wake ? [] : ["voice/wake"]), ...powerRowsMissing(client.state?.settings, !!quit)];
+  const missing = [...(wake ? [] : ["voice/wake"]), ...powerRowsMissing(client.state?.settings)];
   const found = useMemo(() => (searching ? searchSettings(query, all.map((s) => s.id), missing) : null), [query, searching, missing.join(), all.map((s) => s.id).join()]);
   const item = (s: SectionDef) => ({
     value: s.id,

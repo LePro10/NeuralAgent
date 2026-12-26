@@ -37,7 +37,6 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - A terminal says "working" only while a command runs in it. Codex and other agents show "needs you" when a menu on their screen asks something.
 - Usage reads a long history once, then only what is new, and its bars show what is left of your plan, like a battery.
 - **Autopilot and its connectors are removed for good** (switched off since 0.7.0), and nothing listens for a wake word any more.
-- **Cmd+Q on the Mac asks before it stops agents** that work or wait for you. Return keeps them running.
 
 ### Fixed
 - **Keys in a terminal always arrive in the order you typed them**, also on a slow connection. If the background service restarts while you type a command, half a command never runs.

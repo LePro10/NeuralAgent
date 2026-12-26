@@ -80,11 +80,9 @@ test("screen corners are found where the screen has some", () => {
 test("search does not lead to a row of System that is not drawn", () => {
   const rows = (q: string, ...at: Parameters<typeof powerRowsMissing>) => searchSettings(q, undefined, powerRowsMissing(...at)).rows.map((r) => r.anchor);
   const settings = { keep_awake: "while_working", awake_waiting: true } as const;
-  assert.deepEqual(rows("cmd+q", settings, true), ["quit-asks"]);
-  assert.deepEqual(rows("cmd+q", settings, false), []);
-  assert.ok(rows("waits for you", settings, true).includes("awake-waiting"));
-  assert.ok(!rows("waits for you", { ...settings, keep_awake: "off" }, true).includes("awake-waiting"));
-  assert.ok(!rows("waits for you", { keep_awake: "while_working" }, true).includes("awake-waiting"));
+  assert.ok(rows("waits for you", settings).includes("awake-waiting"));
+  assert.ok(!rows("waits for you", { ...settings, keep_awake: "off" }).includes("awake-waiting"));
+  assert.ok(!rows("waits for you", { keep_awake: "while_working" }).includes("awake-waiting"));
 });
 
 test("the row about a waiting agent says when it does nothing", () => {

@@ -565,13 +565,6 @@ impl Views {
                 if taken.as_bool() {
                     return;
                 }
-                // The one shortcut that only the menu knows (quit.rs).
-                if k.bare == "q" {
-                    let app: Id = msg_send![class!(NSApplication), sharedApplication];
-                    let menu: Id = msg_send![app, mainMenu];
-                    let _: Bool = msg_send![menu, performKeyEquivalent: event];
-                    return;
-                }
             }
             if down {
                 let _: () = msg_send![self.view, keyDown: event];

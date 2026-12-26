@@ -272,7 +272,7 @@ Also `hover key type scroll drag eval resize appearance wallpaper reload restart
 `node scripts/dev/eyes/check.mjs [area …]` runs the cases in `eyes/checks/<area>.mjs` in the real window. Every fault that
 was found there gets a case that fails without its fix. `t.frames(look, act)` looks at the page once per frame while
 something happens: use it for what is wrong only on the way. `fresh: true` starts the app anew first,
-`fresh: "first run"` as on a device that never had it (the welcome tour comes); `ends: true` is for a case that quits it. Helpers that other areas may
+`fresh: "first run"` as on a device that never had it (the welcome tour comes). Helpers that other areas may
 import are in `checks/shell.mjs` (`comesAsOne`, `wholeAllTheWay`, `rest`) and `checks/settings.mjs` (`open`, `press`, `question`).
 States a test must not really bring about (an account, an update, a report, a call) are put into the page with `eyes/inside.mjs`.
 

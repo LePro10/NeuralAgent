@@ -8,7 +8,6 @@ import { Answers, toast } from "@neuralagent/ui";
 import { Badge, Banner, Button, Menu, SettingRow, SettingsGroup, Skeleton } from "fluid-goo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useKept } from "../../lib/kept";
-import { setQuitAsks, useQuitAsks } from "../../lib/quit";
 import type { PermissionState, Platform, ServiceStart, SystemApi, SystemAutostart, SystemPermission, SystemStatus } from "../../lib/platform";
 import { useClient, usePlatform } from "../../lib/store";
 import { ago } from "../../lib/time";
@@ -385,8 +384,6 @@ const KEEP: { value: KeepAwake; label: string; description: string }[] = [
 /** Sleep and restarts: so long tasks finish, and go on after the computer or the service stopped. */
 function Power() {
   const { settings, set } = useSettings();
-  const { quit } = usePlatform();
-  const quitAsks = useQuitAsks((s) => s.on);
   if (!settings) return null;
   return (
     <SettingsGroup title="Long tasks">
@@ -417,16 +414,6 @@ function Power() {
         checked={settings.resume_on_start}
         onChange={(resume_on_start) => void set({ resume_on_start })}
       />
-      {quit && (
-        <SwitchRow
-          anchor="quit-asks"
-          label="Ask before quitting"
-          description="Only while agents work or wait: quitting stops them"
-          keywords={["quit", "close", "cmd+q", "stop agents"]}
-          checked={quitAsks}
-          onChange={setQuitAsks}
-        />
-      )}
     </SettingsGroup>
   );
 }

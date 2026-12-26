@@ -98,7 +98,6 @@ export const ROWS: IndexRow[] = [
   { section: "system", anchor: "keep-awake", label: "Keep the computer awake", keywords: ["sleep", "battery", "power", "caffeinate"] },
   { section: "system", anchor: "awake-waiting", label: "Keep awake also while one waits for you", keywords: ["sleep", "battery", "phone"] },
   { section: "system", anchor: "resume", label: "Resume agents after a restart", keywords: ["restart", "crash", "continue"] },
-  { section: "system", anchor: "quit-asks", label: "Ask before quitting", keywords: ["quit", "close", "cmd+q", "stop agents"] },
   { section: "system", anchor: "service", label: "Background service", keywords: ["daemon", "restart the service", "running since"] },
   { section: "discord", anchor: "level", label: "Show on my Discord profile", keywords: ["rich presence", "off", "stats", "detailed", "custom"] },
   { section: "about", anchor: "updates", label: "Check for updates", keywords: ["version", "install", "update", "new version"] },
@@ -140,10 +139,8 @@ export function searchSettings(query: string, available: readonly SectionId[] = 
 }
 
 /** The rows of System → Long tasks that are not drawn right now (`without`). */
-export const powerRowsMissing = (settings: Pick<Settings, "awake_waiting" | "keep_awake"> | undefined, quit: boolean): string[] => [
-  ...(awakeWaitingShows(settings) ? [] : ["system/awake-waiting"]),
-  ...(quit ? [] : ["system/quit-asks"]),
-];
+export const powerRowsMissing = (settings: Pick<Settings, "awake_waiting" | "keep_awake"> | undefined): string[] =>
+  awakeWaitingShows(settings) ? [] : ["system/awake-waiting"];
 /** An older service does not know it, and with "Never" there is nothing to add to. */
 export const awakeWaitingShows = (s: Pick<Settings, "awake_waiting" | "keep_awake"> | undefined) => !!s && s.awake_waiting !== undefined && s.keep_awake !== "off";
 /** What the row does and when not, as crates/na-daemon/src/awake.rs decides it: no paired phone, no staying awake. */
