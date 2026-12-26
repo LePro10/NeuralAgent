@@ -75,6 +75,11 @@ function useSectionRequests() {
  * shrinks: their layer ends where the keyboard begins (`--na-kb`, see phone.css).
  */
 function useKeyboardVar() {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.shell = "phone";
+    return () => void (root.dataset.shell === "phone" && delete root.dataset.shell);
+  }, []);
   useEffect(() => {
     const vk = (navigator as Navigator & { virtualKeyboard?: EventTarget & { boundingRect: DOMRect } }).virtualKeyboard;
     if (!vk) return;

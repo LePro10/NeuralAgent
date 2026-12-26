@@ -8,9 +8,14 @@ export function useCover(layer: RefObject<HTMLElement | null>, o: { under: () =>
     const was = document.activeElement as HTMLElement | null;
     const covered = [...o.under()].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== layer.current && !el.inert);
     for (const el of covered) el.inert = true;
+    // (The pane says so itself: `:has(.cc-layer)` would ask the whole pane again with every new message.)
+    const self = layer.current;
+    const pane = self?.closest<HTMLElement>(".na-pane");
+    pane?.toggleAttribute("data-covered", true);
     (o.first?.() ?? layer.current)?.focus({ preventScroll: true });
     return () => {
       for (const el of covered) el.inert = false;
+      if (pane && ![...pane.querySelectorAll(".cc-layer")].some((l) => l !== self)) pane.removeAttribute("data-covered");
       const at = document.activeElement;
       // (Somebody else has taken it meanwhile: a next layer, another pane.)
       if (at && at !== document.body && !layer.current?.contains(at)) return;

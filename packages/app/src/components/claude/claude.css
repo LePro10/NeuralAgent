@@ -103,8 +103,8 @@
   .na-pane .cc-body { --cc-top: var(--na-head, 0px); }
   /* One place, one light. In a small tile the pane's edge says that Claude works, and at every size
      that it asks: the card then has no light of its own, so that Allow leads. */
-  .na-pane:not([data-size='l']):has(> .fg-ai-light.is-on) .cc-composer .fg-ai-light[data-tone='run'],
-  .na-pane:has(> .fg-ai-light.is-on) .cc-composer .fg-ai-light[data-tone='attention'] { display: none; }
+  .na-pane[data-lit]:not([data-size='l']) .cc-composer .fg-ai-light[data-tone='run'],
+  .na-pane[data-lit] .cc-composer .fg-ai-light[data-tone='attention'] { display: none; }
 
   /* Above the bar that says the agent has stopped. */
   .cc-unsent { display: flex; flex-direction: column; gap: var(--fg-space-2); padding-block: var(--fg-space-4) 64px; }
@@ -262,7 +262,7 @@
     border-block-end: 1px solid var(--fg-separator);
   }
   /* Its title and its tools stand over the layer, too: that is still this pane. */
-  .na-pane[data-chat]:has(.cc-layer) .na-pane__head { z-index: 31; }
+  .na-pane[data-covered] .na-pane__head { z-index: 31; }
   .cc-layer__bar > .cc-layer__title { padding-inline-start: var(--fg-space-1); }
   .cc-layer__title { display: flex; flex: 1 1 auto; align-items: center; gap: var(--fg-space-2); min-width: 0; font-size: var(--fg-text-subhead); }
   .cc-layer__title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
