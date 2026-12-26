@@ -15,6 +15,8 @@ export interface Look {
   tight: boolean;
   /** What lies on the card, or on the button that answers. */
   cover: Element | null;
+  /** The end of what runs (`data-runs`) stands below the edge of a box, not on the screen. */
+  behind: boolean;
 }
 export const readable = (l: Look): boolean => !l.lost && !l.away && !l.tight && !l.cover;
 
@@ -120,6 +122,23 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
   return { lost, away, tight, more: [...more].filter(([, m]) => m.below.size || m.side.size).map(([box, m]) => ({ box, lines: m.below.size || m.side.size, side: !m.below.size })) };
 }
 
+/** Is the last line of what would run cut off just now? */
+function endBehind(root: HTMLElement): boolean {
+  const runs = root.querySelector("[data-runs]");
+  if (!runs) return false;
+  // The foot of the last line of text (not of a box around it, which has its padding).
+  const range = document.createRange();
+  const walk = document.createTreeWalker(runs, NodeFilter.SHOW_TEXT);
+  let end: DOMRect | null = null;
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    range.selectNodeContents(t);
+    for (const r of range.getClientRects()) if (r.height >= 1 && (!end || r.bottom > end.bottom)) end = r;
+  }
+  if (!end) return false;
+  // (As `lines` judges a line: a descender may be cut, more may not.)
+  return boxesOf(runs, new Map(), windowBox()).some((b) => b.y !== "open" && end.bottom > b.bottom + end.height * SLACK);
+}
+
 /** What is in front here, when it is neither part of the card nor something the card lies in. */
 const foreign = (root: HTMLElement, x: number, y: number): Element | null => {
   const top = document.elementFromPoint(x, y);
@@ -152,5 +171,5 @@ export function look(root: HTMLElement): Look {
   // (Under the answers there is only the card's edge.)
   const { left, top, right, bottom } = root.getBoundingClientRect();
   const end = Math.max(...buttons.map((b) => b.getBoundingClientRect().bottom), top + 24);
-  return { ...text, lost: text.lost + (cut ? 1 : 0), cover: coveredAt(root, { left, top, right, bottom: Math.min(bottom, end + 12) }, 44, 12) ?? buttons.reduce<Element | null>((on, b) => on ?? coveredAt(root, b.getBoundingClientRect(), 14, 3), null) };
+  return { ...text, behind: endBehind(root), lost: text.lost + (cut ? 1 : 0), cover: coveredAt(root, { left, top, right, bottom: Math.min(bottom, end + 12) }, 44, 12) ?? buttons.reduce<Element | null>((on, b) => on ?? coveredAt(root, b.getBoundingClientRect(), 14, 3), null) };
 }

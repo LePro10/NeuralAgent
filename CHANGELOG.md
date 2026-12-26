@@ -19,7 +19,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **"Continue with Neural" at sign-in**, only on relays that have a Neural sign-in server set up.
 
 ### Improved
-- **A permission counts only when you meant it:** only on a card you had a moment to read, and only for the request it showed.
+- **A permission counts only when you meant it:** only on a card you had a moment to read, and only for the request it showed. Every place with Allow says what it allows, and a long command leads you to its end first.
 - **A calmer window.** Agents, pages and the prompt bar are plain, readable surfaces with one kind of header; glass is for what floats: menus, search and dialogs. In a wall the one that needs you stands out.
 - **Everything opens complete, the first time too:** pages, workspaces, dialogs, menus, search and notes appear whole and move once.
 - A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.

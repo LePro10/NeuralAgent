@@ -282,9 +282,7 @@ impl Core {
         }
         let Some(t) = p.tool.as_ref().filter(|t| guard::safe_permission(&t.name, &t.input)) else { return false };
         // A plain yes for this one call, never "yes, and don't ask again" (that would outlast the check).
-        let once =
-            |l: &str| l.starts_with("yes") && !["don't ask", "dont ask", "do not ask", "always", "all "].iter().any(|w| l.contains(w));
-        let Some(yes) = p.options.iter().find(|o| once(&o.label.to_lowercase())) else { return false };
+        let Some(yes) = p.options.iter().find(|o| guard::plain_yes(&o.label)) else { return false };
         let action = CvAction::Answer { n: yes.n.clone(), nav: None, text: None, prompt_id: p.id.clone() };
         let ok = self.handle(&me(), Request::CvAction { sid: sid.clone(), action }).await.is_ok();
         let what = observe::describe_prompt(&p);
