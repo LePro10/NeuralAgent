@@ -1848,7 +1848,8 @@ Completes D115 and D114.
   Only the app menu's own entry asks (`quit.rs`). A logout, a shutdown and the Dock's Quit are one and the same system event and go
   through without a word: nothing here can hold up a computer that shuts down. The menu bar's entries say what they do.
 - **In doubt the agents go on**: a page that does not answer within three seconds, or is not connected yet, quits the app
-  and leaves the service. Settings → System → "Ask before quitting" (on) belongs to the window, not to the service.
+  and leaves the service. So Cmd+Q no longer ends a service that is stuck at the start; the menu bar's "Quit and stop all
+  agents" and the Dock's Quit do. Settings → System → "Ask before quitting" (on) belongs to the window, not to the service.
 - **A question keeps the computer awake** (`awake_waiting`, on; `awake.rs`), else the yes from the phone arrives nowhere. For two
   hours per question, not on battery below 20 %, and only while a phone is paired and remote access is on: without one nobody could
   answer. A switch under "Keep the computer awake" and not a fourth choice there: it goes with "on power" as well, and

@@ -48,7 +48,9 @@ export const cases = [
     },
   },
   {
-    name: "Return keeps the agents running: only the window goes",
+    // Not a proof for the agents: a window of this harness never stops its service (lib.rs, `if !eyes`).
+    // That "keep" leaves the service and "stop" ends it is seen with scripts/dev/test-app.sh.
+    name: "Return closes the app",
     ends: true,
     async run(e, t) {
       const before = (await agents(e)).map(([id]) => id);

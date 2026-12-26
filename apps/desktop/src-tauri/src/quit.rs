@@ -1,13 +1,14 @@
 //! macOS: Cmd+Q and "Quit" in the app's menu stop every agent (D93), and Cmd+Q lies next to Cmd+W.
-//! While agents work or wait the window asks first (`QuitDialog.tsx`); with none of them the app
-//! quits at once, as ever.
+//! While agents work or wait the window asks first (`QuitDialog.tsx`); with none of them it answers
+//! "stop" at once and the app quits as ever. The page is always asked, never what it said earlier: a
+//! page that died with nobody at work would else let a phone's new agent be stopped without a word.
 //!
 //! Only this menu entry asks. A quit that comes from outside (logout, restart, shutdown, "Quit" in the
 //! Dock) reaches the app as one and the same system event and goes through without a word: nothing
 //! here can hold up a computer that shuts down. The menu bar icon's entries say what they do and do
 //! not ask either. On Windows and Linux the agents go on when the app quits: nothing to ask there.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use tauri::menu::{Menu, MenuItem, MenuItemKind};
@@ -19,8 +20,6 @@ const ID: &str = "quit-ask";
 /// The page has this long to say that it heard the question.
 const PATIENCE: Duration = Duration::from_secs(3);
 
-/// Agents work or wait, as the page said last (`tray_update`). Until it knows, some could.
-static BUSY: AtomicBool = AtomicBool::new(true);
 /// Questions put to the page, and the last one it heard.
 static ASKED: AtomicU64 = AtomicU64::new(0);
 static HEARD: AtomicU64 = AtomicU64::new(0);
@@ -42,7 +41,7 @@ pub fn on_menu(app: &AppHandle, id: &str) {
     if id != ID {
         return;
     }
-    if !asks(BUSY.load(Ordering::SeqCst), daemon::quit_stops_agents()) {
+    if !daemon::quit_stops_agents() {
         return app.exit(0);
     }
     let n = ASKED.fetch_add(1, Ordering::SeqCst) + 1;
@@ -56,14 +55,6 @@ pub fn on_menu(app: &AppHandle, id: &str) {
             leave(&app, true);
         }
     });
-}
-
-fn asks(busy: bool, stops: bool) -> bool {
-    busy && stops
-}
-
-pub fn agents(working: u32, waiting: u32) {
-    BUSY.store(working + waiting > 0, Ordering::SeqCst);
 }
 
 /// What the page says to the question: `asked` (it shows it), `stop` or `keep` (the agents).
@@ -86,15 +77,4 @@ fn leave(app: &AppHandle, keep: bool) {
         daemon::keep_service_on_exit();
     }
     app.exit(0);
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn asks_only_when_agents_would_stop() {
-        assert!(super::asks(true, true));
-        // None works or waits; a service that outlives the app.
-        assert!(!super::asks(false, true));
-        assert!(!super::asks(true, false));
-    }
 }
