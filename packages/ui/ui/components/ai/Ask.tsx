@@ -1,16 +1,20 @@
 /**
  * Yes and no, the same way everywhere (D125): in the agents list, in a Claude chat, on Neural's cards, on
- * the phone. The order is `YES_FIRST` (lib/yesFirst.ts).
+ * the phone. The order is the person's choice (lib/yesFirst.ts).
  */
-import { Button, type ButtonProps } from 'fluid-goo';
+import { Button, useActionsOrder, type ButtonProps } from 'fluid-goo';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { putYesFirst } from '../../lib/yesFirst';
+import { putInstead, type YesSide } from '../../lib/yesFirst';
 import { Answers } from '../core/Answers';
 
-/** Keeps the answers of Fluid Goo's asks inside the element in our order. */
-export function useYesFirst<T extends HTMLElement>(): RefObject<T | null> {
+/** The side the yes stands on here, live. */
+export const useYesSide = (): YesSide => (useActionsOrder() === 'action-first' ? 'left' : 'right');
+
+/** Keeps what stands in for the yes on its side, in the asks inside the element. */
+export function useInstead<T extends HTMLElement>(): RefObject<T | null> {
   const ref = useRef<T>(null);
-  useLayoutEffect(() => putYesFirst(ref.current));
+  const side = useYesSide();
+  useLayoutEffect(() => putInstead(ref.current, side));
   return ref;
 }
 

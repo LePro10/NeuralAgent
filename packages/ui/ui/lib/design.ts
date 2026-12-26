@@ -1,13 +1,14 @@
 /**
  * The look of the app (D96). NeuralAgent is drawn with Fluid Goo (the `fluid-goo` package); the
  * older "neural" design is gone as a choice. What a person can still tune is saved per device:
- * the accent, how clear the glass is, how much of the accent tints the window, and when the AI
- * light shows.
+ * the accent, how clear the glass is, how much of the accent tints the window, when the AI light
+ * shows, and which side Allow stands on.
  *
  * `FluidApp` (see `fluid/DesignRoot.tsx`) applies these to <html>; nothing here touches the DOM.
  */
 import type { IntelligenceSettings } from 'fluid-goo';
 import { useSyncExternalStore } from 'react';
+import type { YesSide } from './yesFirst';
 
 /** Accent choices: Fluid Goo's system colours. `null` is the package default (blue). */
 export const FLUID_ACCENTS = ['blue', 'cyan', 'teal', 'mint', 'green', 'yellow', 'orange', 'red', 'pink', 'brown', 'gray'] as const;
@@ -71,9 +72,11 @@ export interface FluidPrefs {
   tint: number;
   /** null: never chosen (`useLight` in aiLight.ts gives the device's default). */
   light: ChosenLight | null;
+  /** The side of Allow, Save, Delete beside Cancel (lib/yesFirst.ts). */
+  yes: YesSide;
 }
 
-export const FLUID_DEFAULTS: FluidPrefs = { accent: null, translucency: 0.5, tint: 0.4, light: null };
+export const FLUID_DEFAULTS: FluidPrefs = { accent: null, translucency: 0.5, tint: 0.4, light: null, yes: 'right' };
 
 /** The choice as Fluid Goo's settings: pass it as `light` to `AgentShell` / `MobileShell`, or read a part of it. */
 export function aiLightSettings(light: AiLight): Required<IntelligenceSettings> {
@@ -106,6 +109,7 @@ export function prefsOf(saved: Saved): FluidPrefs {
     translucency: unit(saved.translucency, FLUID_DEFAULTS.translucency),
     tint: unit(saved.tint, FLUID_DEFAULTS.tint),
     light: aiLightOf(saved.light),
+    yes: saved.yes === 'left' ? 'left' : 'right',
   };
 }
 

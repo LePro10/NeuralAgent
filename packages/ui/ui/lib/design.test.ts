@@ -4,7 +4,7 @@ import { AI_LIGHT_DEFAULT, AI_LIGHT_OFF, AI_LIGHT_PHONE, FLUID_DEFAULTS, aiLight
 
 test('saved look preferences are made safe', () => {
   assert.deepEqual(prefsOf({}), FLUID_DEFAULTS);
-  assert.deepEqual(prefsOf({ accent: 'teal', translucency: 2, tint: -1, light: { runBar: 'alerts', composer: false, window: 'off' } }), { accent: 'teal', translucency: 1, tint: 0, light: { runBar: 'alerts', composer: false, window: 'off', chosen: true } });
+  assert.deepEqual(prefsOf({ accent: 'teal', translucency: 2, tint: -1, light: { runBar: 'alerts', composer: false, window: 'off' } }), { accent: 'teal', translucency: 1, tint: 0, light: { runBar: 'alerts', composer: false, window: 'off', chosen: true }, yes: 'right' });
   // Values of older versions (a design, a background, glass everywhere) are dropped.
   assert.deepEqual(prefsOf({ accent: 'violet', light: 'rainbow', ...{ design: 'neural', background: 'aurora', glass: true } }), FLUID_DEFAULTS);
 });
@@ -34,5 +34,14 @@ test('a change of one preference keeps the others', () => {
   setAiLight(AI_LIGHT_DEFAULT);
   setFluidPrefs({ accent: 'teal' });
   assert.deepEqual(fluidPrefs(), { ...FLUID_DEFAULTS, light: { ...AI_LIGHT_DEFAULT, chosen: true }, accent: 'teal' });
+  setFluidPrefs(FLUID_DEFAULTS);
+});
+
+test('the side of Allow: right unless "left" was chosen, and kept with the rest', () => {
+  assert.equal(prefsOf({}).yes, 'right');
+  for (const odd of ['middle', true, 1, null]) assert.equal(prefsOf({ yes: odd }).yes, 'right');
+  setFluidPrefs({ yes: 'left' });
+  setFluidPrefs({ accent: 'teal' });
+  assert.equal(fluidPrefs().yes, 'left');
   setFluidPrefs(FLUID_DEFAULTS);
 });
