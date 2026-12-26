@@ -59,6 +59,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - On the phone a chat opens at its end, and signing in, pairing and a lost connection say in plain words what to do next.
 - A link inside a PDF opens in your browser instead of replacing the app.
 - No black window at the start when you chose light on a dark Mac.
+- **"Quit and stop all agents" stays quit**, also with NeuralAgent set to start at login. A program that will not end no longer holds up the other terminals.
+- After a change of Wi-Fi your computer is back online for your phone within about a minute and a half, not after many minutes.
 
 ## [0.7.1] - 2026-12-12
 
