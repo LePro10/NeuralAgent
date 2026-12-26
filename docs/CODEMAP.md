@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-23 by `node scripts/codemap.mjs` (808 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (813 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -98,7 +98,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **SignIn.tsx** (61) — `SignIn()`
 - **Usage.tsx** (68) — `Usage()`
 - **Users.tsx** (262) — `Devices(), Users()`
-- **api.ts** (358) — Typed client for the relay's JSON API (same origin). The access token lives in memory only; · `interface User, interface Device, type DayStats, interface Count, interface Installs, interface Stats, type ReportStatus, interface Report, interface ReportAnswer, interface ReportDetail, type KeyScope, interface ApiKey, interface AuditEntry, interface Session` +12
+- **api.test.ts** (62) — Two admin tabs share one sign-in and renew it without the relay taking one of them for a thief.
+- **api.ts** (371) — Typed client for the relay's JSON API (same origin). The access token lives in memory only; · `interface User, interface Device, type DayStats, interface Count, interface Installs, interface Stats, type ReportStatus, interface Report, interface ReportAnswer, interface ReportDetail, type KeyScope, interface ApiKey, interface AuditEntry, interface Session` +12
 - **charts.tsx** (53) — Counter views on Fluid Goo's Charts and Settings rows. · `DayChart(), DayKeyChart(), CountList()`
 - **countries.ts** (39) — Country helpers: flag emoji from a 2-letter code and a display name. · `flag(), countryName(), countryTag, countryLabel`
 - **format.ts** (23) — `bytes(), ago(), date`
@@ -303,20 +304,20 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## crates/na-relay/src/
 - **admin.rs** (206) — Admin API (`/api/admin`): accounts whose email is in `ADMIN_EMAILS`. · `router(), struct Admin`
 - **apikeys.rs** (250) — Scoped admin API keys and answers to problem reports (D91). · `const SCHEMA, const SCOPES, struct ApiKeyRow, struct Answer, struct Reporter, struct Scoped, struct NewKey, list_keys(), create_key(), revoke_key(), struct ReplyBody, reply(), mine()`
-- **auth.rs** (677) — Sign-in (Google OIDC / GitHub OAuth, both with state + PKCE), one-time code exchange, rotating · `config(), struct StartQuery, start(), struct CallbackQuery, callback(), struct NewDevice, struct Tokens, struct Exchange, exchange(), struct RefreshBody, refresh(), logout(), me(), struct DeviceUpdate` +11
+- **auth.rs** (686) — Sign-in (Google OIDC / GitHub OAuth, both with state + PKCE), one-time code exchange, rotating · `config(), struct StartQuery, start(), struct CallbackQuery, callback(), struct NewDevice, struct Tokens, struct Exchange, exchange(), struct RefreshBody, refresh(), logout(), me(), struct DeviceUpdate` +11
 - **config.rs** (147) — Configuration from the environment (the env file on the server; never in the repository). · `struct Provider, struct Oidc, struct Smtp, struct Config`
-- **db.rs** (508) — SQLite storage: accounts, provider identities, devices and anonymous stats. · `const MAX_DEVICES, enum Status, struct User, struct Device, struct Identity, enum Refresh, struct Db`
+- **db.rs** (612) — SQLite storage: accounts, provider identities, devices and anonymous stats. · `const MAX_DEVICES, enum Status, struct User, struct Device, struct Identity, enum Refresh, struct Added, struct Db`
 - **geo.rs** (118) — Country of a request, for the admin statistics. Only the two-letter country code is ever · `struct Geo, const UNKNOWN, valid()`
 - **glance.rs** (107) — Widget glances: a computer's tiny summary of its agents, forwarded to the account's Android · `struct Glance, allow(), forward()`
-- **hub.rs** (375) — WebSocket hub: routes opaque end-to-end envelopes between online devices of the same account, · `struct Hub, upgrade()`
+- **hub.rs** (378) — WebSocket hub: routes opaque end-to-end envelopes between online devices of the same account, · `const REPLACED, struct Hub, upgrade()`
 - **insights.rs** (362) — Storage for what the admin area shows beyond accounts: anonymous installs (usage pings), · `const SCHEMA, struct Ping, struct NewReport, struct ReportRow, struct AuditRow, const REPORT_STATUSES`
-- **lib.rs** (273) — NeuralAgent relay: Google/GitHub sign-in with admin approval, devices, QR pairing, admin · `mod admin, mod apikeys, mod auth, mod config, mod db, mod geo, mod glance, mod hub, mod insights, mod mail, mod push, mod releases, mod telemetry, mod util` +15
+- **lib.rs** (281) — NeuralAgent relay: Google/GitHub sign-in with admin approval, devices, QR pairing, admin · `mod admin, mod apikeys, mod auth, mod config, mod db, mod geo, mod glance, mod hub, mod insights, mod mail, mod push, mod releases, mod telemetry, mod util` +15
 - **mail.rs** (109) — Notification mails over SMTP (Brevo). Without SMTP settings mails are only recorded. · `struct Mailer`
 - **main.rs** (33) — `neuralagent-relay health`: exit 0 if the local relay answers (container health check).
 - **push.rs** (501) — Push to phones and browsers when an agent needs attention: FCM (Android app) and Web Push · `enum Target, struct Push, enum Scope, enum Origin, wants(), struct Notice, encrypt()`
 - **releases.rs** (404) — Releases: CI uploads the builds of a version, then publishes its manifest. The relay answers · `struct Manifest, struct Update, router(), downloads(), valid_version(), compare(), prune()`
 - **telemetry.rs** (210) — Public endpoints that feed the admin area (docs/notes/insights.md): · `struct Visitor, clean(), struct PingBody, ping(), struct ReportBody, report(), struct HitBody, hit()`
-- **tests.rs** (455) — Whole account flow against a real server on a local port, with the test sign-in:
+- **tests.rs** (505) — Whole account flow against a real server on a local port, with the test sign-in:
 - **util.rs** (134) — Small helpers: time, random tokens, hashing, short-lived in-memory maps, HTTP errors. · `now(), day(), b64u(), unb64u(), token(), hash(), s256(), ct_eq(), struct Ttl, impl Default for Ttl, struct ApiError, type ApiResult, impl From for ApiError, impl IntoResponse for ApiError`
 - **web.rs** (122) — Static web pages: landing (`/`), web remote (`/app`), admin (`/admin`), changelog, brand assets. · `router()`
 
@@ -664,8 +665,11 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **index.ts** (5) — `apply`
 
 ## packages/remote/src/
-- **index.ts** (755) — Remote client for phones and browsers: the account at the relay, pairing, the relay · `interface Store, interface KeyStore, memoryStore(), localStore(), memoryKeyStore(), webKeyStore(), type AccountStatus, interface RelayUser, interface RelayDevice, class RemoteError, interface AccountOptions, class RemoteAccount, type LinkStatus, RELAY_PING_EVERY` +5
+- **index.ts** (830) — Remote client for phones and browsers: the account at the relay, pairing, the relay · `localStore, interface KeyStore, memoryStore(), memoryKeyStore(), webKeyStore(), type AccountStatus, interface RelayUser, interface RelayDevice, class RemoteError, interface AccountOptions, class RemoteAccount, type LinkStatus, RELAY_PING_EVERY, RELAY_PING_TIMEOUT` +4
 - **link.test.ts** (132) — Stands in for the browser's WebSocket; the test plays the relay.
+- **shared.test.ts** (80) — The tab whose turn it is sees what the tab before it wrote, also when localStorage is late.
+- **shared.ts** (84) — What the tabs of one browser share: small values in localStorage, and taking turns with them. · `interface Store, exclusive(), localStore()`
+- **tabs.test.ts** (337) — Several tabs of one browser share one sign-in: they stay signed in while they renew it in turn or at
 
 ## packages/ui/ui/
 - **index.ts** (25) — Everything, for projects that install the whole library. Copy-in projects · `useWallpaperUrl`
@@ -795,9 +799,10 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **shot.mjs** (158) — Screenshot driver for the desktop UI (dev.html) against a test daemon, at standard sizes in
 - **subagent-fixture.mjs** (153) — Fake Claude Code conversation with background work, for the subagent screens (D65): a main · `IDS, writeFixture(), live()`
 - **test-app.sh** (198) — A second, real NeuralAgent next to the installed one: "NeuralAgent Test" (identifier · `die(), say(), json(), comm_of(), alive(), protected(), app_exe(), verify(), term(), app_pid(), cmd_build(), cmd_start(), cmd_stop(), show()` +1
-- **ui-check.mjs** (50) — The UI check of CI, and of a change before it is done: starts its own environment, opens every
+- **ui-check.mjs** (52) — The UI check of CI, and of a change before it is done: starts its own environment, opens every
 - **web-push.mjs** (132) — Web Push in Chromium: the web remote (/app) against a local relay (test sign-in) + daemon, with
 - **web-remote.mjs** (134) — The web remote (/app, also what the Android app loads) in a browser against a local relay
+- **web-tabs.mjs** (209) — Two tabs of one browser stay signed in: the web remote (/app) and the admin area against a local relay
 - **wv.mjs** (21) — Evaluate JS in the Android app's WebView over raw CDP and print the result + recent console.
 
 ## scripts/dev/macos/

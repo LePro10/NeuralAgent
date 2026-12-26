@@ -1525,3 +1525,27 @@ stand-in for each address in the code only covers the addresses somebody thought
   cannot be told from it and becomes calm once.
 - The Agents tab's count is amber (needs you); red stays for what failed. The phone's list has the desktop's
   groups: "Finished" (not looked at yet) and "Other agents".
+
+## D126 — One browser is one device, and its tabs take turns (2026-12-26)
+(D109–D125 are taken on other branches.)
+- **The store is the truth, a tab's copy is not.** Every tab renewed with the refresh token it had read when it
+  opened. The relay takes a used token for a stolen one, so with two tabs open every relay restart signed the
+  browser out. Now whoever renews or changes the stored sign-in reads it first and does it alone
+  (`packages/remote/src/shared.ts`: Web Locks; without them only in order within one tab, but every browser
+  that can make the app's keys has them). The admin area does the same.
+- **The lock alone is not enough**: in WebKit the next tab can get the lock before the value in localStorage, and
+  then renews with the old token (two tabs renewing at once were signed out after a few rounds). Each write leaves a
+  fingerprint of the value in IndexedDB, which has no such delay, and whoever takes the lock waits for the value
+  that fits. The value itself stays in localStorage, so older versions of the page still find it.
+- **What counts as theft has not changed.** Alternative: let the relay accept the previous token for a few
+  seconds. Rejected: a thief gets the same seconds, and the tabs are ours to put in order.
+- **A device is its key.** Signing in or pairing again with the same key, kind and account takes over the entry in
+  the device list: new tokens, the former ones open nothing, its connection ends with "signed in again elsewhere"
+  (never "signed out": older apps would forget the new sign-in). Its id, push target and choices stay, so a
+  computer that signs in again keeps the phones' trust. Older entries with that key go. Without a key (the admin
+  area) every sign-in is an entry of its own, as before. A key is public, but only somebody signed in to the
+  account, or holding a fresh pairing code of it, gets this far, and they could remove the device anyway.
+- **Known limit**: a page that closes or loses the network exactly while the relay answers a renewal never learns
+  the new token, and its next try looks like theft.
+- `scripts/dev/web-tabs.mjs` (part of `pnpm check:ui`) plays all of it in Chromium against a real relay. The relay
+  image is only built when the tests of the pages in it pass, not just the relay's own.
