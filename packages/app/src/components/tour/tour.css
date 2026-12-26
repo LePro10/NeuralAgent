@@ -37,3 +37,8 @@
   flex: 1 1 0;
   min-width: 0;
 }
+
+/* A step's card lies on the dimmed page: as clear as other glass it is as grey as that, in light mode. */
+.fg-tour__panel.fg-material {
+  --fg-glass-clarity: 0.2;
+}

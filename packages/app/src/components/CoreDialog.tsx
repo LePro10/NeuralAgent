@@ -1,7 +1,8 @@
 // "Ask NeuralCore": the optional link to the user's own NeuralCore (docs/notes/neuralcore.md).
 // Nothing here is reachable unless the connected daemon advertises "neuralcore", which it only
 // does when a Core URL and token are configured. Search notes or mail, open a hit to read it.
-import { Banner, Dialog, SearchField, SegmentedControl, SettingRow, SettingsGroup, Spinner } from "fluid-goo";
+import { Banner, SearchField, SegmentedControl, SettingRow, SettingsGroup, Spinner } from "fluid-goo";
+import { Dialog } from "./Dialog";
 import { useState } from "react";
 import { create } from "zustand";
 import { useClient, useDaemon } from "../lib/store";

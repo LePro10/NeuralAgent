@@ -53,7 +53,6 @@ import { TerminalView } from "./TerminalView";
 import { ClaudeViewSwitch } from "./workspace/ClaudeViewSwitch";
 import { crashReason } from "./workspace/crashReason";
 import { combo, KEYS } from "./workspace/keys";
-import { usePaneEntrance } from "./workspace/entrance";
 import { HEAD_CONTROLS, type PaneChrome } from "./workspace/paneChrome";
 import { startPaneDrag } from "./workspace/PaneDrag";
 import { paneMenu, paneTitle, usePaneSession } from "./workspace/paneMenu";
@@ -143,7 +142,6 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const pending = useWsUi((s) => s.pending[paneId]);
   const dragging = useWsUi((s) => s.drag?.from === paneId);
   const dropEdge = useWsUi((s) => (s.drag?.over?.pane === paneId ? s.drag.over.edge : null));
-  const { enter, ready } = usePaneEntrance(paneId, index);
   // A kept wall behind the one in front keeps its focused pane (it looks the same when it comes
   // back); only the keyboard goes with the wall on screen (R19).
   const shown = useWallShown();
@@ -282,8 +280,6 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       data-attention={attention}
       data-light-still={still || undefined}
       data-size={size}
-      data-enter={enter || undefined}
-      data-ready={ready || undefined}
       data-hosted={hosted || undefined}
       onPointerDownCapture={actions.focus}
     >
@@ -300,7 +296,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
         {inToolbar && slot.title && !isLauncher && createPortal(name, slot.title)}
         {inToolbar && slot.tools && !isLauncher && createPortal(controls, slot.tools)}
         <div className="na-pane__body">
-          {ready && <Body
+          <Body
             workspaceId={workspaceId}
             paneId={paneId}
             content={content}
@@ -315,10 +311,8 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
             pending={pending}
             actions={actions}
             chrome={hosted ? { tools: controls, ...gestures } : undefined}
-          />}
-          {ready && session && !session.alive && <Ended session={session} onRestart={() => void restart()} />}
-          {/* The content fades in under this as the pane arrives (workspace.css, entrance.ts). */}
-          {enter && <div className="na-pane__veil" aria-hidden />}
+          />
+          {session && !session.alive && <Ended session={session} onRestart={() => void restart()} />}
         </div>
       </section>
       <IntelligenceLight active={lit} variant="edge" tone={plan.phase.tone} palette={plan.settings.palette} entrance={litAtMount.current ? "glow" : "pour"} />

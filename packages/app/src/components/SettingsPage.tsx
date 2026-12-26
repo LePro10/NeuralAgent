@@ -22,7 +22,6 @@ import {
   Banner,
   Button,
   ClockArrowCirclepathIcon,
-  Dialog,
   DisplayIcon,
   EmptyState,
   GaugeIcon,
@@ -36,6 +35,7 @@ import {
   type NavSection,
   type PaneStackEntry,
 } from "fluid-goo";
+import { Dialog } from "./Dialog";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { phoneRouter, usePhoneNav } from "../lib/phoneRoute";
 import { closeSettings, resolveSection, takeSettingsAnchor, takeSettingsSection, useSettingsRoute, type SectionId } from "../lib/settingsRoute";
@@ -212,21 +212,11 @@ let lastSection: SectionId = "appearance";
 /** The section on screen, while the dialog is open. */
 export const openSection = (): SectionId | undefined => (useSettingsRoute.getState().open ? lastSection : undefined);
 
-/**
- * Settings pours out of the account row at the sidebar's foot and back into it, however it was asked
- * for (a click there, ⌘, the palette). Without the sidebar the dialog finds its own trigger.
- */
-const ACCOUNT_ROW = {
-  get current() {
-    return document.querySelector<HTMLElement>('[aria-label$=", settings"]');
-  },
-};
-
 /** Settings over the page: opened by ⌘, the sidebar's foot, the palette or `requestSettingsSection`. */
 export function SettingsDialog() {
   const open = useSettingsRoute((r) => r.open);
   return (
-    <Dialog originRef={ACCOUNT_ROW} open={open} onOpenChange={(o) => !o && closeSettings()} title="Settings" size="lg" closeLabel="Close Settings" className="na-settings">
+    <Dialog open={open} onOpenChange={(o) => !o && closeSettings()} title="Settings" size="lg" closeLabel="Close Settings" className="na-settings">
       <DialogBody />
     </Dialog>
   );

@@ -3,7 +3,8 @@
 // library's SettingsGroup / SettingRow. Styles: settings.css.
 import type { Settings } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
-import { Dialog, Select, SettingRow, Switch, type SelectOption, type SettingRowProps, type SystemColor } from "fluid-goo";
+import { Select, SettingRow, Switch, type SelectOption, type SettingRowProps, type SystemColor } from "fluid-goo";
+import { Dialog } from "../Dialog";
 import { useCallback, useId, useState, type ReactNode } from "react";
 import { useClient, useDaemon } from "../../lib/store";
 import { pathPieces, tildePath } from "./path";

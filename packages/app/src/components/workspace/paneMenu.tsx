@@ -1,5 +1,6 @@
 // What you can do with one pane, in one place: the pane header's "…" menu. Closing a running
 // agent asks first (the workspace's dialog, useWorkspace.ts), wherever the close comes from.
+import { toast } from "@neuralagent/ui";
 import type { PaneContent, Profile, Session } from "@neuralagent/protocol";
 import {
   ArrowClockwiseIcon,
@@ -14,7 +15,6 @@ import {
   StopFillIcon,
   TerminalIcon,
   XmarkIcon,
-  toast,
   type MenuEntry,
 } from "fluid-goo";
 import type { DaemonClient } from "@neuralagent/protocol";
@@ -67,7 +67,7 @@ export function paneMenu({ client, session, sid, isClaude, claudeView, zoomed, a
   onRename: () => void;
   onChanges: () => void;
 }): MenuEntry[] {
-  const fail = (e: Error) => toast.danger(e.message);
+  const fail = (e: Error) => toast.error(e.message);
   const items: MenuEntry[] = [];
   const group = (...entries: (MenuEntry | false | null | undefined | "")[]) => {
     const list = entries.filter((e): e is MenuEntry => !!e);

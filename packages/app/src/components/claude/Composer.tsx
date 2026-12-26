@@ -8,7 +8,8 @@
  * component may unmount when its pane loses focus.
  */
 import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
-import { Button, ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
+import { Button, ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
+import { Dialog } from "../Dialog";
 import { toast } from "@neuralagent/ui";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, SessionBanner, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
@@ -399,15 +400,6 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     const a = document.activeElement;
     const bar = field.current?.closest(".cc-composer");
     if (!a || a === document.body || (bar?.contains(a) && !a.closest(".fg-ask"))) field.current?.focus({ preventScroll: true });
-  }, [asking, keys, phone, field]);
-  // …and letters typed while nothing has the keys start a message, never an answer.
-  useEffect(() => {
-    if (!asking || !keys || phone) return;
-    const on = (e: globalThis.KeyboardEvent) => {
-      if (e.target === document.body && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) field.current?.focus({ preventScroll: true });
-    };
-    window.addEventListener("keydown", on, true);
-    return () => window.removeEventListener("keydown", on, true);
   }, [asking, keys, phone, field]);
   // Every pane keeps its composer: the keys follow the pane that takes the keyboard (and come
   // back to it with its tab or workspace).

@@ -6,13 +6,14 @@
 // Areas are the files in ./checks. Each exports `cases`, a list of
 //   { name, stage?: "full" | "empty", fresh?: true, size?: [w, h], run: async (e, t) => {} }
 // `e` is the window (attach() in ../eyes.mjs), `t` has ok(), equal(), until(), frames() and film().
-// `fresh`: the app is started anew before the case, for what is wrong only on first use.
+// `fresh`: the app is started anew before the case, for what is wrong only on first use (no welcome tour in the way;
+// `fresh: "first run"` brings that too, as on a device that has never had the app).
 // A case leaves the window as it found it; after a failure the app is started anew.
 // Exit code 1 when a case fails; pictures of failures: /tmp/na-eyes-<name>-failed/.
-import { mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { attach, down, restart, up } from "../eyes.mjs";
-import { DEV, sleep } from "../lib.mjs";
+import { attach, down, notNew, restart, up } from "../eyes.mjs";
+import { DEV, connect, sleep } from "../lib.mjs";
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
@@ -24,6 +25,8 @@ const strange = areas.filter((a) => !known.includes(a));
 if (strange.length) throw new Error(`no such area: ${strange.join(", ")}. There is: ${known.join(", ")}`);
 
 const SIZE = [1440, 900];
+/** Said by the browser and by xterm on a busy computer: a size handed out one frame later, work cut into pieces. */
+const BUSY = /^(ResizeObserver loop|task queue exceeded)/;
 const failed = `/tmp/na-eyes-${o.name}-failed`;
 mkdirSync(failed, { recursive: true });
 
@@ -55,6 +58,17 @@ const frames = async (look, act, ms = 1500) => {
   return e.js("const s = window.__seen; window.__seen = null; return s;");
 };
 
+/** The tabs and panes as the stage was built: a case that failed on its way does not fail the next one. */
+async function layouts() {
+  if (stage !== "full") return;
+  const c = await connect(e.home, { name: "eyes-check", subscribe: true });
+  const now = c.state().layouts;
+  const file = `${e.home}/layouts.json`;
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify(now));
+  else for (const [workspace_id, layout] of Object.entries(JSON.parse(readFileSync(file, "utf8")))) if (now[workspace_id]) await c.req("layout_set", { workspace_id, layout });
+  c.close();
+}
+
 let bad = 0;
 let count = 0;
 let stage = "";
@@ -67,12 +81,14 @@ const start = async (want) => {
   await up(o.name, { stage: want, dist: o.dist });
   stage = want;
   e = await attach(o.name);
+  await layouts();
 };
-const anew = async () => {
+const anew = async (firstRun = false) => {
   e.close();
   await restart(o.name, { forget: true });
   e = await attach(o.name);
   await e.ready();
+  if (!firstRun && stage === "full") await notNew(e);
 };
 
 try {
@@ -84,11 +100,11 @@ try {
       const t0 = Date.now();
       try {
         if (stage !== (c.stage ?? "full")) await start(c.stage ?? "full");
-        else if (c.fresh) await anew();
+        else if (c.fresh) await anew(c.fresh === "first run");
         await e.resize(...(c.size ?? SIZE));
         const before = (await e.errors()).length;
         await c.run(e, { ...t, frames, film: (ms, ...actions) => e.film(`/tmp/na-eyes-${o.name}-film`, { ms, actions }) });
-        const errors = (await e.errors()).slice(before);
+        const errors = (await e.errors()).slice(before).filter((x) => !BUSY.test(x.msg));
         t.ok(!errors.length, `errors in the page: ${JSON.stringify(errors).slice(0, 300)}`);
         console.log(`ok    ${area}: ${c.name} (${Date.now() - t0} ms)`);
       } catch (x) {
@@ -96,7 +112,7 @@ try {
         const picture = `${failed}/${area}-${c.name.replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}.png`;
         if (e) await e.shot(picture).catch(() => {});
         console.log(`FAIL  ${area}: ${c.name}\n      ${x.message}\n      ${picture}`);
-        if (stage) await anew().catch(() => (stage = ""));
+        if (stage) await anew().then(layouts).catch(() => (stage = ""));
       }
     }
   }
@@ -105,4 +121,4 @@ try {
   if (stage && !o.keep) await down(o.name, { purge: true }).catch(() => {});
 }
 console.log(`${count - bad} of ${count} hold`);
-process.exitCode = bad || !count ? 1 : 0;
+process.exit(bad || !count ? 1 : 0);

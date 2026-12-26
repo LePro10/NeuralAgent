@@ -5,7 +5,7 @@
  *        before the first paint), so the app's window comes up under it without a colour step.
  * play:  ~0.6 s: the mark's dot blinks once, as the cursor of the prompt it stands behind.
  * wait:  still not ready: the dot breathes slowly (no spinner).
- * out:   the launch layer dissolves into the app while the mark grows towards you.
+ * out:   the mark goes first, then the launch layer dissolves into the app: never a drawing over text.
  * Only opacity and transform animate. Reduced motion: no blink or breathing, a plain fade out.
  */
 #na-launch {
@@ -56,13 +56,13 @@
 /* out: one fading layer; inside it only the mark moves (no nested opacity animations, which some
    Android WebViews composite wrongly, and nothing on the app itself, which would re-raster it). */
 #na-launch[data-phase="out"] { pointer-events: none; animation: nl-out 0.42s cubic-bezier(0.32, 0.72, 0, 1) both; }
-#na-launch[data-phase="out"] .nl-mark { animation: nl-lift 0.42s cubic-bezier(0.32, 0.72, 0, 1) both; }
+#na-launch[data-phase="out"] .nl-mark { animation: nl-lift 0.14s ease-in both; }
 
 @keyframes nl-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes nl-blink { 0%, 18%, 66%, 100% { opacity: 1; } 24%, 60% { opacity: 0; } }
 @keyframes nl-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 @keyframes nl-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes nl-lift { from { transform: none; } to { transform: scale(1.18); } }
+@keyframes nl-lift { from { transform: none; } to { transform: scale(0); } }
 
 /* Reduced motion (system or the in-app switch): no blink, no breathing; the exit still fades,
    briefly. The ID outranks the global `* { animation-duration: .01ms !important }`. */

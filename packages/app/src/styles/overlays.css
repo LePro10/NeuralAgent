@@ -1,0 +1,139 @@
+/*
+ * What floats moves once (D114): dialogs, the palette and right-click menus come up where they stand, whole from
+ * the first frame, and go the same way, shorter. Transitions, so one that is closed while it opens turns around.
+ * A menu or a popover pours out of its button: that is the library's, and stays.
+ *
+ * The library swells a dialog out of the button that opened it (core/swell) and pours a right-click menu out of a
+ * drop at the pointer (core/pour). In the real window glass and content came apart: the content at half its size
+ * beside an empty blob, the button's words next to it. fluid-goo gap: no way to choose the movement per overlay
+ * (library-asks.md). So its flying pieces are left out and the glass lies on the panel's own box, which the library
+ * puts in place before anything moves. It writes the flight as animations on these elements: only `!important` goes
+ * before them. (`components/Dialog.tsx` keeps the button that opened a dialog on the page.)
+ */
+
+/* 1 there, 0 gone */
+:root[data-shell='desktop'] :is(.fg-dialog, .fg-command, .fg-poured:has(.fg-context-menu)) {
+  --na-on: 0;
+  --na-float: 130ms ease-out;
+  --na-show: 110ms linear;
+}
+
+:root[data-shell='desktop'] :is(:is(.fg-dialog, .fg-command)[data-state='open'], .fg-poured.is-out:has(.fg-context-menu)) {
+  --na-on: 1;
+  --na-float: 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Quicker than the size: glass and page are only for a moment both to be read. */
+  --na-show: 100ms linear;
+}
+
+/* On its way back a menu is not `is-ready`, and nothing is marked as what was right-clicked. */
+:root[data-shell='desktop']:not(:has([data-fg-context-open])) .fg-poured.is-flying:not(.is-ready):has(.fg-context-menu) {
+  --na-on: 0;
+  --na-float: 130ms ease-out;
+  --na-show: 110ms linear;
+}
+
+:root[data-shell='desktop'] :is(.fg-dialog, .fg-command) .fg-swell > :not(.fg-swell__window),
+:root[data-shell='desktop'] .fg-poured:has(.fg-context-menu) > :not(.fg-poured__window) {
+  display: none;
+}
+
+/* The panel's place, with the glass on it. The library's own `transform` is taken; `scale` is free. */
+:root[data-shell='desktop'] :is(:is(.fg-dialog, .fg-command) .fg-swell__window, .fg-poured:has(.fg-context-menu) > .fg-poured__window) {
+  overflow: visible !important;
+  opacity: 1 !important;
+  transform: none !important;
+  scale: calc(0.96 + 0.04 * var(--na-on));
+  transition: scale var(--na-float);
+}
+
+:root[data-shell='desktop'] :is(.fg-dialog, .fg-command) .fg-swell__window {
+  --na-float-clarity: var(--fg-clarity-dense);
+  --na-float-shadow: var(--fg-overlay-sheet-shadow);
+
+  transform-origin: 50% 40%;
+}
+
+:root[data-shell='desktop'] .fg-poured__window {
+  --na-float-clarity: var(--fg-clarity-menu);
+  --na-float-shadow: var(--fg-overlay-menu-shadow);
+}
+
+:root[data-shell='desktop'] :is(:is(.fg-dialog, .fg-command) .fg-swell__window, .fg-poured:has(.fg-context-menu) > .fg-poured__window)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: var(--fg-corner-shape);
+  background: color-mix(in srgb, var(--fg-glass-tint) calc((1 - min(1, var(--fg-translucency) * var(--na-float-clarity))) * 92% + 4%), transparent);
+  -webkit-backdrop-filter: blur(calc(var(--fg-blur) * 1.3)) saturate(var(--fg-saturate));
+  backdrop-filter: blur(calc(var(--fg-blur) * 1.3)) saturate(var(--fg-saturate));
+  box-shadow:
+    inset 0 0 0 1px var(--fg-glass-edge),
+    inset 0 1px 0 0 var(--fg-glass-rim),
+    inset 0 0 18px 0 var(--fg-glass-glow),
+    var(--na-float-shadow);
+  opacity: var(--na-on);
+  transition: opacity var(--na-show);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-shell='desktop'] :is(.fg-swell__window, .fg-poured__window)::before {
+    background: var(--fg-glass-tint);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* What is in it: whole at once, with the glass. */
+:root[data-shell='desktop'] :is(:is(.fg-dialog, .fg-command) .fg-swell__frame, .fg-poured__window:has(.fg-context-menu) > .fg-poured__inner) {
+  opacity: var(--na-on) !important;
+  transform: none !important;
+  transition: opacity var(--na-show);
+}
+
+/* (a row that cannot be chosen is fainter and stays so) */
+:root[data-shell='desktop'] .fg-context-menu > :not([data-fg-pour-opacity], [aria-disabled='true']) {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+/* To be pressed from the first frame, not once the library's flight has come by; and no longer than it is there. */
+:root[data-shell='desktop'] :is(.fg-dialog, .fg-command)[data-state='open'] .fg-swell__frame > *,
+:root[data-shell='desktop']:has([data-fg-context-open]) .fg-poured.is-out:has(.fg-context-menu) .fg-poured__inner {
+  pointer-events: auto;
+}
+
+/* A toast: from the edge its stack stands at (down from the toolbar, up from the sidebar's foot), its size at once.
+   The library's own arrival is a squashed drop that swells. */
+:root[data-shell='desktop'] .fg-toaster .fg-toast {
+  transition:
+    opacity 160ms linear,
+    translate 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    scale 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-shell='desktop'] .fg-toaster .fg-toast[data-state='closed'] {
+  translate: -50% calc(var(--fg-toast-offset, 0px) + var(--na-toast-from, -10px));
+  scale: var(--fg-toast-scale, 1);
+  transition:
+    opacity 110ms linear,
+    translate 130ms ease-out;
+}
+
+:root[data-shell='desktop']:is([data-na-toast='sidebar'], [data-na-notice]) .fg-toaster {
+  --na-toast-from: 10px;
+}
+
+/* There the stack stands on its lower edge and is as high as what is in it: one that leaves holds on to that edge,
+   or it falls by its own height over the foot. */
+:root[data-shell='desktop']:is([data-na-toast='sidebar'], [data-na-notice]) .fg-toaster .fg-toast[data-state='closed'] {
+  top: auto;
+  bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-shell='desktop'] :is(.fg-swell__window, .fg-poured__window) {
+    scale: none !important;
+  }
+}
