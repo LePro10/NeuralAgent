@@ -11,11 +11,23 @@ import { pathPieces, tildePath } from "./path";
 
 export const fail = (e: unknown) => toast((e as Error).message ?? String(e), { tone: "danger" });
 
+/** Changes sent and not yet answered, per computer. */
+const coming = new WeakMap<object, Partial<Settings>>();
+
 /** The computer's settings (kept by the daemon) and a setter that sends the whole record back. */
 export function useSettings() {
   const client = useClient();
   const settings = useDaemon((c) => c.state?.settings);
-  const set = (patch: Partial<Settings>) => settings && client.req({ m: "settings_set", p: { settings: { ...settings, ...patch } } }).catch(fail);
+  const set = (patch: Partial<Settings>) => {
+    if (!settings) return;
+    // The whole record goes out: a change still on its way has to be in it, or this one would undo it.
+    const on = { ...coming.get(client), ...patch };
+    coming.set(client, on);
+    return client
+      .req({ m: "settings_set", p: { settings: { ...settings, ...on } } })
+      .catch(fail)
+      .finally(() => coming.get(client) === on && coming.delete(client));
+  };
   return { settings, set };
 }
 

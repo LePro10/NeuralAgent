@@ -44,6 +44,9 @@ export function KeyBar({ sid }: { sid: string }) {
   const [pending, setPending] = useState<File[]>([]);
   useEffect(() => {
     const on = (e: Event) => {
+      // (It names no receiver: with the keyboard in a chat's field, that chat is meant.)
+      const el = document.activeElement;
+      if (el instanceof HTMLTextAreaElement && !el.classList.contains("xterm-helper-textarea") && !el.closest(".na-keys")) return;
       setPending((p) => [...p, (e as CustomEvent<File>).detail]);
     };
     window.addEventListener("na-paste-image", on);

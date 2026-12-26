@@ -63,7 +63,7 @@ Requirements: Rust stable, Node 22+, pnpm 12.
 ```
 pnpm install
 pnpm dev                      # desktop app (Tauri); set NEURALAGENT_HOME=/tmp/na-dev for test state
-pnpm dev:web                  # website + web remote (http://localhost:5173/app)
+pnpm dev:web                  # website + web remote (http://localhost:5180/app/)
 pnpm typecheck && pnpm test && pnpm lint:tokens && pnpm check:docs
 cargo test --workspace        # also regenerates the protocol TS types
 pnpm --filter @neuralagent/web build

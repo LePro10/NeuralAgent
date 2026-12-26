@@ -40,7 +40,8 @@ import { humanError } from "../../lib/agentReason";
 import { agentSays } from "../../lib/agentui";
 import { phoneRouter } from "../../lib/phoneRoute";
 import { Docked, useShellSlots } from "../../lib/shellSlots";
-import { useChanges, useClient, useDaemon } from "../../lib/store";
+import { isLocal } from "../../lib/previewBridge";
+import { useChanges, useClient, useDaemon, usePlatform } from "../../lib/store";
 import { useSeen } from "../workspace/useSeen";
 import { ClaudeView } from "../claude/ClaudeView";
 import { useRunStep } from "../claude/useRunStep";
@@ -89,6 +90,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
   onBody: (body: AgentBody) => void;
 }) {
   const client = useClient();
+  const platform = usePlatform();
   const session = useDaemon((c) => c.state?.sessions[sid]);
   // What the chat is doing now ("Running npm test"), for the run capsule (useRunStep.ts).
   const step = useRunStep(sid);
@@ -160,7 +162,8 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
   if (session) {
     if (claude) actions.push(chat ? { id: "view", label: "Show the terminal", icon: <TerminalIcon /> } : { id: "view", label: "Show the chat", icon: <BubbleLeftIcon /> });
     actions.push({ id: "rename", label: "Rename", icon: <PencilIcon /> });
-    if (session.preview_url) actions.push({ id: "preview", label: "Open the preview", description: session.preview_url.replace(/^https?:\/\//, ""), icon: <GlobeIcon /> });
+    // (localhost is the computer's own: from a phone it leads nowhere.)
+    if (session.preview_url && (platform.kind === "desktop" || !isLocal(session.preview_url))) actions.push({ id: "preview", label: "Open the preview", description: session.preview_url.replace(/^https?:\/\//, ""), icon: <GlobeIcon /> });
     if (session.worktree) actions.push({ id: "changes", label: "Review its changes", description: session.worktree.branch, icon: <ArrowTriangleBranchIcon /> });
     else if (ws?.git) actions.push({ id: "changes", label: "Changes", description: ws.git.changed ? `${ws.git.branch} · ${ws.git.changed} changed` : ws.git.branch, icon: <ArrowTriangleBranchIcon /> });
     if (!chat) actions.push({ id: "copy", label: "Select and copy text", icon: <CopyIcon /> });
@@ -173,7 +176,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
     if (!session) return;
     if (a === "view") setAgentChat(sid, !chat);
     if (a === "rename") setRenaming(true);
-    if (a === "preview" && session.preview_url) window.open(session.preview_url, "_blank");
+    if (a === "preview" && session.preview_url) platform.openExternal(session.preview_url);
     if (a === "changes") showChanges(session.workspace_id, session.worktree ? sid : undefined);
     if (a === "copy") showTerminalText(sid);
     if (a === "new" && ws && next) void start(ws.id, next);

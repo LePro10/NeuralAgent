@@ -283,7 +283,7 @@ function FilesHome() {
       <SwitchRow
         anchor="home"
         label="Home folder on phones"
-        description={on ? "Phones can browse your whole home folder" : "Phones see approved projects only"}
+        description={on ? `Phones can look into your home folder, but not change it. Folders with keys${platform.trafficLights ? ", Documents, Desktop and Downloads" : ""} stay closed` : "Phones see approved projects only"}
         checked={on}
         onChange={(remote_files_home) => void set({ remote_files_home })}
       />

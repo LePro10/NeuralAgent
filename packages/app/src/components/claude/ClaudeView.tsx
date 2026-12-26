@@ -459,7 +459,7 @@ function TaskOutput({ sid, task, onClose }: { sid: string; task: CvTask | null; 
     let on = true;
     const load = () =>
       client.cvTaskOutput(sid, task.id, 16_000).then(
-        (r) => on && setText(r.text),
+        (r) => on && (setText(r.text), setFailed(false)),
         () => on && setFailed(true),
       );
     void load();
@@ -472,7 +472,7 @@ function TaskOutput({ sid, task, onClose }: { sid: string; task: CvTask | null; 
   }, [client, sid, task?.id, task?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dialog open={task !== null} onOpenChange={(o) => !o && onClose()} size="lg" align="start" title={task ? titleOf(task) : undefined} closeButton>
-      {failed ? <p className="cc-note">The output is not available.</p> : text === null ? <p className="cc-note">Loading</p> : <TerminalOutput text={text.trim() || "No output yet."} maxLines={40} keep="tail" wrap />}
+      {text === null ? <p className="cc-note">{failed ? "The output is not available." : "Loading"}</p> : <TerminalOutput text={text.trim() || "No output yet."} maxLines={40} keep="tail" wrap />}
     </Dialog>
   );
 }

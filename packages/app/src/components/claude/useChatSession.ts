@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { useClient, usePlatform } from "../../lib/store";
 import { takeInsert } from "../files/send";
 import { forgetOld, type Held, joinDraft, readDraft, settleHeld, writeDraft } from "./draftStore";
+import { useWallShown } from "../workspace/wallShown";
 import { typedMode, type RewindRequest } from "./actions";
 import { recentPrompts } from "./composerData";
 import type { Entry } from "./entries";
@@ -302,20 +303,24 @@ export function useChatSession({ sid, meta, busy, alive, ready, phone, entries, 
 
   // ── what reaches the draft from elsewhere ──
   // Desktop shell: OS file drops arrive as local paths (this machine is the host), typed in directly.
+  // Chats of other tabs and the one behind its own terminal lie at the same place: only the one that is seen takes it.
+  const seen = useRef(false);
+  seen.current = useWallShown();
   useEffect(
     () =>
       platform.onFileDrop?.((d) => {
         const r = area.current?.getBoundingClientRect();
-        if (!r || d.x < r.left || d.x > r.right || d.y < r.top || d.y > r.bottom) return;
+        if (!seen.current || !r || d.x < r.left || d.x > r.right || d.y < r.top || d.y > r.bottom) return;
         insert(d.paths.map(pathToken).join(" "));
       }),
     [platform, area, insert],
   );
   useEffect(() => {
-    const on = (e: Event) => addFiles([(e as CustomEvent<File>).detail]);
+    // (It names no receiver: the field with the keyboard is meant.)
+    const on = (e: Event) => area.current?.contains(document.activeElement) && addFiles([(e as CustomEvent<File>).detail]);
     window.addEventListener("na-paste-image", on);
     return () => window.removeEventListener("na-paste-image", on);
-  }, [addFiles]);
+  }, [addFiles, area]);
   // Files' "Send to agent" (files/send.ts): paths queued for this agent's next message.
   useEffect(() => {
     const take = () => {

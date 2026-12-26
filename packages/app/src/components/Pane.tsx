@@ -276,7 +276,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
             value={session.title}
             editing={renaming}
             onEditingChange={(on) => setRenaming(on ? paneId : null)}
-            onValueChange={(next) => void client.req({ m: "session_rename", p: { id: session.id, title: next } }).catch(() => {})}
+            onValueChange={(next) => void client.req({ m: "session_rename", p: { id: session.id, title: next } }).catch((e) => toast((e as Error).message, { tone: "danger" }))}
             required
             maxLength={120}
             editLabel={() => "Rename the agent"}

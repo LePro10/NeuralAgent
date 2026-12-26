@@ -129,8 +129,10 @@ export class LiveConversation {
     let next: Live = this.now;
     try {
       const r = await this.client.req<CvHistoryResult>({ m: "cv_history", p: { sid: this.sid, before: first.i, ...(this.agent ? { agent: this.agent } : {}) } });
-      const c = prepend(this.now.conv, r.messages, r.more);
-      next = { ...this.now, conv: c, past: untrim(this.now.past, c.messages[0]) };
+      // (Meanwhile cleared, rewound or trimmed at its front: this page does not join on any more.)
+      const at = this.now.conv;
+      const c = at.messages[0]?.i === first.i && at.meta.transcript === conv.meta.transcript ? prepend(at, r.messages, r.more) : null;
+      next = c ? { ...this.now, conv: c, past: untrim(this.now.past, c.messages[0]) } : this.now;
     } catch {
       // try again on the next scroll
       next = this.now;
