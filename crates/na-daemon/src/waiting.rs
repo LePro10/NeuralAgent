@@ -144,7 +144,8 @@ mod tests {
         }
 
         async fn connected(&self, times: u32) {
-            for _ in 0..600 {
+            // (Every new try waits twice as long as the one before: 1, 2, 4, 8, 16 seconds.)
+            for _ in 0..2000 {
                 if *self.opened.lock() >= times {
                     return;
                 }
