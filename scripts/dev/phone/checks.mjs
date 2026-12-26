@@ -34,7 +34,12 @@ const clear = async (p, t, when) => {
 const cut = (p, sel) => p.js((s) => [...document.querySelectorAll(s)].flatMap((b) => [b, ...b.querySelectorAll("*")]).filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible").map((e) => e.textContent), sel);
 const CARD = "rm -rf dist && pnpm build";
 /** The row that asks can be answered here and now. */
-const answerable = (p) => p.js(() => !document.querySelector("[data-space=tabs] :is([data-room=tight], [data-arming])") && [...document.querySelectorAll("[data-space=tabs] button")].some((b) => b.textContent === "Allow" && !b.disabled && b.getAttribute("aria-disabled") !== "true"));
+const answerable = (p) =>
+  p.js(() => {
+    // (A tab that was left keeps its pages, unseen: the project's page has the same row.)
+    const seen = (sel) => [...document.querySelectorAll(`[data-space=tabs] ${sel}`)].filter((x) => getComputedStyle(x).visibility !== "hidden");
+    return !seen(":is([data-room=tight], [data-arming])").length && seen("button").some((b) => b.textContent === "Allow" && !b.disabled && b.getAttribute("aria-disabled") !== "true");
+  });
 const allowed = (p) => p.env.answers().some((a) => a.answer === 1);
 
 const chat = [

@@ -4,7 +4,7 @@
 //
 //   pnpm --filter @neuralagent/web build              # or --build: only the remote, into /tmp/na-phone-dist
 //   cargo build -p na-daemon && cargo build -p na-relay --features test-login
-//   node scripts/dev/phone-check.mjs [--only text] [--engine webkit,chromium] [--size 393x852]
+//   node scripts/dev/phone-check.mjs [--only "text|text"] [--engine webkit,chromium] [--size 393x852]
 //                                    [--scheme dark] [--build] [--keep] [--port 8117]
 //   node scripts/dev/phone-check.mjs up | down        # leave relay, daemon and stage running between runs
 //   node scripts/dev/phone-check.mjs shots <dir>      # every surface as a picture
@@ -83,7 +83,7 @@ try {
       let phone;
       for (const c of cases) {
         if (c.engine && c.engine !== engine) continue;
-        if (o.only && !c.name.toLowerCase().includes(o.only.toLowerCase())) continue;
+        if (o.only && !o.only.toLowerCase().split("|").some((x) => c.name.toLowerCase().includes(x))) continue;
         count++;
         const t0 = Date.now();
         try {
