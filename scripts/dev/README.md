@@ -124,6 +124,7 @@ node scripts/dev/ask/check.mjs phone                 # touch (Chromium)
 node scripts/dev/ask/check.mjs hands                 # and it stays quick: twenty cards in a row
 node scripts/dev/ask/check.mjs neural                # what Neural may answer itself (fake-llm.mjs, no model)
 node scripts/dev/ask/check.mjs protocol              # what the daemon refuses, without a browser
+node scripts/dev/ask/pdf.mjs                         # a link in a PDF does not take the app away (WebKit)
 node scripts/dev/env.mjs down --home /tmp/na-ask
 ```
 

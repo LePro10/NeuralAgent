@@ -35,6 +35,7 @@ import { Dialog } from "../Dialog";
 import { ArrowClockwiseIcon, ChevronLeftForwardslashChevronRightIcon, DocTextIcon, Line3HorizontalIcon } from "fluid-goo";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { writeClipboard } from "../../lib/clipboard";
+import { hostOf, pageSays } from "../../lib/previewBridge";
 import { useClient, usePlatform } from "../../lib/store";
 import { Markdown } from "../claude/Markdown";
 import { useBackCloses } from "../phone/overlay";
@@ -304,7 +305,7 @@ export function FileViewer({
   } else if (file.url && file.kind === "image") {
     body = <Picture key={file.url} src={file.url} name={name} />;
   } else if (file.url && file.kind === "pdf" && !phone && platform.kind !== "android") {
-    body = <iframe key={file.url} src={file.url} title={name} className="na-file__pdf" />;
+    body = <Pdf key={file.url} src={file.url} name={name} />;
   } else if (file.url && file.url !== dead && file.kind === "audio") {
     body = (
       <div className="na-file__media">
@@ -390,6 +391,32 @@ async function saveKept(client: DaemonClient, key: string, path: string, name: s
   } catch (e) {
     toast(e instanceof RequestError && e.code === "conflict" ? `${name} changed on the computer. Open it to decide.` : (e as Error).message, { tone: "danger" });
   }
+}
+
+/**
+ * WebKit's own viewer in a frame. (A frame with `sandbox` shows no PDF.) A link in the file would load a page of the
+ * web in its place, and that page could lead this whole window away: as soon as the frame shows anything else, the
+ * file is back, and the page is offered to the browser.
+ */
+function Pdf({ src, name }: { src: string; name: string }) {
+  const platform = usePlatform();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [n, setN] = useState(0);
+  const loads = useRef(0);
+  useEffect(() => {
+    loads.current = 0;
+    // The desktop app hears of a page before anything in it runs (src-tauri/src/preview.js).
+    const on = (e: MessageEvent) => {
+      if (!frame.current || e.source !== frame.current.contentWindow) return;
+      const says = pageSays(e.data);
+      if (!says || !("url" in says)) return;
+      setN(n + 1);
+      toast(`This file leads to ${hostOf(says.url)}`, { tone: "neutral", actionLabel: "Open in browser", undo: () => platform.openExternal(says.url) });
+    };
+    window.addEventListener("message", on);
+    return () => window.removeEventListener("message", on);
+  }, [n, platform]);
+  return <iframe key={n} ref={frame} src={src} title={name} className="na-file__pdf" onLoad={() => ++loads.current > 1 && setN(n + 1)} />;
 }
 
 /** A picture, fitted into the pane; one that is larger opens in its own size with a click. */
