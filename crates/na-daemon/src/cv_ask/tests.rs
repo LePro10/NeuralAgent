@@ -485,6 +485,12 @@ fn a_dialog_that_is_still_drawn_is_one_request() {
     let one = t.shows(Some(&first)).1;
     assert_eq!(t.shows(Some(&full)).1, one);
     assert_eq!(t.shows(Some(&full)).1, one);
+    // A low screen loses the heading to the change.
+    let low = drawn_as(" 1 - a * 2\n 1 + a * 3\n", &yes);
+    let mut t = T::new();
+    t.0.requested(&edit("a * 3"), t.1);
+    let one = t.shows(Some(&first)).1;
+    assert_eq!(t.shows(Some(&low)).1, one);
     // Nothing is known about it: what comes later is news to whoever read the first rows.
     let mut t = T::new();
     let one = t.shows(Some(&first)).1;

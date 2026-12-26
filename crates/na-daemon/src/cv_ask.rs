@@ -118,9 +118,11 @@ impl Drawn {
         self.options == now.options && self.rows.concat() == now.rows.concat()
     }
     /// All of it still stands there, in its order, and more has come (the CLI draws "…" in a change's place first).
+    /// What came may have pushed the heading off a low screen; the question stays.
     fn grown(&self, now: &Drawn) -> bool {
         let mut rows = now.rows.iter();
-        self.options == now.options && !self.rows.is_empty() && self.rows.iter().all(|r| rows.any(|x| x == r))
+        let mut left = self.rows.iter().skip_while(|r| !now.rows.contains(r)).peekable();
+        self.options == now.options && left.peek().is_some() && left.all(|r| rows.any(|x| x == r))
     }
 }
 
