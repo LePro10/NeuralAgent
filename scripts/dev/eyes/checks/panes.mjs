@@ -211,7 +211,8 @@ export const cases = [
       t.ok(await fits(), "Restart is out of reach in a narrow pane");
       await e.do(`dbl:xy=${x + (await tiles(e)).find((b) => b[0] === id)[3] + 4},${y + 200}`);
       await rest(e, t);
-      const words = await e.js(`return document.querySelector('${pane} .cc-body').innerText.trim().split("\\n").filter(Boolean).at(-1)`);
+      // (The last line of the conversation: what comes after it is the stopped agent's own line.)
+      const words = await e.js(`const l = document.querySelector('${pane} .cc-body').innerText.split("\\n").map((x) => x.trim()).filter(Boolean); return l[l.indexOf("The agent has stopped") - 1] ?? ""`);
       t.ok(words.length > 5, `the stopped agent's chat is empty: "${words}"`);
       const seen = await t.frames(`return !!document.querySelector('${pane} .cc-body')?.innerText.includes(${JSON.stringify(words)})`, () => e.click(`css=${pane} .na-pane__ended button`), 2500);
       t.ok(seen.every(Boolean), `Restart emptied the chat in ${seen.filter((f) => !f).length} of ${seen.length} frames`);
