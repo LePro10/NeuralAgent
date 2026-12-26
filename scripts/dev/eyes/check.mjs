@@ -12,7 +12,7 @@
 // Exit code 1 when a case fails; pictures of failures: /tmp/na-eyes-<name>-failed/.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { attach, down, notNew, restart, up } from "../eyes.mjs";
+import { attach, down, notNew, restart, up, homeOf } from "../eyes.mjs";
 import { DEV, connect, sleep } from "../lib.mjs";
 
 const { values: o, positionals } = parseArgs({
@@ -29,6 +29,8 @@ const SIZE = [1440, 900];
 const BUSY = /^(ResizeObserver loop|task queue exceeded)/;
 /** Only errors count. */
 const isError = (x) => x.kind !== "console.warn" && !BUSY.test(x.msg);
+// (ask/kit.mjs takes its home when it is loaded, by whichever area comes first.)
+process.env.NEURALAGENT_HOME = homeOf(o.name);
 const failed = `/tmp/na-eyes-${o.name}-failed`;
 mkdirSync(failed, { recursive: true });
 
