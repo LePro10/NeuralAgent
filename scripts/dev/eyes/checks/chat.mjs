@@ -151,6 +151,129 @@ export const cases = [
     },
   },
   {
+    name: "what a message can do lies over no word, whatever its last line is, wide and narrow",
+    async run(e, t) {
+      const w = await chat(e, t);
+      const k = `tools${Date.now() % 1e5}`;
+      const M = [`Short, ${k} a`, `${"so long ".repeat(9)}that its only line is full, ${k} b`, `${"two lines of it ".repeat(9)}and a bit, ${k} c`, `${"line\n".repeat(20)}${k} d`];
+      for (const m of M) (w.user(m), w.say("Yes."));
+      await there(e, t, `${k} d`);
+      for (const size of [[1440, 900], [760, 620]]) {
+        await e.resize(...size);
+        await sleep(700);
+        for (const m of M) {
+          const mark = m.slice(-9);
+          await scrollTo(e, ".cc-prompt", mark === M[3].slice(-9) ? k : mark, 220);
+          const p = await e.js(see(`((r) => [r.left + 30, r.top + 12])(all(".cc-prompt", ${JSON.stringify(mark)}).at(-1).getBoundingClientRect())`));
+          const high = await e.js(see(`all(".cc-prompt", ${JSON.stringify(mark)}).at(-1).offsetHeight`));
+          await e.cmd({ cmd: "mouse", type: "move", x: p[0], y: p[1] });
+          await sleep(300);
+          const r = await e.js(see(`(() => {
+            const box = all(".cc-prompt", ${JSON.stringify(mark)}).at(-1);
+            const words = document.createRange(); words.selectNodeContents(box.querySelector(".cc-prompt__text").firstChild);
+            const tools = [...box.querySelectorAll(".cc-prompt__actions > *"), box.closest(".fg-agent-turn").querySelector(".fg-agent-turn__fold svg")].map((x) => x.getBoundingClientRect()).filter((x) => x.width);
+            const clip = box.querySelector(".cc-prompt__text").getBoundingClientRect();
+            const over = [...words.getClientRects()].flatMap((l) => tools.filter((x) => l.top < clip.bottom - 2 && x.left < l.right - 1 && x.right > l.left + 1 && x.top + 8 < l.bottom - 3 && x.bottom - 8 > l.top + 3));
+            return { over: over.length, tools: tools.length, seen: +getComputedStyle(box.querySelector(".cc-prompt__actions")).opacity, high: box.offsetHeight };
+          })()`));
+          t.ok(r.tools >= 3 && r.seen > 0.9, `${size[0]}: the tools of "${mark}" are not there (${JSON.stringify(r)})`);
+          t.equal(r.over, 0, `${size[0]}: tools over the words of "${mark}"`);
+          t.equal(r.high, high, `${size[0]}: "${mark}" got higher under the pointer`);
+        }
+      }
+    },
+    size: [1440, 900],
+  },
+  {
+    name: "a click on the words, on code or on a picture leaves the keyboard in the field, with no ring",
+    async run(e, t) {
+      const w = await chat(e, t);
+      const k = `click${Date.now() % 1e5}`;
+      w.user(`Click me, ${k}.`);
+      w.say(`These words, ${k}.\n\n\`\`\`js\nconst here = "${k}";\n\`\`\``);
+      await there(e, t, `These words, ${k}`);
+      const keys = () => e.js(`const a = document.activeElement; return a.matches(".fg-composer__input") ? "field" : a.tagName + "." + a.className`);
+      const rings = () => e.js(see(`all(":focus-visible").length`));
+      for (const [css, words] of [[".cc-say p", k], [".fg-code__pre", k], [".cc-prompt__text", k]]) {
+        await press(e, css, words);
+        await sleep(150);
+        t.equal(await keys(), "field", `after a click on ${css} the keyboard is in`);
+        await e.key("escape");
+        t.equal(await rings(), 0, `rings after a click on ${css}`);
+      }
+      // Words that were chosen stay chosen.
+      await press(e, ".cc-say p", k, { count: 2 });
+      t.ok(await e.js(`return !!document.getSelection().toString()`), "a double click chooses no word");
+      await press(e, ".cc-say p", k);
+    },
+  },
+  {
+    name: "after Copy another size of the window leaves the chat at its end",
+    size: [1440, 900],
+    async run(e, t) {
+      const w = await chat(e, t);
+      const k = `copy${Date.now() % 1e5}`;
+      w.user("Some code.");
+      w.say(`${LONG}\n\n\`\`\`js\nconst here = "${k}";\n\`\`\`\n\n${LONG}`);
+      await there(e, t, k);
+      const p = await e.js(see(`((r) => [r.left + r.width / 2, r.top + r.height / 2])(all(".fg-code", ${JSON.stringify(k)}).at(-1).querySelector("button").getBoundingClientRect())`));
+      await e.cmd({ cmd: "mouse", type: "click", x: p[0], y: p[1], count: 1, button: "left" });
+      await sleep(300);
+      await e.resize(1000, 700);
+      await sleep(600);
+      t.ok((await e.js(see("Math.round(end)"))) <= 1, "the chat is not at its end any more");
+      t.ok(await e.js(`return ![...document.querySelectorAll(".cc-jump")].some((b) => b.checkVisibility({ visibilityProperty: true }))`), "it offers the way to the end");
+    },
+  },
+  {
+    name: "a look at the terminal and back: the pane is never empty, and the same line stands where it stood",
+    async run(e, t) {
+      const w = await chat(e, t);
+      const k = `look${Date.now() % 1e5}`;
+      w.user("Something to read.");
+      w.say(`Read here, ${k}. ${LONG}`);
+      for (let i = 0; i < 5; i++) w.say(`More ${i}. ${LONG}`);
+      await there(e, t, "More 4");
+      await scrollTo(e, ".cc-say p", `Read here, ${k}`, 200);
+      const at = () => e.js(see(`topOf(".cc-say p", ${JSON.stringify(`Read here, ${k}`)})`));
+      const was = await at();
+      const faces = `const p = [...document.querySelectorAll(".na-pane")].find((x) => x.checkVisibility({ visibilityProperty: true })); const c = p.querySelector(".na-pane__chat"), x = p.querySelector(".na-pane__term");
+        return [c?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ? 1 : 0, x && x.dataset.coming === undefined && !x.querySelector("[data-loading]") ? 1 : 0];`;
+      for (let i = 0; i < 2; i++) {
+        const seen = await t.frames(faces, () => e.click("Terminal"), 900);
+        t.ok(seen.every(([c, x]) => c + x === 1), `chat and terminal by frame: ${[...new Set(seen.map(String))].join(" | ")}`);
+        t.equal(seen.at(-1), [0, 1], "the terminal is not there");
+        t.ok(await e.js(`return document.activeElement.matches(".xterm-helper-textarea")`), "the terminal has no keyboard");
+        await e.click("Chat");
+        await sleep(300);
+        t.ok(Math.abs((await at()) - was) < 1, `the line stands at ${await at()}, before at ${was}`);
+        t.ok(await e.js(`return document.activeElement.matches(".fg-composer__input")`), "the field has no keyboard");
+      }
+    },
+  },
+  {
+    name: "a window that is put away keeps its light where it was",
+    async run(e, t) {
+      const w = await chat(e, t);
+      await w.busy();
+      try {
+        const lit = () => e.js(`const p = [...document.querySelectorAll(".na-pane")].find((x) => x.checkVisibility({ visibilityProperty: true })); return p.dataset.lit ?? ""`);
+        await t.until(async () => (await lit()) === "true", "a working agent's pane has no light");
+        await e.do("window:hide");
+        await sleep(1500);
+        t.equal(await lit(), "true", "the light of the pane while the window is away");
+        t.ok(await e.js(`return document.visibilityState === "visible" || !!document.querySelector('[data-light-still="all"]')`), "it goes on moving unseen");
+        await e.do("window:show");
+        await sleep(600);
+        t.equal(await lit(), "true", "the light after it");
+        t.ok(await e.js(`return !document.querySelector('[data-light-still="all"]')`), "the light stands still");
+      } finally {
+        await e.do("window:show");
+        await w.rest();
+      }
+    },
+  },
+  {
     name: "a summary and another agent's message stand apart from Claude's words",
     async run(e, t) {
       const w = await chat(e, t);

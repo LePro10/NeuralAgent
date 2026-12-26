@@ -154,6 +154,8 @@ export class ReadingPlace {
       if (el) shift = at(el) - this.lines[0]!.top;
     }
 
+    // (Another size of the view: every line breaks anew, and what grows by that nobody opened.)
+    if (client !== this.client || width !== this.width) this.press = null;
     const pressed = this.pressing(box.top, client - under - pad);
     const b: Before = {
       top,

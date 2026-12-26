@@ -1,5 +1,5 @@
 // What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrote.
-import { chat, leap, LOOK, press, rises, scrollTo, still, there, way } from "../talk.mjs";
+import { chat, leap, LOOK, press, rises, scrollTo, still, there, way, writer } from "../talk.mjs";
 import { sleep } from "../../lib.mjs";
 
 const see = (what) => `${LOOK} return ${what};`;
@@ -169,6 +169,51 @@ export const cases = [
       const plan = await e.js(see(`all(".fg-tool-step", ${JSON.stringify(`The way for ${k}`)}).at(-1).innerText`));
       t.equal(plan.split(`The way for ${k}`).length - 1, 1, "times its name stands there");
       t.ok(/First the form/.test(plan), "the plan is empty");
+      // A name that is longer than the row: said whole by the open plan, and only there.
+      const long = `The other way for ${k}, with a name that says everything about it and is therefore much too long for one row`;
+      await chat(e, t);
+      w.plan(`# ${long}\n\nSecond the form.`);
+      await there(e, t, `The other way for ${k}`);
+      await press(e, ROW, `The other way for ${k}`);
+      await sleep(500);
+      const whole = await e.js(see(`all(".fg-tool-step", ${JSON.stringify(`The other way for ${k}`)}).at(-1).innerText`));
+      t.equal(whole.split(`The other way for ${k}`).length - 1, 1, "times a long name stands there");
+      t.ok(whole.includes(long), "the open plan does not say its whole name");
+    },
+  },
+  {
+    name: "in a zoomed pane a subagent's transcript leaves the pane's own buttons in reach, and Escape gives the field the keyboard",
+    async run(e, t) {
+      const w = writer(e, "wall1");
+      await e.click("wall");
+      await sleep(900);
+      const pane = `[...document.querySelectorAll(".na-pane")].find((p) => p.innerText.includes("Audit the forms") && p.checkVisibility({ visibilityProperty: true }))`;
+      const at = (what) => e.js(`const x = ${what}; const r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + Math.min(14, r.height / 2)]`);
+      const click = async (what) => {
+        const [x, y] = await at(what);
+        await e.cmd({ cmd: "mouse", type: "click", x, y, count: 1, button: "left" });
+        await sleep(500);
+      };
+      w.agents();
+      await t.until(() => e.js(`return ${pane}.innerText.includes("Trace the fake clock")`), "no subagent came", 8000);
+      await click(`${pane}.querySelector(".fg-composer__input")`);
+      await click(`${pane}.querySelector('[aria-label="Zoom"]')`);
+      try {
+        const card = `[...${pane}.querySelectorAll("[data-agent]")].find((x) => x.innerText.includes("Trace the fake clock"))`;
+        await e.js(`${card}.scrollIntoView({ block: "center" }); return true`);
+        await sleep(400);
+        await click(`${card}.querySelector("button")`);
+        await click(`[...${card}.querySelectorAll("button")].find((b) => /Open transcript/.test(b.innerText))`);
+        await t.until(() => e.js(`return !!${pane}.querySelector(".cc-layer")`), "the transcript did not open");
+        for (const name of ["Restore size", "More"]) t.ok(await e.js(`const b = ${pane}.querySelector('[aria-label="${name}"]'); const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))`), `${name} is covered`);
+        await e.key("escape");
+        await t.until(() => e.js(`return !${pane}.querySelector(".cc-layer")`), "Escape did not close it");
+        await sleep(200);
+        t.ok(await e.js(`return document.activeElement.matches(".fg-composer__input") && !document.querySelector(".cc-scroll :focus-visible")`), "the keyboard is not in the field");
+      } finally {
+        await e.click("Restore size").catch(() => {});
+        await sleep(500);
+      }
     },
   },
   {

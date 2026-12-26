@@ -620,6 +620,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         onActivityOpenChange={onActivityOpenChange}
         onActivityStop={stoppable ? onActivityStop : undefined}
         onActivityOpen={onActivityOpen}
+        activityProps={OPENS}
         // rewind
         checkpoints={checkpoints}
         rewindOpen={chat.rewindOpen}
@@ -664,6 +665,9 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     </div>
   );
 });
+
+/** Whatever has something to show opens from the list: an agent its transcript, a shell and a monitor what they write. */
+const OPENS = { canOpen: (i: { kind: string }) => i.kind !== "loop" && i.kind !== "goal", labels: { hintOpen: "Open" } };
 
 /** More than anyone reads in a field: a log, a file, a stack trace. */
 const isLong = (t: string) => t.length > 3000 || t.split("\n", 31).length > 30;

@@ -109,7 +109,8 @@ function PlanStep({ use, res }: { use: Use; res?: Res }) {
   if (!r) return null;
   return (
     <>
-      <ToolStep tool="ExitPlanMode" title={<>Plan: {planTitle(plan)}</>} open={open} onOpenChange={setOpen}>
+      {/* (A name too long for the row is said by the plan's own heading once that is open.) */}
+      <ToolStep tool="ExitPlanMode" title={open && planTitle(plan).endsWith("…") ? "Plan" : <>Plan: {planTitle(plan)}</>} open={open} onOpenChange={setOpen}>
         {plan ? <Markdown text={planBody(plan)} compact /> : undefined}
       </ToolStep>
       <AskReceipt answer={receipt({ ...r, title: undefined })} />
@@ -233,6 +234,17 @@ const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
   const [all, setAll] = useState(false);
   const mono = m.kind === "command" || (m.kind === "pending" && text.startsWith("/")) || !!shell;
   const shown = shell ? `!${shell.command}` : text;
+  const actions = view.hover && (
+    <div className="cc-prompt__actions" dir="ltr">
+      {m.ts > 0 && <span className="cc-prompt__time">{time(m.ts)}</span>}
+      <CopyAction text={shown} />
+      {view.onRewind && canRewind(m) && (
+        <ChatAction label="Rewind to here" onClick={() => view.onRewind!(m)}>
+          <ClockArrowCirclepathIcon size={14} />
+        </ChatAction>
+      )}
+    </div>
+  );
   return (
     <div className="cc-prompt">
       {pics.length > 0 && <Pictures pics={pics} size="tile" />}
@@ -247,24 +259,17 @@ const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
         <div className="cc-prompt__row">
           <div className={mono ? "cc-prompt__text cc-prompt__text--mono" : "cc-prompt__text"} dir={textDir(shown)} data-clamped={long && !all ? (pasted && lines > 30 ? "few" : "") : undefined}>
             {shown}
+            {!long && actions}
           </div>
-          {view.hover && (
-            <div className="cc-prompt__actions">
-              {m.ts > 0 && <span className="cc-prompt__time">{time(m.ts)}</span>}
-              <CopyAction text={shown} />
-              {view.onRewind && canRewind(m) && (
-                <ChatAction label="Rewind to here" onClick={() => view.onRewind!(m)}>
-                  <ClockArrowCirclepathIcon size={14} />
-                </ChatAction>
-              )}
-            </div>
-          )}
         </div>
       )}
       {long && (
-        <Button variant="plain" size="sm" className="cc-prompt__more" onClick={() => setAll(!all)}>
-          {all ? "Show less" : lines > 30 ? `Show all ${lines} lines` : "Show more"}
-        </Button>
+        <div className="cc-prompt__foot">
+          <Button variant="plain" size="sm" className="cc-prompt__more" onClick={() => setAll(!all)}>
+            {all ? "Show less" : lines > 30 ? `Show all ${lines} lines` : "Show more"}
+          </Button>
+          {actions}
+        </div>
       )}
     </div>
   );
@@ -368,6 +373,9 @@ const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, w
   return (
     <AgentTurn
       data-entry={t.key}
+      // (A click on its words would make it what has the keyboard: what one types next was lost, and the next key drew
+      // a ring around a message nobody chose.)
+      tabIndex={undefined}
       prompt={<Prompt m={t.user.m} />}
       status={state}
       // The pane's header (or the phone's bar) says the session's state once; the turn's rule and its lines say the rest.

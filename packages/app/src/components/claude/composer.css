@@ -107,6 +107,12 @@
   .cc-composer .fg-composer[data-gate] .fg-composer__field { padding-block-end: 0; transition: box-shadow var(--fg-duration-fast) var(--fg-ease-out); }
   .cc-composer .fg-composer[data-gate] .fg-composer__gate-host { display: flex; flex-direction: column; justify-content: flex-end; max-height: max-content; }
   .cc-composer .fg-composer__gate { flex: none; }
+  /* Another question of the same card can be taller: while the card grows its head stays whole at the upper edge, over the
+     options, and the buttons stand still (useAskGuard.ts). (`hidden`: the head sticks
+     to what scrolls; the kit writes `clip` on the element while it grows.) */
+  .na-pane .cc-composer .fg-composer__gate-host[data-turned] { overflow: hidden !important; }
+  .na-pane .cc-composer .fg-composer__gate-host[data-turned] .fg-ask__head { position: sticky; top: 14px; z-index: 1; background: var(--na-paper-field); box-shadow: 0 -14px 0 var(--na-paper-field); }
+  .cc-composer [data-held] > .fg-ask__body { flex-grow: 1; }
   /* The same air under the answers as over the title: the line over the field cuts through nothing at any height. */
   .cc-composer :is(.fg-composer__gate, .fg-composer__gate-exit) { padding: 14px var(--fg-space-4) 12px; }
   .cc-composer :is(.fg-composer__gate, .fg-composer__gate-exit):has(> [data-low]) { padding-block: 10px; }
@@ -218,6 +224,8 @@
   .fg-agent-composer__popup .fg-list__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* A panel ends under the window's title bar. */
   :root .fg-cc-adaptive.fg-popover-content { max-height: min(640px, calc(100vh - 114px)); }
+  /* (The step that slides out takes no bar along.) */
+  .fg-cc-rewind__pane[inert] > .fg-cc-rewind__scroll { overflow: hidden; }
   :root .fg-cc-rewind.fg-popover-content { max-height: min(660px, calc(100vh - 32px)); scroll-margin-top: 36px; }
   /* While its list is open the chip lies in the list's own glass: one rim, not two (library-asks.md P8). */
   :root .fg-cc-activity-chip.fg-cc-activity-chip.is-open { border-image-source: none; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }

@@ -277,6 +277,12 @@ test("rewind points list every prompt with the files changed from there on", () 
   assert.deepEqual(recentPrompts(toEntries(ms)).map((p) => p.text), ["third", "second", "first"]);
 });
 
+test("rewind names a message as the chat does: a file by its name, never by where it was put", () => {
+  const up = "/tmp/na/uploads/4e71afa51f5a/1798279224616-real.png";
+  const rows = checkpointRows(toEntries([user(up), say("ok"), user(`"${up}" Check this`), say("ok")]), rel);
+  assert.deepEqual(rows.map((r) => r.prompt), ["real.png", "real.png Check this"]);
+});
+
 test("the library's rewind actions map onto the CLI's restore menu", () => {
   assert.deepEqual(["restore-both", "restore-conversation", "restore-code", "summarize-from", "summarize-up-to"].map(rewindWhat), ["both", "conversation", "code", "summarize", "summarize-up-to"]);
   const menu = [opt("1", "Restore code and conversation"), opt("2", "Restore conversation"), opt("3", "Restore code"), opt("4", "Summarize from here"), opt("5", "Summarize up to here"), opt("6", "Never mind")];
