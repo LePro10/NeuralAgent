@@ -166,10 +166,10 @@ export const cases = [
       await e.click("css=.cc-dock textarea");
       await e.type("a draft");
       for (let i = 0; i < 2; i++) {
-        await e.click("Terminal");
+        await e.click('css=.na-view-switch [aria-checked="false"]'); // ("Terminal" is a row of the sidebar, too.)
         await t.until(() => e.js(`return !![...document.querySelectorAll(".xterm")].find((x) => x.checkVisibility())`), "the terminal did not come");
         await sleep(500);
-        const seen = await t.frames(see(`all(".cc-say").length ? [Math.round(end), topOf(".cc-say, .fg-tool-step")] : null`), () => e.click("Chat"), 900);
+        const seen = await t.frames(see(`all(".cc-say").length ? [Math.round(end), topOf(".cc-say, .fg-tool-step")] : null`), () => e.click('css=.na-view-switch [aria-checked="false"]'), 900);
         t.ok(seen.length > 5 && seen.every(([end]) => end <= 1), `the chat was up to ${Math.max(...seen.map(([end]) => end))} px from its end`);
         t.ok(still(seen.map(([, y]) => y)), `its last line moved: ${way(seen.map(([, y]) => y))}`);
         t.equal(await e.js(`const f = document.querySelector(".cc-dock textarea"); return [f.value, f.selectionStart, document.activeElement === f]`), ["a draft", 7, true], "the draft, its cursor, the keyboard");
