@@ -6,7 +6,7 @@
 // The Agents row counts who waits for you; the capsule counts the ones you cannot see.
 import type { AgentStatus, DaemonClient, Session, Workspace, WorkspaceLayout } from "@neuralagent/protocol";
 import { buildInbox } from "../../lib/inbox.ts";
-import { activeTab, panes } from "../../lib/layout.ts";
+import { activeTab, inUse, panes } from "../../lib/layout.ts";
 import { twinNumbers } from "../workspace/twins.ts";
 
 type State = NonNullable<DaemonClient["state"]>;
@@ -54,7 +54,7 @@ export interface AgentRow {
 export const byStart = <T extends Pick<Session, "started_at">>(list: T[]): T[] => [...list].sort((a, b) => a.started_at - b.started_at);
 
 /**
- * The agents of a workspace in reading order (tab by tab, pane by pane), then any without a pane.
+ * The agents of a workspace in the order of their numbers (tab by tab, pane by pane: ⌘1 … ⌘9), then any without a pane.
  * `seen`: agents on screen; a finished one there has been looked at and says nothing.
  */
 export function agentRows(layout: WorkspaceLayout | undefined, sessions: Session[], seen: ReadonlySet<string>): AgentRow[] {
@@ -83,7 +83,7 @@ export function agentNumbers(state: { sessions: Record<string, Session | undefin
 /** The agent whose pane has the keyboard in this workspace (the sidebar's selected row). */
 export function focusedAgent(layout: WorkspaceLayout | undefined): string | undefined {
   const tab = layout && activeTab(layout);
-  const pane = tab && panes(tab.root).find((p) => p.id === tab.focused);
+  const pane = tab && panes(tab.root).find((p) => p.id === inUse(tab));
   return pane?.content.kind === "terminal" ? pane.content.session : undefined;
 }
 
@@ -104,6 +104,8 @@ export interface Attention {
   broken: number;
   /** Agents that want you (waiting or failed), most urgent first: who waits longest, then failures. */
   all: Session[];
+  /** The ones ⌘J goes through: all, less the failures already looked at. */
+  walk: Session[];
   /** The ones you cannot see right now; the capsule shows while this is not empty. */
   away: Session[];
   needs: number;
@@ -118,15 +120,22 @@ export function attention(state: State | null | undefined, shown: string | undef
   const wants = buildInbox(state?.sessions, state?.profiles).needs.map((i) => i.s);
   const all = [...wants.filter((s) => s.status !== "error"), ...wants.filter((s) => s.status === "error")];
   const visible = shown ? visibleSessions(state?.layouts[shown]) : new Set<string>();
-  const away = opts.inFront ? [] : all.filter((s) => !visible.has(s.id) && !(s.status === "error" && opts.seenFailures?.has(failureKey(s))));
+  const walk = all.filter((s) => !(s.status === "error" && opts.seenFailures?.has(failureKey(s))));
+  const away = opts.inFront ? [] : walk.filter((s) => !visible.has(s.id));
   const waiting = all.filter((s) => s.status !== "error").length;
-  const broken = all.filter((s) => s.status === "error" && !opts.seenFailures?.has(failureKey(s))).length;
-  return { waiting, broken, all, away, needs: away.filter((s) => s.status !== "error").length, failed: away.filter((s) => s.status === "error").length };
+  const broken = walk.length - waiting;
+  return { waiting, broken, all, walk, away, needs: away.filter((s) => s.status !== "error").length, failed: away.filter((s) => s.status === "error").length };
 }
 
-/** The next agent a click on the capsule opens: the most urgent one not visited in this walk; the walk restarts when all were. */
-export function nextAway(away: Session[], visited: ReadonlySet<string>): Session | undefined {
-  return away.find((s) => !visited.has(s.id)) ?? away[0];
+/**
+ * The agent ⌘J and the capsule go to: of all who want you (`all`, most urgent first) the one after the agent one is
+ * with (`here`), from the end back to the start; from anywhere else the most urgent. `before`: who wanted you at the
+ * last jump, so an agent that was answered meanwhile still says where in the list one was.
+ */
+export function nextWanting(all: Session[], here: string | undefined, before: readonly string[] = []): Session | undefined {
+  const ids = here && all.some((s) => s.id === here) ? all.map((s) => s.id) : before;
+  const after = here && ids.includes(here) ? ids.slice(ids.indexOf(here) + 1) : [];
+  return after.flatMap((id) => all.find((s) => s.id === id) ?? [])[0] ?? all.find((s) => s.id !== here);
 }
 
 /** "2 need you", "1 failed", "1 needs you · 2 failed". */

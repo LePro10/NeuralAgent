@@ -14,7 +14,7 @@
 // Layout notes: docs/notes/redesign.md; styles: desktop.css.
 import { CoreDialog, useCoreAvailable } from "../CoreDialog";
 import type { Workspace } from "@neuralagent/protocol";
-import { PageFrameContext } from "@neuralagent/ui";
+import { Page, PageFrameContext } from "@neuralagent/ui";
 import { AGENT_STATUS_LABEL, AppShell, ArrowClockwiseIcon, Banner, Button, EmptyState, FolderBadgePlusIcon, SidebarToggle } from "fluid-goo";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -33,8 +33,8 @@ import { HOME, LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
 import { openAgentOnDesktop } from "../../lib/openAgent";
 import { ShellSlotsProvider } from "../../lib/shellSlots";
 import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
-import { MOVED_TO_SETTINGS, closeSettings, openSettings as showSettings, useSettingsRoute } from "../../lib/settingsRoute";
-import { attention, failureKey, nextAway, rowMark, sortWorkspaces, visibleSessions } from "./attention";
+import { MOVED_TO_SETTINGS, openSettings as showSettings, useSettingsRoute } from "../../lib/settingsRoute";
+import { attention, failureKey, focusedAgent, nextWanting, rowMark, sortWorkspaces, visibleSessions } from "./attention";
 import { NeedsYouCapsule } from "./NeedsYou";
 import { DesktopPageFrame, FrameHostContext, TitleText, type FrameHost } from "./PageFrame";
 import { Palette } from "./Palette";
@@ -117,7 +117,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   }, []);
   // What the page stands beside: nothing, in a narrow window (there the sidebar comes over it).
   const noColumn = side.over || side.collapsed;
-  useSidebarSlide(win, noColumn);
+  useSidebarSlide(win, noColumn, !side.over);
   useSidebarOver(win, side);
   useSettling(pageBox, noColumn, 800);
   // Toasts land where nothing is to press (the sidebar's empty foot first).
@@ -155,32 +155,31 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
     setSeenFailures((old) => (keys.every((k) => old.has(k)) ? old : new Set([...old, ...keys])));
   }, [state?.sessions, state?.layouts, current, onAgents]);
   const wants = useMemo(() => attention(state, current?.id, { inFront: onAgents, seenFailures }), [state, current?.id, onAgents, seenFailures]);
-  const walk = useRef(new Set<string>());
+  const walk = useRef<string[]>([]);
   const openAgent = useCallback(
     (sid: string) => {
       if (openAgentOnDesktop(client, setWorkspace, sid)) side.picked();
     },
     [client, setWorkspace, side],
   );
+  const here = current && focusedAgent(state?.layouts[current.id]);
   const openNext = () => {
-    if (wants.away.every((s) => walk.current.has(s.id))) walk.current.clear();
-    const s = nextAway(wants.away, walk.current);
+    const s = nextWanting(wants.walk, here, walk.current);
     if (!s) return;
-    walk.current.add(s.id);
+    walk.current = wants.walk.map((x) => x.id);
     openAgent(s.id);
   };
 
   // ── palette and keys ──
   const [palette, setPalette] = useState(false);
-  useTypedToPane();
+  useTypedToPane(!!next);
   useKeysAfter(palette);
   // What was typed on the sidebar's search field starts the palette's.
   const [words, setWords] = useState("");
   const search = useCallback((typed: string) => (setWords(typed), setPalette(true)), []);
   useWindowKeys({
     palette: () => (palette ? setPalette(false) : search("")),
-    // ⌘, opens Settings and closes it again.
-    settings: () => (useSettingsRoute.getState().open ? closeSettings() : openSettings()),
+    settings: () => openSettings(),
     sidebar: side.toggle,
     next: openNext,
     row: (n) => {
@@ -205,30 +204,34 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const body = !state ? (
     // Out of reach since the start: the banner says so, the page what will stand here.
     disconnected && (
-      <div className="na-welcome">
-        <EmptyState illustration="agents" title="Your agents will be here" description={`As soon as ${platform.kind === "desktop" ? "NeuralAgent's background service" : "your computer"} answers. This keeps trying by itself.`} />
-      </div>
+      <Page title="Agents">
+        <div className="na-board__empty">
+          <EmptyState illustration="agents" title="Your agents will be here" description={`As soon as ${platform.kind === "desktop" ? "NeuralAgent's background service" : "your computer"} answers. This keeps trying by itself.`} />
+        </div>
+      </Page>
     )
   ) : !on ? null : on.page === "welcome" ? (
-    <div className="na-welcome">
-      <EmptyState
-        illustration="agents"
-        title="Start with a project"
-        description={
-          disconnected
-            ? `You can add one once ${platform.kind === "desktop" ? "NeuralAgent's background service" : "your computer"} answers again.`
-            : "Choose its folder. Agents you start there run side by side, and keep running when you close the window."
-        }
-        actions={
-          // Out of reach, adding cannot work (the banner above says why).
-          !disconnected && (
-            <Button leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace()}>
-              Choose a folder…
-            </Button>
-          )
-        }
-      />
-    </div>
+    <Page title="Welcome">
+      <div className="na-board__empty na-welcome">
+        <EmptyState
+          illustration="agents"
+          title="Start with a project"
+          description={
+            disconnected
+              ? `You can add one once ${platform.kind === "desktop" ? "NeuralAgent's background service" : "your computer"} answers again.`
+              : "Choose its folder. Agents you start there run side by side, and keep running when you close the window."
+          }
+          actions={
+            // Out of reach, adding cannot work (the banner above says why).
+            !disconnected && (
+              <Button leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace()}>
+                Choose a folder…
+              </Button>
+            )
+          }
+        />
+      </div>
+    </Page>
   ) : on.page === PAGE.neural ? (
     <div className="na-desk__own">
       <NeuralPage onSettings={() => openSettings()} />
@@ -272,7 +275,6 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               header={
                 <>
                   <SidebarToggle plain label={side.collapsed ? "Show sidebar" : "Hide sidebar"} />
-                  <span className="na-bar__corner" aria-hidden />
                   <div ref={setLead} className="na-bar__lead">
                     {!ownTitle && fallbackTitle && <TitleText title={fallbackTitle} />}
                   </div>
@@ -308,7 +310,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               markOf={markOf}
               shown={current}
               onAgent={openAgent}
-              onNext={wants.away.length > 0 ? openNext : undefined}
+              onNext={wants.walk.some((s) => s.id !== here) ? openNext : undefined}
               onGo={go}
               onSettings={openSettings}
               onAddWorkspace={() => void addWorkspace()}

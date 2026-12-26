@@ -2,7 +2,7 @@
 // layout's focused pane) and the phone's (lib/phoneRoute.ts) each keep a place of their own. These
 // two functions carry the place across, so the chat one was reading is the chat one goes on reading.
 import type { WorkspaceLayout } from "@neuralagent/protocol";
-import { activeTab, panes } from "./layout.ts";
+import { activeTab, inUse, panes } from "./layout.ts";
 import { PAGE } from "./pages.ts";
 import type { Nav } from "./phoneRoute.ts";
 
@@ -29,7 +29,7 @@ export function phonePlaceOf({ page, layout, settings }: DeskPlace): Nav {
   }
   if (!page || page.startsWith("__")) return { tab: "agents", stack: [] };
   const tab = layout && activeTab(layout);
-  const pane = tab && panes(tab.root).find((p) => p.id === (tab.zoomed ?? tab.focused));
+  const pane = tab && panes(tab.root).find((p) => p.id === inUse(tab));
   if (pane?.content.kind === "terminal") return { tab: "agents", stack: [{ k: "agent", sid: pane.content.session }] };
   // An empty pane, a preview, the files: the project they belong to.
   return { tab: "projects", stack: [{ k: "project", id: page }] };

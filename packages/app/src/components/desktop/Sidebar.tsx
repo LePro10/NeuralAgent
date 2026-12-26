@@ -255,6 +255,23 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
   // On a workspace the drop stands on the agent with the keyboard (the library unfolds the way to it).
   const focus = value && value === shown ? rows[value]?.focus : undefined;
   const selected = focus && rows[value]?.agents.some((a) => a.id === focus) ? AGENT_ROW + focus : value;
+  // However it was chosen (⌘J, ⌘3, the palette), the chosen row is in sight: at once, and again when its workspace has unfolded.
+  useEffect(() => {
+    const nav = root.current;
+    if (!nav || !selected) return;
+    const show = () => nav.querySelector(`[data-value="${CSS.escape(selected)}"]`)?.scrollIntoView({ block: "nearest" });
+    show();
+    const unfolded = (e: TransitionEvent) => (e.target as Element).classList.contains("fg-nav__sub") && show();
+    const done = () => {
+      nav.removeEventListener("transitionend", unfolded);
+      window.removeEventListener("wheel", done);
+      clearTimeout(t);
+    };
+    const t = setTimeout(done, 600);
+    nav.addEventListener("transitionend", unfolded);
+    window.addEventListener("wheel", done, { passive: true });
+    return done;
+  }, [selected]);
   // The workspace the pointer rests on is made ready behind the one on screen (workspace/warm.ts).
   const aimAt = (e: PointerEvent) => {
     const row = (e.target as Element).closest<HTMLElement>(".fg-nav__slot")?.dataset.value;
