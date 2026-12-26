@@ -123,6 +123,8 @@ pub struct Core {
     mcp_lock: Mutex<()>,
     /// Held from an agent's own folder being made until the agent is known (`trees.rs`).
     pub(crate) trees_lock: Mutex<()>,
+    /// Merging and removing an agent's folder: one at a time, git does not take turns by itself.
+    pub(crate) trees_end: Mutex<()>,
     usage: crate::usage::Usage,
     pub remote: crate::remote::Remote,
     pub audit: crate::audit::Audit,
@@ -214,6 +216,7 @@ impl Core {
             history: Default::default(),
             mcp_lock: Mutex::new(()),
             trees_lock: Mutex::new(()),
+            trees_end: Mutex::new(()),
             usage: Default::default(),
             remote: Default::default(),
             audit,

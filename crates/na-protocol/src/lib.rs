@@ -858,7 +858,7 @@ pub struct WorktreeWork {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub blocked: Option<String>,
-    /// Another one as soon as anything in it changed.
+    /// Another one as soon as its work changed (of files git ignores only their names count).
     pub mark: String,
 }
 

@@ -34,6 +34,6 @@ gone: boolean,
  */
 blocked?: string, 
 /**
- * Another one as soon as anything in it changed.
+ * Another one as soon as its work changed (of files git ignores only their names count).
  */
 mark: string, };

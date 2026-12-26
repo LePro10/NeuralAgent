@@ -627,6 +627,12 @@ fn after_merge(repo: &Path, wt: &WorktreeInfo, commits: u32, into: &str, title: 
     merged_words(commits, into, kept.as_ref())
 }
 
+/// Somebody works in this folder or in one inside it.
+fn in_use(used: &[PathBuf], tree: &Path) -> bool {
+    let real = tree.canonicalize().unwrap_or_else(|_| tree.to_path_buf());
+    used.iter().any(|u| u.starts_with(tree) || u.starts_with(&real))
+}
+
 impl Core {
     fn tree_of(&self, sid: &Id) -> Answer<(Session, WorktreeInfo, PathBuf)> {
         let s = self.session(sid)?;
@@ -642,39 +648,67 @@ impl Core {
         blocking(move || inspect(&repo, &wt).map_err(said)).await
     }
 
+    /// The folders somebody is in: of agents (`but` that one) and of workspaces.
+    fn trees_used(&self, but: Option<&Id>) -> Vec<PathBuf> {
+        let used: Vec<String> = self.read(|s| {
+            let agents = s.sessions.values().filter(|x| Some(&x.id) != but);
+            agents
+                .flat_map(|x| x.worktree.iter().map(|w| w.path.clone()).chain([x.cwd.clone()]))
+                .chain(s.workspaces.iter().filter(|w| w.ssh.is_none()).map(|w| w.path.clone()))
+                .collect()
+        });
+        // (A path can be written in more than one way.)
+        used.into_iter().flat_map(|u| [Path::new(&u).canonicalize().ok(), Some(u.into())]).flatten().collect()
+    }
+
     pub(crate) async fn tree_merge(self: &Arc<Self>, sid: &Id) -> Answer<String> {
-        let (s, wt, repo) = self.tree_of(sid)?;
-        let message = format!("{} (NeuralAgent)", s.title);
-        // The agent goes on until its work is merged: if it cannot be, the agent is the one to ask.
-        let merge_now = {
-            let (repo, wt) = (repo.clone(), wt.clone());
-            move || merge(&repo, &wt, &message)
-        };
-        let first = merge_now.clone();
-        let (before, _) = blocking(move || first().map_err(said)).await?;
-        self.kill_and_wait(sid).await?;
-        // What it wrote in its last moment, too.
-        let home = self.paths.root.clone();
+        self.tree_of(sid)?;
+        let (core, sid) = (self.clone(), sid.clone());
         let msg = blocking(move || {
-            let (late, into) = merge_now().map_err(|e| {
+            let _one = core.trees_end.lock();
+            // Merged or closed from somewhere else while this one waited.
+            let Ok((s, wt, repo)) = core.tree_of(&sid) else { return Ok("It is already merged or closed.".into()) };
+            let message = format!("{} (NeuralAgent)", s.title);
+            // The agent goes on until its work is merged: if it cannot be, the agent is the one to ask.
+            let (before, _) = merge(&repo, &wt, &message).map_err(said)?;
+            core.session_kill(&sid);
+            // What it wrote in its last moment, too.
+            let (late, into) = merge(&repo, &wt, &message).map_err(|e| {
                 said(e.context(format!("The agent's work was merged, but not what it wrote last. Its folder is kept: {}", wt.path)))
             })?;
-            Ok(after_merge(&repo, &wt, before + late, &into, Some(&s.title), &home))
+            let msg = if in_use(&core.trees_used(Some(&sid)), Path::new(&wt.path)) {
+                note(&wt, Some(&s.title), &core.paths.root);
+                format!("{} The folder stays: it is still in use.", merged_words(before + late, &into, None))
+            } else {
+                after_merge(&repo, &wt, before + late, &into, Some(&s.title), &core.paths.root)
+            };
+            core.session_close(&sid);
+            Ok(msg)
         })
         .await?;
-        self.session_close(sid);
         self.refresh_git();
         Ok(msg)
     }
 
     pub(crate) async fn tree_discard(self: &Arc<Self>, sid: &Id, seen: Option<String>) -> Answer<()> {
-        let (_, wt, repo) = self.tree_of(sid)?;
-        let check = (repo.clone(), wt.clone());
-        blocking(move || still(&check.0, &check.1, seen.as_deref())).await?;
-        self.kill_and_wait(sid).await?;
-        blocking(move || discard(&repo, &wt).map_err(said)).await?;
-        self.session_close(sid);
-        Ok(())
+        self.tree_of(sid)?;
+        let (core, sid) = (self.clone(), sid.clone());
+        blocking(move || {
+            let _one = core.trees_end.lock();
+            let Ok((_, wt, repo)) = core.tree_of(&sid) else { return Ok(()) };
+            if in_use(&core.trees_used(Some(&sid)), Path::new(&wt.path)) {
+                return Err(err(
+                    ErrorCode::BadRequest,
+                    "Another agent or workspace is open in this folder. Close it first; nothing was deleted.",
+                ));
+            }
+            still(&repo, &wt, seen.as_deref())?;
+            core.session_kill(&sid);
+            discard(&repo, &wt).map_err(said)?;
+            core.session_close(&sid);
+            Ok(())
+        })
+        .await
     }
 
     /// An agent was closed: a folder with nothing of its own in it goes too, any other one stays and
@@ -686,12 +720,15 @@ impl Core {
             // Its process first: what it writes in its last moment counts.
             end();
             let (Some(wt), Some(repo)) = (s.worktree.clone(), repo) else { return };
+            let _one = core.trees_end.lock();
             let repo = Path::new(&repo);
             if !Path::new(&wt.path).exists() && !branch_there(repo, &wt.branch) {
                 return;
             }
             // (Commits that are only pushed somewhere are work too: the person may want to go on.)
+            let used = in_use(&core.trees_used(Some(&s.id)), Path::new(&wt.path));
             let kept = match inspect(repo, &wt) {
+                Ok(_) if used => Ok(true),
                 Ok(w) if w.commits == 0 && nothing_lost(&w.only_here) => remove_if_empty(repo, &wt).map(|l| l.is_some()),
                 Ok(_) => Ok(true),
                 Err(e) => Err(e),
@@ -713,10 +750,7 @@ impl Core {
             self.read(|s| s.workspaces.iter().filter(|w| w.ssh.is_none() && (desktop || w.approved)).cloned().collect::<Vec<_>>());
         // An agent that is just starting has its folder a moment before it is known.
         let _guard = self.trees_lock.lock();
-        let used: Vec<String> =
-            self.read(|s| s.sessions.values().flat_map(|x| x.worktree.iter().map(|w| w.path.clone()).chain([x.cwd.clone()])).collect());
-        // (A path can be written in more than one way.)
-        let used: Vec<PathBuf> = used.into_iter().flat_map(|u| [Path::new(&u).canonicalize().ok(), Some(u.into())]).flatten().collect();
+        let used = self.trees_used(None);
         let mut out: Vec<(Id, PathBuf, Tree)> = vec![];
         for w in projects {
             let repo = PathBuf::from(&w.path);
@@ -724,11 +758,7 @@ impl Core {
                 continue;
             }
             for t in made_here(&repo, &self.paths.root).unwrap_or_default() {
-                let mine = Path::new(&t.info.path);
-                let real = mine.canonicalize().unwrap_or_else(|_| mine.to_path_buf());
-                if !used.iter().any(|u| u.starts_with(mine) || u.starts_with(&real))
-                    && !out.iter().any(|(_, _, o)| o.info.path == t.info.path)
-                {
+                if !in_use(&used, Path::new(&t.info.path)) && !out.iter().any(|(_, _, o)| o.info.path == t.info.path) {
                     out.push((w.id.clone(), repo.clone(), t));
                 }
             }
@@ -774,6 +804,7 @@ impl Core {
     }
 
     pub(crate) fn tree_left_merge(&self, client: &ClientInfo, path: &str) -> Answer<String> {
+        let _one = self.trees_end.lock();
         let (repo, t) = self.tree_unused(client, path)?;
         let title = t.title.as_deref().unwrap_or(&t.info.branch);
         let (commits, into) = merge(&repo, &t.info, &format!("{title} (NeuralAgent)")).map_err(said)?;
@@ -781,12 +812,14 @@ impl Core {
     }
 
     pub(crate) fn tree_left_discard(&self, client: &ClientInfo, path: &str, seen: Option<&str>) -> Answer<()> {
+        let _one = self.trees_end.lock();
         let (repo, t) = self.tree_unused(client, path)?;
         still(&repo, &t.info, seen)?;
         discard(&repo, &t.info).map_err(said)
     }
 
     pub(crate) fn trees_left_clear(&self, client: &ClientInfo, paths: &[String]) -> u32 {
+        let _one = self.trees_end.lock();
         let mut gone = 0;
         for (_, repo, t) in self.trees_unused(client).into_iter().filter(|(_, _, t)| paths.contains(&t.info.path)) {
             match remove_if_empty(&repo, &t.info) {

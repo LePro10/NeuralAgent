@@ -282,6 +282,51 @@ async fn a_merge_of_the_person_is_never_aborted() {
     assert!(a.wt.join("b.txt").exists());
 }
 
+/// Several finished agents at once, and one of them from two devices: each goes in once, and nobody hears of git's locks.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn merges_at_the_same_time_take_turns() {
+    let a = Agent::new().await;
+    let mut ids = vec![a.id.clone()];
+    std::fs::write(a.wt.join("0.txt"), "x\n").unwrap();
+    for i in 1..5 {
+        let start = json!({ "m": "session_start", "p": { "workspace_id": "w", "profile_id": "shell", "worktree": true } });
+        let s = a.ask(start).await.unwrap();
+        std::fs::write(Path::new(s["worktree"]["path"].as_str().unwrap()).join(format!("{i}.txt")), "x\n").unwrap();
+        ids.push(s["id"].as_str().unwrap().into());
+    }
+    let me = ClientInfo { kind: ClientKind::Desktop, name: "t".into(), device_id: None };
+    let all = ids.iter().chain([&ids[0]]).map(|id| {
+        let (core, me) = (a.core.clone(), me.clone());
+        let req = serde_json::from_value(json!({ "m": "worktree_merge", "p": { "session_id": id } })).unwrap();
+        tokio::spawn(async move { core.handle(&me, req).await })
+    });
+    let mut said = vec![];
+    for t in all.collect::<Vec<_>>() {
+        said.push(t.await.unwrap().unwrap().as_str().unwrap().to_string());
+    }
+    said.sort();
+    assert_eq!(said[0], "It is already merged or closed.");
+    assert!(said[1..].iter().all(|m| m == "Merged 1 commit into main."), "{said:?}");
+    assert_eq!(sh(&a.repo, "ls; git status --porcelain"), "0.txt\n1.txt\n2.txt\n3.txt\n4.txt\na.txt");
+}
+
+/// A second agent in the folder, or the folder opened as a workspace: it stays.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_somebody_else_is_in_stays() {
+    let a = Agent::new().await;
+    workspace(&a.core, "inside", &a.wt);
+    let e = a.on("worktree_discard").await.unwrap_err();
+    assert!(e.message.contains("nothing was deleted"), "{}", e.message);
+    assert!(a.core.pty(&a.id).is_ok(), "the agent was ended all the same");
+    a.on("session_close").await.unwrap();
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert!(a.wt.exists(), "removed under the open workspace");
+    let left: Vec<WorktreeLeft> = serde_json::from_value(a.ask(json!({ "m": "worktrees_left" })).await.unwrap()).unwrap();
+    assert!(left.is_empty(), "offered as unused");
+}
+
 /// Closed with work in its folder: it stays, under the agent's name, until somebody says what becomes of it.
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
