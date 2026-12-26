@@ -1841,3 +1841,22 @@ Completes D115 and D114.
 - **Open files**: three per terminal, nothing leaks (`scripts/dev/open-files.mjs`), but macOS gives 256. The service
   raises its own limit to 10 240. Agents, shells, git and ssh get the original one back, which has to happen between
   fork and exec; `portable-pty` has no place for that, so the service starts the program in the terminal itself.
+
+## D-next — The end of an agent's own folder: three answers, and nothing goes unseen (2026-12-26)
+Completes D23 and D128 (`trees.rs`, `components/trees/`, `settings/LeftFolders.tsx`).
+- **Why**: an agent in its own worktree said "done", and the next step was hidden in the changes sheet. Closed agents left folders
+  behind that nobody ever saw again.
+- **One row over the prompt bar** when its turn is over and there is work in the folder: what is in it, and Merge, Keep, Discard. Not while
+  it works or waits. Keep is about this state of the folder: more work is a new question. Closing such an agent asks the same.
+- **A merge goes where the work came from** (`WorktreeInfo.from`), not into what happens to be checked out now. When that branch is not open, the
+  merge is made beside it, and the person's folder does not move. When it is open in another folder, or the project is in the middle of a merge or a
+  rebase, nothing is done and the reason is said. A conflict names the files, changes nothing, and the agent can be asked to solve it.
+- **"Lost" means: nowhere else.** Commits on no other branch, tag or remote; files not committed; ignored files that no program makes again and the
+  project does not have as well (`.env`); repositories inside with work of their own. What cannot be checked counts as work. A second press is
+  asked for only when something would be lost, and it names it. The answer carries the state that was seen (`mark`): if anything
+  has changed since, nothing is deleted.
+- **Settings, Workspaces lists the folders no agent uses.** Only ours: they lie in `.neuralagent/worktrees` and have our note in git's own folder for
+  them (older ones: our branch of the same name). Another data folder's are left alone. "Remove all that are empty" checks each one again.
+- **Never `git worktree prune`**: it also forgets the person's own worktrees on a drive that is not connected.
+- **Rejected**: removing old folders by age (a guess); a dialog at the end of each turn (it interrupts); a merge with `--autostash` (it moves the
+  person's open changes).

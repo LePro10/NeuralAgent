@@ -11,6 +11,7 @@ import { useRemembered } from "../../lib/remember";
 import { useClient, useDaemon } from "../../lib/store";
 import { agentNumbers } from "../desktop/attention";
 import { useBackCloses } from "../phone/overlay";
+import { useCloseAsk } from "../trees/tree";
 import { fold, holdPlaces } from "./board";
 import { AgentRow } from "./rows";
 import { useSettle } from "./settle";
@@ -47,17 +48,20 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
   const fail = (e: unknown) => void toast((e as Error).message, { tone: "danger" });
   const req = (m: "session_stop" | "session_restart", id: string) => () => void client.req({ m, p: { id } }).catch(fail);
 
+  const askClose = useCloseAsk();
+  const askToClose = (s: Session) => void askClose(s, () => client.req({ m: "session_close", p: { id: s.id } }).catch(() => {}), () => setClosing(s));
+
   const menu = (s: Session): MenuEntry[] => [
     { label: "Open", icon: <ArrowUpForwardSquareIcon />, onSelect: () => onOpen(s.id) },
     { label: "Rename…", icon: <PencilIcon />, onSelect: () => setRenaming(s) },
     { separator: true },
     ...(s.alive ? [{ label: "Stop", icon: <StopFillIcon />, onSelect: req("session_stop", s.id) }] : []),
     { label: "Restart", icon: <ArrowClockwiseIcon />, onSelect: req("session_restart", s.id) },
-    { label: "Close…", icon: <TrashIcon />, danger: true, onSelect: () => setClosing(s) },
+    { label: "Close…", icon: <TrashIcon />, danger: true, onSelect: () => askToClose(s) },
   ];
   // Closing asks first, so the row does not fold away under the swipe.
   const swipe = (s: Session): SwipeAction[] => [
-    { label: "Close", icon: <TrashIcon />, tone: "red", destructive: false, onAction: () => setClosing(s) },
+    { label: "Close", icon: <TrashIcon />, tone: "red", destructive: false, onAction: () => askToClose(s) },
     s.alive ? { label: "Stop", icon: <StopFillIcon />, onAction: req("session_stop", s.id) } : { label: "Restart", icon: <ArrowClockwiseIcon />, onAction: req("session_restart", s.id) },
   ];
 

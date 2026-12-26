@@ -57,6 +57,7 @@ mod speech;
 mod ssh;
 mod status_watch;
 mod telemetry;
+mod trees;
 mod usage;
 mod waiting;
 

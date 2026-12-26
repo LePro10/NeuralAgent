@@ -824,6 +824,84 @@ pub struct WorktreeInfo {
     pub path: String,
     pub branch: String,
     pub base: String,
+    /// The branch it came from, and goes back into. None: made before this was kept, or from no branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub from: Option<String>,
+}
+
+/// What is in an agent's own folder.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct WorktreeWork {
+    pub branch: String,
+    /// The branch a merge goes into. None: the project's folder is on no branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub into: Option<String>,
+    /// The branch it came from, when that is gone (`into` is the project's current one then).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub into_gone: Option<String>,
+    /// Everything the agent changed since it left `into`, committed or not.
+    pub files: u32,
+    pub additions: u32,
+    pub deletions: u32,
+    /// Commits that are not in `into`.
+    pub commits: u32,
+    /// Files that are not committed.
+    pub uncommitted: u32,
+    pub only_here: WorktreeLoss,
+    /// The folder was deleted by hand; its branch may still have commits.
+    pub gone: bool,
+    /// Why it cannot be merged now, in words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub blocked: Option<String>,
+    /// Another one as soon as anything in it changed.
+    pub mark: String,
+}
+
+/// What would be lost with a worktree: it is nowhere else.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct WorktreeLoss {
+    /// Commits on no other branch, tag or remote.
+    pub commits: u32,
+    /// Changed or new files that are not committed.
+    pub files: u32,
+    /// Files git ignores (`.env`) that nothing makes again. Folders of programs (node_modules) do not count.
+    pub ignored: Vec<String>,
+    /// Repositories inside with work of their own.
+    pub inside: Vec<String>,
+}
+
+/// A worktree NeuralAgent made that no agent uses any more.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct WorktreeLeft {
+    pub workspace_id: Id,
+    pub path: String,
+    /// What its agent was called.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub title: Option<String>,
+    /// When something last happened in it (Unix ms).
+    #[ts(type = "number")]
+    pub used_at: i64,
+    /// None: git cannot read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub work: Option<WorktreeWork>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct WorktreeSize {
+    #[ts(type = "number")]
+    pub bytes: u64,
+    /// It is more than that: the counting stopped.
+    pub more: bool,
 }
 
 /// How to launch something in a PTY. Built-ins come from the catalog; users add their own.
@@ -1518,9 +1596,38 @@ pub enum Request {
     WorktreeMerge {
         session_id: Id,
     },
-    /// Stop the agent and throw its worktree and branch away.
+    /// Stop the agent and throw its worktree and branch away. `seen`: only if it still has this
+    /// `WorktreeWork::mark` (what the person was told would be lost).
     WorktreeDiscard {
         session_id: Id,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        seen: Option<String>,
+    },
+    /// What is in an agent's own folder → `WorktreeWork`.
+    WorktreeWork {
+        session_id: Id,
+    },
+    /// The worktrees NeuralAgent made that no agent uses any more → `Vec<WorktreeLeft>`.
+    WorktreesLeft,
+    /// The room one of them takes on the disk → `WorktreeSize`.
+    WorktreeLeftSize {
+        path: String,
+    },
+    /// Merge one of them and remove it. Returns a short message.
+    WorktreeLeftMerge {
+        path: String,
+    },
+    /// Throw one of them away, if it still has the mark that was seen.
+    WorktreeLeftDiscard {
+        path: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        seen: Option<String>,
+    },
+    /// Remove those of `paths` in which nothing at all would be lost → how many.
+    WorktreesLeftClear {
+        paths: Vec<String>,
     },
     // MCP servers. `values` sets secret values by name (others are kept; names no longer in
     // `server.secrets` are dropped).

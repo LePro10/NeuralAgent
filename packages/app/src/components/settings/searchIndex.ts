@@ -74,6 +74,7 @@ export const ROWS: IndexRow[] = [
   { section: "mcp", anchor: "add", label: "Add an MCP server", keywords: ["new", "tool", "github"] },
   { section: "mcp", anchor: "import", label: "Import from Claude Code and Codex", keywords: ["copy", "existing", "servers"] },
   { section: "workspaces", anchor: "list", label: "Approved workspaces", keywords: ["approve", "phones", "without asking"] },
+  { section: "workspaces", anchor: "left", label: "Folders no agent uses", keywords: ["worktree", "worktrees", "branch", "left over", "clean up", "merge", "discard", "disk space"] },
   { section: "neural", anchor: "provider", label: "Model provider", keywords: ["neuralhub", "anthropic", "openai", "ollama"] },
   { section: "neural", anchor: "key", label: "API key", keywords: ["secret", "token", "keychain"] },
   { section: "neural", anchor: "models", label: "Chat and call model", keywords: ["model name", "address", "base url"] },

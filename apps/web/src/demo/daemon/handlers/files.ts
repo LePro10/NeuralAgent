@@ -1,7 +1,7 @@
 // Folders, files and git as the app asks for them: the folder picker, the file browser, the changes
 // sheet and diffs. All of it reads the fake disk.
 
-import type { FileChunk, FileEntry, FileListing, FsEntry, FsRoots, GitChanges, GitDiff, GitFile, Request } from "@neuralagent/protocol";
+import type { FileChunk, FileEntry, FileListing, FsEntry, FsRoots, GitChanges, GitDiff, GitFile, Request, WorktreeWork } from "@neuralagent/protocol";
 import { counts, unified } from "../diff.ts";
 import { ApiErr, type Conn } from "../server.ts";
 import { HOST, type Sim } from "../sim.ts";
@@ -199,6 +199,26 @@ export function gitDiff(sim: Sim, p: P<"git_diff">): GitDiff {
   const truncated = text.length > 200_000;
   if (truncated) text = text.slice(0, 200_000);
   return { text, truncated };
+}
+
+/** What is in an agent's worktree: here nothing is ever committed. */
+export function worktreeWork(sim: Sim, p: P<"worktree_work">): WorktreeWork {
+  const s = sim.session(p.session_id);
+  if (!s?.worktree) throw new ApiErr("bad_request", "This agent does not work in a separate copy");
+  const { files } = gitChanges(sim, { workspace_id: s.workspace_id, session_id: s.id });
+  const sum = (f: "additions" | "deletions") => files.reduce((n, x) => n + x[f], 0);
+  return {
+    branch: s.worktree.branch,
+    into: s.worktree.from ?? sim.state.workspaces.find((w) => w.id === s.workspace_id)?.git?.branch,
+    files: files.length,
+    additions: sum("additions"),
+    deletions: sum("deletions"),
+    commits: 0,
+    uncommitted: files.length,
+    only_here: { commits: 0, files: files.length, ignored: [], inside: [] },
+    gone: false,
+    mark: files.map((f) => `${f.path} ${f.additions} ${f.deletions}`).join("\n"),
+  };
 }
 
 /** Merge an agent's worktree back: copy its files over the project and commit them there. */
