@@ -116,6 +116,15 @@ export function foldCrumbs(widths: number[], room: number, more: number): [numbe
   return [0, n - 1];
 }
 
+/**
+ * A file as an agent in `root` is told of it: from its own folder. A message that starts with "/" is a command.
+ * (The daemon resolves paths: `/tmp` is `/private/tmp` on a Mac.)
+ */
+export function pathFrom(root: string | undefined, path: string): string {
+  const own = [root, `/private${root}`].find((r) => root && path.startsWith(`${r}/`));
+  return own ? path.slice(own.length + 1) : path;
+}
+
 /** Where a link or picture in a file points to on this computer, or null (the web, an anchor in the page). */
 export function linkedPath(file: string, href: string): string | null {
   if (!href || /^(#|\/\/|[a-z][a-z0-9+.-]*:)/i.test(href)) return null;
