@@ -1547,7 +1547,7 @@ Revises D105 (what is glass) and parts of D99, D100 and D112.
 - **Rejected**: glass sidebar over a paper window (two materials at one height); hiding the pane heads
   until hover (nine panes without names); a mask on the conversation (paid on every scroll frame).
 
-## D114 — The website is one object and one afternoon (2026-12-26)
+## D120 — The website is one object and one afternoon (2026-12-26)
 Supersedes D108 and the website part of D102.
 - **Why**: strangers did not understand the page: code tasks as examples, small print in the pictures, a
   story that only moved while you scrolled, a lake that explained nothing.
