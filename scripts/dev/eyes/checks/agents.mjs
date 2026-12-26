@@ -96,7 +96,7 @@ export const cases = [
           t.ok(/git push|rm -rf/.test((await rows(e)).find((x) => x.id === r.id).text), `${r.name} does not say what it asks`);
         }
         const tall = () => e.js(`return Object.fromEntries([...document.querySelectorAll('${SHEET} [data-section="needs"] .na-agent-row')].map((r) => [r.dataset.agent, Math.round(r.getBoundingClientRect().height)]))`);
-        const third = (await rows(e))[2];
+        const third = (await rows(e)).filter((r) => names.some((n) => s.id(n) === r.id))[1];
         await e.js(`document.querySelector('${SHEET} [data-agent="${third.id}"]').scrollIntoView({ block: "center" }); return 1`);
         await sleep(300);
         await armed(e, t, third.id);
@@ -104,7 +104,7 @@ export const cases = [
         const from = Date.now();
         await e.click(button(third.id, "Allow"));
         const name = names.find((n) => s.id(n) === third.id);
-        if (name) await t.until(() => s.answers(name, from).length, "Allow sent nothing");
+        await t.until(() => s.answers(name, from).length, "Allow sent nothing");
         await sleep(300);
         const after = await tall();
         for (const id of Object.keys(after)) t.ok(Math.abs(after[id] - before[id]) <= 1, `a row changed its height from ${before[id]} to ${after[id]}`);
@@ -125,8 +125,9 @@ export const cases = [
         // Somebody new asks while it is away: it comes at the top.
         await e.click("Usage");
         await t.until(() => e.js(`return !!document.querySelector(".na-usage")`), "no Usage page");
-        if (name) s.ask(name, "echo again");
-        await t.until(async () => (await session(e, third.id)).status === "waiting", "it does not ask again", 9000);
+        const before2 = (await session(e, third.id)).status_since;
+        s.ask(name, "echo again");
+        await t.until(async () => ((x) => x.status === "waiting" && x.status_since !== before2)(await session(e, third.id)), "it does not ask again", 9000);
         await sleep(400);
         await e.click("Agents");
         await t.until(async () => (await place()) === 0, "somebody new asks, and the page is somewhere else");

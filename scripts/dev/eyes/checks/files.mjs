@@ -418,6 +418,7 @@ export const cases = [
       const note = await t.until(() => e.js(`return [...document.querySelectorAll(".fg-toast")].map((x) => x.innerText).find((x) => /not saved/i.test(x))`), "nothing says that something is not saved");
       t.ok(note.includes("code.ts") && !note.includes("windows.txt"), `it says: ${note}`);
       await t.until(async () => (await body(e)).includes("two"), "the other file does not open");
+      await sleep(900); // (the note flies in)
       await e.click("Save");
       await t.until(() => readFileSync(at(e, "code.ts"), "utf8").includes("KEPT "), "Save does not write the file");
       t.equal(readFileSync(at(e, "windows.txt"), "utf8"), "one\r\ntwo\r\n", "the file in front");

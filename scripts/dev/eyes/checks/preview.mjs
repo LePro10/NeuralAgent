@@ -83,6 +83,8 @@ export const cases = [
           t.ok(!r.over && r.out <= 1 && r.wide > 150 && (!middle || Math.abs(r.off) <= 2), `${w}x${h}: ${JSON.stringify(r)}`);
         }
         await e.resize(1440, 900);
+        await rest(e, t);
+        await sleep(600);
         await leave(e, t);
       } finally {
         await s.stop();

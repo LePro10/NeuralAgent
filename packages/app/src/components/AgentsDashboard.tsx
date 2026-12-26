@@ -58,7 +58,7 @@ export function AgentsDashboard() {
 
   return (
     // Coming back it stands where it was left; when somebody else asks by then, at the top, where they are.
-    <Page title="Agents" actions={toolbar} wide calls={board.needs.map((i) => i.id)}>
+    <Page title="Agents" actions={toolbar} wide calls={board.needs.map((i) => `${i.id} ${i.s.status_since}`)}>
       {inbox.counts.all === 0 ? (
         !workspaces?.length ? (
           <Welcome offline={offline} />
