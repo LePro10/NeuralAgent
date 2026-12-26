@@ -57,6 +57,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - Pictures open out of their place in the chat; a zoomed one can no longer get lost, a dark one with a clear background can be seen.
 - On the phone a chat opens at its end, and its last line is no longer behind the message field.
 - **Keys in a terminal always arrive in the order you typed them**, also on a slow connection or a busy computer. Typed while the connection drops, they arrive once it is back, none twice; if the computer was away for longer, the app says that they were not sent.
+- **Two tabs in one browser no longer sign each other out.** With the web app open twice, both could land on the sign-in page after a while.
+- **Adding the same phone or browser again no longer fills your device list**: it takes its old place, and leftover entries of it disappear.
 - If the background service restarts while you type a command, the rest of the line is dropped and the app says so. Half a command never runs.
 - A program that does not read its input no longer holds up typing in other terminals, and pasting more than 8 MB says so instead of dropping the connection again and again.
 - **Long lines survive a narrow screen:** opening a terminal on your phone or in a small pane no longer cuts off its output for good.

@@ -6,7 +6,7 @@
 //
 // Needs `cargo build -p na-daemon` and Chromium (`pnpm exec playwright-core install chromium`).
 // With a web build (`pnpm --filter @neuralagent/web build`) and a relay built with
-// `--features test-login` it also signs in on the web remote and walks through it.
+// `--features test-login` it also signs in on the web remote and walks through it, and checks that two tabs stay signed in.
 import "../net/self.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -42,8 +42,10 @@ try {
   rmSync(home, { recursive: true, force: true });
   rmSync(`${home}-ws`, { recursive: true, force: true });
 }
-if (existsSync(join(ROOT, "apps/web/dist/app/index.html")) && existsSync(relayBin())) run("web remote", "web-remote.mjs", "--relay-port", o["relay-port"], ...shared);
-else if (process.env.CI) failed.push("web remote (no web build or relay)");
+if (existsSync(join(ROOT, "apps/web/dist/app/index.html")) && existsSync(relayBin())) {
+  run("web remote", "web-remote.mjs", "--relay-port", o["relay-port"], ...shared);
+  run("two tabs of one browser", "web-tabs.mjs", "--relay-port", o["relay-port"], "--out", out);
+} else if (process.env.CI) failed.push("web remote (no web build or relay)");
 else console.log("\n== web remote: left out (no web build or relay)");
 console.log(failed.length ? `\nUI check failed: ${failed.join(", ")}` : "\nUI check passed");
 process.exit(failed.length ? 1 : 0);
