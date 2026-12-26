@@ -1,5 +1,5 @@
 // What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrote.
-import { chat, LOOK, press, rises, scrollTo, still, there, way } from "../talk.mjs";
+import { chat, leap, LOOK, press, rises, scrollTo, still, there, way } from "../talk.mjs";
 import { sleep } from "../../lib.mjs";
 
 const see = (what) => `${LOOK} return ${what};`;
@@ -119,8 +119,7 @@ export const cases = [
           w.say(`All done. ${LONG}`);
         }, 900);
         t.ok(rises(seen), `the line came down: ${way(seen)}`);
-        const steps = seen.map((y, i) => (i ? seen[i - 1] - y : 0));
-        t.ok(Math.max(...steps) < 60, `one frame moved it by ${Math.max(...steps).toFixed(0)} px`);
+        t.ok(leap(seen) < 0.97, `one frame took ${(leap(seen) * 100).toFixed(0)} % of a way up: ${way(seen)}`);
       } finally {
         await w.rest();
       }

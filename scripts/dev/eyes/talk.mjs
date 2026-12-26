@@ -107,6 +107,22 @@ export const ROW = "button.fg-tool-step__row, .fg-cc-subagent__row, .fg-agent-ms
 
 /** All the same, give or take what the screen rounds. */
 export const still = (v) => v.length > 3 && Math.max(...v) - Math.min(...v) < 1;
+/**
+ * The largest part of one movement (px over `least`) that a single frame took: 1 is a jump.
+ * (The compositor draws a glide by the clock and goes on while the page is busy, so a look after 60 ms rightly
+ * finds most of the way done: pixels per frame say nothing.)
+ */
+export const leap = (v, least = 24) => {
+  let most = 0;
+  let [from, big] = [v[0], 0];
+  for (let i = 1; i < v.length; i++) {
+    big = Math.max(big, Math.abs(v[i] - v[i - 1]));
+    if (i < v.length - 1 && Math.abs(v[i + 1] - v[i]) > 0.05) continue;
+    if (Math.abs(v[i] - from) > least) most = Math.max(most, big / Math.abs(v[i] - from));
+    [from, big] = [v[i], 0];
+  }
+  return most;
+};
 /** Only ever up (or still). */
 export const rises = (v) => v.every((y, i) => !i || y - v[i - 1] < 1);
 /** A way as a list, each place once. */
