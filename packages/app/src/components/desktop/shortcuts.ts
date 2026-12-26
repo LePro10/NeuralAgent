@@ -49,8 +49,14 @@ export function useWindowKeys(keys: WindowKeys) {
 
 const FRONT_PANE = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind]) .na-pane[data-focused]";
 
-/** Moves the keyboard before the letter (or ⌘V) lands, so the first one is not lost. */
-export function useTypedToPane() {
+/** `over`: the palette is open. As it goes, the pane in front takes the keyboard from it. */
+export function useTypedToPane(over: boolean) {
+  const was = useRef(over);
+  useEffect(() => {
+    if (was.current && !over) requestAnimationFrame(() => (document.activeElement === document.body || document.activeElement?.closest(".fg-command")) && focusField(document.querySelector(FRONT_PANE)));
+    was.current = over;
+  }, [over]);
+  // Moves the keyboard before the letter (or ⌘V) lands, so the first one is not lost.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target !== document.body || e.altKey) return;

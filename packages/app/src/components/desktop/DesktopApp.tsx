@@ -171,10 +171,10 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
 
   // ── palette and keys ──
   const [palette, setPalette] = useState(false);
+  useTypedToPane(palette);
   // What was typed on the sidebar's search field starts the palette's.
   const [words, setWords] = useState("");
   const search = useCallback((typed: string) => (setWords(typed), setPalette(true)), []);
-  useTypedToPane();
   useWindowKeys({
     palette: () => (palette ? setPalette(false) : search("")),
     // ⌘, opens Settings and closes it again.
