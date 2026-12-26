@@ -28,18 +28,17 @@ import {
   Menu,
   PencilIcon,
   PlusIcon,
-  SquareGrid2x2Icon,
   Tabs,
   Tooltip,
   XmarkIcon,
   useContextMenu,
-  useElementWidth,
   type MenuEntry,
 } from "fluid-goo";
-import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { focusField, keysStay } from "../../lib/keyboard";
 import { panes } from "../../lib/layout";
 import { TitleText } from "../desktop/PageFrame";
+import { onSlide, sliding } from "../desktop/slide";
 import { useCatalogSheet, useChanges, useDaemon, useUi } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
 import { useAgentChoices } from "../EmptyPane";
@@ -47,7 +46,7 @@ import { choiceDetails } from "./agents";
 import { useFilesSupported } from "../files/support";
 import { useOffline } from "../phone/ConnectionBanner";
 import { combo, KEYS, shortcut } from "./keys";
-import { RowsIcon } from "./paneMenu";
+import { EvenIcon, LayoutIcon, RowsIcon } from "./paneMenu";
 import { twinNumbers } from "./twins";
 import { sessionsOf, useWorkspaceSessions, type WorkspaceApi } from "./useWorkspace";
 
@@ -55,6 +54,10 @@ import { sessionsOf, useWorkspaceSessions, type WorkspaceApi } from "./useWorksp
 const PRESETS = [2, 4, 6, 9, 16];
 /** The id prefix of the tabs (`<prefix>-tab-<id>`), so a right-click finds its tab. */
 export const TAB_PREFIX = "na-wstab";
+/** A name cut shorter than this no longer tells one from another. */
+const READABLE = 96;
+/** What cuts the names of the bar with dots: the project's, the lone agent's, the project's beside that. */
+const NAMES = ".na-bar__title-text, .na-pane__title-text, .na-pane__title .fg-inline-edit__read, .na-pane__where";
 const tabIdOf = (el: Element | null) => el?.closest("[role=tab]")?.id.slice(`${TAB_PREFIX}-tab-`.length) ?? null;
 
 
@@ -68,7 +71,6 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
 }) {
   const { layout, tab, ops } = api;
   const bar = useRef<HTMLDivElement>(null);
-  const width = useElementWidth(bar);
   const name = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.name) ?? "";
   const git = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.git);
   const sessions = useWorkspaceSessions(workspaceId);
@@ -81,29 +83,42 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   const lastClicked = useRef<string | null>(null);
   const strip = useRef<HTMLDivElement>(null);
 
-  // When the bar runs out of room the tabs give way first (they shrink to their minimum and
-  // scroll); only a bar that still overflows then folds its labels: 1 = the branch shows just its
-  // count, 2 = "New agent" shows just its symbol. A label comes back once the bar is wider than
-  // where it folded (no flicker at the edge); new tabs or a new branch start over.
-  const [fold, setFold] = useState(0);
-  const foldedAt = useRef<number[]>([]);
+  // When the bar runs out of room, names and tabs give way first, down to what can still be read; then the buttons
+  // fold their labels: 1 = the branch shows just its count, 2 = "New agent" shows just its symbol (workspace.css
+  // `[data-fold]`); then the project's name goes from beside the agent's (`data-tight`), and the name that is left gives
+  // the rest. The buttons themselves always stay. What the bar shows follows from its room and its words alone, tried
+  // out anew each time: it remembers nothing, so it cannot get stuck.
+  const fold = useCallback(() => {
+    const el = bar.current;
+    if (!el?.clientWidth) return;
+    const names = [...el.querySelectorAll<HTMLElement>(NAMES)];
+    const fits = () => el.scrollWidth <= el.clientWidth + 1 && names.every((n) => !n.clientWidth || n.clientWidth >= Math.min(n.scrollWidth, READABLE));
+    for (const step of ["0", "1", "2", "0 tight", "1 tight", "2 tight"]) {
+      el.dataset.fold = step[0];
+      el.toggleAttribute("data-tight", step.length > 1);
+      if (fits()) break;
+    }
+  }, []);
+  // The tab in front is in sight, however narrow the strip gets.
+  const showTab = useCallback(() => strip.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ inline: "nearest", block: "nearest" }), []);
+  useLayoutEffect(fold);
   const tabCount = layout?.tabs.length ?? 0;
-  const branchKey = git ? `${git.branch}:${git.changed}` : "";
-  useLayoutEffect(() => {
-    foldedAt.current = [];
-    setFold(0);
-  }, [tabCount, branchKey, lone]);
+  useLayoutEffect(showTab, [showTab, tab?.id, tabCount]);
+  const there = !!layout && !!tab;
   useLayoutEffect(() => {
     const el = bar.current;
-    if (!el || width === 0) return;
-    if (el.scrollWidth > el.clientWidth + 1 && fold < 2) {
-      foldedAt.current[fold] = width;
-      setFold(fold + 1);
-    } else if (fold > 0 && width > (foldedAt.current[fold - 1] ?? Infinity) + 8) setFold(fold - 1);
-  });
-
-  // The tab in front is in sight, however narrow the strip gets.
-  useLayoutEffect(() => strip.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ inline: "nearest", block: "nearest" }), [width, fold, tab?.id, tabCount]);
+    if (!el) return;
+    const fit = () => (fold(), showTab());
+    const ro = new ResizeObserver(() => !sliding() && fit());
+    ro.observe(el);
+    // While the sidebar goes the bar has the words that fit at both ends of the way.
+    const off = onSlide((when) => {
+      const was = el.dataset.fold ?? "0";
+      fit();
+      if (when === "start" && was > el.dataset.fold!) el.dataset.fold = was;
+    });
+    return () => (ro.disconnect(), off());
+  }, [there, fold, showTab]);
 
   const tabMenu = (t: Tab | undefined): MenuEntry[] =>
     t
@@ -166,8 +181,6 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   const changed = git?.changed ?? 0;
   const branchLabel = git ? `${git.branch}${changed ? ` · ${changed}` : ""}` : "";
   const gitTitle = git && `${git.branch}: ${changed === 1 ? "1 changed file" : `${changed || "no"} changed files`}. Show changes`;
-  const wide = fold < 1;
-  const newLabel = fold < 2;
 
   // Short enough never to scroll (a desktop menu stops at 360 px, and a menu that scrolls flashes
   // its scrollbar under the pointer): no headings, and the tab's other actions live on the tab
@@ -176,7 +189,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   const layoutItems: MenuEntry[] = [
     { label: "Split right", icon: <ColumnsIcon />, shortcut: shortcut("splitRight"), onSelect: () => ops.split("row") },
     { label: "Split down", icon: <RowsIcon />, shortcut: shortcut("splitDown"), onSelect: () => ops.split("column") },
-    { label: "Even out", icon: <SquareGrid2x2Icon />, disabled: count < 2, onSelect: ops.evenOut },
+    { label: "Even out", icon: <EvenIcon />, disabled: count < 2, onSelect: ops.evenOut },
     { separator: true },
     ...PRESETS.map((n) => ({
       label: `${n} panes`,
@@ -285,7 +298,13 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
           <Hint label={gitTitle ?? ""}>
             <GlassGroupButton
               icon={<ArrowTriangleBranchIcon />}
-              label={wide ? <span className="na-wsbar__branch">{branchLabel}</span> : changed ? <span className="na-wsbar__count">{changed}</span> : undefined}
+              className={changed ? undefined : "na-wsbar__quiet"}
+              label={
+                <>
+                  <span className="na-wsbar__branch">{branchLabel}</span>
+                  {!!changed && <span className="na-wsbar__count">{changed}</span>}
+                </>
+              }
               aria-label={gitTitle ?? undefined}
               onClick={() => showChanges(workspaceId)}
             />
@@ -300,7 +319,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
           aria-label="Layout"
           placement="bottom-end"
           items={layoutItems}
-          trigger={<GlassGroupButton icon={<SquareGrid2x2Icon />} aria-label="Layout" title="Layout" data-new-tab={tabbed ? undefined : true} />}
+          trigger={<GlassGroupButton icon={<LayoutIcon />} aria-label="Layout" title="Layout" data-new-tab={tabbed ? undefined : true} />}
         />
       </GlassGroup>
       {/* Out of reach, an agent cannot start (the window's banner says why). */}
@@ -310,8 +329,8 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
           placement="bottom-end"
           items={agentItems}
           trigger={
-            <Button variant="ghost" size="sm" className="na-wsbar__new" leadingIcon={<PlusIcon />} aria-label={newLabel ? undefined : "New agent"} title={`New agent (${shortcut("newAgent")} opens a new pane with the choice)`} data-tour="new-agent">
-              {newLabel ? "New agent" : undefined}
+            <Button variant="ghost" size="sm" className="na-wsbar__new" leadingIcon={<PlusIcon />} aria-label="New agent" title={`New agent (${shortcut("newAgent")} opens a new pane with the choice)`} data-tour="new-agent">
+              New agent
             </Button>
           }
         />

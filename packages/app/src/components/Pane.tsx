@@ -300,6 +300,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       className="na-pane"
       data-alone={alone || undefined}
       data-chat={chat || undefined}
+      data-launcher={isLauncher || undefined}
       data-pane-id={paneId}
       data-tour={index === 0 ? "pane" : undefined}
       data-focused={focused || undefined}

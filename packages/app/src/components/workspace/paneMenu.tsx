@@ -52,6 +52,21 @@ export function paneTitle(content: PaneContent | undefined, session: Session | u
 // fluid-goo gap: no "rows" / split-down symbol next to ColumnsIcon.
 export const RowsIcon = () => <ColumnsIcon style={{ rotate: "90deg" }} />;
 
+/** A window with its panes. (Four squares are the Agents page.) */
+// fluid-goo gap: no symbol for a window's layout, none for panes of one size.
+export const LayoutIcon = () => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <rect x="3" y="4.5" width="18" height="15" rx="3.5" />
+    <path d="M12 4.5v15M12 12h9" />
+  </svg>
+);
+export const EvenIcon = () => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <rect x="3" y="4.5" width="18" height="15" rx="3.5" />
+    <path d="M9 4.5v15M15 4.5v15" />
+  </svg>
+);
+
 export function paneMenu({ client, session, sid, isClaude, claudeView, zoomed, actions, compact, shown, onRename, onChanges }: {
   client: DaemonClient;
   session: Session | undefined;
