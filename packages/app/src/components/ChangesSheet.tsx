@@ -8,6 +8,7 @@ import { ArrowClockwiseIcon, ArrowTriangleBranchIcon, Banner, Button, Drawer, Em
 import { Dialog } from "./Dialog";
 import { ChangesList, type ChangedFile, type ChangesPanelLabels } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useKeysAfter } from "../lib/keyboard";
 import { useChanges, useClient, useDaemon } from "../lib/store";
 import { useBackCloses } from "./phone/overlay";
 
@@ -39,6 +40,7 @@ export function ChangesSheet() {
   const p = target ? { workspace_id: target.workspaceId, ...(target.sessionId ? { session_id: target.sessionId } : {}) } : null;
   const key = p ? `${p.workspace_id}/${target?.sessionId ?? ""}` : "";
   useBackCloses(!!target && phone, close);
+  useKeysAfter(!!target);
   useBackCloses(asking, () => setAsking(false));
 
   const load = useCallback(async () => {

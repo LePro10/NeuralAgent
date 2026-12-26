@@ -1,7 +1,7 @@
 // Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the
 // launcher's first row); not while somebody walks the tab strip with the arrow keys: there the panes
 // change under it, and Enter goes into the one that is shown.
-import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from "react";
+import { useEffect, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 const FIELD = ".fg-composer__input, .xterm-helper-textarea, .na-picks__row[data-first], .na-browser__page";
 const WALKING = "[data-walking]";
@@ -9,9 +9,12 @@ const WALKING = "[data-walking]";
 /** The arrow keys are on their way through the tab strip: nothing else takes the keyboard now. */
 export const walkingTabs = () => !!document.activeElement?.closest(WALKING);
 
+/** What floats over the page and is open. (`open` in its attribute, `closed` while it leaves.) */
+const OVER = ':is(.fg-dialog, .fg-drawer, .fg-command)[data-state="open"]';
+
 /** Somebody writes a name in the sidebar, or in what floats over the page: a pane that is finished only now does not take the letters out of it. */
 const writingElsewhere = (me?: Element | null) => {
-  const at = document.activeElement?.closest('.na-side__rename, :is(.fg-dialog, .fg-command)[data-state="open"]');
+  const at = document.activeElement?.closest(`.na-side__rename, ${OVER}`);
   return !!at && !(me && at.contains(me));
 };
 
@@ -21,6 +24,28 @@ export const keysTaken = (me?: Element | null) => walkingTabs() || writingElsewh
 /** Whatever `el` has for letters gets them. */
 export function focusField(el: Element | null | undefined) {
   el?.querySelector<HTMLElement>(FIELD)?.focus({ preventScroll: true });
+}
+
+const FRONT_PANE = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind]) .na-pane[data-focused]";
+/** The pane in front gets the keyboard. */
+export const focusFrontPane = () => focusField(document.querySelector(FRONT_PANE));
+
+/**
+ * What floats over the page is gone, and nobody has the keyboard: the pane in front takes it. (It may have been
+ * finished while the dialog was still there, and left the keyboard in it.)
+ */
+export function useKeysAfter(open: boolean) {
+  const was = useRef(open);
+  useEffect(() => {
+    const closed = was.current && !open;
+    was.current = open;
+    if (!closed || document.documentElement.dataset.shell !== "desktop") return;
+    requestAnimationFrame(() => {
+      if (document.querySelector(OVER)) return;
+      const at = document.activeElement;
+      if (!at || at === document.body || at.closest(".fg-dialog, .fg-drawer, .fg-command")) focusFrontPane();
+    });
+  }, [open]);
 }
 
 let byPointer = false;
