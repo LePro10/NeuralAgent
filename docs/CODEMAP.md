@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (907 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (905 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -280,7 +280,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **pty.rs** (519) — One process in a pseudo terminal, mirrored by a headless VT emulator. · `struct Chunk, struct Spawn, enum PtyNote, struct Pty`
 - **remote.rs** (889) — Remote access: sign-in with the relay, the connection to it, and phones/browsers of the same · `const DEFAULT_RELAY, struct Remote, start(), relay_url(), access_token(), http(), handle(), struct Callback, callback(), impl Drop for Sess`
 - **secrets.rs** (108) — Keys the user typed in (LLM providers). Windows release builds keep them in the Credential
-- **server.rs** (484) — Local WebSocket server (127.0.0.1 only, token + Origin check). · `random_token(), ct_eq(), struct App, router(), run_client(), run_channel(), struct Conn, not_understood_res(), not_understood()`
+- **server.rs** (545) — Local WebSocket server (127.0.0.1 only, token + Origin check). · `random_token(), ct_eq(), struct App, router(), run_client(), run_channel(), struct Conn, not_understood_res(), not_understood()`
 - **service.rs** (189) — The service's side of the host that keeps it running (D59). · `const RESTART, const HANDOVER, static SHUTDOWN, init(), host_mode(), booted_at(), before_login(), system(), restart(), watch_handover()`
 - **speech.rs** (64) — Process-wide speech memory rules (D74, D75). · `const MALLOC_ENV, forget_malloc_env(), parakeet()`
 - **ssh.rs** (390) — Workspaces on other computers over SSH (D87). The system `ssh` does everything, so · `quote(), validate(), list(), parse_listing(), roots(), mkdir(), resolve(), git_summary(), launch(), known_hosts(), parse_config()`
@@ -367,7 +367,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **CallScreen.tsx** (61) — The in-call surface for Neural: orb, running time, what was heard and said, mute / speaker / end. · `CallScreen()`
 - **ChangesSheet.tsx** (209) — What changed in a workspace, or in one agent's worktree (with merge / discard for the latter). · `showFileChange(), ChangesSheet()`
 - **CoreDialog.tsx** (137) — "Ask NeuralCore": the optional link to the user's own NeuralCore (docs/notes/neuralcore.md). · `openCoreDialog, useCoreAvailable, hitsOf(), CoreDialog()`
-- **Dialog.tsx** (17) — "Nowhere": a point instead of a button. The library takes one from a press, its type only knows elements. · `NOWHERE, Dialog()`
+- **Dialog.tsx** (18) — "Nowhere": a point instead of a button. The library takes one from a press, its type only knows elements. · `NOWHERE, Dialog()`
 - **EmptyPane.tsx** (89) — An empty pane is a launcher: the installed agents as one list (workspace/AgentRows.tsx), and a tap · `useAgentChoices(), useLastAgent, EmptyPane()`
 - **EngineTile.tsx** (58) — `QuietTile(), EngineTile(), tileGlyph`
 - **FolderBrowser.tsx** (218) — Folder picker for clients without a native one (phones, browsers): browses the folders of the · `pickHostFolder(), sshLabel, sameHost, keepKeys, FolderBrowserSheet()`
@@ -646,9 +646,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **host.ts** (141) — The host computer as seen from any client (D42). Voice models and update checks are daemon · `onHostNotice(), useHostModels(), interface HostVoice, useHostVoice(), interface HostUpdateView, useHostUpdate, checkHostUpdate(), installHostUpdate(), watchHostUpdate()`
 - **inbox.test.ts** (51)
 - **inbox.ts** (48) — The phone's Agents inbox: every agent across all projects, sorted by what it needs from you. · `type InboxItem, interface Inbox, isAgent(), sectionOf(), buildInbox()`
-- **keyboard.ts** (68) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `walkingTabs, keysTaken, focusField(), focusFrontPane, useKeysAfter(), keysStayIn`
-- **keyboard.ts** (68) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `walkingTabs, keysTaken, focusField(), focusFrontPane, useKeysAfter(), keysStayIn`
-- **keyboard.ts** (68) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `walkingTabs, keysTaken, focusField(), focusFrontPane, useKeysAfter(), keysStayIn`
+- **keyboard.ts** (73) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `walkingTabs, keysTaken, focusField(), focusFrontPane, useKeysAfter(), useOwnClass, keysStayIn`
 - **last.ts** (9) — `findLastIndex` / `findLast`, which the oldest WebViews we run in do not have. · `lastIndex(), last()`
 - **launch.ts** (128) — The launch screen: one element (#na-launch, lib/launchFrame.ts) that is on screen from the first · `type LaunchPhase, MIN_MS, GRACE_MS, launch, useLaunch()`
 - **launchFrame.test.ts** (66)
@@ -899,7 +897,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## scripts/dev/eyes/checks/
 - **firstrun.mjs** (93) — The first minutes: the tour over a filled window, the welcome screen without a project, and a service that do… · `cases`
 - **palette.mjs** (128) — The command palette (cmd+K): comes up whole, finds, goes there, and leaves nothing behind. · `cases`
-- **panes.mjs** (271) — The wall: split, close, zoom, divider, dragging a pane. A pane is one thing: it is never built again, · `FRONT, tiles, focused, rest, onceTogether(), go, cases`
+- **panes.mjs** (272) — The wall: split, close, zoom, divider, dragging a pane. A pane is one thing: it is never built again, · `FRONT, tiles, focused, rest, onceTogether(), go, cases`
 - **preview.mjs** (173) — The preview: a page beside the agents, from a server of our own. · `cases`
 - **settings.mjs** (15) — Settings: the window, its sections, search. · `cases`
 - **shell.mjs** (299) — The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark. · `PLACE, wholeAllTheWay(), rest, FLOAT, comesAsOne(), cases`

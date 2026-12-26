@@ -263,6 +263,7 @@ export const cases = [
         await e.click(head((await tiles(e)).at(-1)));
         await e.key("cmd+w");
         await t.until(async () => (await tiles(e)).length < n, "an empty pane did not close");
+        await rest(e, t); // (the next head is where it will stay)
       }
       await rest(e, t);
     },

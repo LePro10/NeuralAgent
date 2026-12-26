@@ -33,6 +33,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Autopilot and its connectors are removed for good** (switched off since 0.7.0).
 
 ### Fixed
+- **Letters typed quickly into a terminal** could arrive in another order when the computer was busy.
+- Renaming an agent in the sidebar to a name with a space cut the name and sent the rest to that agent.
 - **Chats no longer get slower the longer the app is open**, with long conversations, pictures or many agents.
 - Zooming no longer stalls with more than twelve agents; closing and splitting panes no longer shrinks them.
 - No black window at the start when you chose light on a dark Mac.
