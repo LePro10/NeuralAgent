@@ -51,8 +51,8 @@ const VIEWS = {
   phone: { view: "phone", w: 320, h: 694, dpr: 3, q: "" },
 };
 
-/** The site never shows the app's travelling colours; the caret of a field nobody types in would blink on its own. */
-const QUIET = `.fg-ai-shimmer, .fg-ai-word, .fg-ai-text, .fg-agent-msg__thinking-toggle > span, .fg-tool-step__title-text, .fg-session-status__label { background: none !important; color: inherit !important; -webkit-text-fill-color: currentColor !important; animation: none !important } .cc-say--comes::after { content: none !important } * { caret-color: transparent !important }`;
+/** The site never shows the app's travelling colours, nor the shortcut on Allow (very large, the word would look out of the middle); the caret of a field nobody types in would blink on its own. */
+const QUIET = `.fg-ai-shimmer, .fg-ai-word, .fg-ai-text, .fg-agent-msg__thinking-toggle > span, .fg-tool-step__title-text, .fg-session-status__label { background: none !important; color: inherit !important; -webkit-text-fill-color: currentColor !important; animation: none !important } .cc-say--comes::after, [data-mod] .fg-ask__actions .fg-button--primary::after { content: none !important } * { caret-color: transparent !important }`;
 
 /** The demo's site answers on the address a dev server has. */
 const serveHouse = (page) =>
