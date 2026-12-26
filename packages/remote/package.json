@@ -4,7 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./exclusive": "./src/exclusive.ts"
+    "./shared": "./src/shared.ts"
   },
   "scripts": {
     "typecheck": "tsc -p . --noEmit",

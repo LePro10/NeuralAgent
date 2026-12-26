@@ -3,15 +3,11 @@
 // the local WebSocket. Shared by the web remote (/app) and the Android app.
 import { b64, clientStart, exportPublic, fingerprint, generateStaticKey, importPrivateRaw, unb64, type Session } from "@neuralagent/crypto";
 import { drainedBy, SEND_STALL, type Transport } from "@neuralagent/protocol";
-import { exclusive } from "./exclusive.ts";
+import { exclusive, type Store } from "./shared.ts";
+
+export { localStore, type Store } from "./shared.ts";
 
 // ───────────── storage ─────────────
-
-/** Small string storage (localStorage on the web, memory in tests). All tabs of a browser share it. */
-export interface Store {
-  get(key: string): Promise<string | null>;
-  set(key: string, value: string | null): Promise<void>;
-}
 
 /** Keeps this device's X25519 key; on the web a non-extractable key in IndexedDB. */
 export interface KeyStore {
@@ -27,13 +23,6 @@ export function memoryStore(): Store {
   return {
     get: async (k) => m.get(k) ?? null,
     set: async (k, v) => void (v === null ? m.delete(k) : m.set(k, v)),
-  };
-}
-
-export function localStore(prefix = "na-remote:"): Store {
-  return {
-    get: async (k) => localStorage.getItem(prefix + k),
-    set: async (k, v) => (v === null ? localStorage.removeItem(prefix + k) : localStorage.setItem(prefix + k, v)),
   };
 }
 
@@ -83,7 +72,7 @@ export function webKeyStore(fallback: Store, name = "neuralagent-remote"): KeySt
     load: async () => {
       const k = await idbGet();
       if (k?.privateKey) return k;
-      const d = await fallback.get("key");
+      const d = await (fallback.latest ?? fallback.get)("key");
       return d ? importPrivateRaw(unb64(d)) : null;
     },
     save: async (k) => {
@@ -209,12 +198,16 @@ export class RemoteAccount {
   }
 
   private alone<T>(f: () => Promise<T>): Promise<T> {
-    return exclusive("na-remote:account", f);
+    return exclusive("na-remote:account", async () => {
+      await this.sync(true);
+      return f();
+    });
   }
 
   /** What is stored now; another tab may have renewed it, signed out or signed in. */
-  private async sync(): Promise<Saved | null> {
-    const raw = await this.o.store.get("account");
+  private async sync(latest = false): Promise<Saved | null> {
+    const { store } = this.o;
+    const raw = latest && store.latest ? await store.latest("account") : await store.get("account");
     if (raw !== this.raw) this.adopt(raw, raw ? (JSON.parse(raw) as Saved) : null);
     return this.saved;
   }
@@ -236,7 +229,7 @@ export class RemoteAccount {
 
   /** Changes a part of what is stored, whatever other tabs did to the rest. */
   private change(f: (now: Saved | null) => Saved | null) {
-    return this.alone(async () => this.write(f(await this.sync())));
+    return this.alone(() => this.write(f(this.saved)));
   }
 
   /** The key the computers check in every handshake; created on first use. */
@@ -342,7 +335,7 @@ export class RemoteAccount {
   }
 
   private async refresh(): Promise<string> {
-    let s = await this.sync();
+    let s = this.saved;
     while (s) {
       // Pairing in this tab may have brought a new one while this waited.
       const have = this.validAccess();

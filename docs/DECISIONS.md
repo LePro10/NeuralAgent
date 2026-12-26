@@ -1531,8 +1531,12 @@ stand-in for each address in the code only covers the addresses somebody thought
 - **The store is the truth, a tab's copy is not.** Every tab renewed with the refresh token it had read when it
   opened. The relay takes a used token for a stolen one, so with two tabs open every relay restart signed the
   browser out. Now whoever renews or changes the stored sign-in reads it first and does it alone
-  (`packages/remote/src/exclusive.ts`: Web Locks; without them only in order within one tab, but every browser
-  that can make the app's keys has them). The admin area uses the same lock.
+  (`packages/remote/src/shared.ts`: Web Locks; without them only in order within one tab, but every browser
+  that can make the app's keys has them). The admin area does the same.
+- **The lock alone is not enough**: in WebKit the next tab can get the lock before the value in localStorage, and
+  then renews with the old token (two tabs renewing at once were signed out after a few rounds). Each write leaves a
+  fingerprint of the value in IndexedDB, which has no such delay, and whoever takes the lock waits for the value
+  that fits. The value itself stays in localStorage, so older versions of the page still find it.
 - **What counts as theft has not changed.** Alternative: let the relay accept the previous token for a few
   seconds. Rejected: a thief gets the same seconds, and the tabs are ours to put in order.
 - **A device is its key.** Signing in or pairing again with the same key, kind and account takes over the entry in

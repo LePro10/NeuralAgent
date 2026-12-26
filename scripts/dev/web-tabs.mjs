@@ -1,10 +1,11 @@
 // Two tabs of one browser stay signed in: the web remote (/app) and the admin area against a local relay
-// (test sign-in), in Chromium. The relay restarts (which makes every tab renew its sign-in), the browser
-// pairs again and again, somebody uses a copied token. Red when a tab is signed out that should not be,
-// when pairing fills the device list, or when the copy goes unnoticed.
+// (test sign-in). The relay restarts (which makes every tab renew its sign-in), the browser pairs again and
+// again, somebody uses a copied token. Red when a tab is signed out that should not be, when pairing fills
+// the device list, or when the copy goes unnoticed. In headless WebKit the page hangs after the test sign-in.
 //
 //   pnpm --filter @neuralagent/web build && cargo build -p na-relay --features test-login
-//   node scripts/dev/web-tabs.mjs [--relay-port 8092] [--out dir] [--dist dir]   (NA_RELAY_BIN: another relay)
+//   node scripts/dev/web-tabs.mjs [--relay-port 8092] [--out dir] [--dist dir]
+//                                 [--engine chromium|webkit|firefox]   (NA_RELAY_BIN: another relay)
 //
 // Part of `pnpm check:ui`. No daemon: the computer is a device that only exists at the relay.
 import "../net/self.mjs";
@@ -19,6 +20,7 @@ const { values: o } = parseArgs({
   options: {
     "relay-port": { type: "string", default: "8092" },
     out: { type: "string", default: join(ROOT, "research-local/shots/tabs") },
+    engine: { type: "string", default: "chromium" },
     dist: { type: "string", default: join(ROOT, "apps/web/dist") },
   },
 });
@@ -120,7 +122,7 @@ const shot = (p, name) => p.screenshot({ path: join(out, `${name}.png`) });
 try {
   await startRelay();
   await signInHost();
-  browser = await launchBrowser("chromium");
+  browser = await launchBrowser(o.engine);
   const first = await openPage(browser, "laptop", { errors });
   ctx = first.ctx;
   const a = watch(first.p);

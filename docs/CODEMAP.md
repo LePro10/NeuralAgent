@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (812 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (813 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -99,7 +99,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **Usage.tsx** (68) — `Usage()`
 - **Users.tsx** (262) — `Devices(), Users()`
 - **api.test.ts** (62) — Two admin tabs share one sign-in and renew it without the relay taking one of them for a thief.
-- **api.ts** (364) — Typed client for the relay's JSON API (same origin). The access token lives in memory only; · `interface User, interface Device, type DayStats, interface Count, interface Installs, interface Stats, type ReportStatus, interface Report, interface ReportAnswer, interface ReportDetail, type KeyScope, interface ApiKey, interface AuditEntry, interface Session` +12
+- **api.ts** (371) — Typed client for the relay's JSON API (same origin). The access token lives in memory only; · `interface User, interface Device, type DayStats, interface Count, interface Installs, interface Stats, type ReportStatus, interface Report, interface ReportAnswer, interface ReportDetail, type KeyScope, interface ApiKey, interface AuditEntry, interface Session` +12
 - **charts.tsx** (53) — Counter views on Fluid Goo's Charts and Settings rows. · `DayChart(), DayKeyChart(), CountList()`
 - **countries.ts** (39) — Country helpers: flag emoji from a 2-letter code and a display name. · `flag(), countryName(), countryTag, countryLabel`
 - **format.ts** (23) — `bytes(), ago(), date`
@@ -665,9 +665,10 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **index.ts** (5) — `apply`
 
 ## packages/remote/src/
-- **exclusive.ts** (16) — One tab at a time: what several tabs of a browser read, change and write back together. · `exclusive()`
-- **index.ts** (837) — Remote client for phones and browsers: the account at the relay, pairing, the relay · `interface Store, interface KeyStore, memoryStore(), localStore(), memoryKeyStore(), webKeyStore(), type AccountStatus, interface RelayUser, interface RelayDevice, class RemoteError, interface AccountOptions, class RemoteAccount, type LinkStatus, RELAY_PING_EVERY` +5
+- **index.ts** (830) — Remote client for phones and browsers: the account at the relay, pairing, the relay · `localStore, interface KeyStore, memoryStore(), memoryKeyStore(), webKeyStore(), type AccountStatus, interface RelayUser, interface RelayDevice, class RemoteError, interface AccountOptions, class RemoteAccount, type LinkStatus, RELAY_PING_EVERY, RELAY_PING_TIMEOUT` +4
 - **link.test.ts** (132) — Stands in for the browser's WebSocket; the test plays the relay.
+- **shared.test.ts** (80) — The tab whose turn it is sees what the tab before it wrote, also when localStorage is late.
+- **shared.ts** (84) — What the tabs of one browser share: small values in localStorage, and taking turns with them. · `interface Store, exclusive(), localStore()`
 - **tabs.test.ts** (337) — Several tabs of one browser share one sign-in: they stay signed in while they renew it in turn or at
 
 ## packages/ui/ui/
@@ -801,7 +802,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **ui-check.mjs** (52) — The UI check of CI, and of a change before it is done: starts its own environment, opens every
 - **web-push.mjs** (132) — Web Push in Chromium: the web remote (/app) against a local relay (test sign-in) + daemon, with
 - **web-remote.mjs** (134) — The web remote (/app, also what the Android app loads) in a browser against a local relay
-- **web-tabs.mjs** (207) — Two tabs of one browser stay signed in: the web remote (/app) and the admin area against a local relay
+- **web-tabs.mjs** (209) — Two tabs of one browser stay signed in: the web remote (/app) and the admin area against a local relay
 - **wv.mjs** (21) — Evaluate JS in the Android app's WebView over raw CDP and print the result + recent console.
 
 ## scripts/dev/macos/
