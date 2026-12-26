@@ -893,8 +893,19 @@ body[data-pane-drag] * {
 }
 
 /* ------------------------------------------------------------------ add a workspace */
+/* Room for the three buttons in one row, each with its whole name; the last one takes a long folder's name. */
+.na-add-dialog {
+  --fg-dialog-w: 520px;
+}
+
+.na-add__foot > :not(:last-child) {
+  flex: none;
+}
+
 .na-add {
   display: grid;
+  /* (A long folder name gets shorter; the dialog does not get wider than itself.) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -905,13 +916,13 @@ body[data-pane-drag] * {
 }
 
 .na-add__tree {
-  min-height: 260px;
+  min-height: 300px;
 }
 
 .na-add__wait {
   display: grid;
   place-items: center;
-  height: 260px;
+  height: 300px;
 }
 
 .na-add__foot {
@@ -920,6 +931,6 @@ body[data-pane-drag] * {
   gap: 8px;
 }
 
-.na-add__space {
+.na-add__foot > .na-add__space {
   flex: 1;
 }
