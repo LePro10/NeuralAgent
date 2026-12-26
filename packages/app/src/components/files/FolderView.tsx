@@ -32,7 +32,7 @@ import { uploadInto } from "./api";
 import { UploadStopped, uploadWords } from "./upload";
 import { GitMark } from "./FileIcon";
 import { useDrafts, pathOfDraft } from "./drafts";
-import { useFileSearch, useFolder } from "./hooks";
+import { useFileSearch, useFilesStamp, useFolder, useFolderFollows } from "./hooks";
 import { dirOf, filterEntries, formatDate, formatSize, moveBetween, relPath, type SortKey, sortEntries } from "./model";
 import { useFilePrefs } from "./prefs";
 
@@ -54,8 +54,8 @@ export interface FolderViewProps {
   actions: FileActions;
   /** The row that is lit (desktop): the open file, the one just left, the folder just come out of. */
   selected?: string;
-  /** Changes when files may have changed: the folder is read again, quietly. */
-  stamp?: string;
+  /** The project it belongs to: the list follows what happens there. */
+  workspaceId: string;
   onOpenFolder: (path: string) => void;
   onOpenFile: (entry: FileEntry) => void;
   /** Desktop: Backspace / ⌘↑ goes to the folder above. */
@@ -66,16 +66,11 @@ export interface FolderViewProps {
   onListing?: (l: FileListing | null) => void;
 }
 
-export function FolderView({ path, phone, actions, selected, stamp, onOpenFolder, onOpenFile, onUp, onListing, slot }: FolderViewProps) {
+export function FolderView({ path, phone, actions, selected, workspaceId, onOpenFolder, onOpenFile, onUp, onListing, slot }: FolderViewProps) {
   const client = useClient();
   const { sort, hidden, setSort, setHidden } = useFilePrefs();
-  const { listing, error, late, reload } = useFolder(path, hidden);
-  const stamped = useRef(stamp);
-  useEffect(() => {
-    if (stamped.current === stamp) return;
-    stamped.current = stamp;
-    reload();
-  }, [stamp, reload]);
+  const { listing, error, late, reload, took } = useFolder(path, hidden);
+  useFolderFollows(reload, useFilesStamp(workspaceId), took);
   const [query, setQuery] = useState("");
   const search = useFileSearch(path, query, hidden);
   const upload = useRef<HTMLInputElement>(null);

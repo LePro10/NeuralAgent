@@ -44,7 +44,7 @@ import type { FileActions, Fetch } from "./actions";
 import { readPiece, readWhole, saveText } from "./api";
 import { CodeView } from "./CodeView";
 import { draftKey, outText, useDrafts } from "./drafts";
-import { useFile, useFolder } from "./hooks";
+import { useFile, useFolder, useFilesStamp } from "./hooks";
 import { showFileChange } from "../ChangesSheet";
 import { MAX_MEDIA, MAX_TEXT, dirOf, formatDate, formatSize, kindOf, langOf, lineCount, linesText, linkedPath, relativeLinks } from "./model";
 import { useFilePrefs } from "./prefs";
@@ -73,9 +73,10 @@ export function FileViewer({
 }) {
   const client = useClient();
   const platform = usePlatform();
-  const { file, shown, error, progress, loadAll, fetchBlob, reload, replace } = useFile(path);
+  const seen = useOnScreen();
+  const { file, shown, error, gone, progress, loadAll, fetchBlob, reload, replace } = useFile(path, seen ? (platform.kind === "desktop" ? 2000 : 6000) : 0);
   useLayoutEffect(() => onShown?.(shown), [shown, onShown]);
-  const changed = useChangedState(shown ?? path, file?.head.path);
+  const changed = useChangedState(workspaceId, shown ?? path, file?.head);
   const prefs = useFilePrefs();
   const wrap = prefs.wrap ?? phone;
   const [source, setSource] = useState(false);
@@ -87,6 +88,9 @@ export function FileViewer({
   const [conflict, setConflict] = useState(false);
   const [discard, setDiscard] = useState(false);
   const editor = useRef<CodeEditorHandle>(null);
+  const reading = useRef<HTMLDivElement>(null);
+  /** How far down it was scrolled when reading became writing, or the other way round. */
+  const place = useRef(0);
   useBackCloses(conflict, () => setConflict(false));
   useBackCloses(discard, () => setDiscard(false));
   useEffect(() => setSource(false), [at]);
@@ -99,6 +103,27 @@ export function FileViewer({
   const plain = file?.text?.replace(/\r\n/g, "\n") ?? "";
   const type = (text: string) => draft && setDraft(key, { ...draft, text, dirty: text !== plain });
 
+  // An agent changed the file under the editor. Nothing typed yet: the editor shows the new one. With words typed
+  // `file` is their version (what Discard leads to), and the row says that there is one.
+  const theirs = !!file && !!draft && !saving && file.src === at && file.head.mtime !== draft.mtime;
+  useEffect(() => {
+    if (!theirs || !file.complete || (draft.dirty && draft.text !== plain)) return;
+    const el = editor.current?.textarea;
+    stand.current = { caret: el?.selectionStart ?? 0, top: scrollerOf(el)?.scrollTop ?? 0 };
+    setDraft(key, { text: plain, mtime: file.head.mtime, crlf: file.text?.includes("\r\n"), dirty: false });
+  });
+  // (Another text in the field sends the caret to its end.)
+  const stand = useRef<{ caret: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const was = stand.current;
+    const el = editor.current?.textarea;
+    if (!was || !el) return;
+    stand.current = null;
+    el.setSelectionRange(was.caret, was.caret);
+    const box = scrollerOf(el);
+    if (box) box.scrollTop = was.top;
+  }, [draft?.text]);
+
   const save = async (force = false) => {
     if (!file || !draft) return;
     setSaving(true);
@@ -106,6 +131,7 @@ export function FileViewer({
       const out = outText(draft);
       const saved = await saveText(client, file.head.path, out, force ? undefined : draft.mtime);
       replace(file.src, out, saved);
+      place.current = scrollerOf(editor.current?.textarea)?.scrollTop ?? 0;
       // (What was typed while it was on its way is not saved yet.)
       const now = useDrafts.getState().all[key];
       setDraft(key, now && now.text !== draft.text ? { ...now, mtime: saved.mtime, dirty: true } : undefined);
@@ -124,8 +150,22 @@ export function FileViewer({
       toast("Loading the whole file first…", { tone: "neutral" });
       return;
     }
+    // Writing goes on where reading was: the same lines in view, the caret in the first of them.
+    const from = scrollerOf(reading.current);
+    place.current = from?.scrollTop ?? 0;
+    const box = from?.getBoundingClientRect();
+    const line = box && place.current ? document.elementFromPoint(box.left + box.width / 2, box.top + 24)?.closest<HTMLElement>(".fv-line")?.dataset.n : undefined;
+    const n = Number(line ?? 1) - 1;
+    const caret = n > 0 ? plain.split("\n", n).join("\n").length + 1 : 0;
     setDraft(key, { text: plain, mtime: file.head.mtime, crlf: file.text?.includes("\r\n"), dirty: false });
-    setTimeout(() => editor.current?.focus(), 0);
+    setTimeout(() => {
+      editor.current?.textarea?.setSelectionRange(caret, caret);
+      editor.current?.focus();
+    }, 0);
+  };
+  const leaveEdit = () => {
+    place.current = scrollerOf(editor.current?.textarea)?.scrollTop ?? 0;
+    setDraft(key, undefined);
   };
   /** A question about the text: the keyboard goes back into it after "Cancel", "Keep editing" and Escape. */
   const ask = (open: (o: boolean) => void) => {
@@ -143,6 +183,13 @@ export function FileViewer({
       requestAnimationFrame(() => (document.activeElement === document.body || document.activeElement?.closest("[role=dialog], [role=alertdialog]")) && to.focus({ preventScroll: true }));
     }
   }, [editing]);
+  const wasEditing = useRef(editing);
+  useLayoutEffect(() => {
+    if (wasEditing.current === editing) return;
+    wasEditing.current = editing;
+    const box = scrollerOf(editing ? editor.current?.textarea : reading.current);
+    if (box) box.scrollTop = place.current;
+  }, [editing]);
   useLeaving(key, name, !phone, () => void saveKept(client, key, at, name));
   // Once a "load all" for editing lands, editing can start.
   const wantEdit = useRef(false);
@@ -159,7 +206,7 @@ export function FileViewer({
     : [formatSize(file.head.size), file.text !== null && file.complete ? linesText(lineCount(file.text)) : null, formatDate(file.head.mtime)]
         .filter(Boolean)
         .join(" · ");
-  const note = !file || file.text === null ? undefined : editing ? (dirty ? "Not saved" : undefined) : file.lossy ? `${file.encoding ?? "Not UTF-8"}, read-only` : file.head.writable ? undefined : "Read-only";
+  const note = !file || file.text === null ? undefined : editing ? (dirty ? (gone ? "Not saved, deleted on disk" : theirs ? "Not saved, changed on disk" : "Not saved") : undefined) : file.lossy ? `${file.encoding ?? "Not UTF-8"}, read-only` : file.head.writable ? undefined : "Read-only";
 
   const more: MenuEntry[] = [
     ...(file?.text !== null && file?.kind !== "markdown" && !editing ? [{ label: wrap ? "Don't wrap lines" : "Wrap lines", icon: <Line3HorizontalIcon />, onSelect: () => prefs.setWrap(!wrap) }] : []),
@@ -171,7 +218,7 @@ export function FileViewer({
     ...actions.menu(entry, file?.blob ? async () => file.blob! : fetchBlob),
   ];
   const edit = () => ((wantEdit.current = !file!.complete), startEdit());
-  const cancel = () => (dirty ? ask(setDiscard) : setDraft(key, undefined));
+  const cancel = () => (dirty ? ask(setDiscard) : leaveEdit());
 
   /** WebKit gives a pressed button no keyboard: it has it before the sheet opens, and gets it back. */
   const changes = (from: HTMLElement) => (from.focus(), showFileChange(workspaceId, entry.path));
@@ -223,13 +270,13 @@ export function FileViewer({
 
   let body: ReactNode;
   if (!shown) body = null;
-  else if (error && !file) {
+  else if ((error && !file) || (gone && !dirty)) {
     body = (
       <EmptyState
         tone="error"
         size={phone ? "md" : "sm"}
-        title="This file cannot be opened"
-        description={error}
+        title={gone ? "This file is gone" : "This file cannot be opened"}
+        description={gone ? "It was deleted or moved on the computer." : error}
         actions={
           <>
             <Button size="sm" variant="soft" onClick={reload}>
@@ -296,14 +343,14 @@ export function FileViewer({
             <Markdown text={relativeLinks(file.text)} renderImage={picture} />
           </div>
         ) : (
-          <div className={cx("na-file__code", !wrap && "na-file__code--scroll")}>
+          <div ref={reading} className={cx("na-file__code", !wrap && "na-file__code--scroll")}>
             <CodeView text={file.text} lang={file.kind === "markdown" ? "" : langOf(name)} wrap={wrap} />
           </div>
         )}
       </>
     );
   } else if (file.url && file.kind === "image") {
-    body = <Picture key={file.url} src={file.url} name={name} />;
+    body = <Picture key={at} src={file.url} name={name} />;
   } else if (file.url && file.kind === "pdf" && !phone && platform.kind !== "android") {
     body = <Pdf key={file.url} src={file.url} name={name} />;
   } else if (file.url && file.url !== dead && file.kind === "audio") {
@@ -347,16 +394,29 @@ export function FileViewer({
         onOpenChange={setDiscard}
         size="sm"
         title="Discard your changes?"
-        actions={[{ label: "Keep editing" }, { label: "Discard", variant: "destructive", onClick: () => setDraft(key, undefined) }]}
+        actions={[{ label: "Keep editing" }, { label: "Discard", variant: "destructive", onClick: leaveEdit }]}
       />
     </>
   );
 }
 
-/** True when git says the file differs from the last commit (its folder's listing, kept from the list). */
-function useChangedState(path: string, real: string | undefined): boolean {
-  const { listing } = useFolder(dirOf(path), true);
-  return !!listing?.entries.find((e) => e.path === path || e.path === real)?.git;
+/** What scrolls the text of the open file up and down in the desktop's pane: the pane's body, or the editor's own box. */
+const scrollerOf = (el: Element | null | undefined) => el?.closest<HTMLElement>(".fg-code-editor__vscroll, .na-files .na-file__body");
+
+/** True when git says the file differs from the last commit (its folder's listing, read again when the file or git moved). */
+function useChangedState(workspaceId: string, path: string, head: { path: string; mtime: number } | undefined): boolean {
+  const { listing, reload } = useFolder(dirOf(path), true);
+  const git = useFilesStamp(workspaceId);
+  const stamp = `${path} ${head?.mtime ?? ""} ${git}`;
+  const was = useRef(stamp);
+  useEffect(() => {
+    if (was.current === stamp) return;
+    // (Another file, not another version of this one: its folder is read as it opens.)
+    const same = was.current.startsWith(`${path} `) && !was.current.startsWith(`${path}  `);
+    was.current = stamp;
+    if (same) reload();
+  }, [stamp, path, reload]);
+  return !!listing?.entries.find((e) => e.path === path || e.path === head?.path)?.git;
 }
 
 /** Leaving a file with words in it that are not saved: they stay, and that is said (once per draft). */

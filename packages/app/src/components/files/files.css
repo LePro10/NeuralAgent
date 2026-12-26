@@ -55,14 +55,15 @@
 .na-files__crumbs .fg-crumbs__list {
   flex-wrap: nowrap;
 }
+/* (Whole numbers: below 1 in sum, only that part of what is too much is given back.) */
 .na-files__crumbs .fg-crumbs__item {
-  flex: 0 1 auto;
+  flex: 0 10 auto;
 }
 .na-files__crumbs .fg-crumbs__item:has(.na-files__folded) {
   flex-shrink: 0;
 }
 .na-files__crumbs .fg-crumbs__item:last-child {
-  flex-shrink: 0.1;
+  flex-shrink: 1;
 }
 .na-files__crumbs .fg-crumbs__current {
   max-width: none;
@@ -410,7 +411,20 @@
 .na-file-page .na-file__md {
   padding: 0;
 }
+/* Lines that are not wrapped: the pane itself scrolls both ways, so its bar stands at its bottom and a swipe
+   works anywhere in it, however few lines there are. (On a phone the page scrolls, the code sideways in its box.) */
 .na-file__code--scroll {
+  flex: none;
+  align-self: flex-start;
+  min-width: 100%;
+}
+.na-files .na-file__partial {
+  position: sticky;
+  z-index: 1;
+  inset-inline-start: var(--fg-space-3);
+}
+.na-file-page .na-file__code--scroll {
+  align-self: auto;
   overflow-x: auto;
 }
 /* On a phone the code runs edge to edge (its gutter is the line numbers). */
@@ -422,6 +436,40 @@
   min-width: 9ch;
   overflow-wrap: break-word;
   word-break: normal;
+}
+/* It fades where it is cut, as a code block does: there is more that way. (Library ask: Markdown's own table.) */
+@supports (animation-timeline: scroll()) {
+  .fg-md .fg-md__table {
+    mask-image: linear-gradient(to right, transparent, black var(--na-cut-start), black calc(100% - var(--na-cut-end)), transparent);
+    animation: na-table-cut linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+@property --na-cut-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --na-cut-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes na-table-cut {
+  from {
+    --na-cut-start: 0px;
+    --na-cut-end: 32px;
+  }
+  10% {
+    --na-cut-start: 24px;
+  }
+  90% {
+    --na-cut-end: 32px;
+  }
+  to {
+    --na-cut-start: 24px;
+    --na-cut-end: 0px;
+  }
 }
 .na-file__md img {
   display: block;
@@ -541,7 +589,8 @@ img.na-file__image {
 }
 .fv-block {
   content-visibility: auto;
-  contain-intrinsic-size: auto calc(var(--fv-rows, 400) * 1.6 * 12.5px);
+  /* (Off screen it has a height, never a width of its own: the lines that are seen say how wide the file is.) */
+  contain-intrinsic-size: auto 0 auto calc(var(--fv-rows, 400) * 1.6 * 12.5px);
 }
 .fv-line {
   display: grid;

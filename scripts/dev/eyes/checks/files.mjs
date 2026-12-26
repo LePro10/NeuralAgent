@@ -404,6 +404,66 @@ export const cases = [
     },
   },
   {
+    name: "an open file follows the computer: in place, under the editor with a word about it, after Discard, deleted and back",
+    async run(e, t) {
+      await open(e, t);
+      await show(e, t, "code.ts");
+      const place = () => e.js(`return document.querySelector("${F} .na-file__body").scrollTop`);
+      await e.js(`document.querySelector("${F} .na-file__body").scrollTop = 1600; return 1`);
+      const add = (line) => writeFileSync(at(e, "code.ts"), readFileSync(at(e, "code.ts"), "utf8") + `${line}\n`);
+      add("// an agent was here");
+      await t.until(async () => (await body(e)).includes("an agent was here"), "the new line does not come by itself", 6000);
+      t.equal(await place(), 1600, "the place in the file");
+      // Writing starts where reading was, and nothing typed yet it is still the file of the computer.
+      await e.click("Edit");
+      await t.until(() => typing(e), "the editor has no keyboard");
+      const scroller = `document.querySelector("${F} .fg-code-editor__vscroll")`;
+      t.ok(Math.abs((await e.js(`return ${scroller}.scrollTop`)) - 1600) < 40, "the editor stands somewhere else");
+      const typed = () => e.js(`return document.querySelector("${F} textarea").value`);
+      add("// and again");
+      await t.until(async () => (await typed()).includes("and again"), "an editor with nothing typed keeps the old file", 6000);
+      await e.type("mine ");
+      add("// a third time");
+      const note = () => e.js(`return document.querySelector("${F} .na-file__note")?.innerText ?? ""`);
+      await t.until(async () => (await note()).includes("changed on disk"), "nothing says that the file changed", 6000);
+      t.ok((await typed()).includes("mine ") && !(await typed()).includes("a third time"), "typed words were replaced");
+      await e.click("Cancel");
+      await t.until(() => asks(e, "Discard"), "Cancel does not ask");
+      await sleep(350);
+      await e.click("Discard");
+      await t.until(async () => (await body(e)).includes("a third time"), "after Discard the old file stands there");
+      t.ok(Math.abs((await place()) - 1600) < 40, "after Discard the file stands somewhere else");
+      await calm(e, t, "the question");
+      rmSync(at(e, "code.ts"));
+      await t.until(async () => (await body(e)).includes("This file is gone"), "a deleted file stands there as if it were there", 9000);
+      writeFileSync(at(e, "code.ts"), "export const back = 1;\n");
+      await t.until(async () => (await body(e)).includes("back = 1"), "a file that is back does not come", 6000);
+      // The folder beside it follows too.
+      writeFileSync(at(e, "brand-new.txt"), "x\n");
+      await t.until(async () => (await names(e)).includes("brand-new.txt"), "a new file is not in the list", 9000);
+      await leave(e, t);
+    },
+  },
+  {
+    name: "one long line: the pane scrolls, its bar at the bottom; a wide table fades where it is cut",
+    async run(e, t) {
+      await open(e, t);
+      writeFileSync(at(e, "min.js"), `x = 1;${"call(1, 2);".repeat(3000)}`);
+      writeFileSync(at(e, "table.md"), `# T\n\n| ${"calculateMonthlyPriceWithDiscount | ".repeat(6)}\n|${"---|".repeat(6)}\n| ${"a | ".repeat(6)}\n\n| a | b |\n|---|---|\n| 1 | 2 |\n`);
+      await t.until(() => has(e, '[data-row="table.md"]'), "the new files are not in the list", 9000);
+      await show(e, t, "min.js");
+      await t.until(() => has(e, ".fv-code"), "no text", 8000);
+      const [box, inner] = await e.js(`const b = document.querySelector("${F} .na-file__body"); const c = b.querySelector(".na-file__code"); return [b.scrollWidth > b.clientWidth + 100, c.scrollWidth > c.clientWidth + 100]`);
+      t.equal([box, inner], [true, false], "what scrolls sideways (the pane, the code in it)");
+      await show(e, t, "table.md");
+      const cut = () => e.js(`return [...document.querySelectorAll("${F} .fg-md__table")].map((x) => ["--na-cut-start", "--na-cut-end"].map((v) => Math.round(parseFloat(getComputedStyle(x).getPropertyValue(v)))))`);
+      await t.until(async () => JSON.stringify(await cut()) === "[[0,32],[0,0]]", `the cut side of a wide table does not fade: ${JSON.stringify(await cut())}`);
+      await e.js(`document.querySelector("${F} .fg-md__table").scrollLeft = 9999; return 1`);
+      await t.until(async () => JSON.stringify((await cut())[0]) === "[24,0]", "at its end the fade is not on the other side");
+      await leave(e, t);
+    },
+  },
+  {
     name: "PDF, sound, film and pictures open; a file that says it is one gets a card; nothing in a file runs",
     async run(e, t) {
       await open(e, t);

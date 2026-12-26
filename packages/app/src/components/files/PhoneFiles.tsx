@@ -53,6 +53,7 @@ export function FilesFolderPage({ ws, path }: { ws: string; path?: string }) {
       <PhonePageFrame title={title} eyebrow={atRoot ? "Files" : undefined} header={crumbs.length > 1 ? <Crumbs crumbs={crumbs} onGo={(p) => goUp(ws, root, p)} /> : undefined}>
         <FolderView
           path={at}
+          workspaceId={ws}
           phone
           actions={actions}
           onListing={onListing}

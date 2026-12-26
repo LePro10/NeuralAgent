@@ -48,6 +48,18 @@ export function kindOf(name: string, mime: string, text: boolean): FileKind {
   return langOf(name) ? "code" : "text";
 }
 
+/** What a look at the computer found: the file's time and size, or no file there. */
+export type DiskLook = { mtime: number; size: number } | "gone";
+
+/**
+ * The file on the computer is another one than the one shown: read it again. Text at once; a picture, a PDF or a
+ * recording only when it is the same in two looks (one that is still being written would start anew all the time).
+ */
+export function diskMoved(shown: { mtime: number; size: number }, now: DiskLook, before: DiskLook | null, text: boolean): boolean {
+  const same = (a: { mtime: number; size: number }, b: DiskLook | null) => !!b && b !== "gone" && a.mtime === b.mtime && a.size === b.size;
+  return now !== "gone" && !same(shown, now) && (text || same(now, before));
+}
+
 export type SortKey = "name" | "date" | "size" | "kind";
 export interface Sort {
   key: SortKey;
