@@ -1,11 +1,10 @@
 /*
  * The workspace (D96): its bar in the window toolbar, the wall of panes, the pane frame, the
  * launcher of an empty pane and the "Add workspace" dialog. Colours, radii, type and motion come
- * from Fluid Goo's tokens (--fg-*). Rules for the wall (docs/notes/redesign.md, "pane wall"):
- * a pane is a tile like the floating sidebar (its radius, its glass fill and specular rim) but
- * without a backdrop filter (16 blurred tiles would halve the frame rate, and the focused pane's
- * composer is the glass inside it); its controls are a glass capsule like the toolbar's; nothing
- * lights a pane but an agent that needs you or failed.
+ * from Fluid Goo's tokens (--fg-*) and the paper's (paper.css). Rules for the wall (D113):
+ * a pane is an opaque sheet of paper with one line around it, like the sidebar and every page: no
+ * backdrop filter, no lit rim, no shadow (16 tiles, measured). Its head is the same at every size.
+ * Colour lights a pane only for what its agent does.
  */
 
 /* The pane's corner as a length the AI light can read (it parses `--fg-ai-radius` or the
@@ -19,19 +18,9 @@
 
 /* ------------------------------------------------------------------ the workspace */
 .na-ws {
-  /* One measure for the wall: the gap between panes (the divider you drag) equals the margin
-     around the wall, and both equal the floating sidebar's inset from the window, so the window
-     reads as one rhythm of 8 pt. */
-  --na-gap: 8px;
-  --na-wall-x: 8px;
-  --na-wall-bottom: 8px;
-  /* The sidebar's radius (AppShell's floating panel: the window radius less its inset), so a
-     pane and the sidebar read as the same kind of tile. --na-pane-r is the round corner (what
-     the system WebKit draws); the border radius scales it where corner-shape draws a
-     superellipse, the same way the sidebar does. Every rim, hairline, veil and light of a pane
-     follows this one corner. */
-  --na-pane-r: max(6px, calc(var(--fg-shell-window-radius, calc(var(--fg-shell-radius, var(--fg-radius-lg)) + var(--fg-shell-inset, 8px))) - var(--fg-shell-inset, 8px)));
-  --na-pane-radius: min(calc(var(--na-pane-r) * var(--fg-corner-scale, 1)), 50%);
+  /* The window's one measure and corner: desktop.css `.na-desk`. */
+  --na-wall-x: var(--na-gap);
+  --na-wall-bottom: var(--na-gap);
 
   position: relative;
   display: flex;
@@ -210,6 +199,8 @@
   transition: box-shadow var(--fg-duration-standard) var(--fg-ease-out);
   /* The AI light's ring (needs you, working) follows the pane's round corner. */
   --fg-ai-radius: var(--na-pane-r);
+  /* How far the head reaches into what runs on under it. */
+  --na-head: var(--na-head-h);
 }
 
 /* Arriving (entrance.ts): the frame of a new pane, or of the panes of a tab switched to, stands
@@ -220,7 +211,7 @@
   position: absolute;
   inset: 0;
   z-index: 3;
-  background: var(--fg-glass-tint);
+  background: var(--na-paper);
   pointer-events: none;
 }
 
@@ -241,18 +232,6 @@
   }
 }
 
-/* How far the header reaches into the pane: its own row, or the window's toolbar over it. */
-.na-pane {
-  --na-head: 40px;
-}
-
-.na-pane[data-alone] {
-  --na-head: calc(var(--fg-shell-toolbar-h) - var(--na-wall-x));
-}
-
-/* The sidebar's glass fill (AppShell's panel at its translucency), without the blur: the window's
-   light shows through. No inner glow and no shadow on a pane at rest: blurred shadows on every
-   tile of a 16-pane wall, repainted as a divider moves, cost a third of the frame (measured). */
 .na-pane__surface {
   display: flex;
   flex: 1;
@@ -263,14 +242,11 @@
   overflow: clip;
   border-radius: inherit;
   corner-shape: inherit;
-  background: light-dark(color-mix(in srgb, var(--fg-glass-tint) 72%, transparent), color-mix(in srgb, var(--fg-glass-tint) 86%, transparent));
-  box-shadow: inset 0 -1px 1px 0 var(--fg-glass-lowlight);
+  background: var(--na-paper);
 }
 
-/* The edge, on top of whatever the body draws: the glass hairline and the rim of light along the
-   top, where the window's light falls (the library's list rim; a masked gradient rim like the
-   sidebar's cost a 16-pane wall frames while a divider moves). An agent that needs you or failed
-   colours the hairline (under its light). */
+/* The edge, on top of whatever the body draws: one line. The pane with the keyboard has the stronger
+   one: neutral, because colour at an edge is an agent's, never the keyboard's. */
 .na-pane::after {
   content: '';
   position: absolute;
@@ -278,47 +254,29 @@
   z-index: 1;
   border-radius: inherit;
   corner-shape: inherit;
-  box-shadow: inset 0 0 0 1px var(--fg-glass-edge), inset 0 1px 0 0 color-mix(in srgb, var(--fg-glass-rim) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--na-line);
   pointer-events: none;
 }
 
+.na-pane[data-focused]:not([data-alone])::after {
+  box-shadow: inset 0 0 0 1px var(--na-line-strong);
+}
+
 /* fluid-goo gap: the AI light's error tone is one pulse by contract; the failure stays said by a
-   red hairline (and the header's "Failed") until the agent runs again. */
+   red line (and the head's "Failed") until the agent runs again. */
 .na-pane[data-attention='failed']::after {
   box-shadow: inset 0 0 0 1px var(--fg-system-red);
 }
 
+/* ------------------------------------------------------------------ the one light
+ * The ring itself is packages/ui/ui/styles/paper.css. An orange pane is also the only thing that glows: in a
+ * wall of nine it is what you see. None of it depends on focus (D100). */
+.na-pane {
+  --na-ring-radius: var(--na-pane-radius);
+}
+
 .na-pane[data-attention='needs']::after {
-  box-shadow: inset 0 0 0 1px var(--fg-system-orange);
-}
-
-/* The pane with the keyboard stands out by light, not by a line: its rim catches the window's
-   light in full and it lifts a little off the window (the sidebar's shadow). */
-.na-pane[data-focused] {
-  box-shadow: var(--fg-shadow-md);
-}
-
-.na-pane[data-focused]:not([data-attention])::after {
-  box-shadow: inset 0 0 0 1px var(--fg-glass-edge), inset 0 1px 0 0 var(--fg-glass-rim);
-}
-
-/* A working pane whose edge wears the AI light (R15): its header's spinning ring takes the light's
-   colours too (a chat pane's run bar does the same in claude.css). */
-.na-pane:has(> .fg-ai-light.is-on[data-tone='run']) .na-pane__head .fg-agent-sym__light {
-  background: conic-gradient(from 0turn, transparent 0turn, transparent 0.4turn, var(--fg-ai-p1) 0.6turn, var(--fg-ai-p2) 0.75turn, var(--fg-ai-p3) 0.9turn, var(--fg-ai-p4) 1turn);
-}
-
-/* Light has a rank. In the tiles of a wall "working" is the normal state, so it speaks quietly and the
-   one pane that needs you (orange, at full strength) is the one you see. It does not depend on
-   focus (D100). */
-.na-pane:not([data-size='l'], [data-attention]),
-.na-pane[data-chat]:not([data-attention]) {
-  /* A short haze: nothing tints the text of a small tile. The light reads it from its pane. */
-  --fg-ai-reach: 0.15;
-}
-
-.na-pane:not([data-size='l']) > .fg-ai-light[data-tone='run'] .fg-ai-light__hold {
-  opacity: 0.6;
+  box-shadow: inset 0 0 0 1px var(--fg-system-orange), inset 0 0 22px -4px color-mix(in srgb, var(--fg-system-orange) 34%, transparent);
 }
 
 /* A big wall of working panes: a resting pane keeps every light on but holds its drift still
@@ -329,19 +287,34 @@
   animation-play-state: paused;
 }
 
-/* ------------------------------------------------------------------ the header */
+/* ------------------------------------------------------------------ the head
+ * One kind: a bare title, the agent's tools at the end. Over a chat it has no ground of its own (the
+ * conversation fades out under it, desktop.css); a terminal, files and a preview start below it. */
 .na-pane__head {
   display: flex;
   flex: none;
   align-items: center;
   gap: 6px;
-  /* The capsule sits concentric in the pane's corner: equal room above and beside it. */
-  height: 40px;
-  padding: 0 5px 0 14px;
+  height: var(--na-head-h);
+  padding: 0 7px 0 16px;
   cursor: default;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.na-pane[data-chat] .na-pane__head {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+}
+
+.na-pane__name {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .na-pane__symbol {
@@ -359,7 +332,7 @@
   display: flex;
   flex: 0 1 auto;
   min-width: 0;
-  margin-inline-start: -4px;
+  margin-inline-start: -6px;
   padding-inline: 6px;
   overflow: hidden;
   color: var(--fg-label-secondary);
@@ -393,31 +366,6 @@
   flex: none;
 }
 
-/* The title: bare on the pane; on a pill of glass while a chat runs under it (underHead.ts; in the
-   window's toolbar the shell says so). In a tile the pill is concentric with the pane's corner like
-   the capsule at the other end. */
-.na-pane__name.fg-toolbar-title {
-  flex: 0 1 auto;
-  height: 30px;
-  margin-inline-start: -9px;
-  padding-inline: 10px;
-}
-
-.na-pane__name .fg-toolbar-title__text {
-  gap: 6px;
-}
-
-.na-pane[data-under][data-size='l'] .na-pane__name .fg-toolbar-title__glass.fg-material {
-  opacity: 1;
-  visibility: visible;
-}
-
-.na-wsbar__pane .na-pane__name.fg-toolbar-title {
-  height: 38px;
-  margin-inline-start: 0;
-  padding-inline: 14px;
-}
-
 /* Where this agent works: the sidebar says it, so only while that is tucked away. */
 .na-pane__where {
   display: none;
@@ -447,7 +395,7 @@
   display: none;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .na-pane[data-focused] .na-pane__actions,
@@ -465,14 +413,38 @@
   flex: none;
 }
 
+/* Chat | Terminal: two symbols, the one on screen filled. No track around them. */
+.na-view-switch.fg-segmented {
+  --fg-glass-fill: transparent;
+  border-image-source: none;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.na-view-switch.fg-segmented::before,
+.na-view-switch .fg-segmented__thumb {
+  display: none;
+}
+
+.na-view-switch .fg-segmented__item {
+  border-radius: var(--fg-radius-full);
+  transition: background-color var(--fg-duration-fast) var(--fg-ease-out), color var(--fg-duration-fast) var(--fg-ease-out);
+}
+
+.na-view-switch .fg-segmented__item[aria-checked='true'] {
+  background: var(--fg-fill-tertiary);
+}
+
 /* A preview's address row and the files' path row are the pane's header (paneChrome.ts): the
-   pane's glass shows through them, they take its gestures, the capsule sits at their end. Like
-   an agent's header they hold 30 px controls 5 px from the pane's edges (over their hairline),
-   so a capsule in a corner is concentric with it (radius 15 = 20 − 5). */
+   pane's paper shows through them, they take its gestures, its tools stand at their end, 7 px from
+   the edge like an agent's. */
 .na-pane .na-files__head[data-in-pane] {
   gap: 6px;
-  min-height: 41px;
-  padding: 0 5px;
+  min-height: var(--na-head-h);
+  padding: 0 7px;
+  border-bottom-color: transparent;
   cursor: default;
   touch-action: none;
   -webkit-user-select: none;
@@ -482,7 +454,8 @@
 .na-pane .na-browser[data-in-pane] .fg-browser__toolbar {
   --fg-control-md: var(--fg-control-sm);
   gap: 14px;
-  padding: 5px;
+  height: var(--na-head-h);
+  padding: 0 7px;
   background: transparent;
   cursor: default;
   touch-action: none;
@@ -519,29 +492,6 @@
   position: relative;
   flex: 1;
   min-height: 0;
-}
-
-/* Where there is room a chat fills the whole tile and runs on under the header, which floats on it
-   (claude.css leaves the first line room). In a small tile three pieces of glass over scraps of text
-   are noise: the header keeps a row of its own there, with one hairline while text is under it.
-   Terminals, files and previews always start under the header. */
-.na-pane[data-chat][data-size='l'] .na-pane__head {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 4;
-}
-
-.na-pane[data-chat]:not([data-size='l']) {
-  --na-head: 0px;
-}
-
-.na-pane:not([data-size='l']) .na-pane__head {
-  box-shadow: 0 1px 0 0 transparent;
-  transition: box-shadow var(--fg-duration-fast) var(--fg-ease-out);
-}
-
-.na-pane[data-under]:not([data-size='l']) .na-pane__head {
-  box-shadow: 0 1px 0 0 var(--fg-separator);
 }
 
 .na-pane[data-alone]:not([data-chat]) .na-pane__body {
@@ -654,7 +604,7 @@ body[data-pane-drag] * {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -739,8 +689,13 @@ body[data-pane-drag] * {
   flex: none;
 }
 
-.na-wsbar__tools .na-pane__actions {
-  gap: 8px;
+/* What belongs to the agent, then what belongs to the workspace: a wider gap, no line. */
+.na-wsbar__tools:not(:empty) {
+  margin-inline-end: 12px;
+}
+
+.na-wsbar__new {
+  padding-inline: 8px 10px;
 }
 
 .na-wsbar__name {

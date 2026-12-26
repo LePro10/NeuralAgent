@@ -4,9 +4,9 @@
 //
 // One tab needs no tab strip: the workspace's name stands there. A pane that has the workspace to
 // itself (one pane in one tab) has no header row of its own: its title and its
-// controls stand here (`HeadSlot`), and its chat runs on under this glass to the top of the window.
-// Over a wall nothing lies under the bar, so its symbols stand on the window itself (`bare`): glass
-// with nothing behind it is a grey pill.
+// controls stand here (`HeadSlot`), and its chat fades out under them. The symbols are bare: no
+// capsules, no glass (D113). "New agent" is a word among them; blue is for what the agents at work
+// ask of you (Allow, Send), and for an empty workspace, where starting one is all there is to do.
 //
 // A tab says at most one thing about its agents: a mark when one of them needs you (orange) or
 // failed (red), and only while the tab is not in front (in front, the pane itself says it).
@@ -30,7 +30,6 @@ import {
   PlusIcon,
   SquareGrid2x2Icon,
   Tabs,
-  ToolbarTitle,
   Tooltip,
   XmarkIcon,
   useContextMenu,
@@ -200,9 +199,9 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   return (
     <div ref={bar} className="na-wsbar">
       {!tabbed && (!lone || start) && (
-        <ToolbarTitle className="na-wsbar__name">
+        <div className="na-wsbar__name">
           <TitleText title={name} />
-        </ToolbarTitle>
+        </div>
       )}
       {lone && <div ref={setTitle} className="na-wsbar__pane" />}
       {tabbed && (
@@ -252,7 +251,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
       )}
       {context.menu}
       {tabbed && (
-        <GlassGroup bare size="md" className="na-wsbar__group">
+        <GlassGroup bare size="sm" className="na-wsbar__group">
           <Hint label="New tab" keys={combo(KEYS.newTab)}>
             <GlassGroupButton icon={<PlusIcon />} aria-label="New tab" data-new-tab onClick={ops.addTab} />
           </Hint>
@@ -260,7 +259,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
       )}
       <span className="na-wsbar__space" data-tauri-drag-region />
       {lone && <div ref={setTools} className="na-wsbar__tools" />}
-      <GlassGroup role="group" aria-label="Workspace" size="md" bare={!lone} className="na-wsbar__group">
+      <GlassGroup bare role="group" aria-label="Workspace" size="sm" className="na-wsbar__group">
         {git && (
           <Hint label={gitTitle ?? ""}>
             <GlassGroupButton icon={<ArrowTriangleBranchIcon />} aria-label={gitTitle ?? undefined} onClick={() => showChanges(workspaceId)}>
@@ -287,7 +286,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
           placement="bottom-end"
           items={agentItems}
           trigger={
-            <Button variant="primary" size="sm" leadingIcon={<PlusIcon />} aria-label={newLabel ? undefined : "New agent"} title={`New agent (${shortcut("newAgent")} opens a new pane with the choice)`} data-tour="new-agent">
+            <Button variant="ghost" size="sm" className="na-wsbar__new" leadingIcon={<PlusIcon />} aria-label={newLabel ? undefined : "New agent"} title={`New agent (${shortcut("newAgent")} opens a new pane with the choice)`} data-tour="new-agent">
               {newLabel ? "New agent" : undefined}
             </Button>
           }
