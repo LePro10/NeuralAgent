@@ -9,10 +9,10 @@
 // `fresh`: the app is started anew before the case, for what is wrong only on first use.
 // A case leaves the window as it found it; after a failure the app is started anew.
 // Exit code 1 when a case fails; pictures of failures: /tmp/na-eyes-<name>-failed/.
-import { mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { attach, down, restart, up } from "../eyes.mjs";
-import { DEV, sleep } from "../lib.mjs";
+import { DEV, connect, sleep } from "../lib.mjs";
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
@@ -55,6 +55,16 @@ const frames = async (look, act, ms = 1500) => {
   return e.js("const s = window.__seen; window.__seen = null; return s;");
 };
 
+/** The tabs and panes as the stage was built: a case that failed on its way does not fail the next one. */
+async function layouts() {
+  const c = await connect(e.home, { name: "eyes-check", subscribe: true });
+  const now = c.state().layouts;
+  const file = `${e.home}/layouts.json`;
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify(now));
+  else for (const [workspace_id, layout] of Object.entries(JSON.parse(readFileSync(file, "utf8")))) if (now[workspace_id]) await c.req("layout_set", { workspace_id, layout });
+  c.close();
+}
+
 let bad = 0;
 let count = 0;
 let stage = "";
@@ -67,6 +77,7 @@ const start = async (want) => {
   await up(o.name, { stage: want, dist: o.dist });
   stage = want;
   e = await attach(o.name);
+  await layouts();
 };
 const anew = async () => {
   e.close();
@@ -96,7 +107,7 @@ try {
         const picture = `${failed}/${area}-${c.name.replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}.png`;
         if (e) await e.shot(picture).catch(() => {});
         console.log(`FAIL  ${area}: ${c.name}\n      ${x.message}\n      ${picture}`);
-        if (stage) await anew().catch(() => (stage = ""));
+        if (stage) await anew().then(layouts).catch(() => (stage = ""));
       }
     }
   }
@@ -105,4 +116,4 @@ try {
   if (stage && !o.keep) await down(o.name, { purge: true }).catch(() => {});
 }
 console.log(`${count - bad} of ${count} hold`);
-process.exitCode = bad || !count ? 1 : 0;
+process.exit(bad || !count ? 1 : 0);
