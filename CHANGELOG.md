@@ -25,6 +25,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Settings is one calm page after the other:** one size of words, shorter texts, and what it shows is there when you open it. Search marks what it found, and Return opens it.
 - A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
 - **Panes move as one.** Opening, closing, zooming, dragging and resizing glide once and together, chats and terminals stay as they are, and the cursor is in the pane you chose.
+- **The wall, the sidebar and the toolbar move like one solid thing.** Gaps stay the same all the way, and a chat, a terminal or a file list never leaves its pane.
+- **Shortcuts act on what you see:** in a zoom, behind a dialog and with a menu open. Cmd+1 to 9 follow the sidebar's order, Cmd+J goes to every agent that waits.
 - **The preview tells you what is going on:** when no server runs it says so and shows the page once one does. It no longer reloads when you split or resize, goes to any address you type, and Back, Forward and the app's shortcuts work inside the page.
 - **The prompt bar keeps still.** The microphone says at once that it is starting, menus are complete when they open and end inside the window, and a press on the bar leaves the cursor in your words.
 - **What Claude asks opens in one movement**, on buttons that stay where they are. In a small pane a question shows all its options, and Deny always works.
@@ -43,6 +45,9 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ### Fixed
 - **Text you are reading stays where it is.** Opening a step, a change or an older part no longer moves the line under the pointer, and at the end new output only ever moves up, softly.
+- In a small window a long project name no longer covers or pushes out the buttons at the top.
+- "Stop and close" moves once: the question goes, then the pane.
+- Letters typed right after you picked an agent are all in its field.
 - An agent that cannot start says so at once; now and then it looked as if it was still starting.
 - What a background command writes can be read while it runs. Arabic and Hebrew answers read from the right.
 - Pictures open out of their place in the chat; a zoomed one can no longer get lost, a dark one with a clear background can be seen.

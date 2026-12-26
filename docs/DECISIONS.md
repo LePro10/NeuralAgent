@@ -1648,3 +1648,20 @@ Supersedes D108 and the website part of D102.
 - **Alternatives rejected**: the running app on the start page (1.5 MB, a different picture on every
   device); a stage that sticks while you scroll; cards or drawings instead of the app; a theme switch.
 - **Costs**: 10 to 25 minutes of rendering after a visible change of the app.
+
+## D121 — Only frames move, and the keyboard is with what is seen (2026-12-26)
+Completes D115 and D114.
+- **Why**: a zoom, a split and the sidebar moved with transforms, clips and counter-moves in one body: chats were seen outside
+  their pane, a terminal shrank to half first, the sidebar left a gap that grew and closed. Shortcuts went to panes nobody saw.
+- **Only frames move**, on their real `left / top / width / height` (`workspace/wallMotion.ts`), so an edge, a gap and what cuts the content
+  are one thing in every frame. The sidebar is one length: the shell's first column (`desktop/slide.ts`), and everything beside it follows.
+- **What is inside holds still** (`workspace/held.ts`): a chat has its last width at once and its column stands where the frame of that moment
+  puts it; a terminal, files and a preview keep the larger of the two sizes and are fitted once, at the end. Several movements at a time know
+  each other's end, so an interrupted one never lays anything out twice.
+- **One pane over the whole wall in place of another is a cut**, like another tab. The room under the toolbar is a pane's, or not, from the first
+  frame (`belowBar`): two headers never cross.
+- **The head**: buttons always have their room, names give way (`WorkspaceBar` `fold`).
+- **Who has the keyboard** (`lib/keyLayer.ts`): the top layer, read from the library's register: palette, Settings, any other dialog, else the pane that
+  is seen. In a zoom that is the zoomed one, and ⌘1-9, ⌘J and a pick bring the zoom along (`goToPane`). A menu is no layer: a shortcut closes it and works.
+  Letters typed for a pane that is still being built are kept for it, in order.
+- **Rejected**: transforms with counter-moved content (two clocks in WebKit: the compositor's and the page's); a list of dialogs that forbid shortcuts.
