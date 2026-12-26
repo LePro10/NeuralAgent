@@ -241,6 +241,62 @@ export const cases = [
     },
   },
   {
+    name: "the same agent again: its note stays, with a nudge, and there is never a second one",
+    async run(e, t) {
+      await e.click("Usage");
+      await e.hover("xy=900,600");
+      await agent(e, "wall1").finish();
+      await t.until(() => note(e, "Audit the forms"), "no note");
+      await sleep(900);
+      const seen = await t.frames(`const n = ${NOTES}; return { n: n.length, swells: n.some((x) => x.getAnimations().some((a) => a.effect.getKeyframes().some((k) => k.transform === "scale(1.025)"))) };`, () => agent(e, "wall1").finish(), 2600);
+      t.equal(Math.max(...seen.map((f) => f.n)), 1, "notes of one agent");
+      t.ok(seen.some((f) => f.swells), "nothing shows that it said so again");
+      await rest(e, t);
+    },
+  },
+  {
+    name: "a low window at 140 %: head and actions of every dialog stay, the middle scrolls, clear of the window's buttons",
+    size: [760, 600],
+    async run(e, t) {
+      for (let i = 0; i < 4; i++) await e.key("cmd+=");
+      await t.until(() => e.js("return innerWidth < 560"), "it does not get larger");
+      /** The dialog in front, and what of its head and its buttons cannot be seen. */
+      const look = (wanted) => e.js(`const d = [...document.querySelectorAll('.fg-dialog [role="dialog"], .fg-dialog [role="alertdialog"]')].at(-1), p = d.getBoundingClientRect(), z = Number(getComputedStyle(document.documentElement).getPropertyValue("--na-zoom")) || 1;
+        const cut = ${JSON.stringify(wanted)}.filter((w) => { const b = [...d.querySelectorAll("button, h2")].find((x) => (x.ariaLabel || x.textContent).trim().startsWith(w)); if (!b) return true; const r = b.getBoundingClientRect(); if (r.top < p.top || r.bottom > Math.min(p.bottom, innerHeight)) return true; const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !b.contains(at) && b.tagName === "BUTTON"; });
+        return { cut, top: Math.round(p.top * z) };`);
+      try {
+        for (const [keys, words, wanted] of [
+          ["cmd+k", "landing-site", null],
+          ["cmd+k", "add workspace", ["Choose a project folder", "New folder", "Another computer", "Add"]],
+          ["cmd+t", null, ["New tab", "Files", "Empty tab"]],
+          ["cmd+,", null, ["Close Settings"]],
+        ]) {
+          await e.key(keys);
+          await sleep(400);
+          if (words) {
+            await e.type(words);
+            await sleep(300);
+            await e.key("enter");
+          }
+          if (!wanted) {
+            await rest(e, t);
+            continue;
+          }
+          await t.until(() => e.js(`return document.querySelector(".fg-dialog")?.dataset.state === "open"`), `${wanted[0]} does not open`);
+          await sleep(900);
+          const seen = await look(wanted);
+          t.equal(seen.cut, [], `out of sight in "${wanted[0]}"`);
+          t.ok(seen.top >= 44, `"${wanted[0]}" lies under the window's buttons (${seen.top} px)`);
+          await e.key("escape");
+          await rest(e, t);
+        }
+      } finally {
+        await e.key("cmd+0");
+        await sleep(300);
+      }
+    },
+  },
+  {
     name: "the pointer on a note: it stays where it is, older ones go above it, a new one waits",
     async run(e, t) {
       await e.click("Usage");

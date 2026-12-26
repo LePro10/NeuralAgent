@@ -21,12 +21,56 @@ export const cases = [
     async run(e, t) {
       for (const close of [() => e.key("escape"), () => e.click("xy=1300,700")]) {
         const seen = await t.frames(`const f = (() => { ${FLOAT(".fg-command")} })(); return f && { ...f, rows: ${ROWS}.length };`, () => e.key("cmd+k"), 700);
-        comesAsOne(t, seen, "the palette");
+        comesAsOne(t, seen, "the palette", { from: 0 });
         t.equal(new Set(seen.map((f) => f.rows)).size, 1, "lists on the way in");
         const going = await t.frames(`const c = document.querySelector(".fg-command .fg-swell__window"); return c && { rows: ${ROWS}.length, h: c.offsetHeight };`, close, 600);
         t.equal([...new Set(going.map((f) => `${f.rows} rows, ${f.h} px`))], [`${seen.at(-1).rows} rows, ${seen.at(-1).h} px`], "the palette on its way out");
         await rest(e, t);
       }
+    },
+  },
+  {
+    name: "cmd+K: out of Search in the sidebar and back into it; without a sidebar in its place",
+    async run(e, t) {
+      const look = `const c = document.querySelector(".fg-command .fg-swell__window"), s = document.querySelector(".na-side__search").getBoundingClientRect(); if (!c) return null; const r = c.getBoundingClientRect(); return { w: r.width, far: Math.round(Math.hypot(r.x + r.width / 2 - s.x - s.width / 2, r.y + r.height / 2 - s.y - s.height / 2)) };`;
+      const coming = await t.frames(look, () => e.key("cmd+k"), 900);
+      const going = await t.frames(look, () => e.key("escape"), 900);
+      const near = (all) => Math.min(...all.map((f) => f.far));
+      t.ok(near(coming) < 160 && near(going) < 60, `it starts ${near(coming)} px and ends ${near(going)} px from Search`);
+      await rest(e, t);
+      await e.key("cmd+b");
+      await rest(e, t);
+      const inPlace = await t.frames(look, () => e.key("cmd+k"), 900);
+      t.ok(Math.min(...inPlace.map((f) => f.w)) > 500, "with the sidebar away it comes from somewhere");
+      await e.key("escape");
+      await rest(e, t);
+      await e.key("cmd+b");
+      await rest(e, t);
+    },
+  },
+  {
+    name: "it closes the menus that are open, and one Escape closes one thing",
+    async run(e, t) {
+      const menus = () => e.js(`return document.querySelectorAll(".fg-poured.is-out").length`);
+      for (const open of [() => e.click("wall", { button: "right" }), () => e.click("css=.na-bar__actions [aria-haspopup], .na-bar__slot [aria-haspopup]")]) {
+        await open();
+        await t.until(menus, "no menu opens");
+        await e.key("cmd+k");
+        await t.until(() => e.js(`return document.activeElement.matches(".fg-command input")`), "the palette does not take the keyboard");
+        await t.until(async () => !(await menus()), "a menu stays open over the palette");
+        await e.key("escape");
+        await rest(e, t);
+      }
+      await e.key("cmd+,");
+      await t.until(() => e.js(`return !!document.querySelector(".na-settings")`), "Settings does not open");
+      await sleep(400);
+      await e.key("cmd+k");
+      await t.until(() => e.js(`return document.activeElement.matches(".fg-command input")`), "the palette does not open over Settings");
+      await e.key("escape");
+      await t.until(() => e.js(`return !document.querySelector(".fg-command")`), "Escape does not close the palette");
+      t.ok(await e.js(`return document.querySelector(".fg-dialog")?.dataset.state === "open"`), "one Escape closed Settings too");
+      await e.key("escape");
+      await rest(e, t);
     },
   },
   {
