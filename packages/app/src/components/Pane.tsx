@@ -410,6 +410,7 @@ const Body = memo(function Body({ workspaceId, paneId, content, session, sid, cl
         path={content.path}
         file={content.file}
         chrome={chrome}
+        keys={keys}
         onFocus={actions.focus}
         onNavigate={(to) => actions.setContent({ kind: "files", path: to.path, ...(to.file ? { file: to.file } : {}) })}
       />

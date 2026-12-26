@@ -86,7 +86,6 @@ export function FolderView({ path, phone, actions, selected, stamp, onOpenFolder
   const [finding, setFinding] = useState(false);
   useEffect(() => (setQuery(""), setLimit(ROWS), setFinding(false)), [path]);
   const scroller = useRef<HTMLDivElement>(null);
-  const findButton = useRef<HTMLButtonElement>(null);
   const shownPath = listing?.path;
   // The way the list moves: decided when the folder's listing arrives, kept while it stays.
   const way = useRef<{ path?: string; move?: "in" | "out" }>({});
@@ -118,7 +117,7 @@ export function FolderView({ path, phone, actions, selected, stamp, onOpenFolder
   const endFinding = (refocus: boolean) => {
     setQuery("");
     setFinding(false);
-    if (refocus) requestAnimationFrame(() => findButton.current?.focus({ preventScroll: true }));
+    if (refocus) scroller.current?.focus({ preventScroll: true });
   };
 
   const entries = useMemo(() => filterEntries(sortEntries(listing?.entries ?? [], sort), query), [listing, sort, query]);
@@ -134,7 +133,7 @@ export function FolderView({ path, phone, actions, selected, stamp, onOpenFolder
   const up = phone || !onUp ? undefined : () => (keepFocus(), onUp());
   const typed = useRef({ text: "", at: 0 });
   const walk = (ev: KeyboardEvent) => {
-    if (phone || ev.target instanceof HTMLInputElement) return;
+    if (phone || ev.defaultPrevented || (ev.target as Element).closest("input, [role=menu]")) return;
     const rows = rowsOf();
     const i = rows.indexOf(document.activeElement as HTMLElement);
     const go = (n: number) => (ev.preventDefault(), rows[Math.max(0, Math.min(rows.length - 1, n))]?.focus());
@@ -235,7 +234,7 @@ export function FolderView({ path, phone, actions, selected, stamp, onOpenFolder
           {finding || query ? (
             search_
           ) : (
-            <Button ref={findButton} size="sm" variant="ghost" leadingIcon={<MagnifyingglassIcon />} aria-label="Search files" title="Search files" onClick={() => setFinding(true)} />
+            <Button size="sm" variant="ghost" leadingIcon={<MagnifyingglassIcon />} aria-label="Search files" title="Search files" onClick={() => setFinding(true)} />
           )}
           <Menu aria-label="View options" placement="bottom-end" items={options} trigger={<Button size="sm" variant="ghost" leadingIcon={<ArrowUpArrowDownIcon />} aria-label="View options" title="View options" />} />
           {files}
@@ -299,7 +298,7 @@ export function FolderView({ path, phone, actions, selected, stamp, onOpenFolder
   }
 
   return (
-    <div className={cx("na-files__folder", phone && "na-files__folder--phone")}>
+    <div className={cx("na-files__folder", phone && "na-files__folder--phone")} onKeyDownCapture={() => void (byKey.current = true)} onKeyDown={walk}>
       {bar}
       {tools}
       <div
@@ -309,8 +308,6 @@ export function FolderView({ path, phone, actions, selected, stamp, onOpenFolder
         aria-label={phone ? undefined : "Folder"}
         role={phone ? undefined : "group"}
         onPointerDownCapture={() => void (byKey.current = false)}
-        onKeyDownCapture={() => void (byKey.current = true)}
-        onKeyDown={walk}
         onScroll={(e) => shownPath && !query && scrolls.set(shownPath, e.currentTarget.scrollTop)}
       >
         {body}

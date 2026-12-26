@@ -17,6 +17,7 @@ import { useFileActions } from "./actions";
 import { Crumbs, crumbsFor } from "./Crumbs";
 import { FileViewer } from "./FileViewer";
 import { FolderView } from "./FolderView";
+import { focusField, whenKeysFree } from "../../lib/keyboard";
 import { baseName, crumbsOf, dirOf } from "./model";
 
 const TWO_COLUMNS = 620;
@@ -26,6 +27,7 @@ export function FilesPane({
   path,
   file,
   onNavigate,
+  keys = false,
   onFocus,
   chrome,
 }: {
@@ -33,6 +35,8 @@ export function FilesPane({
   path: string;
   file?: string;
   onNavigate: (to: { path: string; file?: string }) => void;
+  /** This pane has the keyboard. */
+  keys?: boolean;
   onFocus?: () => void;
   /** In a pane, the control row is the pane's header: its controls at the end, its gestures on the row (workspace/paneChrome.ts). */
   chrome?: PaneChrome;
@@ -61,6 +65,11 @@ export function FilesPane({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // The pane was chosen: the keyboard comes along, to the text, the folder or the file.
+  useEffect(() => {
+    if (keys) return whenKeysFree(() => !box.current?.contains(document.activeElement) && focusField(box.current?.parentElement));
+  }, [keys]);
 
   const root = listing?.root ?? ws?.path ?? path;
   // Paths from the daemon are resolved (`/tmp` → `/private/tmp`); compare those.
