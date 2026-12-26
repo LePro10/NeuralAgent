@@ -110,6 +110,7 @@ node scripts/dev/ask/check.mjs places                # a wall, two windows, the 
 node scripts/dev/ask/check.mjs more --engine webkit  # attacks nobody had reported
 node scripts/dev/ask/check.mjs phone                 # touch (Chromium)
 node scripts/dev/ask/check.mjs hands                 # and it stays quick: twenty cards in a row
+node scripts/dev/ask/check.mjs neural                # what Neural may answer itself (fake-llm.mjs, no model)
 node scripts/dev/ask/check.mjs protocol              # what the daemon refuses, without a browser
 node scripts/dev/env.mjs down --home /tmp/na-ask
 ```

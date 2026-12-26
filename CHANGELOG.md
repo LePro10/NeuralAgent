@@ -20,7 +20,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **"Continue with Neural" at sign-in**, only on relays that have a Neural sign-in server set up.
 
 ### Improved
-- **A permission counts only when you meant it:** only on a card you had a moment to read, and only for the request it showed.
+- **A permission counts only when you meant it:** only on a card you had a moment to read, and only for the request it showed. Every place with Allow says what it allows, and a long command leads you to its end first.
 - **A calmer window.** A single agent gets all of it; in a wall the one that needs you stands out.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.

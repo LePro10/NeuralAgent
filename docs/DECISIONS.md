@@ -1417,7 +1417,20 @@ repo); a settings form for the Core token (it would make the feature visible to 
   itself: Enter acts on the focused button, Cmd+Enter (Ctrl+Enter) is the one key for the main button,
   and typing goes to the message field. A request that is not whole says so (`cut`).
   `scripts/dev/ask/check.mjs` attacks all of it against a stand-in CLI.
-- The waiting times are still being tuned on another branch.
+- **Waiting times**: a card is armed 400 ms after it stood there whole; a press that was made on its
+  place (or an Enter anywhere) before it came makes that 500 ms; buttons that moved are armed again
+  after 250 ms (`components/ask/arming.ts`).
+- **What the yes does** is said wherever Allow stands, by one function (`askTitle`): the chat's card,
+  the Agents page, Neural's card. A command's dialog belongs to a request only if every row of it that
+  is visible is in the command.
+- **"N more lines" is not enough for a command** (or a call to another program): while its end is below
+  the edge, the button says "Show the end" and only scrolls there, so a yes counts for what was shown
+  without reading every line being forced. A change to a file is not held back: it says how much is
+  below, and one press answers it, because a long edit is ordinary and must not become a chore.
+- **Neural** says yes on its own only to the plain "this once" option (the wordings are listed in
+  `neural/guard.rs`); every other yes asks the owner.
+- **Letters**: in a command, every letter or number that is not ASCII inside an otherwise ASCII-looking
+  token is marked; no list of scripts.
 - **Alternatives rejected**: match answers by the command's text (two long commands with the same end
   counted as one); guard only the chat card (the Agents page and Neural answer too); lock the message
   field while a card is open (a draft there becomes the answer on Enter, as in the CLI).

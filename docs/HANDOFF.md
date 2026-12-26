@@ -16,20 +16,13 @@ Nothing of it is pushed, released or deployed. Reports (git-ignored, on the owne
 - Window, sidebar, palette, Agents page, phone, Settings, Files, Usage; new prompt bar and chat (D105,
   [notes/claude-view.md](notes/claude-view.md)).
 - Real glass on the Mac (D107), fluid-goo 0.22.1 from npm; one logo (D109).
-- Safe yes, first version (D104, `scripts/dev/ask/check.mjs`).
+- Safe yes (D104, `scripts/dev/ask/check.mjs`): the card in the chat, the Agents page and Neural.
 - Website rebuilt as one stage (D108, [notes/website.md](notes/website.md)).
 
 **Open**
-- [ ] **Permission card** (another branch, waits for it): the second attack found ways a card's text can
-  be hidden or covered while it can still be allowed, a half-typed message becoming the answer, a yes
-  lost when the CLI stalls, and early presses restarting the wait; the waiting times are being tuned.
-  Two points are also in 0.7.1: what "Always allow" covers is not shown in full, and a plan approval can
-  switch on a wider mode than its label says. Details: `ask/findings2.md`. Check the changelog line and
-  D104 again after the merge.
-- [ ] **Final posters** (after the last visible app change): `site-posters.mjs`, `site-og.mjs`, look, build
-  (steps in notes/website.md). The stills in the repo may still show the old chat.
-- [ ] Then delete `apps/web/public/demo/desk-grid-dark.webp` (README no longer uses it) and update the
-  share card text in `apps/web/admin/index.html`.
+- [ ] Website: the owner has seen the new stage and wants it better; a later round works on it. The
+  stills in the repo show the new app (rendered again after every visible change, steps in
+  notes/website.md).
 - [ ] Website deploy and app release (ask the owner for the version number).
 - [ ] Smaller: a waiting question is only quoted for Claude's menus; a pane under 100 px hides its name
   behind header buttons; the site's CSS overrides of kit classes; `docs/brand/build-web-icons.mjs` still
