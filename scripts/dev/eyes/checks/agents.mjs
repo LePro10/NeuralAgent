@@ -254,4 +254,28 @@ export const cases = [
       await calm(e, t, "the next step");
     },
   },
+  {
+    name: "a double click on Allow answers once and stays on the page",
+    async run(e, t) {
+      const s = await stage(e);
+      s.ask("wall0", "echo twice");
+      try {
+        await open(e, t);
+        const id = s.id("wall0");
+        await t.until(async () => (await rows(e)).some((r) => r.id === id && r.room), "no question", 9000);
+        await still(e, t);
+        await armed(e, t, id);
+        const from = Date.now();
+        await e.click(button(id, "Allow"), { count: 2 });
+        await sleep(900);
+        t.equal(s.answers("wall0", from), [1], "what the agent got");
+        t.ok(await e.js(`return !!document.querySelector('${SHEET}')?.checkVisibility({ visibilityProperty: true })`), "the second click opened the workspace");
+        // (It stays as long as the mouse rests on it.)
+        await open(e, t);
+      } finally {
+        s.calm("wall0");
+      }
+      await t.until(async () => !(await rows(e)).some((r) => r.id === s.id("wall0")), "the row stays", 9000);
+    },
+  },
 ];

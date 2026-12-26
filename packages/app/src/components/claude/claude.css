@@ -81,7 +81,8 @@
   .cc-scroll[data-bars="classic"]::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: var(--fg-label-tertiary); }
   .na-pane .cc-scroll { --cc-corner: 20px; }
   /* It takes its room on both sides, out of the inset: the words stay on the prompt bar's line. */
-  .cc-scroll[data-bars="classic"] { scrollbar-gutter: stable both-edges; scrollbar-color: auto; scrollbar-width: auto; }
+  /* (`scroll`: a chat that still fits its pane would keep the platform's own, wider room, and shift when it grows.) */
+  .cc-scroll[data-bars="classic"] { overflow-y: scroll; scrollbar-gutter: stable both-edges; scrollbar-color: auto; scrollbar-width: auto; }
   .cc-body[data-bars="classic"], .cc-layer { --cc-bar: calc(13px / var(--na-zoom, 1)); }
   .cc-scroll[data-bars="classic"] .cc-column { padding-inline: max(0px, calc(var(--cc-inset) - var(--cc-bar))); max-width: calc(var(--cc-measure) + 2 * max(0px, calc(var(--cc-inset) - var(--cc-bar)))); }
   .cc-sheet { display: flex; min-height: 100%; overflow: clip; }
@@ -128,7 +129,8 @@
 
   /* Above the bar that says the agent has stopped. */
   .cc-unsent { display: flex; flex-direction: column; gap: var(--fg-space-2); padding-block: var(--fg-space-4) 64px; }
-  .cc-unsent__words { padding: var(--fg-space-2) var(--fg-space-3); border-radius: var(--fg-radius-md); max-height: 12em; overflow-y: auto; background: var(--fg-fill-quaternary); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .cc-unsent > :first-child { padding-inline: var(--fg-space-4); }
+  .cc-unsent__words { padding: var(--fg-space-2) var(--fg-space-4); border-radius: var(--fg-radius-md); max-height: 12em; overflow-y: auto; background: var(--fg-fill-quaternary); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 
   .cc-jump { position: absolute; right: max(var(--cc-inset), calc(50% - var(--cc-measure) / 2)); bottom: var(--fg-space-3); z-index: 3; }
 

@@ -218,4 +218,70 @@ export const cases = [
       t.equal(await e.js(`return document.querySelectorAll(".cc-over, .cc-unsent").length`), 0, "what was left behind");
     },
   },
+  {
+    name: "Thinking… stands from the sent message on without a gap, and new steps come out from behind it, not through it",
+    async run(e, t) {
+      const w = await chat(e, t);
+      await e.click("css=.cc-dock textarea");
+      await e.type(`Look at this ${Date.now()}`);
+      const line = `all(".cc-now > .fg-ai-shimmer").at(-1)`;
+      const seen = await t.frames(see(`((x) => (x ? [x.closest("[data-entry], .fg-agent-turn")?.isConnected ? 1 : 0, Number(getComputedStyle(x).opacity)] : [0, 0]))(${line})`), () => e.key("return"), 700);
+      const from = seen.findIndex(([, o]) => o > 0.95);
+      const left = seen.findLastIndex(([, o]) => o > 0.95);
+      t.ok(from >= 0, "no line says that Claude thinks");
+      t.ok(seen.slice(from, left).every(([, o]) => o > 0.9), `it went out and came back (${seen.map(([, o]) => o.toFixed(1)).join(" ")})`);
+      await sleep(1200);
+      await w.busy();
+      w.ran("pnpm build");
+      await t.until(() => e.js(see(`!!${line}`)), "no line at the end while it works");
+      await sleep(500);
+      for (const round of [1, 2]) {
+        // What is in front where the words of the line stand: the line itself, in every frame.
+        const front = await t.frames(
+          see(`((x) => { if (!x) return null; const r = x.getBoundingClientRect(); const now = x.closest(".cc-now"); return [0.2, 0.5, 0.8].every((k) => { const on = document.elementFromPoint(r.left + Math.min(r.width, 80) * k, r.top + r.height / 2); return now.contains(on) || on?.contains(now); }) && getComputedStyle(now).backgroundColor !== "rgba(0, 0, 0, 0)"; })(${line})`),
+          () => (w.ran(`pnpm lint ${round}`), w.ran(`pnpm test ${round}`)),
+          900,
+        );
+        t.ok(front.length > 3 && front.every(Boolean), `round ${round}: a step was drawn over the line in ${front.filter((x) => !x).length} of ${front.length} frames`);
+      }
+      await w.rest();
+    },
+  },
+  {
+    name: "one column: message, steps, code, tables and the prompt bar have two edges, the words one",
+    async run(e, t) {
+      const w = await chat(e, t);
+      const k = `edges${Date.now() % 1e6}`;
+      w.user(`Show the edges, ${k}.`);
+      w.ran(`pnpm test ${k}`, "14 passed");
+      w.say(`Words, ${k}.\n\n\`\`\`ts\nconst a = 1;\nconst b = 2;\n\`\`\`\n\n| Name | Size |\n| --- | --- |\n| a | 1 |\n\nThe end of ${k}.`);
+      await there(e, t, `The end of ${k}`);
+      const got = await e.js(see(`(() => {
+        const turn = all(".fg-agent-turn").at(-1);
+        const box = (x) => { const r = x.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; };
+        const words = (x) => { const r = document.createRange(); r.selectNodeContents(x); return Math.round(r.getBoundingClientRect().left); };
+        const bar = [...S.closest(".cc-view").querySelectorAll(".fg-composer__field")].find((x) => x.offsetWidth);
+        return { bar: box(bar), message: box(turn.querySelector(".fg-agent-turn__prompt")), step: box(turn.querySelector(".fg-tool-step__row")), code: box(turn.querySelector(".fg-md .fg-code")), table: box(turn.querySelector(".fg-md__table")),
+          words: [turn.querySelector(".cc-prompt__text"), turn.querySelector(".cc-say p"), turn.querySelector(".fg-code code"), turn.querySelector(".fg-md__table th")].map(words) };
+      })()`));
+      for (const what of ["message", "step", "code", "table"]) t.ok(got[what].every((x, i) => Math.abs(x - got.bar[i]) <= 1), `${what} stands at ${got[what]}, the prompt bar at ${got.bar}`);
+      t.ok(Math.max(...got.words) - Math.min(...got.words) <= 1.5, `the words begin at ${got.words}`);
+    },
+  },
+  {
+    name: "new words are uncovered by a light that travels, and are plain ink a moment later",
+    async run(e, t) {
+      const w = await chat(e, t);
+      const k = `light${Date.now() % 1e6}`;
+      w.user(`Something long, ${k}.`);
+      await w.busy();
+      const seen = await t.frames(see(`((x) => (x ? [x.classList.contains("cc-say--comes") ? 1 : 0, x.classList.contains("cc-say--comes") ? new DOMMatrix(getComputedStyle(x, "::after").transform).m42 : null, x.querySelectorAll("span").length] : null))(all(".cc-say", ${JSON.stringify(k)}).at(-1))`), () => w.say(`${k}: ${LONG}\n\n1. One\n2. Two\n\n${LONG}`), 2000);
+      const on = seen.filter(([x]) => x).map(([, y]) => y);
+      t.ok(on.length > 3, "no light on the new words");
+      t.ok(on.every((y, i) => !i || y >= on[i - 1] - 0.5) && on.at(-1) - on[0] > 40, `the light does not go down over the lines (${on.map(Math.round).join(" ")})`);
+      t.equal(seen.at(-1)[0], 0, "the light stays");
+      t.ok(seen.every(([, , n]) => n < 40), "every word is an element of its own");
+      await w.rest();
+    },
+  },
 ];

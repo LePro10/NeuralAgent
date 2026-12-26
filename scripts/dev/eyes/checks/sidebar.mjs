@@ -291,4 +291,13 @@ export const cases = [
       }
     },
   },
+  {
+    name: "the light of Working runs in its track",
+    async run(e, t) {
+      await e.click("Agents");
+      const at = `return [...document.querySelectorAll(".fg-agent-sym__live")].filter((x) => x.offsetWidth).map((x) => [getComputedStyle(x).maskImage.startsWith("radial"), getComputedStyle(x.querySelector(".fg-agent-sym__light")).maskImage])`;
+      const live = await t.until(async () => { const l = await e.js(at); return l.length ? l : null; }, "nobody works");
+      t.ok(live.every(([still, turns]) => still && turns === "none"), `the mask turns with the light: ${JSON.stringify(live)}`);
+    },
+  },
 ];
