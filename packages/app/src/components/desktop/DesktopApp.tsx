@@ -41,7 +41,7 @@ import { Palette } from "./Palette";
 import { useSettling } from "./settling";
 import { useSidebarSlide } from "./slide";
 import { SidebarFoot, SidebarHead, SidebarNav, useAddWorkspace } from "./Sidebar";
-import { useWindowKeys } from "./shortcuts";
+import { useTypedToPane, useWindowKeys } from "./shortcuts";
 import { useSidebarOver, useSidebarState } from "./sidebarState";
 import { useToastPlace } from "./toastPlace";
 
@@ -174,6 +174,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   // What was typed on the sidebar's search field starts the palette's.
   const [words, setWords] = useState("");
   const search = useCallback((typed: string) => (setWords(typed), setPalette(true)), []);
+  useTypedToPane();
   useWindowKeys({
     palette: () => (palette ? setPalette(false) : search("")),
     // ⌘, opens Settings and closes it again.
