@@ -139,6 +139,16 @@ function apply(p: Placement | null) {
   }
 }
 
+/** What comes by itself waits while the pointer is on a toast: nothing takes the place of the button about to be pressed. */
+export function whenPointerIsOff(show: () => void) {
+  if (!document.querySelector(".fg-toast:hover")) return show();
+  const look = setInterval(() => {
+    if (document.querySelector(".fg-toast:hover")) return;
+    clearInterval(look);
+    show();
+  }, 250);
+}
+
 /**
  * Keeps the desktop's toast stack in a free place while the desktop window is mounted. A toast is
  * placed as it arrives (a mutation callback runs before the frame is painted, so it never shows in

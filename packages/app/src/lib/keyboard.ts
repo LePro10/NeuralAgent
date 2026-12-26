@@ -9,6 +9,12 @@ const WALKING = "[data-walking]";
 /** The arrow keys are on their way through the tab strip: nothing else takes the keyboard now. */
 export const walkingTabs = () => !!document.activeElement?.closest(WALKING);
 
+/** A name is being written in the sidebar, or a dialog or the palette is open (it may only be about to take the keyboard): a pane that is finished only now does not take the letters. */
+const writingElsewhere = () => !!document.activeElement?.closest(".na-side__rename") || !!document.querySelector(':is(.fg-dialog, .fg-command)[data-state="open"]');
+
+/** The keyboard is in use: what comes to the front leaves it there. */
+export const keysTaken = () => walkingTabs() || writingElsewhere();
+
 /** Whatever `el` has for letters gets them. */
 export function focusField(el: Element | null | undefined) {
   el?.querySelector<HTMLElement>(FIELD)?.focus({ preventScroll: true });

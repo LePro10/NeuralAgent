@@ -457,6 +457,11 @@
 }
 
 /* Symbols are words, not actions: ink, never the accent. */
+/* A count changes in one cut. (The library's new number waits before it fades in: the pill was empty.) */
+.na-side__nav .fg-badge__label[data-swap] {
+  animation: none;
+}
+
 .na-side__nav .fg-nav__icon {
   color: var(--fg-label-secondary);
 }

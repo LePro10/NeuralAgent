@@ -7,6 +7,7 @@ import { AgentCatalog } from "./components/AgentCatalog";
 import { CallScreen } from "./components/CallScreen";
 import { rowOnScreen } from "./components/desktop/attention";
 import { DesktopApp, useShownWorkspace } from "./components/desktop/DesktopApp";
+import { whenPointerIsOff } from "./components/desktop/toastPlace";
 import { useOpened } from "./components/workspace/stage";
 import { PhoneApp } from "./components/phone/PhoneApp";
 import { openSection } from "./components/SettingsPage";
@@ -18,6 +19,7 @@ import { canCall } from "./lib/callState";
 import { deskPlaceOf, phonePlaceOf } from "./lib/handover";
 import { useLaunch } from "./lib/launch";
 import { keepMenusOverScrolls } from "./lib/menuScroll";
+import { onAgentsPage } from "./lib/nav";
 import { openAgentOnDesktop } from "./lib/openAgent";
 import { phoneRouter, usePhoneNav } from "./lib/phoneRoute";
 import { ALERT_TEXT, alertNotice, chime, useAlerts, wantsNotify, wantsSound } from "./lib/alerts";
@@ -203,7 +205,7 @@ export function App() {
   // An agent finished, needs input or failed: sound and/or notification as this device chose
   // (lib/alerts.ts). Silent while you look at its workspace; in front but elsewhere, a small note
   // with "Open"; in the background a system notification (phones and browsers: the relay's push).
-  // Phones: silent on that agent's screen and on the Agents inbox (it shows there); "finished"
+  // The Agents page: the sound only. Phones: silent on that agent's screen and on the Agents inbox (it shows there); "finished"
   // is never a note (the inbox has it); another agent that needs you is one quiet note.
   const shownWs = useRef<string | undefined>(undefined);
   shownWs.current = current?.id;
@@ -223,16 +225,20 @@ export function App() {
       } else if (looking && s && s.workspace_id === shownWs.current) return;
       const title = s?.title ?? "Agent";
       if (wantsSound(mode)) chime(ev.kind);
+      // The Agents page has the row, with its answer.
+      if (looking && !phoneRef.current && onAgentsPage(useUi.getState().workspace)) return;
       if (looking) {
         // On a phone it comes loose from that agent's row (or its workspace's) and goes back there.
-        toast(title, {
-          detail: ALERT_TEXT[ev.kind],
-          from: () => rowOnScreen(ev.session_id, s?.workspace_id),
-          actionLabel: "Open",
-          undo: () => (phoneRef.current ? phoneRouter().openAgent(ev.session_id) : setOpening(ev.session_id)),
-          tone: ev.kind === "error" ? "danger" : undefined,
-          desktopOnly: ev.kind === "done",
-        });
+        whenPointerIsOff(() =>
+          toast(title, {
+            detail: ALERT_TEXT[ev.kind],
+            from: () => rowOnScreen(ev.session_id, s?.workspace_id),
+            actionLabel: "Open",
+            undo: () => (phoneRef.current ? phoneRouter().openAgent(ev.session_id) : setOpening(ev.session_id)),
+            tone: ev.kind === "error" ? "danger" : undefined,
+            desktopOnly: ev.kind === "done",
+          }),
+        );
       } else if (wantsNotify(mode) && !platform.push) {
         // Its name, and what it said (finished) or wants (needs you): lib/alertText.ts.
         const n = alertNotice(ev.kind, s, ev.text);
