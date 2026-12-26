@@ -107,7 +107,7 @@ export function contextData(meta: CvMeta): ContextData | undefined {
     used,
     window: c.window,
     categories: [
-      { id: "messages", label: "Conversation, tools and memory", tokens: used },
+      { id: "messages", label: "Used", tokens: used },
       { id: "free", label: "Free space", tokens: Math.max(0, c.window - used), kind: "free" },
     ],
   };

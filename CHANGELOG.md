@@ -26,6 +26,9 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
 - **Panes move as one.** Opening, closing, zooming, dragging and resizing glide once and together, chats and terminals stay as they are, and the cursor is in the pane you chose.
 - **The preview tells you what is going on:** when no server runs it says so and shows the page once one does. It no longer reloads when you split or resize, goes to any address you type, and Back, Forward and the app's shortcuts work inside the page.
+- **The prompt bar keeps still.** The microphone says at once that it is starting, menus are complete when they open and end inside the window, and a press on the bar leaves the cursor in your words.
+- **What Claude asks opens in one movement**, on buttons that stay where they are. In a small pane a question shows all its options, and Deny always works.
+- The sidebar opens in one movement, and Settings is complete from the first moment.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
 - The app's logo now appears everywhere in the app, from the menu bar to the launch screen.
@@ -55,6 +58,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - Terminal: no black boxes behind dim or italic text, readable inverse text, long lines survive a narrow pane.
 - An idle terminal no longer shows "Working" when its size changes, and a key that closes a menu no longer reaches the shell.
 - The project's branch and its number of changed files stand in the toolbar again; tabs with the same name are numbered.
+- Requests with a long command, or in a narrow terminal, no longer lose their Allow or appear twice.
 - After Deny, "needs you" goes away in about two seconds.
 - An ended chat scrolls on the phone, and opening a file no longer pushes the window sideways.
 

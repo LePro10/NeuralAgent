@@ -197,13 +197,12 @@ export function fitsScreen(p: CvPrompt, tool: PendingUse): boolean {
 
 /** What a call would run with besides `but`, a line each: what is not shown is not allowed. */
 function rest(input: Record<string, unknown>, but: string[]): string {
-  return Object.entries(input)
+  const all = Object.entries(input)
     .filter(([k, v]) => !but.includes(k) && v !== undefined && v !== null && v !== "")
-    .map(([k, v]) => {
-      const t = typeof v === "string" ? v : JSON.stringify(v, null, 2);
-      return t.includes("\n") ? `${k}:\n${t}` : `${k}: ${t}`;
-    })
-    .join("\n");
+    .map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v, null, 2)] as const);
+  // What takes several lines comes last and stands in from the edge: no line of it passes for a value of its own.
+  const long = (t: string) => /[\n\r]/.test(t);
+  return [...all.filter(([, t]) => !long(t)).map(([k, t]) => `${k}: ${t}`), ...all.filter(([, t]) => long(t)).map(([k, t]) => `${k}:\n${t.replace(/^(?=.)/gm, "  ")}`)].join("\n");
 }
 /** The input of a tool that is neither a command nor a change: its main value first, then the rest. */
 function whole(input: Record<string, unknown>): string {
@@ -348,7 +347,10 @@ export function planView(p: CvPrompt): PlanView | null {
 }
 
 export interface MenuView {
+  /** The question it asks, else its first line. */
   title: string;
+  /** What it says besides, a paragraph a line. */
+  notes: string[];
   /** The CLI's boxed text above the options. */
   context: string;
   options: (ScreenOption & { index: number })[];
@@ -361,14 +363,38 @@ export interface MenuView {
 /** Any other menu: its options in the CLI's words. */
 export function menuView(p: CvPrompt): MenuView {
   const all = screenOptions(p).map((o, index) => ({ ...o, index }));
-  const { lines, boxed } = parseTitle(p.title);
+  const { lines, boxed, question } = parseTitle(p.title);
+  const said = lines.filter(Boolean);
+  const title = question || said[0];
   return {
-    title: lines.filter(Boolean).join("\n") || "Claude Code is asking",
+    title: title || "Claude Code is asking",
+    notes: said.filter((_, i) => i !== said.indexOf(title!)),
     context: boxed,
     options: all.filter((o) => !o.free),
     free: all.find((o) => o.free) ?? null,
     checks: all.some((o) => o.checked !== undefined),
   };
+}
+
+/** The step before the answers go out: what somebody chose, to be sent or not. Null when it is anything else. */
+export function reviewView(p: CvPrompt): { answers: { question: string; answer: string }[]; notes: string[]; submit: string } | null {
+  const [send, cancel, ...others] = screenOptions(p);
+  if (!send || !/^submit answers$/i.test(send.label) || !cancel || !/^cancel$/i.test(cancel.label) || others.length) return null;
+  const answers: { question: string; answer: string }[] = [];
+  const notes: string[] = [];
+  const { lines, boxed } = parseTitle(p.title);
+  for (const l of [...lines, ...boxed.split("\n").map((t) => t.trim())]) {
+    const last = answers[answers.length - 1];
+    // (The strip of tabs, and what the card says itself.)
+    if (!l || /^←.*→$/.test(l) || /^(review your answers|ready to submit your answers\?)$/i.test(l)) continue;
+    if (/^[●⏺•]\s/.test(l)) answers.push({ question: l.slice(1).trim(), answer: "" });
+    else if (last && /^→\s/.test(l)) last.answer = [last.answer, l.slice(1).trim()].filter(Boolean).join("\n");
+    // The next row of a long one.
+    else if (last?.answer) last.answer += ` ${l}`;
+    else if (last) last.question += ` ${l}`;
+    else notes.push(l);
+  }
+  return { answers, notes, submit: send.n };
 }
 
 /** What a message sent from the composer does while an ask waits. */

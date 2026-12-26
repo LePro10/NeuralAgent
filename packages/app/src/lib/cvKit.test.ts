@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { CvBlock, CvMessage, CvMeta, CvPrompt, CvTask } from "@neuralagent/protocol";
 import { rewindOption } from "../components/claude/actions.ts";
 import { promptKind } from "../components/claude/promptState.ts";
-import { asPermission, believed, fitsScreen, gatePlaceholder, menuView, parseTitle, permissionView, planView, sendWhileAsking } from "../components/claude/asks.ts";
+import { asPermission, believed, fitsScreen, gatePlaceholder, menuView, parseTitle, permissionView, planView, reviewView, sendWhileAsking } from "../components/claude/asks.ts";
 import { mergeCommands } from "../components/claude/commands.ts";
 import { activityRows, argumentHint, checkpointRows, commandOptions, contextData, findCommand, kitControl, modelRows, modelValue, MORE_GROUP, recentPrompts, rewindWhat, shownModes, usageData } from "../components/claude/composerData.ts";
 import { toEntries } from "../components/claude/entries.ts";
@@ -173,9 +173,23 @@ test("the plan card stands for the CLI's options only when it can say every one 
     assert.equal(planView(menu(...labels)), null, why);
 });
 
+test("the answers are looked over question by question; anything else in that step is a menu", () => {
+  const title = "←  ☒ Database  ☒ Release  ✔ Submit  →\nReview your answers\n\n● Which database may I drop?\n→ Staging\n● Ship today, or after\nthe weekend?\n→ Yes\n\nReady to submit your answers?";
+  const options = [opt("1", "Submit answers", { selected: true }), opt("2", "Cancel")];
+  assert.deepEqual(reviewView({ title, options }), { submit: "1", notes: [], answers: [{ question: "Which database may I drop?", answer: "Staging" }, { question: "Ship today, or after the weekend?", answer: "Yes" }] });
+  assert.deepEqual(reviewView({ title: "Review your answers\n⚠ You have not answered all questions", options })?.notes, ["⚠ You have not answered all questions"]);
+  assert.equal(reviewView({ title, options: [...options, opt("3", "Submit and allow everything")] }), null);
+  assert.equal(reviewView({ title, options: [opt("1", "Submit answers and stop asking"), opt("2", "Cancel")] }), null);
+});
+
 test("other menus keep the CLI's words; a message is only an answer where the menu takes one", () => {
   const m = menuView({ title: "Review your answers\n```\nLibrary: date-fns\n```", options: [opt("1", "Submit answers", { selected: true }), opt("2", "Cancel")] });
   assert.deepEqual([m.title, m.context, m.options.length, m.free, m.checks], ["Review your answers", "Library: date-fns", 2, null, false]);
+  // The question is the title, the rest is said under it.
+  const trust = menuView({ title: "Do you trust the files in this folder?\n\n/work/app\n\nClaude Code may run files here.", options: [opt("1", "Yes, proceed"), opt("2", "No, exit")] });
+  assert.deepEqual([trust.title, trust.notes], ["Do you trust the files in this folder?", ["/work/app", "Claude Code may run files here."]]);
+  const servers = menuView({ title: "New MCP servers found in .mcp.json\n\nSelect any you wish to enable.", options: [opt("1", "github", { checked: true })] });
+  assert.deepEqual([servers.title, servers.notes, servers.checks], ["New MCP servers found in .mcp.json", ["Select any you wish to enable."], true]);
   assert.equal(sendWhileAsking("permission", BASH), "deny");
   assert.equal(sendWhileAsking("permission", { title: "x", options: [opt("1", "Yes")] }), "hold");
   assert.equal(sendWhileAsking("plan", menu("Yes, manually approve edits", "No, keep planning")), "feedback");
@@ -276,9 +290,11 @@ test("every tool shows what it will run", () => {
   const ps = permissionView(ask_("PowerShell command\n```\nRemove-Item -Recurse x\n```\nDo you want to proceed?", "PowerShell", { command: "Remove-Item -Recurse x", description: "Clean" }), null, rel)!;
   assert.deepEqual([ps.tool, ps.verb, ps.target, ps.input, ps.reason], ["PowerShell", "Run", "Remove-Item -Recurse x", "Remove-Item -Recurse x", "Clean"]);
   const mcp = permissionView(ask_("Tool use\n db - drop_table (MCP)\nDo you want to proceed?", "mcp__db__drop_table", { table: "users", force: true, dry_run: false, where: { a: 1 } }), null, rel)!;
-  assert.equal(mcp.input, 'table: users\nforce: true\ndry_run: false\nwhere:\n{\n  "a": 1\n}');
+  assert.equal(mcp.input, 'table: users\nforce: true\ndry_run: false\nwhere:\n  {\n    "a": 1\n  }');
+  const pr = permissionView(ask_("Tool use\n github - create (MCP)\nDo you want to proceed?", "mcp__github__create", { body: "One\n\ndraft: true", draft: false, title: "T" }), null, rel)!;
+  assert.equal(pr.input, "draft: false\ntitle: T\nbody:\n  One\n\n  draft: true");
   const fetch_ = permissionView(ask_("Fetch\nDo you want to allow Claude to fetch this content?", "WebFetch", { url: "https://x.test/?k=1", prompt: "read\nall" }), null, rel)!;
-  assert.equal(fetch_.input, "https://x.test/?k=1\nprompt:\nread\nall");
+  assert.equal(fetch_.input, "https://x.test/?k=1\nprompt:\n  read\n  all");
   const out = permissionView(ask_("Bash command\n```\nls\n```\nDo you want to proceed?", "Bash", { command: "ls", dangerouslyDisableSandbox: true, run_in_background: true, cwd: "/etc" }), null, rel)!;
   assert.equal(out.reason, "Runs outside the sandbox. Goes on in the background. cwd: /etc");
   const all = permissionView(ask_("Edit file\nDo you want to make this edit to a.ts?", "Edit", { file_path: "/work/app/a.ts", old_string: "a", new_string: "b", replace_all: true }), null, rel)!;

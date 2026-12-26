@@ -100,6 +100,11 @@ test("prompt kinds", () => {
   assert.equal(promptKind({ title: "Review your answers", options: [opt("1", "Submit answers", true), opt("2", "Cancel")] }, { name: "AskUserQuestion", input: {} }), "review");
   assert.equal(promptKind({ title: "Do you trust the files in this folder?", options: [opt("1", "Yes, proceed", true), opt("2", "No, exit")] }), "confirm");
   assert.equal(promptKind({ title: "Restore", options: [opt("1", "Restore code and conversation", true), opt("2", "Restore conversation"), opt("3", "Restore code"), opt("4", "Summarize from here"), opt("5", "Never mind")] }), "menu");
+  assert.equal(promptKind({ title: "Review your answers", options: [opt("1", "Submit answers", true), opt("2", "Cancel")], kind: "menu" } as never), "review");
+  // Rows to tick that nobody asked for as a question are the CLI's own list.
+  const servers = { title: "New MCP servers found in .mcp.json", options: [opt("1", "[x] github", true), opt("2", "[ ] sentry")] };
+  assert.equal(promptKind({ ...servers, kind: "question" } as never), "menu");
+  assert.equal(promptKind({ ...servers, kind: "question" } as never, { name: "AskUserQuestion", input: {} }), "question");
   // The daemon's own kind wins once it sends one.
   assert.equal(promptKind({ ...q, kind: "menu" } as never), "menu");
 });

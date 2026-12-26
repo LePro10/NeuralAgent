@@ -35,6 +35,8 @@ const MAX_FIELD: usize = 30_000;
 const MAX_UPLOAD: usize = 12 << 20;
 const UPLOAD_TTL: Duration = Duration::from_secs(7 * 24 * 3600);
 const STT_KEEP: Duration = Duration::from_secs(300);
+/// How much later than its dialog a hook may come.
+const HOOK_LATE: Duration = Duration::from_millis(300);
 
 /// Biggest file `cv_file` / `cv_task_output` return.
 const MAX_READ: u64 = 512 << 10;
@@ -51,6 +53,8 @@ pub struct ClaudeView {
     stt: Mutex<Option<(Arc<na_voice::stt::Stt>, Instant)>>,
     /// One `cv_action` at a time per session, so two actions never interleave their keys.
     pub(crate) action_locks: Mutex<HashMap<Id, Arc<tokio::sync::Mutex<()>>>>,
+    /// The thread of `cv_watch`, to be woken.
+    watcher: Mutex<Option<std::thread::Thread>>,
 }
 
 impl ClaudeView {
@@ -117,6 +121,8 @@ struct TailState {
     asking: Vec<(String, String, Value)>,
     /// What waits for an answer, and which of it the dialog on the screen is about.
     asks: Asks,
+    /// A dialog that was seen and not told yet (`news`).
+    held: bool,
     /// The last message a client sent through `Core::cv_send`: its words in the CLI's own text field are ours.
     mine: Option<String>,
     /// The last statusline input (its fields survive a reload of the transcript).
@@ -904,11 +910,28 @@ impl TailState {
     }
 
     /// The prompt on the screen with what the transcript and hooks know about it.
+    /// Whether the clients hear of the dialog now. The CLI draws it and calls its hook at the same time:
+    /// one that does not say yet what it is about is told a moment later, when it does, so that a
+    /// card is drawn once. (Answers and keys go by `prompt`, which is never held back.)
+    fn news(&mut self, changed: bool) -> bool {
+        let known = self.prompt.as_ref().is_none_or(|p| match p.kind.as_deref() {
+            Some("permission") => p.tool.is_some() || p.cut == Some(true),
+            Some("question") => p.question.is_some(),
+            Some("plan") => p.plan.is_some(),
+            _ => true,
+        });
+        let hold = !known && self.asks.age(Instant::now()) < HOOK_LATE;
+        let tell = (changed || self.held) && !hold;
+        self.held = hold && (changed || self.held);
+        tell
+    }
+
     fn enrich(&self, p: Option<CvPrompt>) -> Option<CvPrompt> {
         let mut p = p?;
         let mut kind = cv_screen::classify(&p);
         let call = |tool: &str| self.asking.iter().rev().find(|(_, name, input)| name == tool && cv_ask::about(&p, name, input));
-        if let Some((id, _, input)) = call("AskUserQuestion") {
+        let asked = call("AskUserQuestion").map(|(id, _, input)| (id.as_str(), input)).or_else(|| self.asks.question(&p));
+        if let Some((id, input)) = asked {
             kind = "question";
             p.question = Some(question_of(id, input));
         } else if cv_ask::about(&p, "ExitPlanMode", &Value::Null) {
@@ -1505,8 +1528,20 @@ impl Core {
         (prompt_changed, meta_changed)
     }
 
-    /// Once per tick: new lines, the menu / activity on the screen and the task list, for attached sessions.
-    pub fn cv_tick(&self) {
+    /// The loop behind every Claude view: a look about 3 times a second, and many more while a hook says
+    /// that a dialog is about to be drawn (or one was drawn before its hook): a card must not wait for a tick.
+    pub fn cv_watch(&self) {
+        *self.cv.watcher.lock() = Some(std::thread::current());
+        loop {
+            let soon = self.cv_tick();
+            std::thread::park_timeout(Duration::from_millis(if soon { 40 } else { 333 }));
+        }
+    }
+
+    /// Once per tick: new lines, the menu / activity on the screen and the task list, for attached
+    /// sessions. Returns whether something is on its way that the next look should not miss.
+    fn cv_tick(&self) -> bool {
+        let mut soon = false;
         let tails: Vec<(Id, Arc<Tail>)> = self.cv.tails.lock().iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         for (sid, tail) in tails {
             if tail.tx.receiver_count() == 0 {
@@ -1524,9 +1559,10 @@ impl Core {
             }
             let mut st = tail.st.lock();
             let (prompt_changed, meta_changed) = self.cv_screen_into(&sid, &mut st, &screen);
-            if prompt_changed {
+            if st.news(prompt_changed) {
                 let _ = tail.tx.send(CvEvent::Prompt { prompt: st.prompt.clone() });
             }
+            soon |= st.held || st.asks.coming(Instant::now());
             // Subagent files: while something runs, or right after a SubagentStart hook.
             let scan_due =
                 st.tasks.last_scan.is_none_or(|t| t.elapsed() > SCAN_EVERY) && (st.tasks.running() > 0 || st.tasks.last_scan.is_none());
@@ -1556,6 +1592,7 @@ impl Core {
         if stt.as_ref().is_some_and(|(_, used)| used.elapsed() > STT_KEEP) {
             *stt = None;
         }
+        soon
     }
 
     /// Claude Code's statusline input: the live effort (`effort.level`, the surest source since the
@@ -1604,6 +1641,9 @@ impl Core {
                 // The dialog may stand there already: say at once what it is about.
                 if let Ok(pty) = self.pty(sid) {
                     self.cv_look(sid, &pty.screen_text());
+                }
+                if let Some(t) = &*self.cv.watcher.lock() {
+                    t.unpark();
                 }
                 return;
             }
@@ -1744,7 +1784,7 @@ impl Core {
             let _ = tail.tx.send(e);
         }
         let (prompt_changed, meta_changed) = self.cv_screen_into(sid, &mut st, screen);
-        if prompt_changed {
+        if st.news(prompt_changed) {
             let _ = tail.tx.send(CvEvent::Prompt { prompt: st.prompt.clone() });
         }
         if meta_changed {
@@ -2390,6 +2430,30 @@ mod tests {
         assert_eq!(p.kind.as_deref(), Some("permission"));
         assert_eq!(p.tool.map(|t| t.name).as_deref(), Some("Bash"));
         assert!(p.question.is_none());
+    }
+
+    #[test]
+    fn a_dialog_is_told_once_it_says_what_it_is_about() {
+        let (mut st, _) = feed(&[]);
+        let perm = detect_prompt("Bash command\n\n  ls\n\nDo you want to proceed?\n❯ 1. Yes\n  2. No\n");
+        let look = |st: &mut TailState| {
+            st.asks.see(perm.as_ref(), Instant::now());
+            let p = st.enrich(perm.clone());
+            let changed = st.prompt != p;
+            st.prompt = p;
+            st.news(changed)
+        };
+        // Drawn before its hook came: the card waits for that, whoever answers does not.
+        assert!(!look(&mut st) && st.prompt.is_some());
+        assert!(!look(&mut st));
+        st.asks.requested(&json!({"tool_name":"Bash","tool_input":{"command":"ls"}}), Instant::now());
+        assert!(look(&mut st));
+        assert!(!look(&mut st), "and only once");
+        // No hook at all: told as it is.
+        let (mut st, _) = feed(&[]);
+        assert!(!look(&mut st));
+        std::thread::sleep(HOOK_LATE);
+        assert!(look(&mut st) && st.prompt.as_ref().unwrap().tool.is_none());
     }
 
     #[test]

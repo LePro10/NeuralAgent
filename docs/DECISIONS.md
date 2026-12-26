@@ -1427,6 +1427,13 @@ repo); a settings form for the Core token (it would make the feature visible to 
   the edge, the button says "Show the end" and only scrolls there, so a yes counts for what was shown
   without reading every line being forced. A change to a file is not held back: it says how much is
   below, and one press answers it, because a long edit is ordinary and must not become a chore.
+- **A no needs no reading**: Deny, Cancel, Escape and words that deny count after the same short moment
+  also where the request has no room to be shown; only a yes needs all of it on the screen. What a yes
+  would also allow ("Always allow …") stays in view, and text behind that row counts as not seen.
+- **The same dialog is the same request**: the CLI draws a dialog again (another width, a row more, its
+  heading scrolled off a low screen) and calls its hook a moment after drawing; the daemon ties both to
+  one id and holds the news back up to 300 ms, so a card is drawn once. Tried against the real CLI
+  without an account by `scripts/dev/ask/real.mjs`.
 - **Neural** says yes on its own only to the plain "this once" option (the wordings are listed in
   `neural/guard.rs`); every other yes asks the owner.
 - **Letters**: in a command, every letter or number that is not ASCII inside an otherwise ASCII-looking

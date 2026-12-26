@@ -115,6 +115,11 @@ node scripts/dev/ask/check.mjs protocol              # what the daemon refuses, 
 node scripts/dev/env.mjs down --home /tmp/na-ask
 ```
 
+**Against the real CLI**: `node scripts/dev/ask/real.mjs [--only bash,edit] [--sizes 200x50,34x30] [--show]` runs the
+installed `claude` in a test daemon with an empty config folder, an own HOME, a made-up key and a local stand-in for the
+API, which only ever asks for one tool call. It checks that the card names the tool, has all of its input, offers Allow
+and is one card from its first drawing on; every request is refused, so nothing runs. Run it after a CLI update.
+
 `sizes` knows nothing of the card's inside: it turns the wheel over it and notes which lines came
 into view. When the card changes, keep it that way: a check that asks the app whether everything can
 be read believes the app. `cli.mjs` can stand still (`stall`), wraps long options like the real CLI
