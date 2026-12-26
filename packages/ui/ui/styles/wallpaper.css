@@ -18,15 +18,19 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--na-wallpaper-scrim, transparent);
+  /* The window's top row has words and symbols on the bare picture: it stands on a ground of its own, whatever the
+     picture is, which is gone where the panes begin to cover it. */
+  background: linear-gradient(to bottom, var(--na-wallpaper-head, transparent) 44px, transparent 96px), var(--na-wallpaper-scrim, transparent);
 }
 
 :root[data-appearance="dark"] {
   --na-wallpaper-scrim: rgb(0 0 0 / 0.28);
+  --na-wallpaper-head: rgb(16 17 21 / 0.78);
 }
 
 :root[data-appearance="light"] {
   --na-wallpaper-scrim: rgb(255 255 255 / 0.22);
+  --na-wallpaper-head: rgb(226 228 234 / 0.78);
 }
 
 @media (prefers-reduced-motion: reduce) {

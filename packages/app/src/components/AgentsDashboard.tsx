@@ -77,7 +77,7 @@ export function AgentsDashboard() {
               ) : (
                 <>
                   <Button variant="primary" leadingIcon={<FolderBadgePlusIcon />} onClick={() => void addWorkspace().then((id) => id && setWorkspace(id))}>
-                    Add workspace
+                    Choose a folder…
                   </Button>
                   <Button variant="plain" leadingIcon={<DownloadIcon />} onClick={() => openCatalog(true)}>
                     Install agents
