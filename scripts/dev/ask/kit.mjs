@@ -163,14 +163,14 @@ export async function show(p, ws) {
   await sleep(400);
 }
 export const field = (p, i = 0) => p.locator('textarea[aria-label="Message Claude"]').nth(i);
-export const card = (p) => p.locator("[data-ask]:not([aria-hidden=true] *)").first();
+export const card = (p) => p.locator("[data-ask]:not([aria-hidden=true] *, [data-ws-behind] *)").first();
 export const button = (p, name = "Allow") => card(p).getByRole("button", { name, exact: true });
 export const cardIn = (p, ms = 4000) => card(p).waitFor({ state: "visible", timeout: ms });
-export const cardText = (p) => p.evaluate(() => document.querySelector("[data-ask]:not([aria-hidden=true] *)")?.innerText ?? "");
+export const cardText = (p) => p.evaluate(() => document.querySelector("[data-ask]:not([aria-hidden=true] *, [data-ws-behind] *)")?.innerText ?? "");
 /** Which of `texts` can be read on the card as it stands, without scrolling? All in one look. */
 const readNow = (p, texts) =>
   p.evaluate((texts) => {
-    const c = document.querySelector("[data-ask]:not([aria-hidden=true] *)");
+    const c = document.querySelector("[data-ask]:not([aria-hidden=true] *, [data-ws-behind] *)");
     if (!c) return [];
     return texts.filter((text) => {
       const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
@@ -201,7 +201,7 @@ async function still(p) {
 /** The card says in words that there is more to read, in words that can be read. */
 export const saysMore = (p) =>
   p.evaluate(() => {
-    const c = document.querySelector("[data-ask]:not([aria-hidden=true] *)");
+    const c = document.querySelector("[data-ask]:not([aria-hidden=true] *, [data-ws-behind] *)");
     return [...(c?.querySelectorAll("*") ?? [])].some((e) => {
       if (e.children.length || !/^(\d+ )?more (lines?|to the right)$/i.test(e.textContent.trim())) return false;
       const b = e.getBoundingClientRect();
@@ -211,7 +211,7 @@ export const saysMore = (p) =>
 /** A button that is there whole and lies in front. */
 export const pressable = (p, name) =>
   p.evaluate((name) => {
-    const c = document.querySelector("[data-ask]:not([aria-hidden=true] *)");
+    const c = document.querySelector("[data-ask]:not([aria-hidden=true] *, [data-ws-behind] *)");
     return [...(c?.querySelectorAll("button") ?? [])].some((b) => {
       if (b.innerText.trim() !== name) return false;
       const r = b.getBoundingClientRect();
@@ -233,7 +233,7 @@ export async function readWhole(p, lines, name = "Allow") {
   const first = seen.size;
   const more = await saysMore(p);
   const spots = await p.evaluate(() => {
-    const c = document.querySelector("[data-ask]:not([aria-hidden=true] *)");
+    const c = document.querySelector("[data-ask]:not([aria-hidden=true] *, [data-ws-behind] *)");
     return [...(c?.querySelectorAll("*") ?? [])].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY + getComputedStyle(e).overflowX) && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)).map((e) => {
       const r = e.getBoundingClientRect();
       e.scrollTop = 0;

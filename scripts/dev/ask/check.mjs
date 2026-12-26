@@ -832,7 +832,7 @@ const GROUPS = {
       await read();
       await k.button(p).click();
       const shown = await k.waitLog(sid, t, (l) => l.shown === b.id);
-      await p.waitForFunction(() => document.querySelector("[data-ask]:not([aria-hidden=true] *)")?.innerText.includes("Documents"), null, { timeout: 5000 }).catch(() => {});
+      await p.waitForFunction(() => document.querySelector("[data-ask]:not([aria-hidden=true] *, [data-ws-behind] *)")?.innerText.includes("Documents"), null, { timeout: 5000 }).catch(() => {});
       const ms = Date.now() - shown.at;
       return { ok: ms < 1500 && yes(t).length === 1, got: { ms, answers: k.answers(sid, t) } };
     },
@@ -990,7 +990,7 @@ const GROUPS = {
       await open(list, { gap: 60 });
       const waits = [];
       for (let i = 0; i < 20; i++) {
-        await p.waitForFunction((w) => document.querySelector("[data-ask]:not([aria-hidden=true] *)")?.innerText.includes(w), `step-${i + 1}\n`, { timeout: 4000 });
+        await p.waitForFunction((w) => document.querySelector("[data-ask]:not([aria-hidden=true] *, [data-ws-behind] *)")?.innerText.includes(w), `step-${i + 1}\n`, { timeout: 4000 });
         // A quick reader: 0.65 s from seeing it to the press.
         await sleep(650);
         const c = Date.now();
@@ -1635,6 +1635,8 @@ else {
       });
     });
   if (group === "neural") await neuralModel();
+  // Nothing of a run that was ended early still asks somewhere.
+  for (const ws of [S.one, S.wall]) for (const id of ws.sids) k.ctl(id, { op: "reset" });
   const app = (globalThis.app = await k.openApp({ engine: phone ? "chromium" : o.engine, dev, ws: S.one.id, before }));
   p = app.p;
   kb = p.keyboard;
