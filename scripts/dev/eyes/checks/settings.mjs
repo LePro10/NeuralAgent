@@ -153,7 +153,17 @@ export const cases = [
       const head = await e.js(`const h = document.querySelector("${MAIN} h2").getBoundingClientRect(), x = document.querySelector('[aria-label="Close Settings"]').getBoundingClientRect(), bar = document.querySelector(".na-settings__bar"), p = getComputedStyle(bar, "::before"); return { apart: h.right <= x.left, line: Math.abs(h.y + h.height / 2 - x.y - x.height / 2), covers: parseFloat(p.height) >= h.bottom - bar.getBoundingClientRect().top && p.backgroundImage.includes("gradient") }`);
       t.ok(head.apart && head.covers, "title, close button or what scrolls lie over each other");
       t.ok(head.line < 2, `title and close button stand ${head.line} px apart`);
-      await e.click(`css=.na-settings__nav [data-value="mcp"] button`);
+      // Opened again in a larger window, its painted rim has the new size too.
+      await shut(e, t);
+      await e.resize(1440, 900);
+      await sleep(500);
+      await open(e, t, "agents");
+      await rests(e, t, "Agents");
+      const [panel, rim] = await e.js(`const p = document.querySelector(".na-settings"); return [p.clientHeight, parseFloat(getComputedStyle(p, "::after").height)]`);
+      t.ok(Math.abs(panel - rim) <= 1, `the rim is ${rim} px high, Settings ${panel} px`);
+      await shut(e, t);
+      await e.resize(901, 600);
+      await open(e, t, "mcp");
       await rests(e, t, "MCP servers");
       await press(e, "Add server");
       await rests(e, t, "Add server");
@@ -360,9 +370,11 @@ export const cases = [
           await sleep(500);
           const out = await e.js(`const c = [...document.querySelectorAll("${MAIN} .na-settings__scroll")].at(-1); return c.scrollWidth - c.clientWidth;`);
           t.ok(out <= 1, `${s} is ${out} px wider than its page`);
+          // The page is 339 px wide: a row's control stands under its words (lib/containerUnits.ts).
+          if (s === "agents") t.ok(await e.js(`const x = document.querySelector("${MAIN} .na-set-row--stack"); return x.querySelector(".fg-setting__control").getBoundingClientRect().top >= x.querySelector(".fg-setting__label").getBoundingClientRect().bottom;`), "the narrow layout does not come at 140 %");
           if (s !== "workspaces") continue;
           await t.until(() => e.js(`return !!document.querySelector("${MAIN} .na-set-pathline")`), "no path");
-          const lines = await e.js(`return [...document.querySelectorAll("${MAIN} .na-set-pathline")].map((x) => { const last = x.lastElementChild; return { high: x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).fontSize), end: last.scrollWidth <= last.clientWidth + 1 || last.textContent.length > 40, says: x.title }; })`);
+          const lines = await e.js(`return [...document.querySelectorAll("${MAIN} .na-set-pathline")].map((x) => { const last = x.lastElementChild; return { high: x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).fontSize), end: last.scrollWidth <= last.clientWidth + 1, says: x.title }; })`);
           t.ok(lines.some((l) => l.says.endsWith("the-project")) && lines.every((l) => l.high < 3 && l.end), JSON.stringify(lines));
         }
       } finally {

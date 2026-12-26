@@ -15,7 +15,13 @@
   /* Its head: search, title, back and close stand on one line. */
   --na-settings-head: 62px;
   /* Clear of the window's own buttons above it, at every interface size. */
-  height: min(700px, calc(100dvh - 104px));
+  --na-settings-h: min(700px, calc(100dvh - 104px));
+  height: var(--na-settings-h);
+}
+/* fluid-goo gap: the painted rim (`::after`, `inset: 0`). Opened after the window has changed its size, WebKit keeps
+   the height the panel had on the way (also with 100%): a second rim runs through the page. So it gets the panel's own. */
+.fg-swell .fg-dialog__panel.na-settings::after {
+  height: var(--na-settings-h);
 }
 
 /* System Settings' measures: a row's words are the size of the section list beside it. */
@@ -398,14 +404,17 @@
   white-space: nowrap;
 }
 .na-set-pathline > span {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .na-set-pathline > span:first-child:not(:last-child) {
-  flex-shrink: 1000;
+  flex: 0 1 auto;
   min-width: 2ch;
+}
+.na-set-pathline > span + span {
+  max-width: calc(100% - 2ch);
 }
 /* A row's state: at its end, or under the words where the page is narrow (small window, large type). */
 .na-set-state--end {

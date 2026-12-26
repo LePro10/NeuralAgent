@@ -55,6 +55,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - After you dragged a divider, panes opened or closed from your phone show up at once again.
 - A link inside a PDF opens in your browser; it could replace the app before.
 - A question on the Agents page that was scrolled away can be answered again when it comes back.
+- With a larger or smaller interface size, Settings, Files, Usage and the message field choose the layout that fits their room.
 - Long paths in Settings, long folder names in Files and wide tables no longer run into what stands beside them, also in a small window with large type.
 - A question could be missing in an agent's own pane when the Agents page or the phone was open too.
 - "Show all of it" on a question that does not fit can be pressed.
