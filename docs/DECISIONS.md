@@ -1547,3 +1547,15 @@ Revises D105 (what is glass) and parts of D99, D100 and D112.
   the glass has something to bend.
 - **Rejected**: glass sidebar over a paper window (two materials at one height); hiding the pane heads
   until hover (nine panes without names); a mask on the conversation (paid on every scroll frame).
+
+## D118 — Reading a chat is like paper (2026-12-26)
+- **The rule** (`holdPlace.ts`): the words on screen move only for new output at their end, or by the reader's own
+  hand. At the end new output pushes them up, once, as one glide. What gets shorter at the end leaves its room empty
+  under the last line, and the next output grows into it. What the reader opens grows under the line they pressed,
+  and the chat stops following until they are at the end again. Further up nothing moves at all.
+- **Why not scroll anchoring**: WebKit has none, and following the end by a ResizeObserver cannot tell a step the
+  reader opened from a step Claude took.
+- **Kept**: the colour front of new words (D113), now with their bullets and once per text; bounded chats (D90 and
+  `docs/notes/performance.md`).
+- **On the phone** the shell scrolls. It took everything a chat opens with for new lines and glided past them; the
+  chat is put at its end before the first frame.

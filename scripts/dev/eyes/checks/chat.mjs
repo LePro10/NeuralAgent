@@ -115,8 +115,8 @@ export const cases = [
       w.ran("ls");
       w.say(`Under it: ${LONG}`);
       w.user("And one more.");
-      w.say(`After ${words}. ${LONG}`);
-      await there(e, t, `After ${words}`);
+      w.say(`After it, ${words.slice(-6)}. ${LONG}`);
+      await there(e, t, `After it, ${words.slice(-6)}`);
       const fold = async (want) => {
         const seen = await t.frames(see(`topOf(".cc-prompt__text", ${JSON.stringify(words)})`), () => e.js(see(`(all(".fg-agent-turn", ${JSON.stringify(words)}).at(-1).querySelector(".fg-agent-turn__fold").click(), true)`)), 700);
         t.ok(still(seen), `the message moved between ${Math.min(...seen)} and ${Math.max(...seen)}`);
@@ -186,6 +186,7 @@ export const cases = [
       const { W } = JSON.parse(readFileSync(`${e.home}/stage.json`, "utf8"));
       const c = await connect(e.home, { name: "eyes-chat", subscribe: true });
       const made = [];
+      const layout = c.state().layouts[W["landing-site"]];
       const start = async (profile_id) => {
         const s = await c.req("session_start", { workspace_id: W["landing-site"], profile_id, cols: 100, rows: 32 });
         made.push(s.id);
@@ -210,6 +211,7 @@ export const cases = [
       } finally {
         for (const id of made) await c.req("session_close", { id }).catch(() => {});
         await c.req("profile_delete", { id: "dies" }).catch(() => {});
+        await c.req("layout_set", { workspace_id: W["landing-site"], layout });
         c.close();
       }
       await sleep(600);
