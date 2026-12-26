@@ -174,6 +174,10 @@ test("scenes reach their moments", async () => {
       for (const a of HOUSE.slice(1)) assert.equal(st.sessions[w.resolve(a)!].status, "working", a);
     },
     answered: (st, w) => assert.equal(st.sessions[w.resolve("claude-house")!].status, "working", "the tests run"),
+    evening: (st, w) => {
+      assert.deepEqual(HOUSE.map((a) => st.sessions[w.resolve(a)!].status).sort(), ["done", "done", "working"]);
+      assert.equal(st.sessions[w.resolve("gemini-house")!].status, "working");
+    },
     done: (st, w) => {
       for (const a of HOUSE) assert.equal(st.sessions[w.resolve(a)!].status, "done", a);
     },

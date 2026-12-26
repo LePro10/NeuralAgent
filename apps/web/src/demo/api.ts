@@ -53,9 +53,11 @@ export type DemoScene =
   /** Later that afternoon: a pane to start one more agent in, all 13 installed. */
   | "next"
   /** Claude, on a fourth job, wants to load something from an address with a foreign letter in it. */
-  | "letter";
+  | "letter"
+  /** In the evening: two are done, at different times, the third goes on. */
+  | "evening";
 
-export const SCENES: readonly DemoScene[] = ["grid", "permission", "phone", "neural", "files", "agents", "idle", "work", "ask", "answered", "done", "review", "next", "letter"];
+export const SCENES: readonly DemoScene[] = ["grid", "permission", "phone", "neural", "files", "agents", "idle", "work", "ask", "answered", "done", "review", "next", "letter", "evening"];
 
 /** The scenes a visitor can choose or link to. Neural is shelved in the app (D98): its scene stays, unseen. */
 export const SHOWN_SCENES: readonly DemoScene[] = SCENES.filter((s) => s !== "neural");
@@ -259,6 +261,7 @@ export function sceneRoute(scene: DemoScene, view: DemoView): DemoRoute {
     // Pictures of the start page, from the window only.
     case "next":
     case "letter":
+    case "evening":
       return view === "desk" ? { project: "jetty-house" } : "agents";
     case "agents":
       return "agents";
@@ -271,7 +274,7 @@ export function sceneRoute(scene: DemoScene, view: DemoView): DemoRoute {
 export const sceneChat = (scene: DemoScene): boolean => scene === "permission" || scene === "phone" || scene === "files" || STORY.includes(scene);
 
 /** The scenes of the landing page's story, in order. */
-export const STORY: readonly DemoScene[] = ["work", "ask", "answered", "done", "review", "next", "letter"];
+export const STORY: readonly DemoScene[] = ["work", "ask", "answered", "done", "review", "next", "letter", "evening"];
 
 const enc = encodeURIComponent;
 

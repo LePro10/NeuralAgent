@@ -1,6 +1,6 @@
 /* The start page: one picture. The landscape stands still behind the page; each screen carries its own hour of it, and the
    app lies on it as a slab of glass. White type at every hour; the photographs are graded so that it can be read. */
-.home { isolation: isolate; --ink: #fff; --soft: rgb(255 255 255 / 0.93); --link: #fff; --ground: #050912; container-type: normal; background: var(--ground); color: var(--ink); } /* token-ok: type and ground on the photographs */
+.home { isolation: isolate; --ink: #fff; --soft: #fff; --link: #fff; --ground: #050912; container-type: normal; background: var(--ground); color: var(--ink); } /* token-ok: type and ground on the photographs */
 
 /* ── The place ───────────────────────────────────────────────────────────────────────────────────────────────── */
 /* All lights lie under all words and glass: a screen's sky never covers what stands on the screen before. */
@@ -8,9 +8,9 @@
 /* A screen's light begins a little above it and comes on softly, over the light of the screen before. */
 .sky { position: absolute; z-index: -1; inset: 0; clip-path: inset(0); }
 .sky img { position: fixed; inset: 0; width: 100%; height: 100lvh; object-fit: cover; object-position: 50% 72%; }
-.screen + .screen > .sky { top: -20vh; -webkit-mask: linear-gradient(transparent, #000 20vh); mask: linear-gradient(transparent, #000 20vh); } /* token-ok: a mask */
+.screen + .screen > .sky { top: -35vh; -webkit-mask: linear-gradient(transparent, #000 35vh); mask: linear-gradient(transparent, #000 35vh); } /* token-ok: a mask */
 /* The upper sky is a little deeper than photographed, as through a graduated filter: white words need it. */
-.sky::before { content: ""; position: fixed; z-index: 1; inset: 0; background: linear-gradient(rgb(4 14 40 / 0.4), rgb(4 14 40 / 0.26) 42%, rgb(4 14 40 / 0.08) 70%); } /* token-ok */
+.sky::before { content: ""; position: fixed; z-index: 1; inset: 0; background: linear-gradient(rgb(4 14 40 / 0.46), rgb(4 14 40 / 0.41) 42%, rgb(4 14 40 / 0.08) 72%); } /* token-ok */
 .screen--night > .sky::after { content: ""; position: absolute; z-index: 1; inset: auto 0 0; height: 30vh; background: linear-gradient(transparent, var(--ground)); }
 
 /* ── Words ───────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -47,17 +47,23 @@
 .glass > picture::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.55); pointer-events: none; } /* token-ok */
 .glass { outline: 0.5px solid rgb(255 255 255 / 0.55); outline-offset: -0.5px; } /* token-ok */
 
-.window { width: min(100%, 420px); margin-top: 40px; --r: 26px; }
+/* The window is denser than the other glass: its small text must stand even where a browser draws no blur. */
+.window { --tint: rgb(238 243 252 / 0.72); width: min(100%, 420px); margin-top: 40px; --r: 26px; } /* token-ok: glass */
 .window .win__lights { display: none; }
 .card { width: min(100%, 560px); margin-top: auto; }
 .done { --tint: rgb(10 16 34 / 0.42); width: min(100%, 400px); margin-top: auto; } /* token-ok: glass at night */
 
 /* The agents' marks, cut into the bar. */
 .dock { --tint: rgb(26 26 62 / 0.3); --r: 32px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 6px; width: 100%; margin-top: auto; padding: 30px 12px 26px; } /* token-ok: glass in the blue hour */
-.dock li { display: grid; justify-items: center; gap: 11px; color: rgb(255 255 255 / 0.95); font-size: 13px; line-height: 1.2; letter-spacing: -0.004em; } /* token-ok */
+.dock li { display: grid; align-content: start; justify-items: center; gap: 11px; color: rgb(255 255 255 / 0.95); font-size: 13px; line-height: 1.2; letter-spacing: -0.004em; } /* token-ok */
 .dock li > span:first-child { width: 32px; height: 32px; filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.28)) drop-shadow(0 -1px 0 rgb(6 8 30 / 0.55)); } /* token-ok: the two sides of a cut */
 .dock svg { display: block; width: 100%; height: 100%; }
 
+/* Upright, the words reach further down the sky. */
+@media (max-width: 699.98px) and (orientation: portrait) {
+  .sky::before { background: linear-gradient(rgb(4 14 40 / 0.48), rgb(4 14 40 / 0.48) max(48%, 450px), rgb(4 14 40 / 0.06) max(62%, 560px)); } /* token-ok */
+  @media (prefers-color-scheme: light) { .screen--noon > .sky::before { background: linear-gradient(rgb(4 14 40 / 0.52), rgb(4 14 40 / 0.52) max(54%, 460px), rgb(4 14 40 / 0.12) max(78%, 600px)); } } /* token-ok */
+}
 @media (max-width: 699.98px) { .dock li:last-child:nth-child(3n + 1) { grid-column: 2; } }
 @media (min-width: 700px) {
   .screen :is(h1, h2) { font-size: clamp(60px, 9vw, 84px); }
@@ -77,10 +83,12 @@
   .done { width: clamp(400px, 28vw, 560px); }
   .dock { grid-template-columns: repeat(13, minmax(0, 1fr)); width: min(100%, 1480px); max-width: none; gap: 4px; padding: 30px 18px 26px; }
   .dock li > span:first-child { width: clamp(32px, 2.6vw, 44px); height: clamp(32px, 2.6vw, 44px); }
+  .dock li { font-size: clamp(14px, 1.02vw, 18px); }
 }
 
 @media (prefers-color-scheme: dark) {
   .glass { --tint: rgb(10 14 28 / 0.4); } /* token-ok: dark glass */
+  .window { --tint: rgb(10 14 28 / 0.6); } /* token-ok: dark glass */
 }
-@media (prefers-reduced-transparency: reduce) { .glass { --tint: #e9edf5; } .dock, .done { --tint: #14182b; } } /* token-ok */
+@media (prefers-reduced-transparency: reduce) { .glass, .window { --tint: #e9edf5; } .dock, .done { --tint: #14182b; } } /* token-ok */
 @media print { .sky img { position: absolute; height: 100%; } }

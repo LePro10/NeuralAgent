@@ -30,8 +30,8 @@ three agents on its website (Fix the login, Add dark mode, Make it work on phone
 
 ## The start page: one picture
 One lake, photographed from the same spot at four hours; it stands still behind the page and every screen brings its own hour
-over it (noon, golden, blue, night; on a dark system the page begins at golden). Only CSS, nothing to play.
-- **Landscape**: `hour-{noon,golden,blue,night}{,-small,-tall}.webp`, made by `scripts/site-landscape.py` from four panoramas of
+over it (noon, golden, blue, night; on a dark system golden, blue, night, dawn). Only CSS, nothing to play.
+- **Landscape**: `hour-{noon,golden,blue,night,dawn}{,-small,-tall}.webp`, made by `scripts/site-landscape.py` from four panoramas of
   Poly Haven (https://polyhaven.com, CC0; photographs Greg Zaal, processing Jarod Guest): `qwantani_noon`, `qwantani_sunset`,
   `qwantani_dusk_2`, `qwantani_moonrise`.
 - **Glass**: `glass-*` are the app without a background (`pnpm site:pictures glass-window glass-ask glass-done`); the page puts

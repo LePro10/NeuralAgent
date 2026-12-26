@@ -1,4 +1,4 @@
-# The start page's landscape: one place at four hours, from Poly Haven's 16k panoramas of the Qwantani reservoir (CC0, photographs
+# The start page's landscape: one place at four hours and at first light, from Poly Haven's 16k panoramas of the Qwantani reservoir (CC0, photographs
 # Greg Zaal, processing Jarod Guest): qwantani_noon, _sunset, _dusk_2, _moonrise. Same camera for all, one grade per hour.
 # Run in a folder that holds the four .hdr files (16k); needs numpy, ffmpeg and cwebp:
 #   python3 <repo>/scripts/site-landscape.py <repo>/apps/web/src/site/media
@@ -30,6 +30,7 @@ G={
  'golden':dict(s='qwantani_sunset',   k=.16, wb=(1.10,.95,.99), sat=1.12, con=1.12, top=.60, land=1.8),
  'blue':  dict(s='qwantani_dusk_2',   k=.105,wb=(.70,.94,1.42), sat=1.25, con=1.08, top=.50, land=2.4),
  'night': dict(s='qwantani_moonrise', k=.034,wb=(.66,.92,1.22), sat=.92, con=1.12, top=.62, land=1.0),
+ 'dawn':  dict(s='qwantani_dusk_2',   k=.082,wb=(.98,.90,1.20), sat=1.35, con=1.12, top=.72, land=1.7),   # first light, the end on a dark system
 }
 def blur(x,r):
     for ax in (0,1):

@@ -246,13 +246,13 @@ const STILLS = [
   { name: "next", camera: { view: "desk", w: 1160, h: 690, dpr: 3.2, q: "&split=44" }, scene: "next", crop: startPane, also: everyRowLit },
   // The question about an address with a foreign letter, in a pane and in a narrow one (for a phone); and that letter without its mark.
   { name: "letter", camera: { view: "desk", w: 1120, h: 690, dpr: 2, q: "&split=52" }, scene: "letter", crop: questionCard, inside: true, scale: 7, q: 86, also: plainLetter },
-  // On glass: four agents in their terminals, the question, and in the evening the finished ones.
+  // On glass: four agents in their terminals, the question, and in the evening two finished ones and one still at work.
   { name: "glass-window", camera: { ...VIEWS.window, q: "" }, scene: "grid", glass: true, cuts: [
     { name: "glass-narrow", x: 252, y: 0, w: 908, h: 690 }, // without its sidebar, for a tablet
     { name: "glass-pane", x: 256, y: 62, w: 444, h: 306 }, // its first pane, for a phone
   ] },
   { name: "glass-ask", camera: { ...VIEWS.window, dpr: 3 }, scene: "ask", crop: questionCard, inside: true, glass: true },
-  { name: "glass-done", camera: { ...VIEWS.phone, w: 360 }, scene: "done", crop: finishedRows, glass: true },
+  { name: "glass-done", camera: { ...VIEWS.phone, w: 360 }, scene: "evening", crop: finishedRows, glass: true },
   { name: "letter-narrow", camera: { view: "desk", w: 1120, h: 690, dpr: 2, q: "&split=44" }, scene: "letter", crop: questionCard, inside: true, scale: 3.2, also: plainLetter },
 ];
 
@@ -264,7 +264,7 @@ const GLASS = {
 };
 const glassStyle = (look) => `:root, :root * { ${GLASS[look]} } html, body, #root, #root > div, .fg-app, .na-desk, .na-window { background: transparent !important } .na-wallpaper, .fg-app::before, .fg-app::after { display: none !important }`;
 
-/** In the page (phone): the finished agents of the list, their three rows. */
+/** In the page (phone): the three agents of the list, their rows. */
 function finishedRows() {
   const rows = [...document.querySelectorAll("button, a, li, [role=button]")].filter((e) => /^(Fix the login|Add dark mode|Make it work on phones)/.test(e.textContent.trim()) && e.getBoundingClientRect().height > 40).map((e) => e.getBoundingClientRect());
   const y = Math.min(...rows.map((r) => r.y));

@@ -92,7 +92,7 @@ function layout(sim: Sim, ws: string, claude: Session) {
 
 /** Build `scene` into `sim` (fresh or reset). */
 export async function buildHouse(sim: Sim, scene: DemoScene, realNow: number): Promise<void> {
-  const start = realNow - 90 * SEC;
+  const start = realNow - 90 * SEC - (scene === "evening" ? 45 * 60 * SEC : 0);
   sim.reset(start);
   const list: Workspace[] = [HOUSE, ...OTHERS].map((name, i) => ({ id: sim.id("workspace"), name, path: join(ROOT, name), approved: true, pinned: i === 0, order: i, created_at: start - (9 - i) * 86_400_000 }));
   for (const w of list) {
@@ -108,7 +108,7 @@ export async function buildHouse(sim: Sim, scene: DemoScene, realNow: number): P
   sim.refreshAllGit();
   const ws = list[0]!.id;
   const three = JOBS.map((j) => {
-    const s = createSession(sim, { workspaceId: ws, profileId: j.engine, title: j.title, prompt: j.prompt, beats: [...j.beats], place: false });
+    const s = createSession(sim, { workspaceId: ws, profileId: j.engine, title: j.title, prompt: j.prompt, beats: j.beats.map((b) => (scene === "evening" && b.k === "cue" ? { ...b, ms: 3_600 * SEC } : b)), place: false });
     sim.handles[`agent.${j.handle}`] = s.id;
     return s;
   });
@@ -128,7 +128,14 @@ export async function buildHouse(sim: Sim, scene: DemoScene, realNow: number): P
     sim.runs.get(claude.id)?.answer("1", "world");
     await sim.clock.advance(1200);
   }
-  if (at >= 3) {
+  if (scene === "evening") {
+    // Claude and Codex finish at different times, Gemini is still at it.
+    await until(sim, () => status(claude) === "done");
+    await sim.clock.advance(27 * 60 * SEC);
+    sim.cue("dark");
+    await until(sim, () => status(three[1]!) === "done");
+    await sim.clock.advance(17 * 60 * SEC);
+  } else if (at >= 3) {
     sim.cue("phones");
     sim.cue("dark");
     await until(sim, () => three.every((s) => status(s) === "done"));

@@ -9,7 +9,7 @@ import { AgentMark } from "../ui/AgentMark";
 
 const photo = (name: string) => `/src/site/media/hour-${name}.webp`;
 
-/** The place at one hour, and the hour it is on a dark system, where the page begins at dusk. */
+/** The place at one hour, and the hour it is on a dark system, where the page begins at dusk and ends at first light. */
 function Hour({ of, dark, first }: { of: string; dark: string; first?: boolean }) {
   const night = "(prefers-color-scheme: dark) and ";
   const upright = "(max-width: 699.98px) and (orientation: portrait)";
@@ -56,7 +56,7 @@ export function Landing() {
       <section className="screen screen--blue" aria-labelledby="any-h">
         <Hour of="blue" dark="night" />
         <div className="screen__in edge">
-          <h2 id="any-h">Bring the ones you know.</h2>
+          <h2 id="any-h">Bring the agents you know.</h2>
           <p className="lead">The real programs, with the accounts you already have.</p>
           <ul className="glass dock">
             {AGENTS.map((a) => <li key={a.id}><AgentMark id={a.id} /><span>{a.name}</span></li>)}
@@ -65,13 +65,13 @@ export function Landing() {
       </section>
 
       <section className="screen screen--night" aria-labelledby="rest-h">
-        <Hour of="night" dark="night" />
+        <Hour of="night" dark="dawn" />
         <div className="screen__in edge">
           <h2 id="rest-h">Good night. <br />They go on.</h2>
           <p className="lead">Close the window, the work continues. NeuralAgent is free, and its <a href="https://github.com/LePro10/NeuralAgent">source is open</a>.</p>
           <Actions />
           <div className="glass done">
-            <Picture name="glass-done" w={360} h={212} alt="Three agents have finished: Fix the login, Add dark mode, Make it work on phones." />
+            <Picture name="glass-done-dark" one w={360} h={257} alt="Three agents in the evening: Fix the login and Add dark mode are done, Make it work on phones is still being worked on." />
           </div>
         </div>
       </section>
