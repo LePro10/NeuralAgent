@@ -433,8 +433,9 @@ function Waiting({ children }: { children: ReactNode }) {
 /**
  * The process is gone: stopped (asked for, or it ended by itself) or crashed, with Restart. A crash
  * is already said by the header's "Failed" and the red rim: the banner adds only why, or how on.
+ * `said`: the pane tells the whole story already (it ended before a word was said), so there is only the way on.
  */
-function Ended({ session }: { session: Session }) {
+function Ended({ session, said }: { session: Session; said?: boolean }) {
   const client = useClient();
   const crashed = session.status === "error";
   const notices = useDaemon((c) => c.state?.orchestrator?.messages);
@@ -445,7 +446,7 @@ function Ended({ session }: { session: Session }) {
         variant="plain"
         tone="neutral"
         icon={false}
-        title={crashed ? (crashReason(session, notices) ?? "It ended by itself") : "The agent has stopped"}
+        title={said ? undefined : crashed ? (crashReason(session, notices) ?? "It ended by itself") : "The agent has stopped"}
         actions={
           <Button size="sm" variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={() => void client.req({ m: "session_restart", p: { id: session.id } }).catch((e: Error) => toast.error(e.message))}>
             Restart

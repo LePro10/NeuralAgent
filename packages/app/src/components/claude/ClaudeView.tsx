@@ -14,7 +14,7 @@ import { toast, useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
 import { Button, ChatGreeting, IntelligenceContext, Spinner, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
 import { Dialog } from "../Dialog";
 import { TranscriptNotice } from "fluid-goo/claude-code";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { cloneElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react";
 import { useCover } from "../../lib/cover";
 import { last } from "../../lib/last";
 import { usePhoneNav } from "../../lib/phoneRoute";
@@ -71,7 +71,7 @@ export interface ClaudeViewProps {
   /** …and has the keyboard (default: `focused`; false while its wall is kept behind another, R19). */
   keys?: boolean;
   /** Stands where the prompt bar was once the agent has stopped. */
-  ended?: ReactNode;
+  ended?: ReactElement<{ said?: boolean }>;
 }
 
 export function ClaudeView(props: ClaudeViewProps) {
@@ -372,7 +372,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
               <Docked>{composer}</Docked>
             ) : composer || ended ? (
               <div ref={setDock} className="cc-dock" style={phone ? { paddingBottom: keyboard.open ? 8 : "max(10px, var(--safe-bottom))" } : undefined}>
-                <div className="cc-dock__inner">{composer ?? ended}</div>
+                <div className="cc-dock__inner">{composer ?? (endedEarly && ended ? cloneElement(ended, { said: true }) : ended)}</div>
               </div>
             ) : null}
           </div>
