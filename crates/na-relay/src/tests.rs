@@ -268,6 +268,56 @@ async fn account_flow_and_isolation() {
     assert!(s["days"][0]["connections"].as_i64().unwrap() >= 3);
 }
 
+/// A phone or browser that pairs again is still one device: its former sign-in ends, no place is used up.
+#[tokio::test]
+async fn pairing_again_replaces_the_device() {
+    let t = T::start().await;
+    let mac = t.sign_in("boss@example.com", "host", None).await;
+    let ann = t.sign_in("ann@example.com", "host", None).await;
+    t.relay.db.set_status(ann.user["id"].as_str().unwrap(), crate::db::Status::Approved).unwrap();
+    let key = crate::auth::random_pubkey();
+    let pair = async |host: &Signed| {
+        let (_, p) = t.call(Method::POST, "/api/pair", host, None).await;
+        let body = json!({ "code": p["code"], "device": { "name": "Phone", "platform": "web", "kind": "client", "pubkey": key } });
+        let v: Value = t.http.post(format!("{}/api/pair/redeem", t.base)).json(&body).send().await.unwrap().json().await.unwrap();
+        let s = |k: &str| v["tokens"][k].as_str().unwrap().to_string();
+        Signed { access: s("access"), refresh: s("refresh"), device: s("device_id"), user: v["tokens"]["user"].clone() }
+    };
+    let refresh = async |token: &str| {
+        let res = t.http.post(format!("{}/api/auth/refresh", t.base)).json(&json!({ "refresh": token })).send().await.unwrap();
+        (res.status().as_u16(), res.json::<Value>().await.unwrap_or_default())
+    };
+
+    // The same key in another account: a device of its own that nothing below touches.
+    let other = pair(&ann).await;
+    let first = pair(&mac).await;
+    let mut ws = t.ws(&first).await;
+    let mut last = pair(&mac).await;
+    assert_eq!(next(&mut ws, "revoked").await["reason"], "signed in again elsewhere", "not \"signed out\": the device is not");
+    for _ in 2..25 {
+        last = pair(&mac).await;
+    }
+    let (_, list) = t.call(Method::GET, "/api/devices", &mac, None).await;
+    let clients: Vec<_> = list["devices"].as_array().unwrap().iter().filter(|d| d["kind"] == "client").collect();
+    assert_eq!(clients.len(), 1);
+    assert_eq!((clients[0]["id"].as_str(), last.device.as_str()), (Some(first.device.as_str()), first.device.as_str()));
+
+    // The former sign-in opens nothing, and trying it does not hurt the new one.
+    assert_eq!(t.call(Method::GET, "/api/me", &first, None).await.0, 401);
+    assert_eq!(refresh(&first.refresh).await.0, 401);
+    t.ws(&last).await;
+    let (st, renewed) = refresh(&last.refresh).await;
+    assert_eq!(st, 200);
+    assert_eq!(t.call(Method::GET, "/api/me", &other, None).await.0, 200);
+    assert_ne!(other.device, last.device);
+
+    // A copied token still ends the sign-in, at once and for good.
+    assert_eq!(refresh(&last.refresh).await.0, 401);
+    assert_eq!(refresh(renewed["refresh"].as_str().unwrap()).await.0, 401);
+    assert_eq!(t.call(Method::GET, "/api/me", &last, None).await.0, 401);
+    assert_eq!(refresh(&other.refresh).await.0, 200);
+}
+
 #[tokio::test]
 async fn heartbeat_and_slow_peers_are_closed() {
     let t = T::start().await;

@@ -35,6 +35,9 @@ const BURST_BYTES: usize = 256 << 20;
 /// Connections one account may have open at once.
 const MAX_CONNS: usize = 32;
 
+/// The device connected or signed in again: its former connection goes, the device stays signed in.
+pub const REPLACED: &str = "signed in again elsewhere";
+
 /// Frames waiting for one connection. A peer that lets this many pile up is too slow and is closed.
 const QUEUE: usize = 1024;
 
@@ -242,7 +245,7 @@ async fn serve(r: Arc<Relay>, socket: WebSocket) {
                 },
             )
         {
-            old.close("signed in again elsewhere");
+            old.close(REPLACED);
         }
         full
     };
