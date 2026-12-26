@@ -1,10 +1,14 @@
 // The prompt bar and its card as the eyes' checks use them (checks/prompt, pickers, permission).
+import { readFileSync } from "node:fs";
 import { sleep } from "../lib.mjs";
 
 export { sleep };
 let kit;
 /** The stand-in CLI of this window's home: `ask.ctl`, `ask.bash`, `ask.answers`, … */
 export const standIn = async (e) => ((process.env.NEURALAGENT_HOME = e.home), (kit ??= await import("../ask/kit.mjs")));
+
+/** The ids of the stage: `S` agents, `W` workspaces. */
+export const stageOf = (e) => JSON.parse(readFileSync(`${e.home}/stage.json`, "utf8"));
 
 const BAR = `[...document.querySelectorAll(".cc-composer")].find((x) => x.offsetWidth && !x.closest('[aria-hidden="true"], [inert]'))`;
 /** Runs in the page with `bar` and `field`. */

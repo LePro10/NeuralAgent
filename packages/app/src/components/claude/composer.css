@@ -214,4 +214,9 @@
   :root .fg-cc-adaptive.fg-popover-content { max-height: min(640px, calc(100vh - 114px)); }
   :root .fg-cc-rewind.fg-popover-content { max-height: min(660px, calc(100vh - 32px)); }
   .fg-cc-rewind .fg-cc-rewind__track { max-height: calc(var(--fg-cc-rewind-room, 400px) - 36px); }
+  /* A task without a second line has its symbol beside its word (library-asks.md P7). */
+  .fg-cc-activity-row:not(:has(.fg-cc-activity-row__detail)) .fg-cc-activity-row__icon { align-self: center; }
+  /* While its list is open the chip lies in the list's own glass: one rim, not two (library-asks.md P8). */
+  :root .fg-cc-activity-chip.fg-cc-activity-chip.is-open { border-image-source: none; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root .fg-cc-activity-chip.is-open::before, :root .fg-cc-activity-chip.is-open::after { display: none; }
 }

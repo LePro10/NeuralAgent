@@ -1,6 +1,6 @@
 // The prompt bar: typing, drafts, attachments, dictation, the queue.
 import { mkdirSync, rmSync } from "node:fs";
-import { chat, clear, focused, gone, inBar, paste, picture, sleep, standIn, typesOn, words } from "../bar.mjs";
+import { chat, clear, focused, gone, inBar, paste, picture, sleep, stageOf, standIn, typesOn, words } from "../bar.mjs";
 
 const chips = (e) => inBar(e, `return bar.querySelectorAll(".fg-composer__attachment:not(.is-leaving)").length`);
 const emptyStrip = async (e, t) => {
@@ -218,7 +218,7 @@ export const cases = [
     name: "a message waits while Claude works and comes back into the field",
     async run(e, t) {
       const k = await standIn(e);
-      const { S } = JSON.parse((await import("node:fs")).readFileSync(`${e.home}/stage.json`, "utf8"));
+      const { S } = stageOf(e);
       await chat(e, t);
       k.ctl(S.long, { op: "busy" });
       await t.until(() => inBar(e, `return !!bar.querySelector(".fg-composer__send.is-stop") && !!bar.querySelector(".cc-run__clock")`), "the bar does not say that Claude works");
