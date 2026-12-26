@@ -134,3 +134,24 @@ test("a big upload on a slow uplink is not mistaken for a dead connection", asyn
     mock.timers.reset();
   }
 });
+
+test("a layout stands at once, and is saved one after the other", async () => {
+  const { c, ts } = await setup();
+  const layout = (focused: string) => ({ tabs: [{ id: "t", title: "Main", focused, root: { type: "pane", id: "p", content: { kind: "empty" } } }], active_tab: "t" }) as any;
+  const reqs = () => ts[0]!.sent.filter((m) => m.t === "req");
+  const one = c.req({ m: "layout_set", p: { workspace_id: "w", layout: layout("a") } });
+  assert.equal(c.state!.layouts.w!.tabs[0]!.focused, "a", "shown before the daemon answered");
+  const two = c.req({ m: "layout_set", p: { workspace_id: "w", layout: layout("b") } });
+  assert.equal(reqs().length, 1, "the second waits: the daemon could take them in the other order");
+  ts[0]!.in({ t: "ev", seq: 6, ev: { e: "layout_set", workspace_id: "w", layout: layout("a") } });
+  assert.equal(c.state!.layouts.w!.tabs[0]!.focused, "b", "the echo of the first undoes the second");
+  ts[0]!.in({ t: "res", id: reqs()[0].id, ok: true });
+  await one;
+  await flush();
+  assert.equal(reqs().length, 2);
+  // Not taken: what the daemon has stands again.
+  ts[0]!.in({ t: "res", id: reqs()[1].id, ok: false, err: { code: "not_found", message: "no such workspace" } });
+  await assert.rejects(two);
+  assert.equal(c.state!.layouts.w!.tabs[0]!.focused, "a");
+  c.close();
+});
