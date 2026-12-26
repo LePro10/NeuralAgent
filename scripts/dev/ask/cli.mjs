@@ -110,8 +110,9 @@ function key(k) {
   if (k === "\x1b[A") {
     if (queue.length) {
       field = queue.join("\n");
+      // (One line for each, as the real one writes them.)
+      for (const q of queue) line({ type: "queue-operation", operation: "popAll", content: q });
       queue = [];
-      line({ type: "queue-operation", operation: "popAll" });
       log({ pulled: field });
     }
     return draw();
@@ -158,7 +159,7 @@ const ops = {
   stall: async (o) => (stall = o.ms),
   hook: async (o) => hook(o.event, o.payload),
   reset: async () => {
-    if (queue.length) line({ type: "queue-operation", operation: "popAll" });
+    for (const q of queue) line({ type: "queue-operation", operation: "popAll", content: q });
     if (field) log({ left: field });
     for (const id of calls) result(id, "[Request interrupted by user]");
     (card = null), (own = null), (cards = []), (field = ""), (queue = []), (busy = false), (mode = "default");

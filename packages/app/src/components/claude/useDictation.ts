@@ -1,8 +1,10 @@
 /** Speech to text: records on this device (16 kHz mono PCM), the host's local model transcribes. */
-import type { DaemonClient, TranscribeResult } from "@neuralagent/protocol";
+import type { DaemonClient, ModelInfo, TranscribeResult } from "@neuralagent/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const MAX_SECONDS = 110;
+/** The model that writes speech down (`PARAKEET` in crates/na-voice/src/download.rs). */
+const SPEECH_MODEL = "parakeet";
 
 function b64(chunks: Int16Array[]): string {
   const n = chunks.reduce((a, c) => a + c.length, 0);
@@ -17,58 +19,105 @@ function b64(chunks: Int16Array[]): string {
   return btoa(s);
 }
 
-/** `onLate`: the words of a recording whose view is gone (another tab, a session that ended). They are never dropped. */
-export function useDictation(client: DaemonClient, onText: (t: string) => void, onError: (m: string) => void, onLate: (t: string) => void) {
-  const [recording, setRecording] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const rec = useRef<{ stop: () => Int16Array[] } | null>(null);
+/** Whether the computer can write speech down. Once it can, it is not asked again. */
+const hears = new WeakSet<DaemonClient>();
+async function canWriteDown(client: DaemonClient): Promise<boolean> {
+  if (hears.has(client)) return true;
+  // (A daemon that cannot say is asked with the recording itself, as before.)
+  const models = await client.req<ModelInfo[]>({ m: "host_models" }).catch(() => null);
+  const ready = models?.find((m) => m.id === SPEECH_MODEL)?.installed ?? true;
+  if (ready && models) hears.add(client);
+  return ready;
+}
+
+export interface DictationTo {
+  onText: (t: string) => void;
+  onError: (m: string) => void;
+  /** The words of a recording whose view is gone (another tab, a session that ended). They are never dropped. */
+  onLate: (t: string) => void;
+  /** The speech model is not on the computer: nothing was recorded. */
+  onNoModel: () => void;
+}
+
+/** `starting`: from the click until the microphone runs (a permission, a slow device). A click then takes it back. */
+export type DictationPhase = "idle" | "starting" | "recording" | "writing";
+
+/** One start: the microphone it opened is closed by whoever ends it, also before it was there. */
+interface Take {
+  over: boolean;
+  stream?: MediaStream;
+  ctx?: AudioContext;
+  chunks: Int16Array[];
+}
+function close(take: Take): void {
+  take.over = true;
+  take.stream?.getTracks().forEach((t) => t.stop());
+  if (take.ctx && take.ctx.state !== "closed") void take.ctx.close();
+}
+
+export function useDictation(client: DaemonClient, to: DictationTo) {
+  const [phase, setPhase] = useState<DictationPhase>("idle");
+  const take = useRef<Take | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const here = useRef(true);
+  const say = useRef(to);
+  say.current = to;
 
   const stop = useCallback(async () => {
     clearTimeout(timer.current);
-    const r = rec.current;
-    rec.current = null;
-    setRecording(false);
-    if (!r) return;
-    const chunks = r.stop();
-    if (!chunks.length) return void (here.current && onError("Nothing was recorded."));
-    setBusy(true);
+    const mine = take.current;
+    take.current = null;
+    if (!mine) return;
+    const heard = mine.ctx !== undefined && mine.ctx.state === "running";
+    close(mine);
+    // (Taken back before it ran: there is nothing to say about it.)
+    if (!heard || !mine.chunks.length) return setPhase("idle"), void (heard && here.current && say.current.onError("Nothing was recorded."));
+    setPhase("writing");
     try {
-      const res = await client.req<TranscribeResult>({ m: "transcribe", p: { audio: b64(chunks) } });
-      if (res.text.trim()) (here.current ? onText : onLate)(res.text.trim());
-      else onError("Nothing was understood.");
+      const res = await client.req<TranscribeResult>({ m: "transcribe", p: { audio: b64(mine.chunks) } });
+      const words = res.text.trim();
+      if (words) (here.current ? say.current.onText : say.current.onLate)(words);
+      else say.current.onError("Nothing was understood.");
     } catch (e) {
-      onError((e as Error).message || "Transcription failed");
+      say.current.onError((e as Error).message || "Transcription failed");
     } finally {
-      setBusy(false);
+      setPhase("idle");
     }
-  }, [client, onText, onError, onLate]);
+  }, [client]);
 
   const start = useCallback(async () => {
+    const mine: Take = { over: false, chunks: [] };
+    take.current = mine;
+    // Said in the click itself: what follows may ask for a permission or wait for a device.
+    setPhase("starting");
+    const drop = () => {
+      close(mine);
+      if (take.current !== mine) return;
+      take.current = null;
+      setPhase("idle");
+    };
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
-      const ctx = new AudioContext({ latencyHint: "interactive" });
+      if (!(await canWriteDown(client))) return drop(), say.current.onNoModel();
+      if (mine.over) return;
+      mine.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+      if (mine.over) return close(mine);
+      const ctx = (mine.ctx = new AudioContext({ latencyHint: "interactive" }));
       await ctx.audioWorklet.addModule(new URL("../../lib/mic-worklet.js", import.meta.url));
+      if (mine.over) return;
       const node = new AudioWorkletNode(ctx, "neural-mic");
-      const chunks: Int16Array[] = [];
-      node.port.onmessage = (e: MessageEvent<{ pcm: ArrayBuffer }>) => chunks.push(new Int16Array(e.data.pcm));
-      ctx.createMediaStreamSource(stream).connect(node);
+      node.port.onmessage = (e: MessageEvent<{ pcm: ArrayBuffer }>) => void (mine.over || mine.chunks.push(new Int16Array(e.data.pcm)));
+      ctx.createMediaStreamSource(mine.stream).connect(node);
       await ctx.resume();
-      rec.current = {
-        stop: () => {
-          node.disconnect();
-          stream.getTracks().forEach((t) => t.stop());
-          void ctx.close();
-          return chunks;
-        },
-      };
-      setRecording(true);
+      if (mine.over) return;
+      setPhase("recording");
       timer.current = setTimeout(() => void stop(), MAX_SECONDS * 1000);
     } catch (e) {
-      onError((e as Error).name === "NotAllowedError" ? "Microphone access was denied." : "No microphone available.");
+      // (Taken back while it started: the error is that of a microphone nobody wants any more.)
+      if (mine.over) return;
+      drop();
+      say.current.onError((e as Error).name === "NotAllowedError" ? "Microphone access was denied." : "No microphone available.");
     }
-  }, [onError, stop]);
+  }, [client, stop]);
 
   const end = useRef(stop);
   end.current = stop;
@@ -80,5 +129,5 @@ export function useDictation(client: DaemonClient, onText: (t: string) => void, 
     };
   }, []);
 
-  return { recording, busy, stop: () => void stop(), toggle: () => (recording ? void stop() : busy ? undefined : void start()) };
+  return { phase, stop: () => void stop(), toggle: () => (phase === "idle" ? void start() : phase === "writing" ? undefined : void stop()) };
 }

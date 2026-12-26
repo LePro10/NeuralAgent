@@ -10,13 +10,14 @@
 import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
 import { Button, ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
 import { toast } from "@neuralagent/ui";
-import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, SessionBanner, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { useClient, usePlatform } from "../../lib/store";
 import { act, armRewind, cycleMode, guarded, interrupt, memoryPrompt, pressKey, rewindDistance, rewindSteps, runKeys, sendPrompt, serverActions, shellSteps } from "./actions";
 import { commandLine, mergeCommands, opensDialog, saveRecent, type Command } from "./commands";
 import { activityRows, checkpointRows, commandOptions, contextData, effortRows, findCommand, kitControl, modelRows, modelValue, rewindWhat, shownModes, usageData } from "./composerData";
 import { useNarrow, useRel } from "./cwd";
+import { requestSettingsSection } from "../../lib/settingsRoute";
 import { NO_PAST, type Past } from "./bounded";
 import type { Entry } from "./entries";
 import { putInDraft } from "../files/send";
@@ -257,11 +258,6 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
       // (In a dialog this key says yes. A daemon that knows refuses it there; the card is on its way.)
       pressKey(client, sid, "\x1b[Z").catch(() => {});
     }
-    // Pictures alone are a message too (library-asks.md A20: the kit's Send wants words).
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !chat.text.trim() && chat.chips.length) {
-      e.preventDefault();
-      onSubmit("");
-    }
   };
 
   // ── model, effort, fast ──
@@ -331,7 +327,13 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   };
 
   // ── dictation ──
-  const dict = useDictation(client, (t) => chat.insert(t), flash, (t) => putInDraft(sid, t));
+  const dict = useDictation(client, {
+    onText: chat.insert,
+    onError: flash,
+    onLate: (t) => putInDraft(sid, t),
+    onNoModel: () => void toast("The speech model is not on this computer yet. Nothing was recorded.", { tone: "neutral", actionLabel: "Voice settings", undo: () => requestSettingsSection("voice", "models") }),
+  });
+  const hearing = dict.phase === "starting" || dict.phase === "recording";
 
   // Escape means the nearest thing that goes on: a recording, before Claude's turn. What was said is
   // written down; it is one selection away from gone. (After a click on the microphone
@@ -339,7 +341,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   const stopDictation = useRef(dict.stop);
   stopDictation.current = dict.stop;
   useEffect(() => {
-    if (!dict.recording) return;
+    if (!hearing) return;
     const on = (e: globalThis.KeyboardEvent) => {
       const [t, box] = [e.target as Node, field.current?.closest(".cc-composer")];
       if (e.key !== "Escape" || !box || !(box.contains(t) || t.contains(box))) return;
@@ -349,7 +351,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     };
     window.addEventListener("keydown", on, true);
     return () => window.removeEventListener("keydown", on, true);
-  }, [dict.recording, field]);
+  }, [hearing, field]);
 
   // ── attachments ──
   const pick = (files: FileList | null) => chat.addFiles(Array.from(files ?? []));
@@ -385,9 +387,37 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   // message also says in the empty field when to write it.
   const limit = error && (error.code === "rate_limit" || error.code === "overloaded") ? error : null;
   const resets = limit && /resets?\s+([^·\n(]*)/i.exec(limit.text)?.[1]?.trim();
-  const hears = dict.recording ? "Listening" : dict.busy ? "Writing it down" : null;
-  let banner: ReactNode;
-  if (chat.note) banner = <SessionBanner tone="info">Memory note: Claude adds this to the project's CLAUDE.md</SessionBanner>;
+  const hears = { idle: null, starting: "Starting", recording: "Listening", writing: "Writing it down" }[dict.phase];
+  // The kit's own line for `!` (Bash mode): both are a way the field reads what is typed.
+  const banner = chat.note ? (
+    <p className="fg-cc-composer__bash" role="status">
+      <DocTextIcon size={13} weight="semibold" aria-hidden />
+      <span className="fg-cc-composer__bash-label">Memory note</span>
+      <span className="fg-cc-composer__bash-hint">Claude adds this to the project's CLAUDE.md</span>
+    </p>
+  ) : undefined;
+
+  /** The cursor behind the last word, and that word in view (a browser puts it before the first). */
+  const toEnd = (focus = false) =>
+    requestAnimationFrame(() => {
+      const f = field.current;
+      if (!f) return;
+      if (focus) f.focus({ preventScroll: true });
+      f.setSelectionRange(f.value.length, f.value.length);
+      f.scrollTop = f.scrollHeight;
+    });
+  // A draft that was kept goes on where it stopped.
+  useEffect(() => {
+    if (chat.text) toEnd();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Escape closes the `/` or `@` list for that word only. The kit forgets it when the field takes the
+  // focus, so it is told so once the word is gone (library-asks.md P3; needed up to fluid-goo 0.22.1).
+  const listed = /^\/\S*$|(?:^|\s)@\S*$/.test(chat.text);
+  useEffect(() => {
+    if (!listed && document.activeElement === field.current) field.current?.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  }, [listed, field]);
+  /** The last thing used in the bar was a pointer, not the Tab key. */
+  const byHand = useRef(false);
 
   // A card never takes the keys, and it leaves none behind: what had them may be gone with the bar's
   // row (a pill, the microphone) or with the answered card. Then they are the field's.
@@ -449,35 +479,64 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   const reply = asking && has ? gate.reply : undefined;
   const [preview, setPreview] = useState<string | null>(null);
   /** A chip opens: a pasted text goes back into the field, a picture is shown large. */
-  const openChip = (chip: HTMLElement) => {
-    const c = chat.chips[Array.from(chip.parentElement?.children ?? []).indexOf(chip)];
-    if (c?.text !== undefined) (chat.unfold(c.id), field.current?.focus());
+  const openChip = (id: string) => {
+    const c = chat.chips.find((x) => x.id === id);
+    if (c?.text !== undefined) (chat.unfold(c.id), toEnd(true));
     else if (c?.url) setPreview(c.id);
   };
+  const asked = useRef(confirm);
+  if (confirm) asked.current = confirm;
   const shownChip = preview ? chat.chips.find((c) => c.id === preview) : undefined;
+  // (What a window says leaves with it, not before it.)
+  const lastChip = useRef(shownChip);
+  if (shownChip) lastChip.current = shownChip;
   const files = chat.chips.length;
   useEffect(() => {
-    const strip = field.current?.closest(".cc-composer")?.querySelector(".fg-composer__attachments");
-    if (strip) strip.scrollLeft = strip.scrollWidth;
-  }, [files]);
-  const alone = files > 0 && !chat.uploading && !chat.text.trim() ? `Say something about ${files === 1 ? "it" : "them"}, or press Enter to send` : undefined;
-  const placeholder = ((dict.recording ? "Speak, then press the microphone again" : undefined) ?? gate.placeholder ?? alone ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
+    const strip = field.current?.closest(".cc-composer")?.querySelector<HTMLElement>(".fg-composer__attachments");
+    if (!strip || !files) return;
+    const more = () => {
+      const left = strip.scrollWidth - strip.clientWidth - strip.scrollLeft;
+      const at = [strip.scrollLeft > 1 && "start", left > 1 && "end"].filter(Boolean).join(" ");
+      if (at) strip.dataset.more = at;
+      else delete strip.dataset.more;
+    };
+    // A wheel that only turns up and down moves the strip too.
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || strip.scrollWidth <= strip.clientWidth) return;
+      e.preventDefault();
+      strip.scrollLeft += e.deltaY;
+    };
+    strip.scrollLeft = strip.scrollWidth;
+    const seen = new ResizeObserver(more);
+    seen.observe(strip);
+    strip.addEventListener("scroll", more, { passive: true });
+    strip.addEventListener("wheel", wheel, { passive: false });
+    return () => (seen.disconnect(), strip.removeEventListener("scroll", more), strip.removeEventListener("wheel", wheel));
+  }, [files, field]);
+  const alone = files > 0 && broken ? "Try the file again or remove it" : files > 0 && !chat.uploading ? `Say something about ${files === 1 ? "it" : "them"}, or press Enter to send` : undefined;
+  const placeholder = ((dict.phase === "recording" ? "Speak, then press the microphone again" : undefined) ?? gate.placeholder ?? alone ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
 
   return (
     <div
       className={focused ? "cc-composer" : "cc-composer cc-composer--rest"}
       data-reply={reply ? "" : undefined}
-      // (library-asks.md A20: the kit's composer does not pass ChatComposer's `onAttachmentOpen` on.)
-      onClick={(e) => {
-        const t = e.target as HTMLElement;
-        const chip = t.closest<HTMLElement>(".fg-composer__attachment");
-        if (chip && !t.closest("button")) openChip(chip);
-      }}
-      // The whole glass is the field: a press between the controls puts the cursor into it.
+      // The whole bar is the field: a press on the glass or on one of its buttons leaves the cursor in it.
       onMouseDown={(e) => {
-        if (!(e.target as HTMLElement).matches?.(".fg-composer__field, .fg-composer__text")) return;
+        const t = e.target as HTMLElement;
+        const glass = t.matches(".fg-composer__field, .fg-composer__text, .fg-composer__trailing");
+        const button = t.closest("button");
+        // (What a pill opened is drawn elsewhere; the card's buttons are its own.)
+        if (!e.currentTarget.contains(t) || !(glass || (button && !button.closest(".fg-ask")))) return;
         e.preventDefault();
-        field.current?.focus();
+        // A finger on a button does not call the keyboard; one that is up stays.
+        if (glass || !phone) field.current?.focus({ preventScroll: true });
+      }}
+      onPointerDownCapture={() => void (byHand.current = true)}
+      onKeyDownCapture={(e) => void (e.key === "Tab" && (byHand.current = false))}
+      // A panel gives the focus back to its pill. Opened by hand, it belongs to the words.
+      onFocus={(e) => {
+        const t = e.target as HTMLElement;
+        if (byHand.current && !phone && e.currentTarget.contains(t) && t.matches("button") && !t.closest(".fg-ask")) field.current?.focus({ preventScroll: true });
       }}
       onPasteCapture={(e) => {
         // Files in the clipboard are the composer's own paste; this is the shell's clipboard image.
@@ -497,6 +556,8 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         value={chat.text}
         onValueChange={chat.setText}
         onSubmit={onSubmit}
+        // Pictures alone are a message too.
+        canSend={has}
         state={asking ? "waiting-for-approval" : busy ? "busy" : "idle"}
         onInterrupt={stop}
         gate={gate.node}
@@ -545,6 +606,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         // attachments
         tray={tray}
         attachments={attachments}
+        onAttachmentOpen={openChip}
         onAttachmentRemove={(id) => {
           chat.removeChip(id);
           if (!phone) field.current?.focus();
@@ -569,9 +631,9 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         footerEnd={
           <>
             {/* Dictation says itself where the run does: a line over the bar would move everything. */}
-            {hears ? <span role="status" className="cc-run cc-hears" data-on={dict.recording || undefined}>{hears}</span> : <RunNote />}
+            {hears ? <span role="status" className="cc-run cc-hears" data-on={dict.phase === "recording" || undefined}>{hears}</span> : <RunNote />}
             {/* Always there: a second thought is dictated into a draft or while Claude works (the kit's own microphone gives its place to Send). */}
-            <ComposerPill className="cc-mic" size="sm" ghost chevron={false} tone={dict.recording ? "danger" : "neutral"} aria-label={dict.recording ? "Stop dictating" : "Dictate"} aria-pressed={dict.recording} disabled={dict.busy} icon={<MicIcon size={15} />} onClick={dict.toggle} />
+            <ComposerPill className="cc-mic" size="sm" ghost chevron={false} tone={dict.phase === "recording" ? "danger" : "neutral"} aria-label={hearing ? "Stop dictating" : "Dictate"} aria-pressed={hearing} disabled={dict.phase === "writing"} icon={<MicIcon size={15} />} onClick={dict.toggle} />
             {reply && (
               <Button className="cc-reply" size="sm" variant="soft" onClick={() => onSubmit(chat.text, true)}>
                 {reply}
@@ -587,16 +649,16 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         onOpenChange={(open) => !open && setConfirm(null)}
         role="alertdialog"
         size="sm"
-        title={confirm ? `/${confirm.c.name}` : undefined}
-        description={confirm?.c.confirm}
+        title={asked.current ? `/${asked.current.c.name}` : undefined}
+        description={asked.current?.c.confirm}
         actions={[
           { label: "Cancel" },
           { label: "Run it", variant: "destructive", onClick: () => confirm && (chat.setText(""), runLine(confirm.line, confirm.c)) },
         ]}
       />
 
-      <Dialog open={shownChip !== undefined} onOpenChange={(open) => !open && setPreview(null)} size="lg" title={shownChip?.name} closeButton>
-        {shownChip && <img className="cc-preview" src={shownChip.url} alt={shownChip.name} />}
+      <Dialog open={shownChip !== undefined} onOpenChange={(open) => !open && setPreview(null)} size="lg" title={lastChip.current?.name} closeButton>
+        {lastChip.current && <img className="cc-preview" src={lastChip.current.url} alt={lastChip.current.name} />}
       </Dialog>
 
       <input ref={photos} type="file" accept="image/*" multiple hidden onChange={(e) => (pick(e.target.files), (e.target.value = ""))} />

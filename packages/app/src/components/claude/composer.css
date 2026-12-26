@@ -30,6 +30,10 @@
     backdrop-filter: none;
   }
   .cc-composer .fg-composer__field.fg-material::after, .cc-composer .fg-composer__field.fg-material::before { display: none; }
+  /* While it grows the library draws it in pieces: of the same paper, not of glass (library-asks.md P5). */
+  .cc-composer .fg-composer__field > .fg-resize .fg-resize__piece.fg-resize__piece { border-image-source: none; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .cc-composer .fg-composer__field > .fg-resize .fg-resize__piece.fg-resize__piece.is-light { background: var(--na-paper-field); }
+  .cc-composer .fg-composer__field > .fg-resize .fg-resize__piece::before, .cc-composer .fg-composer__field > .fg-resize .fg-resize__piece::after { display: none; }
   .cc-composer .fg-composer .fg-composer__field.fg-material:has(.fg-composer__input:focus-visible) { box-shadow: inset 0 0 0 1px var(--na-line-strong), var(--na-field-shadow); }
   .cc-composer .fg-composer__input { padding-inline: 16px; padding-block: 12px 6px; }
 
@@ -173,10 +177,18 @@
   }
 
   /* (The strip lies over the conversation: a chip has a ground of its own.) */
-  .cc-composer .fg-composer__attachment { flex: none; background: linear-gradient(var(--fg-fill-tertiary), var(--fg-fill-tertiary)) var(--na-paper); cursor: pointer; }
+  .cc-composer .fg-composer__attachment { flex: none; background: linear-gradient(var(--fg-fill-tertiary), var(--fg-fill-tertiary)) var(--na-paper); }
+  /* Only a picture and a pasted text open to something. The chip's button lies under its picture
+     (library-asks.md P4). */
+  .cc-composer .fg-composer__attachment-thumb { pointer-events: none; }
+  .cc-composer .fg-composer__attachment:not(:has(img, [title^="Pasted text"])) > .fg-composer__attachment-open { display: none; }
   /* However many files: one line that scrolls sideways, the newest in view. A picture is its own
      name; what has failed says so in words. */
   .cc-composer .fg-composer__attachments { flex-wrap: nowrap; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  /* (What goes on behind an edge fades there.) */
+  .cc-composer .fg-composer__attachments[data-more~="start"] { --cc-start: 28px; }
+  .cc-composer .fg-composer__attachments[data-more~="end"] { --cc-end: 28px; }
+  .cc-composer .fg-composer__attachments[data-more] { mask-image: linear-gradient(to right, transparent, black var(--cc-start, 0px), black calc(100% - var(--cc-end, 0px)), transparent); }
   .cc-composer .fg-composer__attachments::-webkit-scrollbar { display: none; }
   .cc-composer .fg-composer__attachment:has(img):not([data-status='error']) { padding: 0; }
   .cc-composer .fg-composer__attachment:has(img):not([data-status='error']) .fg-composer__attachment-thumb { width: 48px; height: 48px; border-radius: var(--fg-radius-md); }
@@ -188,4 +200,18 @@
     -webkit-mask-image: linear-gradient(transparent, black 12px, black calc(100% - 12px), transparent);
     mask-image: linear-gradient(transparent, black 12px, black calc(100% - 12px), transparent);
   }
+
+  /* ── What the bar opens (drawn at the page's end, not inside the bar) ── */
+
+  /* A row of the `/` and `@` lists is one line and its purpose: a long name ends in "…". */
+  .fg-agent-composer__popup .fg-list__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The marked row is marked itself: the library's travelling mark gets lost when letters come fast
+     (library-asks.md P1; goes with the first version after 0.22.1 that has it). */
+  .fg-agent-composer__popup.fg-agent-composer__popup .fg-list__drop { display: none; }
+  .fg-agent-composer__popup .fg-list__row.is-active { background: var(--fg-fill-tertiary); }
+  /* A panel ends under the window's title bar, and is as tall as what it measures for its list
+     (library-asks.md P2: the list may be 600 px in a panel of 560). */
+  :root .fg-cc-adaptive.fg-popover-content { max-height: min(640px, calc(100vh - 114px)); }
+  :root .fg-cc-rewind.fg-popover-content { max-height: min(660px, calc(100vh - 32px)); }
+  .fg-cc-rewind .fg-cc-rewind__track { max-height: calc(var(--fg-cc-rewind-room, 400px) - 36px); }
 }

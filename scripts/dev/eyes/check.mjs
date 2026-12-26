@@ -88,7 +88,8 @@ try {
         await e.resize(...(c.size ?? SIZE));
         const before = (await e.errors()).length;
         await c.run(e, { ...t, frames, film: (ms, ...actions) => e.film(`/tmp/na-eyes-${o.name}-film`, { ms, actions }) });
-        const errors = (await e.errors()).slice(before);
+        // (The browser's note that an observer runs once more in the next frame is no error.)
+        const errors = (await e.errors()).slice(before).filter((x) => !/^ResizeObserver loop/.test(x.msg));
         t.ok(!errors.length, `errors in the page: ${JSON.stringify(errors).slice(0, 300)}`);
         console.log(`ok    ${area}: ${c.name} (${Date.now() - t0} ms)`);
       } catch (x) {
