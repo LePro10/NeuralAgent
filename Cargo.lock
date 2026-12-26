@@ -3257,6 +3257,7 @@ dependencies = [
  "keepawake",
  "keyring",
  "libc",
+ "memchr",
  "na-crypto",
  "na-protocol",
  "na-voice",
