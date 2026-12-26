@@ -71,7 +71,7 @@ export function AgentRow({ s, project, nth, now, touch, live, menu, swipe, onOpe
       <div className="na-agent-row__head" {...getTriggerProps(s)}>
         {/* The button covers the row (agents.css); the answers stand above it. */}
         <button type="button" className="na-agent-row__open" onClick={onOpen}>
-          {profile && <AgentLogo profile={profile} size={16} />}
+          {profile && <AgentLogo profile={profile} size={16} tone="mono" />}
           <span className="na-agent-row__title">
             {s.title}
             {nth && <span className="na-agent-row__nth"> {nth}</span>}
