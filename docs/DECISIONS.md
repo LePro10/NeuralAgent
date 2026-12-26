@@ -1597,3 +1597,28 @@ split, a close, a zoom, a drop or a grid gives other boxes and nothing else, so 
 - **The preview speaks** (`src-tauri/src/preview.js`, `lib/previewBridge.ts`): a script in the framed page says where it is, that it was
   pressed, and passes on the app's shortcuts. What comes from a page is untrusted: only those few messages are read, and only
   the app's own shortcuts are taken.
+
+## D116 — Files lose nothing and run nothing (2026-12-26)
+
+- **What is typed belongs to the file, not to the view** (`components/files/drafts.ts`): one draft per workspace and path. Another file, the
+  way back, a closed pane, tab or workspace and a quit leave it as it is; only Save and Discard end it. The desktop app keeps it in its own
+  storage; a browser asks before it leaves the page, so no text of a project stays on a borrowed device.
+- **A file from a project is untrusted.** The CSP lets media and frames come from `blob:` and no new address (`media-src blob:`,
+  `frame-src http: https: blob:`), so they can only show what the app has read itself. HTML is shown as text and SVG as a picture; a PDF only when it
+  starts like one, always with the type `application/pdf`. `scripts/dev/eyes/checks/files.mjs` opens files that try to run something.
+- **On the Agents page an answered row stands still while the mouse rests on "Needs you"** (`agents/board.ts` `holdPlaces`), then the list takes its new form in one move
+  (`agents/settle.ts`). The rule for a yes (D104) is as it was: a row that is scrolled away is not armed, and starts anew when it is back.
+- **Rejected**: a question on every way out of the editor (it stops people for something that can simply be kept); the daemon's address in the CSP
+  (a file would then load as a page of its own, with an address the app trusts).
+
+## D118 — Reading a chat is like paper (2026-12-26)
+- **The rule** (`holdPlace.ts`): the words on screen move only for new output at their end, or by the reader's own
+  hand. At the end new output pushes them up, once, as one glide. What gets shorter at the end leaves its room empty
+  under the last line, and the next output grows into it. What the reader opens grows under the line they pressed,
+  and the chat stops following until they are at the end again. Further up nothing moves at all.
+- **Why not scroll anchoring**: WebKit has none, and following the end by a ResizeObserver cannot tell a step the
+  reader opened from a step Claude took.
+- **Kept**: the colour front of new words (D113), now with their bullets and once per text; bounded chats (D90 and
+  `docs/notes/performance.md`).
+- **On the phone** the shell scrolls. It took everything a chat opens with for new lines and glided past them; the
+  chat is put at its end before the first frame.

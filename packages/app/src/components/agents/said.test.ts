@@ -26,6 +26,9 @@ test("a working agent says what it does now", () => {
   assert.equal(workingLine({ ...s, last_line: undefined }), "Check the forms");
   assert.equal(workingLine({ title: "x" }), "");
   assert.equal(workingLine({ ...s, last_line: "* Working (12s - esc to interrupt)" }), "Check the forms");
+  // The CLI's footer is not what the agent does.
+  for (const last_line of ["? for shortcuts", "⏵⏵ accept edits on (shift+tab to cycle)", "⏸ plan mode on (shift+tab to cycle) · esc to interrupt", "esc to interrupt · ctrl+t to hide tasks"])
+    assert.equal(workingLine({ ...s, last_line }), "Check the forms", last_line);
 });
 
 test("a working line keeps its words, not its counters", () => {

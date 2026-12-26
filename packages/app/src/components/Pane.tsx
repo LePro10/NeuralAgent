@@ -305,6 +305,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       data-focused={focused || undefined}
       data-attention={attention}
       data-light-still={still || undefined}
+      data-lit={lit || undefined}
       data-size={size}
       data-hosted={hosted || undefined}
       onPointerDownCapture={actions.focus}
@@ -410,6 +411,7 @@ const Body = memo(function Body({ workspaceId, paneId, content, session, sid, cl
         path={content.path}
         file={content.file}
         chrome={chrome}
+        keys={keys}
         onFocus={actions.focus}
         onNavigate={(to) => actions.setContent({ kind: "files", path: to.path, ...(to.file ? { file: to.file } : {}) })}
       />

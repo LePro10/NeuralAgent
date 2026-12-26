@@ -6,18 +6,18 @@ import type { AskGuard } from "./useAskGuard";
 export function AskRoom({ guard: g, size }: { guard: AskGuard; size?: "sm" }) {
   const end = g.rest && (g.room === "here" || g.room === "open");
   if ((g.room === "here" && !end) || !g.actions) return null;
+  // None of them answers anything: they are free to press at once (data-free).
   return createPortal(
     <>
       {g.room === "tight" ? (
-        <Button variant="primary" size={size} data-ask-own onClick={g.open}>
+        <Button variant="primary" size={size} data-free data-ask-own onClick={g.open}>
           Show all of it
         </Button>
       ) : g.room !== "here" ? (
-        <Button variant="plain" size={size} data-ask-own="back" onClick={g.close}>
+        <Button variant="plain" size={size} data-free data-ask-own="back" onClick={g.close}>
           Back
         </Button>
       ) : null}
-      {/* It only scrolls (data-free). */}
       {end && (
         <Button variant="primary" size={size} data-free data-ask-own="end" onClick={g.showEnd}>
           Show the end

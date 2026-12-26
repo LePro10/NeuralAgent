@@ -50,6 +50,9 @@ export interface AgentRow {
   nth?: number;
 }
 
+/** The order agents are numbered in: a new one gets the next number, and moving a pane changes none. */
+export const byStart = <T extends Pick<Session, "started_at">>(list: T[]): T[] => [...list].sort((a, b) => a.started_at - b.started_at);
+
 /**
  * The agents of a workspace in reading order (tab by tab, pane by pane), then any without a pane.
  * `seen`: agents on screen; a finished one there has been looked at and says nothing.
@@ -62,7 +65,7 @@ export function agentRows(layout: WorkspaceLayout | undefined, sessions: Session
     .filter((s) => order.has(s.id) || s.alive)
     .sort((a, b) => (at(a) === at(b) ? a.started_at - b.started_at : at(a) - at(b)))
     .map((s) => ({ id: s.id, title: s.title, profile: s.profile_id, mark: rowMark([s], seen.has(s.id)) }));
-  const nth = twinNumbers(rows.map((r) => r.id), (id) => rows.find((r) => r.id === id)?.title);
+  const nth = twinNumbers(byStart(sessions.filter((s) => rows.some((r) => r.id === s.id))).map((s) => s.id), (id) => rows.find((r) => r.id === id)?.title);
   return rows.map((r) => ({ ...r, nth: nth.get(r.id) }));
 }
 

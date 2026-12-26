@@ -23,6 +23,16 @@ Where the older sections below differ, this wins.
 - **Long chats** (`conversationStore.ts`, `bounded.ts`, `renderWindow.ts`, `anchor.ts`): 300 messages in
   memory, trimmed to 180, older ones load on scroll; only rows near the view are drawn; hidden panes
   pause. Check with `scripts/dev/chat-scroll.mjs`.
+- **Reading place** (D118): `holdPlace.ts` is the rule (pure, tested), `readingPlace.ts` measures the lines inside
+  the content and puts the view there before the frame is painted, `glide.ts` moves them (a composited translate,
+  never `scrollTop` over time), `useStickToBottom.ts` wires it. Traps: WebKit lays out in the middle of a commit and
+  cuts `scrollTop` off, so it is read while the render is prepared (`noted`); it scrolls whole pixels, so there is
+  always one more than needed; a press counts as the reader's until something new comes. The phone shell scrolls
+  itself (`ShellScroll`, `anchor.ts`). Tests in the real window: `eyes/checks/{chat,steps,pictures}.mjs`.
+- **Background commands**: while one runs only the CLI's note to Claude names its output file
+  (`cv_tasks::background_note`); the row says "in the background" and opens that output.
+- **Layers over a chat** (subagent, terminal, picture) use `lib/cover.ts`: keyboard in, what is under them out of
+  reach, keyboard back.
 - Attack check for answers: `scripts/dev/ask/check.mjs`.
 
 ## Claude-style rebuild (UI)

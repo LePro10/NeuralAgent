@@ -1,5 +1,5 @@
 // Panes whose agents share a name (two agents nobody named: both are called "Gemini", A14 of the
-// 2026-12-10 audit): in reading order the first keeps the name, the second shows "2", the third "3".
+// 2026-12-10 audit): the one that was started first keeps the name, the second shows "2", the third "3".
 // The numbers run through the whole workspace, so a pane, its row in the sidebar, the palette and the
 // Agents page say the same one. The name itself stays as it is.
 

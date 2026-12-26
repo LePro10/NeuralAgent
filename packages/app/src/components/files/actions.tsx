@@ -49,7 +49,7 @@ export function useFileActions({ workspaceId, phone, onSent }: { workspaceId?: s
 
   const send = async (s: Session, path: string) => {
     try {
-      const where = await sendPathTo(client, s, profiles, path, { appChat, phone });
+      const where = await sendPathTo(client, s, profiles, path, { appChat, phone, root: agents?.workspaces.find((w) => w.id === s.workspace_id)?.path });
       toast(where === "composer" ? `Added to your message for ${s.title}` : `Typed into ${s.title}`, { tone: "success" });
       onSent?.(s.id);
     } catch (e) {

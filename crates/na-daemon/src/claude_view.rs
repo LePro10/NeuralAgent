@@ -720,6 +720,13 @@ impl TailState {
                 }
                 for (tool_use_id, r, is_error) in &p.tool_results {
                     self.tasks.tool_result(tool_use_id, r, *is_error, ts);
+                    for b in p.msg.iter().flat_map(|m| &m.blocks) {
+                        if let CvBlock::ToolResult { tool_use_id: of, text, .. } = b
+                            && of == tool_use_id
+                        {
+                            self.tasks.background_note(of, text);
+                        }
+                    }
                     if let Some(op) = cv_parse::todo_created(tool_use_id, r) {
                         cv_parse::apply_todo(&mut self.meta.todos, &mut self.todo_pending, op);
                         meta_changed = true;
@@ -1702,25 +1709,51 @@ impl Core {
                 })
                 .clone();
             let mut st = tail.st.lock();
+            for e in st.poll() {
+                let _ = tail.tx.send(e);
+            }
             let rx = tail.tx.subscribe();
-            let _ = st.poll();
             let res = CvAttachResult { messages: st.page(), more: st.more_before(), meta: st.meta.clone(), prompt: None, tasks: vec![] };
             return Ok((res, rx));
         }
         let tail = self.cv_tail(sid);
         self.cv_guess_path(sid, &tail);
+        let pty = self.pty(sid).ok();
+        Ok(self.cv_join(sid, &tail, || pty.as_ref().map(|p| p.screen_text()).unwrap_or_default()))
+    }
+
+    /// One more receiver, with everything so far. Whoever is attached already hears first of what is
+    /// found here: it is not news again on the next tick. (Kept to itself, a dialog that the second
+    /// view came upon was never shown in the first.)
+    fn cv_join(&self, sid: &Id, tail: &Tail, read: impl Fn() -> String) -> (CvAttachResult, broadcast::Receiver<CvEvent>) {
+        let mut screen = read();
+        if cv_ask::dialog(&screen).is_none() && tail.st.lock().prompt.is_some() {
+            // In the middle of a redraw? See `cv_tick`.
+            std::thread::sleep(Duration::from_millis(40));
+            screen = read();
+        }
         let mut st = tail.st.lock();
-        // Subscribe first, under the lock: nothing can slip between the snapshot and the stream.
-        let rx = tail.tx.subscribe();
-        // Events from this poll reach only the receivers that exist (us, after the snapshot).
-        let _ = st.poll();
+        for e in st.poll() {
+            let _ = tail.tx.send(e);
+        }
         if let Some(path) = st.path.clone() {
             st.tasks.scan(&path);
         }
-        let screen = self.pty(sid).map(|p| p.screen_text()).unwrap_or_default();
-        let _ = self.cv_screen_into(sid, &mut st, &screen);
-        st.meta.tasks_running = (!st.tasks.is_empty()).then(|| st.tasks.running());
-        st.tasks.clear_dirty();
+        let (prompt_changed, meta_changed) = self.cv_screen_into(sid, &mut st, &screen);
+        let running = (!st.tasks.is_empty()).then(|| st.tasks.running());
+        let meta_changed = meta_changed || st.meta.tasks_running != running;
+        st.meta.tasks_running = running;
+        if prompt_changed {
+            let _ = tail.tx.send(CvEvent::Prompt { prompt: st.prompt.clone() });
+        }
+        if meta_changed {
+            let _ = tail.tx.send(CvEvent::Meta { meta: st.meta.clone() });
+        }
+        if let Some(e) = st.tasks_event(true) {
+            let _ = tail.tx.send(e);
+        }
+        // Still under the lock: nothing can slip between the snapshot and the stream.
+        let rx = tail.tx.subscribe();
         let res = CvAttachResult {
             messages: st.page(),
             more: st.more_before(),
@@ -1728,7 +1761,7 @@ impl Core {
             prompt: st.prompt.clone(),
             tasks: st.tasks.list(),
         };
-        Ok((res, rx))
+        (res, rx)
     }
 
     pub fn cv_history(&self, sid: &Id, before: u64, agent: Option<&str>) -> Result<CvHistoryResult, ApiError> {
@@ -2775,6 +2808,31 @@ mod tests {
             detect_activity(&screen),
             detect_mode(&screen)
         );
+    }
+
+    /// The Agents page (or a phone) opens an agent whose pane is open already, just as it asks.
+    #[tokio::test]
+    async fn a_second_view_does_not_keep_the_question_to_itself() {
+        let root = std::env::temp_dir().join(format!("na-cv-join-{}-{}", std::process::id(), rand::random::<u32>()));
+        std::fs::create_dir_all(&root).unwrap();
+        let env = crate::env::LoginEnv { vars: Default::default(), shell: "/bin/sh".into(), home: root.clone() };
+        let core = Core::load(crate::paths::Paths { root: root.clone() }, env);
+        let sid: Id = "s1".into();
+        let tail = core.cv_tail(&sid);
+        let file = root.join("t.jsonl");
+        std::fs::write(&file, "").unwrap();
+        tail.st.lock().path = Some(file.clone());
+        let bash = "Bash command\n\n  rm -rf old\n\nDo you want to proceed?\n❯ 1. Yes\n  2. Yes, and don't ask again for rm\n  3. No";
+        let (first, mut pane) = core.cv_join(&sid, &tail, String::new);
+        assert!(first.prompt.is_none());
+        std::fs::write(&file, format!("{}\n", json!({"type":"user","uuid":"u1","message":{"role":"user","content":"tidy up"}}))).unwrap();
+        let (second, mut row) = core.cv_join(&sid, &tail, || bash.into());
+        assert!(second.prompt.is_some() && second.messages.len() == 1);
+        assert!(row.try_recv().is_err(), "the new one has it all in its page");
+        let heard: Vec<CvEvent> = std::iter::from_fn(|| pane.try_recv().ok()).collect();
+        assert!(heard.iter().any(|e| matches!(e, CvEvent::Upsert { .. })), "the new line: {heard:?}");
+        assert!(heard.iter().any(|e| matches!(e, CvEvent::Prompt { prompt: Some(p) } if Some(p) == second.prompt.as_ref())), "{heard:?}");
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]

@@ -114,6 +114,26 @@ impl Tasks {
 
     /// Changes one task (found by id, else by tool call, else new) and marks the list changed
     /// when anything differs.
+    /// Where a command writes that went to the background: only the CLI's note to Claude names the file
+    /// while it runs ("… Output is being written to: /…/tasks/<id>.output. …").
+    pub fn background_note(&mut self, tool_use_id: &str, text: &str) {
+        let Some(ix) = self.ix_tool(tool_use_id) else { return };
+        let t = &mut self.list[ix];
+        if t.kind == "agent" || t.output_file.is_some() {
+            return;
+        }
+        let file = format!("{}.output", t.id);
+        let Some(path) = text
+            .split_once("Output is being written to: ")
+            .and_then(|(_, rest)| rest.find(&file).map(|n| &rest[..n + file.len()]))
+            .filter(|p| p.starts_with(['/', '\\']) || p.get(1..2) == Some(":"))
+        else {
+            return;
+        };
+        t.output_file = Some(path.to_string());
+        self.dirty = true;
+    }
+
     fn upsert(&mut self, id: &str, tool_use_id: Option<&str>, f: impl FnOnce(&mut CvTask)) {
         // Known twice: by its tool call (the transcript) and by its id (a statusline tick or a
         // hook came first). One task again, with the tool call's facts.
@@ -799,6 +819,13 @@ mod tests {
         let l = t.list();
         assert_eq!(l.len(), 2);
         assert_eq!((l[1].id.as_str(), l[1].kind.as_str(), l[1].command.as_deref()), ("bsze43f5n", "bash", Some("sleep 100")));
+        t.background_note("tu3", "Command running in background with ID: bsze43f5n. Output is being written to: /t/tasks/other.output");
+        assert_eq!(t.get("bsze43f5n").unwrap().output_file, None);
+        t.background_note(
+            "tu3",
+            "Command running in background with ID: bsze43f5n. Output is being written to: /t/tasks/bsze43f5n.output. You will be notified.",
+        );
+        assert_eq!(t.get("bsze43f5n").unwrap().output_file.as_deref(), Some("/t/tasks/bsze43f5n.output"));
         t.status_attachment(
             &json!({ "taskId": "bsze43f5n", "taskType": "local_bash", "status": "killed", "outputFilePath": "/t/b.output" }),
         );

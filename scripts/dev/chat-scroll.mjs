@@ -9,7 +9,7 @@
 //   reader   960 messages, up in steps of 225 px until rows far below have made room and history was
 //            loaded, then down to the end: every message on screen moves by the step and by nothing else
 //            (so the one at any fixed line is the one that belongs there), and nothing is called "new"
-//   phone    the same at 390 px, where the shell scrolls the chat
+//   phone    the same at 390 px, where the shell scrolls the chat; and it opens at its end, in every frame
 //   opened   a step the reader opened stays open while short turns come and old ones leave on top
 //   steps    a long run of steps without a word does not load history in a circle
 //   todos    Ctrl+T shows the to-do list also when the call that wrote it has left memory
@@ -57,6 +57,19 @@ function probe() {
       }
     },
   };
+  // How far from its end the chat stood, in each frame since its first message was there. (Looked at after the
+  // page's own observers had their say: what stands before that is never painted.)
+  window.__ends = [];
+  const watch = () => {
+    const ro = new ResizeObserver(() => {
+      ro.disconnect();
+      const s = document.querySelector(".cc-transcript [data-entry]") && box();
+      if (s) window.__ends.push(Math.round(s.scrollHeight - s.clientHeight - s.scrollTop));
+      if (window.__ends.length < 60) requestAnimationFrame(watch);
+    });
+    ro.observe(document.documentElement);
+  };
+  requestAnimationFrame(watch);
   localStorage.setItem("neuralagent.ui", JSON.stringify({ state: { workspace: "a", worktrees: false, claudeView: true }, version: 0 }));
 }
 
@@ -144,6 +157,9 @@ const suites = {
 
   async phone(browser, dist) {
     const w = await open(browser, dist, { messages: 960, promptEvery: 14 }, null, { width: 390, height: 800 });
+    // (The shell itself settles the last few pixels in its first frames, fluid-goo 0.22.1.)
+    const off = (await w.p.evaluate(() => window.__ends)).filter((e) => e > 12);
+    say(!off.length, "phone: opens at its end", off.length ? `${off.length} frames further up, by up to ${Math.max(...off)} px` : "");
     await w.p.mouse.move(195, 350);
     for (const [name, dy, most] of [["up", -STEP, 220], ["down", STEP, 300]]) {
       const wrong = [];

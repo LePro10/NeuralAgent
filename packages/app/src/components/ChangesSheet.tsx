@@ -7,7 +7,7 @@ import { toast, useLayoutMode } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, ArrowTriangleBranchIcon, Banner, Button, Drawer, EmptyState, Skeleton, TrashIcon, type DiffFileStatus } from "fluid-goo";
 import { Dialog } from "./Dialog";
 import { ChangesList, type ChangedFile, type ChangesPanelLabels } from "fluid-goo/claude-code";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useKeysAfter } from "../lib/keyboard";
 import { useChanges, useClient, useDaemon } from "../lib/store";
 import { useBackCloses } from "./phone/overlay";
@@ -22,8 +22,8 @@ export function showFileChange(workspaceId: string, file: string) {
   useChanges.getState().show(workspaceId);
 }
 
-/** A file's diff: being fetched, fetched, or it could not be read. */
-type Diff = "loading" | GitDiff | { error: string };
+/** A file's diff, or why it could not be read. */
+type Diff = GitDiff | { error: string };
 
 export function ChangesSheet() {
   const { target, close } = useChanges();
@@ -43,12 +43,15 @@ export function ChangesSheet() {
   useKeysAfter(!!target, ".na-changes-sheet");
   useBackCloses(asking, () => setAsking(false));
 
+  /** The diffs asked for since the list was read: after a refresh the old one stands until the new one is there. */
+  const fetched = useRef(new Set<string>());
+
   const load = useCallback(async () => {
     if (!p) return;
     setError(null);
-    setDiffs({});
     try {
       const c = (await client.req({ m: "git_changes", p })) as GitChanges;
+      fetched.current = new Set();
       setChanges(c);
       const asked = wanted;
       wanted = null;
@@ -63,29 +66,34 @@ export function ChangesSheet() {
 
   useEffect(() => {
     setChanges(null);
+    setDiffs({});
     setExpanded([]);
+    fetched.current = new Set();
     void load();
   }, [load]);
 
   // An opened file's diff is fetched once (again after a refresh).
   useEffect(() => {
-    if (!p) return;
+    if (!p || !changes) return;
     for (const path of expanded) {
-      if (diffs[path]) continue;
-      setDiffs((d) => ({ ...d, [path]: "loading" }));
+      const asked = fetched.current;
+      if (asked.has(path)) continue;
+      asked.add(path);
+      // (What another list asked for, or this one before a refresh, comes too late.)
+      const put = (d: Diff) => fetched.current === asked && setDiffs((x) => ({ ...x, [path]: d }));
       client.req({ m: "git_diff", p: { ...p, path } }).then(
-        (d) => setDiffs((x) => ({ ...x, [path]: d as GitDiff })),
-        (e) => setDiffs((x) => ({ ...x, [path]: { error: (e as Error).message } })),
+        (d) => put(d as GitDiff),
+        (e) => put({ error: (e as Error).message }),
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, key, expanded, diffs]);
+  }, [client, key, expanded, changes]);
 
   const files = useMemo<ChangedFile[]>(
     () =>
       (changes?.files ?? []).map((f: GitFile) => {
         const d = diffs[f.path];
-        const text = d && d !== "loading" && "text" in d ? d.text : undefined;
+        const text = d && "text" in d ? d.text : undefined;
         return {
           path: f.path,
           status: STATUS[f.status],
@@ -98,11 +106,11 @@ export function ChangesSheet() {
       }),
     [changes, diffs],
   );
-  const loading = expanded.some((path) => diffs[path] === "loading");
-  const failed = expanded.map((path) => diffs[path]).find((d): d is { error: string } => !!d && d !== "loading" && "error" in d);
+  const loading = expanded.some((path) => !diffs[path]);
+  const failed = expanded.map((path) => diffs[path]).find((d): d is { error: string } => !!d && "error" in d);
   const truncated = expanded.some((path) => {
     const d = diffs[path];
-    return !!d && d !== "loading" && "truncated" in d && d.truncated;
+    return !!d && "truncated" in d && d.truncated;
   });
   const labels: ChangesPanelLabels = {
     noDiff: loading ? "Loading the diff…" : (failed?.error ?? "No diff to show"),

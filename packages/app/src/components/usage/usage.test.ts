@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { UsageLimit, UsageRow } from "@neuralagent/protocol";
 import { agentTime, ago, costByDay, leftPercent, limitState, unpricedModels, costText, groupBy, limitsByEngine, modelName, resetsIn, totalsOf, windowLabel } from "./usage.ts";
+import { money } from "../../lib/format.ts";
 
 const limit = (engine: string, window: string, used: number, extra: Partial<UsageLimit> = {}): UsageLimit => ({ engine, window, used_percent: used, updated_at: 1000, ...extra });
 const row = (day: string, engine: string, model: string, cost: number | undefined, input = 100, extra: Partial<UsageRow> = {}): UsageRow =>
@@ -103,4 +104,8 @@ test("what is left, and how many models miss from the cost", () => {
   assert.equal(leftPercent(0.83), 17);
   assert.equal(leftPercent(1.2), 0);
   assert.equal(unpricedModels([row("d", "claude", "a", 1), row("d", "codex", "b", null), row("e", "codex", "b", null), row("d", "codex", "c", null)]), 2);
+});
+
+test("a big sum is read in thousands, a tiny one keeps its cent", () => {
+  assert.deepEqual([1234567.8, 1299.26, 999, 12.3, 0.004].map(money), ["$1,234,567.80", "$1,299.26", "$999.00", "$12.30", "$0.004"]);
 });

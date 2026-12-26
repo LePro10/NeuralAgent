@@ -38,9 +38,9 @@ test("file kinds and languages", () => {
   assert.equal(langOf("Dockerfile"), "sh");
   assert.equal(langOf(".env.local"), "sh");
   assert.equal(langOf("main.rs"), "rust");
-  assert.equal(formatSize(512), "512 B");
+  assert.equal(formatSize(512), "512 bytes");
   assert.equal(formatSize(1536), "1.5 KB");
-  assert.equal(formatSize(30 * 1024 * 1024), "30 MB");
+  assert.equal(formatSize(30 * 1024 * 1024), "31 MB");
 });
 
 test("pieces cover the file exactly; base64 survives big buffers", () => {

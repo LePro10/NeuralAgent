@@ -14,7 +14,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefOb
 import { order as orderOf, panes } from "../lib/layout";
 import { HeadSlot, InToolbar } from "../lib/shellSlots";
 import { useSettling } from "./desktop/settling";
-import { visibleSessions } from "./desktop/attention";
+import { byStart, visibleSessions } from "./desktop/attention";
 import { useAgentChoices, useLastAgent } from "./EmptyPane";
 import { PaneTree, type TreeCtx } from "./PaneTree";
 import { isAppShortcut } from "./TerminalView";
@@ -229,9 +229,11 @@ function TabWall({ tab, tabs, front, alone, wall, workspaceId, sessions, plain, 
   // Two agents with the same name: their headers number them (as a string first, so a status
   // change of an agent does not hand the wall a new context).
   const names = useMemo(() => {
-    const all = tabs.flatMap((t) => panes(t.root));
-    const title = new Map(all.map((p) => [p.id, p.content.kind === "terminal" ? sessions?.[p.content.session]?.title : undefined]));
-    return JSON.stringify([...twinNumbers(all.map((p) => p.id), (id) => title.get(id))]);
+    const all = tabs.flatMap((t) => panes(t.root)).flatMap((p) => {
+      const s = p.content.kind === "terminal" ? sessions?.[p.content.session] : undefined;
+      return s ? [{ id: p.id, title: s.title, started_at: s.started_at }] : [];
+    });
+    return JSON.stringify([...twinNumbers(byStart(all).map((p) => p.id), (id) => all.find((p) => p.id === id)?.title)]);
   }, [tabs, sessions]);
   const ctx = useMemo<TreeCtx>(() => {
     const twins = new Map<string, number>(JSON.parse(names || "[]"));

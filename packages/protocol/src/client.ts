@@ -569,7 +569,7 @@ export class DaemonClient {
       this.cvs.set(key, a);
     }
     a.sinks.add(sink);
-    void this.doAttachCv(key, sink);
+    void this.doAttachCv(key);
     return () => {
       const cur = this.cvs.get(key);
       if (!cur) return;
@@ -596,7 +596,7 @@ export class DaemonClient {
     return this.req<CvTextResult>({ m: "cv_file", p: { sid, path } });
   }
 
-  private async doAttachCv(key: string, only?: CvSink) {
+  private async doAttachCv(key: string) {
     const a = this.cvs.get(key);
     if (!a) return;
     const gen = ++a.gen;
@@ -605,7 +605,10 @@ export class DaemonClient {
       const p = a.agent ? { sid: a.sid, agent: a.agent, features: CV_FEATURES } : { sid: a.sid, features: CV_FEATURES };
       const r = await this.req<CvAttachResult>({ m: "cv_attach", p });
       if (this.cvs.get(key) !== a || a.gen !== gen) return;
-      for (const s of only && a.sinks.has(only) ? [only] : a.sinks) s.reset(r);
+      // Every view of it, not only the one that asked (the Agents page beside the pane): the daemon
+      // starts one new stream here, and what the old one still had to say, a question maybe, is only
+      // in this page.
+      for (const s of a.sinks) s.reset(r);
     } catch {
       // retried on the next reconnect
     }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { b64ToBlob, edgeFor, fitBox, ImageCache, type Loaded, saveName, sourceOf, withoutSources } from "./cvImages.ts";
+import { b64ToBlob, edgeFor, fitBox, ImageCache, type Loaded, saveName, sourceOf, withoutSources, fromData, NO_PICTURE } from "./cvImages.ts";
 
 const loaded = (url: string): Loaded => ({ url, blob: new Blob([]), type: "image/png", w: 1, h: 1 });
 
@@ -47,4 +47,8 @@ test("base64 to bytes", async () => {
   const b = b64ToBlob("AAEC", "image/png");
   assert.equal(b.type, "image/png");
   assert.deepEqual([...new Uint8Array(await b.arrayBuffer())], [0, 1, 2]);
+});
+
+test("bytes that are no picture are said to be none", () => {
+  assert.throws(() => fromData({ media_type: "image/png", data: btoa("not a picture"), w: 0, h: 0 }), new Error(NO_PICTURE));
 });

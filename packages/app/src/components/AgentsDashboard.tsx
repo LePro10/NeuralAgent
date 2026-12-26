@@ -95,7 +95,7 @@ export function AgentsDashboard() {
             // needs you from another project keeps it).
             showProject={(s) => !project || s.workspace_id !== project}
             onOpen={open}
-            note={board.needs.length === 0 && <p className="na-board__calm">Nothing needs you right now</p>}
+            note={<p className="na-board__calm">Nothing needs you right now</p>}
             sections={[
               { id: "needs", label: "Needs you", items: board.needs },
               { id: "failed", label: "Failed", items: board.failed },
