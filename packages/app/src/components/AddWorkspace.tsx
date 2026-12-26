@@ -366,6 +366,8 @@ function Browse({ ssh, first, change, onHosts, onPick, system }: { ssh?: SshHost
             <Spinner size="sm" label="Loading" />
           </div>
         ) : (
+          <>
+          {tree.nodes.length === 0 && <p className="na-add__none">No folders in “{lastPart(tree.place)}”</p>}
           <FolderPicker
             key={tree.place}
             root={tree.nodes}
@@ -380,6 +382,7 @@ function Browse({ ssh, first, change, onHosts, onPick, system }: { ssh?: SshHost
               return { id: made.path, label: made.name, icon: <FolderIcon />, hasChildren: true };
             }}
           />
+          </>
         )}
       </div>
       <div className="na-add__foot">

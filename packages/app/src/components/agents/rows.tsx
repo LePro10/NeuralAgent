@@ -177,8 +177,17 @@ function Ask({ s, said, live, waiting, touch, onOpen }: { s: Session; said: stri
     act(client, s.id, plays, action, [{ write: a }]).catch((e: unknown) => (setSent(0), refused(e)));
   };
   const done = n > 0 && sent === n ? "Sent" : asked.over || !waiting ? "Answered" : null;
-  // For a moment nobody knows what is asked: the row keeps the room of the usual request.
-  if (live && !asked.known) return <div className="na-ask na-ask--coming" aria-hidden />;
+  const answer = (
+    <div className="na-ask__actions" onPointerDown={(e) => e.stopPropagation()}>
+      {/* It only opens the agent, as a tap on the row does: Allow is the one that acts. */}
+      <Button variant="soft" size={size} onClick={onOpen}>
+        Answer
+      </Button>
+    </div>
+  );
+  // For a moment nobody knows what is asked: the row keeps the room of the usual request. When that takes
+  // long (a slow connection), the way to the agent stands in it (agents.css).
+  if (live && !asked.known) return <div className="na-ask na-ask--coming">{answer}</div>;
   return (
     <div ref={box} className="na-ask">
       {quick ? (
@@ -196,12 +205,7 @@ function Ask({ s, said, live, waiting, touch, onOpen }: { s: Session; said: stri
           {done ? (
             <Done word={done} />
           ) : (
-            <div className="na-ask__actions" onPointerDown={(e) => e.stopPropagation()}>
-              {/* It only opens the agent, as a tap on the row does: Allow is the one that acts. */}
-              <Button variant="soft" size={size} onClick={onOpen}>
-                Answer
-              </Button>
-            </div>
+            answer
           )}
         </div>
       )}

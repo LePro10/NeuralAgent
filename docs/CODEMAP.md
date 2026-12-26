@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (952 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (953 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -359,7 +359,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## packages/app/src/components/
 - **AccountRow.tsx** (36) — The person at the foot of the desktop sidebar: portrait (Google/GitHub photo when the relay · `AccountRow()`
-- **AddWorkspace.tsx** (404) — "Add workspace": a library Dialog that opens on the folders of this computer. That is what nearly · `sshLabel, sameHost, keepKeys, parseHost(), addWorkspaceFlow(), changeFolderFlow(), AddWorkspaceSheet()`
+- **AddWorkspace.tsx** (407) — "Add workspace": a library Dialog that opens on the folders of this computer. That is what nearly · `sshLabel, sameHost, keepKeys, parseHost(), addWorkspaceFlow(), changeFolderFlow(), AddWorkspaceSheet()`
 - **AgentCatalog.tsx** (33) — "Install agents…" from anywhere (`useCatalogSheet().setOpen(true)`) opens Settings → Agents · `AgentCatalog()`
 - **AgentGlyph.tsx** (36) — `AgentGlyph(), GlyphTile()`
 - **AgentLogo.tsx** (125) — The mark of the CLI behind an agent profile: Anthropic's Claude mark (Claude Code), OpenAI's · `type AgentLogoId, agentLogoId(), interface AgentLogoProps, AgentLogo(), agentLogoName`
@@ -396,7 +396,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **StartRows.tsx** (76) — "Start an agent", one tap, under a list of agents. In a project the rows are the installed · `StartRows()`
 - **board.test.ts** (75)
 - **board.ts** (71) — The desktop's Agents page: the phone's inbox (lib/inbox.ts) laid out for a big screen. Same · `interface Board, boardOf(), interface ProjectChoice, projectsOf(), shownProject, fold(), holdPlaces`
-- **rows.tsx** (250) — One agent as a row, the same on the phone and on the desktop's Agents page (AgentList.tsx): the · `interface AgentRowProps, AgentRow()`
+- **rows.tsx** (254) — One agent as a row, the same on the phone and on the desktop's Agents page (AgentList.tsx): the · `interface AgentRowProps, AgentRow()`
 - **said.test.ts** (40)
 - **said.ts** (40) — What an agent's row says under its title (agents/rows.tsx, the phone's agent screen). Pure, so · `saidLine(), workingLine(), liveWords()`
 - **settle.ts** (62) — A list of agents takes its new form in one move: an answered row leaves "Needs you", the rows · `useSettle()`
@@ -418,7 +418,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## packages/app/src/components/claude/
 - **ChatScroll.tsx** (344) — Where a conversation scrolls (main chat or a subagent's). · `interface ChatScrollHandle, interface ChatScrollProps, ChatScroll`
-- **ClaudeView.tsx** (455) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
+- **ClaudeView.tsx** (463) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
 - **Composer.tsx** (678) — The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the · `interface ComposerProps, Composer`
 - **Gate.tsx** (582) — What the CLI asks right now, as ONE Gate for the composer's `gate` slot: a permission, a · `interface GateInput, interface Gate, useGate(), RequestBody()`
 - **Images.tsx** (591) — Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under · `ImageSidContext, ImageAgentContext, interface Pic, GalleryContext, Thumb(), NoImage(), Pictures, Viewer()`
@@ -564,7 +564,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **AgentStatus.tsx** (38) — An agent's status, said once and the same way everywhere (D96): Fluid Goo's `SessionStatus` · `interface AgentStatusProps, AgentStatus()`
 
 ## packages/app/src/components/tour/
-- **AppTour.tsx** (141) — One tour on the real screen: Fluid Goo's `Tour` with steps from lib/tours.ts. It first makes the · `type TourEnd, AppTour()`
+- **AppTour.tsx** (148) — One tour on the real screen: Fluid Goo's `Tour` with steps from lib/tours.ts. It first makes the · `type TourEnd, AppTour()`
 - **NotesSheet.tsx** (98) — The frame for release notes and the update offer: a `Dialog` on the desktop (it stacks above the · `interface NotesAction, NotesSheet()`
 - **StartMoments.tsx** (197) — What the app shows by itself after a start, one thing at a time: the launch screen lifts, then · `StartMoments()`
 - **focusRings.test.ts** (26)
@@ -740,8 +740,9 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## packages/protocol/src/
 - **apply.test.ts** (41)
 - **apply.ts** (61) — Messages kept in the conversation with Neural (`KEEP` in crates/na-daemon/src/orch.rs). · `apply()`
+- **attach.test.ts** (36) — A daemon that answers `cv_attach` when the test says so.
 - **client.test.ts** (158) — A transport the test plays the daemon on.
-- **client.ts** (671) — `PROTOCOL_VERSION, CV_FEATURES, interface Transport, type Connect, type ConnStatus, PING_EVERY, PING_TIMEOUT, WAKE_TIMEOUT, SEND_STALL, SLOW_UPLINK, drainedBy, REQUEST_WAIT, class RequestError, interface TermSink` +4
+- **client.ts** (676) — `PROTOCOL_VERSION, CV_FEATURES, interface Transport, type Connect, type ConnStatus, PING_EVERY, PING_TIMEOUT, WAKE_TIMEOUT, SEND_STALL, SLOW_UPLINK, drainedBy, REQUEST_WAIT, class RequestError, interface TermSink` +4
 - **cv.test.ts** (35)
 - **cv.ts** (65) — A client's copy of a Claude session's conversation (or of one subagent's, see `attachCv`). · `interface Conversation, emptyConversation, fromAttach(), prepend(), applyCv(), sortTasks(), taskForTool()`
 - **index.ts** (5) — `apply`
@@ -965,8 +966,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **webview.swift** (51) — The system's own WebView (what the Mac app runs in) without an inspector, for `perf.mjs memory`.
 
 ## scripts/dev/phone/
-- **checks.mjs** (688) — What the phone has to do, by finger. See phone-check.mjs for how a case is written. · `cases`
-- **device.mjs** (209) — A phone in a browser: WebKit as an iPhone (home screen app), Chromium as an Android phone. Taps are trusted t… · `class Phone`
+- **checks.mjs** (742) — What the phone has to do, by finger. See phone-check.mjs for how a case is written. · `cases`
+- **device.mjs** (217) — A phone in a browser: WebKit as an iPhone (home screen app), Chromium as an Android phone. Taps are trusted t… · `class Phone`
 - **env.mjs** (140) — What a phone needs to have something to talk to: a relay with the test sign-in, a test daemon that is signed … · `HOME, buildRemote(), up(), down()`
 - **shots.mjs** (94) — Every surface of the phone as a picture, for the eye: `phone-check.mjs shots <dir> --size … --scheme dark,lig… · `shots()`
 

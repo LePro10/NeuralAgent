@@ -1622,3 +1622,16 @@ split, a close, a zoom, a drop or a grid gives other boxes and nothing else, so 
   `docs/notes/performance.md`).
 - **On the phone** the shell scrolls. It took everything a chat opens with for new lines and glided past them; the
   chat is put at its end before the first frame.
+
+## D119 — On the phone an agent is a second screen over the first (2026-12-26)
+- **Two shells** (`phone/AgentLayer.tsx`): the tabs and their pages stay as they are underneath (inert, not painted once
+  covered) and the agent's screen, with its own bar and dock, slides over them. Before, one shell changed its tab bar, dock and
+  scroller in the middle of the way: bars flashed, the list lost its place, and it had to be remembered and put back.
+- **The finger leads**: from anywhere over the words, from the edge in the home-screen app; what scrolls sideways itself (code, tables)
+  keeps the finger. It can be caught on its way in. The numbers are those of the library's PaneStack.
+- **One ground** (`--na-ground`): list, chat and bars stand on the same colour, a terminal's screen on the terminal's. Words that run
+  under the clock or the tab bar fade into that colour: no mask, no blur of our own (D113).
+- **What is faded is not read**: for a yes (D104) the strip under the bar counts as covered (`ask/look.ts`). A card that is only
+  pushed aside or scrolled away waits, and can be answered when it is back; one whose text has left it folds for good, as before.
+- **Unknown is not shown as a value**: a chat on its way has no model, clock or context; after 0.7 s it says "Opening the chat".
+- **`scripts/dev/phone-check.mjs`** does all of it by finger in WebKit and Chromium.

@@ -313,7 +313,8 @@
   }
 
   .na-agent__term {
-    padding-inline: var(--fg-space-1);
+    /* On its side a phone has its camera here. */
+    padding-inline: max(var(--fg-space-1), var(--safe-left)) max(var(--fg-space-1), var(--safe-right));
   }
 
   /* A terminal body paints its own page (`--fg-terminal-bg`, darker than the window and without

@@ -7,7 +7,13 @@ import { ROOT, sleep } from "../lib.mjs";
 
 const VERSION = /^version = "([^"]+)"/m.exec(readFileSync(join(ROOT, "Cargo.toml"), "utf8"))[1];
 
-const SAFE = { webkit: { top: 59, bottom: 34 }, chromium: { top: 28, bottom: 24 } };
+/** What the clock, the camera and the home bar take, upright and on the side. */
+const SAFE = {
+  webkit: [{ top: 59, right: 0, bottom: 34, left: 0 }, { top: 0, right: 59, bottom: 21, left: 59 }],
+  chromium: [{ top: 28, right: 0, bottom: 24, left: 0 }, { top: 24, right: 0, bottom: 24, left: 28 }],
+};
+const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
+const safeOf = (engine, size) => SAFE[engine][size.width > size.height ? 1 : 0];
 const UA = {
   webkit: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
   chromium: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Mobile Safari/537.36",
@@ -17,9 +23,10 @@ const UA = {
 function inside({ safe, standalone, seen }) {
   // A used phone: no welcome tour over the screen.
   if (seen && !localStorage.getItem("neuralagent.seen")) localStorage.setItem("neuralagent.seen", JSON.stringify({ version: seen, tours: ["welcome"], owed: [] }));
-  addEventListener("DOMContentLoaded", () => {
-    for (const [side, px] of Object.entries(safe)) document.documentElement.style.setProperty(`--safe-area-inset-${side}`, `${px}px`);
-  });
+  window.__safe = (insets) => {
+    for (const [side, px] of Object.entries(insets)) document.documentElement.style.setProperty(`--safe-area-inset-${side}`, `${px}px`);
+  };
+  addEventListener("DOMContentLoaded", () => window.__safe(typeof safe[0] === "object" ? safe[innerWidth > innerHeight ? 1 : 0] : safe));
   if (standalone) Object.defineProperty(navigator, "standalone", { get: () => true });
   // The keyboard: what is left of the screen (iPhone: the page stays as it is, only its visible part is smaller).
   const vv = window.visualViewport;
@@ -71,9 +78,9 @@ export class Phone {
   static async open(browser, env, { size, scheme = "dark", signIn = true, seen = true, standalone = true, safe = true } = {}) {
     const engine = browser.browserType().name();
     const ctx = await browser.newContext({ viewport: size, serviceWorkers: "block", isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: scheme, userAgent: UA[engine] });
-    await ctx.addInitScript(inside, { safe: safe ? SAFE[engine] : { top: 0, bottom: 0 }, standalone: standalone && engine === "webkit", seen: seen && VERSION });
+    await ctx.addInitScript(inside, { safe: safe ? SAFE[engine] : NONE, standalone: standalone && engine === "webkit", seen: seen && VERSION });
     const p = new Phone();
-    Object.assign(p, { browser, env, ctx, engine, errors: [], size, scheme });
+    Object.assign(p, { browser, env, ctx, engine, errors: [], size, scheme, safe });
     p.page = await ctx.newPage();
     p.page.setDefaultTimeout(8000);
     p.page.on("pageerror", (e) => !/ResizeObserver loop/.test(e.message) && p.errors.push(e.message.slice(0, 300)));
@@ -180,6 +187,7 @@ export class Phone {
     if (size.width === this.size.width && size.height === this.size.height) return;
     this.size = size;
     await this.page.setViewportSize(size);
+    if (this.safe) await this.js((s) => window.__safe(s), safeOf(this.engine, size));
     await sleep(150);
   }
   /** The Agents list, with nothing over it and the keyboard gone. */

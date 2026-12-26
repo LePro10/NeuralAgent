@@ -24,6 +24,7 @@ const end = (p) =>
     return { last: Math.round(last), dock: Math.round(document.querySelector("[data-space=agent] .fg-mobile-shell__dock").getBoundingClientRect().top), left: Math.round(box.scrollHeight - box.clientHeight - box.scrollTop) };
   }, scroller);
 const clear = async (p, t, when) => {
+  await p.page.waitForSelector(`${scroller} [data-entry]`);
   await t.until(async () => {
     const e = await end(p);
     return e.last <= e.dock && e.left <= 2;
@@ -107,11 +108,11 @@ const chat = [
       await p.keyboard(336);
       await p.page.keyboard.insertText("/");
       await t.until(() => p.js(() => document.querySelector(".fg-agent-composer__popup")?.getAnimations().every((a) => a.playState === "finished")), "no list");
-      const r = await p.js(() => {
+      // (The keyboard is still on its way up when the list comes.)
+      await t.until(() => p.js(() => {
         const l = document.querySelector(".fg-agent-composer__popup").getBoundingClientRect();
-        return { top: l.top, bottom: l.bottom, safe: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-area-inset-top")), field: document.querySelector("[data-space=agent] .fg-composer__field").getBoundingClientRect().top };
-      });
-      t.ok(r.top >= r.safe && r.bottom <= r.field + 1, `the list stands at ${JSON.stringify(r)}`);
+        return l.top >= parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-area-inset-top")) && l.bottom <= document.querySelector("[data-space=agent] .fg-composer__field").getBoundingClientRect().top + 1;
+      }), "the list lies under the clock or over the field", 2500);
       await p.page.fill("[data-space=agent] textarea", "");
       await t.until(() => p.js(() => !document.querySelector(".fg-agent-composer__popup")), "the list stays");
     },
@@ -164,9 +165,12 @@ const travel = [
       const { width } = p.size;
       await p.page.waitForFunction((w) => document.querySelector("[data-space=agent]")?.getBoundingClientRect().left < w - 90, width, { polling: "raf" });
       await p.drag([width - 60, 300], [width - 20, 303], { steps: 4, ms: 60, hold: true });
+      // (The last bit of the way is painted a frame later.)
+      await sleep(80);
       const a = await screenAt(p);
       await sleep(250);
-      t.ok(Math.abs((await screenAt(p)) - a) <= 1, "it goes on under the finger");
+      const b = await screenAt(p);
+      t.ok(Math.abs(b - a) <= 1, `it goes on under the finger: ${a}, ${b}`);
       await p.lift();
       await sleep(700);
       const rest = await screenAt(p);
@@ -200,6 +204,16 @@ const travel = [
       t.equal(await p.js(() => document.querySelector("[data-space=agent] textarea:not(.xterm-helper-textarea)").placeholder), "Type a command", "a shell is no agent: its field");
       await p.drag([80, 300], [330, 306]);
       await gone(p);
+    },
+  },
+  {
+    name: "a phone on its side: nothing of a terminal lies under the camera",
+    size: wide,
+    async run(p, t) {
+      await go(p, `#/agent/${p.env.S.shell}`);
+      await p.page.waitForSelector("[data-space=agent] .xterm-screen");
+      const under = () => p.js(() => { const r = document.querySelector("[data-space=agent] .xterm-screen").getBoundingClientRect(), css = getComputedStyle(document.documentElement), px = (s) => parseFloat(css.getPropertyValue(`--safe-area-inset-${s}`)) || 0; return [px("left") - r.left, r.right - (innerWidth - px("right"))].some((v) => v > 1); });
+      await t.until(async () => !(await under()), "letters lie under the camera");
     },
   },
   {
@@ -441,6 +455,8 @@ const projects = [
         await p.tap("Add project folder");
         await t.until(() => p.js(() => !!document.querySelector("[role=dialog] .fg-folder-picker")), "no folders");
         const r = await t.until(() => p.js(() => { const d = document.querySelector("[role=dialog]"); return d.getAnimations({ subtree: true }).some((a) => a.playState === "running") ? null : d.getBoundingClientRect().toJSON(); }), "it never rests");
+        // (The stand-in's home is empty.)
+        t.ok(/No folders in/.test(await words(p, "[role=dialog]")), "an empty folder says nothing");
         t.ok(r.top >= 28 && r.bottom <= p.size.height, `the dialog stands at ${r.top}–${r.bottom}`);
         if (way === "Escape") await p.page.keyboard.press("Escape");
         else await p.tap(/^Close/);
@@ -526,6 +542,10 @@ const settings = [
         await p.tap(/^(Next|Done)$/);
       }
       await t.until(() => p.js(() => !document.querySelector(".na-tour")), "the tour stays");
+      // Settings opens where it was left: back to its top.
+      await p.tap("Settings");
+      await p.tap("Settings");
+      await t.until(() => p.shown(/^Appearance/), "a tap on the open tab does not lead to its top");
     },
   },
   {
@@ -577,6 +597,7 @@ const remote = [
         t.ok(await p.js(() => document.querySelector("[aria-label='New agent']").disabled), "it offers a new agent");
         await p.tap(/^Fix the login test/);
         await t.until(() => p.js(() => !!document.querySelector("[data-space=agent] [data-na-dock=notice]")), "the agent's screen does not say so");
+        await t.until(() => p.js(() => !!document.querySelector("[data-space=agent] [data-entry]") || Number(getComputedStyle(document.querySelector("[data-space=agent] .cc-opening") ?? document.body).opacity) === 1 && /Opening the chat/.test(document.querySelector("[data-space=agent]").innerText)), "an empty chat says nothing");
         await p.back();
         await gone(p);
         await p.tap("Settings");

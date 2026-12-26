@@ -74,7 +74,7 @@ let bad = 0;
 let count = 0;
 try {
   for (const engine of o.engine.split(",")) {
-    const browser = await launchBrowser(engine);
+    const browser = await launchBrowser(engine, ["--force-device-scale-factor=2"]);
     try {
       if (cmd === "shots") {
         for (const s of o.size.split(",")) for (const scheme of o.scheme.split(",")) await shots(await Phone.open(browser, env, { size: size(s), scheme }), dir ?? "/tmp/na-phone-shots", `${engine}-${s}-${scheme}`);

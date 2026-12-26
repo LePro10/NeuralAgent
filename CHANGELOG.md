@@ -33,6 +33,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **PDF, sound and film open in the desktop app.**
 - **Answering on the Agents page is safe and quick:** an answered row stays where it is until your mouse has left, so the next Allow never slides under it. Deny and Allow stand in the same order as in the chat.
 - Usage reads a long history once and then only what is new, and counts agents with a config folder of their own.
+- **The phone feels like one app.** An agent slides over the list and follows your finger back, bars and background no longer flash, and the list is where you left it. Words fade out under the clock instead of running through it.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
 - The app's logo now appears everywhere in the app, from the menu bar to the launch screen.
@@ -65,6 +66,9 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - An idle terminal no longer shows "Working" when its size changes, and a key that closes a menu no longer reaches the shell.
 - The project's branch and its number of changed files stand in the toolbar again; tabs with the same name are numbered.
 - Requests with a long command, or in a narrow terminal, no longer lose their Allow or appear twice.
+- On the phone, a question you swiped aside or scrolled past can still be answered, and one tap no longer turns your home folder into the project.
+- On the phone, signing in, pairing and a lost connection say in plain words what to do next, and this device says whether it is connected.
+- A phone on its side no longer hides the start of terminal lines under the camera.
 - After Deny, "needs you" goes away in about two seconds.
 - An ended chat scrolls on the phone, and opening a file no longer pushes the window sideways.
 

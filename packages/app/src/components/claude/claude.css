@@ -116,6 +116,9 @@
   .cc-transcript > .fg-agent-transcript__empty { flex: 1 1 auto; }
   .cc-empty { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 0; padding-block: var(--fg-space-6); }
 
+  .cc-opening { gap: var(--fg-space-2); color: var(--fg-label-secondary); font-size: var(--fg-text-subhead); animation: cc-opening 0.3s ease-out 0.7s both; }
+  @keyframes cc-opening { from { opacity: 0; } }
+
   /* Ended before a word was said: what happened, its last words, the code. */
   .cc-over { display: flex; flex-direction: column; align-items: center; gap: var(--fg-space-2); max-width: 44ch; font-size: var(--fg-text-subhead); text-align: center; text-wrap: balance; user-select: text; }
   .cc-over > p { color: var(--fg-label); }

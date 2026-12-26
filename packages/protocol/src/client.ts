@@ -120,7 +120,7 @@ export class DaemonClient {
   private calling = false;
   private terms = new Map<string, Attached>();
   /** Keyed by `cvKey(sid, agent)`. */
-  private cvs = new Map<string, { sinks: Set<CvSink>; gen: number; sid: string; agent?: string }>();
+  private cvs = new Map<string, { sinks: Set<CvSink>; want: Set<CvSink>; gen: number; sid: string; agent?: string }>();
   private retry = 0;
   private closed = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -565,7 +565,7 @@ export class DaemonClient {
     const key = cvKey(sid, opts?.agent);
     let a = this.cvs.get(key);
     if (!a) {
-      a = { sinks: new Set(), gen: 0, sid, agent: opts?.agent };
+      a = { sinks: new Set(), want: new Set(), gen: 0, sid, agent: opts?.agent };
       this.cvs.set(key, a);
     }
     a.sinks.add(sink);
@@ -574,6 +574,7 @@ export class DaemonClient {
       const cur = this.cvs.get(key);
       if (!cur) return;
       cur.sinks.delete(sink);
+      cur.want.delete(sink);
       if (cur.sinks.size === 0) {
         this.cvs.delete(key);
         this.req({ m: "cv_detach", p: cur.agent ? { sid, agent: cur.agent } : { sid } }).catch(() => {});
@@ -600,12 +601,16 @@ export class DaemonClient {
     const a = this.cvs.get(key);
     if (!a) return;
     const gen = ++a.gen;
+    // Only the newest answer counts, and it is for everyone who still waits for one: whoever asked a moment earlier too.
+    for (const s of only ? [only] : a.sinks) a.want.add(s);
     try {
       // `features`: event kinds this client handles beyond the original four (the daemon holds them back otherwise).
       const p = a.agent ? { sid: a.sid, agent: a.agent, features: CV_FEATURES } : { sid: a.sid, features: CV_FEATURES };
       const r = await this.req<CvAttachResult>({ m: "cv_attach", p });
       if (this.cvs.get(key) !== a || a.gen !== gen) return;
-      for (const s of only && a.sinks.has(only) ? [only] : a.sinks) s.reset(r);
+      const want = [...a.want];
+      a.want.clear();
+      for (const s of want) s.reset(r);
     } catch {
       // retried on the next reconnect
     }
