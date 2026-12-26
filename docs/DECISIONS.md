@@ -1324,9 +1324,7 @@ Second look of the owner (list: `research-local/round-2026-12-11/issues.md` R1�
   before the first paint and the header capsule waits for it (no wobble).
 - **Add workspace lists folders in the dialog**: macOS's NSOpenPanel costs 1–1.6 s to appear, the
   daemon 1–7 ms. "Choose in Finder…" stays one button away.
-- **Menus clip a fitting list** (`lib/menuFit.ts` + `styles/menus.css`): the gliding highlight
-  overshot the list by 1 px and flashed a scrollbar; lists whose rows fit get `overflow-y: clip`,
-  long ones still scroll. **The palette has a fixed result height** (no resize morph per keystroke).
+- **Menus clip a fitting list**: the library does it itself since 0.23 (our `lib/menuFit.ts` is gone). **The palette has a fixed result height** (no resize morph per keystroke).
 - **Settings glyphs are monochrome** (bare symbol, no tile; a grey tile was tried and read as a
   checkbox). **Pages are centred** (`margin-inline: auto` on the page body; the toolbar title stays
   left). **Wallpapers are optional** (nine, own store `neuralagent.wallpaper`, a fixed layer under
@@ -1799,3 +1797,23 @@ stand-in for each address in the code only covers the addresses somebody thought
   the new token, and its next try looks like theft.
 - `scripts/dev/web-tabs.mjs` (part of `pnpm check:ui`) plays all of it in Chromium against a real relay. The relay
   image is only built when the tests of the pages in it pass, not just the relay's own.
+
+## D127 — Only frames move, and the keyboard is with what is seen (2026-12-26)
+Completes D115 and D114.
+- **Why**: a zoom, a split and the sidebar moved with transforms, clips and counter-moves in one body: chats were seen outside
+  their pane, a terminal shrank to half first, the sidebar left a gap that grew and closed. Shortcuts went to panes nobody saw.
+- **Only frames move**, on their real `left / top / width / height` (`workspace/wallMotion.ts`), so an edge, a gap and what cuts the content
+  are one thing in every frame. The sidebar is one length: the shell's first column (`desktop/slide.ts`), and everything beside it follows.
+- **What is inside holds still** (`workspace/held.ts`): a chat has its last width at once and its column stands where the frame of that moment
+  puts it; a terminal, files and a preview keep the larger of the two sizes and are fitted once, at the end. Several movements at a time know
+  each other's end, so an interrupted one never lays anything out twice.
+- **One pane over the whole wall in place of another is a cut**, like another tab. The room under the toolbar is a pane's, or not, from the first
+  frame (`belowBar`): two headers never cross.
+- **The head**: buttons always have their room, names give way (`WorkspaceBar` `fold`).
+- **Who has the keyboard** (`lib/keyLayer.ts`): the top layer, read from the library's register: palette, Settings, any other dialog, else the pane that
+  is seen. In a zoom that is the zoomed one, and ⌘1-9, ⌘J and a pick bring the zoom along (`goToPane`). A menu is no layer: a shortcut closes it and works.
+  Letters typed for a pane that is still being built are kept for it, in order.
+- **The pane in use follows the focus** when a person moves it (Tab, a screen reader; `wentTo`), never when the app or a closing dialog gives it back.
+- **The keyboard's ring lies inside its button** wherever things stand on the paper (`--na-ring`, `desktop.css`): nothing around it can cut it off.
+- **"1 needs you" stands before the tools**, not after them: nothing at the window's edge moves when it comes.
+- **Rejected**: transforms with counter-moved content (two clocks in WebKit: the compositor's and the page's); a list of dialogs that forbid shortcuts.

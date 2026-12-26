@@ -29,6 +29,9 @@ export function ShellSlotsProvider({ toolbar = null, dock = null, children }: Pa
 /** Where a pane that fills the workspace shows its header (the workspace's toolbar), else null. */
 export const HeadSlot = createContext<{ title: HTMLElement | null; tools: HTMLElement | null } | null>(null);
 
+/** What the window says about agents out of sight ("1 needs you"): the workspace's bar puts it before its tools. */
+export const HeadNote = createContext<ReactNode>(null);
+
 export const useShellSlots = () => useContext(Ctx);
 
 /** Renders into the shell's toolbar; without one (phone), renders `fallback` in place (default: nothing). */

@@ -34,6 +34,7 @@ export function NewTabDialog({ open, workspaceId, onClose, onStart }: { open: bo
       open={open}
       onOpenChange={(o) => !o && onClose()}
       size="sm"
+      className="na-held-dialog"
       originRef={origin}
       title="New tab"
       description={agents.length ? "The agent starts at once in a tab of its own." : "No agent is installed yet."}

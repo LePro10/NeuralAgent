@@ -12,7 +12,7 @@ import { Button, EmptyState, PlusIcon, getTabPanelProps } from "fluid-goo";
 import { Dialog } from "./Dialog";
 import type { Session, Tab } from "@neuralagent/protocol";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { order as orderOf, panes } from "../lib/layout";
+import { inUse, numbered, panes } from "../lib/layout";
 import { HeadSlot, InToolbar } from "../lib/shellSlots";
 import { useSettling } from "./desktop/settling";
 import { byStart, visibleSessions } from "./desktop/attention";
@@ -22,7 +22,7 @@ import { isAppShortcut } from "./TerminalView";
 import { NewTabDialog } from "./workspace/NewTab";
 import { DragGhost } from "./workspace/PaneDrag";
 import { RenameTabDialog } from "./workspace/RenameTab";
-import { walkingTabs } from "../lib/keyboard";
+import { closeMenus, focusField, layerWithKeys, walkingTabs } from "../lib/keyboard";
 import { useDaemon } from "../lib/store";
 import { takeRequest, useWorkspaceRequest } from "./workspace/requests";
 import { useSeen } from "./workspace/useSeen";
@@ -84,7 +84,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
     };
     return overWebgl(agents.map((p) => p.id), isChat).join(" ");
   };
-  const order = useMemo(() => (tab ? orderOf(tab) : []), [tab]);
+  const order = useMemo(() => (tab ? numbered(tab) : []), [tab]);
   // A tab switch shows other scrollers: no scrollbar flashes (R12; the wall's own changes: PaneTree.tsx).
   useSettling(null, tab?.id ?? "");
 
@@ -110,18 +110,18 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
     if (!asked) return;
     if ("start" in asked) void ops.startAgent(asked.start);
     else if (asked.act === "files") ops.openFiles();
-    else if (asked.act === "zoom") actionsFor(tab!.focused).zoom();
-    else actionsFor(tab!.focused).split(asked.act === "split-right" ? "row" : "column");
+    else if (asked.act === "zoom") actionsFor(inUse(tab!)).zoom();
+    else actionsFor(inUse(tab!)).split(asked.act === "split-right" ? "row" : "column");
     // `tab` only names the focused pane at the moment of asking.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asks, ready, workspaceId, ops]);
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
-    if (!front || !tab || !isAppShortcut(e)) return;
+    if (!front || !tab || !isAppShortcut(e) || layerWithKeys()) return;
     // Cmd+Enter belongs to the card that asks beside the cursor (it says so on its button): the pane stays as it is.
     if (e.code === "Enter" && document.querySelector('.na-ws:not([data-ws-behind]) [data-keyed="mac"]')) return;
-    const a = actionsFor(tab.focused);
+    const a = actionsFor(inUse(tab));
     const run: Record<string, () => void> = {
       KeyN: ops.newAgentPane,
       KeyT: ops.addTab,
@@ -134,10 +134,12 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
     };
     const digit = /^Digit([1-9])$/.exec(e.code);
     const nth = digit ? order[Number(digit[1]) - 1] : undefined;
-    const f = digit ? (nth ? () => actionsFor(nth).focus() : null) : run[e.code];
+    // (It can be the one in use already while the keyboard is elsewhere, in the sidebar.)
+    const f = digit ? (nth ? () => (actionsFor(nth).focus(), nth === inUse(tab) && focusField(document.querySelector(`[data-pane-id="${CSS.escape(nth)}"]`))) : null) : run[e.code];
     if (!f) return;
     e.preventDefault();
     e.stopPropagation();
+    closeMenus();
     if (walkingTabs()) (document.activeElement as HTMLElement).blur();
     f();
   };
@@ -195,7 +197,8 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
             ? `${asked.live === 1 ? "1 running agent stops" : `${asked.live} running agents stop`}.`
             : "The agent stops and its pane closes."
         }
-        actions={inOrder({ label: "Stop and close", variant: "destructive", onClick: api.answer }, { label: "Cancel" })}
+        // (The question goes at the press, then its pane does: `answer` waits for that by itself.)
+        actions={inOrder({ label: "Stop and close", variant: "destructive", onClick: () => void api.answer() }, { label: "Cancel" })}
       />
       <RenameTabDialog
         open={api.ask?.kind === "rename-tab"}
@@ -238,7 +241,7 @@ function TabWall({ tab, tabs, front, alone, wall, workspaceId, sessions, plain, 
   }, [tabs, sessions]);
   const ctx = useMemo<TreeCtx>(() => {
     const twins = new Map<string, number>(JSON.parse(names || "[]"));
-    return { workspaceId, focused: tab.focused, zoomed: tab.zoomed, alone, plain: new Set(plain.split(" ")), order: orderOf(tab), twins, actions: actionsFor, onSizes };
+    return { workspaceId, focused: inUse(tab), zoomed: tab.zoomed, alone, plain: new Set(plain.split(" ")), order: numbered(tab), twins, actions: actionsFor, onSizes };
   }, [tab, alone, workspaceId, plain, actionsFor, onSizes, names]);
   // Set before paint, so the pane that gets the keyboard has it in the frame the wall shows.
   const [shown] = useState(() => new WallFlag(front));

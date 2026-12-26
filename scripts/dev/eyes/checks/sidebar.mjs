@@ -45,6 +45,8 @@ export const cases = [
   {
     name: "the chevron folds a workspace's agents away and out again, without going there",
     async run(e, t) {
+      const names = await e.js(`return [...document.querySelectorAll(".na-side__nav .fg-nav__disclosure")].map((x) => x.getAttribute("aria-labelledby").split(" ").map((id) => { const y = document.getElementById(id); return y.getAttribute("aria-label") ?? y.textContent; }).join(" "))`);
+      t.ok(names.length > 1 && new Set(names).size === names.length && names.every((n) => /^(Show|Hide) its agents \S/.test(n)), `what the fold buttons are called: ${names.join(", ")}`);
       await e.click("Usage");
       await sleep(500);
       const node = `[...document.querySelectorAll("${NAV} .fg-nav__node")].find((n) => n.querySelector(".na-side__words").textContent === "wall")`;

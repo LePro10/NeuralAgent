@@ -2,6 +2,7 @@
 // "Arrive whole, move once" (D114): what was there stays until what comes is complete, in every single frame.
 import { appendFileSync, readFileSync } from "node:fs";
 import { connect, sleep } from "../../lib.mjs";
+import { go } from "./panes.mjs";
 
 const FRONT = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind])";
 /** Per frame: what is on screen, how many panes, and how many of them still wait for their content. */
@@ -14,7 +15,7 @@ export function wholeAllTheWay(t, seen, what) {
   const places = seen.map((f) => f.at).filter((a, i, l) => a !== l[i - 1]);
   t.ok(places.length === 2, `${what}: ${places.length} places on the way (${places.join(", ")})`);
 }
-export const rest = (e, t) => t.until(() => e.js(`return !document.querySelector(".fg-dialog, .fg-command, .fg-poured.is-out, .fg-toast") && !document.querySelector(".na-desk[data-sidebar-motion]")`), "something is left on the screen", 9000);
+export const rest = (e, t) => t.until(() => e.js(`return !document.querySelector(".fg-dialog, .fg-command, .fg-poured.is-out, .fg-toast") && !document.querySelector(".na-desk[data-slides]")`), "something is left on the screen", 9000);
 const side = (e) => e.js(`const a = document.querySelector(".fg-shell__sidebar").getBoundingClientRect(), p = document.querySelector(".na-desk__page").getBoundingClientRect(); return { left: Math.round(a.left), right: Math.round(a.right), page: Math.round(p.left), wide: Math.round(p.width), off: document.querySelector(".fg-shell__sidebar").inert };`);
 
 /** Something that floats, in every frame: how far its glass, its window and its content are apart, how much of it there is. */
@@ -67,6 +68,8 @@ function oneCard(t, seen, what) {
   t.ok(Math.max(...y) - Math.min(...y) <= 48, `${what}: it travels (${[...new Set(y)].join(", ")})`);
 }
 
+const SIZES = [[1440, 900], [1000, 650]];
+
 export const cases = [
   {
     name: "start: the mark, then the window with everything in it",
@@ -76,7 +79,7 @@ export const cases = [
       await e.cmd({ cmd: "reload" });
       const seen = [];
       for (const end = Date.now() + 9000; Date.now() < end; await sleep(25)) {
-        const f = await e.js(`const l = document.getElementById("na-launch"); return { mark: l ? (l.dataset.phase ?? "still") : "gone", ...(() => { ${PLACE} })() };`).catch(() => null);
+        const f = await e.js(`const l = document.getElementById("na-launch"); return { mark: l ? (l.dataset.phase ?? "still") : "gone", over: l ? [l, l.querySelector(".nl-mark")].map((x) => Number(getComputedStyle(x).opacity)) : null, behind: [...document.querySelectorAll(".na-ws[data-ws-behind], .na-ws__wall[data-behind]")].some((x) => getComputedStyle(x).opacity !== "0"), ...(() => { ${PLACE} })() };`).catch(() => null);
         if (f) seen.push(f);
         if (f?.mark === "gone" && f.at) break;
       }
@@ -84,6 +87,9 @@ export const cases = [
       t.ok(open.length, "the launch screen stays");
       t.equal(open.filter((f) => !f.at || f.waiting || f.empty).length, 0, "the launch screen lifts from an unfinished window");
       t.equal(open.at(-1).panes, 4, "panes after the start");
+      t.ok(!seen.some((f) => f.over && f.over[0] < 0.95 && f.over[1] > 0.1), "the mark stands over the window");
+      // (WebKit shows some layers of what is only `visibility: hidden` for a moment.)
+      t.ok(!seen.some((f) => f.behind), "a workspace behind the one on screen can be seen");
     },
   },
   {
@@ -143,6 +149,37 @@ export const cases = [
       t.equal(seen.filter((f) => f.blank || !f.rows).length, 0, "frames of the file pane without its list");
       await e.click(`css=${FRONT} .na-files__head [aria-label^="Close"]`);
       await t.until(() => e.js(`return !document.querySelector("${FRONT} .na-files")`), "the file pane does not close");
+    },
+  },
+  {
+    name: "the sidebar comes and goes: what stands at the window's right edge stands still, on every page, also turned round half way",
+    async run(e, t) {
+      const EDGE = `return [...document.querySelectorAll(".na-wsbar button, .na-bar__actions button")].filter((b) => b.checkVisibility() && !b.closest(".na-needs, .na-pane__title, .na-wsbar__tabs")).map((b) => { const r = b.getBoundingClientRect(); return [(b.getAttribute("aria-label") ?? b.innerText).slice(0, 16), Math.round(r.left), Math.round(r.right)]; });`;
+      for (const size of [SIZES[0], SIZES[1]]) {
+        await e.resize(...size);
+        await sleep(400);
+        for (const place of ["wall", "landing-site", "Agents", "Usage"]) {
+          if ((await side(e)).off) await e.key("cmd+b");
+          await sleep(500);
+          await e.click(place);
+          await sleep(700);
+          for (const [what, ...keys] of [["there", "cmd+b"], ["back", "cmd+b"], ["turned round", "cmd+b", 120, "cmd+b"], ["back, turned round", "cmd+b", 500, "cmd+b", 120, "cmd+b"]]) {
+            const before = await e.js(EDGE);
+            const seen = await t.frames(EDGE, async () => {
+              for (const k of keys) await (typeof k === "number" ? sleep(k) : e.key(k));
+            }, 700);
+            const off = seen.find((f) => JSON.stringify(f) !== JSON.stringify(before));
+            t.ok(!off, `${place} at ${size[0]}, ${what}: from ${JSON.stringify(before)} to ${JSON.stringify(off)}`);
+            await rest(e, t);
+          }
+        }
+      }
+      await e.resize(1440, 900);
+      await t.until(async () => !(await e.js(`return document.querySelector(".na-desk").dataset.side ?? ""`)), "the sidebar has no column again");
+      await sleep(600);
+      if ((await side(e)).off) await e.key("cmd+b");
+      await t.until(async () => (await side(e)).left === 0 && !(await side(e)).off, "the sidebar does not come back");
+      await rest(e, t);
     },
   },
   {
@@ -207,6 +244,56 @@ export const cases = [
     },
   },
   {
+    name: "long names in the head: they end in dots, every button keeps its place, nothing lies on anything",
+    async run(e, t) {
+      const c = await connect(e.home, { name: "eyes-check", subscribe: true });
+      const { S } = JSON.parse(readFileSync(`${e.home}/stage.json`, "utf8"));
+      const ws = Object.values(c.state().workspaces).find((w) => w.name === "landing-site");
+      const agent = Object.values(c.state().sessions).find((x) => x.workspace_id === ws.id && Object.values(S).includes(x.id));
+      const LONG = "customer-portal-frontend-with-a-very-long-repository-name-2026";
+      // The buttons, whole and in the window; and every word and button of the head beside the next one.
+      const HEAD = `const h = document.querySelector(".fg-shell__header"), box = (x) => { const r = x.getBoundingClientRect(); return { of: (x.getAttribute("aria-label") ?? x.innerText).trim().slice(0, 24), l: r.left, r: r.right }; };
+        const buttons = [...h.querySelectorAll("button")].filter((b) => b.checkVisibility() && !b.closest(".na-pane__title")).map((b) => { const r = b.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { ...box(b), free: b.contains(top) }; });
+        const names = [...h.querySelectorAll(".na-bar__title-text, .na-pane__title, .na-pane__where")].filter((n) => n.checkVisibility()).map(box);
+        const all = [...buttons, ...names].sort((a, b) => a.l - b.l);
+        return { labels: buttons.map((b) => b.of), names, wrong: [...buttons.filter((b) => !b.free || b.r > innerWidth || b.l < 0), ...all.filter((a, i) => i && a.l < all[i - 1].r - 1)], fold: document.querySelector(".na-wsbar").dataset.fold };`;
+      const shown = () => e.js(`return document.querySelector(".na-desk").classList.contains("is-sidebar-collapsed") === false`);
+      try {
+        await go(e, t, "landing-site");
+        await c.req("workspace_update", { id: ws.id, name: LONG });
+        await c.req("session_rename", { id: agent.id, title: "Rewrite the whole checkout form so that it works without a keyboard" });
+        for (const beside of [false, true]) {
+          if (beside) {
+            await e.click("Files");
+            await t.until(() => e.js(`return !!document.querySelector("${FRONT} .na-files")`), "Files does not open");
+          }
+          for (const size of [[760, 600], [900, 640], [1100, 700], [1440, 900]]) {
+            await e.resize(...size);
+            await sleep(500);
+            for (const _ of [1, 2]) {
+              const what = `${size.join("x")}, ${beside ? "with Files" : "one agent"}, sidebar ${(await shown()) ? "shown" : "away"}`;
+              const h = await e.js(HEAD);
+              t.equal(h.wrong, [], `${what}: covered, cut off or on top of each other`);
+              for (const b of ["Files", "Layout", "New agent"]) t.ok(h.labels.includes(b), `${what}: no "${b}" (${h.labels})`);
+              t.ok(h.names[0].r - h.names[0].l >= (beside ? 100 : 140), `${what}: too little is left of the name (${JSON.stringify(h)})`);
+              if (size[0] < 1000) break; // (there the sidebar comes over the page)
+              await e.key("cmd+b");
+              await rest(e, t);
+              await sleep(100);
+            }
+          }
+        }
+      } finally {
+        await c.req("workspace_update", { id: ws.id, name: "landing-site" });
+        await c.req("session_rename", { id: agent.id, title: "Fix the login test" });
+        c.close();
+      }
+      await e.resize(1440, 900);
+      await e.click(`css=${FRONT} .na-files__head [aria-label^="Close"]`);
+      await t.until(() => e.js(`return !document.querySelector("${FRONT} .na-files")`), "the file pane does not close");
+    },
+  },
+  {
     name: "light and dark change in one cut",
     async run(e, t) {
       await e.click("wall");
@@ -238,6 +325,62 @@ export const cases = [
       }
       await e.key("cmd+b");
       await rest(e, t);
+    },
+  },
+  {
+    name: "the same agent again: its note stays, with a nudge, and there is never a second one",
+    async run(e, t) {
+      await e.click("Usage");
+      await e.hover("xy=900,600");
+      await agent(e, "wall1").finish();
+      await t.until(() => note(e, "Audit the forms"), "no note");
+      await sleep(900);
+      const seen = await t.frames(`const n = ${NOTES}; return { n: n.length, swells: n.some((x) => x.getAnimations().some((a) => a.effect.getKeyframes().some((k) => k.transform === "scale(1.025)"))) };`, () => agent(e, "wall1").finish(), 2600);
+      t.equal(Math.max(...seen.map((f) => f.n)), 1, "notes of one agent");
+      t.ok(seen.some((f) => f.swells), "nothing shows that it said so again");
+      await rest(e, t);
+    },
+  },
+  {
+    name: "a low window at 140 %: head and actions of every dialog stay, the middle scrolls, clear of the window's buttons",
+    size: [760, 600],
+    async run(e, t) {
+      for (let i = 0; i < 4; i++) await e.key("cmd+=");
+      await t.until(() => e.js("return innerWidth < 560"), "it does not get larger");
+      /** The dialog in front, and what of its head and its buttons cannot be seen. */
+      const look = (wanted) => e.js(`const d = [...document.querySelectorAll('.fg-dialog [role="dialog"], .fg-dialog [role="alertdialog"]')].at(-1), p = d.getBoundingClientRect(), z = Number(getComputedStyle(document.documentElement).getPropertyValue("--na-zoom")) || 1;
+        const cut = ${JSON.stringify(wanted)}.filter((w) => { const b = [...d.querySelectorAll("button, h2")].find((x) => (x.ariaLabel || x.textContent).trim().startsWith(w)); if (!b) return true; const r = b.getBoundingClientRect(); if (r.top < p.top || r.bottom > Math.min(p.bottom, innerHeight)) return true; const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !b.contains(at) && b.tagName === "BUTTON"; });
+        return { cut, top: Math.round(p.top * z) };`);
+      try {
+        for (const [keys, words, wanted] of [
+          ["cmd+k", "landing-site", null],
+          ["cmd+k", "add workspace", ["Choose a project folder", "New folder", "Another computer", "Add"]],
+          ["cmd+t", null, ["New tab", "Files", "Empty tab"]],
+          ["cmd+,", null, ["Close Settings"]],
+        ]) {
+          await e.key(keys);
+          await sleep(400);
+          if (words) {
+            await e.type(words);
+            await sleep(300);
+            await e.key("enter");
+          }
+          if (!wanted) {
+            await rest(e, t);
+            continue;
+          }
+          await t.until(() => e.js(`return document.querySelector(".fg-dialog")?.dataset.state === "open"`), `${wanted[0]} does not open`);
+          await sleep(900);
+          const seen = await look(wanted);
+          t.equal(seen.cut, [], `out of sight in "${wanted[0]}"`);
+          t.ok(seen.top >= 44, `"${wanted[0]}" lies under the window's buttons (${seen.top} px)`);
+          await e.key("escape");
+          await rest(e, t);
+        }
+      } finally {
+        await e.key("cmd+0");
+        await sleep(300);
+      }
     },
   },
   {

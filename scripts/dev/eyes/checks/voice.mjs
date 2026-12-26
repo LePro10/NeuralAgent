@@ -104,6 +104,13 @@ const withNeural = [
         t.ok(at.keys, "the keyboard is not in the call");
         t.equal(at.says, 1, "how often it says Connecting");
         await sleep(300);
+        // It can open while somebody types: a space, Return or a shortcut meant for the page does nothing to it, or to the page.
+        const panes = () => e.js(`return document.querySelectorAll(".na-tile").length + " " + [...document.querySelectorAll("textarea")].map((x) => x.value).join("|")`);
+        const before = await panes();
+        await e.type(" words and more ");
+        for (const k of ["enter", "cmd+w", "cmd+d", "cmd+k"]) await e.key(k);
+        await sleep(200);
+        t.equal([await calls(e), await panes(), await e.js(`return !!document.querySelector(".fg-command, .fg-dialog")`)], [true, before, false], "the call, the page behind it, something over it");
         await end();
         await t.until(async () => !(await calls(e)), "the call does not end");
         t.ok(!(await e.js(`return document.getElementById("root").inert`)), "the window stays locked after the call");

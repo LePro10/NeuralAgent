@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { clearCells } from "../lib/clearCells";
 import { copyFromProgram, copyWithToast, readClipboardText } from "../lib/clipboard";
 import { parseOsc52 } from "../lib/osc52";
-import { keysTaken } from "../lib/keyboard";
+import { isThere, keysTaken } from "../lib/keyboard";
 import { useClient, useDaemon, usePlatform } from "../lib/store";
 import { terminalText, type TerminalText } from "../lib/termtext";
 import { THEME_EVENT } from "../lib/theme";
@@ -461,7 +461,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
   }, [sid, startedAt, webgl, touch, glass, client, platform]);
 
   useEffect(() => {
-    if (focused && !keysTaken()) term.current?.focus();
+    if (focused && !keysTaken() && !isThere(term.current?.element)) term.current?.focus();
   }, [focused]);
 
   // The text is closed: the keyboard is the terminal's again (after the drawer has given it back to a button).
