@@ -52,7 +52,7 @@ phones); the website stands in the browser pane on the right. Handles `agent.cla
 - **work**: all three are working. **ask**: Claude asks for `npm test`. **answered**: allowed, the tests run. **done**: all three
   are done, the site is dark. **review**: the project's changes are open. Phone: `"agents"` (`review`: the project's files).
 - Later that afternoon, for the start page's pictures (window only): **next**: a pane to start one more agent in, all 13 installed.
-  **letter**: Claude, on a fourth job ("Add a map", handle `agent.map-house`), asks to run `curl https://gіthub.com/...`, whose first i is a
+  **letter**: Claude, on a fourth job ("Show the weather", handle `agent.weather-house`), asks to run `curl https://gіthub.com/...`, whose first i is a
   Cyrillic letter; the app marks it. `split=99` shows the first pane alone.
 - `play(scene, { hold: true })` (URL: `hold=1`) stops the world's clock at the moment itself. `world.cue("ask" | "phones" |
   "dark")` lets the next step happen at once and `world.answer(handle, allow, by)` answers: the site's film is played this way.

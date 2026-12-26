@@ -183,7 +183,7 @@ test("scenes reach their moments", async () => {
     },
     next: (st) => assert.ok(st.catalog.length === 13 && st.catalog.every((c: any) => c.installed), "every agent can be picked"),
     letter: (st, w) => {
-      assert.equal(st.sessions[w.resolve("map-house")!].status, "waiting");
+      assert.equal(st.sessions[w.resolve("weather-house")!].status, "waiting");
       for (const a of HOUSE) assert.equal(st.sessions[w.resolve(a)!].status, "done", a);
     },
     idle: (st) => {

@@ -20,7 +20,7 @@ export type Beat =
   | { k: "search"; pattern: string; path?: string; hits: string[] }
   | { k: "edit"; path: string; old: string; new: string; ask?: boolean }
   | { k: "write"; path: string; text: string; ask?: boolean }
-  | { k: "run"; cmd: string; desc?: string; out: string[] | (() => string[]); ms?: number; ok?: boolean; ask?: boolean; effect?: () => void }
+  | { k: "run"; cmd: string; desc?: string; out: string[] | (() => string[]); ms?: number; ok?: boolean; ask?: boolean; once?: boolean; effect?: () => void }
   | { k: "todo"; items: { content: string; active: string; status: "pending" | "in_progress" | "completed" }[] }
   | { k: "wait"; ms: number }
   | { k: "mark"; name: string }
@@ -686,13 +686,14 @@ export class Run {
             title: "Bash command",
             body: [cmd, ...(b.desc ? [dim(b.desc)] : [])],
             question: "Do you want to proceed?",
-            options: ["Yes", `Yes, and don't ask again for ${key} commands in ${this.cwd}`, "No, and tell Claude what to do differently (esc)"],
+            // (`once`: a command for which the CLI offers no "don't ask again".)
+            options: ["Yes", ...(b.once ? [] : [`Yes, and don't ask again for ${key} commands in ${this.cwd}`]), "No, and tell Claude what to do differently (esc)"],
             tool: { name: "Bash", input },
             waitText: `Allow \`${cmd}\`?`,
             attention: `Claude wants to run ${cmd}`,
           });
-          if (r.n === "2") this.allowed.add(key);
-          if (r.n === "3") {
+          if (r.n === "2" && !b.once) this.allowed.add(key);
+          if (r.n === (b.once ? "2" : "3")) {
             this.tool(st.verbs.run, cmd);
             this.resultTerm([paint(COLOR.red, "User rejected command")]);
             cv?.push("user", [{ k: "tool_result", tool_use_id: id, text: "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.", is_error: true }]);
