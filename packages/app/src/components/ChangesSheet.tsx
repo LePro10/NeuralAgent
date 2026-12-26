@@ -8,6 +8,7 @@ import { ArrowClockwiseIcon, ArrowTriangleBranchIcon, Banner, Button, Drawer, Em
 import { Dialog } from "./Dialog";
 import { ChangesList, type ChangedFile, type ChangesPanelLabels } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useKeysAfter } from "../lib/keyboard";
 import { useChanges, useClient, useDaemon } from "../lib/store";
 import { useBackCloses } from "./phone/overlay";
 
@@ -39,6 +40,7 @@ export function ChangesSheet() {
   const p = target ? { workspace_id: target.workspaceId, ...(target.sessionId ? { session_id: target.sessionId } : {}) } : null;
   const key = p ? `${p.workspace_id}/${target?.sessionId ?? ""}` : "";
   useBackCloses(!!target && phone, close);
+  useKeysAfter(!!target, ".na-changes-sheet");
   useBackCloses(asking, () => setAsking(false));
 
   const load = useCallback(async () => {
@@ -159,7 +161,7 @@ export function ChangesSheet() {
         <EmptyState size="sm" icon={<ArrowTriangleBranchIcon />} title="No changes" description={wt ? "The agent has not changed anything yet." : "The working tree is clean."} />
       )}
       {changes && changes.files.length > 0 && (
-        <ChangesList files={files} expanded={expanded} onExpandedChange={setExpanded} labels={labels} diffMaxHeight={phone ? 420 : 560} autoFocus={!phone} />
+        <ChangesList files={files} expanded={expanded} onExpandedChange={setExpanded} labels={labels} diffMaxHeight={phone ? 420 : 560} autoFocus={!phone && !!target} />
       )}
       {truncated && <p className="na-changes__note">A diff is too long to show completely.</p>}
     </div>

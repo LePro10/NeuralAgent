@@ -13,7 +13,7 @@
 // pane whose agent needs you wears the orange edge light, a failed one a red pulse and a red
 // hairline. A working one wears the run light (the user's "AI light" choice).
 import type { PaneContent, Session } from "@neuralagent/protocol";
-import { useAiLight } from "@neuralagent/ui";
+import { toast, useAiLight } from "@neuralagent/ui";
 import { useCrowdedLights } from "./claude/lightBudget";
 import {
   ArrowClockwiseIcon,
@@ -40,6 +40,7 @@ import {
 } from "fluid-goo";
 import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { focusField, keysStayIn } from "../lib/keyboard";
 import { HeadSlot } from "../lib/shellSlots";
 import { STATUS, sessionStateOf } from "../lib/status";
 import { useChanges, useClient, useDaemon } from "../lib/store";
@@ -73,12 +74,13 @@ const lastSize = new Map<string, Step>();
 /**
  * The header's size, measured before the first paint (a layout effect); `null` until then, and
  * the capsule waits for it: built with the wide set of controls first, its glass group poured the
- * extra buttons out with motion on every tab switch (R3, the wobble).
+ * extra buttons out with motion on every tab switch (R3, the wobble). It is the body's width: while
+ * the wall moves (wallMotion.ts) that is already the one the pane will have.
  */
 function usePaneSize(ref: { current: HTMLElement | null }, paneId: string): Step | null {
   const [size, setSize] = useState<Step | null>(() => lastSize.get(paneId) ?? null);
   useLayoutEffect(() => {
-    const el = ref.current;
+    const el = ref.current?.querySelector<HTMLElement>(".na-pane__body");
     if (!el) return;
     const set = (w: number) => {
       if (w <= 0) return;
@@ -89,7 +91,7 @@ function usePaneSize(ref: { current: HTMLElement | null }, paneId: string): Step
     };
     set(el.offsetWidth);
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([e]) => e && set(e.contentRect.width));
+    const ro = new ResizeObserver(() => set(el.offsetWidth));
     ro.observe(el);
     return () => ro.disconnect();
   }, [ref, paneId]);
@@ -114,6 +116,10 @@ export interface PaneProps {
   zoomed: boolean;
   /** It has the workspace to itself: the window's toolbar is its header. */
   alone: boolean;
+  /** It is the only one of its tab: there is nothing to zoom over. */
+  single: boolean;
+  /** It is closed: only its frame still goes. It says and shows what it did before. */
+  leaving: boolean;
   webgl: boolean;
   /** Place in reading order (⌘1 … ⌘9), -1 when unknown. */
   index: number;
@@ -130,22 +136,30 @@ function sameContent(a: PaneContent, b: PaneContent) {
   return true;
 }
 
-export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, zoomed, alone, webgl, index, twin, actions }: PaneProps) {
+export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, zoomed, alone, single, leaving, webgl, index, twin, actions }: PaneProps) {
   const client = useClient();
   const showChanges = useChanges((c) => c.show);
-  const { sid, session, profile, isClaude, claudeView } = usePaneSession(content);
+  const live = usePaneSession(content);
+  const before = useRef(live);
+  if (!leaving) before.current = live;
+  const { sid, session, profile, isClaude, claudeView } = before.current;
   const wrap = useRef<HTMLDivElement>(null);
   const measured = usePaneSize(wrap, paneId);
   const size = measured ?? "l";
   const renaming = useWsUi((s) => s.renaming === paneId);
   const setRenaming = useWsUi((s) => s.setRenaming);
   const pending = useWsUi((s) => s.pending[paneId]);
+  const setPending = useWsUi((s) => s.setPending);
+  // Here it is: only now nothing is starting any more (a moment without either showed the launcher again).
+  useEffect(() => {
+    if (pending && session) setPending(paneId, null);
+  }, [pending, session, paneId, setPending]);
   const dragging = useWsUi((s) => s.drag?.from === paneId);
   const dropEdge = useWsUi((s) => (s.drag?.over?.pane === paneId ? s.drag.over.edge : null));
   // A kept wall behind the one in front keeps its focused pane (it looks the same when it comes
   // back); only the keyboard goes with the wall on screen (R19).
   const shown = useWallShown();
-  const keys = focused && shown;
+  const keys = focused && shown && !leaving;
 
   const slot = useContext(HeadSlot);
   const inToolbar = alone && shown && !!slot;
@@ -176,7 +190,6 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
 
   const where = useDaemon((c) => (alone ? c.state?.workspaces.find((w) => w.id === workspaceId)?.name : undefined));
   const title = paneTitle(content, session);
-  const restart = () => session && client.req({ m: "session_restart", p: { id: session.id } }).catch(() => {});
   const menu = () =>
     paneMenu({
       client,
@@ -187,7 +200,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       zoomed,
       actions,
       compact: size === "s",
-      shown: { split: false, zoom: size !== "s" && !alone },
+      shown: { split: false, zoom: single || size !== "s" },
       onRename: () => setRenaming(paneId),
       onChanges: () => session && showChanges(workspaceId, session.id),
     });
@@ -205,11 +218,24 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   // A right-click on the header is the "…" menu, as on tabs and sidebar rows.
   const context = useContextMenu<null>({ items: menu, longPress: false, disabled: !sid, "aria-label": `More for ${title}` });
 
-  // The header's gestures: drag the pane by it; a double-click zooms (and must not select the
-  // words around the header either).
+  // The keyboard is in the pane that was clicked: its field takes it, unless something in the pane has it.
+  const takeKeys = () => {
+    const at = document.activeElement;
+    if (!wrap.current || (at && at !== document.body && !at.contains(wrap.current))) return;
+    focusField(wrap.current);
+  };
+  // The header's gestures: drag the pane by it; a double-click zooms. A press on it selects no words
+  // and takes the keyboard from nothing in the pane.
   const gestures = {
     onPointerDown: (e: PointerEvent<HTMLElement>) => startPaneDrag(e, paneId, <PaneLabel symbol={symbol} title={title} />, actions.moveTo),
-    onMouseDown: (e: MouseEvent<HTMLElement>) => e.detail > 1 && !(e.target as Element).closest(".fg-inline-edit, input") && e.preventDefault(),
+    onMouseDown: (e: MouseEvent<HTMLElement>) => {
+      if ((e.target as Element).closest("input, textarea")) return;
+      e.preventDefault();
+      if (!wrap.current?.contains(document.activeElement)) {
+        (document.activeElement as HTMLElement | null)?.blur();
+        takeKeys();
+      }
+    },
     onDoubleClick: (e: MouseEvent<HTMLElement>) => !(e.target as Element).closest(HEAD_CONTROLS) && actions.zoom(),
   };
   // A preview or the files have a toolbar of their own: it is the header (paneChrome.ts).
@@ -217,11 +243,11 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   // The pane's controls: bare symbols, the toolbar's kind. "More" only when it holds something they do not
   // (a hosted toolbar has a "…" of its own; splitting stays in the window's Layout menu and keys).
   const controls = measured && (
-    <div className="na-pane__actions" role="toolbar" aria-label={`${title}: pane`}>
+    <div className="na-pane__actions" role="toolbar" aria-label={`${title}: pane`} {...keysStayIn(() => wrap.current)}>
       {isClaude && sid && size !== "s" && <ClaudeViewSwitch sid={sid} />}
       {/* The same size in every header (a preview's address row sizes its own buttons to it). */}
       <GlassGroup bare size="sm" className="na-pane__group">
-        {size !== "s" && !alone && (
+        {size !== "s" && !single && (
           <HeadButton label={zoomed ? "Restore size" : "Zoom"} keys={combo(KEYS.zoom)} icon={zoomed ? <ArrowsCompressIcon /> : <ArrowsExpandIcon />} onClick={actions.zoom} />
         )}
         {(session || !hosted) && (
@@ -282,6 +308,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       data-size={size}
       data-hosted={hosted || undefined}
       onPointerDownCapture={actions.focus}
+      onClick={() => document.getSelection()?.isCollapsed !== false && takeKeys()}
     >
       {/* (What the light says to the eye.) */}
       <section className="na-pane__surface" aria-label={lit && session ? `${title}, ${STATUS[session.status].label}` : title}>
@@ -312,7 +339,6 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
             actions={actions}
             chrome={hosted ? { tools: controls, ...gestures } : undefined}
           />
-          {session && !session.alive && <Ended session={session} onRestart={() => void restart()} />}
         </div>
       </section>
       <IntelligenceLight active={lit} variant="edge" tone={plan.phase.tone} palette={plan.settings.palette} entrance={litAtMount.current ? "glow" : "pour"} />
@@ -320,7 +346,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       {dropEdge && <div className="na-pane__drop" data-edge={dropEdge} aria-hidden />}
     </div>
   );
-}, (a, b) => a.paneId === b.paneId && a.focused === b.focused && a.zoomed === b.zoomed && a.alone === b.alone && a.webgl === b.webgl && a.index === b.index && a.twin === b.twin && a.actions === b.actions && a.workspaceId === b.workspaceId && sameContent(a.content, b.content));
+}, (a, b) => a.paneId === b.paneId && a.focused === b.focused && a.zoomed === b.zoomed && a.alone === b.alone && a.single === b.single && a.leaving === b.leaving && a.webgl === b.webgl && a.index === b.index && a.twin === b.twin && a.actions === b.actions && a.workspaceId === b.workspaceId && sameContent(a.content, b.content));
 
 function PaneLabel({ symbol, title }: { symbol: ReactNode; title: string }) {
   return (
@@ -367,9 +393,16 @@ const Body = memo(function Body({ workspaceId, paneId, content, session, sid, cl
   /** The pane's controls and header gestures, for content whose own toolbar is the header. */
   chrome?: PaneChrome;
 }) {
-  if (sid && session && claudeView) return <ClaudeView key={session.id} session={session} webgl={webgl} focused={focused} keys={keys} onFocus={actions.focus} />;
-  if (sid && session) return <TerminalView key={session.id} sid={sid} focused={keys} startedAt={session.started_at} webgl={webgl} glass onFocus={actions.focus} />;
-  if (content.kind === "browser") return <BrowserPane url={content.url} chrome={chrome} onFocus={actions.focus} onNavigate={(url) => actions.setContent({ kind: "browser", url })} />;
+  const ended = session && !session.alive ? <Ended session={session} /> : undefined;
+  if (sid && session && claudeView) return <ClaudeView key={session.id} session={session} webgl={webgl} focused={focused} keys={keys} onFocus={actions.focus} ended={ended} />;
+  if (sid && session)
+    return (
+      <>
+        <TerminalView key={session.id} sid={sid} focused={keys} startedAt={session.started_at} webgl={webgl} glass onFocus={actions.focus} />
+        {ended}
+      </>
+    );
+  if (content.kind === "browser") return <BrowserPane url={content.url} keys={keys} chrome={chrome} onFocus={actions.focus} onNavigate={(url) => actions.setContent({ kind: "browser", url })} />;
   if (content.kind === "files")
     return (
       <FilesPane
@@ -399,20 +432,20 @@ function Waiting({ children }: { children: ReactNode }) {
  * The process is gone: stopped (asked for, or it ended by itself) or crashed, with Restart. A crash
  * is already said by the header's "Failed" and the red rim: the banner adds only why, or how on.
  */
-function Ended({ session, onRestart }: { session: Session; onRestart: () => void }) {
+function Ended({ session }: { session: Session }) {
+  const client = useClient();
   const crashed = session.status === "error";
   const notices = useDaemon((c) => c.state?.orchestrator?.messages);
   return (
     <div className="na-pane__ended">
       <Banner
         size="sm"
-        variant="material"
+        variant="plain"
         tone="neutral"
-        layout="inline"
         icon={false}
         title={crashed ? (crashReason(session, notices) ?? "It ended by itself") : "The agent has stopped"}
         actions={
-          <Button size="sm" variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={onRestart}>
+          <Button size="sm" variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={() => void client.req({ m: "session_restart", p: { id: session.id } }).catch((e: Error) => toast.error(e.message))}>
             Restart
           </Button>
         }

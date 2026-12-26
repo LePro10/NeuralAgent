@@ -103,9 +103,10 @@ fn explain(stderr: &str) -> String {
     if low.contains("permission denied") || low.contains("no more authentication") {
         "Permission denied. Set up a key login (ssh-copy-id), or add the host anyway and sign in once in its terminal.".into()
     } else if low.contains("could not resolve") || low.contains("name or service not known") {
-        format!("Host not found. {last}")
+        "Host not found.".into()
     } else if low.contains("timed out") || low.contains("connection refused") || low.contains("no route") {
-        format!("Cannot reach the host. {last}")
+        // "ssh: connect to host x port 22: Connection refused": the reason alone.
+        format!("Cannot reach the host: {}.", last.rsplit(": ").next().unwrap_or(last).trim_end_matches('.').to_lowercase())
     } else if low.contains("host key verification failed") || low.contains("remote host identification has changed") {
         "The host key changed. Check ~/.ssh/known_hosts on the computer running NeuralAgent.".into()
     } else if low.contains("no such file") && low.contains("ssh") {
@@ -317,6 +318,16 @@ mod tests {
 
     fn host() -> SshHost {
         SshHost { host: "box".into(), user: Some("me".into()), port: Some(2222) }
+    }
+
+    #[test]
+    fn trouble_is_said_in_plain_words() {
+        assert_eq!(
+            explain("ssh: Could not resolve hostname nohost.invalid: nodename nor servname provided, or not known\n"),
+            "Host not found."
+        );
+        assert_eq!(explain("ssh: connect to host box port 22: Connection refused\n"), "Cannot reach the host: connection refused.");
+        assert!(explain("me@box: Permission denied (publickey).").starts_with("Permission denied."));
     }
 
     #[test]

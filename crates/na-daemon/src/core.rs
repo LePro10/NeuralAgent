@@ -59,6 +59,8 @@ struct Live {
     pty: Arc<Pty>,
     hook_token: String,
     last_output: Option<Instant>,
+    /// Until then output is the answer to a new size, not work (`redraw_until`).
+    redraw_until: Option<Instant>,
     working_since: Option<Instant>,
     prompted: bool,
     /// Enter was typed in the terminal (an agent without hooks: a prompt, probably).
@@ -467,8 +469,15 @@ impl Core {
                 let pty = self.pty(&sid)?;
                 // Agents (and an install, which draws progress bars) paint their screen again themselves.
                 let shell = self.read(|s| s.sessions.get(&sid).is_some_and(|x| x.profile_id == "shell"));
+                let before = pty.size();
+                if let Some(l) = self.live.lock().get_mut(&sid) {
+                    l.redraw_until = redraw_until(l.last_output, l.redraw_until, Instant::now());
+                }
                 pty.resize(cols, rows, shell).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
                 let (c, r) = pty.size();
+                if (c, r) == before {
+                    return Ok(Value::Null);
+                }
                 self.update_session(&sid, |s| {
                     s.cols = c;
                     s.rows = r;
@@ -1050,6 +1059,7 @@ impl Core {
                 pty: pty.clone(),
                 hook_token,
                 last_output: None,
+                redraw_until: None,
                 working_since: None,
                 prompted: launch.prompt_in_args && prompt.is_some(),
                 entered: None,
@@ -1163,7 +1173,8 @@ impl Core {
                 let mut live = self.live.lock();
                 if let Some(l) = live.get_mut(sid) {
                     let echo = bytes < 64 && l.pty.last_input.lock().is_some_and(|t| t.elapsed() < Duration::from_millis(120));
-                    if !echo {
+                    let redraw = l.redraw_until.is_some_and(|t| Instant::now() < t);
+                    if !echo && !redraw {
                         l.last_output = Some(Instant::now());
                     }
                 }
@@ -1578,6 +1589,15 @@ fn typed_prompt(entered: Option<Instant>, last_output: Option<Instant>) -> bool 
     ago >= Duration::from_secs(2) && ago < Duration::from_secs(20) && last_output.is_some_and(|t| t > at + Duration::from_millis(1500))
 }
 
+/// A program paints its screen again when its size changes (a shell its prompt): that is not work.
+/// Only one that was quiet, though: whoever is writing goes on writing. And not one that has said
+/// nothing yet: its first words end the start.
+fn redraw_until(last_output: Option<Instant>, open: Option<Instant>, now: Instant) -> Option<Instant> {
+    let quiet = last_output.is_some_and(|t| now.duration_since(t) > Duration::from_millis(1200));
+    let still = open.is_some_and(|t| now < t);
+    (quiet || still).then(|| now + Duration::from_millis(1000))
+}
+
 /// The last assistant text in a Claude Code transcript (JSONL), read from the end of the file.
 /// The last 256 KB of a transcript, newest entry first.
 fn transcript_tail(path: &Path) -> Option<Vec<Value>> {
@@ -1714,6 +1734,20 @@ mod tests {
         assert_eq!(super::question_line(t), "Would you like to run the following command?");
         assert_eq!(super::question_line("Pick a model\n```\n"), "Pick a model");
         assert_eq!(super::question_line(""), "needs your answer");
+    }
+
+    #[test]
+    fn a_new_size_is_not_work() {
+        use std::time::{Duration, Instant};
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        // Quiet at its prompt: what it paints in the next second is not counted, also while the size goes on changing.
+        let until = super::redraw_until(Some(at(0)), None, at(5000));
+        assert_eq!(until, Some(at(6000)));
+        assert_eq!(super::redraw_until(Some(at(0)), until, at(5500)), Some(at(6500)));
+        // Writing just now, or nothing said yet: every word counts.
+        assert_eq!(super::redraw_until(Some(at(4500)), None, at(5000)), None);
+        assert_eq!(super::redraw_until(None, None, at(5000)), None);
     }
 
     #[test]

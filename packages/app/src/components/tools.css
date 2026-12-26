@@ -192,10 +192,12 @@
   font-size: var(--fg-text-footnote);
   line-height: var(--fg-leading-footnote);
 }
+.na-core__in,
+.na-core__back {
+  align-self: flex-start;
+}
 .na-core__text {
-  max-height: 280px;
   margin: 0;
-  overflow: auto;
   color: var(--fg-label);
   font-size: var(--fg-text-subhead);
   line-height: var(--fg-leading-relaxed);

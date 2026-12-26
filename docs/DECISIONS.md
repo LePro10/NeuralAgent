@@ -1573,6 +1573,24 @@ Revises how things appear in the Mac window (D96, D113).
 - **Rejected**: `reducedMotion` for the whole app (it took the good movements with the bad ones); patching the
   library in place (the asks are written down for it, with repros).
 
+## D115 — The wall is flat, and a pane is never built again (2026-12-26)
+
+The split tree (`lib/layout.ts`) stays what the daemon stores, but the page no longer nests it: `lib/boxes.ts` turns it into
+boxes, and all panes are siblings on one wall (`PaneTree.tsx`), in an order that never changes for a pane that is there. A
+split, a close, a zoom, a drop or a grid gives other boxes and nothing else, so no chat, terminal or preview is mounted anew
+(a moved iframe loads its page again, a moved terminal loses its canvas).
+
+- **One movement** (`workspace/wallMotion.ts`): the contents get their final size in one layout, then only the frames travel,
+  all on one clock and one curve (220 ms). A new pane comes out of the seam, a closed one goes into it. Interrupted, they go on
+  from where they are seen.
+- **Own changes stand at once** (`packages/protocol/src/ownLayouts.ts`): the client shows its layout before the daemon has
+  answered, saves in order, and takes back only what was refused.
+- **The keyboard goes with the pane** (`lib/keyboard.ts`): a click on a pane, a menu of its header and a closed dialog leave it in
+  the pane's field. The one exception is the tab strip while somebody walks it with the arrow keys.
+- **The preview speaks** (`src-tauri/src/preview.js`, `lib/previewBridge.ts`): a script in the framed page says where it is, that it was
+  pressed, and passes on the app's shortcuts. What comes from a page is untrusted: only those few messages are read, and only
+  the app's own shortcuts are taken.
+
 ## D118 — Reading a chat is like paper (2026-12-26)
 - **The rule** (`holdPlace.ts`): the words on screen move only for new output at their end, or by the reader's own
   hand. At the end new output pushes them up, once, as one glide. What gets shorter at the end leaves its room empty

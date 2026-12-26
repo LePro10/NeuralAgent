@@ -16,7 +16,7 @@ use na_protocol::*;
 use parking_lot::Mutex;
 use serde::Deserialize;
 use serde_json::json;
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::core::Core;
@@ -143,6 +143,7 @@ pub async fn run_client(
         attached: Arc::new(Mutex::new(HashMap::new())),
         cv: Arc::new(Mutex::new(HashMap::new())),
         call: None,
+        turns: Turns::default(),
         id: next_conn_id(),
     };
     while let Some(msg) = next_msg(stream, &conn.out).await {
@@ -166,6 +167,7 @@ pub async fn run_channel(core: Arc<Core>, client: ClientInfo, out: mpsc::Sender<
         attached: Arc::new(Mutex::new(HashMap::new())),
         cv: Arc::new(Mutex::new(HashMap::new())),
         call: None,
+        turns: Turns::default(),
         id: next_conn_id(),
     };
     while let Some(msg) = rx.recv().await {
@@ -186,7 +188,35 @@ pub struct Conn {
     /// Claude view streams by (session, subagent).
     cv: Arc<Mutex<CvStreams>>,
     call: Option<crate::call::CallHandle>,
+    turns: Turns,
     id: u64,
+}
+
+/// What goes to one terminal goes there in the order it came: letters, and new sizes (the last one counts).
+/// Every request has a task of its own, and on a busy machine the second letter's was done before the first's.
+/// One queue per terminal, so one that takes no input holds up no other.
+#[derive(Default)]
+struct Turns(HashMap<Id, oneshot::Receiver<()>>);
+
+struct Turn {
+    before: Option<oneshot::Receiver<()>>,
+    /// Dropped with the turn: the next one goes on, also when this one failed.
+    _done: oneshot::Sender<()>,
+}
+
+impl Turns {
+    fn next(&mut self, sid: &Id) -> Turn {
+        let (_done, after) = oneshot::channel();
+        Turn { before: self.0.insert(sid.clone(), after), _done }
+    }
+}
+
+impl Turn {
+    async fn come(&mut self) {
+        if let Some(before) = self.before.take() {
+            let _ = before.await;
+        }
+    }
 }
 
 fn next_conn_id() -> u64 {
@@ -313,11 +343,19 @@ impl Conn {
                     let core = self.core.clone();
                     let client = self.client.clone();
                     let out = self.out.clone();
+                    let mut turn = match &req {
+                        Request::TermWrite { sid, .. } | Request::TermResize { sid, .. } => Some(self.turns.next(sid)),
+                        _ => None,
+                    };
                     tokio::spawn(async move {
+                        if let Some(t) = &mut turn {
+                            t.come().await;
+                        }
                         let msg = match core.handle(&client, req).await {
                             Ok(r) => ServerMsg::Res { id, ok: true, r: Some(r), err: None },
                             Err(e) => ServerMsg::Res { id, ok: false, r: None, err: Some(e) },
                         };
+                        drop(turn);
                         let _ = out.send(msg).await;
                     });
                 }
@@ -471,6 +509,29 @@ pub(crate) fn not_understood(text: &str) -> (String, Option<u64>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn letters_reach_a_terminal_in_the_order_they_were_typed() {
+        let mut turns = Turns::default();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let stuck = turns.next(&"another".to_string());
+        let tasks: Vec<_> = (0..500u64)
+            .map(|n| {
+                let (mut turn, seen) = (turns.next(&"one".to_string()), seen.clone());
+                tokio::spawn(async move {
+                    turn.come().await;
+                    // (The first ones take longest.)
+                    tokio::time::sleep(std::time::Duration::from_micros(500 - n)).await;
+                    seen.lock().push(n);
+                })
+            })
+            .collect();
+        for t in tasks {
+            t.await.unwrap();
+        }
+        assert_eq!(*seen.lock(), (0..500).collect::<Vec<_>>());
+        drop(stuck);
+    }
 
     #[test]
     fn bad_messages_are_named_by_kind_only() {

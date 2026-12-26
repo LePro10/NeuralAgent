@@ -7,9 +7,9 @@
 // Keys (workspace/keys.ts), in the capture phase so they win over a focused terminal:
 //   ⌘N new agent · ⌘T new tab · ⌘W close pane · ⌘D split right · ⌘\ split down · ⌘↩ zoom
 //   ⌘1…9 pane · ⌘[ ⌘] tabs
-import { Button, EmptyState, PlusIcon, PromptDialog, getTabPanelProps } from "fluid-goo";
+import { Button, EmptyState, PlusIcon, getTabPanelProps } from "fluid-goo";
 import { Dialog } from "./Dialog";
-import type { LayoutNode, Session, Tab } from "@neuralagent/protocol";
+import type { Session, Tab } from "@neuralagent/protocol";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { order as orderOf, panes } from "../lib/layout";
 import { HeadSlot, InToolbar } from "../lib/shellSlots";
@@ -20,6 +20,8 @@ import { PaneTree, type TreeCtx } from "./PaneTree";
 import { isAppShortcut } from "./TerminalView";
 import { NewTabDialog } from "./workspace/NewTab";
 import { DragGhost } from "./workspace/PaneDrag";
+import { RenameTabDialog } from "./workspace/RenameTab";
+import { walkingTabs } from "../lib/keyboard";
 import { useDaemon } from "../lib/store";
 import { takeRequest, useWorkspaceRequest } from "./workspace/requests";
 import { useSeen } from "./workspace/useSeen";
@@ -82,8 +84,8 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
     return overWebgl(agents.map((p) => p.id), isChat).join(" ");
   };
   const order = useMemo(() => (tab ? orderOf(tab) : []), [tab]);
-  // A tab switch, a split, a zoom or new sizes resize the panes' scrollers: no scrollbar flashes (R12).
-  useSettling(null, tab ? `${tab.id}|${tab.zoomed ?? ""}|${shapeOf(tab.root)}` : "");
+  // A tab switch shows other scrollers: no scrollbar flashes (R12; the wall's own changes: PaneTree.tsx).
+  useSettling(null, tab?.id ?? "");
 
   // One agent has the workspace to itself (one pane in one tab): it needs no header row under the
   // toolbar, the toolbar is its header (WorkspaceBar.tsx, Pane.tsx). A preview and the files bring a
@@ -133,6 +135,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
     if (!f) return;
     e.preventDefault();
     e.stopPropagation();
+    if (walkingTabs()) (document.activeElement as HTMLElement).blur();
     f();
   };
   useEffect(() => {
@@ -177,7 +180,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
       ) : (
         <NoPanes workspaceId={workspaceId} onStart={(p) => void ops.startAgent(p)} />
       )}
-      <DragGhost />
+      {front && <DragGhost />}
       <NewTabDialog open={api.ask?.kind === "new-tab"} workspaceId={workspaceId} onClose={close} onStart={(s) => void ops.openTab(s)} />
       <Dialog
         open={api.ask?.kind === "close-pane" || api.ask?.kind === "close-tab"}
@@ -191,17 +194,11 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
         }
         actions={[{ label: "Cancel" }, { label: "Stop and close", variant: "destructive", onClick: api.answer }]}
       />
-      <PromptDialog
+      <RenameTabDialog
         open={api.ask?.kind === "rename-tab"}
-        onOpenChange={(o) => !o && close()}
-        title="Rename the tab"
-        label="Name"
-        defaultValue={asked?.kind === "rename-tab" ? asked.tab.title : ""}
-        selectOnOpen
-        confirmLabel="Rename"
-        onSubmit={(name) => {
-          if (asked?.kind === "rename-tab" && name !== asked.tab.title) return ops.setTabTitle(asked.tab.id, name);
-        }}
+        tab={asked?.kind === "rename-tab" ? asked.tab : null}
+        onClose={close}
+        onRename={(name) => asked?.kind === "rename-tab" && void ops.setTabTitle(asked.tab.id, name)}
       />
     </div>
   );
@@ -279,11 +276,6 @@ function TabWall({ tab, tabs, front, alone, wall, workspaceId, sessions, plain, 
       </WallShownContext.Provider>
     </div>
   );
-}
-
-/** The tree's panes and split sizes, without their content: what changes the panes' boxes. */
-function shapeOf(n: LayoutNode): string {
-  return n.type === "pane" ? n.id : `${n.dir}(${n.sizes.map((x) => x.toFixed(3)).join(",")}:${n.children.map(shapeOf).join(",")})`;
 }
 
 /** Before the daemon has a layout for this workspace: one way on. */
