@@ -183,6 +183,12 @@ pub fn lean(cmd: &mut Command) {
     }
 }
 
+/// Windows: CREATE_NEW_PROCESS_GROUP and CREATE_NO_WINDOW, a console nobody sees that every program the
+/// service starts (git, `claude --version`) shares. Not DETACHED_PROCESS: with that there is no console at
+/// all (CREATE_NO_WINDOW is ignored then), and each of those programs opens a window of its own.
+#[cfg(windows)]
+pub const NO_WINDOW: u32 = 0x0000_0200 | 0x0800_0000;
+
 /// No stdio, own process group (survives its parent), no console window on Windows.
 pub fn detach(cmd: &mut Command) {
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
@@ -194,10 +200,7 @@ pub fn detach(cmd: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        const DETACHED_PROCESS: u32 = 0x0000_0008;
-        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
+        cmd.creation_flags(NO_WINDOW);
     }
 }
 
@@ -267,7 +270,8 @@ fn kill(dir: &Path) -> Result<()> {
     }
     #[cfg(windows)]
     {
-        Command::new("taskkill").args(["/PID", &info.pid.to_string(), "/T", "/F"]).status()?;
+        use std::os::windows::process::CommandExt;
+        Command::new("taskkill").args(["/PID", &info.pid.to_string(), "/T", "/F"]).creation_flags(NO_WINDOW).status()?;
     }
     Ok(())
 }

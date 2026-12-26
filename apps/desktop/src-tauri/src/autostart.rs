@@ -517,6 +517,10 @@ pub fn plan(c: &Ctx, cur: Autostart, want: Autostart) -> Vec<Step> {
 /// Files that point at another copy of the app (it moved, or an older install) are written
 /// again; ones that need the administrator are only reported. Returns "needs setting up again".
 pub fn refresh(c: &Ctx) -> Result<bool> {
+    // A copy opened from the disk image must not take autostart over: that path is gone once it is ejected.
+    if installable(c).is_err() {
+        return Ok(false);
+    }
     let now = status(c);
     let mut stale = false;
     if c.os == Os::Mac {
@@ -544,13 +548,15 @@ pub fn refresh(c: &Ctx) -> Result<bool> {
 
 /// macOS: can autostart point at this copy of the app?
 pub fn installable(c: &Ctx) -> Result<()> {
-    if c.os != Os::Mac || c.root.is_some() {
+    if c.os != Os::Mac {
         return Ok(());
     }
-    let Some(b) = &c.bundle else { bail!("Autostart needs the installed app (NeuralAgent.app).") };
-    let s = b.to_string_lossy();
-    if s.contains("/AppTranslocation/") || s.starts_with("/Volumes/") {
+    let at = c.bundle.as_ref().map(|b| b.to_string_lossy());
+    if at.is_some_and(|s| s.contains("/AppTranslocation/") || s.starts_with("/Volumes/")) {
         bail!("Move NeuralAgent into your Applications folder first, open it from there and try again.");
+    }
+    if c.bundle.is_none() && c.root.is_none() {
+        bail!("Autostart needs the installed app (NeuralAgent.app).");
     }
     Ok(())
 }
@@ -751,6 +757,14 @@ mod tests {
         std::fs::write(c.at(&c.boot_plist()), &boot).unwrap();
         assert_eq!(status(&c), BOOT);
         assert!(!refresh(&c).unwrap());
+        // A copy opened from the disk image leaves it alone.
+        let login = || std::fs::read_to_string(c.at(&c.login_plist())).unwrap();
+        let before = login();
+        let mut dmg = ctx(Os::Mac, &r);
+        dmg.exe = "/Volumes/NeuralAgent/NeuralAgent.app/Contents/MacOS/neuralagent".into();
+        dmg.bundle = Some("/Volumes/NeuralAgent/NeuralAgent.app".into());
+        assert!(!refresh(&dmg).unwrap());
+        assert_eq!(login(), before);
         assert_eq!(set(&c, Autostart::OFF).unwrap().window, false);
         let log = std::fs::read_to_string(r.join("commands.log")).unwrap();
         assert!(

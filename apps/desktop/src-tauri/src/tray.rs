@@ -15,7 +15,7 @@ const ID: &str = "main";
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let menu = build_menu(app, "No agents running", None)?;
     TrayIconBuilder::with_id(ID)
-        .icon(mark(if cfg!(target_os = "macos") { 36 } else { 32 }))
+        .icon(icon(app))
         .icon_as_template(true)
         .tooltip(crate::test_instance::name())
         .menu(&menu)
@@ -52,6 +52,13 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         set_badge(&tray, 0)?;
     }
     Ok(())
+}
+
+/// macOS colours the plain mark to fit the menu bar. Nobody does that on Windows and Linux, and black on a
+/// dark taskbar is no icon at all: there it is the app's own, on its tile.
+fn icon(app: &AppHandle) -> Image<'static> {
+    let own = if cfg!(target_os = "macos") { None } else { app.default_window_icon() };
+    own.map_or_else(|| mark(36), |i| Image::new_owned(i.rgba().to_vec(), i.width(), i.height()))
 }
 
 fn build_menu(app: &AppHandle, status: &str, remote: Option<bool>) -> tauri::Result<Menu<tauri::Wry>> {

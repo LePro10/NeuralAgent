@@ -154,7 +154,7 @@ fn spawn_detached(program: &Path, args: &[&str]) -> std::io::Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0000_0008 | 0x0000_0200 | 0x0800_0000); // detached, new group, no window
+        cmd.creation_flags(daemon::NO_WINDOW);
     }
     cmd.spawn().map(|_| ())
 }
@@ -181,17 +181,8 @@ pub fn main(args: &[String]) -> i32 {
     };
     // Another host (the app's, or the boot one) runs: login and boot hosts wait their turn, the
     // app's gives up (the other one keeps the service running).
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while lock.try_lock().is_err() {
-        if mode == Mode::App && Instant::now() > deadline {
-            return 0;
-        }
-        std::thread::sleep(Duration::from_secs(2));
-    }
-    // A new start: old notes do not count (a stop from before a reboot must not keep the
-    // service down).
-    for m in [STOP, RESTART, HANDOVER] {
-        take(&data, m);
+    if !take_over(&data, &lock, mode, Duration::from_secs(2)) {
+        return 0;
     }
     if let Some(a) = arg_value(args, "--app") {
         let _ = INSTALLED_APP.set(PathBuf::from(a));
@@ -208,6 +199,29 @@ pub fn main(args: &[String]) -> i32 {
     host.write(&data);
     log(&data, &format!("host {} started ({})", host.version, mode.as_str()));
     run(&data, mode, &mut host, lock)
+}
+
+/// Waits for the lock and clears old notes. False: the app's host gives up, another one runs.
+fn take_over(data: &Path, lock: &std::fs::File, mode: Mode, every: Duration) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut waited = false;
+    while lock.try_lock().is_err() {
+        if mode == Mode::App && Instant::now() > deadline {
+            return false;
+        }
+        waited = true;
+        std::thread::sleep(every);
+    }
+    // A new start: old notes do not count (a stop from before a reboot must not keep the service
+    // down). But one that came while this host waited is the reason why it is its turn now: "Quit
+    // and stop all agents" must not start them again. It holds until the app takes it back
+    // (`daemon::ensure`) or the next login or boot.
+    if !waited {
+        take(data, STOP);
+    }
+    take(data, RESTART);
+    take(data, HANDOVER);
+    true
 }
 
 #[derive(serde::Serialize)]
@@ -544,6 +558,35 @@ mod tests {
         assert_eq!(next(false, false, false, Some(101), s(5), 20), Next::Again(s(60)));
         // After a long run, a crash restarts at once.
         assert_eq!(next(false, false, false, Some(101), s(900), 5), Next::Again(s(1)));
+    }
+
+    #[test]
+    fn a_stop_holds_for_a_host_that_waited() {
+        let data = std::env::temp_dir().join(format!("na-host-wait-{}", std::process::id()));
+        std::fs::create_dir_all(&data).unwrap();
+        let open = || std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(data.join(LOCK)).unwrap();
+        let every = Duration::from_millis(10);
+        let note = |n: &str| std::fs::write(data.join(n), b"").unwrap();
+
+        // Nobody runs: a stop from before the reboot is over.
+        note(STOP);
+        let first = open();
+        assert!(take_over(&data, &first, Mode::App, every));
+        assert!(!data.join(STOP).exists());
+
+        // The login host waits behind the app's; then "Quit and stop all agents".
+        let dir = data.clone();
+        let second = open();
+        let waits = std::thread::spawn(move || (take_over(&dir, &second, Mode::Login, every), second));
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!waits.is_finished());
+        note(STOP);
+        note(RESTART);
+        drop(first);
+        assert!(waits.join().unwrap().0);
+        assert!(data.join(STOP).exists(), "the agents would start again");
+        assert!(!data.join(RESTART).exists());
+        let _ = std::fs::remove_dir_all(&data);
     }
 
     #[test]
