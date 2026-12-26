@@ -104,8 +104,7 @@
 }
 
 /* The word that works ("Pondering…") moves in ink: the colour is at the edge already, once per place. */
-.fg-ai-shimmer,
-.fg-agent-msg__thinking.is-active .fg-agent-msg__thinking-toggle > span {
+.fg-ai-shimmer {
   --fg-ai-p1: var(--fg-label);
   --fg-ai-p2: var(--fg-label);
   --fg-ai-p3: var(--fg-label);

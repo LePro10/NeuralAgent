@@ -18,7 +18,7 @@
  * rows are `memo`, so a live update draws only the row it touches, however long the turn is.
  */
 import type { CvBlock, CvMessage, CvTodo } from "@neuralagent/protocol";
-import { AgentActivity, AgentMessage, AgentTranscript, AgentTurn, AskReceipt, Button, ChatAction, ClockArrowCirclepathIcon, CopyIcon, CheckmarkIcon, Divider, DocTextIcon, LightbulbIcon, ToolRegister, ToolStep, cx, type AgentActivityState, type AskAnswer } from "fluid-goo";
+import { AgentActivity, AgentMessage, AgentTranscript, AgentTurn, AskReceipt, Button, ChatAction, ClockArrowCirclepathIcon, CopyIcon, CheckmarkIcon, Divider, DocTextIcon, LightbulbIcon, ShimmerText, ToolRegister, ToolStep, cx, type AgentActivityState, type AskAnswer } from "fluid-goo";
 import { AdvisorNote, claudeCodeTools, type AdvisorNoteStatus } from "fluid-goo/claude-code";
 import { createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { last } from "../../lib/last";
@@ -315,7 +315,7 @@ function LiveLine({ activity, runBar }: { activity: Activity; runBar: boolean })
       {activity.state === "thinking" && (
         <>
           <LightbulbIcon size={15} aria-hidden />
-          <span className="fg-ai-shimmer">{activity.label || "Thinking"}…</span>
+          <ShimmerText>{activity.label || "Thinking"}…</ShimmerText>
         </>
       )}
     </div>

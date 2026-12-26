@@ -203,7 +203,7 @@
   .cc-now { display: grid; grid-template-columns: var(--fg-row-glyph) minmax(0, max-content); align-items: center; column-gap: var(--fg-row-gap); height: var(--fg-row-h); color: var(--fg-label-secondary); font-size: var(--fg-text-subhead); line-height: var(--fg-leading-subhead); }
   .cc-now > svg { justify-self: center; }
   .cc-now > * { animation: cc-comes 160ms var(--fg-ease-out) backwards; }
-  .cc-now > .fg-ai-shimmer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: fg-ai-sweep var(--fg-ai-t-sweep) var(--fg-ai-ease-sweep) infinite, cc-comes 160ms var(--fg-ease-out) backwards; }
+  .cc-now > .fg-ai-shimmer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cc-transcript .fg-agent-turn__footer { display: flex; align-items: center; min-height: var(--fg-row-h); margin-block-start: 0; }
   .fg-agent-turn__body > :is(.fg-tool-step, .fg-cc-subagent, .fg-cc-subagent-group, .fg-ask-receipt) + :is(.cc-now, .fg-agent-turn__footer) { margin-block-start: calc(var(--fg-space-2) * -1); }
 
