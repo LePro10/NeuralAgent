@@ -1,0 +1,94 @@
+/*
+ * Paper, glass, one light (D113). Every surface of the app is one of these:
+ *
+ *   paper   what you read and write: sidebar, pane, page, message field. Opaque, no lens, no lit rim,
+ *           one step of brightness per level (window < paper < field). Light and dark take the same steps.
+ *   glass   what floats for a moment over the paper: menus, popovers, the palette, dialogs, tooltips,
+ *           toasts, the jump button, a pane being dragged. The library's material, lighter than the
+ *           paper it floats on. Never glass on glass.
+ *   light   colour as light, only for what an agent does: orange needs you, red failed, the working ring.
+ *
+ * The paper is opaque so that a fade is its own colour over the text: no mask and no blur over what scrolls.
+ */
+:root:root,
+.fg-root {
+  --na-ground: color-mix(in oklab, var(--fg-tint-color) calc(var(--fg-tint-amount) * 1.2), light-dark(#e9e9ed, #0b0b0d));
+  --na-paper: color-mix(in oklab, var(--fg-tint-color) calc(var(--fg-tint-amount) * 0.5), light-dark(#fbfbfc, #1b1b1e));
+  --na-paper-field: color-mix(in oklab, var(--fg-tint-color) calc(var(--fg-tint-amount) * 0.5), light-dark(#ffffff, #29292d));
+  /* What lies in the paper: code, output. */
+  --na-paper-well: color-mix(in oklab, var(--fg-tint-color) calc(var(--fg-tint-amount) * 0.5), light-dark(#f1f1f3, #131315));
+  /* One line around paper, and the stronger one of what has the keyboard. */
+  --na-line: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.075));
+  --na-line-strong: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.22));
+  /* White on white needs a breath of shadow; in the dark the step in brightness is enough. */
+  --na-field-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 0.05), transparent), 0 4px 14px -6px light-dark(rgb(0 0 0 / 0.1), transparent);
+  /* Content fades out into the paper: eased, so no edge shows where the fade begins. From clear to paper,
+     for `linear-gradient(to top, var(--na-fade))`. */
+  --na-fade: transparent, color-mix(in srgb, var(--na-paper) 8%, transparent) 14%, color-mix(in srgb, var(--na-paper) 42%, transparent) 40%,
+    color-mix(in srgb, var(--na-paper) 80%, transparent) 68%, color-mix(in srgb, var(--na-paper) 96%, transparent) 88%, var(--na-paper);
+}
+
+/* Glass: in the dark what is closer is lighter, or a menu reads as a hole in the paper. */
+:is(.fg-portal, .fg-poured, .fg-swell, .fg-toaster, .fg-tooltip, .na-float) {
+  --fg-glass-tint: light-dark(rgb(255 255 255), rgb(62 63 70));
+}
+
+/* The light: one fine ring on the edge of what it belongs to (a pane, the message field), drawn by CSS on
+   the host's own shape (`--na-ring-radius`). The library's SVG mask is a thicker line with a deep haze that
+   washes over the text, and is built anew for every size. Working: a hair-thin ring whose colours drift.
+   Needs you: whole, orange and twice as wide. (The phone's own light runs around the screen: it stays.) */
+.fg-ai-light:not(.fg-mobile-shell__light) .fg-ai-light__field {
+  inset: var(--fg-ai-pad);
+  border: 0;
+  /* The ring's width: everything but the content box is lit. */
+  padding: 1px;
+  border-radius: var(--na-ring-radius, var(--fg-radius-lg));
+  corner-shape: var(--fg-corner-shape);
+  -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
+}
+
+.fg-ai-light:not(.fg-mobile-shell__light)[data-tone='attention'] .fg-ai-light__field {
+  padding: 2px;
+}
+
+/* Its colours are sized in cqw, which is the content box (without the ring's own width), and stretched by the
+   box with the haze's room: a tall pane had no colour at its top and bottom. */
+.fg-ai-light:not(.fg-mobile-shell__light) .fg-ai-light__field::before,
+.fg-ai-light:not(.fg-mobile-shell__light) .fg-ai-light__field::after {
+  width: calc(100cqw + 5px);
+  scale: 1 calc(var(--fg-ai-ar, 1) * 1.35);
+}
+
+.fg-ai-light:not(.fg-mobile-shell__light)[data-tone='run'] .fg-ai-light__hold {
+  opacity: 0.8;
+}
+
+.fg-ai-light:not(.fg-mobile-shell__light) .fg-ai-light__veil {
+  display: none;
+}
+
+/* On paper a chosen segment is a flat step of brightness, not a drop of glass (inside a dialog too: never
+   glass on glass). fluid-goo gap: `data-fg-glass="off"` leaves the drop its rim and sheen. */
+.fg-segmented {
+  background: var(--fg-fill-quaternary);
+  border-image-source: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.fg-segmented.fg-segmented::before,
+.fg-segmented.fg-segmented::after {
+  display: none;
+}
+
+.fg-segmented .fg-segmented__thumb {
+  --fg-drop-fill: light-dark(rgb(255 255 255), rgb(255 255 255 / 0.16));
+  --fg-drop-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 0.12), transparent);
+}
+
+.fg-segmented .fg-segmented__skin {
+  background: var(--fg-drop-fill);
+}

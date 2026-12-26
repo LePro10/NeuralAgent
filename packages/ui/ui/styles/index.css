@@ -13,3 +13,4 @@
    imported by each app entry that renders components, not here: the website's pages do not need it. */
 @import "./fluid.css";
 @import "./wallpaper.css";
+@import "./paper.css";
