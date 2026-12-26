@@ -10,6 +10,7 @@ mod hud;
 mod mic;
 mod models;
 mod permissions;
+mod preview;
 mod service;
 mod system;
 mod test_instance;
@@ -240,10 +241,15 @@ pub fn run() {
     let mut app = builder
         .plugin(tauri_plugin_opener::init())
         .plugin(glass::plugin())
+        .plugin(preview::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, _, event| voice::on_shortcut(app, event.state)).build())
         .setup(move |app| {
+            #[cfg(all(debug_assertions, target_os = "macos"))]
+            if eyes {
+                eyes::open(app)?;
+            }
             // Launch: before the page paints, the window shows its own colour. The config's is the
             // dark launch screen's (Fluid Goo's window colour, `--fg-window`: #0e0e10 / #f5f5f7);
             // in light mode use the light one.
