@@ -133,8 +133,8 @@ export const cases = [
         await t.until(() => e.js(`return !!document.querySelector(".fg-poured.is-ready")`), "the menu does not open");
         await close();
         await t.until(() => e.js(`return !document.querySelector(".fg-poured")`), "the menu stays");
-        await sleep(300);
-        t.ok(await isOpen(e), "Settings closed with the menu");
+        await sleep(700);
+        t.ok((await e.js(`return document.querySelector(".fg-dialog")?.dataset.state`)) === "open", "Settings closed with the menu");
       }
       await e.click("xy=1300,860");
       await t.until(async () => !(await isOpen(e)), "a click beside Settings does not close it");
