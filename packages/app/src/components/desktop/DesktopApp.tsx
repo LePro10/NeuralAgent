@@ -33,7 +33,7 @@ import { HOME, LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
 import { openAgentOnDesktop } from "../../lib/openAgent";
 import { HeadNote, ShellSlotsProvider } from "../../lib/shellSlots";
 import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
-import { MOVED_TO_SETTINGS, openSettings as showSettings, useSettingsRoute } from "../../lib/settingsRoute";
+import { MOVED_TO_SETTINGS, closeSettings, openSettings as showSettings, useSettingsRoute } from "../../lib/settingsRoute";
 import { attention, failureKey, focusedAgent, nextWanting, rowMark, sortWorkspaces, visibleSessions } from "./attention";
 import { NeedsYouCapsule } from "./NeedsYou";
 import { DesktopPageFrame, FrameHostContext, TitleText, type FrameHost } from "./PageFrame";
@@ -311,11 +311,12 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               workspaces={workspaces}
               markOf={markOf}
               shown={current}
-              onAgent={openAgent}
-              onNext={wants.walk.some((s) => s.id !== here) ? openNext : undefined}
-              onGo={go}
+              // (It can be open over Settings, which goes with the page that is left.)
+              onAgent={(sid) => (closeSettings(), openAgent(sid))}
+              onNext={wants.walk.some((s) => s.id !== here) ? () => (closeSettings(), openNext()) : undefined}
+              onGo={(id) => (closeSettings(), go(id))}
               onSettings={openSettings}
-              onAddWorkspace={() => void addWorkspace()}
+              onAddWorkspace={() => (closeSettings(), void addWorkspace())}
               sidebarShown={!side.collapsed}
               onToggleSidebar={side.toggle}
             />

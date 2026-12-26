@@ -52,7 +52,7 @@ export const cases = [
       await e.click(`xy=${first[1] + 200},${first[2] + 200}`);
       const been = new Set();
       const stops = [];
-      for (let i = 0; i < 90 && been.size < 3; i++) {
+      for (let i = 0; i < 260 && been.size < 3; i++) {
         await e.key("tab");
         await sleep(90);
         const at = await e.js(`const a = document.activeElement, p = a.closest(".na-pane"); return { pane: p?.dataset.paneId ?? null, used: document.querySelector("${FRONT} [data-focused]")?.dataset.paneId, agent: p?.querySelector(".na-pane__title")?.innerText.trim(), n: [...document.querySelectorAll("*")].indexOf(a), field: a.matches("textarea"), close: !!p?.querySelector(".na-pane__actions")?.checkVisibility() };`);
@@ -193,8 +193,14 @@ export const cases = [
         t.equal([await layers(e), (await shape(e)) === was], [["Settings"], true], `${k} over Settings`);
       }
       await e.key("cmd+k");
-      await t.until(async () => JSON.stringify(await layers(e)) === `["palette"]`, "⌘K over Settings is not the palette alone");
+      await t.until(async () => JSON.stringify((await layers(e)).sort()) === `["Settings","palette"]`, "⌘K over Settings is not the palette over it");
       await e.key("cmd+k");
+      await t.until(async () => JSON.stringify(await layers(e)) === `["Settings"]`, "⌘K does not lead back to Settings");
+      await e.key("cmd+k");
+      await e.type("applications");
+      await t.until(() => e.js(`return document.querySelector('.fg-command [role="option"]')?.innerText.startsWith("Applications")`), "the workspace is not found");
+      await e.key("enter");
+      await t.until(async () => !(await layers(e)).length, "Settings lies over what was chosen in the palette");
       await rest(e, t);
       for (const k of ["cmd+,", "cmd+w"]) {
         await e.key("cmd+,");

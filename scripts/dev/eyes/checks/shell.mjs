@@ -175,8 +175,10 @@ export const cases = [
         }
       }
       await e.resize(1440, 900);
-      await sleep(900);
+      await t.until(async () => !(await e.js(`return document.querySelector(".na-desk").dataset.side ?? ""`)), "the sidebar has no column again");
+      await sleep(600);
       if ((await side(e)).off) await e.key("cmd+b");
+      await t.until(async () => (await side(e)).left === 0 && !(await side(e)).off, "the sidebar does not come back");
       await rest(e, t);
     },
   },

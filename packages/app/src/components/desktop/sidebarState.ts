@@ -71,7 +71,9 @@ export function useSidebarOver(root: RefObject<HTMLElement | null>, { collapsed,
   const open = over && !collapsed;
   useLayoutEffect(() => {
     const aside = root.current?.querySelector<HTMLElement>(".fg-shell__sidebar");
-    if (!aside || !over) return;
+    if (!aside) return;
+    // (Wide again while it lay over the page: AppShell has seen no change, and a hidden one could be reached with Tab.)
+    if (!over) return void (aside.inert = collapsed);
     if (!open && aside.contains(document.activeElement)) root.current?.querySelector<HTMLElement>(".fg-shell__toggle")?.focus({ preventScroll: true });
     aside.inert = !open;
     if (!open) return;
@@ -89,5 +91,5 @@ export function useSidebarOver(root: RefObject<HTMLElement | null>, { collapsed,
       document.removeEventListener("pointerdown", press, true);
       document.removeEventListener("keydown", key);
     };
-  }, [root, open, over, picked]);
+  }, [root, open, over, collapsed, picked]);
 }

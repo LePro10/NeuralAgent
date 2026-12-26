@@ -11,7 +11,7 @@
 //
 // While something is open over the page, what is on top has the keyboard (lib/keyboard.ts) and only this works:
 //   palette   ⌘K closes it, ⌘, goes on to Settings
-//   Settings  ⌘, and ⌘W close it, ⌘K goes on to the palette
+//   Settings  ⌘, and ⌘W close it, ⌘K opens the palette over it (what is chosen there closes Settings)
 //   others    (a question, a sheet, a picture) nothing: Escape, Return and Tab are theirs
 //
 // Letters typed while nothing has the keyboard (after a click on a row of the sidebar, on the toolbar,
@@ -51,7 +51,7 @@ export function useWindowKeys(keys: WindowKeys) {
         if (OURS.test(e.code) || isAppShortcut(e)) e.preventDefault();
         if (layer === "palette" && (e.code === "KeyK" || e.code === "Comma")) k.palette();
         if (layer === "palette" && e.code === "Comma") k.settings();
-        if (layer === "settings" && (e.code === "KeyK" || e.code === "Comma" || e.code === "KeyW")) closeSettings();
+        if (layer === "settings" && (e.code === "Comma" || e.code === "KeyW")) closeSettings();
         if (layer === "settings" && e.code === "KeyK") k.palette();
         return;
       }
