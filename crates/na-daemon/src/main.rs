@@ -28,7 +28,11 @@ mod glance;
 mod history;
 mod hooks;
 mod host;
+#[cfg(test)]
+#[cfg_attr(not(unix), allow(unused_imports, dead_code))]
+mod keeps;
 mod layout;
+mod limits;
 mod llm;
 mod mcp;
 #[cfg(test)]
@@ -45,6 +49,7 @@ mod pty;
 mod reflow;
 mod remote;
 mod running;
+mod saved;
 mod secrets;
 mod server;
 mod service;
@@ -53,6 +58,7 @@ mod ssh;
 mod status_watch;
 mod telemetry;
 mod usage;
+mod waiting;
 
 use std::time::Duration;
 
@@ -107,6 +113,7 @@ fn serve() -> Result<()> {
 
     let env = env::LoginEnv::capture();
     tracing::info!(shell = %env.shell, "login environment captured ({} vars)", env.vars.len());
+    limits::raise();
 
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let res = rt.block_on(async move {
@@ -177,10 +184,8 @@ fn serve() -> Result<()> {
                         let core = core.clone();
                         tokio::task::spawn_blocking(move || core.refresh_usage());
                     }
-                    if n.is_multiple_of(3)
-                        && let Err(e) = core.save_if_dirty()
-                    {
-                        tracing::error!("saving state: {e:#}");
+                    if n.is_multiple_of(3) {
+                        core.keep_saved();
                     }
                 }
             });

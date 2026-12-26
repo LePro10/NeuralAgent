@@ -31,7 +31,7 @@ const flush = async () => {
 };
 
 /** A client whose `connect` hands out fresh fakes; the daemon side answers hello and sub. */
-async function setup(features: string[] = [], run?: string) {
+async function setup(features: string[] = [], run = "a") {
   const ts: Fake[] = [];
   const c = new DaemonClient(async () => {
     const t = new Fake();
@@ -63,7 +63,7 @@ test("a dead connection is noticed by the heartbeat and replaced at once", async
     assert.equal(ts[0]!.stale.mock.callCount(), 1);
     assert.equal(ts.length, 2, "reconnected without waiting for a backoff");
     // Resume: `sub since`, and the daemon's pong (nothing missed) makes it live again.
-    ts[1]!.in({ t: "hello_ok", v: 1, daemon_version: "1", host });
+    ts[1]!.in({ t: "hello_ok", v: 1, daemon_version: "1", host, run: "a" });
     assert.deepEqual(ts[1]!.last("sub"), { t: "sub", since: 5 });
     assert.equal(c.status, "connecting");
     ts[1]!.in({ t: "pong", at: 2 });
@@ -85,7 +85,7 @@ test("requests made while reconnecting wait for the connection", async () => {
     mock.timers.tick(10);
     await flush();
     const t = ts[1]!;
-    t.in({ t: "hello_ok", v: 1, daemon_version: "1", host });
+    t.in({ t: "hello_ok", v: 1, daemon_version: "1", host, run: "a" });
     await flush();
     const sent = t.last("req");
     assert.equal(sent?.req.m, "fs_roots", "sent once the connection is back");
@@ -193,7 +193,7 @@ function terminal(t: Fake, got: { text: string; last: number }, answers = Infini
   };
 }
 function back(t: Fake) {
-  t.in({ t: "hello_ok", v: 1, daemon_version: "1", host, features: ["typed_once"] });
+  t.in({ t: "hello_ok", v: 1, daemon_version: "1", host, features: ["typed_once"], run: "a" });
   t.in({ t: "pong", at: 1 });
 }
 const KEYS = Array.from({ length: 200 }, (_, i) => "abcdefghijklmnopqrstuvwxyz"[i % 26]!).join("");
@@ -374,7 +374,7 @@ test("requests made while connecting go out in the order they were made", async 
     await flush();
     // The transport is there, the computer has not said hello yet.
     void c.req({ m: "three" } as any).catch(() => {});
-    ts[1]!.in({ t: "hello_ok", v: 1, daemon_version: "1", host });
+    ts[1]!.in({ t: "hello_ok", v: 1, daemon_version: "1", host, run: "a" });
     void c.req({ m: "four" } as any).catch(() => {});
     await flush();
     assert.deepEqual(ts[1]!.sent.filter((m) => m.t === "req").map((m) => m.req.m), ["one", "two", "three", "four"]);
@@ -397,7 +397,7 @@ for (const features of [[], ["typed_once"]])
       // The new connection stands, its hello is still on the way.
       terminal(ts[1]!, got);
       c.write("s", "s");
-      ts[1]!.in({ t: "hello_ok", v: 1, daemon_version: "1", host, features });
+      ts[1]!.in({ t: "hello_ok", v: 1, daemon_version: "1", host, features, run: "a" });
       c.write("s", "\r");
       for (let i = 0; i < 5; i++) await flush();
       assert.equal(got.text, "ls\r");
@@ -421,4 +421,20 @@ test("a computer that keeps the order of layouts itself gets them at once", asyn
   ts[0]!.in({ t: "res", id: reqs()[1].id, ok: true });
   await two;
   c.close();
+});
+
+test("a daemon that started anew sends its whole state, and so does one that does not say", async () => {
+  for (const run of ["b", undefined]) {
+    const { c, ts } = await setup();
+    ts[0]!.onclose?.("gone");
+    await new Promise((r) => setTimeout(r, 5));
+    const t = ts[1]!;
+    t.in({ t: "hello_ok", v: 1, daemon_version: "1", host, run });
+    assert.deepEqual(t.last("sub"), { t: "sub" }, `run ${run}`);
+    t.in({ t: "snapshot", seq: 2, state: { ...state, settings: "new" } });
+    assert.equal(c.state?.settings, "new");
+    t.in({ t: "ev", seq: 3, ev: { e: "workspace_upsert", workspace: { id: "w" } } });
+    assert.equal(c.state?.workspaces.length, 1, "events go on from there");
+    c.close();
+  }
 });

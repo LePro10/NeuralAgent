@@ -344,7 +344,7 @@ fn status_of(xy: &str) -> GitFileStatus {
 }
 
 fn git_out(dir: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
+    let out = crate::limits::original(&mut Command::new("git"))
         .arg("-C")
         .arg(dir)
         // No fsmonitor hook: a listing must never run a program named in a repo's config.
@@ -715,8 +715,8 @@ pub fn upload(
                 true
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
-            // File systems without hard links: check, then rename.
-            Err(_) if target.exists() => false,
+            // File systems without hard links: check, then rename. (In doubt something is there.)
+            Err(_) if !std::fs::symlink_metadata(&target).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) => false,
             Err(_) => {
                 std::fs::rename(&part, &target).map_err(|e| err(ErrorCode::Internal, format!("Could not finish the upload: {e}")))?;
                 true

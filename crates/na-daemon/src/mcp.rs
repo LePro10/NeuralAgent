@@ -26,6 +26,11 @@ pub fn load_secrets(root: &Path) -> Secrets {
     std::fs::read_to_string(secrets_path(root)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
+/// The same to change them: an error when they are there and cannot be read (they would be replaced).
+pub fn secrets_to_change(root: &Path) -> Result<Secrets> {
+    crate::saved::to_change(&secrets_path(root))
+}
+
 pub fn save_secrets(root: &Path, s: &Secrets) -> Result<()> {
     write_private(&secrets_path(root), &serde_json::to_vec_pretty(s)?)
 }

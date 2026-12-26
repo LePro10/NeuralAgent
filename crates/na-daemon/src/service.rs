@@ -101,7 +101,8 @@ pub fn system(core: &Core) -> HostSystem {
     let home = &core.env.home;
     let fda = crate::permissions::full_disk_access(home);
     let before_login = before_login(home);
-    let mut warnings = Vec::new();
+    // First what went wrong with what is kept for the person (`saved`).
+    let mut warnings: Vec<String> = core.read(|s| s.trouble.clone()).into_iter().collect();
     if fda == Some(false) {
         warnings.push(if mode.is_some() {
             "Full Disk Access is off: agents working in Documents, Desktop or Downloads can stop at a macOS dialog on the computer's screen. Turn it on once at the computer: Settings → System."
