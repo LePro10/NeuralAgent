@@ -93,7 +93,8 @@ function clearGround(): void {
 }
 
 export async function bootFrame(q: URLSearchParams): Promise<void> {
-  document.getElementById("site")?.remove(); // the page's own place and header, which this frame does not show
+  // The page's own place, header and their styles belong to the stage: in the frame there is only the app.
+  document.querySelectorAll('#site, #glass, link[rel="stylesheet"][href*="/place"]').forEach((e) => e.remove());
   if (q.get("ground") === "clear") clearGround();
   holdFocus();
   silence();

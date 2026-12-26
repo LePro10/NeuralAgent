@@ -81,5 +81,7 @@ export function placeCss(): string {
   const upright = "(max-width: 699.98px) and (orientation: portrait)";
   const day = `:root{--at:${PLACE.at};${list(SHAPE)}}`;
   const both = (at: string, look: Look) => `${at}{${list(TOKENS[look])}${sky(look, false)}}@media ${upright}{${at}{${sky(look, true)}}}`;
-  return `${day}${both(":root", "light")}@media (prefers-color-scheme: dark){${both(":root", "dark")}}${both(':root[data-appearance="light"]', "light")}${both(':root[data-appearance="dark"]', "dark")}`;
+  // Early in the head, so a browser knows in time that this page takes part in the passage from the last one.
+  const passage = "@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}";
+  return `${passage}${day}${both(":root", "light")}@media (prefers-color-scheme: dark){${both(":root", "dark")}}${both(':root[data-appearance="light"]', "light")}${both(':root[data-appearance="dark"]', "dark")}`;
 }

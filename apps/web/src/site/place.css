@@ -87,9 +87,9 @@
 @media (min-width: 700px) { .foot nav { grid-template-columns: repeat(4, auto); justify-content: space-between; } }
 @media (min-width: 1000px) { .foot { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); } }
 
-/* ── From page to page: the place stays, its light goes over, the words change. Where a browser cannot, nothing is missing. ── */
+/* ── From page to page: the place stays, its light goes over, the words change. Where a browser cannot, nothing is missing.
+   (`@view-transition` itself stands in the head of every page: place.ts, `placeCss`.) ── */
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
   .page > .place, #site > .place { view-transition-name: place; }
   .bar { view-transition-name: bar; }
   .page > main { view-transition-name: words; }

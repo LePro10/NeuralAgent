@@ -50,6 +50,9 @@ html[data-stage] .na-boot {
   box-shadow: 0 0 0 1px var(--color-line-2);
 }
 
+/* From page to page (site/place.css): the stage are this page's words. */
+@media (prefers-reduced-motion: no-preference) { html[data-stage] #root { view-transition-name: words; } }
+
 /* ── frame (the app itself) ── */
 
 /* ── stage (the full-screen /demo/ page) ── */

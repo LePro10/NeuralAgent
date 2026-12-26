@@ -74,7 +74,8 @@ export default defineConfig({
     target: "safari16",
     chunkSizeWarningLimit: 1500,
     // Audio worklets must stay real files: inlined as data: URLs, the CSP (script-src 'self') blocks them.
-    assetsInlineLimit: (file: string) => (file.endsWith("worklet.js") ? false : undefined),
+    // The place (site/place.ts) is the same few pictures in every slab of glass on every page: one file each, not many copies in the HTML.
+    assetsInlineLimit: (file: string) => (file.endsWith("worklet.js") || /\/hour-[^/]+\.webp$/.test(file) ? false : undefined),
     rollupOptions: {
       input: {
         main: "index.html",
