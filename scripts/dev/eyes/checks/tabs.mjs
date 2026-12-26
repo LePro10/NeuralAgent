@@ -55,8 +55,8 @@ export const cases = [
       t.equal(await names(e), ["Main", "Tab 3", "Tab 4", "Tab 2"], "the lowest free number");
       await e.click("css=.na-wsbar__tabs [role=tab]:nth-of-type(1)");
       await t.until(async () => (await front(e)) === "Main" && (await inPane(e)), "a click on a tab did not bring the keyboard into its pane");
-      const cut = await e.js(`const t = document.querySelector(".na-wsbar__tabs [role=tab]").getBoundingClientRect().left; return [".na-wsbar__tabs", ".na-bar__slot"].map((x) => document.querySelector(x).getBoundingClientRect().left - t);`);
-      t.ok(cut.every((x) => x <= 0.5), `the first tab's fill is cut off (${cut})`);
+      const first = await e.js(`const t = document.querySelector(".na-wsbar__tabs [role=tab]").getBoundingClientRect().left; return [".na-wsbar__tabs", ".na-bar__slot"].map((x) => document.querySelector(x).getBoundingClientRect().left - t);`);
+      t.ok(first.every((x) => x <= 0.5), `the first tab's fill is cut off (${first})`);
       // The arrows, as in every tab strip.
       await e.js(`document.querySelector(".na-wsbar__tabs [aria-selected=true]").focus(); return true;`);
       for (const want of ["Tab 3", "Tab 4", "Tab 2"]) {
