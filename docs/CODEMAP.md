@@ -148,7 +148,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **world.test.ts** (253) — The fake daemon, end to end through its Transport: node --test --experimental-strip-types
 
 ## apps/web/src/demo/daemon/agents/
-- **run.ts** (1108) — A scripted agent working: beats (say, read, edit, run …) are played with realistic pacing into the · `type Beat, interface SubAgent, interface Question, class Run, class Declined`
+- **run.ts** (1109) — A scripted agent working: beats (say, read, edit, run …) are played with realistic pacing into the · `type Beat, interface SubAgent, interface Question, class Run, class Declined`
 - **scripts.ts** (310) — What the simulated agents do: short, believable tasks on the three projects, written as beats. · `type TaskFn, testOutput(), RETRY_PROMPT, webhookRetries, runbookNote, idempotencyKeys, refundEdges, clampQuantity, cartTotals, docsNext, replyTo(), type TaskEntry, TASKS, registerTask()` +1
 - **spawn.ts** (171) — Creating, restarting and closing sessions: the one place that knows how a session is made of a · `interface SpawnOpts, taskFor(), promptSession(), createSession(), stopSession(), closeSession(), restartSession()`
 - **style.ts** (187) — How each agent CLI looks in the terminal: bullets, result gutters, diffs, permission boxes, the · `type EngineId, interface Style, setTone(), styleOf, num, sayText(), sayLines(), toolHeader(), resultLines(), diffLines(), plural, banner(), askBox(), inputBox()` +4
@@ -197,9 +197,9 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **SiteFrame.tsx** (53) — The frame of every public page: the header on the page's one left edge, the page, the footer. Plain markup, n… · `SiteFrame(), Actions()`
 
 ## apps/web/src/site/landing/
-- **Landing.tsx** (102) — The start page: one afternoon, from noon to the blue hour. You hand out three jobs and go outside. You think … · `Landing()`
+- **Landing.tsx** (118) — The start page: one afternoon, from noon to the blue hour. You hand out three jobs and go outside. You think … · `Landing()`
 - **film.ts** (105) — The film of the first screen: one story, filmed twice (the window and the phone), played together. It starts … · `film()`
-- **light.ts** (59) — The light of the afternoon: small moments, each once, when its picture is well in view, in time and never by … · `light()`
+- **light.ts** (70) — The light of the afternoon: small moments, each once, when its picture is well in view, in time and never by … · `light()`
 
 ## apps/web/src/site/pages/changelog/
 - **Changelog.tsx** (120) — /changelog/: every release in plain words, from CHANGELOG.md (virtual:changelog). The newest release is open … · `Changelog()`
@@ -880,7 +880,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **release-collect.mjs** (64) — Release CI: picks one platform's build outputs, gives them stable names and writes the part of
 - **release-publish.mjs** (59) — Release CI: uploads every collected file to the relay and then publishes the merged manifest.
 - **set-version.mjs** (50) — Sets the release version everywhere it lives: the Cargo workspace (daemon, desktop app, relay;
-- **site-pictures.mjs** (379) — Every picture and film of the website, rendered from the real app (its /demo/ frame) and the demo's own site …
+- **site-pictures.mjs** (432) — Every picture and film of the website, rendered from the real app (its /demo/ frame) and the demo's own site …
 - **stage-daemon.mjs** (19) — Copies the release daemon to where the Tauri bundle picks it up as a sidecar
 
 ## scripts/dev/

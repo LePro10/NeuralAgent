@@ -19,6 +19,8 @@
 /* What came of it. */
 .result { position: relative; isolation: isolate; margin-top: 32px; }
 .result__site { aspect-ratio: 560 / 700; --win-r: 24px; }
+/* Until the picture is here: its sky and its meadow. */
+.result__site .win__face { background: linear-gradient(#eceeec 38%, #737a45); } /* token-ok: from the photograph */
 /* Its right part by day, from 40 %. At rest it ends where the picture under it cuts from day to night (--cut), so it is not seen. */
 .result__site .result__noon { left: 40%; width: 60%; clip-path: inset(0 calc(100% - (var(--cut) - 40%) / 0.6) 0 0); --cut: 48.664%; }
 .result__site .result__noon img { height: auto; object-fit: fill; }
@@ -164,3 +166,6 @@
   [data-light="words"][data-go]:not([data-before]) { animation: sun 2.4s 0.4s cubic-bezier(0.45, 0.1, 0.45, 0.95) both; }
 }
 @keyframes sun { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* On paper: no layers of a moment (a background is not printed, it would leave a white row). */
+@media print { .next__list i, [data-light] > .letter__before, .result__noon { display: none !important; } }
