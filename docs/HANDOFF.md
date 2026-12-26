@@ -13,9 +13,13 @@ apps, daemons and relays work in any mix.
 
 ## Open
 - [ ] **fluid-goo 0.23.0 must be published first**: `node_modules` here holds its unpublished build. Then raise the
-  version in `packages/app`, `packages/ui` and the lockfile. Without it nobody else can build this state.
-- [ ] The owner decides: which side the yes stands on (`YES_FIRST` in `packages/ui`), and "workspace" or
-  "project" as the one word in the UI.
+  version in `packages/app`, `packages/ui`, `apps/web` and the lockfile. Without it nobody else can build this state.
+- [ ] The owner decides: which of four start pages goes live (here: "Have the afternoon back"; `round4-opt2` "Press Allow",
+  `round4-opt3` one picture, `round4-opt4` before and after), the default of "Allow button" and of the light (D129), and
+  "workspace" or "project" as the one word in the UI.
+- [ ] Built, not merged: "Interrupted" / "Continue" after a restart and resting agents (`round4-life`), the question before
+  Cmd+Q (`round4-desk`, revert 4ce06b0), a longer life for a late push (its daemon test still fails).
+- [ ] The relay treats a renewal whose answer got lost as theft and signs the computer out (D126): what to do is the owner's call.
 - A waiting question is only quoted for Claude's menus; a pane under 100 px hides its name behind header buttons;
   `docs/brand/build-web-icons.mjs` still builds the old "N".
 - zsh with a two-line prompt leaves one stale prompt row when a terminal gets narrower (every terminal does).
