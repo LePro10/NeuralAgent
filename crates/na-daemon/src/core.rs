@@ -147,6 +147,7 @@ impl Core {
             if s.alive {
                 was_running.push(s.id.clone());
                 s.alive = false;
+                s.asks = None;
                 s.status = AgentStatus::Exited;
                 s.status_since = now_ms();
             }
@@ -974,6 +975,7 @@ impl Core {
             engine_session: start.resume.clone(),
             last_line: None,
             last_message: None,
+            asks: None,
             prompt: start.prompt.as_ref().map(|p| p.chars().take(300).collect()),
             worktree,
             preview_url: None,
@@ -1212,6 +1214,7 @@ impl Core {
                 let last = live.pty.last_line();
                 self.update_session(sid, |s| {
                     s.alive = false;
+                    s.asks = None;
                     s.exit_code = code;
                     if last.is_some() {
                         s.last_line = last;
@@ -1260,6 +1263,7 @@ impl Core {
                 x.status = next;
                 x.status_since = now_ms();
             }
+            x.asks = if next == AgentStatus::Waiting { attention.clone().filter(|t| !t.is_empty()).or(x.asks.take()) } else { None };
             x.busy_ms += busy_add;
             extra(x);
         });
@@ -1516,7 +1520,9 @@ impl Core {
                 // Permission prompts and elicitations need the user (`ask_step` said so); an
                 // idle reminder never does.
                 if step == crate::status_watch::AskStep::Opens {
-                    self.transition(sid, AgentStatus::Waiting, Some(msg.clone()), mark);
+                    // (Its request said more than "needs your permission", if it came first.)
+                    let ask = self.read(|s| s.sessions.get(sid).and_then(|x| x.asks.clone())).or(Some(msg.clone()));
+                    self.transition(sid, AgentStatus::Waiting, ask, mark);
                 } else if kind == "idle_prompt" && self.idle_says_ready(sid, status(), background) {
                     // The CLI's input has waited for a prompt for a while (Claude Code: 60 s):
                     // a dialog that was answered or a turn ended with Esc left nothing open.
@@ -1555,7 +1561,10 @@ impl Core {
 
     pub fn refresh_catalog(&self) -> Vec<CatalogEntry> {
         let catalog = crate::catalog::detect(&self.env);
-        self.emit(Event::CatalogSet { catalog: catalog.clone() });
+        // (The app asks whenever its window comes to the front: nothing new is said to nobody.)
+        if self.read(|s| serde_json::to_value(&s.catalog).ok() != serde_json::to_value(&catalog).ok()) {
+            self.emit(Event::CatalogSet { catalog: catalog.clone() });
+        }
         catalog
     }
 
@@ -1763,6 +1772,31 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
         assert_eq!(running(), 0, "ended, and nobody noticed");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn a_waiting_agent_carries_what_it_asks_and_nothing_else_does() {
+        use na_protocol::AgentStatus::*;
+        use serde_json::{from_value, json};
+        let root = std::env::temp_dir().join(format!("na-asks-test-{}", rand::random::<u32>()));
+        std::fs::create_dir_all(&root).unwrap();
+        let env = crate::env::LoginEnv { vars: Default::default(), shell: "/bin/sh".into(), home: root.clone() };
+        let core = super::Core::load(crate::paths::Paths { root: root.clone() }, env);
+        let session = json!({ "id": "s", "workspace_id": "w", "profile_id": "p", "title": "", "cwd": "/", "status": "working", "status_source": "hooks",
+            "status_since": 0, "started_at": 0, "busy_ms": 0, "cols": 80, "rows": 24, "alive": true });
+        core.emit(super::Event::SessionUpsert { session: from_value(session).unwrap() });
+        let id: super::Id = "s".into();
+        let asks = || core.read(|s| s.sessions["s"].asks.clone());
+        core.transition(&id, Waiting, Some("Wants to run: npm test".into()), |_| {});
+        assert_eq!(asks().as_deref(), Some("Wants to run: npm test"));
+        // Seen again without a word: still the same question. Another one takes its place.
+        core.transition(&id, Waiting, None, |_| {});
+        assert_eq!(asks().as_deref(), Some("Wants to run: npm test"));
+        core.transition(&id, Waiting, Some("Wants its plan approved".into()), |_| {});
+        assert_eq!(asks().as_deref(), Some("Wants its plan approved"));
+        core.transition(&id, Working, None, |_| {});
+        assert_eq!(asks(), None);
         std::fs::remove_dir_all(&root).ok();
     }
 
