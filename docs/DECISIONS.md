@@ -1598,3 +1598,15 @@ split, a close, a zoom, a drop or a grid gives other boxes and nothing else, so 
 - **The preview speaks** (`src-tauri/src/preview.js`, `lib/previewBridge.ts`): a script in the framed page says where it is, that it was
   pressed, and passes on the app's shortcuts. What comes from a page is untrusted: only those few messages are read, and only
   the app's own shortcuts are taken.
+
+## D118 — Reading a chat is like paper (2026-12-26)
+- **The rule** (`holdPlace.ts`): the words on screen move only for new output at their end, or by the reader's own
+  hand. At the end new output pushes them up, once, as one glide. What gets shorter at the end leaves its room empty
+  under the last line, and the next output grows into it. What the reader opens grows under the line they pressed,
+  and the chat stops following until they are at the end again. Further up nothing moves at all.
+- **Why not scroll anchoring**: WebKit has none, and following the end by a ResizeObserver cannot tell a step the
+  reader opened from a step Claude took.
+- **Kept**: the colour front of new words (D113), now with their bullets and once per text; bounded chats (D90 and
+  `docs/notes/performance.md`).
+- **On the phone** the shell scrolls. It took everything a chat opens with for new lines and glided past them; the
+  chat is put at its end before the first frame.

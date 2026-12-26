@@ -244,6 +244,9 @@ States a test must not really bring about (an account, an update, a report, a ca
   and a real gap between down and up.
 - **In the background:** the window stays behind everything, ignores the real mouse and never takes
   focus. WebKit's occlusion detection is off and the window claims to be key and uncovered.
+- **Chats:** `eyes/talk.mjs` writes into a stand-in agent's transcript as the CLI would (words, steps, pictures,
+  subagents, background commands) and has the page code to look at a chat (`LOOK`, `scrollTo`, `press`). `t.frames`
+  looks at the last moment before each frame is painted, after the page's own observers.
 - **UI without a Rust build:** `eyes.mjs ui <dir>` (vite build, seconds), `up --dist <dir>`, then `reload`.
 - **Limits:** no OS menus, dialogs, tray, notifications or listening pill; a picture takes some
   tens of ms, so shorter glitches can be missed; frame times depend on the machine's load.

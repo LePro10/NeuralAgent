@@ -24,6 +24,8 @@ export interface AgentRef {
 export const TasksContext = createContext<{
   tasks: CvTask[];
   open?: (a: AgentRef) => void;
+  /** Shows what a shell or a monitor writes. */
+  output?: (t: CvTask) => void;
   /** Stops one background task; absent when the daemon cannot. */
   stop?: (t: CvTask) => void;
   canStop?: (t: CvTask) => boolean;

@@ -77,35 +77,38 @@
   /* A scrollbar that takes room takes it on both sides, out of the inset: the words stay on the prompt bar's
      line (13 px of the screen is a thin bar's width in WebKit; `max` for engines whose bar is wider than the inset). */
   .cc-scroll[data-bars="classic"] { --cc-bar: calc(13px / var(--na-zoom, 1)); scrollbar-gutter: stable both-edges; }
-  .cc-scroll[data-bars="classic"] > .cc-column { padding-inline: max(0px, calc(var(--cc-inset) - var(--cc-bar))); max-width: calc(var(--cc-measure) + 2 * max(0px, calc(var(--cc-inset) - var(--cc-bar)))); }
+  .cc-scroll[data-bars="classic"] .cc-column { padding-inline: max(0px, calc(var(--cc-inset) - var(--cc-bar))); max-width: calc(var(--cc-measure) + 2 * max(0px, calc(var(--cc-inset) - var(--cc-bar)))); }
+  .cc-sheet { display: flex; min-height: 100%; overflow: clip; }
   .cc-column {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     box-sizing: border-box;
     width: 100%;
     /* As wide as the prompt bar: message, rows, code and bar share both edges, and all words one x. */
+    min-width: 0;
     max-width: calc(var(--cc-measure) + 2 * var(--cc-inset));
-    min-height: 100%;
     margin-inline: auto;
     padding: var(--fg-space-5) var(--cc-inset) var(--fg-space-6);
   }
-  .cc-column--shell { min-height: 0; flex: 1 0 auto; }
+  /* (Its line is held in ChatScroll.tsx, in both engines the same way.) */
+  .cc-column--shell { min-height: 0; flex: 1 0 auto; overflow-anchor: none; }
   .cc-sentinel { height: 1px; flex: none; }
   .cc-older { margin-block-end: var(--fg-space-3); }
   .cc-transcript { flex: 1 0 auto; }
-  .cc-lead { padding-block-end: var(--fg-space-5); }
-  .cc-activity, .cc-thinking { margin-block-start: var(--fg-space-3); }
+  .cc-lead { padding-block-end: var(--fg-space-5); padding-inline-start: var(--fg-space-4); }
+  .cc-activity { margin-block-start: var(--fg-space-3); }
 
   /* The pane's header floats over the conversation: `--cc-top` keeps the first line clear of it. */
   .na-pane .cc-body { --cc-top: var(--na-head, 0px); }
   /* One place, one light. In a small tile the pane's edge says that Claude works, and at every size
      that it asks: the card then has no light of its own, so that Allow leads. */
-  .na-pane:not([data-size='l']):has(> .fg-ai-light.is-on) .cc-composer .fg-ai-light[data-tone='run'],
-  .na-pane:has(> .fg-ai-light.is-on) .cc-composer .fg-ai-light[data-tone='attention'] { display: none; }
+  .na-pane[data-lit]:not([data-size='l']) .cc-composer .fg-ai-light[data-tone='run'],
+  .na-pane[data-lit] .cc-composer .fg-ai-light[data-tone='attention'] { display: none; }
 
   /* Above the bar that says the agent has stopped. */
-  .cc-unsent { padding-block: var(--fg-space-4) 64px; }
-  .cc-unsent__words { display: block; max-height: 12em; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .cc-unsent { display: flex; flex-direction: column; gap: var(--fg-space-2); padding-block: var(--fg-space-4) 64px; }
+  .cc-unsent__words { padding: var(--fg-space-2) var(--fg-space-3); border-radius: var(--fg-radius-md); max-height: 12em; overflow-y: auto; background: var(--fg-fill-quaternary); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 
   .cc-jump { position: absolute; right: max(var(--cc-inset), calc(50% - var(--cc-measure) / 2)); bottom: var(--fg-space-3); z-index: 3; }
 
@@ -113,6 +116,15 @@
   .cc-transcript > .fg-agent-transcript__empty { flex: 1 1 auto; }
   .cc-empty { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 0; padding-block: var(--fg-space-6); }
 
+  /* Ended before a word was said: what happened, its last words, the code. */
+  .cc-over { display: flex; flex-direction: column; align-items: center; gap: var(--fg-space-2); max-width: 44ch; font-size: var(--fg-text-subhead); text-align: center; text-wrap: balance; user-select: text; }
+  .cc-over > p { color: var(--fg-label); }
+  .cc-over > code { max-width: 100%; color: var(--fg-label-secondary); font-family: var(--fg-font-mono); font-size: var(--fg-text-footnote); overflow-wrap: anywhere; }
+  .cc-over > span { color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); }
+  /* What another agent wrote, or the summary: under its label, not in Claude's own ink. */
+  .cc-aside { padding-inline-start: 28px; }
+  .cc-aside .fg-md, .cc-aside .fg-md p { color: var(--fg-label-secondary); }
+  .cc-live-output { align-self: start; justify-self: start; margin-inline-start: calc(-1 * var(--fg-space-2)); }
   .cc-empty .fg-chat-greeting__title { text-wrap: balance; }
   @container cc-view (max-width: 460px) {
     .cc-empty .fg-chat-greeting__title { font-size: var(--fg-text-headline); line-height: var(--fg-leading-headline); letter-spacing: var(--fg-tracking-headline); }
@@ -164,9 +176,19 @@
     .cc-transcript .fg-agent-turn__head:hover .fg-agent-turn__fold, .cc-transcript .fg-agent-turn__fold:focus-visible { opacity: 1; }
   }
   /* Words keep a readable measure; code, tables and rows use the whole column. */
-  .cc-say { max-width: none; }
+  .cc-transcript .fg-agent-msg { max-width: none; }
+  .cc-transcript .fg-agent-msg__thinking-body { max-width: 72ch; }
   .cc-say.has-copy { padding-inline-end: 0; }
+  /* On one line with the Copy of a block of code below it. */
+  .cc-say > .fg-agent-msg__actions { inset-inline-end: 10px; }
   .cc-say .fg-md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) { max-width: 72ch; }
+  /* A block stands a little further from the words around it than one paragraph from the next. */
+  .cc-say .fg-md > :is(div, blockquote):not(:first-child), .cc-say .fg-md > :is(div, blockquote) + * { margin-block-start: 1em; }
+  .cc-transcript .fg-md blockquote > * + * { margin-block-start: .6em; }
+  /* Arabic, Hebrew: each paragraph from its own side, in an answer that reads from the right all of it; code never. */
+  .cc-transcript .fg-md :is(p, h3, h4, h5, h6, li) { text-align: start; unicode-bidi: plaintext; }
+  [dir="rtl"] .fg-md table :is(td, th) { text-align: start; }
+  [dir="rtl"] .fg-code { direction: ltr; text-align: left; }
   /* A block of code or a table brings its own Copy to that corner. */
   .cc-say:has(> .fg-agent-msg__body > .fg-md > :first-child:not(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote)) > .fg-agent-msg__actions { display: none; }
   /* A finger has no hover: one Copy, under the end of the answer, not one beside every paragraph. */
@@ -175,6 +197,24 @@
     .cc-say > .fg-agent-msg__actions { display: none; }
     .cc-say--copy > .fg-agent-msg__actions { display: flex; position: static; margin: 2px 0 -6px -8px; }
   }
+
+  /* The running turn's last line: one row high, whatever stands in it. The next step takes its place, and
+     the footer once the turn is over, so none of them moves what is above. */
+  .cc-now { display: grid; grid-template-columns: var(--fg-row-glyph) minmax(0, max-content); align-items: center; column-gap: var(--fg-row-gap); height: var(--fg-row-h); color: var(--fg-label-secondary); font-size: var(--fg-text-subhead); line-height: var(--fg-leading-subhead); }
+  .cc-now > svg { justify-self: center; }
+  .cc-now > * { animation: cc-comes 160ms var(--fg-ease-out) backwards; }
+  .cc-now > .fg-ai-shimmer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: fg-ai-sweep var(--fg-ai-t-sweep) var(--fg-ai-ease-sweep) infinite, cc-comes 160ms var(--fg-ease-out) backwards; }
+  .cc-transcript .fg-agent-turn__footer { display: flex; align-items: center; min-height: var(--fg-row-h); margin-block-start: 0; }
+  .fg-agent-turn__body > :is(.fg-tool-step, .fg-cc-subagent, .fg-cc-subagent-group, .fg-ask-receipt) + :is(.cc-now, .fg-agent-turn__footer) { margin-block-start: calc(var(--fg-space-2) * -1); }
+
+  /* Words that have just come: their bullets come with them, and no caret waits after an answer that is whole. */
+  .cc-say--comes li { animation: cc-comes 380ms cubic-bezier(.2, .7, .2, 1) backwards; }
+  .cc-say--comes .fg-agent-msg__caret { display: none; }
+  .cc-say--comes .fg-agent-msg__body > .fg-md :last-child::after { content: none; }
+  @keyframes cc-comes { from { opacity: 0; } }
+
+  /* (The panel cuts off what is over its edge, and that took the top of the ring around the first button.) */
+  .cc-transcript .fg-cc-subagent__body:not(:has(.fg-cc-subagent__section-label)) { padding-block-start: 4px; }
 
   /* ── text inside rows ── */
   .cc-md { min-width: 0; }
@@ -198,7 +238,8 @@
   .cc-layer { background: var(--fg-window); }
   /* In a pane it stands on the pane's own ground: a page of this conversation, not another window. */
   .na-pane .cc-layer { padding-top: var(--na-head, 0px); background: var(--na-paper); }
-  .cc-layer { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 0; }
+  .cc-layer { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 0; outline: none; animation: cc-layer-in 180ms var(--fg-ease-out) backwards; }
+  @keyframes cc-layer-in { from { opacity: 0; transform: translateY(6px); } }
   .cc-layer--fixed { position: fixed; z-index: 60; padding-top: var(--fg-safe-top, 0px); }
   /* The phone's navigation bar carries the layer's title and Back: the layer lies under the bar
      (its pin is level 30 in the shell) and over the dock; 56px is the bar under the status bar. */
@@ -213,7 +254,10 @@
     padding: 0 var(--fg-space-3) 0 var(--fg-space-2);
     border-block-end: 1px solid var(--fg-separator);
   }
-  .cc-layer__title { display: flex; flex: 1 1 auto; align-items: baseline; gap: var(--fg-space-2); min-width: 0; font-size: var(--fg-text-subhead); }
+  /* Its title and its tools stand over the layer, too: that is still this pane. */
+  .na-pane[data-covered] .na-pane__head { z-index: 31; }
+  .cc-layer__bar > .cc-layer__title { padding-inline-start: var(--fg-space-1); }
+  .cc-layer__title { display: flex; flex: 1 1 auto; align-items: center; gap: var(--fg-space-2); min-width: 0; font-size: var(--fg-text-subhead); }
   .cc-layer__title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cc-layer__kind { flex: none; color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); }
   .cc-layer__body { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
@@ -255,9 +299,13 @@
   /* Column-wide: the height follows the aspect ratio, capped so a tall screenshot stays on screen. */
   .cc-img--full { max-height: min(480px, 70svh); }
   .cc-img--none { display: grid; width: 56px; height: 56px; place-items: center; color: var(--fg-label-tertiary); }
-  .cc-img__open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+  .cc-img__open { display: block; width: 100%; height: 100%; padding: 0; border: 0; outline: none; background: none; cursor: zoom-in; }
+  /* (The button fills the box, which cuts what is outside it.) */
+  .cc-img:has(> .cc-img__open:focus-visible) { outline: var(--fg-focus-ring-width) solid var(--fg-focus-ring-color); outline-offset: var(--fg-focus-ring-offset); }
   .cc-img__pic { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .cc-img__pic--contain { object-fit: contain; }
+  /* Never larger than it is: a 48 px icon stays sharp in the middle of its box. */
+  .cc-img__pic--contain { object-fit: scale-down; }
+  .cc-img__pic--clear { background: repeating-conic-gradient(color-mix(in srgb, var(--fg-system-gray) 86%, black) 0 25%, var(--fg-system-gray) 0 50%) 50% / 16px 16px; }
   .cc-img__loading { width: 100%; height: 100%; background: var(--fg-fill-tertiary); }
   .cc-img__failed {
     display: flex;
@@ -290,7 +338,9 @@
   /* ── the picture viewer: a full-screen layer in the window's own colours ── */
   .cc-viewer { position: fixed; inset: 0; display: flex; flex-direction: column; color: var(--fg-label); font-family: var(--fg-font-sans); }
   .cc-viewer__back { position: absolute; inset: 0; background: var(--fg-window); }
-  .cc-viewer__bar { position: relative; display: flex; align-items: center; gap: var(--fg-space-1); padding: 0 var(--fg-space-2) var(--fg-space-1); }
+  .cc-viewer__bar { position: relative; display: flex; align-items: center; gap: var(--fg-space-1); padding: max(8px, var(--safe-top, 0px)) var(--fg-space-2) var(--fg-space-1); }
+  /* The window's own buttons stand over it: their middle is 31 px down, they end 84 px in (desktop.css). */
+  .cc-viewer[data-lights] .cc-viewer__bar { box-sizing: border-box; height: calc(62px / var(--na-zoom, 1)); min-height: 44px; padding: 0 var(--fg-space-3) 0 calc(84px / var(--na-zoom, 1) + 10px); }
   .cc-viewer__title { flex: 1 1 auto; min-width: 0; padding-inline: var(--fg-space-2); font-size: var(--fg-text-footnote); }
   .cc-viewer__name { overflow: hidden; font-family: var(--fg-font-mono); text-overflow: ellipsis; white-space: nowrap; }
   .cc-viewer__meta { overflow: hidden; color: var(--fg-label-secondary); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
@@ -310,10 +360,16 @@
   .cc-viewer__btn:hover { background: var(--fg-fill-tertiary); }
   .cc-viewer__btn:disabled { opacity: 0.4; cursor: default; }
   .cc-viewer__btn--prev,
-  .cc-viewer__btn--next { position: absolute; top: 50%; translate: 0 -50%; background: var(--fg-fill-tertiary); }
+  .cc-viewer__btn--next { position: absolute; top: 50%; translate: 0 -50%; }
+  /* A zoomed picture runs under them: they have a ground of their own. */
+  .cc-viewer .cc-viewer__btn:is(.cc-viewer__btn--prev, .cc-viewer__btn--next) { background: var(--na-paper-field); box-shadow: 0 0 0 1px var(--na-line), var(--na-field-shadow); }
+  .cc-viewer .cc-viewer__btn:is(.cc-viewer__btn--prev, .cc-viewer__btn--next):disabled { visibility: hidden; }
   .cc-viewer__btn--prev { left: var(--fg-space-3); }
   .cc-viewer__btn--next { right: var(--fg-space-3); }
-  .cc-viewer__stage { position: relative; display: flex; flex: 1 1 0; align-items: center; justify-content: center; min-height: 0; overflow: hidden; touch-action: none; user-select: none; }
+  .cc-viewer__stage { position: relative; display: flex; flex: 1 1 0; align-items: center; justify-content: center; min-height: 0; padding: var(--fg-space-2) var(--fg-space-6) var(--fg-space-6); overflow: hidden; touch-action: none; user-select: none; }
+  /* The arrows have a gutter of their own beside the picture. */
+  .cc-viewer__stage[data-many] { padding-inline: calc(var(--fg-hit, 44px) + 2 * var(--fg-space-3)); }
+  .cc-viewer__pic { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
   .cc-viewer__failed { display: flex; flex-direction: column; align-items: center; gap: var(--fg-space-3); color: var(--fg-label-secondary); font-size: var(--fg-text-subhead); }
   .cc-viewer__loading { max-width: 90%; border-radius: var(--fg-radius-md); }
   .cc-viewer__nav { position: relative; display: flex; justify-content: center; gap: var(--fg-space-6); padding-top: var(--fg-space-1); }

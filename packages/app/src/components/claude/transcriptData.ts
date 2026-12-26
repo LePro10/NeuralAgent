@@ -271,6 +271,13 @@ export function planTitle(plan: string): string {
   return short(line.replace(/^#+\s*/, "").replace(/[*_`]/g, "").trim(), 80) || "Plan";
 }
 
+/** The plan under its name: without the first heading when that is the name. */
+export function planBody(plan: string): string {
+  const m = /^\s*#+[^\n]*(\n|$)/.exec(plan);
+  const rest = m ? plan.slice(m[0].length).trimStart() : plan;
+  return m && rest && !planTitle(m[0]).endsWith("…") ? rest : plan;
+}
+
 // ───────────── diffs ─────────────
 
 

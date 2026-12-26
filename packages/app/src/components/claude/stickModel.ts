@@ -140,6 +140,11 @@ export class StickModel {
     if (n > 0 && !this.pinned) this.unseen += n;
   }
 
+  /** The reader opened something: they read there, the view stays with them. */
+  read() {
+    this.pinned = false;
+  }
+
   pin() {
     this.pinned = true;
     this.unseen = 0;

@@ -327,6 +327,9 @@ export function agentTypeName(t?: string | null): string {
 /** The parent's tool result of a background launch is internal metadata, never shown. */
 export const isAsyncLaunch = (res?: Res) => metaOf(res)?.status === "async_launched" || /^Async agent launched successfully/i.test(res?.text ?? "");
 
+/** A command or a monitor that runs on in the background: its result is the CLI's note to Claude, never shown. */
+export const isBackground = (res?: Res) => !!metaOf(res)?.background_task_id || /^(Command (running in background|was manually backgrounded|did not complete within)|Monitor started)/i.test(res?.text ?? "");
+
 /** Only our own uploads (`…/uploads/<chat>/<time>-<name>`): a path the owner typed stays a path. */
 const UPLOADED = /"[^"\n]*[\\/]uploads[\\/][^"\n]*?\d{13}-[^"\n]+"|(?<![\S])(?!\w+:\/\/)\S*[\\/]uploads[\\/]\S*?\d{13}-\S+/g;
 

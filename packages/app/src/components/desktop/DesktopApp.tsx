@@ -113,7 +113,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const win = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     document.documentElement.dataset.shell = "desktop";
-    return () => void delete document.documentElement.dataset.shell;
+    return () => void (document.documentElement.dataset.shell === "desktop" && delete document.documentElement.dataset.shell);
   }, []);
   // What the page stands beside: nothing, in a narrow window (there the sidebar comes over it).
   const noColumn = side.over || side.collapsed;
