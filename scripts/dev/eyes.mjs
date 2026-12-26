@@ -307,6 +307,7 @@ export async function startApp(name, { boot } = {}) {
     NEURALAGENT_DAEMON_BIN: daemon,
     NEURALAGENT_TELEMETRY: "0",
     NEURALAGENT_RELAY: "http://127.0.0.1:9",
+    NEURALAGENT_UPDATE_URL: "http://127.0.0.1:9",
     ...(s.glass ? { NEURALAGENT_GLASS: s.glass } : {}),
     ...(s.front ? { NEURALAGENT_EYES_FRONT: "1" } : {}),
     ...(s.dist ? { NEURALAGENT_EYES_DIST: s.dist } : {}),
