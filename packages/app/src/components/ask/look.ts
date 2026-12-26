@@ -163,13 +163,16 @@ export function look(root: HTMLElement): Look {
   const row = root.querySelector(ACTIONS) ?? root;
   const buttons = [...row.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().height > 0);
   const v = windowBox();
+  const { left, top, right, bottom, height } = root.getBoundingClientRect();
   // A button is there whole, or it is not there.
-  const cut = buttons.some((b) => {
+  let cut = buttons.some((b) => {
     const r = b.getBoundingClientRect();
     return r.top < v.top - 1 || r.bottom > v.bottom + 1 || r.left < v.left - 1 || r.right > v.right + 1;
   });
+  // A row of a page that scrolls (the Agents page) is somewhere else, not cut off: the page brings it back.
+  const far = cut && !!root.parentElement && boxesOf(root.parentElement, new Map(), v).some((b) => b.el && b.y === "scroll" && b.bottom - b.top >= height);
+  if (far) cut = false;
   // (Under the answers there is only the card's edge.)
-  const { left, top, right, bottom } = root.getBoundingClientRect();
   const end = Math.max(...buttons.map((b) => b.getBoundingClientRect().bottom), top + 24);
-  return { ...text, behind: endBehind(root), lost: text.lost + (cut ? 1 : 0), cover: coveredAt(root, { left, top, right, bottom: Math.min(bottom, end + 12) }, 44, 12) ?? buttons.reduce<Element | null>((on, b) => on ?? coveredAt(root, b.getBoundingClientRect(), 14, 3), null) };
+  return { ...text, away: text.away || far, behind: endBehind(root), lost: text.lost + (cut ? 1 : 0), cover: coveredAt(root, { left, top, right, bottom: Math.min(bottom, end + 12) }, 44, 12) ?? buttons.reduce<Element | null>((on, b) => on ?? coveredAt(root, b.getBoundingClientRect(), 14, 3), null) };
 }
