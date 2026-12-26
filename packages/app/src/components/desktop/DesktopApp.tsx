@@ -2,18 +2,20 @@
 // a toolbar row that belongs to the page on screen, and the page itself. Everything a phone
 // shares (alerts, calls, tray, shared sheets) lives in App.tsx and arrives as `shared`.
 //
-//   toolbar   floats over the content (no surface of its own): sidebar toggle · back + title (from
-//             the page, PageFrame.tsx) · the slot a workspace fills with its title or tabs and its
-//             actions (`<InToolbar>`) · the page's actions · the "needs you" capsule (NeedsYou.tsx),
-//             only while the sidebar, which says the same, is tucked away
-//   content   the whole height of the window, running on under the toolbar: a page framed by
-//             `DesktopPageFrame`, or one that lays itself out (a workspace, Neural)
+//   sidebar   paper; its toggle stands beside the window's own buttons, in one place whether the
+//             sidebar is there or not
+//   content   one kind of thing: a pane of paper with a bare title at the start of its head and one
+//             group of tools at the end; what scrolls fades out under the head. A page brings its pane
+//             (`DesktopPageFrame`), a workspace a wall of them, Neural lays itself out
+//   toolbar   has no surface: it is the head of what lies under it. Back + title (from the page,
+//             PageFrame.tsx) · the slot a workspace fills (`<InToolbar>`) · the page's tools · the
+//             "needs you" button (NeedsYou.tsx), only while the sidebar, which says the same, is away
 //
 // Layout notes: docs/notes/redesign.md; styles: desktop.css.
 import { CoreDialog, useCoreAvailable } from "../CoreDialog";
 import type { Workspace } from "@neuralagent/protocol";
 import { PageFrameContext } from "@neuralagent/ui";
-import { AGENT_STATUS_LABEL, AppShell, ArrowClockwiseIcon, Banner, Button, EmptyState, FolderBadgePlusIcon, SidebarToggle, ToolbarTitle } from "fluid-goo";
+import { AGENT_STATUS_LABEL, AppShell, ArrowClockwiseIcon, Banner, Button, EmptyState, FolderBadgePlusIcon, SidebarToggle } from "fluid-goo";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AgentsDashboard } from "../AgentsDashboard";
@@ -27,7 +29,6 @@ import { ZoomControl } from "../ZoomControl";
 import { HOME, LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
 import { openAgentOnDesktop } from "../../lib/openAgent";
 import { ShellSlotsProvider } from "../../lib/shellSlots";
-import { panes } from "../../lib/layout";
 import { useClient, useDaemon, usePlatform, useUi } from "../../lib/store";
 import { MOVED_TO_SETTINGS, closeSettings, openSettings as showSettings, useSettingsRoute } from "../../lib/settingsRoute";
 import { attention, failureKey, nextAway, rowMark, sortWorkspaces, visibleSessions } from "./attention";
@@ -35,6 +36,7 @@ import { NeedsYouCapsule } from "./NeedsYou";
 import { DesktopPageFrame, FrameHostContext, TitleText, type FrameHost } from "./PageFrame";
 import { Palette } from "./Palette";
 import { useSettling } from "./settling";
+import { useSidebarSlide } from "./slide";
 import { SidebarFoot, SidebarHead, SidebarNav, useAddWorkspace } from "./Sidebar";
 import { useWindowKeys } from "./shortcuts";
 import { useSidebarState } from "./sidebarState";
@@ -98,6 +100,12 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const side = useSidebarState();
   // The sidebar's slide and window resizes: no scrollbar flashes in the content meanwhile (R12).
   const pageBox = useRef<HTMLDivElement>(null);
+  const win = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.shell = "desktop";
+    return () => void delete document.documentElement.dataset.shell;
+  }, []);
+  useSidebarSlide(win, side.collapsed);
   useSettling(pageBox, side.collapsed, 800);
   // Toasts land where nothing is to press (the sidebar's empty foot first).
   useToastPlace();
@@ -133,9 +141,6 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
       .map(failureKey);
     setSeenFailures((old) => (keys.every((k) => old.has(k)) ? old : new Set([...old, ...keys])));
   }, [state?.sessions, state?.layouts, current, onAgents]);
-  // Only a lone pane runs on under the toolbar; over a wall its symbols stand on the window itself.
-  const layout = current && state?.layouts[current.id];
-  const wall = !!layout && (layout.tabs.length > 1 || panes(layout.tabs[0]!.root).length > 1);
   const wants = useMemo(() => attention(state, current?.id, { inFront: onAgents, seenFailures }), [state, current?.id, onAgents, seenFailures]);
   const walk = useRef(new Set<string>());
   const openAgent = useCallback(
@@ -223,12 +228,16 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
         <ShellSlotsProvider toolbar={toolbar}>
           {/* Reduced motion reaches every motion component of the pages, not only CSS. */}
           <MotionConfig reducedMotion="user">
+            {/* (`off`: the controls on the paper are flat; what floats out of the window has its own scope.) */}
+            <div ref={win} className="na-window" data-fg-glass="off">
             <AppShell
               className="na-desk"
               style={OLD_SPACING}
               // macOS draws the window buttons over the top-left corner (desktop.css leaves them room).
               data-lights={platform.trafficLights || undefined}
               toolbarStyle="floating"
+              // The window never gets as narrow as a phone: the sidebar stays a column (sidebarState.ts).
+              breakpoint="sm"
               sidebarWidth={SIDEBAR_WIDTH}
               sidebarCollapsed={side.collapsed}
               onSidebarCollapsedChange={side.setCollapsed}
@@ -237,10 +246,10 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               sidebarFooter={<SidebarFoot settingsOpen={settingsOpen} onSettings={() => openSettings()} />}
               header={
                 <>
-                  <span className="na-bar__lights" aria-hidden />
-                  <SidebarToggle plain={wall} />
+                  <SidebarToggle plain />
+                  <span className="na-bar__corner" aria-hidden />
                   <div ref={setLead} className="na-bar__lead">
-                    {!ownTitle && fallbackTitle && <ToolbarTitle><TitleText title={fallbackTitle} /></ToolbarTitle>}
+                    {!ownTitle && fallbackTitle && <TitleText title={fallbackTitle} />}
                   </div>
                   {/* The workspace's tabs and actions land here; on a page it is the window's drag space. */}
                   <div ref={setToolbar} className="na-bar__slot" data-tauri-drag-region />
@@ -262,6 +271,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
                 </div>
               </OfflineContext.Provider>
             </AppShell>
+            </div>
             <Palette
               open={palette}
               onOpenChange={setPalette}

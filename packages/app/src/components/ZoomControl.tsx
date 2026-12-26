@@ -18,6 +18,8 @@ export function ZoomControl() {
 
   // The setting is the one source of truth: every change (here, in Settings, at start) goes through it.
   useEffect(() => {
+    // The window's own buttons keep their size: what makes room for them needs to know (desktop.css).
+    document.documentElement.style.setProperty("--na-zoom", String(zoom ? scale : 1));
     if (zoom) void Promise.resolve(zoom(scale)).catch((e) => console.warn("zoom", e));
   }, [zoom, scale]);
 
