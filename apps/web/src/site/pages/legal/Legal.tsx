@@ -10,7 +10,7 @@ export function Legal({ page }: { page: string }) {
 
   return (
     <SiteFrame current={`/${doc.slug}/`}>
-      <PageHead title={doc.title} lead={doc.blurb}>
+      <PageHead title={doc.title} lead={doc.blurb} small>
         <nav className="lg-docs" aria-label="Legal documents">
           {ORDER.map((slug) => (
             <a key={slug} href={`/${slug}/`} aria-current={slug === doc.slug ? "page" : undefined}>{DOCS[slug].title}</a>

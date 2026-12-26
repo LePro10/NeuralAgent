@@ -1,7 +1,7 @@
 // The window in the room (../place.ts) as markup: a pane of glass, the landscape behind it, and frosted glass on it. Styles: ../place.css.
 //   <Pane>…</Pane>            a pane with the view of this page's hour (PLACE.pages); what stands in it stands on the view
 //   <Pane hour="blue">        the view at another hour
-//   <Frost>…</Frost>          in a pane: frosted glass for a part of the app (`glass-*` pictures, which have no ground)
+//   <Frost />                 in a pane: frosted glass for a part of the app (`glass-*` pictures, which have no ground); the parts: Things.tsx
 //   <Sheet>                   the page's text, on the paper of the room
 // Frosted glass is prepared in the picture: a small blurred copy of the same landscape lies over the pane at exactly the same place and is
 // cut out where the glass is frosted. Nothing is blurred while somebody scrolls, and it looks the same in every browser.
@@ -40,7 +40,7 @@ export function View({ hours, soft, tall, near, first, sizes = "(min-width: 1000
     </picture>
   );
   return (
-    <div className="view" aria-hidden="true">
+    <div className={tall ? "view view--tall" : "view"} aria-hidden="true">
       {(hours ?? own).map((h, i) => (
         <div className="sky" data-hour={h} key={h}>
           {one(h, i, "sky__far")}

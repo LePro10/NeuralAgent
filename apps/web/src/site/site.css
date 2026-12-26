@@ -2,6 +2,7 @@
    Pages add their own next to it. System fonts: the site is set in the visitor's own, like the app. Colours come from place.ts. */
 @import "./place.css";
 @import "./frame/device.css";
+@import "./frame/things.css";
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--ground); }

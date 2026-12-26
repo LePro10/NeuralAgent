@@ -1,9 +1,9 @@
 // /security/: the sealed-in-transit walkthrough with every exact fact, the honest limits, what leaves your computer.
-// Clarity first: one question travels in four steps; the first and the last are the app itself, the two between are what is on the wire.
+// Clarity first: one question (it stands in the window above) travels in four steps: its words, what is on the wire twice, and the phone.
 import { Fragment } from "react";
 import { Sheet } from "../../frame/Place";
 import { SiteFrame } from "../../frame/SiteFrame";
-import { Phone, Picture } from "../../frame/Device";
+import { ThingPane } from "../../frame/Things";
 import { CIPHER_HEX, FACTS, LEAVES, LIMITS, NONCE_HEX, PLAIN, SEAL_STEPS, group4 } from "../../content/security";
 import { Column, PageHead } from "../shared/PageHead";
 
@@ -17,9 +17,9 @@ const iv = new Uint8Array(12); iv[11] = 1; // 96-bit counter nonce, counter 1
 const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode("${PLAIN}"));
 console.log([...new Uint8Array(sealed)].map((b) => b.toString(16).padStart(2, "0")).join(""));`;
 
-/** What there is to see at each step: the app's own question, the bytes it becomes, what the relay can read, the phone. */
+/** What there is to see at each step: the question as it is, the bytes it becomes, what the relay can read, and the question again on the phone. */
 function Figure({ i }: { i: number }) {
-  if (i === 0) return <div className="sc-card"><Picture name="glass-ask" w={357} h={252} alt="The question in the window: Claude wants to run a command, npm test. Deny or Allow." /></div>;
+  if (i === 0) return <p className="sc-plain">{PLAIN}</p>;
   if (i === 1)
     return (
       <div className="sc-wire">
@@ -39,7 +39,7 @@ function Figure({ i }: { i: number }) {
         </dl>
       </div>
     );
-  return <Phone className="sc-phone"><Picture name="chat-ask" w={360} h={780} alt="The same question on the phone, with Deny and Allow." /></Phone>;
+  return <ThingPane name="question" hour="night" />;
 }
 
 function Journey() {
@@ -133,7 +133,7 @@ function Leaves() {
 export function Security() {
   return (
     <SiteFrame current="/security/">
-      <PageHead title="Sealed on the way." lead="What your agents ask travels to your phone sealed. The relay in between reads the address, never the letter." />
+      <PageHead title="Sealed on the way." lead="What your agents ask travels to your phone sealed. The relay in between reads the address, never the letter." thing="ask" />
       <Sheet className="sc">
         <Journey />
         <Facts />

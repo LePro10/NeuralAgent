@@ -8,12 +8,14 @@ no switch), and in it one window: a pane of glass with one landscape behind it. 
 1. **`src/site/place.ts` is the only file that says what the place is**: photographs, the hour of each page by day and on a dark
    system, the room's colours, glass, buttons, corners. Another place = other values there and other `hour-*` pictures.
 2. A page: `<SiteFrame current="/features/">` (room, header, footer; the hour comes from `PLACE.pages`), in it `<PageHead>` (words on
-   the left, the window on the right; `inside` puts something into the window) and `<Sheet>` (text on the paper) with `<Column>` parts.
-3. `<Pane>` is the window: the view sharp, a polished edge, and the light of its hour on the wall around it (`--glow`). A part of the
-   app in it stands on `<Frost>` as a `glass-*` picture (no ground).
+   the left, the window on the right with `thing="ask"`: what the page is about; `small` for pages that are only read; neither: the bare
+   view, only on 404) and `<Sheet>` (text on the paper) with `<Column>` parts.
+3. `<Pane>` is the window: the view sharp, a polished edge, and the light of its hour on the wall around it (`--glow`). Where the landscape
+   stands in it follows from the pane's size alone: skyline at `--hz` of its height, the lonely hill at `--bx` of its width.
+   What can stand in it is in `frame/Things.tsx` (window, half window, question, agents, chat, two phones): the same glass on every page.
 4. Pressed first: `.pill`; second: `.pill.pill--quiet`; both in `.actions` (or `<Actions />`); a word that leads on: `.more`.
-5. Frosted glass is prepared, never `backdrop-filter`: a small blurred copy (`hour-*-soft`) lies over the pane at exactly the same
-   place and is cut out (`clip-path`) where the glass is frosted. After every change of a photograph: `node scripts/site-place.mjs`.
+5. Frosted glass is prepared, never `backdrop-filter`: a small blurred copy (`hour-*-soft`, brighter by day, dimmer from the blue hour on)
+   lies over the pane at exactly the same place and is cut out (`clip-path`) where the glass is frosted. After every change of a photograph: `node scripts/site-place.mjs`.
 6. Depth (`depth.ts`): far, near and glass move a few pixels against each other with the mouse, never with the scroll.
 7. Between pages `@view-transition` keeps the window: it takes its new place and light (`place.css`, `.pane--first`).
 8. `/demo/`: the header and the view come in the HTML (`render.tsx`), the rest is `src/demo/stage.tsx`; the app inside is untouched,
@@ -28,7 +30,7 @@ no switch), and in it one window: a pane of glass with one landscape behind it. 
   visitor's system, version in the footer, copy buttons, old hashes).
 - **Style**: `src/site/place.css` (room, window, buttons, header, footer; only classes, the demo uses it too), `tokens.css`
   (fonts, shadows, the one left edge `--edge`), `site.css` (type), `frame/device.css` (the window and the iPhone).
-- **Frame** `src/site/frame/`: `SiteFrame` (header, footer, `Actions`), `Place` (`Pane`, `Frost`, `Sheet`), `Device` (`Window`, `Phone`,
+- **Frame** `src/site/frame/`: `SiteFrame` (header, footer, `Actions`), `Place` (`Pane`, `Frost`, `Sheet`), `Things` (what stands in the window), `Device` (`Window`, `Phone`,
   `Picture`), `Copy`, `Mark`. Links: `FRAME_NAV` / `FRAME_FOOTER` in `site/content.ts`.
 - **Start page** `src/site/landing/`: `Landing.tsx` (all words) and `landing.css`; its window changes with `hours.ts`. Other pages:
   `src/site/pages/<name>/`. Facts (agents, FAQ, spec, security) in `src/site/content/*`. The questions are
@@ -47,18 +49,22 @@ three agents on its website (Fix the login, Add dark mode, Make it work on phone
 
 ## The start page: one window that changes
 The window is the app; then it becomes the question, the list of the thirteen agents and the phone. The day passes behind it (noon,
-golden, blue, night), and with the night the light goes out in the room.
+golden, blue, night; on a dark system blue, late, moon, night), and with the night the light goes out in the room.
 - **Two layouts, one markup** (`landing/`): from 1000 x 600 px with a script and without reduced motion (`ONE` in `place.ts`, the same
-  condition in `landing.css`) there is one pane: it stands still, the words go by, and when the next words come (`hours.ts` sets
-  `data-now`) it changes its shape, place and hour in its own time. Else every screen has a pane of its own; that needs no script.
-- In the one pane the landscape is `position: fixed` and the pane is a hole in front of it. So nothing around it may become the
-  containing block of fixed things: no transform, filter, `will-change`, `container-type` on `.stage`, `.pane--one`, `.part`, `.frost`.
-- **Landscape**: `hour-{noon,golden,blue,night}{,-small,-tall}.webp`, made by `scripts/site-landscape.py` from four panoramas of
+  condition in `landing.css`) there is one pane. The words rest beside it, and when the next ones come (`hours.ts` sets `data-now`) it clears
+  to the view, changes its shape, place and hour in its own time, and the next part appears. Else every screen has a pane of its own; that
+  needs no script, and there the end of the page is night in plain markup (`.dim`).
+- **One clock**: only six registered properties move (`--pw --ph --px --pr --bx --hz`, `MOVES` in `place.ts`); place, edge, shadow and view
+  are worked out from them in the same frame. Never give one of these parts a transition of its own, or they part when the computer is busy.
+- **Words and window never share a place**: old words go first (0.14 s), new ones come when the pane has left their side (0.62 s).
+  The later pictures are decoded while the first screen is read (`hours.ts`, `ready`).
+- **Landscape**: `hour-{noon,golden,blue,late,moon,night}{,-small,-tall}.webp`, made by `scripts/site-landscape.py` from four panoramas of
   Poly Haven (https://polyhaven.com, CC0; photographs Greg Zaal, processing Jarod Guest): `qwantani_noon`, `qwantani_sunset`,
-  `qwantani_dusk_2`, `qwantani_moonrise`. A lens of 58 degrees, so the far shore stands large in the window.
-- **Glass**: `glass-*` are the app without a background (`pnpm site:pictures glass-window glass-ask glass-next glass-phone glass-agents`);
-  `glass-window` has thin paper, the page frosts the view behind it where the papers lie (`PAPERS` in `Landing.tsx`; `RECTS=1` prints
+  `qwantani_dusk_2` (blue, late), `qwantani_moonrise` (moon, night; the land in moonlight and the glimmer on the lake are graded). A lens of 58 degrees, so the far shore stands large in the window.
+- **Glass**: `glass-*` are the app without a background (`pnpm site:pictures glass-window glass-ask glass-next glass-phone glass-question glass-chat glass-agents`);
+  `glass-window` has thin paper, the page frosts the view behind it where the papers lie (`PAPERS` in `Things.tsx`; `RECTS=1` prints
   them). On a phone the four agents of the window stand as a list (`glass-agents`).
+  Pale words of the app are made darker (by day) or lighter (at night) in these pictures until they reach 4.5:1 on the glass (`readable`).
 
 ## Pictures, film and share cards
 ```
@@ -76,7 +82,7 @@ sharp at 7 times its size, without its own hairline: the page draws the edge. A 
 ## Rules
 - Scrolling only scrolls. Movement plays in time, once, and rests; the first picture is there from the
   first paint. Reduced motion and data saver get the last picture.
-- One time everywhere: 12:05 (`NOON_TIME` in the script, the status bar in `frame/Device.tsx`). Two phones on the page at most.
+- One time everywhere: 12:05 (`NOON_TIME` in the script, the status bar in `frame/Device.tsx`); only the phone of "Good night" says 22:40. Two phones on the page at most.
 - What the page says about code: NeuralAgent keeps it on the computer. Not more: the agents talk to their own providers.
 - Only the real product; a word in a picture is at least 13 px on the page (a close-up instead of small
   print). The iPhone is 393 x 852 pt in a 432.2 x 891.2 pt body and is never cropped.

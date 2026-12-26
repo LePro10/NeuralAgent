@@ -4,29 +4,32 @@
 // it into the head of every public page as custom properties (`placeCss`), place.css uses them, frame/Place.tsx draws them.
 // Manual: docs/notes/website.md.
 
-export type Hour = "noon" | "golden" | "blue" | "night";
+export type Hour = "noon" | "golden" | "blue" | "late" | "moon" | "night";
 export type Look = "light" | "dark";
 
 export const PLACE = {
   /** Files in media/: `hour-<name>.webp` (2880 x 1800), `-small` (1600), `-tall` (984 x 2000, for a pane as narrow as a phone), `-soft` (behind frosted glass). */
   file: "hour",
-  /** What stays in view when the pane has another shape than the picture (object-position). */
-  at: "38% 72%",
+  /** The picture in a pane (place.css, .sky): its skyline stands at `hz` of the pane's height, the lonely hill at `bx` of its width. Every pane may
+      say others (--hz, --bx): the app's words stand in the sky, the shore stays open under them. */
+  hz: 0.66, bx: 0.52,
   /** Every photograph: its colours from top to bottom, there before the picture is, and the light it throws into the room. */
   hours: {
     noon: { wash: ["#2c5fa3", "#5b9dd0", "#b5d9ec", "#8a8f9c", "#2f8290", "#8f6c37"], glow: "38 92 158" }, // token-ok
     golden: { wash: ["#5d5b6d", "#a98f73", "#d39a4e", "#c8924c", "#5c4a42", "#2a160b"], glow: "168 96 28" }, // token-ok
     blue: { wash: ["#48386b", "#7c5479", "#b56a78", "#4c3a68", "#5f4a86", "#1b1322"], glow: "112 58 120" }, // token-ok
-    night: { wash: ["#020a22", "#05215a", "#1a4576", "#33383c", "#0b2148", "#2a2418"], glow: "20 62 128" }, // token-ok
+    late: { wash: ["#171d4a", "#2c2f66", "#6b4a63", "#141a44", "#2c2f66", "#07070d"], glow: "58 56 128" }, // token-ok
+    moon: { wash: ["#133361", "#22568c", "#4f86a6", "#33496c", "#14243f", "#22365c"], glow: "34 84 142" }, // token-ok
+    night: { wash: ["#01040f", "#07224d", "#24506f", "#15254a", "#0a1730", "#0c1a38"], glow: "20 62 128" }, // token-ok
   } satisfies Record<Hour, { wash: string[]; glow: string }>,
-  /** On a dark system every hour is a later one, up to the night. */
-  dark: { noon: "golden", golden: "blue", blue: "night", night: "night" } satisfies Record<Hour, Hour>,
+  /** On a dark system every hour is a later one, up to the night. (From the blue hour on, the glass is dark and the ink on it light.) */
+  dark: { noon: "blue", golden: "late", blue: "moon", late: "moon", moon: "night", night: "night" } satisfies Record<Hour, Hour>,
   /** The hour of each page. The start page names one for each of its screens. `/` and what its two buttons lead to are the same light. */
   pages: {
     "/": ["noon", "golden", "blue", "night"],
     "/download/": ["noon"], "/demo/": ["noon"],
-    "/features/": ["golden"], "/security/": ["blue"], "/changelog/": ["noon"],
-    "/imprint/": ["blue"], "/privacy/": ["blue"], "/terms/": ["blue"],
+    "/features/": ["blue"], "/security/": ["golden"], "/changelog/": ["noon"],
+    "/imprint/": ["noon"], "/privacy/": ["noon"], "/terms/": ["noon"],
     "/404": ["night"],
   } satisfies Record<string, Hour[]> as Record<string, Hour[]>,
 };
@@ -53,7 +56,7 @@ const TOKENS: Record<Look, Record<string, string>> = {
   },
 };
 /** The same everywhere: the pane's corner, the corner of a part of the app in it, the width of the polished edge, the widest text. */
-const SHAPE = { "r-pane": "34px", "r-card": "24px", rim: "5px", "sheet-width": "1240px" };
+const SHAPE = { "r-pane": "34px", "r-card": "24px", rim: "5px", "sheet-width": "1720px" };
 
 const HOURS = Object.keys(PLACE.hours) as Hour[];
 /** The hour a page shows on this look. */
@@ -61,6 +64,11 @@ export const hourOf = (h: Hour, look: Look): Hour => (look === "dark" ? PLACE.da
 
 /** Where the start page is one pane that changes, instead of a pane for each screen: with a script, and room for words beside it (landing.css). */
 export const ONE = "(min-width: 1000px) and (min-height: 600px) and (scripting: enabled) and (prefers-reduced-motion: no-preference)";
+
+/** What the one pane moves by. Registered, so that they run in time; everything else about it (its place, corner, edge, and where the landscape
+    stands in it) is worked out from these in the same frame: one clock, nothing can come apart. */
+const MOVES = [["pw", "length", "0px"], ["ph", "length", "0px"], ["px", "length", "0px"], ["pr", "length", "0px"], ["bx", "number", "0.52"], ["hz", "number", "0.66"]]
+  .map(([n, syntax, first]) => `@property --${n}{syntax:"<${syntax}>";inherits:true;initial-value:${first}}`).join("");
 
 /** All of the above as custom properties. A page follows the system; `data-appearance` on <html> (the demo's menu) goes before it. */
 export function placeCss(): string {
@@ -73,7 +81,7 @@ export function placeCss(): string {
   const all = (at: string, look: Look) => `${at}{${list(TOKENS[look])}${sky(look)}}`;
   // Early in the head, so a browser knows in time that this page takes part in the passage from the last one.
   const passage = "@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}";
-  // On the start page the last screen is night: the light goes out in the room as well.
-  const night = `@media ${ONE}{.home[data-now="3"]{${list(TOKENS.dark)}}}`;
-  return `${passage}:root{--at:${PLACE.at};${list(SHAPE)}}${all(":root", "light")}@media (prefers-color-scheme: dark){${all(":root", "dark")}}${all(':root[data-appearance="light"]', "light")}${all(':root[data-appearance="dark"]', "dark")}${night}`;
+  // On the start page the last screen is night: the light goes out in the room as well; where every screen has a pane of its own, in the page's end.
+  const night = `.home .dim,.home .foot{${list(TOKENS.dark)}}@media ${ONE}{.home :is(.dim,.foot){${Object.keys(TOKENS.dark).map((k) => `--${k}:inherit;`).join("")}}.home[data-now="3"]{${list(TOKENS.dark)}}}`;
+  return `${passage}${MOVES}:root{--hz:${PLACE.hz};--bx:${PLACE.bx};${list(SHAPE)}}${all(":root", "light")}@media (prefers-color-scheme: dark){${all(":root", "dark")}}${all(':root[data-appearance="light"]', "light")}${all(':root[data-appearance="dark"]', "dark")}${night}`;
 }

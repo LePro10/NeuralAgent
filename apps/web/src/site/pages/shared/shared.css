@@ -5,15 +5,22 @@
 .pg-words .lead a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 .pg-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 26px; }
 .sheet .pg-actions { justify-content: start; }
-.pg-head .pane { height: clamp(230px, 64vw, 460px); }
-.pg-head .pane__in { display: grid; place-content: center; }
+.pg-head { justify-items: center; }
+.pg-head .pane:not(.part) { width: 100%; height: clamp(230px, 64vw, 460px); }
+.pg-head--small .pane:not(.part) { grid-row: 1; width: 116px; height: 88px; --r: 22px; --rim: 3px; }
 @media (min-width: 900px) {
-  .pg-head { grid-template-columns: minmax(0, 1fr) clamp(430px, 47vw, 900px); gap: clamp(36px, 4.5vw, 100px); align-items: center; padding-top: 20px; }
+  .pg-head { justify-items: stretch; grid-template-columns: minmax(0, 1fr) clamp(430px, 47vw, 900px); gap: clamp(36px, 4.5vw, 100px); align-items: center; padding-top: 20px; }
   .pg-words { text-align: left; }
   .pg-words h1 { font-size: clamp(50px, 5.1vw, 104px); }
   .pg-words .lead { margin-inline: 0; }
   .pg-words :is(.pg-actions, .actions) { justify-content: start; margin-inline: 0; }
-  .pg-head .pane { height: clamp(380px, 62svh, 720px); --r: 40px; }
+  .pg-head .pane.pane { width: 100%; height: clamp(420px, 100svh - 150px, 760px); --r: 40px; }
+  /* The window of the app has its own shape. */
+  .pg-head .part--half.part--half { width: min(100%, (100svh - 124px) * 1.0261); height: auto; aspect-ratio: 708 / 690; justify-self: end; --r: 30px; }
+  .pg-head .part--ask { --cw: min(70cqw, 600px); --ct: 7.5cqw; }
+  .pg-head :is(.part--agents, .part--chat) { --cw: min(55.5cqh, 86cqw); --ct: calc((100cqh - var(--cw) * var(--cr)) / 2); }
+  .pg-head--small { grid-template-columns: minmax(0, 1fr) auto; padding-top: clamp(28px, 6svh, 64px); }
+  .pg-head--small .pane.pane { grid-row: auto; width: 300px; height: 216px; --r: 34px; --rim: 4px; }
 }
 .pg-h2 { margin: 0; font-size: clamp(28px, 1.4rem + 1.2vw, 40px); line-height: 1.1; letter-spacing: -0.03em; }
 .pg-h2 + .lead { margin-top: 10px; }
@@ -30,5 +37,11 @@
 .copy .pill { min-height: 44px; min-width: 88px; padding: 0 20px; font-size: 15px; }
 .block { margin: 0; padding: 20px 22px; border-radius: 22px; background: var(--fill); overflow-x: auto; }
 .block code { padding: 0; background: none; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
-/* 404: nothing stands in the window. */
-.nf .pg-head .pane { height: clamp(300px, 76svh, 860px); }
+/* A line that opens (questions, the systems of the download page). */
+.ft-q { border-top: 1px solid var(--line); }
+.ft-q:last-child { border-bottom: 1px solid var(--line); }
+.ft-q summary { position: relative; display: flex; align-items: center; min-height: 60px; padding: 12px 40px 12px 0; font-size: 19px; font-weight: 600; letter-spacing: -0.017em; cursor: pointer; list-style: none; } /* token-ok */
+.ft-q summary::-webkit-details-marker { display: none; }
+.ft-q summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; border: solid var(--faint); border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); transition: transform 0.25s; }
+.ft-q[open] summary::after { transform: translateY(-20%) rotate(-135deg); }
+.ft-q p { max-width: 42rem; padding: 0 0 22px; color: var(--soft); font-size: 17px; line-height: 1.5; text-wrap: pretty; }

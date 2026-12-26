@@ -161,6 +161,11 @@ html[data-stage] .na-boot {
 /* The window is the site's pane (site/place.css .pane): the view lies behind the app, whose ground is clear. */
 .stage-pane { --r: calc(26px * var(--s)); --rim: 4px; height: 100%; }
 .stage-back { display: contents; }
+/* The view stands open while the app starts and stays open in the title bar; under the app's panels it is frosted, so the gaps between them are calm. */
+.stage-pane { --bx: 0.36; --hz: 0.6; }
+.stage-frost { position: absolute; z-index: -1; inset: 0; -webkit-mask: linear-gradient(transparent 4%, #000 10%); mask: linear-gradient(transparent 4%, #000 10%); opacity: 0; transition: opacity 500ms; } /* token-ok: a mask */
+.stage-frost .frost { clip-path: none; }
+.stage-back:has(~ .win .stage-screen[data-live="true"]) .stage-frost { opacity: 1; }
 .stage-pane .scrim { position: absolute; z-index: -1; inset: 0 0 auto; height: 13%; background: linear-gradient(var(--frost-top), var(--frost-top)), linear-gradient(var(--frost-top) 50%, transparent); -webkit-mask: linear-gradient(#000 50%, transparent); mask: linear-gradient(#000 50%, transparent); } /* token-ok: a mask */
 .stage-pane .win { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
 .stage-pane .win::after { display: none; }

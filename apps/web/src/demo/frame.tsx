@@ -88,7 +88,8 @@ function silence(): void {
  */
 function clearGround(): void {
   const s = document.createElement("style");
-  s.textContent = `html, body, #root, #root > div, .fg-app, .na-desk, .na-window { background: transparent !important } .na-wallpaper, .fg-app::before, .fg-app::after { display: none !important }`;
+  s.textContent = `html, body, #root, #root > div, .fg-app, .na-desk, .na-window { background: transparent !important } .na-wallpaper, .fg-app::before, .fg-app::after { display: none !important }
+    .fg-shell__sidebar-panel { background: color-mix(in srgb, var(--na-paper) 70%, transparent) !important }`;
   document.head.append(s);
 }
 

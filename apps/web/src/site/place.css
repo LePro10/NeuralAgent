@@ -3,9 +3,10 @@
 @import "./tokens.css";
 
 /* ── The room ────────────────────────────────────────────────────────────────────────────────────────────────── */
-.page { --ink: var(--room-ink); --soft: var(--room-soft); --faint: var(--room-faint); --link: var(--room-link); --line: var(--room-line); --fill: var(--room-fill);
+.page, .dim, .home .foot { --ink: var(--room-ink); --soft: var(--room-soft); --faint: var(--room-faint); --link: var(--room-link); --line: var(--room-line); --fill: var(--room-fill);
   --btn: var(--room-btn); --btn-over: var(--room-btn-over); --btn-ink: var(--room-btn-ink); --quiet: var(--room-fill); --quiet-over: var(--room-quiet-over);
-  background: var(--paper); color: var(--ink); }
+  color: var(--ink); }
+.page { background: var(--paper); }
 
 /* ── The window ──────────────────────────────────────────────────────────────────────────────────────────────────
    A pane of glass with the landscape behind it: a polished edge (`--rim`), and the light of its hour on the wall around it. `--r` is its corner. */
@@ -16,20 +17,23 @@
 .pane:has([data-hour="golden"]:first-child) { --glow: var(--glow-golden); }
 .pane:has([data-hour="blue"]:first-child) { --glow: var(--glow-blue); }
 .pane:has([data-hour="night"]:first-child) { --glow: var(--glow-night); }
-.pane__in { position: relative; isolation: isolate; height: 100%; border-radius: var(--r); clip-path: inset(0.5px round var(--r)); }
+.pane__in { position: relative; container-type: size; isolation: isolate; height: 100%; border-radius: var(--r); clip-path: inset(0.5px round var(--r)); }
 /* The edge of the glass: a bevel with light in it, brighter above and at the far corner, and its two lit lines. */
 .pane::after { content: ""; position: absolute; z-index: 2; inset: 0; padding: var(--rim); border-radius: var(--r); pointer-events: none;
   background: linear-gradient(155deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.14) 26%, rgb(255 255 255 / 0.08) 68%, rgb(255 255 255 / 0.36)); /* token-ok */
   -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); } /* token-ok */
 .pane::before { content: ""; position: absolute; z-index: 3; inset: 0; border-radius: var(--r); pointer-events: none; box-shadow: inset 0 0 0 1px var(--pane-line), inset 0 1.5px 0 var(--pane-line); }
 
-/* The landscape. A little larger than the pane, so that it can move behind it. */
+/* The landscape, a little larger than the pane, so that it can move behind it. Where it stands follows from the pane's size alone (`--vw`, `--vh`):
+   the skyline at `--hz`, the lonely hill at `--bx`. So frosted copies of it lie exactly on it, and it goes with its window, never with the scroll. */
 .view { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
 .sky { position: absolute; inset: 0; background: var(--wash); }
-.sky picture, .sky img { position: absolute; display: block; }
-.sky picture { inset: -10px -14px; }
-.sky img { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--at); }
-.sky picture { translate: calc(var(--mx) * -4px) calc(var(--my) * -2.5px); }
+.view { --vw: 100cqw; --vh: 100cqh; --ar: 1.6; --hill: 0.428; }
+.view--tall { --ar: 0.492; --hill: 0.8; }
+.sky { --ih: var(--fixed-ih, max(var(--vh) * 1.12, var(--vw) * 1.06 / var(--ar))); --iw: calc(var(--ih) * var(--ar));
+  --sx: clamp(var(--vw) - var(--iw) + 14px, var(--bx) * var(--vw) - var(--hill) * var(--iw), -14px); --sy: clamp(var(--vh) - var(--ih) + 8px, var(--hz) * var(--vh) - 0.608 * var(--ih), -8px); }
+.sky picture { position: absolute; left: 0; top: 0; width: var(--iw); height: var(--ih); transform: translate(calc(var(--sx) + var(--mx) * -4px), calc(var(--sy) + var(--my) * -2.5px)); }
+.sky img { display: block; width: 100%; height: 100%; }
 .sky[data-hour="noon"] { --wash: var(--wash-noon); }
 .sky[data-hour="golden"] { --wash: var(--wash-golden); }
 .sky[data-hour="blue"] { --wash: var(--wash-blue); }
@@ -51,6 +55,7 @@
 .pill--quiet { background: var(--quiet); color: var(--ink); }
 .pill--quiet:hover { background: var(--quiet-over); }
 .pill--small { min-height: 36px; padding: 0 17px; border-radius: 18px; font-size: 14px; letter-spacing: -0.004em; }
+.bar .pill[aria-current]::before { content: ""; position: absolute; left: 17px; right: 17px; bottom: 7px; height: 1.5px; border-radius: 1px; background: currentColor; }
 .pill--small::after { content: ""; position: absolute; inset: -4px 0; }
 .pill:focus-visible, .bar a:focus-visible, .more:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .pill--quiet:focus-visible { outline-offset: 2px; }
@@ -58,6 +63,11 @@
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
 .actions [data-get] { min-width: 212px; }
 @media (max-width: 479.98px) { .actions { display: grid; width: min(100%, 290px); margin-inline: auto; } }
+/* On a phone nothing can be installed: there the browser is the first thing. */
+@media (pointer: coarse) and (max-width: 699.98px) {
+  .actions [data-get] { order: 2; background: var(--quiet); color: var(--ink); }
+  .actions [data-get] + .pill--quiet { background: var(--btn); color: var(--btn-ink); }
+}
 .more { display: inline-flex; align-items: center; min-height: 48px; white-space: nowrap; }
 .more::after { content: ""; width: 6px; height: 6px; margin: 1px 0 0 7px; border: solid currentColor; border-width: 1.6px 1.6px 0 0; transform: rotate(45deg); transition: translate 0.2s; }
 .more:hover::after { translate: 3px 0; }
@@ -97,13 +107,17 @@
   .page > .foot { view-transition-name: foot; }
   .pane--first { view-transition-name: pane; }
   [data-leaves] :is(.page > main, .page > .foot, .pane--first) { view-transition-name: none; }
+  /* The old words go, the window moves, and when it is nearly there what stands in it changes; then the new words come: words and window never share a place. */
   ::view-transition-group(*) { animation-duration: 0.01s; }
-  ::view-transition-group(pane) { animation-duration: 0.62s; animation-timing-function: cubic-bezier(0.3, 0.1, 0.15, 1); }
-  ::view-transition-old(pane), ::view-transition-new(pane) { animation-duration: 0.45s; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
-  ::view-transition-old(words), ::view-transition-old(foot) { animation: na-go 0.16s both; height: auto; }
-  ::view-transition-new(words), ::view-transition-new(foot) { animation: na-come 0.42s 0.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; height: auto; }
+  ::view-transition-group(pane) { animation-duration: 0.56s; animation-delay: 0.14s; animation-timing-function: cubic-bezier(0.3, 0.1, 0.15, 1); }
+  ::view-transition-old(pane), ::view-transition-new(pane) { width: 100%; height: 100%; object-fit: cover; object-position: 0 0; }
+  ::view-transition-old(pane) { animation: na-go 0.18s 0.4s linear both; clip-path: inset(0 round var(--r-pane)); }
+  ::view-transition-new(pane) { animation: na-show 0.18s 0.4s linear both; }
+  ::view-transition-old(words), ::view-transition-old(foot) { animation: na-go 0.12s both; height: auto; }
+  ::view-transition-new(words), ::view-transition-new(foot) { animation: na-come 0.4s 0.44s cubic-bezier(0.2, 0.7, 0.2, 1) both; height: auto; }
 }
 @keyframes na-go { to { opacity: 0; } }
+@keyframes na-show { from { opacity: 0; } }
 @keyframes na-come { from { opacity: 0; translate: 0 10px; } }
 
 @media (prefers-reduced-transparency: reduce) { :root { --frost: #f4f7fc; } } /* token-ok */

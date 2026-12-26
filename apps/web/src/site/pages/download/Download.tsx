@@ -1,5 +1,5 @@
 // /download/: the visitor's own build first (version and date from /api/releases/latest), every other build, the Terminal
-// command, the first start per system, what you need, the phone remote. When the release server
+// command, the first start and what is needed per system, the phone remote. When the release server
 // does not answer, everything works as well: /download/latest/<kind> always leads to the newest build.
 import type { ReactNode } from "react";
 import { GITHUB, INSTALL_CMD, MAIL } from "../../content";
@@ -19,9 +19,9 @@ const SCRIPT_URL = `${GITHUB}/blob/main/apps/web/public/install.sh`;
 /** A button label as the system shows it. */
 const B = ({ children }: { children: ReactNode }) => <b className="dl-b">{children}</b>;
 
-const STEPS: { os: Os; title: string; note: string; steps: ReactNode[] }[] = [
+const STEPS: { os: Os; title: string; note: string; needs: string; steps: ReactNode[] }[] = [
   {
-    os: "mac", title: "macOS", note: "The app is not notarized by Apple yet.",
+    os: "mac", title: "macOS", note: "The app is not notarized by Apple yet.", needs: "macOS 12 or later, Apple silicon and Intel. The daily-driven build.",
     steps: [
       <>Install with the Terminal command above: no prompt at all. Or open the .dmg and drag NeuralAgent to Applications.</>,
       <>If macOS refuses the first start, open System Settings, then Privacy &amp; Security, scroll down and choose <B>Open Anyway</B>.</>,
@@ -29,22 +29,22 @@ const STEPS: { os: Os; title: string; note: string; steps: ReactNode[] }[] = [
     ],
   },
   {
-    os: "windows", title: "Windows", note: "The installer is not code-signed yet.",
+    os: "windows", title: "Windows", note: "The installer is not code-signed yet.", needs: "64-bit Windows. Built automatically, not tested by hand yet.",
     steps: [<>Run the setup .exe.</>, <>If SmartScreen says Windows protected your PC, choose <B>More info</B>, then <B>Run anyway</B>.</>],
   },
   {
-    os: "linux", title: "Linux", note: "AppImage or .deb, built automatically.",
+    os: "linux", title: "Linux", note: "AppImage or .deb, built automatically.", needs: "x86_64. Not tested by hand yet.",
     steps: [
       <>AppImage: make it executable with <code className="pg-code">chmod +x</code>, then start it.</>,
       <>Debian or Ubuntu: install the .deb with <code className="pg-code">sudo apt install ./file.deb</code>.</>,
     ],
   },
   {
-    os: "android", title: "Android", note: "A signed APK, installed from your browser.",
+    os: "android", title: "Android", note: "A signed APK, installed from your browser.", needs: "Android 8.0 or later. Tested in an emulator; real-device checks are still pending.",
     steps: [<>Open the download on the phone. When Android asks, allow installs from your browser.</>, <>The app tells you when a newer APK is out.</>],
   },
   {
-    os: "ios", title: "iPhone", note: "No App Store build: the web remote is the app.",
+    os: "ios", title: "iPhone", note: "No App Store build: the web remote is the app.", needs: "Safari with Add to Home Screen.",
     steps: [
       <>Open <a href="/app/">agent.neuralhub.dev/app</a> in Safari.</>,
       <>Tap Share, then <B>Add to Home Screen</B>.</>,
@@ -53,12 +53,8 @@ const STEPS: { os: Os; title: string; note: string; steps: ReactNode[] }[] = [
   },
 ];
 
+/** The same on every system. */
 const NEEDS: [string, ReactNode][] = [
-  ["macOS", "macOS 12 or later, Apple silicon and Intel. The daily-driven build."],
-  ["Windows", "64-bit Windows. Built automatically, not tested by hand yet."],
-  ["Linux", "x86_64, as an AppImage or a .deb. Built automatically, not tested by hand yet."],
-  ["Android", "Android 8.0 or later. Tested in an emulator; real-device checks are still pending."],
-  ["iPhone", "Safari with Add to Home Screen, through the web remote. No App Store build."],
   ["Agents", "The coding agents are installed separately (one click inside NeuralAgent) and use your own subscriptions or API keys."],
   ["Account", "None for the desktop app. Sign in with Google or GitHub only to use the phone remote."],
   ["Dictation", "A local speech model, downloaded once when you turn dictation on. Verified on macOS."],
@@ -79,11 +75,23 @@ export function Download() {
 
   return (
     <SiteFrame current="/download/" get={(main && downloads[main]) ?? (os === "ios" ? "/app/" : "#all")}>
-      <PageHead title="Get NeuralAgent." lead="Free and open source. It updates itself, and your agents keep working while it does.">
+      <PageHead title="Get NeuralAgent." lead="Free and open source. It updates itself, and your agents keep working while it does." thing="half">
         <Primary rel={rel} main={main} downloads={downloads} none={none} />
+        <Know rel={rel} main={main} arch={arch} downloads={downloads} none={none} file={ok && main ? fileName(downloads[main]!) : "NeuralAgent_*.AppImage"} />
       </PageHead>
       <Sheet className="dl">
-        <Know rel={rel} main={main} arch={arch} downloads={downloads} none={none} file={ok && main ? fileName(downloads[main]!) : "NeuralAgent_*.AppImage"} />
+        <Column id="terminal" className="dl-block" aria-labelledby="dl-term-h">
+          <h2 id="dl-term-h" className="pg-h2">In Terminal</h2>
+          <p className="lead dl-sublead">One line for macOS. It also spares you the question at the first start.</p>
+          <div className="dl-cmd">
+            <CommandLine command={INSTALL_CMD} />
+          </div>
+          <p className="pg-note">
+            Picks Apple silicon or Intel, installs into /Applications, clears the quarantine flag and opens the app.{" "}
+            <a href={SCRIPT_URL} target="_blank" rel="noopener noreferrer">Read the script first.</a>
+          </p>
+        </Column>
+
         {/* The list stands from the first paint: until the manifest is here (or when it does not come) its links go to
             /download/latest/<kind>, which always answers with the newest build. */}
         {!none && (
@@ -123,28 +131,7 @@ export function Download() {
           </Column>
         )}
 
-        <Column id="terminal" className="dl-block" aria-labelledby="dl-term-h">
-          <h2 id="dl-term-h" className="pg-h2">Or in Terminal</h2>
-          <p className="lead dl-sublead">On macOS, without the security prompt.</p>
-          <div className="dl-cmd">
-            <CommandLine command={INSTALL_CMD} />
-          </div>
-          <p className="pg-note">
-            Picks Apple silicon or Intel, installs into /Applications, clears the quarantine flag and opens the app.{" "}
-            <a href={SCRIPT_URL} target="_blank" rel="noopener noreferrer">Read the script first.</a>
-          </p>
-        </Column>
-
         <FirstStart os={os} />
-
-        <Column id="needs" className="dl-block" aria-labelledby="dl-needs-h">
-          <h2 id="dl-needs-h" className="pg-h2">What you need</h2>
-          <dl className="dl-list">
-            {NEEDS.map(([k, v]) => (
-              <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
-            ))}
-          </dl>
-        </Column>
 
         <Column id="phone" className="dl-block" aria-labelledby="dl-phone-h">
           <h2 id="dl-phone-h" className="pg-h2">Connect your phone</h2>
@@ -171,23 +158,28 @@ export function Download() {
 }
 
 function FirstStart({ os }: { os: Os }) {
-  // The visitor's own system first.
+  // The visitor's own system first, and open.
   const steps = [...STEPS].sort((a, b) => Number(b.os === os) - Number(a.os === os));
   return (
     <Column id="first-start" className="dl-block" aria-labelledby="dl-first-h">
       <h2 id="dl-first-h" className="pg-h2">The first start</h2>
-      <p className="lead dl-sublead">The Mac app is not notarized by Apple and the Windows installer is not code-signed, so both systems ask once. This is what you will see.</p>
+      <p className="lead dl-sublead">The Mac app is not notarized by Apple and the Windows installer is not code-signed, so both systems ask once.</p>
       <div className="dl-first">
         {steps.map((s) => (
-          <section key={s.os} className="dl-sys" data-mine={s.os === os ? "" : undefined} aria-labelledby={`dl-sys-${s.os}`}>
+          <details key={s.os} className="ft-q dl-sys" open={s.os === os}>
+            <summary>{s.title}{s.os === os && <em>Your system</em>}</summary>
             <div>
-              <h3 id={`dl-sys-${s.os}`}>{s.title}{s.os === os && <em>Your system</em>}</h3>
-              <p className="pg-note">{s.note}</p>
+              <p className="pg-note">{s.note} {s.needs}</p>
+              <ol>{s.steps.map((t, j) => <li key={j}>{t}</li>)}</ol>
             </div>
-            <ol>{s.steps.map((t, j) => <li key={j}>{t}</li>)}</ol>
-          </section>
+          </details>
         ))}
       </div>
+      <dl className="dl-list" id="needs">
+        {NEEDS.map(([k, v]) => (
+          <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+        ))}
+      </dl>
     </Column>
   );
 }
@@ -196,26 +188,25 @@ function FirstStart({ os }: { os: Os }) {
 function Primary({ rel, main, downloads, none }: { rel: Rel; main: string | null; downloads: Record<string, string>; none: boolean }) {
   const { os, phone } = rel;
   const href = main ? downloads[main] : undefined;
+  // On a phone the address goes to the computer first: that is where NeuralAgent runs.
+  const quiet = phone ? " pill--quiet" : "";
   return (
     <div className="actions">
-      {os === "ios" ? (
-        <a className="pill" href="/app/">Open the web remote</a>
+      {phone && <SendToComputer />}
+      {os === "ios" || (!href && none) ? (
+        <a className={`pill${quiet}`} href="/app/">Open the web remote</a>
       ) : href ? (
-        <a className="pill dl-get" href={href}>{os === "android" ? "Get the Android app" : `Download for ${rel.osLabel}`}</a>
-      ) : none ? (
-        <a className="pill" href="/app/">Open the web remote</a>
+        <a className={`pill dl-get${quiet}`} href={href}>{os === "android" ? "Get the Android app" : `Download for ${rel.osLabel}`}</a>
       ) : (
         // An unknown system, or no script: every build is one press away.
         <a className="pill dl-get" href="#all">{os === "other" ? "Download" : "See every build"}</a>
       )}
-      {phone && <SendToComputer />}
       <a className="pill pill--quiet" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it in your browser</a>
     </div>
   );
 }
 
-/** What the button brings, in one line (without the release server only the version and the date are missing), and the one thing to
- * know before the first start. */
+/** What the button brings, in one line (without the release server only the version and the date are missing), and what the system asks. */
 function Know({ rel, main, arch, downloads, none, file }: { rel: Rel; main: string | null; arch: MacArch; downloads: Record<string, string>; none: boolean; file: string }) {
   const { latest, os } = rel;
   const kind = KINDS.find((k) => k.kind === main);
@@ -224,19 +215,18 @@ function Know({ rel, main, arch, downloads, none, file }: { rel: Rel; main: stri
   const other = otherMac && downloads[otherMac] && (arch === "unknown" || main === "mac-intel") ? otherMac : null;
   const say = hint(os, main, file);
   return (
-    <div className="edge dl-know">
-      <p>
+    <div className="dl-know">
+      {(os !== "ios" || latest) && <p>
         <b>{none ? "No builds are published yet." : latest ? `Version ${latest.version}, ${shortDate(latest.pub_date)}.` : "The newest version."}</b>{" "}
         {none ? "The web remote runs in any browser." : kind ? `${kind.detail.replace(" \u00b7 ", ", ")}.` : os === "ios" ? null : "For macOS, Windows, Linux and Android."}
         {other && <> <a href={downloads[other]}>{other === "mac-intel" ? "Get it for an Intel Mac" : "Get it for Apple silicon"}</a></>}
-      </p>
+      </p>}
       {say && <p>{say}</p>}
     </div>
   );
 }
 
 function hint(os: Os, main: string | null, file: string): ReactNode {
-  if (os === "mac" && main) return <>Not notarized yet: the Terminal command below installs it without the macOS prompt.</>;
   if (os === "linux" && main) return main === "linux" ? <>Make it executable and start it: <code>chmod +x {file} && ./{file}</code></> : <>Install it with <code>{DEB_HINT}</code></>;
   if (os === "windows" && main) return <>Not code-signed yet, so SmartScreen asks once: choose <B>More info</B>, then <B>Run anyway</B>.</>;
   if (os === "android" && main) return <>Android asks once to allow installs from your browser. The app tells you when a newer APK is out.</>;

@@ -91,7 +91,7 @@ export function Changelog() {
 
   return (
     <SiteFrame current="/changelog/">
-      <PageHead title="What’s new." lead="Every release, in plain words.">
+      <PageHead title="What’s new." lead="Every release, in plain words." thing="chat">
         {latest && (
           <div className="cl-head">
             <a className="pill" href="/download/">{getLabel(os)}</a>

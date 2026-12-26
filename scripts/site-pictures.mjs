@@ -249,14 +249,16 @@ const STILLS = [
   // On glass: four agents in their terminals, the question, and in the evening two finished ones and one still at work.
   { name: "glass-window", camera: { ...VIEWS.window, q: "" }, scene: "grid", glass: true, cuts: [
     { name: "glass-narrow", x: 252, y: 0, w: 908, h: 690 }, // without its sidebar, for a tablet
-    { name: "glass-pane", x: 256, y: 62, w: 444, h: 306 }, // its first pane, for a phone
+    { name: "glass-half", x: 0, y: 0, w: 708, h: 690 }, // its sidebar and its first two agents: the narrow window on /download/
   ] },
   { name: "glass-ask", camera: { ...VIEWS.window, dpr: 3 }, scene: "ask", crop: questionCard, inside: true, glass: true, clear: true },
   // For a phone: the four agents of that window in the app's own list there.
   { name: "glass-agents", camera: { ...VIEWS.phone, w: 360, h: 800 }, scene: "grid", go: "agents", crop: workingRows, glass: true, clear: true },
-  { name: "glass-done", camera: { ...VIEWS.phone, w: 360 }, scene: "evening", crop: finishedRows, glass: true, clear: true },
   // The phone in the evening, as glass: the pane the window of the start page ends as.
   { name: "glass-phone", camera: { ...VIEWS.phone, w: 393, h: 852 }, scene: "evening", crop: wholeScreen, glass: true, clear: true },
+  // The question on the phone, in its chat (/security/), and the chat of the window (/changelog/).
+  { name: "glass-question", camera: { ...VIEWS.phone, w: 393, h: 852 }, scene: "ask", go: { agent: "claude-house" }, crop: wholeScreen, glass: true, clear: true },
+  { name: "glass-chat", camera: { ...VIEWS.window, dpr: 3 }, scene: "done", crop: firstPane, glass: true, clear: true },
   // The pane to start an agent in: all thirteen, as the app lists them.
   { name: "glass-next", camera: { view: "desk", w: 1160, h: 690, dpr: 3, q: "&split=44" }, scene: "next", crop: startPane, glass: true, clear: true },
   { name: "letter-narrow", camera: { view: "desk", w: 1120, h: 690, dpr: 2, q: "&split=44" }, scene: "letter", crop: questionCard, inside: true, scale: 3.2, also: plainLetter },
@@ -268,14 +270,7 @@ const GLASS = {
   light: "--na-paper: rgb(252 253 255 / 0.4) !important; --na-paper-field: rgb(255 255 255 / 0.5) !important; --na-paper-well: rgb(20 30 50 / 0.07) !important",
   dark: "--na-paper: rgb(12 14 22 / 0.34) !important; --na-paper-field: rgb(60 66 84 / 0.4) !important; --na-paper-well: rgb(0 0 0 / 0.3) !important",
 };
-const glassStyle = (look) => `:root, :root * { ${GLASS[look]}; ${look === "light" ? "--fg-label-secondary: rgb(48 53 66) !important; --color-dim: rgb(48 53 66) !important" : "--fg-label-secondary: rgb(206 212 226) !important; --color-dim: rgb(206 212 226) !important"} } html, body, #root, #root > div, .fg-app, .na-desk, .na-window { background: transparent !important } .na-wallpaper, .fg-app::before, .fg-app::after { display: none !important }`;
-
-/** In the page (phone): the three agents of the list, their rows. */
-function finishedRows() {
-  const rows = [...document.querySelectorAll("button, a, li, [role=button]")].filter((e) => /^(Fix the login|Add dark mode|Make it work on phones)/.test(e.textContent.trim()) && e.getBoundingClientRect().height > 40).map((e) => e.getBoundingClientRect());
-  const y = Math.min(...rows.map((r) => r.y));
-  return { x: 0, y, width: innerWidth, height: Math.max(...rows.map((r) => r.bottom)) - y, radius: "0px" };
-}
+const glassStyle = (look) => `:root, :root * { ${GLASS[look]}; ${look === "light" ? "--fg-label-secondary: rgb(48 53 66) !important; --color-dim: rgb(48 53 66) !important" : "--fg-label-secondary: rgb(206 212 226) !important; --color-dim: rgb(206 212 226) !important"} } ::placeholder { color: ${look === "light" ? "rgb(56 62 78)" : "rgb(206 212 226)"} !important; opacity: 1 !important } .na-dock::before, .cc-dock::before { display: none !important } .fg-composer__field.fg-material { background: ${look === "light" ? "rgb(255 255 255 / 0.55)" : "rgb(16 20 34 / 0.62)"} !important } html, body, #root, #root > div, .fg-app, .na-desk, .na-window { background: transparent !important } .na-wallpaper, .fg-app::before, .fg-app::after { display: none !important }`;
 
 /** In the page: all of it. */
 function wholeScreen() {
@@ -304,6 +299,49 @@ const CLEAR = {
   light: "[data-clear]::before, [data-clear]::after { display: none !important } :root, :root * { --fg-label-secondary: rgb(58 63 76) !important; --color-dim: rgb(58 63 76) !important }",
   dark: "[data-clear]::before, [data-clear]::after { display: none !important } :root, :root * { --fg-label-secondary: rgb(196 202 216) !important; --color-dim: rgb(196 202 216) !important }",
 };
+
+/** In the page: the first pane of the project. */
+function firstPane() {
+  const el = [...document.querySelectorAll(".na-pane")].sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x)[0];
+  const r = el.getBoundingClientRect();
+  return { x: r.x, y: r.y, width: r.width, height: r.height, radius: getComputedStyle(el).borderRadius };
+}
+
+/** In the page: on glass every word has to be read over water, stone and sky. What is too pale (by day) or too dim (at night) for a contrast of
+    4.5:1 on the frosted landscape goes on in its own colour until it is not. What has a solid ground of its own stays. */
+function readable(look) {
+  const dark = look === "dark";
+  const goal = dark ? 0.66 : 0.045;
+  const c = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+  const read = (css) => {
+    c.clearRect(0, 0, 1, 1);
+    c.fillStyle = css;
+    c.fillRect(0, 0, 1, 1);
+    return [...c.getImageData(0, 0, 1, 1).data];
+  };
+  const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const solid = (el) => {
+    for (let e = el; e && e !== document.body; e = e.parentElement) if (read(getComputedStyle(e).backgroundColor)[3] > 190) return true;
+    return false;
+  };
+  const todo = [];
+  for (const el of document.querySelectorAll("body *")) {
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+    if (!own || solid(el)) continue;
+    let [r, g, b] = read(getComputedStyle(el).color.replace(/\/ [\d.]+\)|, [\d.]+\)$/, (m) => (m.startsWith("/") ? ")" : m)));
+    // (A colour stays a colour when it gets darker.)
+    const top = Math.max(r, g, b);
+    if (!dark && lum(r, g, b) > goal) [r, g, b] = [r, g, b].map((v) => Math.max(0, top - (top - v) * 1.5));
+    for (let i = 0; i < 60 && (dark ? lum(r, g, b) < goal : lum(r, g, b) > goal); i++) [r, g, b] = [r, g, b].map((v) => (dark ? v + (255 - v) * 0.06 : v * 0.95));
+    todo.push([el, `rgb(${[r, g, b].map(Math.round).join(" ")})`]);
+  }
+  for (const [el, colour] of todo) {
+    el.style.setProperty("color", colour, "important");
+    el.style.setProperty("-webkit-text-fill-color", colour, "important");
+    for (let e = el; e && e !== document.body; e = e.parentElement) if (+getComputedStyle(e).opacity < 1 && +getComputedStyle(e).opacity > 0.25) e.style.setProperty("opacity", "1", "important");
+  }
+}
 
 /** In the page: the pane with the list of agents. */
 function startPane() {
@@ -378,6 +416,7 @@ async function stills(browser, base) {
       if (s.glass) {
         await page.addStyleTag({ content: glassStyle(look) });
         await settle(page);
+        await page.evaluate(readable, look);
         // Where its papers lie: the page frosts the landscape there and nowhere else (site/landing/landing.css, --x --y --w --h).
         if (process.env.RECTS) console.log(await page.evaluate(() => [...document.querySelectorAll("*")].filter((e) => /rgba\(252, 253, 255|rgba\(12, 14, 22/.test(getComputedStyle(e).backgroundColor)).map((e) => { const r = e.getBoundingClientRect(); return `${e.className.toString().slice(0, 50)} ${r.x} ${r.y} ${r.width} ${r.height} r${getComputedStyle(e).borderRadius}`; }).join("\n")));
       }

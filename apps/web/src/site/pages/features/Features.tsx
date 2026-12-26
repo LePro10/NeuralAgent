@@ -22,7 +22,7 @@ function Rich({ text }: { text: string }) {
 export function Features() {
   return (
     <SiteFrame current="/features/">
-      <PageHead title="Everything it does." lead={`One app for ${AGENTS.length} coding agents. This is the whole list.`}>
+      <PageHead title="Everything it does." lead={`One app for ${AGENTS.length} coding agents. This is the whole list.`} thing="agents">
         <Actions />
       </PageHead>
       <Sheet>

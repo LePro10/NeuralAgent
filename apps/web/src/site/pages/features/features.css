@@ -5,11 +5,4 @@
 .ft-group .ft-agents { grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); gap: 16px; }
 .ft-agents li { display: flex; align-items: center; gap: 12px; }
 .ft-agents span, .ft-agents svg { display: block; flex: none; }
-.ft-q { border-top: 1px solid var(--line); }
-.ft-q:last-child { border-bottom: 1px solid var(--line); }
-.ft-q summary { position: relative; display: flex; align-items: center; min-height: 60px; padding: 12px 40px 12px 0; font-size: 19px; font-weight: 600; letter-spacing: -0.017em; cursor: pointer; list-style: none; } /* token-ok */
-.ft-q summary::-webkit-details-marker { display: none; }
-.ft-q summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; border: solid var(--faint); border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); transition: transform 0.25s; }
-.ft-q[open] summary::after { transform: translateY(-20%) rotate(-135deg); }
-.ft-q p { max-width: 42rem; padding: 0 0 22px; color: var(--soft); font-size: 17px; line-height: 1.5; text-wrap: pretty; }
 @container page (min-width: 760px) { .ft-group { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 40px; } }
