@@ -2,8 +2,8 @@
 // a confirmation (Fluid Goo's Dialog), and the few layout helpers a section needs around the
 // library's SettingsGroup / SettingRow. Styles: settings.css.
 import type { Settings } from "@neuralagent/protocol";
-import { toast } from "@neuralagent/ui";
-import { Select, SettingRow, Switch, type SelectOption, type SettingRowProps, type SystemColor } from "fluid-goo";
+import { inOrder, toast } from "@neuralagent/ui";
+import { Select, SettingRow, Switch, type DialogAction, type SelectOption, type SettingRowProps, type SystemColor } from "fluid-goo";
 import { Dialog } from "../Dialog";
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { useClient, useDaemon } from "../../lib/store";
@@ -49,8 +49,7 @@ export function useConfirm(): [(a: Ask) => void, ReactNode] {
       className="na-set-ask"
       title={shown?.title}
       description={shown?.message}
-      actions={[
-        { label: "Cancel" },
+      actions={inOrder<DialogAction>(
         {
           label: shown?.label ?? "OK",
           variant: shown?.safe ? "preferred" : "destructive",
@@ -64,7 +63,8 @@ export function useConfirm(): [(a: Ask) => void, ReactNode] {
             shown?.then?.();
           },
         },
-      ]}
+        { label: "Cancel" },
+      )}
     />
   );
   return [open, node];

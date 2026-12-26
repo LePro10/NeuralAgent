@@ -10,7 +10,7 @@
 import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
 import { Button, ArrowUpIcon, CameraIcon, ChevronLeftForwardslashChevronRightIcon, DocTextIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
 import { Dialog } from "../Dialog";
-import { toast } from "@neuralagent/ui";
+import { inOrder, toast } from "@neuralagent/ui";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { keysTaken } from "../../lib/keyboard";
@@ -647,10 +647,10 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         size="sm"
         title={asked.current ? `/${asked.current.c.name}` : undefined}
         description={asked.current?.c.confirm}
-        actions={[
-          { label: "Cancel" },
+        actions={inOrder(
           { label: "Run it", variant: "destructive", onClick: () => confirm && (chat.setText(""), runLine(confirm.line, confirm.c)) },
-        ]}
+          { label: "Cancel" },
+        )}
       />
 
       <Dialog open={shownChip !== undefined} onOpenChange={(open) => !open && setPreview(null)} size="lg" title={lastChip.current?.name} closeButton>

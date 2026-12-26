@@ -19,6 +19,7 @@ export * from './lib/navigation';
 export * from './lib/tokens';
 export * from './lib/design';
 export * from './lib/aiLight';
+export * from './lib/yesFirst';
 export * from './lib/wallpaper';
 export * from './fluid/DesignRoot';
 export { useWallpaperUrl } from './fluid/Wallpaper';

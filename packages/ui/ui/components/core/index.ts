@@ -8,3 +8,4 @@ export * from './Feedback';
 export * from './Stat';
 export * from './Avatar';
 export * from './Activity';
+export * from './Answers';

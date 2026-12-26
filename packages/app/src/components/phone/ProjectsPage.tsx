@@ -2,7 +2,7 @@
 // project's page: its files and git changes, its agents, a one-tap start, its past conversations.
 import { isArchived } from "../../lib/archive";
 import type { Workspace } from "@neuralagent/protocol";
-import { toast } from "@neuralagent/ui";
+import { inOrder, toast } from "@neuralagent/ui";
 import {
   ActionSheet,
   ArrowTriangleBranchIcon,
@@ -230,10 +230,10 @@ export function ProjectPage({ id }: { id: string }) {
         size="sm"
         title={`Remove ${w.name}?`}
         description="It leaves NeuralAgent and its agents stop. The folder and its files stay on the computer."
-        actions={[
-          { label: "Cancel" },
+        actions={inOrder(
           { label: "Remove", variant: "destructive", onClick: () => client.req({ m: "workspace_remove", p: { id: w.id } }).then(() => void phoneRouter().pop(), fail) },
-        ]}
+          { label: "Cancel" },
+        )}
       />
     </>
   );

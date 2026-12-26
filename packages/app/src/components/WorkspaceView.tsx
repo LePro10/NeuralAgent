@@ -7,6 +7,7 @@
 // Keys (workspace/keys.ts), in the capture phase so they win over a focused terminal:
 //   ⌘N new agent · ⌘T new tab · ⌘W close pane · ⌘D split right · ⌘\ split down · ⌘↩ zoom
 //   ⌘1…9 pane · ⌘[ ⌘] tabs
+import { inOrder } from "@neuralagent/ui";
 import { Button, EmptyState, PlusIcon, getTabPanelProps } from "fluid-goo";
 import { Dialog } from "./Dialog";
 import type { Session, Tab } from "@neuralagent/protocol";
@@ -194,7 +195,7 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
             ? `${asked.live === 1 ? "1 running agent stops" : `${asked.live} running agents stop`}.`
             : "The agent stops and its pane closes."
         }
-        actions={[{ label: "Cancel" }, { label: "Stop and close", variant: "destructive", onClick: api.answer }]}
+        actions={inOrder({ label: "Stop and close", variant: "destructive", onClick: api.answer }, { label: "Cancel" })}
       />
       <RenameTabDialog
         open={api.ask?.kind === "rename-tab"}

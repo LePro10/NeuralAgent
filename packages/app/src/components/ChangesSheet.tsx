@@ -3,7 +3,7 @@
 // diff, which is fetched then) in Fluid Goo's Drawer: from the trailing edge on the desktop, where a
 // diff gets the window's height, and a bottom sheet with detents on the phone. Styles: tools.css.
 import type { GitChanges, GitDiff, GitFile, GitFileStatus } from "@neuralagent/protocol";
-import { toast, useLayoutMode } from "@neuralagent/ui";
+import { Answers, inOrder, toast, useLayoutMode } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, ArrowTriangleBranchIcon, Banner, Button, Drawer, EmptyState, Skeleton, TrashIcon, type DiffFileStatus } from "fluid-goo";
 import { Dialog } from "./Dialog";
 import { ChangesList, type ChangedFile, type ChangesPanelLabels } from "fluid-goo/claude-code";
@@ -179,12 +179,18 @@ export function ChangesSheet() {
     <div className="na-changes__footer">
       <p className="na-changes__note">Merging commits the agent's work, merges it into {base} and closes the agent.</p>
       <div className="na-changes__actions">
-        <Button variant="soft" size={phone ? "lg" : "md"} leadingIcon={<TrashIcon />} onClick={() => setAsking(true)}>
-          Discard
-        </Button>
-        <Button variant="primary" size={phone ? "lg" : "md"} loading={busy} onClick={() => void merge()} className="na-changes__merge">
-          Merge into {base}
-        </Button>
+        <Answers
+          yes={
+            <Button variant="primary" size={phone ? "lg" : "md"} loading={busy} onClick={() => void merge()} className="na-changes__merge">
+              Merge into {base}
+            </Button>
+          }
+          out={
+            <Button variant="soft" size={phone ? "lg" : "md"} leadingIcon={<TrashIcon />} onClick={() => setAsking(true)}>
+              Discard
+            </Button>
+          }
+        />
       </div>
     </div>
   ) : undefined;
@@ -209,7 +215,7 @@ export function ChangesSheet() {
         size="sm"
         title="Discard this worktree?"
         description={`Everything ${session?.title ?? "the agent"} changed on ${wt?.branch ?? "its branch"} is deleted and the agent closes.`}
-        actions={[{ label: "Cancel" }, { label: "Discard", variant: "destructive", onClick: discard }]}
+        actions={inOrder({ label: "Discard", variant: "destructive", onClick: discard }, { label: "Cancel" })}
       />
     </>
   );

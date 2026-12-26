@@ -1,10 +1,12 @@
 // "Finish the update": the app is new, its background service is still the old one because agents
 // run in it (lib/serviceSwitch.ts). One tap switches; if that would cut something off, this asks
 // first and says what, and offers to wait until it is done.
-import { Dialog } from "fluid-goo";
+import { inOrder } from "@neuralagent/ui";
+import type { DialogAction } from "fluid-goo";
 import { useCallback, useState, type ReactNode } from "react";
 import { costLines, costsNothing, runs, switchCost, type SwitchCost } from "../lib/serviceSwitch";
 import { useClient } from "../lib/store";
+import { Dialog } from "./Dialog";
 
 export interface SwitchActions {
   now: () => void;
@@ -33,10 +35,10 @@ export function useSwitchService({ now, whenIdle }: SwitchActions): [() => void,
       size="sm"
       title="Finish the update now?"
       description="Your agents pause for a few seconds and then carry on in their conversations."
-      actions={[
+      actions={inOrder<DialogAction>(
         { label: "Switch now", variant: waits ? "destructive" : "preferred", onClick: now },
         waits ? { label: runs(cost) ? "When done" : "When closed", variant: "preferred", onClick: whenIdle } : { label: "Not now" },
-      ]}
+      )}
     >
       <ul className="na-switch__cost">
         {(cost ? costLines(cost) : []).map((l) => (

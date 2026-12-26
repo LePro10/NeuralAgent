@@ -15,8 +15,9 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { haptic } from '../../lib/haptics';
-import { Dialog } from 'fluid-goo';
+import { Dialog, type DialogAction } from 'fluid-goo';
 import { useLayer } from '../../lib/layers';
+import { inOrder } from '../../lib/yesFirst';
 
 export function ConfirmSheet({ open, onClose, onConfirm, title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel', destructive, Icon }: {
   open: boolean;
@@ -40,14 +41,14 @@ export function ConfirmSheet({ open, onClose, onConfirm, title, message, confirm
       title={title}
       description={message}
       icon={Icon && <Icon size={34} strokeWidth={1.6} />}
-      actions={[
+      actions={inOrder<DialogAction>(
         {
           label: confirmLabel,
           variant: destructive ? 'destructive' : 'preferred',
           onClick: async () => { await onConfirm(); haptic(destructive ? 'heavy' : 'success'); },
         },
         { label: cancelLabel },
-      ]}
+      )}
     />
   );
 }

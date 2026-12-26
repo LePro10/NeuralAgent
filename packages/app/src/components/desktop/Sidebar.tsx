@@ -11,7 +11,7 @@
 // A row says at most one thing about status: Agents carries how many agents want you, an agent
 // its own mark, a folded workspace the most urgent one of its agents (attention.ts), in the
 // vocabulary of `components/status/AgentStatus`.
-import { toast } from "@neuralagent/ui";
+import { inOrder, toast } from "@neuralagent/ui";
 import type { Session, Workspace } from "@neuralagent/protocol";
 import {
   AGENT_STATUS_LABEL,
@@ -281,14 +281,14 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
         tint="var(--fg-system-red)"
         title={`Remove ${shownRemoving?.name ?? "workspace"}?`}
         description="It leaves NeuralAgent and its agents stop. The folder and its files stay on the computer."
-        actions={[
+        actions={inOrder(
           {
             label: "Remove",
             variant: "destructive",
             onClick: () => (removing ? client.req({ m: "workspace_remove", p: { id: removing.id } }).catch((e) => void toast.error((e as Error).message)) : undefined),
           },
           { label: "Cancel" },
-        ]}
+        )}
       />
     </div>
   );

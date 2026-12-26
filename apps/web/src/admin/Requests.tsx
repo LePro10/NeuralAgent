@@ -1,3 +1,4 @@
+import { Answers } from "@neuralagent/ui";
 import { Avatar, Button, CheckmarkIcon, EmptyState, SettingRow, SettingsGroup, Tag, TrayIcon, XmarkIcon } from "fluid-goo";
 import { api, type User } from "./api";
 import { ago } from "./format";
@@ -26,8 +27,10 @@ export function Requests({ users }: { users: Polled<User[]> }) {
           }
           control={
             <span className="na-admin__actions">
-              <Button size="sm" variant="danger" leadingIcon={<XmarkIcon />} loading={busy === `deny${u.id}`} onClick={() => void run(`deny${u.id}`, () => api.userAction(u.id, "deny"), "Denied")}>Deny</Button>
-              <Button size="sm" leadingIcon={<CheckmarkIcon />} loading={busy === `approve${u.id}`} onClick={() => void run(`approve${u.id}`, () => api.userAction(u.id, "approve"), "Approved")}>Approve</Button>
+              <Answers
+                yes={<Button size="sm" leadingIcon={<CheckmarkIcon />} loading={busy === `approve${u.id}`} onClick={() => void run(`approve${u.id}`, () => api.userAction(u.id, "approve"), "Approved")}>Approve</Button>}
+                out={<Button size="sm" variant="danger" leadingIcon={<XmarkIcon />} loading={busy === `deny${u.id}`} onClick={() => void run(`deny${u.id}`, () => api.userAction(u.id, "deny"), "Denied")}>Deny</Button>}
+              />
             </span>
           }
         />

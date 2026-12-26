@@ -13,7 +13,7 @@
 //
 // `addWorkspaceFlow` keeps its contract for every caller: resolves with the new workspace or null.
 // "Change folder" of a project is the same dialog: it opens where the project lies now.
-import { toast } from "@neuralagent/ui";
+import { Answers, toast } from "@neuralagent/ui";
 import type { FsEntry, FsRoots, SshHost, SshKnown, Workspace } from "@neuralagent/protocol";
 import {
   Button,
@@ -324,14 +324,16 @@ function Browse({ ssh, first, change, onHosts, onPick, system }: { ssh?: SshHost
           title={ssh ? "Could not look at that computer" : "Could not read the folders"}
           description={failed}
           actions={
-            <>
-              {!change && (
-                <Button variant="soft" onClick={onHosts}>
-                  {ssh ? "Back" : "Another computer…"}
-                </Button>
-              )}
-              {ssh && !change && <Button onClick={() => onPick("~")}>Add anyway</Button>}
-            </>
+            <Answers
+              yes={ssh && !change && <Button onClick={() => onPick("~")}>Add anyway</Button>}
+              out={
+                !change && (
+                  <Button variant="soft" onClick={onHosts}>
+                    {ssh ? "Back" : "Another computer…"}
+                  </Button>
+                )
+              }
+            />
           }
         />
         </div>

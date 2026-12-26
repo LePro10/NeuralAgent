@@ -1755,15 +1755,16 @@ started with an empty environment, and the Android unit tests, which Gradle runs
 Alternatives: a network namespace needs rights that CI on macOS and Windows and many computers do not give; a
 stand-in for each address in the code only covers the addresses somebody thought of.
 
-## D125 — Yes left, the way out right; the phone is calm while agents work (2026-12-23, published as D108)
-- **Allow stands left and Deny right, everywhere**: the agents list, a chat, the phone. One wrapper does it
-  (`packages/ui/ui/components/ai/Ask.tsx`: `Ask`, `AllowDeny`, `useYesFirst`). Fluid Goo's asks put the way out
-  first and have no prop for it, so the wrapper moves the answer in the page itself; reversing it in CSS would
-  leave the Tab key and screen readers in the old order.
-- **Every dialog and form the same**: what you want to do left, "Cancel" right (`buttonOrder.test.ts` reads the
-  source). A button keeps its place while a dialog is open: "Switch now" is always the left one, and the list of
-  agents to send a file to stays as it was opened. Why: the same question looked mirrored in two places, and a
-  habit then hits the wrong button.
+## D125 — Where the yes stands is one switch; the phone is calm while agents work (2026-12-23, published as D108)
+- **Where the yes stands is one switch** (since 2026-12-26): `YES_FIRST` in `packages/ui/ui/lib/yesFirst.ts`. Published
+  as "yes left, everywhere"; the redesign had the way out left and the action right. Nobody can show that the owner
+  chose one of them, so it is one word to turn round, for now `false` (action on the right). Every dialog, form,
+  sheet, permission card, the Agents page and the phone read it (`inOrder`, `Answers`, `AllowDeny`, `useYesFirst`),
+  `buttonOrder.test.ts` tries both values and allows no pair written by hand.
+- Fluid Goo's asks put the way out first and have no prop for it, so the answer is moved in the page itself;
+  reversing it in CSS would leave the Tab key and screen readers in the old order.
+- A button keeps its place while a dialog is open: the list of agents to send a file to stays as it was opened.
+  Why: the same question looked mirrored in two places, and a habit then hits the wrong button.
 - **An Allow in the agents list counts only for the question you saw**: the button has to stand still for a second
   after the list moved it. Why: a question that comes in moves the rows, and a tap meant for one agent, or a double
   tap, allowed something for another. (Published as `lib/steady.ts`; since 2026-12-26 a rule of the one guard, D104.)
