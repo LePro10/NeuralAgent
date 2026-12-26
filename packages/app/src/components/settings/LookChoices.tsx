@@ -1,14 +1,12 @@
 // Settings → Appearance: the two choices that are pure taste, in pictures. "Light around agents" (when a pane's
 // edge, on a phone the screen's, is lit) and "Allow button" (its side beside Deny, and that of every yes beside a
 // Cancel). Both are kept on this device (`packages/ui/ui/lib/design.ts`) and count at once.
-import { EDGE_LIGHTS, aiLightSettings, inOrder, setAiLight, setFluidPrefs, useFluidPrefs, useLight, type AiLight, type EdgeLight, type RunBarLight, type YesSide } from "@neuralagent/ui";
+import { EDGE_LIGHTS, RUN_BAR_OF, aiLightSettings, inOrder, setAiLight, setFluidPrefs, useFluidPrefs, useLight, type AiLight, type EdgeLight, type YesSide } from "@neuralagent/ui";
 import { AgentStatusSymbol, Button, IntelligenceLight, planLight, useLightPhase } from "fluid-goo";
 import { PictureChoice } from "./PictureChoice";
 
 const LIGHT: Record<EdgeLight, string> = { alerts: "When one needs you", always: "Also while they work", off: "Off" };
 const LIGHT_ORDER = ["alerts", "always", "off"] as const satisfies readonly (typeof EDGE_LIGHTS)[number][];
-/** The phone's status island goes with it: one choice, not two that only count together. */
-const ISLAND: Record<EdgeLight, RunBarLight> = { always: "lit", alerts: "alerts", off: "plain" };
 
 export function LightChoice() {
   const light = useLight();
@@ -19,7 +17,7 @@ export function LightChoice() {
       description="Orange when one needs you. An agent that failed is marked red in any case."
       value={light.window}
       options={LIGHT_ORDER.map((value) => ({ value, label: LIGHT[value], picture: <Agents light={{ ...light, window: value }} /> }))}
-      onChange={(window) => setAiLight({ ...light, window, runBar: ISLAND[window] })}
+      onChange={(window) => setAiLight({ ...light, window, runBar: RUN_BAR_OF[window] })}
     />
   );
 }

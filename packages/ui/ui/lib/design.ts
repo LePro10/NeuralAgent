@@ -42,6 +42,8 @@ export const AI_LIGHT_DEFAULT: AiLight = { runBar: 'lit', composer: true, window
 export const AI_LIGHT_PHONE: AiLight = { runBar: 'alerts', composer: true, window: 'alerts' };
 const AI_LIGHT_KEYS = ['runBar', 'composer', 'window'] as const;
 export const AI_LIGHT_OFF: AiLight = { runBar: 'plain', composer: false, window: 'off' };
+/** The run bar and the phone's island go with the edge: one choice in Settings ("Light around agents"), not two. */
+export const RUN_BAR_OF: Record<EdgeLight, RunBarLight> = { always: 'lit', alerts: 'alerts', off: 'plain' };
 
 /** What was chosen in Settings; `chosen` tells it from the default that older versions saved along. */
 export type ChosenLight = AiLight & { chosen: true };
@@ -50,18 +52,25 @@ export type ChosenLight = AiLight & { chosen: true };
  * The chosen light made safe, or null: nothing chosen, the device's default counts. Versions up to
  * 2026-12-11 saved one word: `alerts` (then the default, so it says nothing about a choice) and `always`
  * are no choice, `off` stays off. Later ones saved the default with every change of the accent: no choice either.
+ * Until 2026-12-26 the run bar was a choice of its own: it now follows the edge, or a light would stay on that no setting shows.
  */
 export function aiLightOf(saved: unknown): ChosenLight | null {
   if (saved === 'off') return { ...AI_LIGHT_OFF, chosen: true };
   if (!saved || typeof saved !== 'object') return null;
   const v = saved as Partial<Record<keyof ChosenLight, unknown>>;
   if (!v.chosen && AI_LIGHT_KEYS.every((k) => v[k] === AI_LIGHT_DEFAULT[k])) return null;
-  return {
-    chosen: true,
-    runBar: RUN_BAR_LIGHTS.includes(v.runBar as RunBarLight) ? (v.runBar as RunBarLight) : AI_LIGHT_DEFAULT.runBar,
-    composer: typeof v.composer === 'boolean' ? v.composer : AI_LIGHT_DEFAULT.composer,
-    window: EDGE_LIGHTS.includes(v.window as EdgeLight) ? (v.window as EdgeLight) : AI_LIGHT_DEFAULT.window,
-  };
+  const window = EDGE_LIGHTS.includes(v.window as EdgeLight) ? (v.window as EdgeLight) : AI_LIGHT_DEFAULT.window;
+  return { chosen: true, runBar: RUN_BAR_OF[window], composer: typeof v.composer === 'boolean' ? v.composer : AI_LIGHT_DEFAULT.composer, window };
+}
+
+/**
+ * The light on an agent's own screen on the phone: one place leads, never two. When the agent wants you (`wants`:
+ * waiting or failed) that is the screen's edge; while it works it is the message field, or the edge where the
+ * person chose "Also while they work". With the edge off the field keeps its light. The island only says the status.
+ */
+export function agentScreenLight<T extends AiLight>(light: T, wants: boolean): T {
+  const edgeLeads = light.window === 'always' || (light.window === 'alerts' && wants);
+  return { ...light, composer: light.composer && !edgeLeads, runBar: 'plain' };
 }
 
 export interface FluidPrefs {

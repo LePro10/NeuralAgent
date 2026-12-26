@@ -252,9 +252,9 @@
 .na-pane[data-light-still] .fg-ai-light[data-tone='run'] *,
 .na-pane[data-light-still] .fg-ai-light[data-tone='run'] *::before,
 .na-pane[data-light-still] .fg-ai-light[data-tone='run'] *::after,
-.na-pane[data-light-still='all'] .fg-ai-light *,
-.na-pane[data-light-still='all'] .fg-ai-light *::before,
-.na-pane[data-light-still='all'] .fg-ai-light *::after {
+:is(.na-pane, .na-set-pick)[data-light-still='all'] .fg-ai-light *,
+:is(.na-pane, .na-set-pick)[data-light-still='all'] .fg-ai-light *::before,
+:is(.na-pane, .na-set-pick)[data-light-still='all'] .fg-ai-light *::after {
   animation-play-state: paused;
 }
 

@@ -3,6 +3,7 @@
 // the rest of the look by themselves. Radio buttons underneath: the arrow keys and a screen reader know them.
 import { haptic } from "@neuralagent/ui";
 import { useId, type ReactNode } from "react";
+import { useWindowState } from "../workspace/windowState";
 
 export interface PictureOption<T extends string> {
   value: T;
@@ -20,8 +21,10 @@ export function PictureChoice<T extends string>({ anchor, label, description, va
   onChange: (v: T) => void;
 }) {
   const id = useId();
+  // In a window that is put away the small lights rest too, as the panes' do (workspace.css).
+  const seen = useWindowState().visible;
   return (
-    <div className="na-set-pick" data-setting={anchor} role="radiogroup" aria-labelledby={id} aria-describedby={description && `${id}-what`}>
+    <div className="na-set-pick" data-light-still={seen ? undefined : "all"} data-setting={anchor} role="radiogroup" aria-labelledby={id} aria-describedby={description && `${id}-what`}>
       <span className="na-set-pick__label" id={id}>
         {label}
       </span>

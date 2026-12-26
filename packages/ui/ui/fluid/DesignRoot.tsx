@@ -6,9 +6,10 @@
  * toasts.css moves it to the top trailing corner on the desktop and under the bar on a phone.
  */
 import { FluidApp, FluidProvider } from 'fluid-goo';
-import { useLayoutEffect, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Wallpaper } from './Wallpaper';
 import { fluidAccentColor, useFluidPrefs, useShownAppearance } from '../lib/design';
+import { holdPresses } from '../lib/holdPresses';
 
 const TOASTER = { position: 'top' } as const;
 
@@ -19,6 +20,12 @@ export function DesignRoot({ children, bare }: { children: ReactNode; bare?: boo
   const theme = useShownAppearance();
   // (For the one row whose places are worked out in CSS: a request with "Always allow" in it, ask.css.)
   useLayoutEffect(() => void (document.documentElement.dataset.yes = yes), [yes]);
+  const was = useRef(yes);
+  useLayoutEffect(() => {
+    if (was.current === yes) return;
+    was.current = yes;
+    return holdPresses(window);
+  }, [yes]);
   if (bare)
     return (
       <FluidProvider theme={theme} storageKey={false} accent={accent ? fluidAccentColor(accent) : undefined} translucency={translucency} tint={tint} actionsOrder={actionsOrder}>
