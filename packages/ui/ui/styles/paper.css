@@ -110,6 +110,16 @@
   --fg-ai-p3: var(--fg-label);
 }
 
+/* One ink is one light: three on top of each other would set the word in bold. */
+.fg-ai-shimmer__light:first-of-type {
+  -webkit-mask-image: linear-gradient(100deg, transparent, black 32% 68%, transparent);
+  mask-image: linear-gradient(100deg, transparent, black 32% 68%, transparent);
+}
+
+.fg-ai-shimmer__light:not(:first-of-type) {
+  display: none;
+}
+
 /* Never glass on glass: what a dialog holds is flat. fluid-goo gap: overlays do not say `data-fg-glass="off"`
    to their content. */
 .fg-dialog__panel :is(.fg-button--soft, .fg-button--glass, .fg-field__control) {
