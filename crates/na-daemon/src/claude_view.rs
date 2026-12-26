@@ -714,6 +714,13 @@ impl TailState {
                 }
                 for (tool_use_id, r, is_error) in &p.tool_results {
                     self.tasks.tool_result(tool_use_id, r, *is_error, ts);
+                    for b in p.msg.iter().flat_map(|m| &m.blocks) {
+                        if let CvBlock::ToolResult { tool_use_id: of, text, .. } = b
+                            && of == tool_use_id
+                        {
+                            self.tasks.background_note(of, text);
+                        }
+                    }
                     if let Some(op) = cv_parse::todo_created(tool_use_id, r) {
                         cv_parse::apply_todo(&mut self.meta.todos, &mut self.todo_pending, op);
                         meta_changed = true;

@@ -1,10 +1,11 @@
 // Writes into an agent's transcript on the stage, as the CLI would: words, steps, pictures, subagents.
 //   const w = writer(e, "long"); w.say("Hello"); const id = w.call("Bash", { command: "ls" }); w.result(id, "a\nb");
 // `e` is the window (attach() in ../eyes.mjs), the agent one of the stage's keys (stage.mjs) or an id.
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { sleep } from "../lib.mjs";
+import { writeFixture } from "../subagent-fixture.mjs";
 
 let n = Date.now() % 1e9;
 
@@ -34,6 +35,26 @@ export function writer(e, agent) {
     ran: (command, out = "ok", extra) => w.result(w.call("Bash", { command, description: command }), out, extra),
     /** Claude looks at a picture. */
     picture: (path, png, extra) => w.result(w.call("Read", { file_path: path }), [{ type: "image", source: { type: "base64", media_type: "image/png", data: png.toString("base64") } }], extra),
+    /** A command that runs on in the background; returns the file it writes to. */
+    background(command, out = "") {
+      const task = `b${(++n).toString(36)}`;
+      const file = `${cli}/claude/tasks/${task}.output`;
+      mkdirSync(`${cli}/claude/tasks`, { recursive: true });
+      writeFileSync(file, out);
+      w.result(w.call("Bash", { command, description: command, run_in_background: true }), `Command running in background with ID: ${task}. Output is being written to: ${file}`, { toolUseResult: { stdout: "", stderr: "", backgroundTaskId: task } });
+      return file;
+    },
+    /** A turn full of subagents, a shell and a monitor (subagent-fixture.mjs), with the subagents' own transcripts. */
+    agents() {
+      const dir = mkdtempSync("/tmp/na-eyes-talk-");
+      const { main } = writeFixture(dir);
+      cpSync(`${dir}/subagents-demo`, `${cli}/claude/projects/ask/${sid}`, { recursive: true });
+      for (const l of readFileSync(main, "utf8").trim().split("\n")) w.line({ ...JSON.parse(l), sessionId: sid });
+      rmSync(dir, { recursive: true });
+    },
+    plan: (md, said = "User has approved your plan. You can now start coding.") => w.result(w.call("ExitPlanMode", { plan: md }), said),
+    /** Another agent writes to this one. */
+    peer: (name, text) => w.user(text, { isMeta: true, origin: { kind: "peer", name, from: name } }),
     /** The agent works, until `rest()`. */
     async busy() {
       ctl({ op: "busy" });

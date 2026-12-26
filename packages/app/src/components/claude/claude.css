@@ -122,9 +122,9 @@
   .cc-over > code { max-width: 100%; color: var(--fg-label-secondary); font-family: var(--fg-font-mono); font-size: var(--fg-text-footnote); overflow-wrap: anywhere; }
   .cc-over > span { color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); }
   /* What another agent wrote, or the summary: under its label, not in Claude's own ink. */
-  .cc-aside { padding-inline-start: 21px; }
-  .cc-aside .fg-agent-msg__body, .cc-aside .fg-agent-msg { color: var(--fg-label-secondary); }
-  .cc-live-output { margin-block-start: var(--fg-space-1); }
+  .cc-aside { padding-inline-start: 28px; }
+  .cc-aside .fg-md, .cc-aside .fg-md p { color: var(--fg-label-secondary); }
+  .cc-live-output { align-self: start; justify-self: start; margin-inline-start: calc(-1 * var(--fg-space-2)); }
   .cc-empty .fg-chat-greeting__title { text-wrap: balance; }
   @container cc-view (max-width: 460px) {
     .cc-empty .fg-chat-greeting__title { font-size: var(--fg-text-headline); line-height: var(--fg-leading-headline); letter-spacing: var(--fg-tracking-headline); }
