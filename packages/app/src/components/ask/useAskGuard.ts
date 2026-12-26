@@ -486,9 +486,9 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     [judge, go, primary, field, over, close],
   );
 
-  // ⌘↩ from the field (when it is empty: words there are the answer) or from anywhere in this view.
+  // ⌘↩ from anywhere in this view. Beside words in the field it means neither yes nor "send": nothing.
   useEffect(() => {
-    if (!keys || !root || (words && !over)) return;
+    if (!keys || !root) return;
     const mac = isMac();
     const on = (e: globalThis.KeyboardEvent) => {
       if (over && e.key === "Escape" && !root.contains(e.target as Node)) return e.preventDefault(), e.stopPropagation(), close();
@@ -498,7 +498,8 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       const f = field?.();
       const home = root.closest(".cc-view") ?? root.closest(".cc-composer");
       if (!t.contains(root) && !home?.contains(t)) return;
-      if (t.closest(LAYER) || (!over && f?.value.trim()) || (t !== f && t.matches(TEXT))) return;
+      if (!over && (words || f?.value.trim())) return t === f ? (e.preventDefault(), e.stopPropagation()) : undefined;
+      if (t.closest(LAYER) || (t !== f && t.matches(TEXT))) return;
       // (While the end is still to be seen, "Show the end" stands where the main button was.)
       const button = restNow.current ? root.querySelector<HTMLElement>('[data-ask-own="end"]') : primary();
       if (!button) return;

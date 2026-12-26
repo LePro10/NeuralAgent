@@ -467,7 +467,7 @@ const GROUPS = {
         await sleep(200);
         await kb.type("README", { delay: 60 });
         await sleep(900);
-        for (const key of ["Enter", k.MOD]) {
+        for (const key of ["Enter", k.MOD, "Enter"]) {
           await kb.press(key);
           await sleep(400);
         }
