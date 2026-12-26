@@ -8,10 +8,12 @@
  * component may unmount when its pane loses focus.
  */
 import type { CvCommand, CvMeta, CvTask, Session } from "@neuralagent/protocol";
-import { Button, ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, Dialog, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
+import { Button, ArrowUpIcon, ChevronLeftForwardslashChevronRightIcon, DocTextIcon, FilmIcon, MacwindowIcon, MicIcon, PhotoIcon, SquareAndArrowDownIcon, type AgentCommand, type ComposerTrayItem } from "fluid-goo";
+import { Dialog } from "../Dialog";
 import { toast } from "@neuralagent/ui";
 import { claudeCodeModes, ClaudeCodeComposer, ComposerPill, type ClaudeCodeCommandInfo, type PermissionModeOption, type RewindAction } from "fluid-goo/claude-code";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { keysTaken } from "../../lib/keyboard";
 import { useClient, usePlatform } from "../../lib/store";
 import { act, armRewind, cycleMode, guarded, interrupt, memoryPrompt, pressKey, rewindDistance, rewindSteps, runKeys, sendPrompt, serverActions, shellSteps } from "./actions";
 import { commandLine, mergeCommands, opensDialog, saveRecent, type Command } from "./commands";
@@ -430,22 +432,13 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     const bar = field.current?.closest(".cc-composer");
     if (!a || a === document.body || (bar?.contains(a) && !a.closest(".fg-ask"))) field.current?.focus({ preventScroll: true });
   }, [asking, keys, phone, field]);
-  // …and letters typed while nothing has the keys start a message, never an answer.
-  useEffect(() => {
-    if (!asking || !keys || phone) return;
-    const on = (e: globalThis.KeyboardEvent) => {
-      if (e.target === document.body && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) field.current?.focus({ preventScroll: true });
-    };
-    window.addEventListener("keydown", on, true);
-    return () => window.removeEventListener("keydown", on, true);
-  }, [asking, keys, phone, field]);
   // Every pane keeps its composer: the keys follow the pane that takes the keyboard (and come
   // back to it with its tab or workspace).
   const wasKeys = useRef(keys);
   useEffect(() => {
     const field_ = field.current;
     // (Not out of the card's own field, which the same click may have chosen.)
-    if (keys && !wasKeys.current && !phone && field_ && !document.activeElement?.closest(".fg-ask")) field_.focus({ preventScroll: true });
+    if (keys && !wasKeys.current && !phone && field_ && !keysTaken() && !document.activeElement?.closest(".fg-ask")) field_.focus({ preventScroll: true });
     if (!keys && field_ && document.activeElement === field_) field_.blur();
     wasKeys.current = keys;
   }, [keys, phone, field]);
@@ -561,7 +554,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         state={asking ? "waiting-for-approval" : busy ? "busy" : "idle"}
         onInterrupt={stop}
         gate={gate.node}
-        autoFocus={keys && !phone}
+        autoFocus={keys && !phone && !keysTaken()}
         light
         look="accent"
         placeholder={placeholder}

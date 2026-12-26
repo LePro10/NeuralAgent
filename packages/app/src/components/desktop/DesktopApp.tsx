@@ -21,11 +21,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { AgentsDashboard } from "../AgentsDashboard";
 import { HistoryPage } from "../HistoryPage";
 import { UsagePage } from "../UsagePage";
+import { useFolderReady } from "../files/hooks";
 import { SettingsDialog } from "../SettingsPage";
 import { NeuralPage } from "../NeuralPage";
 import { KeptWorkspaces } from "../workspace/KeptWorkspaces";
+import { useStage } from "../workspace/stage";
 import { OfflineContext, useConnectionWords } from "../phone/ConnectionBanner";
 import { ZoomControl } from "../ZoomControl";
+import { activeTab } from "../../lib/layout";
 import { HOME, LEGACY_HOME, PAGE, PAGES, pageOf } from "../../lib/nav";
 import { openAgentOnDesktop } from "../../lib/openAgent";
 import { ShellSlotsProvider } from "../../lib/shellSlots";
@@ -38,8 +41,8 @@ import { Palette } from "./Palette";
 import { useSettling } from "./settling";
 import { useSidebarSlide } from "./slide";
 import { SidebarFoot, SidebarHead, SidebarNav, useAddWorkspace } from "./Sidebar";
-import { useWindowKeys } from "./shortcuts";
-import { useSidebarState } from "./sidebarState";
+import { useTypedToPane, useWindowKeys } from "./shortcuts";
+import { useSidebarOver, useSidebarState } from "./sidebarState";
 import { useToastPlace } from "./toastPlace";
 
 const SIDEBAR_WIDTH = 248;
@@ -93,6 +96,12 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const unpicked = workspace === null || LEGACY_HOME.includes(workspace);
   const welcome = !!state && workspaces.length === 0 && (unpicked || !isPage(workspace));
   const page = welcome ? "welcome" : unpicked || asksSettings || workspace === PAGE.add ? HOME : isPage(workspace) ? (workspace as string) : (current?.id ?? "welcome");
+  // The page on screen: the one asked for as soon as its first screen is whole (workspace/stage.ts).
+  const layouts = state?.layouts;
+  const shownLayout = current && page === current.id ? layouts?.[current.id] : undefined;
+  const { on, next } = useStage(state ? { page, tab: shownLayout && activeTab(shownLayout)?.id } : null, (p) => !p.tab || !!layouts?.[p.page]?.tabs.some((t) => t.id === p.tab));
+  // Its files are one click away: the list is there by then.
+  useFolderReady(workspaces.find((w) => w.id === on?.page)?.path);
   const settingsOpen = useSettingsRoute((r) => r.open);
   const selected = page === "welcome" ? "" : page;
 
@@ -105,8 +114,11 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
     document.documentElement.dataset.shell = "desktop";
     return () => void delete document.documentElement.dataset.shell;
   }, []);
-  useSidebarSlide(win, side.collapsed);
-  useSettling(pageBox, side.collapsed, 800);
+  // What the page stands beside: nothing, in a narrow window (there the sidebar comes over it).
+  const noColumn = side.over || side.collapsed;
+  useSidebarSlide(win, noColumn);
+  useSidebarOver(win, side);
+  useSettling(pageBox, noColumn, 800);
   // Toasts land where nothing is to press (the sidebar's empty foot first).
   useToastPlace();
   const addWorkspaceFlow = useAddWorkspace();
@@ -159,8 +171,12 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
 
   // ── palette and keys ──
   const [palette, setPalette] = useState(false);
+  useTypedToPane(palette);
+  // What was typed on the sidebar's search field starts the palette's.
+  const [words, setWords] = useState("");
+  const search = useCallback((typed: string) => (setWords(typed), setPalette(true)), []);
   useWindowKeys({
-    palette: () => setPalette((v) => !v),
+    palette: () => (palette ? setPalette(false) : search("")),
     // ⌘, opens Settings and closes it again.
     settings: () => (useSettingsRoute.getState().open ? closeSettings() : openSettings()),
     sidebar: side.toggle,
@@ -179,11 +195,19 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const enter = useCallback((id: string) => setFrames((f) => [...f.filter((x) => x !== id), id]), []);
   const leave = useCallback((id: string) => setFrames((f) => f.filter((x) => x !== id)), []);
   const host = useMemo<FrameHost>(() => ({ lead, actions, top: frames.at(-1) ?? null, enter, leave }), [lead, actions, frames, enter, leave]);
+  const staged = workspaces.find((w) => w.id === on?.page);
   // A page that frames itself (Neural draws its own header; a workspace fills the toolbar) has no title here.
-  const ownTitle = frames.length > 0 || page === PAGE.neural || !!current;
-  const fallbackTitle = pageOf(page)?.label ?? "";
+  const ownTitle = frames.length > 0 || on?.page === PAGE.neural || !!staged;
+  const fallbackTitle = pageOf(on?.page ?? "")?.label ?? "";
 
-  const body = !state ? null : page === "welcome" ? (
+  const body = !state ? (
+    // Out of reach since the start: the banner says so, the page what will stand here.
+    disconnected && (
+      <div className="na-welcome">
+        <EmptyState illustration="agents" title="Your agents will be here" description={`As soon as ${platform.kind === "desktop" ? "NeuralAgent's background service" : "your computer"} answers. This keeps trying by itself.`} />
+      </div>
+    )
+  ) : !on ? null : on.page === "welcome" ? (
     <div className="na-welcome">
       <EmptyState
         illustration="agents"
@@ -203,19 +227,17 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
         }
       />
     </div>
-  ) : page === PAGE.neural ? (
+  ) : on.page === PAGE.neural ? (
     <div className="na-desk__own">
       <NeuralPage onSettings={() => openSettings()} />
     </div>
-  ) : page === PAGE.agents ? (
+  ) : on.page === PAGE.agents ? (
     <AgentsDashboard />
-  ) : page === PAGE.history ? (
+  ) : on.page === PAGE.history ? (
     <HistoryPage />
-  ) : page === PAGE.usage ? (
+  ) : on.page === PAGE.usage ? (
     <UsagePage />
   ) : null;
-  // Workspaces stay mounted like tabs (R19): the one on screen and the ones visited last behind it.
-  const wsFront = state && current && page === current.id ? current.id : null;
 
   const markOf = (w: Workspace) => {
     const mark = rowMark(Object.values(state?.sessions ?? {}).filter((s) => s.workspace_id === w.id), w.id === current?.id);
@@ -236,17 +258,18 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               // macOS draws the window buttons over the top-left corner (desktop.css leaves them room).
               data-lights={platform.trafficLights || undefined}
               toolbarStyle="floating"
-              // The window never gets as narrow as a phone: the sidebar stays a column (sidebarState.ts).
+              // Never the library's drawer: a narrow window has its own sidebar over the page (sidebarState.ts).
               breakpoint="sm"
+              data-side={side.over ? (side.collapsed ? "away" : "over") : undefined}
               sidebarWidth={SIDEBAR_WIDTH}
-              sidebarCollapsed={side.collapsed}
-              onSidebarCollapsedChange={side.setCollapsed}
-              sidebarHeader={<SidebarHead onSearch={() => setPalette(true)} />}
+              sidebarCollapsed={noColumn}
+              onSidebarCollapsedChange={side.toggle}
+              sidebarHeader={<SidebarHead onSearch={search} />}
               sidebar={<SidebarNav pages={pages} workspaces={workspaces} value={selected} shown={current?.id} counts={wants} onChange={go} onAgent={openAgent} onAdd={disconnected ? undefined : () => void addWorkspace()} />}
               sidebarFooter={<SidebarFoot settingsOpen={settingsOpen} onSettings={() => openSettings()} />}
               header={
                 <>
-                  <SidebarToggle plain />
+                  <SidebarToggle plain label={side.collapsed ? "Show sidebar" : "Hide sidebar"} />
                   <span className="na-bar__corner" aria-hidden />
                   <div ref={setLead} className="na-bar__lead">
                     {!ownTitle && fallbackTitle && <TitleText title={fallbackTitle} />}
@@ -254,7 +277,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
                   {/* The workspace's tabs and actions land here; on a page it is the window's drag space. */}
                   <div ref={setToolbar} className="na-bar__slot" data-tauri-drag-region />
                   <div ref={setActions} className="na-bar__actions" />
-                  {side.collapsed && <NeedsYouCapsule needs={wants.needs} failed={wants.failed} onOpen={openNext} />}
+                  {noColumn && <NeedsYouCapsule needs={wants.needs} failed={wants.failed} onOpen={openNext} />}
                 </>
               }
             >
@@ -266,7 +289,8 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
               {/* Out of reach, pages offer nothing that needs the computer (New agent, Add workspace). */}
               <OfflineContext.Provider value={disconnected}>
                 <div ref={pageBox} className="na-desk__page">
-                  {state && <KeptWorkspaces front={wsFront} workspaces={workspaces} />}
+                  {/* Workspaces stay mounted like tabs (R19): the one on screen, the ones visited last and the next one. */}
+                  {state && <KeptWorkspaces on={on} next={next} workspaces={workspaces} />}
                   {body}
                 </div>
               </OfflineContext.Provider>
@@ -275,6 +299,8 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
             <Palette
               open={palette}
               onOpenChange={setPalette}
+              words={words}
+              onWords={setWords}
               pages={pages}
               workspaces={workspaces}
               markOf={markOf}

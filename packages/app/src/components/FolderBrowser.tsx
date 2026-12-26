@@ -4,7 +4,8 @@
 // Drawer on the phone. Top level: the home folder, the usual project folders and recent projects.
 import type { FsEntry, FsRoots, SshHost } from "@neuralagent/protocol";
 import { toast, useLayoutMode } from "@neuralagent/ui";
-import { Button, ChipGroup, ClockIcon, Dialog, Drawer, EmptyState, FolderIcon, FolderPicker, HouseIcon, LockFillIcon, Skeleton, type TreeNode } from "fluid-goo";
+import { Button, ChipGroup, ClockIcon, Drawer, EmptyState, FolderIcon, FolderPicker, HouseIcon, LockFillIcon, Skeleton, type TreeNode } from "fluid-goo";
+import { Dialog } from "./Dialog";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { useClient, useDaemon } from "../lib/store";

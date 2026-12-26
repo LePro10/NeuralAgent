@@ -131,12 +131,29 @@ function apply(p: Placement | null) {
     for (const v of VARS) root.style.removeProperty(v);
     return;
   }
-  if (root.dataset.naToast !== p.place) root.dataset.naToast = p.place;
+  const moves = root.dataset.naToast !== p.place;
+  root.dataset.naToast = p.place;
   for (const v of VARS) {
     const next = p.vars[v];
     if (next === undefined) root.style.removeProperty(v);
     else if (root.style.getPropertyValue(v) !== next) root.style.setProperty(v, next);
   }
+  // Another place is taken in one cut: measuring has shown the note at the old one, and it would travel over.
+  const toaster = document.querySelector<HTMLElement>(".fg-toaster");
+  if (!moves || !toaster) return;
+  toaster.dataset.naPlacing = "";
+  for (const t of toaster.children) void getComputedStyle(t).translate;
+  delete toaster.dataset.naPlacing;
+}
+
+/** What comes by itself waits while the pointer is on a toast: nothing takes the place of the button about to be pressed. */
+export function whenPointerIsOff(show: () => void) {
+  if (!document.querySelector(".fg-toast:hover")) return show();
+  const look = setInterval(() => {
+    if (document.querySelector(".fg-toast:hover")) return;
+    clearInterval(look);
+    show();
+  }, 250);
 }
 
 /**

@@ -92,7 +92,7 @@ export function DesktopPageFrame({ title, eyebrow, actions, backLabel, onBack, h
           host.lead,
         )}
       {speaking && host.actions && actions != null && createPortal(actions, host.actions)}
-      <GooPage maxWidth={WIDTH} className="na-page__body">
+      <GooPage enter={false} maxWidth={WIDTH} className="na-page__body">
         {heading != null && <div className="na-page__heading">{heading}</div>}
         {header != null && <div className="na-page__header">{header}</div>}
         {children}

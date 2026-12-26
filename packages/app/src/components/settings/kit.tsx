@@ -3,8 +3,9 @@
 // library's SettingsGroup / SettingRow. Styles: settings.css.
 import type { Settings } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
-import { Dialog, Select, SettingRow, Switch, type SelectOption, type SettingRowProps, type SystemColor } from "fluid-goo";
-import { useCallback, useId, useState, type ReactNode } from "react";
+import { Select, SettingRow, Switch, type SelectOption, type SettingRowProps, type SystemColor } from "fluid-goo";
+import { Dialog } from "../Dialog";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { useClient, useDaemon } from "../../lib/store";
 import { pathPieces, tildePath } from "./path";
 
@@ -26,6 +27,8 @@ export interface Ask {
   /** Not destructive: the button is the accent one, not red. */
   safe?: boolean;
   run: () => unknown;
+  /** Once it is done and the question has gone: leave the page of what was removed. */
+  then?: () => void;
 }
 
 /** Steps that cannot be undone ask first. Returns the function that asks and the dialog to render. */
@@ -43,6 +46,7 @@ export function useConfirm(): [(a: Ask) => void, ReactNode] {
       open={!!ask}
       onOpenChange={(o) => !o && setAsk(null)}
       size="sm"
+      className="na-set-ask"
       title={shown?.title}
       description={shown?.message}
       actions={[
@@ -54,8 +58,10 @@ export function useConfirm(): [(a: Ask) => void, ReactNode] {
             try {
               await shown?.run();
             } catch (e) {
-              fail(e);
+              return fail(e);
             }
+            setAsk(null);
+            shown?.then?.();
           },
         },
       ]}
@@ -111,6 +117,17 @@ export function Block({ children, anchor }: { children: ReactNode; anchor?: stri
   return (
     <div className="na-set-block" data-setting={anchor}>
       {children}
+    </div>
+  );
+}
+
+/** Content of a group that comes and goes: it unfolds and folds away, and keeps its words on the way out. */
+export function Fold({ open, children }: { open: boolean; children: ReactNode }) {
+  const last = useRef(children);
+  if (open) last.current = children;
+  return (
+    <div className="na-set-fold" data-open={open || undefined} inert={!open}>
+      <div>{last.current}</div>
     </div>
   );
 }

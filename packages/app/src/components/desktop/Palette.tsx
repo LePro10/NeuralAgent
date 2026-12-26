@@ -2,10 +2,10 @@
 // in the workspace on screen or split its panes, jump to a workspace or a page, open a Settings section directly.
 // Agents that want you come first. The Claude view has its own, separate
 // palette for slash commands (components/claude).
-import type { Session, Workspace } from "@neuralagent/protocol";
+import type { State, Session, Workspace } from "@neuralagent/protocol";
 import { useCoreAvailable, openCoreDialog } from "../CoreDialog";
 import { AGENT_STATUS_LABEL, ArrowRightIcon, ArrowUpCircleIcon, ArrowsExpandIcon, ColumnsIcon, CommandPalette, FolderBadgePlusIcon, FolderIcon, GearIcon, InternaldriveIcon, IphoneIcon, PaintbrushIcon, PuzzlepieceExtensionIcon, SidebarLeftIcon, type CommandItem } from "fluid-goo";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { type PageDef } from "../../lib/nav";
 import { useDaemon } from "../../lib/store";
 import { AgentLogo } from "../AgentLogo";
@@ -28,6 +28,9 @@ const SETTINGS_SHORTCUTS = [
 export interface PaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The text in its field. */
+  words: string;
+  onWords: (words: string) => void;
   pages: PageDef[];
   workspaces: Workspace[];
   /** What a workspace's row says ("Needs you", "Working", …), shown next to its name. */
@@ -44,10 +47,12 @@ export interface PaletteProps {
   onToggleSidebar: () => void;
 }
 
-export function Palette({ open, onOpenChange, pages, workspaces, markOf, shown, onGo, onAgent, onNext, onSettings, onAddWorkspace, sidebarShown, onToggleSidebar }: PaletteProps) {
+export function Palette({ open, onOpenChange, words, onWords, pages, workspaces, markOf, shown, onGo, onAgent, onNext, onSettings, onAddWorkspace, sidebarShown, onToggleSidebar }: PaletteProps) {
   const core = useCoreAvailable();
-  const sessions = useDaemon((c) => (open ? c.state?.sessions : undefined));
-  const layouts = useDaemon((c) => (open ? c.state?.layouts : undefined));
+  // Closed, it follows nothing; on its way out it keeps the list it had.
+  const held = useRef<State | null>(null);
+  const state = useDaemon((c) => (open ? (held.current = c.state) : held.current));
+  const { sessions, layouts } = state ?? {};
   const profiles = useDaemon((c) => c.state?.profiles);
   const choices = useAgentChoices();
   const filesOk = useFilesSupported();
@@ -118,5 +123,5 @@ export function Palette({ open, onOpenChange, pages, workspaces, markOf, shown, 
     [agents, profiles, choices, shown?.id, filesOk, !!onNext, workspaces, pages, sidebarShown, core, workspaces.map(markOf).join("|")],
   );
   // The window's own key handler opens it (shortcuts.ts: a focused terminal keeps plain Ctrl+K).
-  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} hotkey={false} placeholder="Find an agent, or start one…" aria-label="Command palette" />;
+  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} query={words} onQueryChange={onWords} hotkey={false} placeholder="Find an agent, or start one…" aria-label="Command palette" />;
 }

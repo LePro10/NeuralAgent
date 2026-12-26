@@ -23,7 +23,9 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **A calmer window.** Agents, pages and the prompt bar are plain, readable surfaces with one kind of header; glass is for what floats: menus, search and dialogs. In a wall the one that needs you stands out.
 - **The prompt bar keeps still.** The microphone says at once that it is starting, menus are complete when they open and end inside the window, and a press on the bar leaves the cursor in your words.
 - **What Claude asks opens in one movement**, on buttons that stay where they are. In a small pane a question shows all its options, and Deny always works.
-- The sidebar opens in one movement, and Settings is complete from the first moment.
+- **Everything opens complete, the first time too:** pages, workspaces, dialogs, menus, search and notes appear whole and move once.
+- **Settings is one calm page after the other:** one size of words, shorter texts, and what it shows is there when you open it. Search marks what it found, and Return opens it.
+- A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
 - The app's logo now appears everywhere in the app, from the menu bar to the launch screen.
@@ -34,6 +36,14 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ### Fixed
 - **Chats no longer get slower the longer the app is open**, with long conversations, pictures or many agents.
 - Zooming no longer stalls with more than twelve agents; closing and splitting panes no longer shrinks them.
+- No black window at the start when you chose light on a dark Mac.
+- Right-click menus no longer close by themselves while an agent is writing.
+- What you type after a click in the sidebar goes to the agent in front, and a name you are typing is no longer cut off by a chat.
+- Escape, or one click outside, closes only what is on top, and a half-written problem report is still there when you come back.
+- The interface size slider no longer runs away while you drag it.
+- Remote access no longer says phones can reach this computer while it is offline, and "Hey Neural" no longer opens a call that can only fail.
+- An update that did not install says so above its notes, with a way to try again; removing a workspace says how many agents end.
+- Pointing at a note no longer puts another agent's "Open" under the pointer, and long agent names fit.
 - The cursor stays in the message field after you send, and a new card no longer takes the keys while you type.
 - Pictures reach Claude as pictures, and messages you take back are not sent later.
 - Terminal: no black boxes behind dim or italic text, readable inverse text, long lines survive a narrow pane.

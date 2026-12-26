@@ -4,7 +4,8 @@
 // `ContextMenu`; "which agent?" is its `Dialog`.
 import type { FileEntry, Session } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
-import { ArrowUpForwardSquareIcon, BubbleLeftIcon, CopyIcon, Dialog, DownloadIcon, FolderIcon, ShareIcon, type MenuEntry } from "fluid-goo";
+import { ArrowUpForwardSquareIcon, BubbleLeftIcon, CopyIcon, DownloadIcon, FolderIcon, ShareIcon, type MenuEntry } from "fluid-goo";
+import { Dialog } from "../Dialog";
 import { useState, type ReactNode } from "react";
 import { writeClipboard } from "../../lib/clipboard";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";

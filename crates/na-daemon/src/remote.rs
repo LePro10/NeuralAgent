@@ -340,10 +340,13 @@ fn fail(core: &Core, f: Fail) -> ApiError {
 
 // ───────────── requests from the desktop ─────────────
 
+/// Every way to sign in that a relay can offer (`providers` in its /api/config).
+const SIGN_IN: [&str; 4] = ["github", "google", "neural", "test"];
+
 pub async fn handle(core: &Arc<Core>, req: Request) -> Result<Value, ApiError> {
     match req {
         Request::RemoteSignIn { provider, message } => {
-            if !["github", "google", "test"].contains(&provider.as_str()) {
+            if !SIGN_IN.contains(&provider.as_str()) {
                 return Err(err(ErrorCode::BadRequest, "unknown sign-in provider"));
             }
             let relay = relay_default();
@@ -544,7 +547,8 @@ async fn run(core: Arc<Core>) {
                 update(&core, |r| {
                     if matches!(r.status, RemoteStatus::Online | RemoteStatus::Connecting | RemoteStatus::Offline) {
                         r.status = RemoteStatus::Offline;
-                        r.error = Some(why.clone());
+                        // The cause is in the log; the person reads what it means.
+                        r.error = Some("This computer cannot reach the relay. It keeps trying.".into());
                     }
                 });
                 tokio::select! {
@@ -862,6 +866,14 @@ mod tests {
     fn pairing_qr_is_svg() {
         let svg = qr_svg("https://agent.neuralhub.dev/app/pair#c=abc&h=def&f=0123").unwrap();
         assert!(svg.contains("<svg") && svg.contains("black"));
+    }
+
+    /// "Sign in with NeuralHub" is offered by the relay and was refused here.
+    #[test]
+    fn every_provider_of_the_relay_can_sign_in() {
+        for p in ["github", "google", "neural"] {
+            assert!(SIGN_IN.contains(&p), "{p}");
+        }
     }
 
     #[test]

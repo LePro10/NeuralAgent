@@ -230,10 +230,12 @@
   .na-agent__nav--mark .fg-navbar__back::after {
     content: '';
     position: absolute;
-    top: 9px;
-    inset-inline-end: 8px;
+    /* (The button is glass: its own ::after is a sheen over the whole of it, behind the symbol.) */
+    inset: 9px 8px auto auto;
+    z-index: 1;
     width: 8px;
     height: 8px;
+    opacity: 1;
     border-radius: var(--fg-radius-full);
     background: var(--fg-system-orange);
     pointer-events: none;

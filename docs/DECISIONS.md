@@ -1554,3 +1554,28 @@ Revises D105 (what is glass) and parts of D99, D100 and D112.
   the glass has something to bend.
 - **Rejected**: glass sidebar over a paper window (two materials at one height); hiding the pane heads
   until hover (nine panes without names); a mask on the conversation (paid on every scroll frame).
+
+## D114 — Arrive whole, move once (2026-12-26)
+Revises how things appear in the Mac window (D96, D113).
+- **Why**: the first click on anything looked different from the tenth. Pages faded in half filled, panes came
+  one after the other, dialogs flew out of their button as a blob with the content beside it, and a window
+  under 900 px turned into the phone app.
+- **Arrive whole**: the page that is there stays until the next one is complete, then they change in one
+  frame (`workspace/stage.ts`). No veil, no fade between pages, workspaces, tabs, light and dark. A loading
+  mark shows only where the wait is real.
+- **Ready before the click**: the workspace the pointer rests on is built behind the one on screen, the
+  project's folder and the Add workspace dialog's folders are read before they are asked for (`workspace/warm.ts`,
+  `files/hooks.ts`, `AddWorkspace.tsx`).
+- **Move once**: everything that floats has one movement, on `opacity` and one transform. What the library
+  plays cleanly in the real window stays (menus and popovers pour out of their button). What came apart on
+  film is replaced in `styles/overlays.css`: dialogs, palette and right-click menus come up where they stand
+  (200 ms in, 130 ms out), notes rise 10 px at their own place. "Reduce motion" still turns it off.
+- **Settings**: a section is one sheet with its own head (title, back), a detail slides over it whole, another
+  section is a cut. What the sections ask the computer is asked when Settings opens and the last answer is kept
+  (`settings/warm.ts`, `lib/kept.ts`). One press closes one layer (`lib/layers.ts`).
+- **The keyboard is with whoever writes**: a pane that is finished late never takes it out of a field; letters
+  typed while nothing has it go to the pane in front (`lib/keyboard.ts`, `desktop/shortcuts.ts`).
+- **A Mac window stays a Mac window** at every width and interface size: when it gets narrow the sidebar comes
+  over the page and leaves with a pick, Escape or a click beside it (`desktop/sidebarState.ts`).
+- **Rejected**: `reducedMotion` for the whole app (it took the good movements with the bad ones); patching the
+  library in place (the asks are written down for it, with repros).

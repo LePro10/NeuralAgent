@@ -58,8 +58,8 @@ export interface SectionDef {
   keywords: string[];
   /** A word or two at the end of the row in the list ("Dark", "3 on"). */
   summary?: ReactNode;
-  /** Something here waits for the person (a sign-in to approve, an update to install). */
-  attention?: boolean;
+  /** Something is here: a sign-in waits for the person (orange), an update can be installed (blue). */
+  attention?: "needs" | "update" | false;
   /** A full page of its own (a remote's account page), not content inside a settings page. */
   own?: boolean;
   render: () => ReactNode;
@@ -142,7 +142,7 @@ export function useSections(): SectionGroup[] {
       ? platform.account
         ? { title: "Remote access", own: true, render: () => platform.account!.render() }
         : { title: "Remote access", render: () => <RemotePanel /> }
-      : { summary: pending ? "Waiting" : paired ? `${paired} paired` : undefined, attention: pending, render: () => <RemotePanel /> },
+      : { summary: pending ? "Waiting" : paired ? `${paired} paired` : undefined, attention: pending && "needs", render: () => <RemotePanel /> },
     system: {
       render: () => <SystemPanel hostName={host ?? undefined} />,
       detail: (key) => (key === "service" ? { title: "Background service", node: <ServiceDetail hostName={host ?? undefined} /> } : undefined),
@@ -150,7 +150,7 @@ export function useSections(): SectionGroup[] {
     discord: { summary: presenceLabel(settings?.discord_presence), render: () => <DiscordPanel hostName={host} /> },
     about: {
       summary: u.offer ? (u.kind === "web" ? "New version" : `${u.offer.version} available`) : u.current || undefined,
-      attention: !!u.offer,
+      attention: !!u.offer && "update",
       render: () => <AboutPanel hostName={host} />,
     },
     privacy: {

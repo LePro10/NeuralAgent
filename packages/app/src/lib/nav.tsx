@@ -48,4 +48,7 @@ const ALL_PHONE_TABS: { id: PhoneTab; label: string; Icon: ComponentType<IconPro
 ];
 export const PHONE_TABS = ALL_PHONE_TABS.filter((t) => t.id !== "neural" || !isArchived("neural"));
 
+/** Whether this remembered page shows the agents: it does, or nothing was picked. */
+export const onAgentsPage = (id: string | null) => id === null || id === HOME || LEGACY_HOME.includes(id);
+
 export const pageOf = (id: string | null | undefined): PageDef | undefined => PAGES.find((p) => p.id === id);

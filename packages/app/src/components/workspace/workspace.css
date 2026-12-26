@@ -30,18 +30,17 @@
 }
 
 /* A workspace kept behind the one in front (workspace/KeptWorkspaces.tsx, R19): the same box, so
-   nothing in it refits, neither drawn nor laid out until it comes back, exactly as it was. */
+   nothing in it refits. Its walls are behind, too (below). */
 .na-ws[data-ws-behind] {
   position: absolute;
   inset: 0;
   visibility: hidden;
-  content-visibility: hidden;
   pointer-events: none;
 }
 
 /* The walls of the tabs kept mounted (WorkspaceView `TabWall`): the one in front fills the room,
-   the others lie exactly under it (same box, so nothing in them refits) and are neither drawn nor
-   laid out again until their tab comes back. */
+   the others lie exactly under it (same box, so nothing in them refits) and are not drawn. One that
+   is being built is laid out until nothing is missing in it (stage.ts); then it rests as it is. */
 .na-ws__walls {
   position: relative;
   display: flex;
@@ -63,13 +62,17 @@
   position: absolute;
   inset: 0;
   visibility: hidden;
-  content-visibility: hidden;
   pointer-events: none;
 }
 
+.na-ws__wall[data-behind='rests'] {
+  content-visibility: hidden;
+}
+
 /* A wall that just came back (WorkspaceView `TabWall`, R19): the focused field takes the keyboard
-   again, but its focus glow and the pane's focus ring are simply there, not faded in. */
-.na-ws__wall[data-back] :is(.fg-composer__focus, .na-pane) {
+   again, but its focus glow, the pane's focus ring and the prompt bar's row (which waits for an
+   answered card to close) are simply there, not faded in. */
+.na-ws__wall[data-back] :is(.fg-composer__focus, .na-pane, .fg-composer__plus, .fg-composer__footer) {
   transition: none !important;
 }
 
@@ -201,35 +204,6 @@
   --fg-ai-radius: var(--na-pane-r);
   /* How far the head reaches into what runs on under it. */
   --na-head: var(--na-head-h);
-}
-
-/* Arriving (entrance.ts): the frame of a new pane, or of the panes of a tab switched to, stands
-   where it belongs at once (no scale: a growing frame moved every header control on every tab
-   switch, R3); only its content, mounted a moment later, fades in from under the veil. */
-
-.na-pane__veil {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  background: var(--na-paper);
-  pointer-events: none;
-}
-
-.na-pane[data-ready] .na-pane__veil {
-  animation: na-veil-out var(--fg-duration-small) var(--fg-ease-out) forwards;
-}
-
-@keyframes na-veil-out {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .na-pane__veil {
-    display: none;
-  }
 }
 
 .na-pane__surface {
@@ -919,8 +893,19 @@ body[data-pane-drag] * {
 }
 
 /* ------------------------------------------------------------------ add a workspace */
+/* Room for the three buttons in one row, each with its whole name; the last one takes a long folder's name. */
+.na-add-dialog {
+  --fg-dialog-w: 520px;
+}
+
+.na-add__foot > :not(:last-child) {
+  flex: none;
+}
+
 .na-add {
   display: grid;
+  /* (A long folder name gets shorter; the dialog does not get wider than itself.) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -931,13 +916,13 @@ body[data-pane-drag] * {
 }
 
 .na-add__tree {
-  min-height: 260px;
+  min-height: 300px;
 }
 
 .na-add__wait {
   display: grid;
   place-items: center;
-  height: 260px;
+  height: 300px;
 }
 
 .na-add__foot {
@@ -946,6 +931,6 @@ body[data-pane-drag] * {
   gap: 8px;
 }
 
-.na-add__space {
+.na-add__foot > .na-add__space {
   flex: 1;
 }
