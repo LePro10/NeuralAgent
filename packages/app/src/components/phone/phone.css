@@ -177,12 +177,17 @@
 
   /* A body that fills the screen between bar and dock and scrolls for itself (the terminal; the
      chat until it hands its scrolling to the shell). The keyboard's room (the shell's spacer at
-     the end of the scroller) shortens it, so its last line stays above the keys. */
+     the end of the scroller) shortens it, so its last line stays above the keys. The room is padding
+     here: WebKit does not tell the spacer (a pseudo-element) when it changes (library-asks.md). */
   .na-phone[data-body='fill'] > .fg-mobile-shell__scroller {
     display: flex;
     flex-direction: column;
-    padding: 0;
+    padding: 0 0 var(--fg-shell-room);
     overflow: hidden;
+  }
+
+  .na-phone[data-body='fill'] > .fg-mobile-shell__scroller::after {
+    display: none;
   }
 
   .na-agent__fill {

@@ -36,7 +36,7 @@ import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import type { Platform } from "../lib/platform";
 import { useClient, useDaemon, usePlatform } from "../lib/store";
-import { pickHostFolder, sameHost, sshLabel } from "./FolderBrowser";
+import { keepKeys, pickHostFolder, sameHost, sshLabel } from "./FolderBrowser";
 
 type Client = ReturnType<typeof useClient>;
 /** `native`: the system's folder dialog picks; `path`: picked here (on `ssh`, a folder of that computer). */
@@ -129,7 +129,7 @@ export function AddWorkspaceSheet() {
     <Dialog
       open={open}
       onOpenChange={(o) => !o && done(null)}
-      size="md"
+      size="lg"
       title={step.kind === "hosts" ? "Another computer" : "Choose a project folder"}
       description={
         step.kind === "hosts" ? "Its agents run there, over your own ssh." : step.ssh ? `On ${sshLabel(step.ssh)}` : "Its agents run side by side in one workspace."
@@ -137,6 +137,7 @@ export function AddWorkspaceSheet() {
     >
       {step.kind === "hosts" ? (
         <div className="na-add">
+          <div className="na-add__hosts">
           <SettingsGroup footer="Your keys and ~/.ssh/config apply. Nothing to install there.">
             {hosts.map((h) => (
               <SettingRow key={sshLabel(h.host)} icon={<DisplayIcon />} iconColor="green" label={sshLabel(h.host)} description={h.detail} onClick={() => setStep({ kind: "browse", ssh: h.host })} />
@@ -168,6 +169,7 @@ export function AddWorkspaceSheet() {
               <SettingRow icon={<PlusIcon />} iconColor="gray" label="New SSH connection" description="user@host, or a name from ~/.ssh/config" onClick={() => setForm(true)} />
             )}
           </SettingsGroup>
+          </div>
           <div className="na-add__foot">
             <Button variant="soft" onClick={() => setStep({ kind: "browse" })}>
               Back
@@ -273,11 +275,12 @@ function Browse({ ssh, onHosts, onPick, system }: { ssh?: SshHost; onHosts: () =
   if (failed)
     return (
       <div className="na-add">
+        <div className="na-add__failed">
         <EmptyState
           size="sm"
           tone="error"
           title={ssh ? "Could not look at that computer" : "Could not read the folders"}
-          description={ssh ? `${failed} If it asks for a password, add it anyway: the first terminal there asks once, then everything works.` : failed}
+          description={failed}
           actions={
             <>
               <Button variant="soft" onClick={onHosts}>
@@ -287,15 +290,18 @@ function Browse({ ssh, onHosts, onPick, system }: { ssh?: SshHost; onHosts: () =
             </>
           }
         />
+        </div>
       </div>
     );
 
   return (
     <div className="na-add">
-      {places.length > 0 && (
-        <ChipGroup type="single" size="sm" aria-label="Places" value={place ?? undefined} onClick={() => setMeant(true)} onValueChange={(v) => v && setPlace(v)} options={places} />
-      )}
-      <div className="na-add__tree">
+      <div className="na-add__places">
+        {places.length > 0 && (
+          <ChipGroup type="single" size="sm" aria-label="Places" value={place ?? undefined} onClick={() => setMeant(true)} onValueChange={(v) => v && setPlace(v)} options={places} />
+        )}
+      </div>
+      <div className="na-add__tree" onKeyDownCapture={keepKeys}>
         {tree === null ? (
           <div className="na-add__wait">
             <Spinner size="sm" label="Loading" />
@@ -318,17 +324,17 @@ function Browse({ ssh, onHosts, onPick, system }: { ssh?: SshHost; onHosts: () =
         )}
       </div>
       <div className="na-add__foot">
-        <Button variant={ssh ? "soft" : "plain"} onClick={onHosts}>
+        <Button variant={ssh ? "soft" : "plain"} size={ssh ? "md" : "sm"} onClick={onHosts}>
           {ssh ? "Back" : "Another computer…"}
         </Button>
         {system && (
-          <Button variant="plain" onClick={system.pick}>
+          <Button variant="plain" size="sm" onClick={system.pick}>
             {system.label}
           </Button>
         )}
         <span className="na-add__space" />
-        <Button disabled={!target} onClick={() => target && onPick(target)}>
-          {target ? `Add “${lastPart(target)}”` : "Add"}
+        <Button className="na-add__do" title={target ?? undefined} disabled={!target} onClick={() => target && onPick(target)}>
+          {target ? <span className="na-add__name">Add “{lastPart(target)}”</span> : "Add"}
         </Button>
       </div>
     </div>

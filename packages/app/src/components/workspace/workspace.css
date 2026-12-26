@@ -962,9 +962,35 @@ body[data-pane-drag] * {
 }
 
 /* ------------------------------------------------------------------ add a workspace */
+/* Its steps are of one height: the panel stands still when one follows the other, and while the
+   folders are on their way. Nothing in it is wider than the panel. */
 .na-add {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  height: 396px;
+}
+
+.na-add > * {
+  flex: none;
+  min-width: 0;
+}
+
+.na-add__places {
+  height: 26px;
+}
+
+.na-add__hosts {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.na-add__failed {
+  display: grid;
+  flex: 1;
+  place-items: center;
 }
 
 .na-add__host {
@@ -974,21 +1000,45 @@ body[data-pane-drag] * {
 }
 
 .na-add__tree {
-  min-height: 260px;
+  height: 300px;
 }
 
 .na-add__wait {
   display: grid;
   place-items: center;
-  height: 260px;
+  height: 100%;
 }
 
 .na-add__foot {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
 .na-add__space {
-  flex: 1;
+  flex: 1 0 4px;
+}
+
+/* Words without a pill begin where the folders do. */
+.na-add__foot > .fg-button--plain:first-child {
+  margin-inline-start: -8px;
+}
+
+/* The folder's name is as long as it is: the button takes what is left, and cuts it. */
+.na-add__foot > .fg-button {
+  flex: none;
+}
+
+.na-add__foot > .na-add__do {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.na-add__do :is(.fg-button__label, .na-add__name) {
+  display: block;
+  min-width: 0;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

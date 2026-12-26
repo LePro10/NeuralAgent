@@ -101,11 +101,10 @@ body,
   outline: none;
 }
 
-/* xterm: no own padding/scrollbar chrome; the pane owns the frame. */
+/* xterm: no own padding/scrollbar chrome (it draws one bar itself); the pane owns the frame. */
 .xterm .xterm-viewport {
   background-color: transparent !important;
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-fill-4) transparent;
+  scrollbar-width: none;
 }
 .xterm {
   height: 100%;

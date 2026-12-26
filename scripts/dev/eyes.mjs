@@ -357,7 +357,7 @@ export async function up(name = "a", { stage = "full", dist, size, theme = "dark
   await e.ready();
   // A filled stage is a device that has been used: no welcome tour over the screen.
   if (stage === "full" && fresh && !tour) {
-    await e.js(`localStorage.setItem("neuralagent.seen", JSON.stringify({ version: ${JSON.stringify(VERSION)}, tours: ["welcome"], owed: [] })); return true;`);
+    await used(e);
     await e.reload();
   }
   if (theme) await e.appearance(theme);
@@ -377,6 +377,9 @@ export async function down(name, { purge = false } = {}) {
 }
 
 /** A fresh start of the window (the service and its agents stay), ready to be used. */
+/** The page's storage is one that has been used (from its next start on). */
+export const used = (e) => e.js(`localStorage.setItem("neuralagent.seen", JSON.stringify({ version: ${JSON.stringify(VERSION)}, tours: ["welcome"], owed: [] })); return true;`);
+
 export async function restart(name, { forget = false, boot } = {}) {
   await stopApp(name);
   // A new web storage: as on the very first start (theme, wallpaper, remembered screens).

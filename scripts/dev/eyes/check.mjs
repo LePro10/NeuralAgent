@@ -11,7 +11,7 @@
 // Exit code 1 when a case fails; pictures of failures: /tmp/na-eyes-<name>-failed/.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { attach, down, restart, up } from "../eyes.mjs";
+import { attach, down, restart, up, used } from "../eyes.mjs";
 import { DEV, connect, sleep } from "../lib.mjs";
 
 const { values: o, positionals } = parseArgs({
@@ -85,7 +85,11 @@ const start = async (want) => {
 };
 const anew = async () => {
   e.close();
-  await restart(o.name, { forget: true });
+  // A storage of its own, but no welcome tour over the screen: that would be the first thing clicked.
+  const first = await restart(o.name, { forget: true });
+  await used(first);
+  first.close();
+  await restart(o.name);
   e = await attach(o.name);
   await e.ready();
 };

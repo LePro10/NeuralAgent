@@ -7,8 +7,8 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal, type ITheme } from "@xterm/xterm";
-import { ContextMenu, FLUID, cn, haptic, toast, useFluidPrefs, type MenuEntry } from "@neuralagent/ui";
-import { ClipboardPaste, Copy, ScrollText, TextSelect } from "lucide-react";
+import { FLUID, cn, haptic, toast, useFluidPrefs } from "@neuralagent/ui";
+import { ClipboardIcon, CopyIcon, DocTextIcon, SquareDashedIcon, useContextMenu, type MenuEntry } from "fluid-goo";
 import { useEffect, useRef, useState } from "react";
 import { walkingTabs } from "../lib/keyboard";
 import { clearCells } from "../lib/clearCells";
@@ -168,7 +168,8 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
       macOptionClickForcesSelection: true,
       rightClickSelectsWord: true,
       drawBoldTextInBrightColors: false,
-      minimumContrastRatio: 1,
+      // A program may put its default words on a colour of its own: still to be read.
+      minimumContrastRatio: 3,
     });
     term.current = t;
     // Fluid: `data-fg-theme` follows the appearance one microtask later, and the stylesheet loads
@@ -187,7 +188,19 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
       programCopy.current = "";
       setHasProgramCopy(false);
     };
+    // Escape closes a dialog, the keyboard comes back here within that key's keydown, and WebKit sends its
+    // keypress to whoever has it then: the shell got an ESC that ate the next letter. Only a key that went
+    // down in the terminal is typed into it.
+    let downHere = false;
     t.attachCustomKeyEventHandler((e) => {
+      const here = downHere;
+      downHere = false;
+      if (e.type === "keypress") return here;
+      const mine = ownKey(e);
+      if (e.type === "keydown") downHere = mine;
+      return mine;
+    });
+    const ownKey = (e: KeyboardEvent): boolean => {
       if (isAppShortcut(e)) return false;
       if (copyKey(e, t.hasSelection())) {
         e.preventDefault();
@@ -210,7 +223,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
         return false;
       }
       return true;
-    });
+    };
     t.onData((d) => client.write(sid, d));
     t.onBinary((d) => client.write(sid, d));
     t.onSelectionChange(() => setSelected(t.hasSelection()));
@@ -473,18 +486,24 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
     if (focused && !walkingTabs()) term.current?.focus();
   }, [focused]);
 
+  // The text is closed: the keyboard is the terminal's again (after the drawer has given it back to a button).
+  const wasText = useRef(false);
+  useEffect(() => {
+    if (wasText.current && !textOpen && !touch) term.current?.focus();
+    wasText.current = textOpen;
+  }, [textOpen, touch]);
+
   useEffect(() => adoptRef.current(ptyCols, ptyRows), [ptyCols, ptyRows]);
 
   const mac = isMac();
   const canCopy = selected || hasProgramCopy;
   // Nothing selected yet: say how, since programs that use the mouse (Claude Code) take plain drags.
   const howToSelect = mouseMode ? (mac ? "⌥-drag to select" : "Shift-drag to select") : "Drag to select";
-  const menu: MenuEntry[] = [
+  const items: MenuEntry[] = [
     {
       label: "Copy",
-      Icon: Copy,
-      shortcut: canCopy ? (mac ? "⌘C" : "Ctrl+Shift+C") : undefined,
-      detail: canCopy ? undefined : howToSelect,
+      icon: <CopyIcon />,
+      shortcut: canCopy ? (mac ? "⌘C" : "Ctrl+Shift+C") : howToSelect,
       disabled: !canCopy,
       onSelect: () => {
         const sel = term.current?.getSelection() || programCopy.current;
@@ -493,18 +512,26 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
     },
     {
       label: "Paste",
-      Icon: ClipboardPaste,
+      icon: <ClipboardIcon />,
       shortcut: mac ? "⌘V" : "Ctrl+V",
       onSelect: () =>
         void readClipboardText().then((s) => {
           if (s) term.current?.paste(s);
           else if (s === null) toast(`Paste with ${mac ? "⌘V" : "Ctrl+V"}: the browser keeps the clipboard from this menu`);
-          term.current?.focus();
         }),
     },
-    { label: "Select all", Icon: TextSelect, onSelect: () => term.current?.selectAll() },
-    { label: "Show as text", Icon: ScrollText, divider: true, onSelect: openText },
+    { label: "Select all", icon: <SquareDashedIcon />, onSelect: () => term.current?.selectAll() },
+    { separator: true },
+    { label: "Show as text", icon: <DocTextIcon />, onSelect: openText },
   ];
+  // Right-click (desktop); phones hold to open the text sheet instead. The keyboard is the menu's while it is open.
+  const menu = useContextMenu<null>({
+    items,
+    disabled: touch,
+    longPress: false,
+    "aria-label": "Terminal",
+    onOpenChange: (open) => !open && term.current?.focus(),
+  });
 
   // Padding on a wrapper: FitAddon measures the host's box.
   return (
@@ -514,18 +541,10 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
       onMouseDown={() => onFocusRef.current()}
       onContextMenuCapture={() => setMouseMode((term.current?.modes.mouseTrackingMode ?? "none") !== "none")}
     >
-      {/* Right-click menu (desktop); phones hold to open the text sheet instead. */}
-      <ContextMenu items={menu} disabled={touch} className="h-full w-full" preview={<ScreenPeek term={term.current} />}>
-        {/* xterm measures its cells without letter spacing; inherited, it pushes full rows out of view. */}
-        <div ref={host} className="h-full w-full" style={{ letterSpacing: 0 }} />
-      </ContextMenu>
+      {/* xterm measures its cells without letter spacing; inherited, it pushes full rows out of view. */}
+      <div ref={host} className="h-full w-full" style={{ letterSpacing: 0 }} onContextMenu={menu.getTriggerProps(null).onContextMenu} />
+      {menu.menu}
       <TerminalTextSheet open={textOpen} text={text} onClose={() => setTextOpen(false)} />
     </div>
   );
-}
-
-/** What a touch long-press lifts in the desktop layout (a clone of the terminal would attach again). */
-function ScreenPeek({ term }: { term: Terminal | null }) {
-  const [lines] = useState(() => (term ? terminalText(term.buffer.active).screen.split("\n").slice(-8).join("\n") : ""));
-  return <pre className="max-h-full overflow-hidden p-3 font-mono text-meta whitespace-pre-wrap text-ink">{lines || " "}</pre>;
 }
