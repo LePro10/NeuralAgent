@@ -16,6 +16,8 @@ export interface Loaded {
   type: string;
   w: number;
   h: number;
+  /** It can be seen through (looked at when it first shows). */
+  clear?: boolean;
 }
 
 export function b64ToBlob(data: string, type: string): Blob {
@@ -37,6 +39,7 @@ export const fromData = (d: CvImageData): Loaded => {
  */
 export class ImageCache {
   private map = new Map<string, Promise<Loaded>>();
+  private here = new WeakMap<Promise<Loaded>, Loaded>();
   private limit: number;
   private revoke: (url: string) => void;
   constructor(limit = 60, revoke: (url: string) => void = (u) => URL.revokeObjectURL(u)) {
@@ -53,15 +56,27 @@ export class ImageCache {
     }
     const p = load();
     this.map.set(key, p);
-    p.catch(() => {
-      if (this.map.get(key) === p) this.map.delete(key);
-    });
+    p.then(
+      (l) => this.here.set(p, l),
+      () => this.map.get(key) === p && this.map.delete(key),
+    );
     while (this.map.size > this.limit) {
       const [old, op] = this.map.entries().next().value!;
       this.map.delete(old);
       op.then((l) => this.revoke(l.url), () => {});
     }
     return p;
+  }
+
+  /** The picture when it is here already: a row drawn again shows it from its first frame. */
+  peek(key: string): Loaded | undefined {
+    const p = this.map.get(key);
+    return p && this.here.get(p);
+  }
+
+  /** Its bytes are no picture: the next try fetches them anew. */
+  drop(key: string) {
+    this.map.delete(key);
   }
 
   get size() {

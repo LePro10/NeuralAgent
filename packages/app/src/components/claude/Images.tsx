@@ -2,17 +2,19 @@
  * Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under
  * a tool call (`Read` of an image, MCP screenshots) or above a user message, loaded when it
  * scrolls near the screen, with a skeleton while it loads and Retry when it fails. Tapping opens
- * a full-screen viewer: pinch / wheel zoom, drag to pan, swipe down (phone) or Esc to close,
- * Copy and Save. The viewer is a deliberate custom overlay: its zoom, pan and swipe logic has no
+ * a full-screen viewer: it grows out of its thumbnail and goes back there; pinch / wheel zoom, drag to
+ * pan, swipe down (phone) or Esc to close, Copy and Save. The viewer is a deliberate custom overlay: its zoom, pan and swipe logic has no
  * library part; its controls and colours are the library's.
  */
 import type { CvImage, CvImageData } from "@neuralagent/protocol";
 import { useLayer, useLayoutMode } from "@neuralagent/ui";
-import { ArrowClockwiseIcon, Button, CheckmarkIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, PhotoIcon, XmarkIcon } from "fluid-goo";
-import { createContext, memo, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowClockwiseIcon, Button, CheckmarkIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, cx, DownloadIcon, PhotoIcon, prefersReducedMotion, XmarkIcon } from "fluid-goo";
+import { createContext, forwardRef, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { edgeFor, fitBox, fromData, ImageCache, kb, type Loaded, saveName } from "../../lib/cvImages";
+import { useCover } from "../../lib/cover";
 import { useClient, usePlatform } from "../../lib/store";
+import { clamp, kept, MAX_ZOOM, WHOLE, zoomed, type Place } from "./viewerPlace";
 
 /** The session the pictures belong to (they are fetched from its transcript). */
 export const ImageSidContext = createContext("");
@@ -40,26 +42,74 @@ function useImage(img: CvImage | undefined, active: boolean) {
   const sid = useContext(ImageSidContext);
   const agent = useContext(ImageAgentContext);
   const kind = usePlatform().kind;
-  const [state, setState] = useState<State>({ s: "idle" });
-  const [attempt, setAttempt] = useState(0);
   const id = img?.id;
+  const max = edgeFor(kind);
+  const key = `${sid}|${agent ?? ""}|${id}|${max ?? 0}`;
+  const [state, setState] = useState<State & { of?: string }>({ s: "idle" });
+  const [attempt, setAttempt] = useState(0);
+  // Here already (a row drawn again, the viewer): there from the first frame.
+  const have = state.of === key ? undefined : cache.peek(key);
+  const now: State = have ? { s: "ok", l: have } : state.of === key ? state : { s: "idle" };
   useEffect(() => {
     if (!id || !active || !sid) return;
     let live = true;
-    const max = edgeFor(kind);
-    setState((st) => (st.s === "ok" ? st : { s: "loading" }));
+    const here = cache.peek(key);
+    setState(here ? { s: "ok", l: here, of: key } : { s: "loading", of: key });
     cache
-      .get(`${sid}|${agent ?? ""}|${id}|${max ?? 0}`, () => client.req<CvImageData>({ m: "cv_image", p: { sid, id, ...(max ? { max } : {}), ...(agent ? { agent } : {}) } }).then(fromData))
+      .get(key, () => client.req<CvImageData>({ m: "cv_image", p: { sid, id, ...(max ? { max } : {}), ...(agent ? { agent } : {}) } }).then(fromData))
       .then(
-        (l) => live && setState({ s: "ok", l }),
-        (e: unknown) => live && setState({ s: "error", msg: (e as Error)?.message || "Could not load the image." }),
+        (l) => live && setState({ s: "ok", l, of: key }),
+        (e: unknown) => live && setState({ s: "error", msg: (e as Error)?.message || "Could not load the picture.", of: key }),
       );
     return () => {
       live = false;
     };
-  }, [client, sid, agent, kind, id, active, attempt]);
-  return { state, retry: useCallback(() => setAttempt((a) => a + 1), []) };
+  }, [client, sid, agent, max, id, key, active, attempt]);
+  return {
+    state: now,
+    retry: useCallback(() => setAttempt((a) => a + 1), []),
+    /** The bytes came and are no picture. */
+    broken: useCallback(() => {
+      cache.drop(key);
+      setState({ s: "error", msg: "This picture cannot be shown.", of: key });
+    }, [key]),
+  };
 }
+
+/** Whether a picture can be seen through anywhere, from a small copy of it. */
+function seeThrough(img: HTMLImageElement): boolean {
+  const c = document.createElement("canvas");
+  c.width = c.height = 32;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  if (!x) return false;
+  try {
+    x.drawImage(img, 0, 0, 32, 32);
+    const d = x.getImageData(0, 0, 32, 32).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i]! < 200) return true;
+  } catch {
+    /* not readable: as it is */
+  }
+  return false;
+}
+
+/** The picture itself. One with holes lies on a ground that a black drawing and a white one both show on. */
+const Shot = forwardRef<HTMLImageElement, { l: Loaded; broken: () => void } & ImgHTMLAttributes<HTMLImageElement>>(function Shot({ l, broken, className, ...rest }, ref) {
+  const [clear, setClear] = useState(l.clear);
+  return (
+    <img
+      ref={ref}
+      {...rest}
+      src={l.url}
+      draggable={false}
+      className={cx(className, (l.clear ?? clear) && "cc-img__pic--clear")}
+      onError={broken}
+      onLoad={(e) => {
+        l.clear ??= /png|webp|gif|svg/.test(l.type) && seeThrough(e.currentTarget);
+        setClear(l.clear);
+      }}
+    />
+  );
+});
 
 /** True once the element came near the screen (and stays true). */
 function useNear<T extends Element>() {
@@ -92,15 +142,17 @@ const OVER: CSSProperties = { position: "absolute", inset: 0 };
 export function Thumb({ pic, size, onOpen }: { pic: Pic; size: Size; onOpen: () => void }) {
   const phone = useLayoutMode() === "phone";
   const [ref, near] = useNear<HTMLDivElement>();
-  const { state, retry } = useImage(pic.img, near);
+  const { state, retry, broken } = useImage(pic.img, near);
   const { img } = pic;
   const known = !!(img.w && img.h);
   const box = size === "lg" ? fitBox(img, phone ? 1200 : 560, phone ? 420 : 240) : size === "sm" ? fitBox(img, 160, 64) : size === "tile" ? fitBox(img, 160, 96) : fitBox(img, 4000, 4000);
-  // full: the column's width (never upscaled past the picture's own size), the height from the
-  // aspect ratio, capped (`cc-img--full`); the box is reserved before the bytes arrive.
+  // full: the column's width, the height from the aspect ratio, capped (`cc-img--full`); the box is
+  // reserved before the bytes arrive. A small picture stands in it at its own size, a tall one takes
+  // no more width than it needs under that cap.
+  const wide = known ? `max(160px, min(${img.w}px, ${(box.w / box.h).toFixed(4)} * min(480px, 70svh)))` : "360px";
   const style: CSSProperties =
     size === "full"
-      ? { width: known ? `min(100%, ${Math.max(img.w!, 160)}px)` : "100%", aspectRatio: `${box.w} / ${box.h}` }
+      ? { width: `min(100%, ${wide})`, aspectRatio: `${box.w} / ${box.h}` }
       : size === "lg"
         ? { width: phone ? `min(100%, ${box.w}px)` : box.w, maxWidth: "100%", aspectRatio: `${box.w} / ${box.h}` }
         : size === "tile"
@@ -108,10 +160,10 @@ export function Thumb({ pic, size, onOpen }: { pic: Pic; size: Size; onOpen: () 
           : { width: Math.max(48, box.w), height: 64 };
   const label = fileOf(pic.caption) || "Image";
   return (
-    <div ref={ref} style={style} className={`cc-img cc-img--${size}`}>
+    <div ref={ref} data-pic={pic.img.id} style={style} className={`cc-img cc-img--${size}`}>
       {state.s === "ok" ? (
         <button type="button" onClick={onOpen} aria-label={`Open ${label}`} className="cc-img__open" style={OVER}>
-          <img src={state.l.url} alt={label} draggable={false} style={OVER} className={size === "full" || (!known && size === "lg") ? "cc-img__pic cc-img__pic--contain" : "cc-img__pic"} />
+          <Shot l={state.l} broken={broken} alt={label} style={OVER} className={size === "full" || (!known && size === "lg") ? "cc-img__pic cc-img__pic--contain" : "cc-img__pic"} />
         </button>
       ) : state.s === "error" ? (
         <div className="cc-img__failed" style={OVER}>
@@ -228,9 +280,6 @@ export const Pictures = memo(function Pictures({ pics, size, className }: { pics
 
 // ───────────── the viewer ─────────────
 
-const MAX_ZOOM = 6;
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-
 async function toPng(l: Loaded): Promise<Blob> {
   if (l.type === "image/png") return l.blob;
   const bmp = await createImageBitmap(l.blob);
@@ -246,18 +295,80 @@ async function toPng(l: Loaded): Promise<Blob> {
 
 const canCopy = () => typeof ClipboardItem !== "undefined" && !!navigator.clipboard?.write;
 
+/** The thumbnail of a picture, when it is on screen. */
+function thumbOf(id: string): HTMLElement | null {
+  for (const el of document.querySelectorAll<HTMLElement>(`[data-pic="${CSS.escape(id)}"]`)) {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== "hidden") return el;
+  }
+  return null;
+}
+
+const EASE = "cubic-bezier(0.3, 0.7, 0.1, 1)";
+
+/** The picture comes out of its thumbnail, or goes back into it, while the ground behind it comes and goes. */
+async function travel(layer: HTMLElement | null, id: string, way: "in" | "out") {
+  if (!layer || prefersReducedMotion()) return;
+  const out = way === "out";
+  const pic = layer.querySelector<HTMLElement>(".cc-viewer__pic");
+  const fade: KeyframeAnimationOptions = out ? { duration: 200, easing: "ease-out", fill: "forwards" } : { duration: 160, easing: "ease-out" };
+  const shown = [{ opacity: 1 }, { opacity: 0 }];
+  if (out) layer.style.pointerEvents = "none";
+  const runs = [...layer.querySelectorAll<HTMLElement>(".cc-viewer__back, .cc-viewer__bar, .cc-viewer__btn--prev, .cc-viewer__btn--next, .cc-viewer__nav")].map((el) => el.animate(out ? shown : [...shown].reverse(), fade));
+  const thumb = pic && thumbOf(id);
+  if (pic && thumb) {
+    // From what the thumbnail shows of it: the whole picture, or the part a tile cuts out.
+    const [p, b] = [pic.getBoundingClientRect(), thumb.getBoundingClientRect()];
+    const [w, h] = [pic.offsetWidth, pic.offsetHeight];
+    const whole = !!thumb.querySelector(".cc-img__pic--contain");
+    const k = Math.min(1, Math[whole ? "min" : "max"](b.width / w, b.height / h));
+    const now = getComputedStyle(pic).transform;
+    const m = new DOMMatrixReadOnly(now);
+    const dx = b.x + b.width / 2 - (p.x + p.width / 2) + m.m41;
+    const dy = b.y + b.height / 2 - (p.y + p.height / 2) + m.m42;
+    const cut = `${Math.max(0, (h - b.height / k) / 2)}px ${Math.max(0, (w - b.width / k) / 2)}px`;
+    const small = { transform: `translate(${dx}px, ${dy}px) scale(${k})`, clipPath: `inset(${cut} round ${(parseFloat(getComputedStyle(thumb).borderTopLeftRadius) || 0) / k}px)` };
+    const large = { transform: now === "none" ? "translate(0px, 0px) scale(1)" : now, clipPath: "inset(0px 0px round 0px)" };
+    thumb.style.visibility = "hidden";
+    const run = pic.animate(out ? [large, small] : [small, large], { duration: out ? 240 : 280, easing: EASE, fill: out ? "forwards" : "none" });
+    runs.push(run);
+    const back = () => (thumb.style.visibility = "");
+    run.finished.then(back, back);
+  } else if (pic) runs.push(pic.animate(out ? shown : [...shown].reverse(), fade));
+  await Promise.allSettled(runs.map((r) => r.finished));
+  if (!out) for (const r of runs) r.effect = null; // (WebKit keeps the keyframes of a finished one.)
+}
+
 export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; onClose: () => void }) {
   const phone = useLayoutMode() === "phone";
   const kind = usePlatform().kind;
+  const lights = usePlatform().trafficLights;
   const [i, setI] = useState(start);
   const pic = pics[i]!;
-  const { state, retry } = useImage(pic.img, true);
-  const [t, setT] = useState({ z: 1, x: 0, y: 0 });
+  const { state, retry, broken } = useImage(pic.img, true);
+  const [t, put] = useState<Place>(WHOLE);
+  /** Moves the picture, never past its own edge. */
+  const setT = useCallback((f: (cur: Place) => Place) => {
+    put((cur) => {
+      const [p, s] = [picEl.current, stage.current];
+      const to = f(cur);
+      return p && s ? kept(to, { w: p.offsetWidth, h: p.offsetHeight }, { w: s.clientWidth, h: s.clientHeight }) : to;
+    });
+  }, []);
   const [drop, setDrop] = useState(0);
   /** Horizontal drag between pictures (touch, not zoomed). */
   const [slide, setSlide] = useState(0);
+  const layer = useRef<HTMLDivElement>(null);
+  const at = useRef(i);
+  at.current = i;
+  const leaving = useRef(false);
+  const close = useCallback(() => {
+    if (leaving.current) return;
+    leaving.current = true;
+    void travel(layer.current, pics[at.current]!.img.id, "out").then(onClose);
+  }, [onClose, pics]);
   // Android back / browser back / Escape close the viewer first.
-  useLayer(true, onClose);
+  useLayer(true, close);
   const [live, setLive] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -268,17 +379,18 @@ export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; o
   const lastTap = useRef<{ at: number; x: number; y: number } | null>(null);
   const tRef = useRef(t);
   tRef.current = t;
+  useCover(layer, { under: () => document.body.children, first: () => closeBtn.current });
+  useLayoutEffect(() => void travel(layer.current, pics[start]!.img.id, "in"), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = useCallback(
     (d: number) => {
       setI((n) => clamp(n + d, 0, pics.length - 1));
-      setT({ z: 1, x: 0, y: 0 });
+      put(WHOLE);
     },
     [pics.length],
   );
 
   useEffect(() => {
-    closeBtn.current?.focus();
     const key = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft") go(-1);
       else if (e.key === "ArrowRight") go(1);
@@ -292,14 +404,6 @@ export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; o
     const r = stage.current!.getBoundingClientRect();
     return { x: cx - r.left - r.width / 2, y: cy - r.top - r.height / 2 };
   };
-  /** Zoom to `z1`, keeping the picture point under `p` where it is. */
-  const zoomAt = (z1: number, p: { x: number; y: number }, from = tRef.current) => {
-    const z = clamp(z1, 1, MAX_ZOOM);
-    if (z === 1) return { z: 1, x: 0, y: 0 };
-    const ux = (p.x - from.x) / from.z;
-    const uy = (p.y - from.y) / from.z;
-    return { z, x: p.x - z * ux, y: p.y - z * uy };
-  };
 
   useEffect(() => {
     const el = stage.current;
@@ -307,11 +411,11 @@ export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; o
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const p = rel(e.clientX, e.clientY);
-      setT((cur) => zoomAt(cur.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0012)), p, cur));
+      setT((cur) => zoomed(cur, cur.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0012)), p));
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
-  }, []);
+  }, [setT]);
 
   const down = (e: React.PointerEvent) => {
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
@@ -340,7 +444,7 @@ export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; o
       const z = clamp((s.z0 * Math.hypot(a.x - b.x, a.y - b.y)) / s.d0, 1, MAX_ZOOM);
       const ux = (s.m0x - s.x0) / s.z0;
       const uy = (s.m0y - s.y0) / s.z0;
-      setT(z === 1 ? { z: 1, x: 0, y: 0 } : { z, x: m.x - z * ux, y: m.y - z * uy });
+      setT(() => ({ z, x: m.x - z * ux, y: m.y - z * uy }));
       return;
     }
     const dx = e.clientX - s.sx;
@@ -364,7 +468,7 @@ export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; o
     }
     g.current = null;
     setLive(false);
-    if (drop > 110) return onClose();
+    if (drop > 110) return close();
     setDrop(0);
     if (slide) {
       const d = slide < -60 ? 1 : slide > 60 ? -1 : 0;
@@ -378,13 +482,13 @@ export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; o
     const last = lastTap.current;
     if (last && now - last.at < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
       lastTap.current = null;
-      setT((cur) => (cur.z > 1 ? { z: 1, x: 0, y: 0 } : zoomAt(2.5, rel(e.clientX, e.clientY), cur)));
+      setT((cur) => (cur.z > 1 ? WHOLE : zoomed(cur, 2.5, rel(e.clientX, e.clientY))));
       return;
     }
     lastTap.current = { at: now, x: e.clientX, y: e.clientY };
     const r = picEl.current?.getBoundingClientRect();
     const onPic = r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (!s.touch && !onPic) onClose();
+    if (!s.touch && !onPic) close();
   };
 
   const flash = (what: string) => {
@@ -418,9 +522,9 @@ export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; o
   );
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={fileOf(pic.caption) || "Image"} className="cc-viewer" style={{ zIndex: "var(--z-popover)" }}>
+    <div ref={layer} role="dialog" aria-modal="true" aria-label={fileOf(pic.caption) || "Image"} className="cc-viewer" data-lights={lights || undefined} style={{ zIndex: "var(--z-popover)" }}>
       <div className="cc-viewer__back" style={{ opacity: fade }} />
-      <div className="cc-viewer__bar" style={{ paddingTop: "max(8px, var(--safe-top, 0px))", opacity: drop ? fade : 1 }}>
+      <div className="cc-viewer__bar" style={{ opacity: drop ? fade : 1 }}>
         <div className="cc-viewer__title">
           <div className="cc-viewer__name">{fileOf(pic.caption) || "Image"}</div>
           <div className="cc-viewer__meta">
@@ -429,26 +533,28 @@ export function Viewer({ pics, start, onClose }: { pics: Pic[]; start: number; o
         </div>
         {canCopy() && tool("Copy image", done === "Copied" ? <CheckmarkIcon size={18} /> : <CopyIcon size={18} />, copy)}
         {kind !== "android" && tool("Save image", <DownloadIcon size={18} />, save)}
-        <button ref={closeBtn} type="button" className={btn} onClick={onClose} aria-label="Close" title="Close (Esc)">
+        <button ref={closeBtn} type="button" className={btn} onClick={close} aria-label="Close" title="Close (Esc)">
           <XmarkIcon size={18} />
         </button>
       </div>
       <div
         ref={stage}
         className="cc-viewer__stage"
-        style={{ cursor: t.z > 1 ? (live ? "grabbing" : "grab") : "zoom-in", padding: phone ? 0 : 24 }}
+        data-many={(pics.length > 1 && !phone) || undefined}
+        style={{ cursor: t.z > 1 ? (live ? "grabbing" : "grab") : undefined, padding: phone ? 0 : undefined }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
       >
         {state.s === "ok" ? (
-          <img
+          <Shot
+            key={pic.img.id}
             ref={picEl}
-            src={state.l.url}
+            l={state.l}
+            broken={broken}
             alt={fileOf(pic.caption) || "Image"}
-            draggable={false}
-            className="pointer-events-none max-h-full max-w-full object-contain"
+            className="cc-viewer__pic"
             style={{ transform: `translate(${t.x + slide}px, ${t.y + drop}px) scale(${t.z})`, transition: live ? "none" : "transform var(--fg-duration-soft) var(--fg-ease-out)" }}
           />
         ) : state.s === "error" ? (
