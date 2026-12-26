@@ -311,6 +311,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
         [place, short, settled] = [here, null, t];
         delete root.dataset.scrolls;
         delete root.dataset.low;
+        root.querySelector<HTMLElement>("[data-held]")?.style.removeProperty("min-height");
         if (!first && roomNow.current === "tight") setRoom((roomNow.current = "here"));
         if (!first && roomNow.current === "none") setRoom((roomNow.current = "open"));
       }
@@ -415,11 +416,19 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       root.removeAttribute("popover");
     };
   }, [root, over]);
+  // It rises from where the card stands (ask.css): one thing that comes nearer, not another one in its place.
   const open = useCallback(() => {
+    if (root) {
+      const r = root.getBoundingClientRect();
+      const beside = Math.max(0, (innerWidth - Math.min(720, innerWidth - 24)) / 2 - 12);
+      const from = (px: number, most: number) => `${Math.round(Math.max(-most, Math.min(most, px)))}px`;
+      root.style.setProperty("--na-from-x", from(r.left + r.width / 2 - innerWidth / 2, beside));
+      root.style.setProperty("--na-from-y", from(r.top + r.height / 2 - innerHeight / 2, 64));
+    }
     // The phone's keyboard gives its room to the request.
     (document.activeElement as HTMLElement | null)?.blur?.();
     setRoom("open");
-  }, []);
+  }, [root]);
   const close = useCallback(() => setRoom("tight"), []);
 
   // A press beside it puts it back.
@@ -435,6 +444,18 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
   const key = useRef<{ ok: boolean; t: number } | null>(null);
   /** Our own click (⌘↩) was judged already. */
   const own = useRef(false);
+
+  // Several questions on one card: from the first hand on it, its tabs and its buttons stay where the hand found them. A
+  // longer question makes it taller under its head (composer.css), a shorter one leaves the room as it is.
+  const host = root?.closest(".fg-composer__gate-host");
+  const turned = useCallback(() => {
+    const sheet = host && root?.querySelector("[role=tab]")?.closest<HTMLElement>(".fg-ask__sheet");
+    if (!sheet || !root || root.matches("[popover]")) return;
+    host.toggleAttribute("data-turned", true);
+    sheet.dataset.held = "";
+    sheet.style.minHeight = `${Math.max(sheet.offsetHeight, parseFloat(sheet.style.minHeight) || 0)}px`;
+  }, [host, root]);
+  useEffect(() => () => host?.removeAttribute("data-turned"), [host]);
 
   const onPointerDownCapture = useCallback(
     (e: PointerEvent<HTMLElement>) => {
@@ -452,6 +473,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
   );
   const onClickCapture = useCallback(
     (e: MouseEvent<HTMLElement>) => {
+      turned();
       const el = control(e.target);
       if (own.current || !el) return;
       const now = performance.now();
@@ -464,7 +486,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       e.preventDefault();
       e.stopPropagation();
     },
-    [judge],
+    [judge, turned],
   );
   const primary = useCallback(() => [...(root?.querySelectorAll<HTMLButtonElement>(`:is(${ACTIONS}) ${PRIMARY}:not(:disabled)`) ?? [])].find((b) => b.getBoundingClientRect().height > 0) ?? null, [root]);
   const go = useCallback(
@@ -484,6 +506,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     (e: KeyboardEvent<HTMLElement>) => {
       const t = e.target as HTMLElement;
       if (e.nativeEvent.isComposing) return;
+      turned();
       const stop = () => (e.preventDefault(), e.stopPropagation());
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) return stop(), go(e.repeat);
       // Out of the card's own field, back to the words.
@@ -516,7 +539,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
         else stop();
       }
     },
-    [judge, go, primary, field, over, close],
+    [judge, go, primary, field, over, close, turned],
   );
 
   // ⌘↩ from anywhere in this view. Beside words in the field it means neither yes nor "send": nothing.

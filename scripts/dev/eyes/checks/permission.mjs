@@ -178,6 +178,22 @@ export const cases = [
         t.ok(Math.min(...seen.map(([o]) => o)) >= 0.35, `${tab}: the question was gone for a moment (${Math.min(...seen.map(([o]) => o))})`);
         t.equal([...new Set(seen.map(([, y]) => y))].length, 1, `${tab}: the buttons went up or down`);
       }
+      // A question with more answers makes the card taller: the tabs stay whole all the way, the buttons where they are, and
+      // on the way back nothing moves at all.
+      await none(e, t);
+      const q = (question, header, n) => ({ question, header, multiSelect: false, options: Array.from({ length: n }, (_, i) => ({ label: `Way ${i + 1}`, description: "What it means" })) });
+      await put(e, t, [{ ...TABS(`toolu_more${Date.now()}`), tool: { name: "AskUserQuestion", input: { questions: [q("Which way?", "Database", 2), q("How should it run?", "Cleanup", 4)] } }, options: ["Way 1", "Way 2", "Type something."] }]);
+      await read();
+      const whole = `const c = ${CARD}; const tabs = c.querySelector("[role=tablist]").getBoundingClientRect(); const host = c.closest(".fg-composer__gate-host").getBoundingClientRect(); const b = c.querySelector(".fg-ask__actions .fg-button--primary").getBoundingClientRect(); return [Math.round(tabs.top - host.top), Math.round(b.top), Math.round(host.height)]`;
+      const grows = await t.frames(whole, () => e.click("Cleanup"), 900);
+      t.ok(grows.at(-1)[2] > grows[0][2] + 40, "the card did not get taller");
+      t.ok(grows.every(([y]) => y >= 8), `the tabs were cut off: ${way(grows.map(([y]) => y))}`);
+      t.ok(Math.max(...grows.map(([, y]) => y)) - Math.min(...grows.map(([, y]) => y)) <= 1, `the buttons moved: ${way(grows.map(([, y]) => y))}`);
+      const back = await t.frames(whole, () => e.click("Database"), 700);
+      t.ok([0, 1, 2].every((n) => Math.max(...back.map((v) => v[n])) - Math.min(...back.map((v) => v[n])) <= 1), `the card moved on the way back: ${[...new Set(back.map(String))].join(" | ")}`);
+      await none(e, t);
+      await put(e, t, [TABS(`toolu_last${Date.now()}`)]);
+      await read();
       await e.click("Other…");
       await t.until(() => e.js(`return document.activeElement.matches("[data-ask] textarea")`), "Other… opened no field");
       await e.key("escape");
@@ -420,8 +436,10 @@ export const cases = [
         await t.until(() => onCard(e, `return card?.dataset.room === "tight"`), "it does not say that there is no room");
         await read();
         if (no === "click") {
-          await e.click("Show all of it");
-          await t.until(() => onCard(e, `return card?.matches(":popover-open")`), "all of it did not open");
+          const seen = await t.frames(`const c = document.querySelector("[data-ask]:popover-open"); if (!c) return null; const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), r.left >= 0 && r.right <= innerWidth ? 1 : 0]`, () => e.click("Show all of it"), 800);
+          t.ok(seen.length, "all of it did not open");
+          t.ok(new Set(seen.map(String)).size > 3, "it is there without a way from the card");
+          t.ok(seen.every(([, , inside]) => inside), "it hangs out of the window on its way");
           await sleep(400);
           await e.key("escape");
           await t.until(() => onCard(e, `return card?.dataset.room === "tight"`), "it did not go back");
