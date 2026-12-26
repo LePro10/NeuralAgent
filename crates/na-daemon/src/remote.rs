@@ -145,16 +145,21 @@ fn save(core: &Core, creds: Option<Creds>) {
     if creds.is_none() {
         *core.remote.access.lock() = None;
     }
-    {
+    let woke = {
         let mut now = core.remote.creds.lock();
+        // A renewed token alone changes nothing about the line: hanging up would throw every phone out.
+        let same = matches!((&*now, &creds), (Some(a), Some(b)) if (&a.relay, &a.device_id, &a.key) == (&b.relay, &b.device_id, &b.key));
         let saved = store::set(&core.paths.root, text.as_deref());
         if let Err(e) = &saved {
             tracing::error!("saving remote credentials: {e:#}");
         }
         core.remote.unsaved.store(saved.is_err(), Ordering::SeqCst);
         *now = creds;
+        !same
+    };
+    if woke {
+        core.remote.wake.notify_one();
     }
-    core.remote.wake.notify_one();
 }
 
 /// Credentials that could not be saved: the relay takes each of them only once, so with the ones
@@ -606,6 +611,10 @@ impl Drop for Sess {
     }
 }
 
+/// How often the relay is asked whether it is there, and how long it may say nothing at all.
+const PING: Duration = if cfg!(test) { Duration::from_millis(500) } else { Duration::from_secs(30) };
+const QUIET: Duration = if cfg!(test) { Duration::from_secs(4) } else { Duration::from_secs(75) };
+
 async fn connect(core: &Arc<Core>, c: &Creds, mut wake: std::pin::Pin<&mut tokio::sync::futures::Notified<'_>>) -> End {
     update(core, |r| {
         if !matches!(r.status, RemoteStatus::Pending | RemoteStatus::Denied) {
@@ -633,7 +642,9 @@ async fn connect(core: &Arc<Core>, c: &Creds, mut wake: std::pin::Pin<&mut tokio
     }
     let (out_tx, mut out_rx) = mpsc::channel::<String>(1024);
     let mut sessions: HashMap<String, Sess> = HashMap::new();
-    let mut ping = tokio::time::interval(Duration::from_secs(30));
+    let mut ping = tokio::time::interval(PING);
+    // Anything from the relay, pongs too: a line can be dead while sends still go into its buffer.
+    let mut heard = Instant::now();
     let mut events = core.subscribe(None).rx;
     // The relay listens once it knows the account (`ready`). Then it hears of every question that is
     // still open and that it has not heard of, also of those from before this connection.
@@ -676,18 +687,25 @@ async fn connect(core: &Arc<Core>, c: &Creds, mut wake: std::pin::Pin<&mut tokio
                 crate::glance::Poll::Same => glance_dirty = false,
                 crate::glance::Poll::Wait => {}
             },
-            _ = ping.tick() => if !sent(sink.send(Message::Ping(Default::default()))).await { break End::Retry("connection lost".into()) },
+            _ = ping.tick() => {
+                if heard.elapsed() > QUIET {
+                    break End::Retry("relay went quiet".into());
+                }
+                if !sent(sink.send(Message::Ping(Default::default()))).await {
+                    break End::Retry("connection lost".into());
+                }
+            },
             Some(text) = out_rx.recv() => if !sent(sink.send(Message::Text(text.into()))).await { break End::Retry("connection lost".into()) },
-            m = tokio::time::timeout(Duration::from_secs(90), stream.next()) => {
+            m = stream.next() => {
+                heard = Instant::now();
                 let text = match m {
-                    Ok(Some(Ok(Message::Text(t)))) => t,
-                    Ok(Some(Ok(Message::Close(_)))) | Ok(None) | Ok(Some(Err(_))) => break End::Retry("connection closed".into()),
-                    Ok(Some(Ok(Message::Pong(p)))) => {
+                    Some(Ok(Message::Text(t))) => t,
+                    Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break End::Retry("connection closed".into()),
+                    Some(Ok(Message::Pong(p))) => {
                         core.remote.told.lock().heard(&p, &mut way);
                         continue;
                     }
-                    Ok(Some(Ok(_))) => continue,
-                    Err(_) => break End::Retry("relay went quiet".into()),
+                    Some(Ok(_)) => continue,
                 };
                 let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
                 match v["t"].as_str() {
@@ -916,6 +934,29 @@ mod tests {
         // Panicked in 0.2.0 ("Could not automatically determine the process-level CryptoProvider").
         crate::tls_init();
         let _ = rustls::ClientConfig::builder();
+    }
+
+    /// Phones are on that line: it must not end because the token behind it was renewed.
+    #[tokio::test]
+    async fn a_renewed_token_keeps_the_line() {
+        let core = crate::core::test_core();
+        let creds = |device: &str, refresh: &str| Creds {
+            relay: "https://relay.invalid".into(),
+            device_id: device.into(),
+            refresh: refresh.into(),
+            key: "k".into(),
+        };
+        let woke = async || tokio::time::timeout(Duration::from_millis(50), core.remote.wake.notified()).await.is_ok();
+        save(&core, Some(creds("d", "1")));
+        assert!(woke().await, "signed in");
+        save(&core, Some(creds("d", "2")));
+        assert!(!woke().await, "only renewed");
+        assert_eq!(core.remote.creds.lock().as_ref().map(|c| c.refresh.clone()).as_deref(), Some("2"));
+        save(&core, Some(creds("e", "3")));
+        assert!(woke().await, "another sign-in");
+        save(&core, None);
+        assert!(woke().await, "signed out");
+        std::fs::remove_dir_all(&core.paths.root).ok();
     }
 
     #[test]
