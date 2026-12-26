@@ -276,6 +276,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
     let detach = () => {};
     let glCanvas: HTMLCanvasElement | undefined;
     let ready = false;
+    el.dataset.loading = ""; // its screen is on its way (workspace/stage.ts)
     void loadFont().then(() => {
       if (disposed) return;
       t.open(el);
@@ -309,6 +310,7 @@ export function TerminalView({ sid, focused, startedAt, webgl, touch, glass = fa
             replaying = false;
             if (ready) return;
             ready = true;
+            delete el.dataset.loading;
             requestAnimationFrame(() => !disposed && onReadyRef.current?.());
           });
           refit();

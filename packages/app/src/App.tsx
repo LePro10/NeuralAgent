@@ -7,6 +7,7 @@ import { AgentCatalog } from "./components/AgentCatalog";
 import { CallScreen } from "./components/CallScreen";
 import { rowOnScreen } from "./components/desktop/attention";
 import { DesktopApp, useShownWorkspace } from "./components/desktop/DesktopApp";
+import { useOpened } from "./components/workspace/stage";
 import { PhoneApp } from "./components/phone/PhoneApp";
 import { openSection } from "./components/SettingsPage";
 import { ChangesSheet } from "./components/ChangesSheet";
@@ -14,6 +15,7 @@ import { AddWorkspaceSheet } from "./components/AddWorkspace";
 import { FolderBrowserSheet } from "./components/FolderBrowser";
 import { endCall, holdCall, startCall, useCall } from "./lib/call";
 import { deskPlaceOf, phonePlaceOf } from "./lib/handover";
+import { useLaunch } from "./lib/launch";
 import { openAgentOnDesktop } from "./lib/openAgent";
 import { phoneRouter, usePhoneNav } from "./lib/phoneRoute";
 import { ALERT_TEXT, alertNotice, chime, useAlerts, wantsNotify, wantsSound } from "./lib/alerts";
@@ -82,13 +84,15 @@ function useLongDisconnect(ms = 2500) {
  * A window made narrow or wide again shows the other shell: it opens where the one before stood
  * (lib/handover.ts). A layout effect: the new shell never paints the place it remembered itself.
  */
-function useHandover(phone: boolean) {
+function useHandover(phone: boolean, shown: string | undefined) {
   const client = useClient();
   const was = useRef(phone);
   useLayoutEffect(() => {
     if (was.current === phone) return;
     was.current = phone;
-    const { workspace: page, setWorkspace } = useUi.getState();
+    const { workspace, setWorkspace } = useUi.getState();
+    // (The remembered workspace may be gone: the one on screen counts.)
+    const page = shown ?? workspace;
     if (phone) {
       phoneRouter().go(phonePlaceOf({ page, layout: page ? client.state?.layouts[page] : undefined, settings: openSection() }));
       return closeSettings();
@@ -119,6 +123,7 @@ export function App() {
   const status = useDaemon((c) => c.status);
   const state = useDaemon((c) => c.state);
   const disconnected = useLongDisconnect();
+  const { up: launching } = useLaunch();
   const setWorkspace = useUi((u) => u.setWorkspace);
   useUpdateWatch(); // version label, Update button and dialog (lib/updates.ts)
   useUsageNotice(); // once: anonymous usage stats are on (lib/usageNotice.ts)
@@ -128,7 +133,8 @@ export function App() {
   const phoneRef = useRef(phone);
   phoneRef.current = phone;
   const current = useShownWorkspace();
-  useHandover(phone);
+  const opened = useOpened();
+  useHandover(phone, current?.id);
 
   // "Hey Neural": the same call as "Call Neural" (the call screen stays over any page, and the
   // window plays the answers while it is hidden). What was said with the wake word comes first.
@@ -258,7 +264,7 @@ export function App() {
   // Sheets, dialogs and screens both shells share (inside the shell: it is their surface).
   const shared = (
     <>
-      <LaunchScreen ready={!!state} offline={status === "offline"} />
+      <LaunchScreen ready={!!state && (phone || opened)} offline={status === "offline"} />
       {state && <AgentCatalog />}
       {state && <ChangesSheet />}
       {state && <FolderBrowserSheet />}
@@ -271,6 +277,8 @@ export function App() {
     </>
   );
 
-  if (phone) return <PhoneApp disconnected={!!state && disconnected}>{shared}</PhoneApp>;
-  return <DesktopApp shared={shared} disconnected={!!state && disconnected} />;
+  // Behind the launch screen nothing is said; once it is gone ("Continue anyway") the window says what is wrong.
+  const out = disconnected && (!!state || !launching);
+  if (phone) return <PhoneApp disconnected={out}>{shared}</PhoneApp>;
+  return <DesktopApp shared={shared} disconnected={out} />;
 }
