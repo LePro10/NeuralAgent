@@ -132,8 +132,11 @@ export const cases = [
         await armed(e, t, id);
         await e.js(`document.querySelector('${SHEET} [data-agent="${id}"] .na-agent-row__open').focus(); return true;`);
         await e.key("arrowdown");
+        t.equal(await e.js(`const o = getComputedStyle(document.activeElement); return o.outlineStyle === "none" ? 0 : parseFloat(o.outlineWidth)`), 0, "a second ring, around the title alone");
         t.ok(await e.js(`return document.activeElement.matches(".na-agent-row__open") && !document.activeElement.closest('[data-agent="${id}"]')`), "the arrow does not go to the next row");
         await e.key("arrowup");
+        const group = await e.js(`const g = document.querySelector('${SHEET} [data-agent="${id}"] [data-ask-actions]').closest('[role="group"]'); return g ? [g.getAttribute("aria-label"), document.getElementById(g.getAttribute("aria-describedby"))?.innerText] : null`);
+        t.ok(group && /asks$/.test(group[0]) && /echo keys/.test(group[1]), `Deny and Allow do not say of what: ${JSON.stringify(group)}`);
         const from = Date.now();
         await e.js(`document.querySelector('${SHEET} [data-agent="${id}"] [data-ask-actions] button').focus(); return true;`);
         await armed(e, t, id);

@@ -252,6 +252,17 @@ export function SidebarNav({ pages, workspaces, value, shown, counts, onChange, 
     root.current?.querySelectorAll(".fg-nav__group")[1]?.setAttribute("data-tour", "workspaces");
   });
 
+  // fluid-goo gap: every row's arrow has the same name ("Show its agents"). Whose they are is said by its row.
+  useEffect(() => {
+    for (const arrow of root.current?.querySelectorAll(".fg-nav__disclosure") ?? []) {
+      const row = arrow.closest("[data-value]");
+      const name = row?.querySelector(".fg-nav__text");
+      if (!row || !name) continue;
+      name.id ||= `nav-${row.getAttribute("data-value")}`;
+      arrow.setAttribute("aria-describedby", name.id);
+    }
+  });
+
   // On a workspace the drop stands on the agent with the keyboard (the library unfolds the way to it).
   const focus = value && value === shown ? rows[value]?.focus : undefined;
   const selected = focus && rows[value]?.agents.some((a) => a.id === focus) ? AGENT_ROW + focus : value;

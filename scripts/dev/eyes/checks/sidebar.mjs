@@ -51,6 +51,7 @@ export const cases = [
       const folded = () => e.js(`const n = ${node}; const s = n.querySelector(".fg-nav__sub"); return s.classList.contains("is-collapsed") && s.getBoundingClientRect().height < 2`);
       const id = await e.js(`return ${node}.querySelector(".fg-nav__slot").dataset.value`);
       const chevron = `css=${NAV} [data-value="${id}"] .fg-nav__disclosure`;
+      t.equal(await e.js(`return document.getElementById(${node}.querySelector(".fg-nav__disclosure").getAttribute("aria-describedby"))?.innerText`), "wall", "whose agents the chevron shows");
       const was = await folded();
       await e.click(chevron);
       await t.until(async () => (await folded()) !== was, "the chevron does nothing");

@@ -12,7 +12,7 @@
 import type { CvPrompt, Session } from "@neuralagent/protocol";
 import { haptic } from "@neuralagent/ui";
 import { AgentStatusSymbol, Button, EllipsisIcon, Menu, SwipeActions, useContextMenu, type MenuEntry, type SwipeAction } from "fluid-goo";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { humanError } from "../../lib/agentReason";
 import { agentSays, shortAgo } from "../../lib/agentui";
 import { sessionStateOf } from "../../lib/status";
@@ -197,7 +197,7 @@ function Ask({ s, said, live, waiting, touch, onOpen }: { s: Session; said: stri
             <Done word={done} />
           </div>
         ) : (
-          <Quick key={n} quick={quick} size={size} choose={choose} />
+          <Quick key={n} quick={quick} agent={s.title} size={size} choose={choose} />
         )
       ) : (
         <div className="na-ask__quick">
@@ -231,11 +231,14 @@ const Request = ({ quick }: { quick: QuickAnswer }) => (
 );
 
 /** One request, whole, and its yes and no. Keyed by the request: another one starts anew. */
-function Quick({ quick, size, choose }: { quick: QuickAnswer; size?: "sm"; choose: (n: string) => void }) {
+function Quick({ quick, agent, size, choose }: { quick: QuickAnswer; agent: string; size?: "sm"; choose: (n: string) => void }) {
   const guard = useAskGuard({});
+  const what = useId();
   return (
-    <div className="na-ask__quick" {...guard.props}>
-      <Request quick={quick} />
+    <div className="na-ask__quick" {...guard.props} role="group" aria-label={`${agent} asks`} aria-describedby={what}>
+      <div id={what} className="na-ask__request">
+        <Request quick={quick} />
+      </div>
       {/* The buttons answer; they must not start the row's swipe or its menu. In the chat's order. */}
       <div className="na-ask__actions" data-ask-actions onPointerDown={(e) => e.stopPropagation()}>
         {quick.deny && (
