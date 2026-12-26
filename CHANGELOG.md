@@ -35,6 +35,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ### Fixed
 - **Text you are reading stays where it is.** Opening a step, a change or an older part no longer moves the line under the pointer, and at the end new output only ever moves up, softly.
+- An agent that cannot start says so at once; now and then it looked as if it was still starting.
 - What a background command writes can be read while it runs. Arabic and Hebrew answers read from the right.
 - Pictures open out of their place in the chat; a zoomed one can no longer get lost, a dark one with a clear background can be seen.
 - On the phone a chat opens at its end, and its last line is no longer behind the message field.
