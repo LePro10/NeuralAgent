@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (942 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (944 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -368,7 +368,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **KeyBar.tsx** (289) — `KeyBar()`
 - **LaunchScreen.tsx** (69) — The app's side of the launch screen (lib/launch.ts): it lifts the moment the daemon state is · `LaunchScreen(), LaunchNote()`
 - **NeuralPage.tsx** (540) — `NeuralPage(), useOpenSession`
-- **Pane.tsx** (458) — One pane of the workspace wall: an agent's chat or terminal, a preview, the files, or the · `interface PaneProps, Pane`
+- **Pane.tsx** (474) — One pane of the workspace wall: an agent's chat or terminal, a preview, the files, or the · `interface PaneProps, Pane`
 - **PaneTree.tsx** (305) — The wall of one tab: its panes and the dividers between them (lib/layout.ts holds the split tree, · `interface TreeCtx, PaneTree()`
 - **ReleaseNotes.tsx** (74) — Release notes from CHANGELOG.md (lib/changelog.ts) on Fluid Goo's `Changelog`: "What's new" after · `CHANGELOG_URL, toReleases(), ReleaseNotes()`
 - **SettingsPage.tsx** (405) — Settings (D96), built from Fluid Goo's Settings parts. One list of sections · `SettingsPage(), PhoneSettingsRoot(), PhoneSettingsSection(), openSection, SettingsDialog()`
@@ -386,7 +386,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **StartRows.tsx** (76) — "Start an agent", one tap, under a list of agents. In a project the rows are the installed · `StartRows()`
 - **board.test.ts** (75)
 - **board.ts** (71) — The desktop's Agents page: the phone's inbox (lib/inbox.ts) laid out for a big screen. Same · `interface Board, boardOf(), interface ProjectChoice, projectsOf(), shownProject, fold(), holdPlaces`
-- **rows.tsx** (254) — One agent as a row, the same on the phone and on the desktop's Agents page (AgentList.tsx): the · `interface AgentRowProps, AgentRow()`
+- **rows.tsx** (256) — One agent as a row, the same on the phone and on the desktop's Agents page (AgentList.tsx): the · `interface AgentRowProps, AgentRow()`
 - **said.test.ts** (40)
 - **said.ts** (40) — What an agent's row says under its title (agents/rows.tsx, the phone's agent screen). Pure, so · `saidLine(), workingLine(), liveWords()`
 - **settle.ts** (62) — A list of agents takes its new form in one move: an answered row leaves "Needs you", the rows · `useSettle()`
@@ -405,12 +405,12 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **identity.test.ts** (29)
 - **identity.ts** (40) — Which request a card stands for. A daemon with `ask_guard` says so itself (`CvPrompt.id` covers · `digest(), interface AskIdentity, identityOf()`
 - **look.ts** (203) — What of a card can be read at this moment, measured and not assumed: every line of its text · `interface Look, readable, ACTIONS, look()`
-- **useAskGuard.ts** (573) — One guard around every card that answers an agent: the chat's card, the row on the Agents page, · `isMac, type Room, interface GuardHandle, interface GuardOptions, interface GuardProps, interface AskGuard, useAskGuard()`
+- **useAskGuard.ts** (596) — One guard around every card that answers an agent: the chat's card, the row on the Agents page, · `isMac, type Room, interface GuardHandle, interface GuardOptions, interface GuardProps, interface AskGuard, useAskGuard()`
 
 ## packages/app/src/components/claude/
 - **ChatScroll.tsx** (345) — Where a conversation scrolls (main chat or a subagent's). · `interface ChatScrollHandle, interface ChatScrollProps, classicBars(), ChatScroll`
-- **ClaudeView.tsx** (466) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
-- **Composer.tsx** (678) — The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the · `interface ComposerProps, Composer`
+- **ClaudeView.tsx** (468) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
+- **Composer.tsx** (682) — The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the · `interface ComposerProps, Composer`
 - **Gate.tsx** (604) — What the CLI asks right now, as ONE Gate for the composer's `gate` slot: a permission, a · `interface GateInput, interface Gate, useGate(), RequestBody()`
 - **Images.tsx** (591) — Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under · `ImageSidContext, ImageAgentContext, interface Pic, GalleryContext, Thumb(), NoImage(), Pictures, Viewer()`
 - **Markdown.tsx** (53) — Markdown as the library sets it (`Markdown` from Fluid Goo: headings, lists, task lists, · `useExternalLinks(), Markdown, copyText, plainText()`
@@ -419,13 +419,13 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **Steps.tsx** (233) — The steps between two texts as the library's tool rows: one calm line per call (`ToolStep`: · `PermissionReceiptLine(), ToolRow, StepRun, EditRows()`
 - **SubagentView.tsx** (123) — A subagent's own transcript, laid over the conversation: a bar ("‹ Conversation / Explore · `taskOfRef(), SubagentView()`
 - **Subagents.tsx** (88) — Subagents in the transcript: the library's `SubagentCard` per Agent call (type, task, live · `interface AgentRef, TasksContext, AgentCards()`
-- **Transcript.tsx** (464) — The conversation as the library's agent transcript: one document that reads top to bottom. · `time, useEntries(), interface Activity, Transcript`
+- **Transcript.tsx** (472) — The conversation as the library's agent transcript: one document that reads top to bottom. · `time, useEntries(), interface Activity, Transcript`
 - **actions.ts** (217) — Things the Claude view does to the CLI by typing keys into its terminal: answer menus, · `interface Keys, guarded, pressKey(), serverActions, act(), sendPrompt, runKeys(), STOP_AGENTS, interrupt, shellSteps(), memoryPrompt, inputMode(), type Armed, typedMode()` +13
 - **anchor.ts** (51) — For a scroller that is not ours (the phone shell's; a pane has `readingPlace.ts`): keeps the reader's · `interface Anchor, LINES, holdLine(), moved()`
 - **asks.ts** (429) — What the CLI's menu on screen means for the Gate (the composer's glass): a permission with · `interface Permission, interface AlwaysRow, alwaysRow(), asPermission(), parseTitle(), interface RequestView, interface PermissionView, fitsPlan(), believed(), fitsScreen(), askTitle(), requestView(), permissionView(), type PlanChoice` +11
 - **bounded.ts** (131) — How much of a conversation the client keeps (pure; tested in `lib/cvBounded.test.ts`). · `MAX_MESSAGES, KEEP_MESSAGES, interface PastEdit, interface Past, NO_PAST, editOf(), interface Floors, trim(), untrim(), isPast(), updatePast(), withPrompt()`
 - **commands.ts** (379) — The command palette's catalogue: every Claude Code slash command (CLI 2.1.316, see · `type CommandKind, interface Command, GROUPS, CATALOGUE, catalogued, mergeCommands(), scoreCommand(), searchCommands(), interface Section, paletteSections(), commandLine(), opensDialog(), pushRecent(), loadRecent()` +1
-- **composerData.ts** (273) — What the Claude Code composer of the library is fed with, mapped from our data: the command · `interface CommandOption, MORE_GROUP, argumentHint(), commandOptions(), findCommand, kitControl(), shownModes(), interface ModelRow, modelValue, modelRows(), effortRows, interface ContextData, contextData(), interface UsageData` +7
+- **composerData.ts** (274) — What the Claude Code composer of the library is fed with, mapped from our data: the command · `interface CommandOption, MORE_GROUP, argumentHint(), commandOptions(), findCommand, kitControl(), shownModes(), interface ModelRow, modelValue, modelRows(), effortRows, interface ContextData, contextData(), interface UsageData` +7
 - **conversationStore.ts** (166) — One live conversation, outside React: it follows the daemon as long as a chat is mounted, keeps · `interface Live, NOTHING, class LiveConversation, conversationOf()`
 - **cwd.ts** (15) — What every part of one chat view shares: the session's folder and how much room there is. · `CwdContext, useRel(), NarrowContext, useNarrow`
 - **draftStore.test.ts** (46)
@@ -445,7 +445,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **pending.ts** (133) — A message the owner just sent, shown at once while the CLI has not written it into its · `interface Pending, NO_FILE_AFTER, SLOW_AFTER, type Stall, newestPrompt(), taken(), stallOf(), pendingMessage(), keyOf, takeOver(), interface PendingPrompt, usePendingPrompt()`
 - **promptState.ts** (235) — What kind of menu the CLI shows (permission, plan approval, question, confirm, other menu) · `type PromptKind, interface PendingUse, type PromptX, isPlanPrompt(), isQuestionPrompt(), isReviewPrompt(), promptKind(), interface QOption, interface Question, questionsOf(), checkState(), interface ScreenOption, screenOptions(), currentQuestion()` +13
 - **queue.ts** (81) — Messages sent while Claude works wait in the CLI's queue until the next step. The view shows · `interface Queued, bare, addQueued(), reconcile(), expire(), shownQueue(), SEND_NOW, takeBackKeys()`
-- **readingPlace.ts** (259) — Keeps the words the reader has before them where they are (`holdPlace.ts` says when they may move). · `interface Parts, class ReadingPlace`
+- **readingPlace.ts** (261) — Keeps the words the reader has before them where they are (`holdPlace.ts` says when they may move). · `interface Parts, class ReadingPlace`
 - **receipts.ts** (30) — Answers the owner gave to a permission in this client, by the tool call they were about. The · `interface PermissionReceipt, rememberReceipt(), useReceipt`
 - **renderWindow.ts** (163) — Which part of a conversation is in the document (pure; tested in `lib/cvWindow.test.ts`). · `BASE, STEP, SLACK, MAX, type Row, rowsOf(), interface Unit, unitsOf(), interface TurnSlice, slice(), class RenderWindow`
 - **runPhrase.test.ts** (50)
@@ -579,6 +579,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **agents.ts** (67) — Which agent a new pane offers first (the launcher in an empty pane and the toolbar's "New agent" · `lastUsedProfile(), orderAgents(), dedupeAgents(), choiceDetails()`
 - **crashReason.test.ts** (24)
 - **crashReason.ts** (18) — `crashReason()`
+- **face.test.ts** (27)
+- **face.ts** (50) — An agent's two faces, its chat and its terminal. The chat stays while its terminal draws its first screen (el… · `interface FaceState, faceOf(), interface Face, useFace()`
 - **islandOverride.ts** (36) — Phones: a layer inside the agent screen (the subagent view) can take over the screen's navigation · `interface IslandOverride, IslandOverrideContext, useIslandOverride()`
 - **keptTabs.test.ts** (55) — Workspace A: tabs a (4 agents), b (2), c (9), d (1); shows b. Workspace B: tabs x (2), y (3); shows y.
 - **keptTabs.ts** (74) — Which tabs stay mounted behind the one in front (R3), across workspaces (R19): the ones visited · `interface View, interface KeepLimits, interface WsTabs, keptViews(), visit()`
@@ -627,13 +629,13 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **clearCells.test.ts** (35)
 - **clearCells.ts** (45) — xterm's WebGL renderer keeps the dim and italic flags in the same number as a cell's background, · `clearCells()`
 - **clipboard.ts** (104) — The one clipboard path for the whole app (desktop, web remote, Android). Writing: the native · `setClipboardPlatform(), writeClipboard(), copyWithToast(), copyFromProgram(), readClipboardText()`
-- **cover.ts** (27) — A layer that covers what is under it (a picture, a subagent's transcript, the terminal): the keyboard goes · `useCover()`
+- **cover.ts** (31) — A layer that covers what is under it (a picture, a subagent's transcript, the terminal): the keyboard goes · `useCover()`
 - **cvBounded.test.ts** (160) — Message `i` of a long run: every 100th is a prompt, then text, a call and its result in turn.
 - **cvComposer.test.ts** (298) — Composer and controls logic of the Claude view: command catalogue, prompt kinds and keys, queue, rewind.
 - **cvEntries.test.ts** (181)
 - **cvImages.test.ts** (55)
 - **cvImages.ts** (119) — Images in the Claude view (a `Read` of a picture, pasted images, MCP screenshots). The daemon · `REMOTE_EDGE, edgeFor, interface Loaded, b64ToBlob(), NO_PICTURE, fromData, class ImageCache, fitBox(), sourceOf(), withoutSources, saveName(), kb`
-- **cvKit.test.ts** (351) — The chat's pure mapping onto the Fluid Goo Claude Code kit: transcript rows, asks, composer data.
+- **cvKit.test.ts** (357) — The chat's pure mapping onto the Fluid Goo Claude Code kit: transcript rows, asks, composer data.
 - **cvOpened.test.ts** (27)
 - **cvWindow.test.ts** (78)
 - **cvWork.test.ts** (113) — Background work of a Claude conversation: status, ids, summary, fade, tree (components/claude/work.ts).
@@ -653,7 +655,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **inbox.ts** (48) — The phone's Agents inbox: every agent across all projects, sorted by what it needs from you. · `type InboxItem, interface Inbox, isAgent(), sectionOf(), buildInbox()`
 - **kept.test.ts** (27)
 - **kept.ts** (40) — The last answer the computer gave to a question, kept for this run: a page that asks it again stands there · `recall(), keep(), useKept()`
-- **keyboard.ts** (93) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `walkingTabs, keysTaken, whenKeysFree(), writingNow, focusField(), focusFrontPane, useKeysAfter(), keysStay`
+- **keyboard.ts** (99) — Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the · `walkingTabs, keysTaken, whenKeysFree(), writingNow, focusField(), onlyRead, focusFrontPane, useKeysAfter(), keysStay`
 - **last.ts** (9) — `findLastIndex` / `findLast`, which the oldest WebViews we run in do not have. · `lastIndex(), last()`
 - **launch.ts** (128) — The launch screen: one element (#na-launch, lib/launchFrame.ts) that is on screen from the first · `type LaunchPhase, MIN_MS, GRACE_MS, launch, useLaunch()`
 - **launchFrame.test.ts** (66)
@@ -915,22 +917,22 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## scripts/dev/eyes/checks/
 - **about.mjs** (93) — About and updates: release notes, an update that comes, fails and goes on, the way back into the tour. · `cases`
-- **agents.mjs** (282) — The Agents page: who asks is answered here. A row that was away can be answered when it comes · `cases`
+- **agents.mjs** (285) — The Agents page: who asks is answered here. A row that was away can be answered when it comes · `cases`
 - **changes.mjs** (131) — The changes drawer: from the bar and from a file, its diffs, refresh, and an agent's own worktree. · `cases`
-- **chat.mjs** (288) — Reading a chat: nothing the reader did not ask for moves the words before them. · `cases`
+- **chat.mjs** (413) — Reading a chat: nothing the reader did not ask for moves the words before them. · `cases`
 - **files.mjs** (440) — The Files pane: a folder like Finder's, a file beside or in place of it, the editor that loses · `choose(), cases`
 - **firstrun.mjs** (93) — The first minutes: the tour over a filled window, the welcome screen without a project, and a service that do… · `cases`
 - **palette.mjs** (128) — The command palette (cmd+K): comes up whole, finds, goes there, and leaves nothing behind. · `cases`
 - **panes.mjs** (275) — The wall: split, close, zoom, divider, dragging a pane. A pane is one thing: it is never built again, · `FRONT, tiles, focused, rest, onceTogether(), go, cases`
-- **permission.mjs** (447) — What Claude asks, on the bar: a tool, a change, a plan, questions, the CLI's own menus, tight places. · `cases`
-- **pickers.mjs** (218) — What the prompt bar opens: the `/` and `@` lists, mode, model, context, usage, tasks, rewind. · `cases`
+- **permission.mjs** (465) — What Claude asks, on the bar: a tool, a change, a plan, questions, the CLI's own menus, tight places. · `cases`
+- **pickers.mjs** (236) — What the prompt bar opens: the `/` and `@` lists, mode, model, context, usage, tasks, rewind. · `cases`
 - **pictures.mjs** (203) — Pictures in the chat, the viewer over it, and the switch between chat and terminal. · `cases`
 - **preview.mjs** (173) — The preview: a page beside the agents, from a server of our own. · `cases`
 - **prompt.mjs** (264) — The prompt bar: typing, drafts, attachments, dictation, the queue. · `cases`
 - **settings.mjs** (463) — Settings: the window and every section in it but Voice (voice.mjs) and About (about.mjs). · `title, isOpen, open(), shut(), rests, says, question, answered, pick, yes, press, cases`
 - **shell.mjs** (311) — The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark. · `PLACE, wholeAllTheWay(), rest, FLOAT, comesAsOne(), cases`
 - **sidebar.mjs** (304) — The sidebar: pages, workspaces and their agents, the menus of its rows, search, Add workspace, the account. · `cases`
-- **steps.mjs** (236) — What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrot… · `cases`
+- **steps.mjs** (281) — What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrot… · `cases`
 - **tabs.mjs** (220) — The workspace's bar: tabs, their dialogs and menus, Layout, New agent, the branch. · `AGENT, STOP, inPane, calm, whole, cases`
 - **terminal.mjs** (114) — The terminal: its menu, its text, the keyboard, what a new size does. · `cases`
 - **usage.mjs** (115) — The Usage page: what is left of the plan, the cost, the rankings, the token table. The figures come · `cases`
@@ -953,7 +955,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **webview.swift** (51) — The system's own WebView (what the Mac app runs in) without an inspector, for `perf.mjs memory`.
 
 ## scripts/dev/phone/
-- **checks.mjs** (769) — What the phone has to do, by finger. See phone-check.mjs for how a case is written. · `cases`
+- **checks.mjs** (790) — What the phone has to do, by finger. See phone-check.mjs for how a case is written. · `cases`
 - **device.mjs** (217) — A phone in a browser: WebKit as an iPhone (home screen app), Chromium as an Android phone. Taps are trusted t… · `class Phone`
 - **env.mjs** (144) — What a phone needs to have something to talk to: a relay with the test sign-in, a test daemon that is signed … · `HOME, buildRemote(), up(), down()`
 - **shots.mjs** (94) — Every surface of the phone as a picture, for the eye: `phone-check.mjs shots <dir> --size … --scheme dark,lig… · `shots()`

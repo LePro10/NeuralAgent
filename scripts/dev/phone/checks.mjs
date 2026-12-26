@@ -80,6 +80,27 @@ const chat = [
     },
   },
   {
+    name: "what runs on under the prompt bar is gone beside it and below it",
+    async run(p, t) {
+      await p.open("Fix the login test");
+      await clear(p, t, "as it opens");
+      // The strip from the field's middle down to the screen's edge, but for the field: the same wherever the chat stands.
+      const strips = await p.js(() => {
+        const f = document.querySelector("[data-space=agent] .na-dock .fg-composer__field").getBoundingClientRect();
+        const mid = Math.round(f.top + f.height / 2);
+        return [{ x: 0, y: Math.ceil(f.bottom) + 1, width: innerWidth, height: innerHeight - Math.ceil(f.bottom) - 1 }, { x: 0, y: mid, width: Math.floor(f.left) - 1, height: innerHeight - mid }].filter((r) => r.width > 2 && r.height > 2);
+      });
+      const look = async () => (await Promise.all(strips.map((clip) => p.page.screenshot({ clip })))).map((b) => b.toString("base64")).join();
+      const seen = [];
+      for (const up of [120, 233, 341]) {
+        await p.js(([s, up]) => { const box = document.querySelector(s); box.scrollTop = box.scrollHeight - box.clientHeight - up; }, [scroller, up]);
+        await sleep(500);
+        seen.push(await look());
+      }
+      t.ok(strips.length && seen.every((x) => x === seen[0]), "words of the chat show beside or below the prompt bar");
+    },
+  },
+  {
     name: "the last line stays above a card, also when it comes and goes",
     async run(p, t) {
       await p.env.asks(CARD);

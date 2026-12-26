@@ -44,6 +44,11 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ### Fixed
 - **Text you are reading stays where it is.** Opening a step, a change or an older part no longer moves the line under the pointer, and at the end new output only ever moves up, softly.
+- A look at the terminal and back leaves the chat where you were reading, and the pane is never empty on the way.
+- A click on the chat leaves the keyboard in the message field. It went onto the words, and what you typed next was lost.
+- Copy and Rewind no longer lie over the words of your message, and copying code no longer stops the chat from following.
+- Several questions on one card: the tabs and the buttons stay where they are, whichever question you open.
+- In the list of what works in the background, commands and monitors open what they write. Rewind names pictures and files.
 - While Claude waits for your yes the chat says so. It said "Running" before you had answered.
 - In a low pane the buttons of a request could lie on the last line of what it asked, and the first click on Deny could miss.
 - "Thinking…" no longer goes out and comes back after you send, and new steps no longer run through it.

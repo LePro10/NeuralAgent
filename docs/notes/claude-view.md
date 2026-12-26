@@ -39,6 +39,13 @@ Where the older sections below differ, this wins.
   itself (`ShellScroll`, `anchor.ts`). Tests in the real window: `eyes/checks/{chat,steps,permission,pictures}.mjs`.
 - **Background commands**: while one runs only the CLI's note to Claude names its output file
   (`cv_tasks::background_note`); the row says "in the background" and opens that output.
+- **Chat and terminal are two faces of a pane** (`workspace/face.ts`): the chat stays in sight until the terminal has its
+  first screen, then lies behind it (`visibility: hidden`, `inert`, `WallShownContext` off, so its conversation is paused like a
+  kept wall's). Back again nothing is built: the reading place, open steps and the field are as they were.
+- **The keyboard belongs to the field** (`lib/keyboard.ts`, `onlyRead`): what has the focus only because it was clicked (a block of code)
+  gives it up; turns are not focusable at all.
+- **A card with tabs**: from the first hand on it (`useAskGuard`, `turned`) the sheet keeps its largest height, its head is
+  sticky in the gate's host while that grows, and the buttons stand at the end.
 - **Layers over a chat** (subagent, terminal, picture) use `lib/cover.ts`: keyboard in, what is under them out of
   reach, keyboard back.
 - Attack check for answers: `scripts/dev/ask/check.mjs`.

@@ -220,10 +220,11 @@ const Done = ({ word }: { word: string }) => (
   </p>
 );
 
-const Request = ({ quick }: { quick: QuickAnswer }) => (
+/** `id`: of the words that say what it is, for a screen reader on the answers. */
+const Request = ({ quick, id }: { quick: QuickAnswer; id?: string }) => (
   <>
-    {quick.title && <p className="na-ask__text">{quick.title}</p>}
-    <p className="na-ask__text na-ask__what">
+    {quick.title && <p id={id && `${id}-title`} className="na-ask__text">{quick.title}</p>}
+    <p id={id} className="na-ask__text na-ask__what">
       <Exact text={quick.what} code={quick.code} />
     </p>
     {quick.note && <p className="na-ask__note">{quick.note}</p>}
@@ -235,10 +236,8 @@ function Quick({ quick, agent, size, choose }: { quick: QuickAnswer; agent: stri
   const guard = useAskGuard({});
   const what = useId();
   return (
-    <div className="na-ask__quick" {...guard.props} role="group" aria-label={`${agent} asks`} aria-describedby={what}>
-      <div id={what} className="na-ask__request">
-        <Request quick={quick} />
-      </div>
+    <div className="na-ask__quick" role="group" aria-label={`${agent} asks`} aria-describedby={`${what}-title ${what}`} {...guard.props}>
+      <Request quick={quick} id={what} />
       {/* The buttons answer; they must not start the row's swipe or its menu. In the chat's order. */}
       <div className="na-ask__actions" data-ask-actions onPointerDown={(e) => e.stopPropagation()}>
         {quick.deny && (
