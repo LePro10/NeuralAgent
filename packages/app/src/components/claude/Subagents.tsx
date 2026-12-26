@@ -9,6 +9,7 @@
 import type { CvTask } from "@neuralagent/protocol";
 import { SubagentCard, SubagentGroup } from "fluid-goo/claude-code";
 import { createContext, useContext } from "react";
+import type { OpenCalls } from "./entries";
 import { inputOf, isAsyncLaunch, metaOf, str, type Res, type Use } from "./toolText";
 import { agentIdOf, isLive, statusOf, stepOf, typeOf, type WorkStatus } from "./work";
 
@@ -74,7 +75,7 @@ function card(use: Use, res: Res | undefined, running: boolean, ctx: React.Conte
   );
 }
 
-export function AgentCards({ uses, results, running }: { uses: Use[]; results: Map<string, Res>; running: ReadonlySet<string> }) {
+export function AgentCards({ uses, results, running }: { uses: Use[]; results: Map<string, Res>; running: OpenCalls }) {
   const ctx = useContext(TasksContext);
   const cards = uses.map((u) => card(u, results.get(u.id), running.has(u.id), ctx));
   if (cards.length === 1) return cards[0]!;

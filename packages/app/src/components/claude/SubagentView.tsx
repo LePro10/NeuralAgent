@@ -17,7 +17,7 @@ import { useIslandOverride } from "../workspace/islandOverride";
 import { useOnScreen } from "../workspace/onScreen";
 import { withPrompt } from "./bounded";
 import { ChatScroll } from "./ChatScroll";
-import { lastTurn, openTools } from "./entries";
+import { lastTurn, openCalls, openTools, type OpenCalls } from "./entries";
 import { ImageAgentContext } from "./Images";
 import { TasksContext, type AgentRef } from "./Subagents";
 import { useEntries } from "./Transcript";
@@ -25,7 +25,7 @@ import { useConversation } from "./useConversation";
 import { useNow } from "./useWork";
 import { agentIdOf, detailOf, isLive, isToolId, STATUS_WORD, statusOf, typeOf } from "./work";
 
-const NONE: ReadonlySet<string> = new Set();
+const NONE: OpenCalls = new Map();
 
 /** The task behind a ref: by id, else by the Agent call that started it. */
 export function taskOfRef(tasks: CvTask[], a: AgentRef): CvTask | undefined {
@@ -60,7 +60,7 @@ export function SubagentView({ sid, startedAt, trail, phone, fixed, onBack }: {
   const status = task ? statusOf(task) : conv.meta.busy ? "running" : "done";
   const live = isLive(status);
   const now = useNow(live && !!task?.started);
-  const open = useMemo(() => openTools(tail), [tail]);
+  const open = useMemo(() => openCalls(openTools(tail), null), [tail]);
   const running = live ? open : NONE;
   const back = trail.length > 1 ? trail[trail.length - 2]!.title : "Conversation";
   const type = task ? typeOf(task) : "Agent";

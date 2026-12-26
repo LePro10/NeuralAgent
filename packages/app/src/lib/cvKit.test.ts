@@ -8,7 +8,7 @@ import { asPermission, believed, fitsScreen, gatePlaceholder, menuView, parseTit
 import { mergeCommands } from "../components/claude/commands.ts";
 import { activityRows, argumentHint, checkpointRows, commandOptions, contextData, findCommand, kitControl, modelRows, modelValue, MORE_GROUP, recentPrompts, rewindWhat, shownModes, usageData } from "../components/claude/composerData.ts";
 import { toEntries } from "../components/claude/entries.ts";
-import { activityWord, diffInput, lastError, noticeOf, planReceipt, promptTurns, questionReceipt, shortPath, stepLines, toolLine, turnFooter, turnState } from "../components/claude/transcriptData.ts";
+import { activityWord, diffInput, lastError, noticeOf, planReceipt, promptTurns, questionReceipt, shortPath, stepLines, toolLine, turnFooter, turnState, wantsTo } from "../components/claude/transcriptData.ts";
 
 let n = 0;
 const T0 = Date.parse("2026-10-31T09:00:00Z");
@@ -338,4 +338,11 @@ test("an older daemon's plan or question counts only when the menu on screen is 
   assert.equal(trust.prompt.question, undefined);
   const asked = { title: "Keep it?", options: [{ n: "1", label: "Keep" }, { n: "2", label: "Drop" }, { n: "3", label: "Type something." }], kind: "question", question };
   assert.equal(believed(asked, null).prompt, asked);
+});
+
+test("a call that waits for a yes is a wish, whatever the tool", () => {
+  assert.equal(wantsTo("Bash"), "Wants to run");
+  assert.equal(wantsTo("MultiEdit"), "Wants to edit");
+  assert.equal(wantsTo("Write"), "Wants to write");
+  assert.doesNotMatch(wantsTo("mcp__github__create_pull_request"), /Running|mcp__/);
 });

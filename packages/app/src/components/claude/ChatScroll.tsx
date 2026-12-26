@@ -19,7 +19,7 @@ import { ArrowDownIcon, Button, useMobileShell } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { holdLine, moved } from "./anchor";
-import type { Entry } from "./entries";
+import type { Entry, OpenCalls } from "./entries";
 import { RenderWindow, slice, unitsOf, type TurnSlice } from "./renderWindow";
 import { StickModel } from "./stickModel";
 import { Transcript, type Activity } from "./Transcript";
@@ -41,7 +41,7 @@ export interface ChatScrollProps {
   more: boolean;
   loadingOlder: boolean;
   loadOlder: () => void;
-  running: ReadonlySet<string>;
+  running: OpenCalls;
   working: boolean;
   waiting: boolean;
   activity?: Activity | null;
@@ -176,12 +176,13 @@ function useUnderDock(dock: HTMLElement | null | undefined, whole: boolean) {
       };
       give(0);
       const over = view.scrollHeight - (view.lastElementChild as HTMLElement).offsetHeight - view.clientHeight;
-      if (!whole || over <= 0 || over > view.clientHeight) return;
+      if (!whole || over <= 0 || over > view.clientHeight) return 0;
       const first = view.querySelector(".fg-agent-turn__head");
-      if (!first) return;
+      if (!first) return 0;
       const clear = view.getBoundingClientRect().top + parseFloat(getComputedStyle(view).paddingTop);
       const above = first.getBoundingClientRect().top + view.scrollTop - clear - AIR;
       if (over <= above + GIVE) give(Math.min(GIVE, over));
+      return given.current;
     },
     [place, whole],
   );
@@ -254,7 +255,7 @@ let classic: boolean | undefined;
  * Scrollbars that take room (Windows, Linux, a Mac set to show them always): the chat gets thin
  * ones. Overlay scrollbars (a Mac's default, phones) stay the platform's own.
  */
-function classicBars(): boolean {
+export function classicBars(): boolean {
   if (classic !== undefined) return classic;
   if (typeof document === "undefined" || !document.body) return false;
   const probe = document.createElement("div");

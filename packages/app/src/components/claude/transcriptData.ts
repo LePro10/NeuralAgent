@@ -158,6 +158,18 @@ export function toolLine(use: Use, rel: (p: string) => string, room = 48): ToolL
 /** The sentence for a tool the register does not know: our verb and the target. */
 export const unknownTitle = (use: Use, target: string) => [verbOf(use.name), target].filter(Boolean).join(" ");
 
+const WANTS: [RegExp, string][] = [
+  [/^(Bash|SlashCommand)$/, "run"],
+  [/^(Edit|MultiEdit|NotebookEdit)$/, "edit"],
+  [/^Write$/, "write"],
+  [/^Read$/, "read"],
+  [/^WebFetch$/, "open"],
+  [/^(Grep|Glob|WebSearch)$/, "search for"],
+  [/^Skill$/, "use the skill"],
+];
+/** A call that waits for the owner's yes, before its target: it has not begun, so nothing says "Running". */
+export const wantsTo = (name: string) => `Wants to ${WANTS.find(([re]) => re.test(name))?.[1] ?? `use ${toolTitle(name).title}`}`;
+
 /** Trailing detail of a finished row: "4 matches", "exit 1". */
 export function toolMeta(use: Use, res?: Res): string | undefined {
   const m = metaOf(res);
