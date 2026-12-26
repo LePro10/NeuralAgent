@@ -75,8 +75,6 @@
     height: 22px;
     padding-inline: 10px;
     border-radius: 11px;
-    background: var(--fg-label);
-    color: var(--fg-surface);
     font-family: var(--fg-font-sans);
     font-size: var(--fg-text-caption1);
     font-weight: 500;
@@ -84,10 +82,11 @@
     white-space: nowrap;
     pointer-events: none;
   }
-  [data-ask-hint] { inset-inline: 0; margin-inline: auto; }
+  /* Quiet: a note at the edge, in the card's own colours. */
+  [data-ask-hint] { inset-inline: 0; margin-inline: auto; background: linear-gradient(var(--fg-fill), var(--fg-fill)), var(--na-ask-ground, var(--na-paper-field)); color: var(--fg-label-secondary); }
   /* A press that came too soon is answered in words, over the button. */
   [data-early] :is(.fg-ask__actions, [data-ask-actions]) { position: relative; }
-  [data-early] :is(.fg-ask__actions, [data-ask-actions])::after { content: 'Too soon. Press again'; inset-block-end: calc(100% + 6px); inset-inline-end: 0; }
+  [data-early] :is(.fg-ask__actions, [data-ask-actions])::after { content: 'Too soon. Press again'; background: var(--fg-label); color: var(--fg-surface); inset-block-end: calc(100% + 6px); inset-inline-end: 0; }
 
   /* The end of the command is still to be seen: the way there stands where Allow would. */
   [data-rest] :is(.fg-ask__actions, [data-ask-actions]) :is(.fg-button--primary, .fg-button--danger):not([data-ask-own]) { display: none; }

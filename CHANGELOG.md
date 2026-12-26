@@ -26,6 +26,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Everything opens complete, the first time too:** pages, workspaces, dialogs, menus, search and notes appear whole and move once.
 - **Settings is one calm page after the other:** one size of words, shorter texts, and what it shows is there when you open it. Search marks what it found, and Return opens it.
 - A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
+- **Panes move as one.** Opening, closing, zooming, dragging and resizing glide once and together, chats and terminals stay as they are, and the cursor is in the pane you chose.
+- **The preview tells you what is going on:** when no server runs it says so and shows the page once one does. It no longer reloads when you split or resize, goes to any address you type, and Back, Forward and the app's shortcuts work inside the page.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
 - The app's logo now appears everywhere in the app, from the menu bar to the launch screen.
@@ -34,6 +36,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Autopilot and its connectors are removed for good** (switched off since 0.7.0).
 
 ### Fixed
+- **Letters typed quickly into a terminal** could arrive in another order when the computer was busy.
+- Renaming an agent in the sidebar to a name with a space cut the name and sent the rest to that agent.
 - **Chats no longer get slower the longer the app is open**, with long conversations, pictures or many agents.
 - Zooming no longer stalls with more than twelve agents; closing and splitting panes no longer shrinks them.
 - No black window at the start when you chose light on a dark Mac.
@@ -48,6 +52,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - Pictures reach Claude as pictures, and messages you take back are not sent later.
 - Terminal: no black boxes behind dim or italic text, readable inverse text, long lines survive a narrow pane.
 - Requests with a long command, or in a narrow terminal, no longer lose their Allow or appear twice.
+- An idle terminal no longer shows "Working" when its size changes, and a key that closes a menu no longer reaches the shell.
+- The project's branch and its number of changed files stand in the toolbar again; tabs with the same name are numbered.
 - After Deny, "needs you" goes away in about two seconds.
 - An ended chat scrolls on the phone, and opening a file no longer pushes the window sideways.
 

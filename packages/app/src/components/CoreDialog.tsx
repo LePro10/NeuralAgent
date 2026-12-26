@@ -1,9 +1,9 @@
 // "Ask NeuralCore": the optional link to the user's own NeuralCore (docs/notes/neuralcore.md).
 // Nothing here is reachable unless the connected daemon advertises "neuralcore", which it only
 // does when a Core URL and token are configured. Search notes or mail, open a hit to read it.
-import { Banner, SearchField, SegmentedControl, SettingRow, SettingsGroup, Spinner } from "fluid-goo";
+import { Banner, Button, ChevronLeftIcon, SearchField, SegmentedControl, SettingRow, SettingsGroup, Spinner } from "fluid-goo";
 import { Dialog } from "./Dialog";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { create } from "zustand";
 import { useClient, useDaemon } from "../lib/store";
 
@@ -39,60 +39,68 @@ export function CoreDialog() {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<"notes" | "mail">("notes");
   const [hits, setHits] = useState<Hit[] | null>(null);
-  const [text, setText] = useState<{ ref: string; body: string } | null>(null);
+  /** The hit that is open, in the list's place; its text once it has come. */
+  const [text, setText] = useState<{ title: string; body: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const run = async (k: "notes" | "mail") => {
-    if (!q.trim() || busy) return;
+  // The last question counts: an answer to an older one is dropped.
+  const asked = useRef(0);
+  const ask = async (op: unknown, answer: (res: unknown) => void) => {
+    const n = ++asked.current;
     setBusy(true);
     setError(undefined);
-    setText(null);
-    setKind(k);
     try {
-      const op = k === "mail" ? { kind: "mail_search" as const, query: q.trim() } : { kind: "search" as const, query: q.trim() };
-      setHits(hitsOf(k, await client.req({ m: "core_query", p: { op } })));
+      const res = await client.req({ m: "core_query", p: { op } } as Parameters<typeof client.req>[0]);
+      if (n === asked.current) answer(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "NeuralCore did not answer");
+      if (n === asked.current) setError(e instanceof Error ? e.message : "NeuralCore did not answer");
     } finally {
-      setBusy(false);
+      if (n === asked.current) setBusy(false);
     }
   };
+  const drop = () => (asked.current++, setBusy(false), setError(undefined));
 
-  const read = async (h: Hit) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const op = kind === "mail" && h.id ? { kind: "mail_get" as const, id: h.id } : { kind: "get" as const, refs: [h.ref] };
-      const res = (await client.req({ m: "core_query", p: { op } })) as { text?: string; ergebnisse?: { text?: string }[] };
-      setText({ ref: h.ref, body: res.text ?? res.ergebnisse?.[0]?.text ?? "" });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "NeuralCore did not answer");
-    } finally {
-      setBusy(false);
-    }
+  const run = (k: "notes" | "mail") => {
+    drop();
+    setKind(k);
+    setHits(null);
+    setText(null);
+    if (q.trim()) void ask({ kind: k === "mail" ? "mail_search" : "search", query: q.trim() }, (res) => setHits(hitsOf(k, res)));
+  };
+  const read = (h: Hit) => {
+    setText({ title: h.title, body: null });
+    void ask(kind === "mail" && h.id ? { kind: "mail_get", id: h.id } : { kind: "get", refs: [h.ref] }, (res) => {
+      const r = res as { text?: string; ergebnisse?: { text?: string }[] };
+      setText({ title: h.title, body: r.text ?? r.ergebnisse?.[0]?.text ?? "" });
+    });
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => useCoreDialog.setState({ open: o })} size="md" title="Ask NeuralCore">
-      <form
-        className="na-core"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run(kind);
-        }}
-      >
-        <SearchField autoFocus aria-label="Search your NeuralCore" placeholder={kind === "notes" ? "Search your notes" : "Search your mail"} value={q} onChange={(e) => setQ(e.currentTarget.value)} onClear={() => (setQ(""), setHits(null), setText(null))} autoCorrect="off" spellCheck={false} />
-        <SegmentedControl<"notes" | "mail">
-          size="sm"
-          aria-label="Search in"
-          options={[
-            { value: "notes", label: "Notes" },
-            { value: "mail", label: "Mail" },
-          ]}
-          value={kind}
-          onValueChange={(k) => (setKind(k), setHits(null), setText(null), void run(k))}
-        />
+    <Dialog open={open} onOpenChange={(o) => useCoreDialog.setState({ open: o })} size="md" title={text ? text.title : "Ask NeuralCore"}>
+      <div className="na-core">
+        {!text && (
+          <form
+            className="na-core"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(kind);
+            }}
+          >
+            <SearchField autoFocus aria-label="Search your NeuralCore" placeholder={kind === "notes" ? "Search your notes" : "Search your mail"} value={q} onChange={(e) => setQ(e.currentTarget.value)} onClear={() => (drop(), setQ(""), setHits(null))} autoCorrect="off" spellCheck={false} />
+            <SegmentedControl<"notes" | "mail">
+              size="sm"
+              className="na-core__in"
+              aria-label="Search in"
+              options={[
+                { value: "notes", label: "Notes" },
+                { value: "mail", label: "Mail" },
+              ]}
+              value={kind}
+              onValueChange={run}
+            />
+          </form>
+        )}
         {busy && (
           <p className="na-core__status" role="status">
             <Spinner size="sm" aria-hidden /> Asking your NeuralCore…
@@ -103,16 +111,26 @@ export function CoreDialog() {
             {error}
           </Banner>
         )}
-        {hits && hits.length === 0 && !error && !busy && <p className="na-core__status">Nothing found. Try other words.</p>}
-      </form>
-      {hits && hits.length > 0 && (
-        <SettingsGroup>
-          {hits.map((h) => (
-            <SettingRow key={h.ref + (h.id ?? "")} label={h.title} description={h.detail} onClick={() => void read(h)} />
-          ))}
-        </SettingsGroup>
-      )}
-      {text && <pre className="na-core__text">{text.body}</pre>}
+        {text ? (
+          <>
+            {text.body !== null && <pre className="na-core__text">{text.body}</pre>}
+            <Button autoFocus variant="soft" size="sm" className="na-core__back" leadingIcon={<ChevronLeftIcon />} onClick={() => (drop(), setText(null))}>
+              Back
+            </Button>
+          </>
+        ) : hits && !busy && !hits.length && !error ? (
+          <p className="na-core__status">Nothing found. Try other words.</p>
+        ) : (
+          hits &&
+          hits.length > 0 && (
+            <SettingsGroup>
+              {hits.map((h) => (
+                <SettingRow key={h.ref + (h.id ?? "")} label={h.title} description={h.detail} onClick={() => read(h)} />
+              ))}
+            </SettingsGroup>
+          )
+        )}
+      </div>
     </Dialog>
   );
 }

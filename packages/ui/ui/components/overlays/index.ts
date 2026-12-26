@@ -1,7 +1,6 @@
 export * from './Sheet';
 export * from './ConfirmSheet';
 export * from './Menu';
-export * from './ContextMenu';
 export * from './Toast';
 export * from './geometry';
 export * from './MenuList';

@@ -58,14 +58,18 @@ const frames = async (look, act, ms = 1500) => {
   return e.js("const s = window.__seen; window.__seen = null; return s;");
 };
 
-/** The tabs and panes as the stage was built: a case that failed on its way does not fail the next one. */
+/** The tabs, panes and agents as the stage was built: a case that failed on its way does not fail the next one. */
 async function layouts() {
   if (stage !== "full") return;
   const c = await connect(e.home, { name: "eyes-check", subscribe: true });
-  const now = c.state().layouts;
+  const { layouts: now, sessions } = c.state();
   const file = `${e.home}/layouts.json`;
-  if (!existsSync(file)) writeFileSync(file, JSON.stringify(now));
-  else for (const [workspace_id, layout] of Object.entries(JSON.parse(readFileSync(file, "utf8")))) if (now[workspace_id]) await c.req("layout_set", { workspace_id, layout });
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify({ layouts: now, sessions: Object.keys(sessions) }));
+  else {
+    const was = JSON.parse(readFileSync(file, "utf8"));
+    for (const [workspace_id, layout] of Object.entries(was.layouts)) if (now[workspace_id]) await c.req("layout_set", { workspace_id, layout });
+    for (const id of Object.keys(sessions)) if (!was.sessions.includes(id)) await c.req("session_close", { id });
+  }
   c.close();
 }
 
@@ -81,6 +85,14 @@ const start = async (want) => {
   await up(o.name, { stage: want, dist: o.dist });
   stage = want;
   e = await attach(o.name);
+  // The start is over when the rows of the sidebar have stopped moving: a click aims at one of them.
+  const rows = () => e.js(`return [...document.querySelectorAll(".fg-nav__item")].map((n) => Math.round(n.getBoundingClientRect().y)).join()`);
+  for (let was = null, same = 0, i = 0; same < 3 && i < 40; i++) {
+    const now = await rows();
+    same = now === was ? same + 1 : 0;
+    was = now;
+    await sleep(200);
+  }
   await layouts();
 };
 const anew = async (firstRun = false) => {
@@ -99,8 +111,10 @@ try {
       count++;
       const t0 = Date.now();
       try {
-        if (stage !== (c.stage ?? "full")) await start(c.stage ?? "full");
-        else if (c.fresh) await anew(c.fresh === "first run");
+        const other = stage !== (c.stage ?? "full");
+        if (other) await start(c.stage ?? "full");
+        // (A stage just built is fresh, but marked as used: not for the very first start.)
+        if (c.fresh && (!other || c.fresh === "first run")) await anew(c.fresh === "first run");
         await e.resize(...(c.size ?? SIZE));
         const before = (await e.errors()).length;
         await c.run(e, { ...t, frames, film: (ms, ...actions) => e.film(`/tmp/na-eyes-${o.name}-film`, { ms, actions }) });

@@ -6,7 +6,7 @@ import type { FsEntry, FsRoots, SshHost } from "@neuralagent/protocol";
 import { toast, useLayoutMode } from "@neuralagent/ui";
 import { Button, ChipGroup, ClockIcon, Drawer, EmptyState, FolderIcon, FolderPicker, HouseIcon, LockFillIcon, Skeleton, type TreeNode } from "fluid-goo";
 import { Dialog } from "./Dialog";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { create } from "zustand";
 import { useClient, useDaemon } from "../lib/store";
 import { useBackCloses } from "./phone/overlay";
@@ -35,6 +35,21 @@ export function pickHostFolder(ssh?: SshHost): Promise<string | null> {
 export const sshLabel = (h: SshHost) => `${h.user ? `${h.user}@` : ""}${h.host}${h.port ? `:${h.port}` : ""}`;
 export const sameHost = (a?: SshHost | null, b?: SshHost | null) => !!a && !!b && a.host === b.host && (a.user ?? "") === (b.user ?? "") && (a.port ?? 22) === (b.port ?? 22);
 
+/** fluid-goo gap: the "New folder" field goes with Enter and Escape and takes the keyboard with it (library-asks.md). */
+export const keepKeys = (e: KeyboardEvent<HTMLElement>) => {
+  if ((e.key !== "Enter" && e.key !== "Escape") || !(e.target as Element).matches("input")) return;
+  const [field, box] = [e.target as Element, e.currentTarget];
+  const seen = new MutationObserver(() => {
+    if (field.isConnected) return;
+    seen.disconnect();
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      (box.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"]') ?? box.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+    });
+  });
+  seen.observe(box, { childList: true, subtree: true });
+};
+
 const lastPart = (path: string) => path.replace(/\/+$/, "").split("/").pop() || path;
 
 /** A folder in the outline; one macOS guards is shown locked and never opened from here. */
@@ -62,6 +77,7 @@ export function FolderBrowserSheet() {
   const [place, setPlace] = useState<string | null>(null);
   const [tree, setTree] = useState<TreeNode[] | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const [asked, setAsked] = useState(0);
   const open = resolve !== null;
   const on = ssh ? { ssh } : {};
   const list = (path: string) => client.req<Listing>({ m: "fs_list", p: { path, ...on } });
@@ -79,7 +95,7 @@ export function FolderBrowserSheet() {
       (e: Error) => setFailed(e.message),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, client, ssh]);
+  }, [open, client, ssh, asked]);
 
   useEffect(() => {
     if (!place) return;
@@ -125,17 +141,15 @@ export function FolderBrowserSheet() {
       tone="error"
       size="sm"
       title={ssh ? "Could not look at that computer" : "Could not read the folders"}
-      description={ssh ? `${failed} If it asks for a password, add it anyway: the first terminal there asks once, then everything works.` : failed}
+      description={failed}
       actions={
-        ssh ? (
-          <Button size="sm" onClick={() => close("~")}>
-            Add anyway
-          </Button>
-        ) : undefined
+        <Button variant="soft" size="sm" onClick={() => setAsked((n) => n + 1)}>
+          Try again
+        </Button>
       }
     />
   ) : (
-    <div className="na-pick">
+    <div className="na-pick" onKeyDownCapture={keepKeys}>
       {places.length > 0 && <ChipGroup type="single" size={phone ? "md" : "sm"} aria-label="Places" value={place ?? undefined} onValueChange={(v) => v && setPlace(v)} options={places} />}
       {tree === null ? (
         <Skeleton lines={6} label="Loading folders" />
@@ -189,9 +203,11 @@ export function FolderBrowserSheet() {
           <Button variant="soft" onClick={() => close(null)}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={!target || !!failed} onClick={use}>
-            {useLabel}
-          </Button>
+          {!failed && (
+            <Button className="na-add__do" variant="primary" disabled={!target} onClick={use}>
+              {useLabel}
+            </Button>
+          )}
         </>
       }
     >
