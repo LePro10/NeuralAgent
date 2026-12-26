@@ -18,13 +18,11 @@ import { endCall, holdCall, startCall, useCall } from "./lib/call";
 import { canCall } from "./lib/callState";
 import { deskPlaceOf, phonePlaceOf } from "./lib/handover";
 import { useLaunch } from "./lib/launch";
-import { keepMenusOverScrolls } from "./lib/menuScroll";
 import { onAgentsPage } from "./lib/nav";
 import { openAgentOnDesktop } from "./lib/openAgent";
 import { phoneRouter, usePhoneNav } from "./lib/phoneRoute";
 import { ALERT_TEXT, alertNotice, chime, useAlerts, wantsNotify, wantsSound } from "./lib/alerts";
 import { alertsFor, storedScope } from "./lib/notifyScope";
-import { oneLayerPerPress } from "./lib/layers";
 import { closeSettings, openSettings, requestSettingsSection } from "./lib/settingsRoute";
 import { useClient, useDaemon, usePlatform, useUi } from "./lib/store";
 import type { HudCallState } from "./lib/platform";
@@ -34,7 +32,6 @@ import { startTheme } from "./lib/theme";
 import "./lib/menuFit";
 
 startTheme();
-keepMenusOverScrolls();
 
 /** Height of the strip along the window's top edge that drags the window (macOS: the title bar's place). */
 const DRAG_STRIP = 40;
@@ -132,7 +129,6 @@ export function App() {
   const { up: launching } = useLaunch();
   const setWorkspace = useUi((u) => u.setWorkspace);
   useUpdateWatch(); // version label, Update button and dialog (lib/updates.ts)
-  useEffect(oneLayerPerPress, []);
   useUsageNotice(); // once: anonymous usage stats are on (lib/usageNotice.ts)
   useWindowDrag();
   // Phones get their own shell and router; the effects below serve both.
