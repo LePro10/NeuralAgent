@@ -11,8 +11,8 @@
 //
 // Letters typed while nothing has the keyboard (after a click on a row of the sidebar, on the toolbar,
 // beside a dialog) go to the pane that is in front: its prompt bar or its terminal.
-import { useEffect, useRef } from "react";
-import { focusField } from "../../lib/keyboard";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { focusField, holdKeys } from "../../lib/keyboard";
 import { isAppShortcut } from "../TerminalView";
 
 export interface WindowKeys {
@@ -52,6 +52,10 @@ const FRONT_PANE = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind])
 /** `over`: the palette is open. As it goes, the pane in front takes the keyboard from it. */
 export function useTypedToPane(over: boolean) {
   const was = useRef(over);
+  useLayoutEffect(() => {
+    holdKeys(over);
+    return () => holdKeys(false);
+  }, [over]);
   useEffect(() => {
     if (was.current && !over) requestAnimationFrame(() => (document.activeElement === document.body || document.activeElement?.closest(".fg-command")) && focusField(document.querySelector(FRONT_PANE)));
     was.current = over;

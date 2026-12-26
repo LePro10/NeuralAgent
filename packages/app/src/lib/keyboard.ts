@@ -9,8 +9,12 @@ const WALKING = "[data-walking]";
 /** The arrow keys are on their way through the tab strip: nothing else takes the keyboard now. */
 export const walkingTabs = () => !!document.activeElement?.closest(WALKING);
 
-/** A name is being written in the sidebar, or a dialog or the palette is open (it may only be about to take the keyboard): a pane that is finished only now does not take the letters. */
-const writingElsewhere = () => !!document.activeElement?.closest(".na-side__rename") || !!document.querySelector(':is(.fg-dialog, .fg-command)[data-state="open"]');
+let held = false;
+/** The palette is open: said by the window, because the library marks it as open only a frame after its field has the keyboard. */
+export const holdKeys = (on: boolean) => void (held = on);
+
+/** A name is being written in the sidebar, or something is open over the page: a pane that is finished only now does not take the letters. */
+const writingElsewhere = () => held || !!document.activeElement?.closest(".na-side__rename") || !!document.querySelector('.fg-dialog[data-state="open"]');
 
 /** The keyboard is in use: what comes to the front leaves it there. */
 export const keysTaken = () => walkingTabs() || writingElsewhere();
