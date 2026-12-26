@@ -1317,7 +1317,7 @@ fn project_dir_name(cwd: &str) -> String {
 
 /// Files below `root` for `@`: git's list when it is a repository, else a bounded walk.
 fn list_files(root: &Path) -> Vec<String> {
-    if let Ok(out) = std::process::Command::new("git")
+    if let Ok(out) = crate::limits::original(&mut std::process::Command::new("git"))
         .args(["ls-files", "--cached", "--others", "--exclude-standard", "-z"])
         .current_dir(root)
         .stdin(std::process::Stdio::null())

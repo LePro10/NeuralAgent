@@ -29,6 +29,7 @@ mod history;
 mod hooks;
 mod host;
 mod layout;
+mod limits;
 mod llm;
 mod mcp;
 #[cfg(test)]
@@ -107,6 +108,7 @@ fn serve() -> Result<()> {
 
     let env = env::LoginEnv::capture();
     tracing::info!(shell = %env.shell, "login environment captured ({} vars)", env.vars.len());
+    limits::raise();
 
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let res = rt.block_on(async move {

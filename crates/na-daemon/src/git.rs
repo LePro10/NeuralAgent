@@ -15,8 +15,8 @@ const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 pub const WORKTREE_DIR: &str = ".neuralagent/worktrees";
 
 fn command() -> Command {
-    #[allow(unused_mut)]
     let mut c = Command::new("git");
+    crate::limits::original(&mut c);
     // Tests do not depend on the setup of whoever runs them (signed commits, hooks, diff options).
     #[cfg(test)]
     c.env("GIT_CONFIG_NOSYSTEM", "1").env("GIT_CONFIG_GLOBAL", std::env::temp_dir().join("na-git-no-config"));

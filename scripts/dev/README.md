@@ -107,6 +107,11 @@ node scripts/dev/chat-scroll.mjs                          # everything, both eng
 node scripts/dev/chat-scroll.mjs reader --engine webkit   # one check, one engine (--dist <folder> for another build)
 ```
 
+## Open files: does the service let go of them?
+`node scripts/dev/open-files.mjs [--terminals 24] [--rounds 4] [--limit 256]` opens terminals, chats, folders and
+connections in its own test daemon, closes them and counts what is still open, by kind, round after round. A number
+that climbs is a leak (exit code 1). With `--terminals 90` it goes past the 256 macOS allows a program at first.
+
 ## A yes to an agent (attacks on the card that asks)
 
 `phone-check.mjs` uses the phone app by finger: the web remote in WebKit (as the home-screen app of an iPhone) and Chromium, against

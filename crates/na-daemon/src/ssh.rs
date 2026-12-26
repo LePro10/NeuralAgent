@@ -120,6 +120,7 @@ fn explain(stderr: &str) -> String {
 async fn run(h: &SshHost, script: &str, args: &[&str]) -> Result<String, ApiError> {
     validate(h)?;
     let mut cmd = tokio::process::Command::new("ssh");
+    crate::limits::original(cmd.as_std_mut());
     let words: Vec<String> = ["sh", "-c", script, "sh"].iter().copied().chain(args.iter().copied()).map(quote).collect();
     cmd.args(options(h, true, false)).arg(words.join(" "));
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
@@ -221,7 +222,13 @@ pub fn git_summary(h: &SshHost, path: &str) -> Option<na_protocol::GitSummary> {
     let mut opts = options(h, true, false);
     // Quick: this runs in the background every minute.
     opts.splice(0..0, ["-o".to_string(), "ConnectTimeout=5".to_string()]);
-    let out = std::process::Command::new("ssh").args(opts).arg(words.join(" ")).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    let out = crate::limits::original(&mut std::process::Command::new("ssh"))
+        .args(opts)
+        .arg(words.join(" "))
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
     if !out.status.success() {
         return None;
     }

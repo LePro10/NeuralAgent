@@ -344,7 +344,7 @@ fn status_of(xy: &str) -> GitFileStatus {
 }
 
 fn git_out(dir: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
+    let out = crate::limits::original(&mut Command::new("git"))
         .arg("-C")
         .arg(dir)
         // No fsmonitor hook: a listing must never run a program named in a repo's config.
