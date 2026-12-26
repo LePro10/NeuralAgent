@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useKeysAfter } from "../lib/keyboard";
 import { useChanges, useClient, useDaemon } from "../lib/store";
 import { useBackCloses } from "./phone/overlay";
-import { lookAt, useTreeAnswers } from "./trees/tree";
+import { lookAt, mergeInTurn, useTreeAnswers } from "./trees/tree";
 import { windowState } from "./workspace/windowState";
 
 /** fluid-goo gap: the kit knows four states; untracked files read as added, conflicts as modified. */
@@ -153,7 +153,7 @@ export function ChangesSheet() {
     if (!session) return;
     setBusy(true);
     try {
-      const msg = (await client.req({ m: "worktree_merge", p: { session_id: session.id } })) as string;
+      const msg = await mergeInTurn(client, session.id);
       toast(msg, { tone: "success" });
       close();
     } catch (e) {

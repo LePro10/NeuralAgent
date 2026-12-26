@@ -79,6 +79,14 @@ export const lookAt = (client: DaemonClient, sid: string) =>
     () => null,
   );
 
+let last: Promise<unknown> = Promise.resolve();
+/** Merges of this window take turns: two at once in one repository meet each other's locks. */
+export const mergeInTurn = (client: DaemonClient, sid: string): Promise<string> => {
+  const mine = last.then(() => client.req({ m: "worktree_merge", p: { session_id: sid } })) as Promise<string>;
+  last = mine.catch(() => {});
+  return mine;
+};
+
 export function useTreeAnswers() {
   const client = useClient();
   const ask = useTreeAsk((s) => s.set);
@@ -86,7 +94,7 @@ export function useTreeAnswers() {
 
   const merge = async (session: Session, into?: string): Promise<boolean> => {
     try {
-      toast((await client.req({ m: "worktree_merge", p: { session_id: session.id } })) as string, { tone: "success" });
+      toast(await mergeInTurn(client, session.id), { tone: "success" });
       return true;
     } catch (e) {
       ask({ kind: "problem", session, into, message: (e as Error).message, conflict: e instanceof RequestError && e.code === "conflict" });
