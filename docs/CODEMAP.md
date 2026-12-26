@@ -293,7 +293,7 @@ Generated, not listed: `packages/protocol/src/gen/` (117 files, from `crates/na-
 - **telemetry.rs** (410) — Anonymous usage stats and problem reports (Settings → Privacy, docs/notes/insights.md). · `struct Telemetry, enabled(), os_version(), os_label(), ping_body(), start(), redact(), diagnostics(), send_report(), reports_mine()`
 - **trees.rs** (1190) — The end of an agent's own folder: what is in it and nowhere else, merging it into the branch it · `struct Conflict, struct Tree, branch_of(), note(), made_here(), fork(), inspect(), nothing_lost(), merge(), discard(), remove_if_empty(), loss_words(), last_used(), size()`
 - **usage.rs** (805) — Token use and cost from the CLIs' own transcripts, so it covers every conversation on this · `struct Price, price(), struct Roots, struct Usage, claude_limits(), since_day(), today()`
-- **waiting.rs** (248) — "Needs your input" for the phones, through the relay: every question gets there once. · `struct Told, struct OnTheWay, struct Send, notice()`
+- **waiting.rs** (249) — "Needs your input" for the phones, through the relay: every question gets there once. · `struct Told, struct OnTheWay, struct Send, notice()`
 
 ## crates/na-daemon/src/cv_ask/
 - **tests.rs** (554)
