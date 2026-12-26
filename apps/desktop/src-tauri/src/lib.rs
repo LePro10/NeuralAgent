@@ -154,6 +154,26 @@ fn clipboard_image() -> Option<String> {
     Some(base64::engine::general_purpose::STANDARD.encode(out))
 }
 
+/// The app's own light or dark (Settings > Appearance), kept for the next start: the window has its colour before
+/// the page can say anything.
+const APPEARANCE: &str = "appearance";
+
+#[tauri::command]
+fn appearance_set(appearance: String) {
+    if let Ok(dir) = daemon::data_dir() {
+        let _ = std::fs::write(dir.join(APPEARANCE), appearance);
+    }
+}
+
+/// Whether the window starts light: as chosen in the app, else as the system is.
+fn starts_light(chosen: Option<&str>, system: tauri::Theme) -> bool {
+    match chosen.map(str::trim) {
+        Some("light") => true,
+        Some("dark") => false,
+        _ => system == tauri::Theme::Light,
+    }
+}
+
 /// Dev builds: the webview's console errors end up in the terminal running `tauri dev`.
 #[tauri::command]
 fn dev_log(level: String, message: String) {
@@ -253,8 +273,9 @@ pub fn run() {
             // Launch: before the page paints, the window shows its own colour. The config's is the
             // dark launch screen's (Fluid Goo's window colour, `--fg-window`: #0e0e10 / #f5f5f7);
             // in light mode use the light one.
+            let chosen = daemon::data_dir().ok().and_then(|d| std::fs::read_to_string(d.join(APPEARANCE)).ok());
             if let Some(w) = app.get_webview_window("main")
-                && matches!(w.theme(), Ok(tauri::Theme::Light))
+                && starts_light(chosen.as_deref(), w.theme().unwrap_or(tauri::Theme::Dark))
             {
                 let _ = w.set_background_color(Some(tauri::window::Color(0xf5, 0xf5, 0xf7, 0xff)));
             }
@@ -307,6 +328,7 @@ pub fn run() {
             update::update_install,
             update::update_server,
             dev_log,
+            appearance_set,
             clipboard_image,
             clipboard_write_text,
             clipboard_text,
@@ -354,4 +376,18 @@ pub fn run() {
             tray::show_main(app);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_window_starts_in_the_apps_own_light_or_dark() {
+        use tauri::Theme::{Dark, Light};
+        assert!(starts_light(Some("light"), Dark));
+        assert!(!starts_light(Some("dark"), Light));
+        assert!(starts_light(Some("system\n"), Light));
+        assert!(!starts_light(None, Dark));
+    }
 }

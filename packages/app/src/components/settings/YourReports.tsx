@@ -30,7 +30,7 @@ export function YourReports() {
   if (error)
     return (
       <Banner tone="neutral" variant="plain">
-        Could not load your reports: {error}
+        Your reports could not be loaded.
       </Banner>
     );
   if (!reports)

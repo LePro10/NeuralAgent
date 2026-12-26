@@ -131,6 +131,10 @@
   --na-toast-from: 10px;
 }
 
+:root[data-shell='desktop'] .fg-toaster[data-na-placing] .fg-toast {
+  transition: none;
+}
+
 /* There the stack stands on its lower edge: the front one keeps its place, the others fan out above it. (From the
    top, the front one would jump up under the pointer and an older one's button take its place.) */
 :root[data-shell='desktop']:is([data-na-toast='sidebar'], [data-na-notice]) .fg-toaster .fg-toast {

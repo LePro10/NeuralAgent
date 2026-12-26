@@ -8,7 +8,7 @@ the browser (`/app/`) and in the Android app.
 |---|---|---|
 | Android splash | ground colour + 64 dp mark (light/dark) | `res/drawable/launch_mark.xml`, `values{,-night}/launch.xml`, `styles.xml`; `NativePlugin.launchTheme` picks the app's appearance on Android 13+ |
 | Android window / WebView | the same ground colour | `MainActivity` (WebView background), activity theme DayNight |
-| Tauri window | dark ground (#0e0e10), light ground (#f5f5f7) when macOS is light | `tauri.conf.json` `backgroundColor`, `src-tauri/src/lib.rs` |
+| Tauri window | dark ground (#0e0e10), light ground (#f5f5f7) when the app is light: its own choice (kept in `<data>/appearance` by `appearance_set`), else the system's | `tauri.conf.json` `backgroundColor`, `src-tauri/src/lib.rs` |
 | Entry HTML (before JS) | theme script + `#na-launch` | `<!--launch-->` in `apps/desktop/{index,dev}.html`, `apps/web/app/index.html`, replaced by `launchFrame()` (`packages/app/src/lib/launchFrame.ts`) |
 | CSS | ground (Fluid Goo's window colour `--fg-window`, #f5f5f7 / #0e0e10 plus the tint), mark, phases | `packages/app/src/styles/launch.css` (linked render-blocking) |
 

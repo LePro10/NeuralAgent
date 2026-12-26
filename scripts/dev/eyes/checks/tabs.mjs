@@ -81,6 +81,7 @@ export const cases = [
         await e.click(`css=.na-wsbar__tabs [role=tab]:nth-of-type(${n})`, { button: "right" });
         await e.click("Close tab");
         await t.until(async () => (await names(e)).length === (n === 2 ? 0 : n - 1), "Close tab in its menu did nothing");
+        await calm(e, t, "the tab's menu"); // (or the next "Close tab" is the word in the menu that is leaving)
         await calm(e, t, "the tab's menu");
       }
       t.ok(await e.js(`return !document.querySelector(".na-wsbar__tabs")`), "one tab needs no strip");
@@ -202,11 +203,17 @@ export const cases = [
       await e.key("cmd+w");
       await t.until(async () => (await tiles(e)).length === 1, "the files pane did not close");
       await rest(e, t);
-      await e.click("css=.na-wsbar [aria-label*='Show changes']");
-      await t.until(() => e.js(`return !!document.querySelector('[role="dialog"]')`), "the changes did not open");
-      await e.key("escape");
-      await calm(e, t, "the changes");
-      await t.until(() => inPane(e), "the keyboard is not back in the pane");
+      // (Nobody has the keyboard when it opens: the pane has it when it closes.)
+      await e.js(`document.activeElement.blur(); return true;`);
+      // (Also when they are closed before they are there: the list takes no keyboard on its way out.)
+      for (const wait of [600, 0, 80]) {
+        await e.click("css=.na-wsbar [aria-label*='Show changes']");
+        await t.until(() => e.js(`return !!document.querySelector('[role="dialog"]')`), "the changes did not open");
+        await sleep(wait);
+        await e.key("escape");
+        await calm(e, t, "the changes");
+        await t.until(() => inPane(e), "the keyboard is not back in the pane");
+      }
     },
   },
 ];

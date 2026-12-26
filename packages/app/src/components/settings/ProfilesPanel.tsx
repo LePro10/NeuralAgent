@@ -32,7 +32,7 @@ export function ProfilesPanel() {
   return (
     <Stack>
       {custom.length > 0 && (
-        <SettingsGroup title="Your profiles" footer="A profile starts a CLI with your own arguments, for example another model. It shows up wherever you start an agent.">
+        <SettingsGroup title="Your profiles" footer="Each shows up wherever you start an agent.">
           {custom.map((p) => (
             <SettingRow
               key={p.id}
@@ -94,12 +94,10 @@ function ProfileEditor({ profile, onDone }: { profile: Profile | null; onDone: (
     profile &&
     confirm({
       title: `Delete ${profile.name}?`,
-      message: "Running agents keep running; you can no longer start new ones with it.",
+      message: "Agents that run with it keep running.",
       label: "Delete",
-      run: async () => {
-        await client.req({ m: "profile_delete", p: { id: profile.id } });
-        onDone();
-      },
+      run: () => client.req({ m: "profile_delete", p: { id: profile.id } }),
+      then: onDone,
     });
 
   return (
@@ -119,7 +117,7 @@ function ProfileEditor({ profile, onDone }: { profile: Profile | null; onDone: (
           )}
           <TextField
             label="Extra arguments"
-            description={'Added after our own flags. Quote values with spaces: --name "two words".'}
+            description={'Quote values with spaces: --name "two words"'}
             className="na-set-mono"
             value={args}
             onChange={(e) => setArgs(e.target.value)}

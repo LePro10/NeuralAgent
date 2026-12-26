@@ -211,7 +211,10 @@ export const cases = [
       t.ok(await fits(), "Restart is out of reach in a narrow pane");
       await e.do(`dbl:xy=${x + (await tiles(e)).find((b) => b[0] === id)[3] + 4},${y + 200}`);
       await rest(e, t);
-      const seen = await t.frames(`return !!document.querySelector('${pane} .cc-body')?.innerText.includes("All 14 tests pass")`, () => e.click(`css=${pane} .na-pane__ended button`), 2500);
+      // (The last line of the conversation: what comes after it is the stopped agent's own line.)
+      const words = await e.js(`const l = document.querySelector('${pane} .cc-body').innerText.split("\\n").map((x) => x.trim()).filter(Boolean); return l[l.indexOf("The agent has stopped") - 1] ?? ""`);
+      t.ok(words.length > 5, `the stopped agent's chat is empty: "${words}"`);
+      const seen = await t.frames(`return !!document.querySelector('${pane} .cc-body')?.innerText.includes(${JSON.stringify(words)})`, () => e.click(`css=${pane} .na-pane__ended button`), 2500);
       t.ok(seen.every(Boolean), `Restart emptied the chat in ${seen.filter((f) => !f).length} of ${seen.length} frames`);
       await t.until(() => e.js(`return document.activeElement.matches('${pane} .fg-composer__input')`), "the keyboard is not in the restarted agent's prompt bar");
     },
@@ -263,6 +266,7 @@ export const cases = [
         await e.click(head((await tiles(e)).at(-1)));
         await e.key("cmd+w");
         await t.until(async () => (await tiles(e)).length < n, "an empty pane did not close");
+        await rest(e, t); // (the next head is where it will stay)
       }
       await rest(e, t);
     },

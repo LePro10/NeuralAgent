@@ -11,12 +11,14 @@ import type { DiscordCard, DiscordOptions, DiscordPreview } from "@neuralagent/p
 import { Badge, EllipsisIcon, SegmentedControl, SettingsGroup } from "fluid-goo";
 import { useEffect, useState } from "react";
 import { currentOptions, customize, elapsed, partyText, PRESETS, STATS } from "../../lib/discord";
+import { useKept } from "../../lib/kept";
 import { useClient, useDaemon } from "../../lib/store";
 import badgeIdle from "./discord/badge-idle.png";
 import badgeWaiting from "./discord/badge-waiting.png";
 import badgeWorking from "./discord/badge-working.png";
 import logo from "./discord/logo.png";
 import { SelectRow, Stack, SwitchRow, useSettings } from "./kit";
+import { KEPT, askDiscord } from "./warm";
 
 /** The small image per badge, as `discord.rs` names them (`small-<badge>.png`). */
 const BADGES: Record<string, string> = { idle: badgeIdle, waiting: badgeWaiting, working: badgeWorking };
@@ -58,19 +60,19 @@ export function DiscordPanel({ hostName }: { hostName: string | null }) {
           onChange={(discord_presence) => void set({ discord_presence })}
         />
       </SettingsGroup>
-      {!legacy && <Preview hostName={hostName} />}
+      {!legacy && level !== "off" && <Preview hostName={hostName} />}
       {!legacy && level !== "off" && (
         <>
-          <SettingsGroup title="The card" footer="Changing a part switches to Custom. A part with nothing to say right now (no subagents, no tokens yet) is left out.">
+          <SettingsGroup title="The card" footer="A part with nothing to say right now is left out.">
             <SelectRow label="First line" value={opts.details} options={STAT_OPTIONS} onChange={(details) => change({ details })} />
             <SelectRow label="Second line" value={opts.state} options={STAT_OPTIONS} onChange={(state) => change({ state })} />
             <SelectRow label="Image tooltip" value={opts.hover} options={STAT_OPTIONS} onChange={(hover) => change({ hover })} />
           </SettingsGroup>
-          <SettingsGroup footer="Discord shows buttons to others, not on your own profile. Project names are workspace names; off, the card says “a project”.">
-            <SwitchRow label="Party size" description="“(2 of 5)”: agents working of running" checked={opts.party} onChange={(party) => change({ party })} />
+          <SettingsGroup footer="Discord shows the button to others, not to you.">
+            <SwitchRow label="Party size" description="How many of your agents work, as “2 of 5”" checked={opts.party} onChange={(party) => change({ party })} />
             <SwitchRow label="Elapsed time" description="Since the first agent started" checked={opts.timer} onChange={(timer) => change({ timer })} />
             <SwitchRow label="Get NeuralAgent button" checked={opts.button} onChange={(button) => change({ button })} />
-            <SwitchRow label="Project names" description="Private unless you turn this on" checked={opts.project_names} onChange={(project_names) => change({ project_names })} />
+            <SwitchRow label="Project names" description={opts.project_names ? "The card names your workspaces" : "The card says “a project”"} checked={opts.project_names} onChange={(project_names) => change({ project_names })} />
           </SettingsGroup>
         </>
       )}
@@ -79,26 +81,26 @@ export function DiscordPanel({ hostName }: { hostName: string | null }) {
 }
 
 /** The daemon's card for the saved settings, refreshed every few seconds while Settings shows it. */
-function usePreview(): DiscordPreview | null | "unsupported" {
+function usePreview(): { p: DiscordPreview | null; unsupported: boolean } {
   const client = useClient();
   const settings = useDaemon((c) => c.state?.settings);
-  const [p, setP] = useState<DiscordPreview | null | "unsupported">(null);
+  const [p, setP] = useKept<DiscordPreview>(client, KEPT.discord);
+  const [unsupported, setUnsupported] = useState(false);
   const key = JSON.stringify([settings?.discord_presence, settings?.discord]);
   useEffect(() => {
     let live = true;
     const ask = () =>
-      client
-        .req<DiscordPreview>({ m: "discord_preview", p: {} })
+      askDiscord(client)
         .then((r) => live && setP(r))
-        .catch(() => live && setP("unsupported"));
+        .catch(() => live && setUnsupported(true));
     void ask();
     const t = window.setInterval(ask, POLL_MS);
     return () => {
       live = false;
       window.clearInterval(t);
     };
-  }, [client, key]);
-  return p;
+  }, [client, key, setP]);
+  return { p, unsupported };
 }
 
 /** Ticks once a second while the card has a timer. */
@@ -113,11 +115,11 @@ function useNow(on: boolean) {
 }
 
 function Preview({ hostName }: { hostName: string | null }) {
-  const p = usePreview();
+  const { p, unsupported } = usePreview();
   const [size, setSize] = useState<Size>("popout");
-  const card = p && p !== "unsupported" ? p.card : undefined;
+  const card = p?.card;
   const now = useNow(card?.start !== undefined);
-  if (p === "unsupported") return null;
+  if (unsupported) return null;
   const where = hostName ?? "this computer";
   const same = !!card && !!p?.shown && JSON.stringify(card) === JSON.stringify(p.shown);
   const status: { tone: "success" | "warning" | "neutral"; text: string } = !p
@@ -125,9 +127,9 @@ function Preview({ hostName }: { hostName: string | null }) {
     : !card
       ? { tone: "neutral", text: "Discord shows nothing." }
       : !p.connected
-        ? { tone: "neutral", text: `Discord is not open on ${where}. The card appears once it is.` }
+        ? { tone: "neutral", text: `Discord is not open on ${where}.` }
         : p.sample
-          ? { tone: "neutral", text: "No agent runs right now, so Discord shows nothing. This is how it looks while agents work." }
+          ? { tone: "neutral", text: "No agent runs right now, so Discord shows nothing." }
           : same
             ? { tone: "success", text: "Live on Discord" }
             : { tone: "warning", text: p.next_in_ms ? `On Discord in ${Math.ceil(p.next_in_ms / 1000)} s (one update every 15 s)` : "Sending to Discord…" };
@@ -144,14 +146,16 @@ function Preview({ hostName }: { hostName: string | null }) {
       }
     >
       <figure aria-label="Preview of your Discord activity" className="na-set-discord" data-size={size}>
+        {/* Above the card it resizes, so it stays under the pointer. */}
+        <SegmentedControl<Size> size="sm" aria-label="Card size" options={SIZES} value={size} onValueChange={setSize} />
         <div className="na-set-discord__stage">
           {size === "profile" && <p className="na-set-discord__heading">Current activity</p>}
-          <ActivityCard card={card ?? null} now={now} />
+          {/* Its place is kept until the first answer. */}
+          {p ? <ActivityCard card={card ?? null} now={now} /> : <div className="na-set-discord__card na-set-discord__card--wait" />}
         </div>
         {card && (
           <figcaption className="na-set-discord__foot">
-            <span className="na-set-discord__hover">{`On hover: the picture says “${card.large_text}”, the badge “${card.small_text}”.`}</span>
-            <SegmentedControl<Size> size="sm" aria-label="Card size" options={SIZES} value={size} onValueChange={setSize} />
+            <span className="na-set-discord__hover">{`Under the pointer: “${card.large_text}” and “${card.small_text}”.`}</span>
           </figcaption>
         )}
       </figure>

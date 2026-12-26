@@ -52,7 +52,8 @@ function oneCard(t, seen, what) {
   t.ok(seen.length > 5, `${what}: nothing was seen`);
   t.ok(seen.every((f) => f.n === 1 && !f.pieces && f.words && f.inside === 1), `${what}: not one whole card all the way`);
   t.equal(new Set(seen.map((f) => f.x)).size, 1, `${what}: places from side to side`);
-  t.ok(Math.max(...seen.map((f) => f.y)) - Math.min(...seen.map((f) => f.y)) <= 12, `${what}: it travels`);
+  const y = seen.map((f) => Math.round(f.y));
+  t.ok(Math.max(...y) - Math.min(...y) <= 12, `${what}: it travels (${[...new Set(y)].join(", ")})`);
 }
 
 export const cases = [

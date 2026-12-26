@@ -119,12 +119,13 @@ export interface SearchResult {
 /**
  * What a query finds, among the sections that exist on this device (`available`): sections by
  * title, keywords or group name; rows by label, keywords or their section's title. A row is left
- * out when its label only repeats the section that already matched by title.
+ * out when its label only repeats the section that already matched by title. `without`: rows a
+ * section does not draw right now ("voice/wake").
  */
-export function searchSettings(query: string, available: readonly SectionId[] = SECTIONS.map((s) => s.id)): SearchResult {
+export function searchSettings(query: string, available: readonly SectionId[] = SECTIONS.map((s) => s.id), without: readonly string[] = []): SearchResult {
   const on = new Set(available);
   const sections = SECTIONS.filter((s) => on.has(s.id) && matches(query, s.title, s.keywords.join(" "), groupTitle(s.group)));
-  const rows = ROWS.filter((r) => on.has(r.section) && matches(query, r.label, (r.keywords ?? []).join(" ")));
+  const rows = ROWS.filter((r) => on.has(r.section) && !without.includes(`${r.section}/${r.anchor}`) && matches(query, r.label, (r.keywords ?? []).join(" ")));
   return { sections, rows };
 }
 

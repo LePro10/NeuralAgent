@@ -7,6 +7,7 @@
 import type { DaemonClient, HostUpdate, ModelInfo } from "@neuralagent/protocol";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
+import { useKept } from "./kept";
 import type { Dictation, VoiceApi, VoiceStatus } from "./voice";
 
 /** Pushes from the host that are not part of the synced state. */
@@ -18,7 +19,7 @@ export function onHostNotice(client: DaemonClient, topic: string, cb: (data: unk
 
 /** Voice models on the host, live (downloads show their progress). */
 export function useHostModels(client: DaemonClient): ModelInfo[] | null {
-  const [models, setModels] = useState<ModelInfo[] | null>(null);
+  const [models, setModels] = useKept<ModelInfo[]>(client, "host_models");
   useEffect(() => {
     const load = () => client.req<ModelInfo[]>({ m: "host_models" }).then(setModels, () => {});
     void load();
@@ -28,7 +29,7 @@ export function useHostModels(client: DaemonClient): ModelInfo[] | null {
       off();
       offHello();
     };
-  }, [client]);
+  }, [client, setModels]);
   return models;
 }
 
