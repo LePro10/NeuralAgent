@@ -249,7 +249,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **awake.rs** (109) — Keeps the computer from sleeping while agents work (setting `keep_awake`). The display may · `struct Awake`
 - **call.rs** (759) — Voice calls with Neural. The client streams echo-cancelled microphone audio; everything · `const OUT_RATE, struct Engines, struct Calls, struct CallHandle, impl Drop for CallHandle, lang_of()`
 - **catalog.rs** (315) — Known agent CLIs: how to find, install, start and resume them, and how we get their status. · `enum PromptMode, enum Hooks, struct Agent, const AGENTS, agent(), detect(), parse_version()`
-- **claude_view.rs** (2851) — Claude view: reads the transcript of a Claude Code session (JSONL in `~/.claude/projects`) · `struct ClaudeView, struct Tail, struct Parsed, const EFFORTS, effort_from_output(), advisor_from_output(), settings_advisor(), detect_effort(), settings_effort(), parse_line(), parse_line_in(), detect_prompt(), detect_activity(), detect_mode()` +3
+- **claude_view.rs** (2902) — Claude view: reads the transcript of a Claude Code session (JSONL in `~/.claude/projects`) · `struct ClaudeView, struct Tail, struct Parsed, const EFFORTS, effort_from_output(), advisor_from_output(), settings_advisor(), detect_effort(), settings_effort(), parse_line(), parse_line_in(), detect_prompt(), detect_activity(), detect_mode()` +3
 - **core.rs** (1822) — The daemon's state and everything that changes it. · `now_ms(), err(), struct Core, struct Subscription, apply()`
 - **cv_action.rs** (678) — Claude view: actions the phone asks for (`Request::CvAction`), done by typing the CLI's own · `put(), pause(), menu_now(), pick_keys(), typed_field()`
 - **cv_ask.rs** (882) — One answer, one request (D104). What the CLI asks gets an identity here, and every key that could · `const UNREAD, const OPEN, const CHANGED, struct Asks, about(), dialog()`
@@ -388,7 +388,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **UpdateDialog.tsx** (106) — "Version X is ready": what changed since this version, Install now / Later (desktop) or Reload · `UpdateDialog()`
 - **UsagePage.tsx** (312) — Usage answers three questions in this order: how much of my plan is left, when does it come back, · `UsagePage()`
 - **VoiceHud.tsx** (95) — `type VoiceLevelSource, VoiceHud()`
-- **WorkspaceView.tsx** (305) — The workspace (D96, the heart of the desktop app): its bar in the window toolbar (tabs and the · `WorkspaceView`
+- **WorkspaceView.tsx** (307) — The workspace (D96, the heart of the desktop app): its bar in the window toolbar (tabs and the · `WorkspaceView`
 - **ZoomControl.tsx** (96) — Desktop interface size: applies the chosen size to the window's web view and handles the zoom · `ZoomControl()`
 
 ## packages/app/src/components/agents/
@@ -414,7 +414,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **identity.test.ts** (29)
 - **identity.ts** (40) — Which request a card stands for. A daemon with `ask_guard` says so itself (`CvPrompt.id` covers · `digest(), interface AskIdentity, identityOf()`
 - **look.ts** (201) — What of a card can be read at this moment, measured and not assumed: every line of its text · `interface Look, readable, ACTIONS, footOf(), look()`
-- **useAskGuard.ts** (529) — One guard around every card that answers an agent: the chat's card, the row on the Agents page, · `isMac, type Room, interface GuardHandle, interface GuardOptions, interface GuardProps, interface AskGuard, useAskGuard()`
+- **useAskGuard.ts** (538) — One guard around every card that answers an agent: the chat's card, the row on the Agents page, · `isMac, type Room, interface GuardHandle, interface GuardOptions, interface GuardProps, interface AskGuard, useAskGuard()`
 
 ## packages/app/src/components/claude/
 - **ChatScroll.tsx** (344) — Where a conversation scrolls (main chat or a subagent's). · `interface ChatScrollHandle, interface ChatScrollProps, ChatScroll`
@@ -741,7 +741,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **apply.test.ts** (41)
 - **apply.ts** (61) — Messages kept in the conversation with Neural (`KEEP` in crates/na-daemon/src/orch.rs). · `apply()`
 - **client.test.ts** (181) — A transport the test plays the daemon on.
-- **client.ts** (680) — `PROTOCOL_VERSION, CV_FEATURES, interface Transport, type Connect, type ConnStatus, PING_EVERY, PING_TIMEOUT, WAKE_TIMEOUT, SEND_STALL, SLOW_UPLINK, drainedBy, REQUEST_WAIT, class RequestError, interface TermSink` +4
+- **client.ts** (674) — `PROTOCOL_VERSION, CV_FEATURES, interface Transport, type Connect, type ConnStatus, PING_EVERY, PING_TIMEOUT, WAKE_TIMEOUT, SEND_STALL, SLOW_UPLINK, drainedBy, REQUEST_WAIT, class RequestError, interface TermSink` +4
 - **cv.test.ts** (35)
 - **cv.ts** (65) — A client's copy of a Claude session's conversation (or of one subagent's, see `attachCv`). · `interface Conversation, emptyConversation, fromAttach(), prepend(), applyCv(), sortTasks(), taskForTool()`
 - **index.ts** (5) — `apply`
@@ -910,7 +910,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **wv.mjs** (21) — Evaluate JS in the Android app's WebView over raw CDP and print the result + recent console.
 
 ## scripts/dev/ask/
-- **check.mjs** (1657) — Attacks on a yes to an agent: everything here once let something run that nobody had read, or
+- **check.mjs** (1669) — Attacks on a yes to an agent: everything here once let something run that nobody had read, or
 - **cli.mjs** (185) — Stand-in for the Claude CLI: draws its dialogs like the real one, fires the real hooks, and
 - **kit.mjs** (277) — The stage for the checks of a yes: a test daemon with stand-in Claude sessions (cli.mjs), the UI · `connect, sleep, HOME, PORT, alone(), stage(), extra(), end(), frozen(), ctl, logs(), waitLog(), answers, yes` +21
 - **real.mjs** (246) — The dialogs of the REAL Claude Code CLI against the card's rules, without an account: the installed
@@ -928,13 +928,13 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## scripts/dev/eyes/checks/
 - **about.mjs** (93) — About and updates: release notes, an update that comes, fails and goes on, the way back into the tour. · `cases`
 - **agents.mjs** (258) — The Agents page: who asks is answered here. A row that was away can be answered when it comes · `cases`
-- **changes.mjs** (130) — The changes drawer: from the bar and from a file, its diffs, refresh, and an agent's own worktree. · `cases`
+- **changes.mjs** (131) — The changes drawer: from the bar and from a file, its diffs, refresh, and an agent's own worktree. · `cases`
 - **chat.mjs** (222) — Reading a chat: nothing the reader did not ask for moves the words before them. · `cases`
 - **files.mjs** (440) — The Files pane: a folder like Finder's, a file beside or in place of it, the editor that loses · `choose(), cases`
 - **firstrun.mjs** (93) — The first minutes: the tour over a filled window, the welcome screen without a project, and a service that do… · `cases`
 - **palette.mjs** (128) — The command palette (cmd+K): comes up whole, finds, goes there, and leaves nothing behind. · `cases`
 - **panes.mjs** (275) — The wall: split, close, zoom, divider, dragging a pane. A pane is one thing: it is never built again, · `FRONT, tiles, focused, rest, onceTogether(), go, cases`
-- **permission.mjs** (296) — What Claude asks, on the bar: a tool, a change, a plan, questions, the CLI's own menus, tight places. · `cases`
+- **permission.mjs** (315) — What Claude asks, on the bar: a tool, a change, a plan, questions, the CLI's own menus, tight places. · `cases`
 - **pickers.mjs** (217) — What the prompt bar opens: the `/` and `@` lists, mode, model, context, usage, tasks, rewind. · `cases`
 - **pictures.mjs** (203) — Pictures in the chat, the viewer over it, and the switch between chat and terminal. · `cases`
 - **preview.mjs** (173) — The preview: a page beside the agents, from a server of our own. · `cases`
