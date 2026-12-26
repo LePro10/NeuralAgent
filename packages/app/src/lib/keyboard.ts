@@ -9,8 +9,8 @@ const WALKING = "[data-walking]";
 /** The arrow keys are on their way through the tab strip: nothing else takes the keyboard now. */
 export const walkingTabs = () => !!document.activeElement?.closest(WALKING);
 
-/** Somebody writes a name in the sidebar, or in what floats over the page: a pane that is finished only now does not take the letters out of it. */
-const writingElsewhere = () => !!document.activeElement?.closest('.na-side__rename, :is(.fg-dialog, .fg-command)[data-state="open"]');
+/** A name is being written in the sidebar, or a dialog or the palette is open (it may only be about to take the keyboard): a pane that is finished only now does not take the letters. */
+const writingElsewhere = () => !!document.activeElement?.closest(".na-side__rename") || !!document.querySelector(':is(.fg-dialog, .fg-command)[data-state="open"]');
 
 /** The keyboard is in use: what comes to the front leaves it there. */
 export const keysTaken = () => walkingTabs() || writingElsewhere();
