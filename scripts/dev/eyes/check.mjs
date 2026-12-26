@@ -102,6 +102,14 @@ const start = async (want) => {
   await up(o.name, { stage: want, dist: o.dist });
   stage = want;
   e = await attach(o.name);
+  // The start is over when the rows of the sidebar have stopped moving: a click aims at one of them.
+  const rows = () => e.js(`return [...document.querySelectorAll(".fg-nav__item")].map((n) => Math.round(n.getBoundingClientRect().y)).join()`);
+  for (let was = null, same = 0, i = 0; same < 3 && i < 40; i++) {
+    const now = await rows();
+    same = now === was ? same + 1 : 0;
+    was = now;
+    await sleep(200);
+  }
   await layouts();
 };
 const anew = async (firstRun = false) => {
