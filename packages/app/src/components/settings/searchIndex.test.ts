@@ -50,6 +50,12 @@ test("sections that are not on this device are left out", () => {
   assert.deepEqual(r.rows, []);
 });
 
+test("a row its section does not draw right now is not found", () => {
+  const hit = (without?: string[]) => searchSettings("hey neural", undefined, without).rows.map((r) => r.anchor);
+  assert.ok(hit().includes("wake"));
+  assert.ok(!hit(["voice/wake"]).includes("wake"));
+});
+
 test("every indexed row is a row a section really draws (its anchor is in a panel's source)", () => {
   const dir = new URL(".", import.meta.url);
   const source = readdirSync(dir)

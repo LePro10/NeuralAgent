@@ -483,7 +483,7 @@ fn run(
 ) -> Result<()> {
     let line = Arc::new(Line { out: out.clone(), stop: stop.clone(), turn: AtomicU64::new(0), playing_until: Mutex::new(Instant::now()) });
     line.send(CallEvent::State { state: CallState::Connecting, error: None });
-    anyhow::ensure!(core.read(|s| s.orchestrator.ready), "Neural has no model yet: add a key in Settings → Neural on the computer");
+    anyhow::ensure!(core.read(|s| s.orchestrator.ready), "Neural has no model yet, so it cannot take calls");
     let engines = core.call_engines()?;
     // Hung up (or replaced) while the models loaded.
     if stop.is_cancelled() {

@@ -102,7 +102,7 @@ export function AgentsPanel() {
           className={STACK}
           data-setting="claude-view"
           label="Open Claude agents as"
-          description={phone ? "The default; each agent can be switched on its screen" : "The default; every pane has the switch too"}
+          description={phone ? "Each agent's screen has the switch too" : "Every pane has the switch too"}
           keywords={["chat", "terminal", "view", "default"]}
           control={<SegmentedControl aria-label="Open Claude agents as" size="sm" options={VIEWS} value={chat ? "chat" : "terminal"} onValueChange={(v) => setClaudeView(v === "chat")} />}
         />
@@ -130,11 +130,11 @@ export function AgentsPanel() {
 
       {available.length > 0 && !target && (
         <Banner tone="warning" title="Add a workspace first">
-          Installs run in a pane of a workspace, so you can see and answer every step.
+          Installs run in a pane there, so you see every step.
         </Banner>
       )}
       {available.length > 0 && (
-        <SettingsGroup data-setting="available" title="Available" footer={target ? `Installs run in a pane of ${target.name}, so you can see and answer every step.` : undefined}>
+        <SettingsGroup data-setting="available" title="Available" footer={target ? `Installs run in a pane of ${target.name}, so you see every step.` : undefined}>
           {available.map((a) => (
             <SettingRow
               key={a.id}

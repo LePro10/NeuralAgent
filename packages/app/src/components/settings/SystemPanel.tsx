@@ -7,11 +7,13 @@ import type { DaemonClient, HostSystem, KeepAwake } from "@neuralagent/protocol"
 import { toast } from "@neuralagent/ui";
 import { Badge, Banner, Button, Menu, SettingRow, SettingsGroup, Skeleton } from "fluid-goo";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PermissionState, ServiceStart, SystemApi, SystemAutostart, SystemPermission, SystemStatus } from "../../lib/platform";
+import { useKept } from "../../lib/kept";
+import type { PermissionState, Platform, ServiceStart, SystemApi, SystemAutostart, SystemPermission, SystemStatus } from "../../lib/platform";
 import { useClient, usePlatform } from "../../lib/store";
 import { ago } from "../../lib/time";
 import { Controls, SelectRow, Stack, SwitchRow, Value, fail, useConfirm, useSettings } from "./kit";
 import { useSettingsNav } from "./nav";
+import { KEPT, askHost, askStatus } from "./warm";
 
 const STATE: Record<PermissionState, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
   granted: { label: "On", tone: "success" },
@@ -30,19 +32,18 @@ export function systemSummary(s: SystemStatus | null): string | undefined {
 }
 
 /** The OS status, live: polled while the panel shows (and faster during the guided setup). */
-function useSystemStatus(client: DaemonClient, local: SystemApi | undefined, fast: boolean) {
-  const [status, setStatus] = useState<SystemStatus | null>(null);
+function useSystemStatus(client: DaemonClient, platform: Platform, fast: boolean) {
+  const [status, setStatus] = useKept<SystemStatus>(client, KEPT.status);
   const [appClosed, setAppClosed] = useState(false);
   const load = useCallback(async () => {
     try {
-      const s = local ? await local.status() : await client.req<SystemStatus>({ m: "host_ui", p: { op: "system.status" } });
-      setStatus(s);
+      setStatus(await askStatus(client, platform));
       setAppClosed(false);
     } catch (e) {
-      if (local) fail(e);
+      if (platform.system) fail(e);
       else setAppClosed(true);
     }
-  }, [client, local]);
+  }, [client, platform, setStatus]);
   useEffect(() => {
     void load();
     const t = setInterval(() => void load(), fast ? 1500 : 6000);
@@ -58,11 +59,8 @@ function useSystemStatus(client: DaemonClient, local: SystemApi | undefined, fas
 
 /** How the service runs (`host_system`); null for a daemon that does not know it. */
 function useHostSystem(client: DaemonClient) {
-  const [info, setInfo] = useState<HostSystem | null>(null);
-  const load = useCallback(() => {
-    if (!client.has("host_system")) return setInfo(null);
-    client.req<HostSystem>({ m: "host_system" }).then(setInfo, () => setInfo(null));
-  }, [client]);
+  const [info, setInfo] = useKept<HostSystem>(client, KEPT.host);
+  const load = useCallback(() => void askHost(client).then(setInfo, () => setInfo(null)), [client, setInfo]);
   useEffect(() => {
     load();
     const off = client.onHello(load);
@@ -91,9 +89,18 @@ export function SystemPanel({ hostName }: { hostName?: string }) {
   const nav = useSettingsNav();
   const local = platform.system;
   const [guide, setGuide] = useState<string[] | null>(null);
-  const { status, setStatus, appClosed } = useSystemStatus(client, local, !!guide);
+  const { status, setStatus, appClosed } = useSystemStatus(client, platform, !!guide);
   const { info, reload: reloadHost } = useHostSystem(client);
   const host = hostName ?? "this computer";
+  // The first answer of this run: nothing stands below a list that is still to grow.
+  if (!status && !appClosed)
+    return (
+      <SettingsGroup title="Permissions">
+        <div className="na-set-block">
+          <Skeleton lines={8} label="Checking permissions" />
+        </div>
+      </SettingsGroup>
+    );
 
   return (
     <Stack>
@@ -128,21 +135,12 @@ export function SystemPanel({ hostName }: { hostName?: string }) {
 
 function Permissions({ status, api, host, appClosed, onGuide, guiding }: { status: SystemStatus | null; api?: SystemApi; host: string; appClosed: boolean; onGuide: () => void; guiding: boolean }) {
   const [confirm, confirming] = useConfirm();
-  if (!status) {
-    if (!api && appClosed)
-      return (
-        <SettingsGroup data-setting="permissions" title="Permissions">
-          <SettingRow label="NeuralAgent is not open" description={`Open it on ${host} to see which permissions are on.`} />
-        </SettingsGroup>
-      );
+  if (!status || appClosed)
     return (
-      <SettingsGroup title="Permissions">
-        <div className="na-set-block">
-          <Skeleton lines={3} label="Checking permissions" />
-        </div>
+      <SettingsGroup data-setting="permissions" title="Permissions">
+        <SettingRow label="NeuralAgent is not open" description={`Open it on ${host} to see which permissions are on.`} />
       </SettingsGroup>
     );
-  }
   if (!status.permissions.length) return null;
   const missing = toSetUp(status);
   const remote = !api;
@@ -168,17 +166,12 @@ function Permissions({ status, api, host, appClosed, onGuide, guiding }: { statu
             )
           }
         >
-          {remote ? "macOS only lets you switch these on at the computer itself: Settings → System → “Set up”." : "One step at a time: each opens the right place in System Settings."}
+          {remote ? "Switch them on at the computer itself: Settings → System → Set up." : "Each step opens the right place in System Settings."}
         </Banner>
       )}
       <SettingsGroup
         data-setting="permissions"
-        title={`Permissions on ${host}`}
-        footer={
-          status.os === "macos"
-            ? "Full Disk Access matters most for remote work: without it, agents in Documents, Desktop or Downloads stop at a dialog on the Mac's screen that nobody can answer from the phone. You grant it once; updates keep it."
-            : undefined
-        }
+        title={remote ? `Permissions on ${host}` : "Permissions"}
       >
         {status.permissions.map((p) => {
           const st = STATE[p.state];
@@ -186,14 +179,14 @@ function Permissions({ status, api, host, appClosed, onGuide, guiding }: { statu
             <SettingRow
               key={p.id}
               label={p.title}
-              description={p.detail}
+              description={WHY[p.id] ?? p.detail}
               control={
                 <Controls>
                   <Badge tone={st.tone} dot>
                     {st.label}
                   </Badge>
                   {!remote && (
-                    <Button size="sm" variant="ghost" onClick={() => void (p.state === "granted" ? api.open(p.id) : api.request(p.id)).catch(fail)}>
+                    <Button className="na-set-permission" size="sm" variant="ghost" onClick={() => void (p.state === "granted" ? api.open(p.id) : api.request(p.id)).catch(fail)}>
                       {p.state === "granted" ? "Open" : "Turn on"}
                     </Button>
                   )}
@@ -205,7 +198,7 @@ function Permissions({ status, api, host, appClosed, onGuide, guiding }: { statu
         {!remote && status.os === "macos" && (
           <SettingRow
             label="Repair a permission"
-            description="For one that shows as on in System Settings but does not work, often after an update"
+            description="For one that is on in System Settings but does not work"
             keywords={["fix", "broken"]}
             control={
               <Menu
@@ -227,9 +220,18 @@ function Permissions({ status, api, host, appClosed, onGuide, guiding }: { statu
   );
 }
 
+/** What each one is for, in a line. */
+const WHY: Record<string, string> = {
+  full_disk_access: "Agents reach every folder without asking on this screen.",
+  accessibility: "Dictation types into the app in front.",
+  microphone: "For dictation. Audio stays on this computer.",
+  screen_recording: "Only for agents that take pictures of the screen.",
+  automation: "macOS asks once for each app an agent controls.",
+};
+
 const HOW: Record<string, string> = {
-  full_disk_access: "System Settings opens at Full Disk Access and Finder shows NeuralAgent. Switch NeuralAgent on (or drag it into the list), then come back.",
-  accessibility: "Switch NeuralAgent on in the list (it may ask for your password). Dictation needs this to type for you.",
+  full_disk_access: "Switch NeuralAgent on in System Settings, or drag it from Finder into the list. Then come back.",
+  accessibility: "Switch NeuralAgent on in the list. It may ask for your password.",
   microphone: "Click “Allow” in the dialog, or switch NeuralAgent on in the list.",
   screen_recording: "Switch NeuralAgent on in the list.",
 };
@@ -296,8 +298,8 @@ function Guide({ api, status, ids, onDone, onRestart, canRestart }: { api: Syste
 const START: Record<string, { value: ServiceStart; label: string; description: string }[]> = {
   macos: [
     { value: "off", label: "When I open NeuralAgent", description: "Not before" },
-    { value: "login", label: "When I log in", description: "Works without opening the window" },
-    { value: "boot", label: "When the Mac starts", description: "Even before login (admin password once)" },
+    { value: "login", label: "When I log in", description: "Also without the window" },
+    { value: "boot", label: "When the Mac starts", description: "Before login; asks for an administrator once" },
   ],
   windows: [
     { value: "off", label: "When I open NeuralAgent", description: "Not before" },
@@ -313,7 +315,7 @@ const START: Record<string, { value: ServiceStart; label: string; description: s
 
 const CAVEAT: Record<string, string> = {
   macos:
-    "Before login the keychain is still locked: Claude Code (it keeps its login there) and saved Neural keys work once you have logged in, and there is no microphone. Codex and other agents work; in Documents, Desktop or Downloads only with Full Disk Access (nobody is there to answer a dialog). With FileVault on, a restarted Mac waits at the password screen; use `sudo fdesetup authrestart` for planned restarts.",
+    "Before login the keychain is locked: Claude Code works once you have logged in, other agents at once. With FileVault on, a restarted Mac waits at the password screen first.",
   windows: "Before sign-in the service has no access to network drives or saved Windows credentials.",
   linux: "Before login there is no desktop session (no microphone, no keyring).",
 };
@@ -352,7 +354,7 @@ function Autostart({ status, api, onChange }: { status: SystemStatus; api?: Syst
           ? CAVEAT[status.os]
           : status.stale
             ? "Autostart pointed at another copy of NeuralAgent and now points at this one."
-            : "The background service is what runs your agents; it can start before you open the window.")
+            : "The background service runs your agents, with or without the window.")
       }
     >
       <SelectRow stack
@@ -392,7 +394,7 @@ function Power() {
       <SwitchRow
         anchor="resume"
         label="Resume agents after a restart"
-        description="Agents that ran when the computer or the service stopped start again where they were"
+        description="They go on where they stopped"
         keywords={["restart", "crash"]}
         checked={settings.resume_on_start}
         onChange={(resume_on_start) => void set({ resume_on_start })}
@@ -413,6 +415,7 @@ export function ServiceDetail({ hostName }: { hostName?: string }) {
   const { info, reload } = useHostSystem(client);
   const [confirm, confirming] = useConfirm();
   const host = hostName ?? "this computer";
+  // (It opens from a row that has the answer already; only a link can be here before it.)
   if (!info)
     return (
       <SettingsGroup>
@@ -441,7 +444,7 @@ export function ServiceDetail({ hostName }: { hostName?: string }) {
         {info.restarts > 0 && <SettingRow label="Restarted after a stop" control={<Value>{info.restarts}×</Value>} />}
       </SettingsGroup>
       {info.can_restart && (
-        <SettingsGroup footer="Starts the newest installed version. Running agents stop for a few seconds and resume where they were.">
+        <SettingsGroup footer="Running agents stop for a few seconds and go on where they were.">
           <SettingRow
             destructive
             label="Restart the service"

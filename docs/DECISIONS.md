@@ -1563,6 +1563,9 @@ Revises how things appear in the Mac window (D96, D113).
   plays cleanly in the real window stays (menus and popovers pour out of their button). What came apart on
   film is replaced in `styles/overlays.css`: dialogs, palette and right-click menus come up where they stand
   (200 ms in, 130 ms out), notes rise 10 px at their own place. "Reduce motion" still turns it off.
+- **Settings**: a section is one sheet with its own head (title, back), a detail slides over it whole, another
+  section is a cut. What the sections ask the computer is asked when Settings opens and the last answer is kept
+  (`settings/warm.ts`, `lib/kept.ts`). One press closes one layer (`lib/layers.ts`).
 - **The keyboard is with whoever writes**: a pane that is finished late never takes it out of a field; letters
   typed while nothing has it go to the pane in front (`lib/keyboard.ts`, `desktop/shortcuts.ts`).
 - **A Mac window stays a Mac window** at every width and interface size: when it gets narrow the sidebar comes

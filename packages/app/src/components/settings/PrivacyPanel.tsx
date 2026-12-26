@@ -4,10 +4,12 @@
 // are attached only when the user turns that on. Both run on the computer (the daemon), also from
 // a phone.
 import type { Diagnostics, DiagnosticsSent } from "@neuralagent/protocol";
-import { Banner, Button, LadybugIcon, SettingRow, SettingsGroup, TextArea, TextField } from "fluid-goo";
-import { useState } from "react";
+import { Banner, Button, LadybugIcon, SettingRow, SettingsGroup, TextArea, TextField, prefersReducedMotion } from "fluid-goo";
+import { useEffect, useRef, useState } from "react";
 import { copyWithToast } from "../../lib/clipboard";
+import { EMPTY, contactOk, useReportDraft, wholeReport } from "../../lib/reportDraft";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
+import { useTypeFirst } from "../../lib/typeFirst";
 import { Actions, Block, Stack, SwitchRow, fail, useSettings } from "./kit";
 import { useSettingsNav } from "./nav";
 import { YourReports } from "./YourReports";
@@ -33,7 +35,7 @@ export function PrivacyPanel() {
     <Stack>
       <SettingsGroup
         title="Usage statistics"
-        footer="Once a day: a random install id (not your account), the app version, operating system, language and country, and how often features were used (for example “4 agents started”). Never prompts, file names, code or terminal output."
+        footer="Once a day: a random id, app version, system, language, country and how often features were used. Never prompts, file names, code or terminal output."
       >
         <SwitchRow
           anchor="stats"
@@ -54,7 +56,7 @@ export function PrivacyPanel() {
         {shown && <Code text={shown} />}
         <SettingRow label="Privacy policy" onClick={() => platform.openExternal(`${SITE}/privacy`)} />
       </SettingsGroup>
-      <SettingsGroup title="Support" footer="Without an account nothing leaves this computer except the usage ping above and update checks.">
+      <SettingsGroup title="Support" >
         <SettingRow
           data-setting="report"
           icon={<LadybugIcon />}
@@ -82,14 +84,21 @@ function Code({ text }: { text: string }) {
 export function ReportForm() {
   const client = useClient();
   const account = useDaemon((c) => c.state?.remote.account);
-  const [summary, setSummary] = useState("");
-  const [details, setDetails] = useState("");
-  const [contact, setContact] = useState(account?.email ?? "");
-  const [logs, setLogs] = useState(true);
-  const [prompts, setPrompts] = useState(false);
+  const draft = useReportDraft();
+  const { summary, details, logs, prompts } = draft;
+  const contact = draft.contact ?? account?.email ?? "";
+  const write = useReportDraft.setState;
+  const reachable = contactOk(contact);
+  const [left, setLeft] = useState(false);
+  const typeFirst = useTypeFirst();
+  const report = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [sent, setSent] = useState<{ id: string; contact: string } | null>(null);
+  useEffect(() => {
+    if (preview) report.current?.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [preview]);
 
   const look = () =>
     preview
@@ -105,12 +114,12 @@ export function ReportForm() {
         m: "diagnostics_send",
         p: { summary, details, contact: contact.trim() || undefined, include_logs: logs, include_prompts: prompts },
       });
-      setSent(r.id);
-      setSummary("");
-      setDetails("");
+      setSent({ id: r.id, contact: contact.trim() });
+      write(EMPTY, true);
       setPreview(null);
-    } catch (e) {
-      fail(e);
+      setFailed(false);
+    } catch {
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -120,10 +129,10 @@ export function ReportForm() {
     return (
       <Banner
         tone="success"
-        title={`Report ${sent} sent`}
+        title={`Report ${sent.id} sent`}
         actions={
           <>
-            <Button size="sm" variant="soft" onClick={() => void copyWithToast(sent)}>
+            <Button size="sm" variant="soft" onClick={() => void copyWithToast(sent.id)}>
               Copy id
             </Button>
             <Button size="sm" variant="soft" onClick={() => setSent(null)}>
@@ -132,7 +141,7 @@ export function ReportForm() {
           </>
         }
       >
-        Thanks. Quote this id if you write to us. We answer at the address you gave.
+        {sent.contact ? `Thank you. We answer at ${sent.contact}.` : "Thank you. Quote this id if you write to us."}
       </Banner>
     );
 
@@ -145,7 +154,8 @@ export function ReportForm() {
             value={summary}
             maxLength={200}
             placeholder="Agents do not start after the update"
-            onChange={(e) => setSummary(e.target.value)}
+            autoFocus={typeFirst}
+            onChange={(e) => write({ summary: e.target.value })}
           />
           <TextArea
             label="Details (optional)"
@@ -153,27 +163,36 @@ export function ReportForm() {
             minRows={4}
             value={details}
             maxLength={8000}
-            onChange={(e) => setDetails(e.target.value)}
+            onChange={(e) => write({ details: e.target.value })}
           />
-          <TextField label="Email for an answer (optional)" type="email" value={contact} placeholder="you@example.com" onChange={(e) => setContact(e.target.value)} />
+          <TextField label="Email for an answer (optional)" type="email" value={contact} placeholder="you@example.com" error={left && !reachable ? "This is not an email address." : undefined} onBlur={() => setLeft(true)} onChange={(e) => write({ contact: e.target.value })} />
         </Block>
       </SettingsGroup>
       <SettingsGroup
         title="Attach"
-        footer="Always attached: app and service version, operating system, settings without keys, which agent CLIs are installed, how many agents run and their states. Tokens, keys and your home folder name are removed from the log first."
+        footer="Always attached: versions, system, settings without keys, installed agent CLIs and how many agents run. Tokens, keys and your name are removed from the log."
       >
-        <SwitchRow label="The service log" description="The last few hundred lines, cleaned" checked={logs} onChange={setLogs} />
-        <SwitchRow label="My recent Neural requests" description="Your last 20 messages to Neural, as typed or spoken" checked={prompts} onChange={setPrompts} />
+        <SwitchRow label="The service log" description="Its last few hundred lines" checked={logs} onChange={(logs) => write({ logs })} />
+        <SwitchRow label="My recent Neural requests" description="Your last 20 messages to Neural" checked={prompts} onChange={(prompts) => write({ prompts })} />
       </SettingsGroup>
       <Actions>
         <Button variant="soft" onClick={look}>
           {preview ? "Hide the report" : "Look at the report"}
         </Button>
-        <Button loading={busy} disabled={!summary.trim()} onClick={() => void send()}>
+        <Button loading={busy} disabled={!summary.trim() || !reachable} onClick={() => void send()}>
           Send report
         </Button>
       </Actions>
-      {preview && <Code text={preview} />}
+      {failed && (
+        <Banner tone="danger" title="The report was not sent">
+          The NeuralAgent server did not answer. What you wrote is still here.
+        </Banner>
+      )}
+      {preview && (
+        <div ref={report}>
+          <Code text={wholeReport({ summary, details, contact }, preview)} />
+        </div>
+      )}
     </Stack>
   );
 }

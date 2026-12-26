@@ -1,7 +1,7 @@
 // Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the
 // launcher's first row); not while somebody walks the tab strip with the arrow keys: there the panes
 // change under it, and Enter goes into the one that is shown.
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 const FIELD = ".fg-composer__input, .xterm-helper-textarea, .na-picks__row[data-first], .na-browser__page";
 const WALKING = "[data-walking]";
@@ -9,7 +9,12 @@ const WALKING = "[data-walking]";
 /** The arrow keys are on their way through the tab strip: nothing else takes the keyboard now. */
 export const walkingTabs = () => !!document.activeElement?.closest(WALKING);
 
-/** What floats over the page and is open. (`open` in its attribute, `closed` while it leaves.) */
+/**
+ * What floats over the page and is open, each by a selector of its own. Said by the app: the library marks it as open only
+ * a frame after its field has the keyboard.
+ */
+const floating = new Set<string>();
+/** The same by the library's mark, for the few that do not say it themselves. */
 const OVER = ':is(.fg-dialog, .fg-drawer, .fg-command)[data-state="open"]';
 
 /**
@@ -17,7 +22,9 @@ const OVER = ':is(.fg-dialog, .fg-drawer, .fg-command)[data-state="open"]';
  * keyboard): a pane that is finished only now does not take the letters.
  */
 const writingElsewhere = (me: Element | null) =>
-  !!document.activeElement?.closest(".na-side__rename") || [...document.querySelectorAll(OVER)].some((over) => !over.contains(me));
+  !!document.activeElement?.closest(".na-side__rename") ||
+  [...floating].some((own) => !me?.closest(own)) ||
+  [...document.querySelectorAll(OVER)].some((over) => !over.contains(me));
 
 /** The keyboard is in use: what comes to the front leaves it there. (`me`: who asks, when it can be in a dialog itself.) */
 export const keysTaken = (me: Element | null = null) => walkingTabs() || writingElsewhere(me);
@@ -38,12 +45,17 @@ export const focusFrontPane = () => focusField(document.querySelector(FRONT_PANE
  */
 export function useKeysAfter(open: boolean, own: string) {
   const was = useRef(open);
+  useLayoutEffect(() => {
+    if (!open) return;
+    floating.add(own);
+    return () => void floating.delete(own);
+  }, [open, own]);
   useEffect(() => {
     const closed = was.current && !open;
     was.current = open;
     if (!closed || document.documentElement.dataset.shell !== "desktop") return;
     requestAnimationFrame(() => {
-      if (document.querySelector(OVER)) return;
+      if (floating.size || document.querySelector(OVER)) return;
       const at = document.activeElement;
       if (!at || at === document.body || at.closest(own)) focusFrontPane();
     });

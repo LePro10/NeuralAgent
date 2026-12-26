@@ -186,8 +186,9 @@ export async function attach(name = "a") {
       await self.reload();
     },
     async reload() {
+      // (On a busy computer the old page is still there for a while: it must not count as the new one.)
+      await js("window.__old = true; return true;");
       await cmd({ cmd: "reload" });
-      await sleep(200);
       await self.ready();
     },
     info: () => cmd({ cmd: "info" }),
@@ -200,7 +201,7 @@ export async function attach(name = "a") {
       for (let same = 0; same < 3; await sleep(150)) {
         if (Date.now() > end) throw new Error("the page did not settle");
         // The shell is there (not the launch screen) and its DOM rests.
-        const now = await js('document.readyState === "complete" && document.visibilityState === "visible" && !!document.querySelector(".fg-shell") && (document.getElementById("root") ?? document.body).innerText.trim().length > 0 ? `${document.querySelectorAll("*").length}` : ""').catch(() => "");
+        const now = await js('!window.__old && document.readyState === "complete" && document.visibilityState === "visible" && !!document.querySelector(".fg-shell") && (document.getElementById("root") ?? document.body).innerText.trim().length > 0 ? `${document.querySelectorAll("*").length}` : ""').catch(() => "");
         same = now && now === last ? same + 1 : 0;
         last = now;
       }
@@ -283,7 +284,9 @@ async function daemonUp(home, bin) {
   rmSync(join(home, "daemon.json"), { force: true });
   mkdirSync(`${home}-cli/user`, { recursive: true });
   writeFileSync(`${home}-cli/user/.zshrc`, "PS1='%1~ %# '\n");
-  const env = { NEURALAGENT_HOME: home, RUST_LOG: "info", CLAUDE_CONFIG_DIR: `${home}-cli/claude`, HOME: `${home}-cli/user`, NEURALAGENT_TELEMETRY: "0", NEURALAGENT_RELAY: "http://127.0.0.1:9" };
+  // Discord's socket is looked for in XDG_RUNTIME_DIR first: a dead one there keeps a test off the owner's profile.
+  writeFileSync(join(home, "discord-ipc-0"), "");
+  const env = { XDG_RUNTIME_DIR: home, NEURALAGENT_HOME: home, RUST_LOG: "info", CLAUDE_CONFIG_DIR: `${home}-cli/claude`, HOME: `${home}-cli/user`, NEURALAGENT_TELEMETRY: "0", NEURALAGENT_RELAY: "http://127.0.0.1:9" };
   const pid = startDetached(bin, ["serve"], { env, log: join(home, "daemon.log") });
   saveState(home, { ...stateOf(home), daemon: pid });
   await waitForFile(join(home, "daemon.json"));
@@ -310,6 +313,7 @@ export async function startApp(name, { boot } = {}) {
     NEURALAGENT_DAEMON_BIN: daemon,
     NEURALAGENT_TELEMETRY: "0",
     NEURALAGENT_RELAY: "http://127.0.0.1:9",
+    NEURALAGENT_UPDATE_URL: "http://127.0.0.1:9",
     ...(s.glass ? { NEURALAGENT_GLASS: s.glass } : {}),
     ...(s.front ? { NEURALAGENT_EYES_FRONT: "1" } : {}),
     ...(s.dist ? { NEURALAGENT_EYES_DIST: s.dist } : {}),

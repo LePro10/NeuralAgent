@@ -10,7 +10,7 @@
  */
 import { motion, useMotionValue, type MotionValue } from 'motion/react';
 import { Mic, MicOff, PhoneOff, RotateCw, X } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { haptic } from '../../lib/haptics';
 import { SPRING } from '../../lib/motion';
@@ -65,10 +65,31 @@ export function VoiceOverlay({ state, transcript = '', spokenWords = 0, heard, m
     if (b && l) b.scrollTo({ top: l.offsetTop - b.clientHeight / 2 + l.offsetHeight / 2, behavior: 'smooth' });
   }, [current]);
   const speaking = state === 'speaking' && !!transcript;
+  // It covers the window: the keyboard is in the call, not in what is behind it, and goes back afterwards.
+  const root = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const behind = document.getElementById('root');
+    if (behind?.contains(root.current)) return end.current?.focus({ preventScroll: true });
+    behind?.setAttribute('inert', '');
+    end.current?.focus({ preventScroll: true });
+    return () => {
+      behind?.removeAttribute('inert');
+      before?.focus({ preventScroll: true });
+    };
+  }, []);
   const big = { fontSize: 'var(--fg-text-title2)', lineHeight: 1.4, color: 'var(--fg-label)' } as const;
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.18 } }} transition={{ duration: 0.3 }}
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.18 } }} transition={{ duration: 0.2 }}
+      ref={root} role="dialog" aria-modal="true" aria-label={call ? `Call with ${label}` : label}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onEnd();
+      }}
       className={cn('absolute inset-0 z-30 flex flex-col items-center overflow-hidden', className)}
       style={{ background: 'var(--fg-bg)', paddingTop: 'calc(var(--safe-top) + 14px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}>
 
@@ -92,7 +113,8 @@ export function VoiceOverlay({ state, transcript = '', spokenWords = 0, heard, m
         </motion.button>
 
         <div className="mt-9 flex h-[140px] w-full flex-col items-center text-center">
-          {state === 'thinking' || state === 'connecting'
+          {/* A call that connects says so under its name. */}
+          {call && state === 'connecting' ? null : state === 'thinking' || state === 'connecting'
             ? <Shimmer className="text-[length:var(--fg-text-footnote)] font-semibold">{STATUS[state]}</Shimmer>
             : <span style={{ ...EYEBROW, ...(state === 'error' ? { color: 'var(--fg-system-red)' } : {}) }}>{muted && state === 'listening' ? 'Muted' : STATUS[state]}</span>}
           {speaking ? (
@@ -123,7 +145,7 @@ export function VoiceOverlay({ state, transcript = '', spokenWords = 0, heard, m
           : onMute && <VoiceControl label={muted ? 'Unmute' : 'Mute'} caption={call ? 'Mute' : undefined} active={muted} disabled={state === 'connecting'} onClick={onMute}>{muted ? <MicOff size={21} strokeWidth={1.75} /> : <Mic size={21} strokeWidth={1.75} />}</VoiceControl>}
         {controls}
         <span className="flex flex-col items-center gap-1.5">
-          <button type="button" aria-label={call ? 'End call' : 'End voice mode'} onClick={() => { haptic('heavy'); onEnd(); }}
+          <button ref={end} type="button" aria-label={call ? 'End call' : 'End voice mode'} onClick={() => { haptic('heavy'); onEnd(); }}
             className={cn('grid place-items-center rounded-full transition-[scale,filter] duration-200 hover:brightness-110 active:scale-90', call ? 'h-[64px] w-[64px]' : 'h-[52px] w-[52px]')}
             style={{ background: 'var(--fg-system-red)', color: 'var(--fg-on-solid)', boxShadow: '0 6px 20px -6px var(--fg-system-red)' }}>
             {call ? <PhoneOff size={24} strokeWidth={1.8} /> : <X size={21} strokeWidth={1.75} />}
