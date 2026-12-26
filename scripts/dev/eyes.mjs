@@ -74,6 +74,7 @@ function open(home) {
       s.on("error", () => {});
       const send = (cmd) =>
         new Promise((ok, no) => {
+          if (!s.writable) return no(new Error("the app went away"));
           waiting.push({ ok, no });
           s.write(`${JSON.stringify(cmd)}\n`);
         });
@@ -315,7 +316,7 @@ export async function startApp(name, { boot } = {}) {
   const fd = openSync(log, "a");
   const child = spawn(exe, [], { env, detached: true, stdio: ["ignore", fd, fd] });
   child.unref();
-  for (let i = 0; i < 200 && !existsSync(join(home, "eyes.sock")); i++) await sleep(50);
+  for (let i = 0; i < 600 && !existsSync(join(home, "eyes.sock")); i++) await sleep(50);
   if (!existsSync(join(home, "eyes.sock"))) throw new Error(`the app did not open its socket; see ${log} and ${home}/logs/app.log`);
 }
 
