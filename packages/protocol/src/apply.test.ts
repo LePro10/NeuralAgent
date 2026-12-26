@@ -32,6 +32,12 @@ test("orchestrator messages upsert by id", () => {
 });
 
 
+test("what went wrong with the saved state arrives as a host notice, and goes the same way", () => {
+  const s = apply(empty, { e: "host_notice", topic: "trouble", data: "The disk is full." });
+  assert.equal(s.trouble, "The disk is full.");
+  assert.equal(apply(s, { e: "host_notice", topic: "trouble", data: null }).trouble, undefined);
+});
+
 test("neural state arrives as a host notice; other topics change nothing", () => {
   const neural = { mode: "active" as const, tasks: [], notes: [{ id: "n1", text: "uses pnpm", at: 1 }], observations: [], pending: [], summary_upto: 0 };
   const s = apply(empty, { e: "host_notice", topic: "neural", data: neural });

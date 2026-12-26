@@ -715,8 +715,8 @@ pub fn upload(
                 true
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
-            // File systems without hard links: check, then rename.
-            Err(_) if target.exists() => false,
+            // File systems without hard links: check, then rename. (In doubt something is there.)
+            Err(_) if !std::fs::symlink_metadata(&target).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) => false,
             Err(_) => {
                 std::fs::rename(&part, &target).map_err(|e| err(ErrorCode::Internal, format!("Could not finish the upload: {e}")))?;
                 true

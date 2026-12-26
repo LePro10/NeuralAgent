@@ -2,6 +2,7 @@
 //! worktree per agent (`<repo>/.neuralagent/worktrees/<name>`, hidden via `.git/info/exclude`)
 //! that can be merged back or thrown away.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -192,43 +193,63 @@ fn hide_worktrees(top: &Path) -> Result<()> {
     let common = PathBuf::from(git(top, &["rev-parse", "--git-common-dir"])?.trim());
     let common = if common.is_absolute() { common } else { top.join(common) };
     let exclude = common.join("info").join("exclude");
-    let current = std::fs::read_to_string(&exclude).unwrap_or_default();
+    let current = match std::fs::read(&exclude) {
+        Ok(b) => String::from_utf8_lossy(&b).into_owned(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", exclude.display())),
+    };
     if !current.lines().any(|l| l.trim() == "/.neuralagent/") {
         std::fs::create_dir_all(exclude.parent().unwrap_or(&common))?;
         let sep = if current.is_empty() || current.ends_with('\n') { "" } else { "\n" };
-        std::fs::write(&exclude, format!("{current}{sep}# NeuralAgent agent worktrees\n/.neuralagent/\n"))?;
+        // Only ever added to: it is the user's file.
+        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&exclude)?;
+        f.write_all(format!("{sep}# NeuralAgent agent worktrees\n/.neuralagent/\n").as_bytes())?;
     }
     Ok(())
 }
 
-/// Whether the agent changed anything in its worktree (committed or not).
+/// Whether the agent changed anything in its worktree (committed or not). When git cannot say, it did:
+/// what is not dirty is deleted.
 pub fn worktree_dirty(wt: &WorktreeInfo) -> bool {
     let dir = Path::new(&wt.path);
-    let committed = git(dir, &["rev-list", "--count", &format!("{}..HEAD", wt.base)]).is_ok_and(|n| n.trim() != "0");
-    committed || git(dir, &["status", "--porcelain"]).is_ok_and(|s| !s.trim().is_empty())
+    let commits = |to: &str| git(dir, &["rev-list", "--count", &format!("{}..{to}", wt.base)]).map(|n| n.trim() != "0").unwrap_or(true);
+    uncommitted(dir).unwrap_or(true) || commits("HEAD") || commits(&wt.branch)
 }
 
-/// Commits what the agent left uncommitted, merges its branch into the branch checked out in
-/// `repo`, then removes the worktree. On a conflict nothing is changed.
-pub fn worktree_merge(repo: &Path, wt: &WorktreeInfo, message: &str) -> Result<String> {
+/// Changed or new files, whatever the user's git leaves out of its status.
+fn uncommitted(dir: &Path) -> Result<bool> {
+    Ok(!git(dir, &["status", "--porcelain", "--untracked-files=normal"])?.trim().is_empty())
+}
+
+/// Commits what the agent left uncommitted and merges what it has into the branch checked out in
+/// `repo`; the worktree stays. On a conflict the repository is as it was. The number of its commits
+/// so far, and the branch they are in now.
+pub fn worktree_merge(repo: &Path, wt: &WorktreeInfo, message: &str) -> Result<(u32, String)> {
     let dir = Path::new(&wt.path);
-    if git(dir, &["status", "--porcelain"])?.trim().is_empty() {
-        // nothing uncommitted
-    } else {
+    let target = summary(repo).map(|s| s.branch).unwrap_or_else(|| "the current branch".into());
+    // A merge of the user's own that is not finished: ours could not start, and it is not ours to abort.
+    let unmerged = |repo: &Path| git(repo, &["diff", "--name-only", "--diff-filter=U"]);
+    if git(repo, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_ok() || !unmerged(repo)?.trim().is_empty() {
+        bail!("there is an unfinished merge in {target}. Finish or abort it first; nothing was changed");
+    }
+    if uncommitted(dir)? {
         git(dir, &["add", "-A"])?;
         let mut args = identity(dir);
         args.extend(["commit", "-q", "-m", message].map(String::from));
         git(dir, &args.iter().map(String::as_str).collect::<Vec<_>>())?;
     }
-    let commits: u32 = git(dir, &["rev-list", "--count", &format!("{}..HEAD", wt.base)])?.trim().parse().unwrap_or(0);
-    let target = summary(repo).map(|s| s.branch).unwrap_or_else(|| "the current branch".into());
+    // Where the agent is now, on its branch or not.
+    let head = git(dir, &["rev-parse", "--verify", "HEAD"])?.trim().to_string();
+    let commits: u32 =
+        git(dir, &["rev-list", "--count", &format!("{}..{head}", wt.base)])?.trim().parse().context("counting the agent's commits")?;
     if commits > 0 {
         let mut args = identity(repo);
-        args.extend(["merge", "--no-edit", "-m", message, &wt.branch].map(String::from));
+        args.extend(["merge", "--no-edit", "-m", message, &head].map(String::from));
         if let Err(e) = git(repo, &args.iter().map(String::as_str).collect::<Vec<_>>()) {
-            let conflicts = git(repo, &["diff", "--name-only", "--diff-filter=U"]).unwrap_or_default();
+            let conflicts = unmerged(repo).unwrap_or_default();
+            // (Nothing to abort when it did not even start.)
+            let _ = git(repo, &["merge", "--abort"]);
             if !conflicts.trim().is_empty() {
-                let _ = git(repo, &["merge", "--abort"]);
                 let files: Vec<&str> = conflicts.lines().take(5).collect();
                 bail!(
                     "merging into {target} would conflict in {}. Nothing was changed; ask the agent to merge {target} into its branch first",
@@ -238,15 +259,10 @@ pub fn worktree_merge(repo: &Path, wt: &WorktreeInfo, message: &str) -> Result<S
             bail!("could not merge into {target}: {e}");
         }
     }
-    worktree_remove(repo, wt)?;
-    Ok(match commits {
-        0 => "No changes to merge; the worktree was removed".into(),
-        1 => format!("Merged 1 commit into {target}"),
-        n => format!("Merged {n} commits into {target}"),
-    })
+    Ok((commits, target))
 }
 
-/// Removes the worktree folder and its branch.
+/// Removes the worktree folder and its branch, whatever is in them.
 pub fn worktree_remove(repo: &Path, wt: &WorktreeInfo) -> Result<()> {
     if Path::new(&wt.path).exists() {
         git(repo, &["worktree", "remove", "--force", &wt.path])?;
@@ -254,6 +270,23 @@ pub fn worktree_remove(repo: &Path, wt: &WorktreeInfo) -> Result<()> {
         let _ = git(repo, &["worktree", "prune"]);
     }
     let _ = git(repo, &["branch", "-D", &wt.branch]);
+    Ok(())
+}
+
+/// Removes a worktree with nothing in it that would be lost: git itself refuses the folder when a
+/// file was changed meanwhile, and the branch stays when it has commits that are nowhere else.
+pub fn worktree_remove_clean(repo: &Path, wt: &WorktreeInfo) -> Result<()> {
+    if let Err(e) = git(repo, &["worktree", "remove", &wt.path]) {
+        // (It also refuses one with submodules, however clean.)
+        if uncommitted(Path::new(&wt.path))? {
+            return Err(e);
+        }
+        git(repo, &["worktree", "remove", "--force", &wt.path])?;
+    }
+    let elsewhere = |other: &str| git(repo, &["merge-base", "--is-ancestor", &wt.branch, other]).is_ok();
+    if elsewhere(&wt.base) || elsewhere("HEAD") {
+        let _ = git(repo, &["branch", "-D", &wt.branch]);
+    }
     Ok(())
 }
 
@@ -319,9 +352,14 @@ mod tests {
         assert!(worktree_dirty(&wt));
         let c = changes(Path::new(&wt.path), Some(&wt.base)).unwrap();
         assert_eq!(c.files.len(), 1);
-        let msg = worktree_merge(&d, &wt, "Claude: add b").unwrap();
-        assert_eq!(msg, "Merged 1 commit into main");
+        assert_eq!(worktree_merge(&d, &wt, "Claude: add b").unwrap(), (1, "main".to_string()));
         assert_eq!(std::fs::read_to_string(d.join("b.txt")).unwrap(), "agent\n");
+        // A file it wrote a moment later: still there.
+        std::fs::write(Path::new(&wt.path).join("late.txt"), "agent\n").unwrap();
+        worktree_remove_clean(&d, &wt).unwrap_err();
+        assert_eq!(worktree_merge(&d, &wt, "Claude: add late").unwrap().0, 2);
+        worktree_remove_clean(&d, &wt).unwrap();
+        assert!(d.join("late.txt").exists());
         assert!(!Path::new(&wt.path).exists());
         assert!(git(&d, &["branch", "--list", &wt.branch]).unwrap().trim().is_empty());
 
@@ -338,6 +376,57 @@ mod tests {
         assert_eq!(summary(&d).unwrap().changed, 0);
         worktree_remove(&d, &wt).unwrap();
         assert!(!Path::new(&wt.path).exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// Every way in which git may not answer, or not tell everything: the work is kept.
+    #[test]
+    fn work_that_cannot_be_checked_counts_as_work() {
+        let d = repo();
+        let run = |dir: &Path, args: &[&str]| git(dir, args).unwrap();
+        let file = |wt: &WorktreeInfo, name: &str| Path::new(&wt.path).join(name);
+        // Not a repository any more, as far as git can tell.
+        let lost = worktree_create(&d, "lost").unwrap();
+        std::fs::write(file(&lost, "b.txt"), "agent\n").unwrap();
+        std::fs::write(file(&lost, ".git"), "gitdir: /nowhere\n").unwrap();
+        assert!(worktree_dirty(&lost));
+        // The person's git leaves new files out of its status.
+        run(&d, &["config", "status.showUntrackedFiles", "no"]);
+        let quiet = worktree_create(&d, "quiet").unwrap();
+        assert!(!worktree_dirty(&quiet));
+        std::fs::write(file(&quiet, "b.txt"), "agent\n").unwrap();
+        assert!(worktree_dirty(&quiet));
+        worktree_merge(&d, &quiet, "quiet").unwrap();
+        assert!(d.join("b.txt").exists(), "merged without its new file, and the file deleted");
+        // The agent went on without a branch, or on one of its own.
+        let off = worktree_create(&d, "off").unwrap();
+        run(Path::new(&off.path), &["config", "user.name", "t"]);
+        run(Path::new(&off.path), &["config", "user.email", "t@example.invalid"]);
+        run(Path::new(&off.path), &["checkout", "-q", "--detach"]);
+        std::fs::write(file(&off, "c.txt"), "agent\n").unwrap();
+        run(Path::new(&off.path), &["add", "."]);
+        run(Path::new(&off.path), &["commit", "-qm", "c"]);
+        worktree_merge(&d, &off, "off").unwrap();
+        assert!(d.join("c.txt").exists(), "merged without its commit, and the commit gone");
+        let left = worktree_create(&d, "left").unwrap();
+        std::fs::write(file(&left, "e.txt"), "agent\n").unwrap();
+        run(Path::new(&left.path), &["add", "."]);
+        run(Path::new(&left.path), &["commit", "-qm", "e"]);
+        run(Path::new(&left.path), &["checkout", "-q", "--detach", "HEAD~1"]);
+        assert!(worktree_dirty(&left), "its branch has a commit");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn the_exclude_file_of_a_repository_is_only_added_to() {
+        let d = repo();
+        let exclude = d.join(".git/info/exclude");
+        std::fs::write(&exclude, b"/caf\xe9").unwrap();
+        worktree_create(&d, "one").unwrap();
+        worktree_create(&d, "two").unwrap();
+        let now = std::fs::read(&exclude).unwrap();
+        assert!(now.starts_with(b"/caf\xe9\n"), "{:?}", String::from_utf8_lossy(&now));
+        assert_eq!(String::from_utf8_lossy(&now).matches("/.neuralagent/").count(), 1);
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

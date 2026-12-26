@@ -322,6 +322,12 @@ pub struct State {
     #[serde(default)]
     #[ts(as = "Option<NeuralState>", optional)]
     pub neural: NeuralState,
+    /// Something went wrong with what the service keeps for the person (its saved state could not be
+    /// read, or cannot be saved): one plain sentence to show. Changes travel as a host notice of the
+    /// topic `trouble`, which older clients ignore; older daemons never set it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub trouble: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
@@ -1172,7 +1178,8 @@ pub enum Event {
         by: Option<String>,
     },
     /// Live information about the host that is not part of the state (voice model
-    /// downloads, update progress, voice activity). Topics: `models`, `voice`, `update`.
+    /// downloads, update progress, voice activity). Topics: `models`, `voice`, `update`, and
+    /// `neural` and `trouble`, which replace that part of the state.
     HostNotice {
         topic: String,
         #[ts(type = "unknown")]

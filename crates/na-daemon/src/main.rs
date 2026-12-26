@@ -28,6 +28,9 @@ mod glance;
 mod history;
 mod hooks;
 mod host;
+#[cfg(test)]
+#[cfg_attr(not(unix), allow(unused_imports, dead_code))]
+mod keeps;
 mod layout;
 mod limits;
 mod llm;
@@ -46,6 +49,7 @@ mod pty;
 mod reflow;
 mod remote;
 mod running;
+mod saved;
 mod secrets;
 mod server;
 mod service;
@@ -180,10 +184,8 @@ fn serve() -> Result<()> {
                         let core = core.clone();
                         tokio::task::spawn_blocking(move || core.refresh_usage());
                     }
-                    if n.is_multiple_of(3)
-                        && let Err(e) = core.save_if_dirty()
-                    {
-                        tracing::error!("saving state: {e:#}");
+                    if n.is_multiple_of(3) {
+                        core.keep_saved();
                     }
                 }
             });

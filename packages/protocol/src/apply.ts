@@ -53,6 +53,8 @@ export function apply(s: State, ev: Event): State {
     case "host_notice":
       // Neural's own state (tasks, memory, observations) travels as a host notice (D64).
       if (ev.topic === "neural" && ev.data && typeof ev.data === "object") return { ...s, neural: ev.data as NeuralState };
+      // So does what went wrong with what the computer keeps for the person (null: nothing any more).
+      if (ev.topic === "trouble") return { ...s, trouble: typeof ev.data === "string" ? ev.data : undefined };
       return s;
     case "attention":
       return s;

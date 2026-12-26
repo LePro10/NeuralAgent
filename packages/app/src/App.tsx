@@ -29,6 +29,7 @@ import { useClient, useDaemon, usePlatform, useUi } from "./lib/store";
 import type { HudCallState } from "./lib/platform";
 import { isArchived } from "./lib/archive";
 import { useUpdateWatch } from "./lib/updates";
+import { useTrouble } from "./lib/trouble";
 import { useUsageNotice } from "./lib/usageNotice";
 import { startTheme } from "./lib/theme";
 import "./lib/menuFit";
@@ -138,6 +139,7 @@ export function App() {
   const { up: launching } = useLaunch();
   const setWorkspace = useUi((u) => u.setWorkspace);
   useUpdateWatch(); // version label, Update button and dialog (lib/updates.ts)
+  useTrouble(); // what the computer keeps for you could not be read or saved (lib/trouble.ts)
   useUsageNotice(); // once: anonymous usage stats are on (lib/usageNotice.ts)
   useWindowDrag();
   // Typed, but not in the terminal: say so, and why.
