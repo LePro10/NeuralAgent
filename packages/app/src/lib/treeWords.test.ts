@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorktreeLeft, WorktreeLoss, WorktreeWork } from "@neuralagent/protocol";
-import { discardAsk, discardText, empties, goesOn, hasWork, isFinished, leftWords, lossWords, mergeWords, nothingLost, sizeWords, stateWords } from "./treeWords.ts";
+import { discardAsk, discardText, empties, goesOn, hasWork, isFinished, leftWords, lossWords, mergeWords, nothingLost, notOpen, sizeWords, stateWords } from "./treeWords.ts";
 
 const loss = (o: Partial<WorktreeLoss> = {}): WorktreeLoss => ({ commits: 0, files: 0, ignored: [], inside: [], ...o });
 const work = (o: Partial<WorktreeWork> = {}): WorktreeWork => ({ branch: "neuralagent/x", into: "main", files: 0, additions: 0, deletions: 0, commits: 0, uncommitted: 0, only_here: loss(), gone: false, mark: "1", ...o });
@@ -48,6 +48,13 @@ test("a folder git cannot read is never one of the empty ones", () => {
   const all = [left(), left(work()), left(work({ only_here: loss({ ignored: [".env"] }) })), left(work({ commits: 2 }))];
   assert.deepEqual(empties(all), [all[1], all[3]]);
   assert.deepEqual(all.map(leftWords), ["Git cannot read it", "Nothing that is only here", "Only here: .env", "2 commits, also on another branch"]);
+});
+
+test("a folder that is open as a workspace is not a left one", () => {
+  const all = [left(work())];
+  assert.deepEqual(notOpen(all, ["/p"]), []);
+  assert.deepEqual(notOpen(all, ["/p/sub"]), []);
+  assert.deepEqual(notOpen(all, ["/pp", "/"]), all);
 });
 
 test("short words", () => {

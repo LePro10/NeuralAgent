@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
 import { ago } from "../../lib/time";
-import { discardText, empties, filesWords, hasWork, leftWords, mergeWords, nothingLost, sizeWords, stateWords } from "../../lib/treeWords";
+import { discardText, empties, filesWords, hasWork, leftWords, mergeWords, nothingLost, sizeWords, stateWords, notOpen } from "../../lib/treeWords";
 import { Actions, Path, Stack, Value, fail, useConfirm } from "./kit";
 import { useSettingsNav } from "./nav";
 
@@ -18,7 +18,7 @@ const nameOf = (t: WorktreeLeft) => t.title ?? t.path.split(/[/\\]/).at(-1) ?? t
 /** Reads the list again. An older service does not know it: then there is nothing to show. */
 function useReload() {
   const client = useClient();
-  return () => client.req({ m: "worktrees_left" }).then((l) => useLeft.setState({ all: l as WorktreeLeft[] }), () => useLeft.setState({ all: [] }));
+  return () => client.req({ m: "worktrees_left" }).then((l) => useLeft.setState({ all: notOpen(l as WorktreeLeft[], (client.state?.workspaces ?? []).map((w) => w.path)) }), () => useLeft.setState({ all: [] }));
 }
 
 export function LeftFolders() {

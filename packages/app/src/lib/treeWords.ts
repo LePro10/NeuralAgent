@@ -59,6 +59,9 @@ export function leftWords(t: WorktreeLeft): string {
   return w.gone ? `${what}. The folder itself is gone` : what;
 }
 
+/** Without those that are open as a workspace of their own, or have one inside. */
+export const notOpen = (all: WorktreeLeft[], open: string[]) => all.filter((t) => !open.some((p) => p === t.path || p.startsWith(`${t.path}/`) || p.startsWith(`${t.path}\\`)));
+
 /** Those that can go without a question. */
 export const empties = (all: WorktreeLeft[]) => all.filter((t) => t.work && nothingLost(t.work.only_here));
 
