@@ -1,18 +1,25 @@
-//! Real glass on the Mac: WebKit draws Apple's own Liquid Glass inside a page
-//! (`-apple-visual-effect`, macOS 26 and later), but only when the web view's private preference
-//! `useSystemAppearance` is on. Fluid Goo finds it by itself (`CSS.supports`) and keeps its painted
-//! glass without it. A macOS that does not know the preference is left as it is, and so are Windows
-//! and Linux. `NEURALAGENT_GLASS=0` leaves it off (to compare, or if a macOS update breaks it).
+//! Apple's own Liquid Glass inside the page (`-apple-visual-effect`, macOS 26 and later), which
+//! WebKit draws only when the web view's private preference `useSystemAppearance` is on. **Off by
+//! default** (D112): in the real app the sidebar's glass came out broken (a light grey strip along
+//! its left and top edge), and WebKit gives a page no way to see or repair that. Without it Fluid
+//! Goo paints its own glass, the same on every system. `NEURALAGENT_GLASS=1` turns it on (to try a
+//! new macOS or WebKit).
 
 use tauri::Wry;
 use tauri::plugin::TauriPlugin;
 
-/// Turns it on for every window's web view, right after it is made and before its page paints.
+/// Is the system's glass asked for? Only by an explicit `NEURALAGENT_GLASS=1`.
+pub fn wanted(flag: Option<&str>) -> bool {
+    flag == Some("1")
+}
+
+/// When asked for: turns it on for every window's web view, right after it is made and before its
+/// page paints.
 pub fn plugin() -> TauriPlugin<Wry> {
     tauri::plugin::Builder::new("glass")
         .on_webview_ready(|webview| {
             #[cfg(target_os = "macos")]
-            if std::env::var("NEURALAGENT_GLASS").as_deref() != Ok("0")
+            if wanted(std::env::var("NEURALAGENT_GLASS").ok().as_deref())
                 && let Err(e) = webview.with_webview(|w| mac::system_appearance(w.inner()))
             {
                 tracing::warn!("real glass: {e}");
@@ -48,5 +55,16 @@ mod mac {
             known
         };
         tracing::info!("real glass: {}", if known { "on" } else { "not on this macOS" });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_systems_glass_is_off_unless_asked_for() {
+        assert!(!super::wanted(None));
+        assert!(!super::wanted(Some("0")));
+        assert!(!super::wanted(Some("")));
+        assert!(super::wanted(Some("1")));
     }
 }

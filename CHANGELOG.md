@@ -12,7 +12,6 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ## [Unreleased]
 
 ### New
-- **Real glass on the Mac** (macOS 26 and later): menus, bars and dialogs bend what is behind them.
 - **A new prompt bar and chat.** One piece of glass with every control in a fixed place; the conversation runs on behind it. Questions come as one card, files and long pastes as chips.
 - **Your agents by name** in the sidebar and in Cmd+K, which also starts agents and opens files. Cmd+J jumps to the next one that needs you.
 - **New website:** one window on one scene. Scroll through a job in the app and press Allow yourself.

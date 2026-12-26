@@ -1456,6 +1456,7 @@ repo); a settings form for the Core token (it would make the feature visible to 
   it; Fluid Goo 0.22.1 then picks the native material by itself (macOS 26+).
 - **Risks**: private API. It can vanish or change with a macOS update (the app then shows its painted
   glass), and it rules out the Mac App Store. `NEURALAGENT_GLASS=0` turns it off.
+  (Off by default since D112.)
 - **Alternatives rejected**: ship Chromium with CEF (alpha in Tauri) or Electron (about 340-400 MB
   installed instead of 66, a second shell, more updates); keep painted glass only.
 
@@ -1494,3 +1495,14 @@ Supersedes the landing part of D102.
 - **Alternatives rejected**: any list on screen counts (sent, typed or quoted lists are no question).
   Tried with stand-in scripts, not with the real Codex or Gemini.
 
+
+## D112 — The system's glass is off by default (2026-12-26)
+Changes D107. In the owner's window the sidebar's native glass was drawn broken: a light grey strip
+along its left and top edge, the dark body offset against its frame. The material is painted by the
+system outside the page, so CSS cannot see, repair or test it, and it did not reproduce in the test
+window (films of start, sidebar slide, resize, zoom, theme, overlays, hide and cover), so no single
+movement can be blamed and avoided. A beautiful effect that glitches once is worse than none:
+`glass.rs` turns it on only with `NEURALAGENT_GLASS=1`; Fluid Goo's painted glass is used otherwise,
+which is close to it in both themes. Per surface, all are painted: sidebar panel, toolbar toggle and
+title capsules, composer field and round buttons, pane header buttons, menus and dialogs.
+To bring it back for a surface, film it in the real window first (`scripts/dev/eyes.mjs`).
