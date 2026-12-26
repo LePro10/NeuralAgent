@@ -528,6 +528,27 @@
   background-color: var(--fg-fill-quaternary);
 }
 
+/* Said once, above the foot (UsageNote.tsx): words and buttons begin where the rows' words do. */
+.na-usage-note {
+  display: grid;
+  gap: 8px;
+  padding: 10px 8px 12px;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-footnote);
+  line-height: var(--fg-leading-footnote);
+}
+
+.na-usage-note p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.na-usage-note__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .na-side__foot {
   display: grid;
   gap: 2px;
@@ -741,12 +762,4 @@
 
 .na-page__header {
   margin-bottom: 20px;
-}
-
-/* ------------------------------------------------------------------ welcome */
-.na-welcome {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 24px 24px 12vh;
 }

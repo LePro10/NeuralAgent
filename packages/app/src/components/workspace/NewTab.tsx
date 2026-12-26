@@ -7,7 +7,7 @@ import { Button, DownloadIcon, FolderIcon, GlobeIcon, PlusIcon } from "fluid-goo
 import { Dialog } from "../Dialog";
 import { useRef } from "react";
 import { useCatalogSheet, useDaemon } from "../../lib/store";
-import { useAgentChoices, useLastAgent } from "../EmptyPane";
+import { installer, useAgentChoices, useLastAgent, useNoAgent } from "../EmptyPane";
 import { useFilesSupported } from "../files/support";
 import { AgentRows, numberOf } from "./AgentRows";
 import type { TabStart } from "./useWorkspace";
@@ -15,6 +15,7 @@ import type { TabStart } from "./useWorkspace";
 export function NewTabDialog({ open, workspaceId, onClose, onStart }: { open: boolean; workspaceId: string; onClose: () => void; onStart: (s: TabStart) => void }) {
   const agents = useAgentChoices();
   const last = useLastAgent(workspaceId);
+  const { none, offer } = useNoAgent();
   const openCatalog = useCatalogSheet((c) => c.setOpen);
   const filesOk = useFilesSupported();
   const wsPath = useDaemon((c) => c.state?.workspaces.find((w) => w.id === workspaceId)?.path);
@@ -36,7 +37,7 @@ export function NewTabDialog({ open, workspaceId, onClose, onStart }: { open: bo
       size="sm"
       originRef={origin}
       title="New tab"
-      description={agents.length ? "The agent starts at once in a tab of its own." : "No agent is installed yet."}
+      description={none ? "No coding agent is on this computer yet." : "The agent starts at once in a tab of its own."}
     >
       <div
         className="na-newtab"
@@ -60,9 +61,9 @@ export function NewTabDialog({ open, workspaceId, onClose, onStart }: { open: bo
           <Button variant="soft" size="sm" leadingIcon={<PlusIcon />} onClick={() => pick(null)}>
             Empty tab
           </Button>
-          {!agents.length && (
-            <Button variant="primary" size="sm" leadingIcon={<DownloadIcon />} onClick={() => (onClose(), openCatalog(true))}>
-              Install agents…
+          {none && (
+            <Button variant="primary" size="sm" leadingIcon={<DownloadIcon />} onClick={() => (offer ? start(installer(offer)) : (onClose(), openCatalog(true)))}>
+              {offer ? `Install ${offer.name}` : "Install agents…"}
             </Button>
           )}
         </div>

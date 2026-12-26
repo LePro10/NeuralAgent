@@ -26,7 +26,7 @@ import { closeSettings, openSettings, requestSettingsSection } from "./lib/setti
 import { useClient, useDaemon, usePlatform, useUi } from "./lib/store";
 import type { HudCallState } from "./lib/platform";
 import { useUpdateWatch } from "./lib/updates";
-import { useUsageNotice } from "./lib/usageNotice";
+import { useFindAgents } from "./lib/findAgents";
 import { startTheme } from "./lib/theme";
 import "./lib/menuFit";
 
@@ -128,7 +128,7 @@ export function App() {
   const { up: launching } = useLaunch();
   const setWorkspace = useUi((u) => u.setWorkspace);
   useUpdateWatch(); // version label, Update button and dialog (lib/updates.ts)
-  useUsageNotice(); // once: anonymous usage stats are on (lib/usageNotice.ts)
+  useFindAgents(); // agent CLIs installed outside the app (lib/findAgents.ts)
   useWindowDrag();
   // Phones get their own shell and router; the effects below serve both.
   const phone = useLayoutMode() === "phone";

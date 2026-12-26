@@ -466,6 +466,7 @@
   height: 100%;
   border: 0;
   background: Canvas;
+  /* (No `color-scheme` here: WebKit passes it on, and a page with a dark design would show its light one.) */
 }
 
 /* BrowserFrame's own buttons are window-toolbar size (38 px); in a pane header they take the
@@ -490,6 +491,27 @@
   margin-inline: auto;
   -webkit-user-select: text;
   user-select: text;
+}
+
+/* The address stands in the middle of the pane, over the middle of the page, however many buttons are on each side
+   (as in Safari). In a narrow pane it takes the room there is. */
+@container fg-browser (min-width: 640px) {
+  .na-pane .na-browser[data-in-pane] .fg-browser__toolbar {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 560px) minmax(max-content, 1fr);
+  }
+
+  .na-pane .na-browser[data-in-pane] .fg-browser__address {
+    width: 100%;
+  }
+
+  .na-pane .na-browser[data-in-pane] .fg-browser__nav {
+    justify-self: start;
+  }
+
+  .na-pane .na-browser[data-in-pane] .fg-browser__actions {
+    justify-self: end;
+  }
 }
 
 /* ------------------------------------------------------------------ the body */
@@ -912,6 +934,15 @@ body[data-pane-drag] * {
   white-space: nowrap;
 }
 
+.na-launch__text {
+  margin: -8px 0 0;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-subhead);
+  line-height: var(--fg-leading-subhead);
+  text-align: center;
+  text-wrap: balance;
+}
+
 .na-launch__extras {
   display: flex;
   flex-wrap: wrap;
@@ -922,7 +953,8 @@ body[data-pane-drag] * {
 /* A tile of a full wall: the rows stay, the words step back (the pane's header says "New agent"),
    then the other starts (the toolbar has Files, the pane's menu the rest). */
 @container (max-width: 380px) or (max-height: 380px) {
-  .na-launch__title {
+  .na-launch__title:not(:has(~ .na-launch__text)),
+  .na-launch__text {
     display: none;
   }
 
