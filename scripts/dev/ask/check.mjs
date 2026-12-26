@@ -509,7 +509,7 @@ const GROUPS = {
     },
     async "the key on the button is there while it works"() {
       const t = Date.now();
-      const said = () => p.evaluate(() => [...document.querySelectorAll("[data-ask] button")].map((b) => getComputedStyle(b, "::after").content).filter((c) => /↩/.test(c)).length);
+      const said = () => p.evaluate(() => [...document.querySelectorAll("[data-ask] button")].map((b) => getComputedStyle(b, "::after")).filter((s) => /↩/.test(s.content) && s.opacity > 0.5).length);
       await open(bash("rm -rf dist"));
       await read();
       const empty = await said();
@@ -1627,8 +1627,10 @@ else {
       const s = ws.connectToServer();
       net.socks.push(ws);
       ws.onMessage((m) => {
-        const r = typeof m === "string" && m.includes('"transcribe"') ? JSON.parse(m) : null;
-        if (r?.req?.m === "transcribe") ws.send(JSON.stringify({ t: "res", id: r.id, ok: true, r: { text: spoken } }));
+        const r = typeof m === "string" && /"(transcribe|host_models)"/.test(m) ? JSON.parse(m) : null;
+        // (No list of models: the app then tries.)
+        if (r?.req?.m === "host_models") ws.send(JSON.stringify({ t: "res", id: r.id, ok: true, r: [] }));
+        else if (r?.req?.m === "transcribe") ws.send(JSON.stringify({ t: "res", id: r.id, ok: true, r: { text: spoken } }));
         else s.send(m);
       });
     });

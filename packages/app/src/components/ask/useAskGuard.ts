@@ -294,8 +294,12 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       }
       roof = gate ? findRoof() : 0;
       fit();
-      const l = look(root);
-      if (gate && l.more.length) root.dataset.scrolls = "";
+      let l = look(root);
+      if (gate && l.more.length && root.dataset.scrolls === undefined) {
+        // (It gets smaller by that: what was still in view may not be any more.)
+        root.dataset.scrolls = "";
+        l = look(root);
+      }
       const cannot = roomNow.current === "tight" || roomNow.current === "none";
       folded.current = cannot && onScreen && !l.cover ? (folded.current ?? t) : null;
       tellMore(root, cannot ? null : l);
@@ -317,7 +321,8 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       const seen = onScreen && !cannot && readable(l);
       if (seen && !ended.current) {
         if (!l.behind) {
-          ended.current = true;
+          // (What runs may come a moment after the card.)
+          ended.current = !!root.querySelector("[data-runs]");
           // The main button comes where "Show the end" was: a second press on that one is no yes.
           if (restNow.current) a.current = { ...a.current, shown: a.current.shown === null ? null : t };
         }
