@@ -67,7 +67,8 @@ export const cases = [
       await go(e, t, "landing-site");
       const before = (await tiles(e)).length;
       await e.click("Files");
-      await t.until(() => e.js(`return !!document.querySelector('${FRONT} .na-files [data-row="src"]')`), "no folder");
+      // (The list remembered from before stands there first; it may still have the files tests' own folder in it.)
+      await t.until(() => e.js(`return [...document.querySelectorAll('${FRONT} .na-files [data-row]')].map((x) => x.dataset.row).join() === "src,README.md"`), "no folder");
       await rest(e, t);
       await e.click(`css=${FRONT} .na-files [data-row="src"] button`);
       await e.click(`css=${FRONT} .na-files [data-row="auth.ts"] button`);

@@ -40,7 +40,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ### Fixed
 - **Letters typed quickly into a terminal** could arrive in another order when the computer was busy.
 - A question on the Agents page that was scrolled away can be answered again when it comes back.
-- A question could be missing in an agent's own pane, or on the Agents page, when both opened it at the same moment.
+- A question could be missing in an agent's own pane when the Agents page or the phone was open too.
 - "Show all of it" on a question that does not fit can be pressed.
 - Renaming an agent in the sidebar to a name with a space cut the name and sent the rest to that agent.
 - **Chats no longer get slower the longer the app is open**, with long conversations, pictures or many agents.
