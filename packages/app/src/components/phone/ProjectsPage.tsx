@@ -71,7 +71,8 @@ export function ProjectsPage() {
       title="Projects"
       eyebrow={workspaces.length ? `${workspaces.length} ${workspaces.length === 1 ? "folder" : "folders"} on your computer` : undefined}
       scrollTopKey={retap}
-      actions={<NavigationBarButton icon={<PlusIcon />} aria-label="Add project folder" onClick={() => void add()} />}
+      // (Out of reach, adding cannot work: the notice over the tabs says why.)
+      actions={<NavigationBarButton icon={<PlusIcon />} aria-label="Add project folder" disabled={offline} onClick={() => void add()} />}
     >
       {!loaded ? (
         <Waiting />
@@ -176,7 +177,7 @@ export function ProjectPage({ id }: { id: string }) {
         eyebrow={gitLine(w)}
         actions={
           <NavigationBarGroup>
-            <NewAgentMenu workspaceId={w.id} trigger={<NavigationBarButton icon={<PlusIcon />} aria-label="New agent" />} />
+            <NewAgentMenu workspaceId={w.id} trigger={<NavigationBarButton icon={<PlusIcon />} aria-label="New agent" disabled={offline} />} />
             <NavigationBarButton ref={more} icon={<EllipsisIcon />} aria-label={`More for ${w.name}`} onClick={() => setMenu(true)} />
           </NavigationBarGroup>
         }

@@ -18,7 +18,7 @@
 @import "./menus.css";
 /* Dialogs, palette, right-click menus: how they come and go. */
 @import "./overlays.css";
-/* Changes sheet, folder picker, browser pane (components/ChangesSheet, FolderBrowser, BrowserPane). */
+/* Changes sheet, folder picker, browser pane (components/ChangesSheet, AddWorkspace, BrowserPane). */
 @import "../components/tools.css";
 /* The desktop window: toolbar row, sidebar head and foot, page frame (components/desktop). */
 @import "../components/desktop/desktop.css";

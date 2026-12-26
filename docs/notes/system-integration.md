@@ -101,7 +101,7 @@ Sweep of the daemon (what can touch a folder for a remote request or in the back
 
 | Path | Guard |
 | --- | --- |
-| Folder picker `fs_list`, `fs_roots`, `fs_mkdir` (`fsbrowse.rs`) | Gate before resolving; guarded entries come back `needs_fda: true` (locked row in `FolderBrowser.tsx`) and no `.git` probe inside a guarded folder for anyone. |
+| Folder picker `fs_list`, `fs_roots`, `fs_mkdir` (`fsbrowse.rs`) | Gate before resolving; guarded entries come back `needs_fda: true` (locked row in `AddWorkspace.tsx`) and no `.git` probe inside a guarded folder for anyone. |
 | Files `file_*` (`files.rs`) | Gate on the requested path; a workspace in a shut folder is a `shut` root, never resolved. |
 | `workspace_add`, `session_start`/`restart`, `swarm_start`, `git_changes`/`git_diff`, `worktree_merge`/`discard` | `permissions::check` after `policy::check` (core.rs), for every non-desktop client incl. Neural. |
 | Git badges (`refresh_git`, background) | `folder_gate(None)`: skipped where shut. |

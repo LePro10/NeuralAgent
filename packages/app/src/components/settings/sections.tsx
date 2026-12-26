@@ -41,6 +41,7 @@ import { RemotePanel } from "./RemotePanel";
 import { ServiceDetail, SystemPanel } from "./SystemPanel";
 import { VoicePanel } from "./VoicePanel";
 import { WorkspaceDetail, WorkspacesPanel } from "./WorkspacesPanel";
+import { useLayoutMode } from "@neuralagent/ui";
 import { isArchived } from "../../lib/archive";
 import { GROUPS, SECTIONS, type GroupId } from "./searchIndex";
 
@@ -93,6 +94,7 @@ const LOOK: Record<SectionId, { icon: ReactNode; color: SystemColor | "accent" }
 /** Every section of this device, grouped. On a phone or in a browser the computer's group carries its name. */
 export function useSections(): SectionGroup[] {
   const platform = usePlatform();
+  const phone = useLayoutMode() === "phone";
   const remote = platform.kind !== "desktop";
   const hostName = useDaemon((c) => c.host?.name ?? null);
   const settings = useDaemon((c) => c.state?.settings);
@@ -125,6 +127,7 @@ export function useSections(): SectionGroup[] {
     },
     mcp: { summary: servers ? `${servers} on` : undefined, render: () => <McpPanel />, detail: (key, back) => mcpDetail(mcp, key, back) },
     workspaces: {
+      title: phone ? "Projects" : undefined,
       summary: wsList?.length ? String(wsList.length) : undefined,
       render: () => <WorkspacesPanel />,
       detail: (key) => {

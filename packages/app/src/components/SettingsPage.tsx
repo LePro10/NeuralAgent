@@ -153,7 +153,7 @@ function ComputerGroup() {
           icon={<DisplayIcon />}
           iconColor={status === "open" ? "blue" : "gray"}
           label={remote ? (host ?? "Your computer") : "This computer"}
-          description={remote ? `${state} · Account, devices, switch computer` : `${state} · Remote access and devices`}
+          description={remote ? `${state} · Account and devices` : `${state} · Remote access and devices`}
           onClick={() => phoneRouter().push({ k: "section", id: "remote" })}
         />
       </SettingsGroup>

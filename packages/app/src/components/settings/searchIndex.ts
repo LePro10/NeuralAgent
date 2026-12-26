@@ -45,6 +45,8 @@ export interface IndexRow {
   anchor: string;
   label: string;
   keywords?: string[];
+  /** Only where a finger is the pointer (ScreenCorners.tsx). */
+  touch?: true;
 }
 
 /** Rows worth finding by name. Keep labels equal to what the row says on screen. */
@@ -55,6 +57,7 @@ export const ROWS: IndexRow[] = [
   { section: "appearance", anchor: "tint", label: "Window tint", keywords: ["accent", "colour", "color"] },
   { section: "appearance", anchor: "wallpaper", label: "Background", keywords: ["wallpaper", "picture", "image"] },
   { section: "appearance", anchor: "light", label: "AI light", keywords: ["glow", "edge", "border", "needs you", "alerts", "composer"] },
+  { section: "appearance", anchor: "screen-corners", label: "Screen corners", keywords: ["radius", "round", "edge", "border"], touch: true },
   { section: "appearance", anchor: "zoom", label: "Interface size", keywords: ["zoom", "scale", "bigger", "smaller", "text size", "font"] },
   { section: "notifications", anchor: "alerts", label: "When an agent finishes, needs you or fails", keywords: ["sound", "chime", "push", "notification"] },
   { section: "notifications", anchor: "test", label: "Send a test alert", keywords: ["try", "sound", "chime"] },
@@ -122,10 +125,10 @@ export interface SearchResult {
  * out when its label only repeats the section that already matched by title. `without`: rows a
  * section does not draw right now ("voice/wake").
  */
-export function searchSettings(query: string, available: readonly SectionId[] = SECTIONS.map((s) => s.id), without: readonly string[] = []): SearchResult {
+export function searchSettings(query: string, available: readonly SectionId[] = SECTIONS.map((s) => s.id), without: readonly string[] = [], touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches): SearchResult {
   const on = new Set(available);
   const sections = SECTIONS.filter((s) => on.has(s.id) && matches(query, s.title, s.keywords.join(" "), groupTitle(s.group)));
-  const rows = ROWS.filter((r) => on.has(r.section) && !without.includes(`${r.section}/${r.anchor}`) && matches(query, r.label, (r.keywords ?? []).join(" ")));
+  const rows = ROWS.filter((r) => on.has(r.section) && (touch || !r.touch) && !without.includes(`${r.section}/${r.anchor}`) && matches(query, r.label, (r.keywords ?? []).join(" ")));
   return { sections, rows };
 }
 

@@ -1,7 +1,7 @@
 /*
  * The tools around the agents: the changes sheet (ChangesSheet.tsx: the branch line with Refresh
  * over the Claude Code kit's ChangesList, the worktree's merge / discard footer), the folder picker
- * (FolderBrowser.tsx) and the browser pane (BrowserPane.tsx).
+ * (AddWorkspace.tsx) and the browser pane (BrowserPane.tsx).
  */
 .na-changes {
   display: flex;
@@ -19,6 +19,7 @@
 }
 .na-changes__branch {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--fg-space-2);
   min-width: 0;
@@ -31,8 +32,8 @@
   align-self: center;
 }
 .na-changes__name {
-  flex: none;
-  max-width: 60%;
+  /* (A long branch takes the line, what is said of it the next one.) */
+  max-width: calc(100% - 15px - var(--fg-space-2));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -63,13 +64,6 @@
 }
 .na-changes__merge {
   flex: 1;
-  min-width: 0;
-}
-
-/* The folder picker (FolderBrowser.tsx): places, then the folder outline. */
-.na-pick {
-  display: grid;
-  gap: var(--fg-space-4);
   min-width: 0;
 }
 
