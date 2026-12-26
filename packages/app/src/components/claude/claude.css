@@ -222,6 +222,8 @@
   .cc-say.has-copy { padding-inline-end: 0; }
   /* On one line with the Copy of a block of code below it. */
   .cc-say > .fg-agent-msg__actions { inset-inline-end: 10px; }
+  /* (The turn cuts what is in it only while it folds: the ring of Copy under a single line stands out of it.) */
+  .cc-transcript .fg-agent-turn__panel:focus-within { overflow: visible; }
   .cc-say .fg-md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) { max-width: 72ch; }
   /* A block stands a little further from the words around it than one paragraph from the next. */
   .cc-say .fg-md > :is(div, blockquote):not(:first-child), .cc-say .fg-md > :is(div, blockquote) + * { margin-block-start: 1em; }
