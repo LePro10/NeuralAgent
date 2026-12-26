@@ -408,8 +408,11 @@ const menus = [
           return out;
         });
       const bad = {};
+      const places = () => p.js(() => [...document.querySelectorAll(".fg-pane")].map((e) => Math.round(e.getBoundingClientRect().left) + getComputedStyle(e).visibility).join());
       const look = async (name) => {
+        // (On a busy computer a page takes its time to come in.)
         await sleep(500);
+        for (let was; was !== (was = await places()); ) await sleep(150);
         const l = await audit();
         if (l.length) bad[name] = l;
       };

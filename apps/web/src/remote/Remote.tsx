@@ -4,6 +4,7 @@ import { parsePairLink, type RelayDevice } from "@neuralagent/remote";
 import { LogoMark, Page, detectPlatform, toast } from "@neuralagent/ui";
 import {
   ArrowClockwiseIcon,
+  ArrowUpArrowDownIcon,
   Banner,
   Button,
   ClockIcon,
@@ -602,7 +603,7 @@ function DevicePage({ host, onSwitch }: { host: RelayDevice; onSwitch: () => voi
       <div className="na-remote__groups na-set-page">
         <SettingsGroup title="Computer" footer="End-to-end encrypted through the relay.">
           <SettingRow icon={<LaptopIcon />} iconColor={status === "open" ? "green" : "gray"} label={host.name} value={status === "open" ? "Connected" : "Reconnecting…"} />
-          <SettingRow icon={<ArrowClockwiseIcon />} iconColor="gray" label="Switch computer" onClick={onSwitch} />
+          <SettingRow icon={<ArrowUpArrowDownIcon />} iconColor="gray" label="Switch computer" onClick={onSwitch} />
         </SettingsGroup>
         {native && (
           <SettingsGroup title="Home screen" footer="Shows what the agents were doing when the app last looked. The Agents tile is in Quick Settings → Edit.">
