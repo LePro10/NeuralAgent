@@ -175,6 +175,10 @@
     .cc-transcript .fg-agent-turn:not(.is-collapsed) .fg-agent-turn__fold { opacity: 0; }
     .cc-transcript .fg-agent-turn__head:hover .fg-agent-turn__fold, .cc-transcript .fg-agent-turn__fold:focus-visible { opacity: 1; }
   }
+  /* A finger has no hover: the arrow is always there, so the words end before it. */
+  @media (hover: none) {
+    .cc-transcript .fg-agent-turn__head:has(> .fg-agent-turn__aside) .fg-agent-turn__prompt { padding-inline-end: 44px; }
+  }
   /* Words keep a readable measure; code, tables and rows use the whole column. */
   .cc-transcript .fg-agent-msg { max-width: none; }
   .cc-transcript .fg-agent-msg__thinking-body { max-width: 72ch; }

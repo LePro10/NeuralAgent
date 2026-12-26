@@ -93,8 +93,8 @@ export const TOURS: readonly TourDef[] = [
     waitFor: '[data-tour="tabs"]',
     steps: [
       {
-        // The whole "Needs you" section of the list (its label carries the mark), else the Agents tab.
-        target: ['section:has(> [data-tour="needs-you"])', '[data-tour="needs-you"]', '[data-tour="tabs"] a[href="#/agents"]'],
+        // The first agent under "Needs you" (its label carries the mark), else the Agents tab.
+        target: ['section:has(> [data-tour="needs-you"]) .na-agent-row', '[data-tour="needs-you"]', '[data-tour="tabs"] a[href="#/agents"]'],
         before: "agents-tab",
         title: "Your turn comes first",
         text: "When an agent needs you, it shows up first here, in orange.",
@@ -105,7 +105,7 @@ export const TOURS: readonly TourDef[] = [
         text: "Tap + to start Claude, Codex or a shell in one of your projects.",
       },
       {
-        target: '[data-tour="tabs"]',
+        target: '[data-tour="tabs"] .fg-tabbar__bar',
         title: "Everything else",
         text: "Your projects and Settings are one tap away.",
         placement: "top",

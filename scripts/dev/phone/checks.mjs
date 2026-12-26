@@ -29,6 +29,8 @@ const clear = async (p, t, when) => {
     return e.last <= e.dock && e.left <= 2;
   }, `the last line does not stand clear above the prompt bar ${when}`, 2500);
 };
+/** Words cut off by the box they stand in. */
+const cut = (p, sel) => p.js((s) => [...document.querySelectorAll(s)].flatMap((b) => [b, ...b.querySelectorAll("*")]).filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible").map((e) => e.textContent), sel);
 const CARD = "rm -rf dist && pnpm build";
 /** The row that asks can be answered here and now. */
 const answerable = (p) => p.js(() => !document.querySelector("[data-space=tabs] :is([data-room=tight], [data-arming])") && [...document.querySelectorAll("[data-space=tabs] button")].some((b) => b.textContent === "Allow" && !b.disabled && b.getAttribute("aria-disabled") !== "true"));
@@ -195,6 +197,7 @@ const travel = [
       const says = await words(p, "[data-space=agent] .na-agent__run");
       t.ok(!/Working|Running/.test(says), `an idle terminal says ${says}`);
       t.equal((await p.env.state()).sessions[p.env.S.shell].status === "working", false, "and so does its state");
+      t.equal(await p.js(() => document.querySelector("[data-space=agent] textarea:not(.xterm-helper-textarea)").placeholder), "Type a command", "a shell is no agent: its field");
       await p.drag([80, 300], [330, 306]);
       await gone(p);
     },
@@ -344,6 +347,7 @@ const menus = [
   },
   {
     name: "the agent's menu: rename, stop and close ask first, Back closes what is open",
+    size: small,
     async run(p, t) {
       await p.open("Rewrite the intro");
       for (let i = 0; i < 2; i++) {
@@ -356,7 +360,8 @@ const menus = [
       }
       await p.tap(/^More for/);
       await p.tap("Stop and close");
-      await t.until(async () => /Stop Rewrite the intro\?/.test(await words(p)), "it does not ask");
+      await t.until(async () => /Stop and close Rewrite the intro\?/.test(await words(p)), "it does not ask");
+      t.equal(await cut(p, "[role=dialog] button, [role=alertdialog] button"), [], "words that do not fit their button");
       await p.js(() => history.back());
       await t.until(() => bare(p), "Back does not close the question");
       t.ok((await hash(p)).startsWith("#/agent/"), "Back left the agent");
@@ -497,6 +502,33 @@ const settings = [
     },
   },
   {
+    name: "the bell in Settings says what really arrives",
+    engine: "chromium",
+    async run(p, t) {
+      // This browser blocks notifications: none comes, and nobody chose one.
+      await p.tap("Settings");
+      const bell = () => p.js(() => [...document.querySelectorAll("[data-space=tabs] .fg-setting")].find((r) => /^Notifications/.test(r.textContent))?.textContent);
+      await t.until(async () => (await bell()) === "NotificationsSound only", `it says ${await bell()}`);
+    },
+  },
+  {
+    name: "the tour points at things on this screen, to its last step",
+    size: small,
+    async run(p, t) {
+      await p.tap("Settings");
+      await p.tap(/^About/);
+      await p.tap(/Take the tour again/);
+      for (const title of ["Your turn comes first", "Start an agent", "Everything else"]) {
+        await t.until(async () => (await words(p, ".fg-tour__title")) === title, `no step "${title}"`);
+        await sleep(700);
+        const at = await p.js(() => { const r = document.querySelector(".fg-tour__hole").getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, top: r.top, bottom: innerHeight - r.bottom }; });
+        t.ok(Object.values(at).every((v) => v >= 2), `${title}: its light is cut by the edge of the screen: ${JSON.stringify(at)}`);
+        await p.tap(/^(Next|Done)$/);
+      }
+      await t.until(() => p.js(() => !document.querySelector(".na-tour")), "the tour stays");
+    },
+  },
+  {
     name: "settings: every section opens, says where things are, and goes back",
     async run(p, t) {
       await p.tap("Settings");
@@ -509,6 +541,7 @@ const settings = [
           const s = await p.js(() => [...document.querySelectorAll("[data-space=tabs] .fg-pane")].at(-1)?.innerText ?? "");
           return s.length > 60 && s;
         }, `${n} is empty`);
+        if (n === "Projects") t.ok(await p.js(() => [...document.querySelectorAll("[data-space=tabs] .fg-pane")].at(-1).querySelector(".fg-setting").getBoundingClientRect().height < 80), "a project's row is squeezed into a column of words");
         t.ok(!/this computer|this Mac\b|pane of/i.test(text) || n === "Usage", `${n} speaks of this computer: ${/.{0,40}(this computer|this Mac\b|pane of).{0,30}/i.exec(text)?.[0]}`);
         await p.js(() => history.back());
         await t.until(async () => (await hash(p)) === "#/settings", `no way back from ${n}`);
