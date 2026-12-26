@@ -168,9 +168,7 @@ fn serve() -> Result<()> {
                     core.tick();
                     n += 1;
                     if n.is_multiple_of(3) {
-                        let (setting, working) = core
-                            .read(|s| (s.settings.keep_awake, s.sessions.values().any(|x| x.status == na_protocol::AgentStatus::Working)));
-                        awake.update(setting, working);
+                        awake.update(core.read(|s| awake::Need::of(s, core::now_ms())));
                         discord.update(&core);
                     }
                     if n.is_multiple_of(30) {

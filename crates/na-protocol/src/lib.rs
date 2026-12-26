@@ -871,6 +871,11 @@ pub struct CatalogEntry {
 #[ts(export)]
 pub struct Settings {
     pub keep_awake: KeepAwake,
+    /// Also while an agent waits for an answer that a phone could give (not with `keep_awake` off;
+    /// limits: `awake.rs` of the daemon). Missing from old daemons, and then on.
+    #[serde(default = "yes")]
+    #[ts(as = "Option<bool>", optional)]
+    pub awake_waiting: bool,
     pub resume_on_start: bool,
     pub theme: String,
     pub discord_presence: DiscordPresence,
@@ -966,10 +971,15 @@ pub enum LlmProvider {
     Ollama,
 }
 
+fn yes() -> bool {
+    true
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
             keep_awake: KeepAwake::WhileWorking,
+            awake_waiting: true,
             resume_on_start: true,
             theme: "ice".into(),
             discord_presence: DiscordPresence::General,
