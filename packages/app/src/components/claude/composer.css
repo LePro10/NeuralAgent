@@ -20,7 +20,8 @@
     --na-ring-radius: 20px;
   }
   .cc-composer .fg-composer { position: relative; }
-  .cc-composer .fg-composer .fg-composer__field { border-radius: 20px; min-height: calc(40px + var(--cc-row)); padding-block-end: var(--cc-row); transition: padding 120ms var(--fg-ease-out), box-shadow var(--fg-duration-fast) var(--fg-ease-out); }
+  /* (The room for the row comes back slowly at first: an answered card has begun to close by then, and the edge only goes down.) */
+  .cc-composer .fg-composer .fg-composer__field { border-radius: 20px; min-height: calc(40px + var(--cc-row)); padding-block-end: var(--cc-row); transition: padding 120ms ease-in-out, box-shadow var(--fg-duration-fast) var(--fg-ease-out); }
   /* Paper: its own ground and one line. The keyboard makes the line stronger, never coloured. */
   .cc-composer .fg-composer .fg-composer__field.fg-material {
     border-image-source: none;

@@ -408,7 +408,8 @@
   .cc-img-strip::-webkit-scrollbar { display: none; }
   .cc-img-strip__item { display: flex; flex: none; flex-direction: column; align-items: center; gap: var(--fg-space-1); width: 100%; margin: 0; scroll-snap-align: center; }
   .cc-img-row { display: flex; flex-wrap: wrap; gap: var(--fg-space-2); }
-  .cc-img-row--scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* (With room for the ring of a picture that has the keyboard.) */
+  .cc-img-row--scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -5px; padding: 5px; scroll-padding-inline: 5px; }
   .cc-img-row--scroll::-webkit-scrollbar { display: none; }
 
   /* ── the picture viewer: a full-screen layer in the window's own colours ── */

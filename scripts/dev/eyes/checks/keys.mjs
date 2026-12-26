@@ -27,7 +27,7 @@ const RING = `const el = document.activeElement; if (!el || el === document.body
   const name = (el.getAttribute("aria-label") ?? el.innerText ?? "").trim().split("\\n")[0].slice(0, 40) || el.className;
   if (el.matches("textarea, iframe, input:not([readonly])")) return { name, ok: true, field: true };
   const probe = document.createElement("i"); probe.style.color = "var(--fg-focus-ring-color)"; el.parentElement.append(probe); const ink = getComputedStyle(probe).color; probe.remove();
-  const of = [el, ...el.querySelectorAll("*"), el.closest(".fg-field__control")].filter(Boolean).flatMap((x) => [[x, null], [x, "::before"], [x, "::after"]]);
+  const of = [el, ...el.querySelectorAll("*"), el.closest(".fg-field__control, .cc-img")].filter(Boolean).flatMap((x) => [[x, null], [x, "::before"], [x, "::after"]]);
   let why = "no ring";
   for (const [x, part] of of) {
     const s = getComputedStyle(x, part);

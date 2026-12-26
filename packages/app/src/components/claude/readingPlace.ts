@@ -8,6 +8,7 @@
  * measured inside the content, so neither a scroll in between nor a running glide changes them.
  * (WebKit has no scroll anchoring of its own, and Chromium's is off: this is for both.)
  */
+import { byTab } from "../../lib/keyboard";
 import { LINES } from "./anchor";
 import { Glide } from "./glide";
 import { place, type Before } from "./holdPlace";
@@ -228,6 +229,11 @@ export class ReadingPlace {
       if (this.lines.length && top > this.top + this.client) break;
       this.lines.push({ el: all[j]!, top });
     }
+    // Who goes through the chat with Tab is where the keyboard is: that stays, also when steps come in under its message.
+    const on = byTab() ? document.activeElement : null;
+    if (!on || !this.p.content.contains(on)) return;
+    const top = on.getBoundingClientRect().top - from - this.glide.off(on);
+    if (top >= this.top && top < this.top + this.client) this.lines.unshift({ el: on, top });
   }
 
   /**

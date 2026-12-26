@@ -7,6 +7,7 @@
  * on an empty box after it.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { byTab } from "../../lib/keyboard";
 import { ReadingPlace } from "./readingPlace";
 import { arrived, StickModel } from "./stickModel";
 
@@ -96,6 +97,12 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
       else if (/^(ArrowDown|PageDown|End| )$/.test(e.key)) model.intent(now(), false);
       sync();
     };
+    // Tab went to something that is not on screen at the end: the view that goes there is the reader's, and stays there.
+    const onFocus = (e: FocusEvent) => {
+      if (!byTab() || !model.pinned) return;
+      const top = (e.target as Element).getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+      if (top < (place.current?.end() ?? 0) + (parseFloat(getComputedStyle(el).paddingTop) || 0)) model.intent(now(), true);
+    };
     // A press on the scroller itself (not its content) is the scrollbar.
     const onPointerDown = (e: PointerEvent) => {
       if (e.target === el && e.pointerType === "mouse") {
@@ -118,6 +125,7 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
     window.addEventListener("touchend", onTouchEnd, { passive: true, capture: true });
     window.addEventListener("touchcancel", onTouchEnd, { passive: true, capture: true });
     el.addEventListener("keydown", onKey);
+    el.addEventListener("focusin", onFocus);
     el.addEventListener("pointerdown", onPointerDown);
     el.addEventListener("click", onClick, true);
     window.addEventListener("pointerup", onPointerUp);
@@ -129,6 +137,7 @@ export function useStickToBottom(model: StickModel, o: StickOptions) {
       window.removeEventListener("touchend", onTouchEnd, { capture: true });
       window.removeEventListener("touchcancel", onTouchEnd, { capture: true });
       el.removeEventListener("keydown", onKey);
+      el.removeEventListener("focusin", onFocus);
       el.removeEventListener("pointerdown", onPointerDown);
       el.removeEventListener("click", onClick, true);
       window.removeEventListener("pointerup", onPointerUp);

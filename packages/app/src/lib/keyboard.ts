@@ -74,6 +74,8 @@ export function wentTo(focus: { target: EventTarget; relatedTarget: EventTarget 
   went = focus.target;
   return true;
 }
+/** The last thing done was Tab: a focus that moves now was moved by the reader's own hand. */
+export const byTab = () => tabbed;
 /** Somebody went to this place of the pane that `field` is in, and is still there. */
 export const isThere = (field: Element | null | undefined) => !!went && went === document.activeElement && !!field && field.closest(".na-pane") === document.activeElement!.closest(".na-pane");
 
