@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (946 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (947 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -368,10 +368,10 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **KeyBar.tsx** (289) — `KeyBar()`
 - **LaunchScreen.tsx** (69) — The app's side of the launch screen (lib/launch.ts): it lifts the moment the daemon state is · `LaunchScreen(), LaunchNote()`
 - **NeuralPage.tsx** (540) — `NeuralPage(), useOpenSession`
-- **Pane.tsx** (458) — One pane of the workspace wall: an agent's chat or terminal, a preview, the files, or the · `interface PaneProps, Pane`
+- **Pane.tsx** (459) — One pane of the workspace wall: an agent's chat or terminal, a preview, the files, or the · `interface PaneProps, Pane`
 - **PaneTree.tsx** (305) — The wall of one tab: its panes and the dividers between them (lib/layout.ts holds the split tree, · `interface TreeCtx, PaneTree()`
 - **ReleaseNotes.tsx** (74) — Release notes from CHANGELOG.md (lib/changelog.ts) on Fluid Goo's `Changelog`: "What's new" after · `CHANGELOG_URL, toReleases(), ReleaseNotes()`
-- **SettingsPage.tsx** (405) — Settings (D96), built from Fluid Goo's Settings parts. One list of sections · `SettingsPage(), PhoneSettingsRoot(), PhoneSettingsSection(), openSection, SettingsDialog()`
+- **SettingsPage.tsx** (408) — Settings (D96), built from Fluid Goo's Settings parts. One list of sections · `SettingsPage(), PhoneSettingsRoot(), PhoneSettingsSection(), openSection, SettingsDialog()`
 - **TerminalText.tsx** (97) — The terminal's text as plain, selectable text: phones cannot select in xterm's canvas, so this · `showTerminalText, onShowTerminalText(), TerminalTextSheet()`
 - **TerminalView.tsx** (551) — One xterm.js view of a daemon session. The daemon holds the real terminal; this view attaches · `isAppShortcut(), TerminalView()`
 - **UpdateBadge.tsx** (50) — The running version, which becomes the Update action when a new one is out (lib/updates.ts). · `UpdateBadge()`
@@ -487,7 +487,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **CodeView.tsx** (47) — Files explorer (D68): text and code with line numbers and light highlighting (highlight.ts), in · `CodeView`
 - **Crumbs.tsx** (46) — "project › src › components": each part goes back up to that folder. Always one line: what has no room · `crumbsFor(), Crumbs()`
 - **FileIcon.tsx** (19) — Files explorer: the git mark after a name, in words ("Modified", "New"; on a folder, what changed · `GitMark()`
-- **FileViewer.tsx** (563) — Files explorer (D68): one open file. Code and text with line numbers (CodeView, which stays smooth · `type ViewerChrome, FileViewer()`
+- **FileViewer.tsx** (565) — Files explorer (D68): one open file. Code and text with line numbers (CodeView, which stays smooth · `type ViewerChrome, FileViewer()`
 - **FilesPane.tsx** (208) — Files explorer (D67), desktop: a pane next to the agents. One row of controls (back, the path down · `FilesPane()`
 - **FolderView.tsx** (432) — Files explorer: one folder. A filter field (and a name search through everything below) and the view · `interface FolderViewProps, FolderView()`
 - **PhoneFiles.tsx** (88) — Files explorer (D67), phones: each folder and each file is its own page in the router · `FilesFolderPage(), FilePage()`
@@ -528,29 +528,32 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **AppearancePanel.tsx** (250) — Settings → Appearance: light or dark, the accent, how clear the glass is and how much of the · `modeLabel, backgroundDetail, AppearancePanel()`
 - **CallsPanel.tsx** (118) — Settings → Calls: how Neural sounds in a call (voice and pace, kept by the computer) and, on a · `CallsPanel()`
 - **DictationHistory.tsx** (119) — Settings → Voice → Recent dictations (D85): the last dictations of the computer, so a text is · `useVoiceStatus(), DictationHistory()`
-- **DiscordPanel.tsx** (212) — Settings → Discord (D72): a privacy preset, what each part of the card shows, and a live preview · `DiscordPanel()`
+- **DiscordPanel.tsx** (206) — Settings → Discord (D72): a privacy preset, what each part of the card shows, and a live preview · `DiscordPanel()`
 - **KeyText.tsx** (11) — A computer's key to compare by eye: groups of four, four to a line, the same on both screens. · `KeyText()`
-- **LightPreview.tsx** (36) — Settings → Appearance → AI light: a sample pane with its prompt bar that wears the light exactly as · `LightPreview()`
-- **McpPanel.tsx** (259) — Settings → MCP servers: the servers every agent started here gets. Secret values live in the · `McpPanel(), mcpDetail()`
+- **LightPreview.tsx** (44) — Settings → Appearance → AI light: a sample pane with its prompt bar that wears the light exactly as · `LightPreview()`
+- **McpPanel.tsx** (262) — Settings → MCP servers: the servers every agent started here gets. Secret values live in the · `McpPanel(), mcpDetail()`
 - **NeuralPanel.tsx** (126) — Settings → Neural: which model Neural, the orchestrator, runs on. Bring your own key: it goes · `PROVIDERS, NeuralPanel()`
 - **NotificationsPanel.tsx** (198) — Settings → Notifications: when an agent finishes, needs you or fails, this device plays a · `useAlertsSummary(), NotificationsPanel()`
-- **PrivacyPanel.tsx** (199) — Settings → Privacy and support (docs/notes/insights.md): the anonymous usage ping (on unless · `PrivacyPanel(), ReportForm()`
+- **PrivacyPanel.tsx** (203) — Settings → Privacy and support (docs/notes/insights.md): the anonymous usage ping (on unless · `PrivacyPanel(), ReportForm()`
 - **ProfilesPanel.tsx** (147) — Settings → Profiles: your own launch profiles (an agent CLI with extra arguments, for example · `profileDetail(), profileKey, ProfilesPanel()`
 - **RemotePanel.tsx** (349) — Settings → Remote access (on the computer): invite-only sign-in, then the switch, "Add phone", · `RemotePanel()`
 - **ScreenCorners.tsx** (92) — Settings → Appearance → Screen corners (phones only): the radius of the screen-edge light. Auto · `hasScreenCorners, ScreenCorners()`
 - **SystemPanel.tsx** (466) — Settings → System (D58-D60): the computer's permissions, how NeuralAgent starts, whether the · `toSetUp, systemSummary(), SystemPanel(), ServiceDetail()`
-- **VoicePanel.tsx** (280) — Settings → Voice: dictation, the wake word and the voice models of the computer. On the · `VoicePanel()`
+- **VoicePanel.tsx** (297) — Settings → Voice: dictation, the wake word and the voice models of the computer. On the · `VoicePanel()`
 - **WallpaperPicker.tsx** (42) — Settings → Appearance → Background: "None" (the window's own light, the default) and the nine · `WallpaperPicker()`
 - **WorkspacesPanel.tsx** (124) — Settings → Workspaces: rename, approve and remove project folders, from any device. An approved · `WorkspacesPanel(), WorkspaceDetail()`
 - **YourReports.tsx** (68) — Settings → Privacy and support → "Your reports": the problem reports sent from this account and · `YourReports()`
-- **kit.tsx** (202) — Small shared pieces of the Settings sections: the daemon's settings with a setter, error toasts, · `fail, useSettings(), interface Ask, useConfirm(), Value(), Path(), PathLine(), Tile(), Controls(), Block(), Fold(), Actions(), Stack(), SwitchRow()` +2
+- **kit.tsx** (206) — Small shared pieces of the Settings sections: the daemon's settings with a setter, error toasts, · `fail, useSettings(), interface Ask, useConfirm(), Value(), Path(), PathLine(), Tile(), Controls(), Block(), Fold(), Actions(), Stack(), SwitchRow()` +2
 - **nav.ts** (13) — Lets a settings page open a detail page above itself (phones: pushed; desktop: right column), · `interface SettingsNav, SettingsNavCtx, useSettingsNav`
 - **path.test.ts** (22)
 - **path.ts** (15) — Paths and command lines in Settings rows (kit.tsx Path): pure, tested in path.test.ts. · `tildePath(), pathPieces()`
 - **searchIndex.test.ts** (76)
 - **searchIndex.ts** (136) — What Settings search knows: every section (title, group, extra words) and the rows inside them · `type GroupId, GROUPS, interface SectionMeta, SECTIONS, interface IndexRow, ROWS, matches(), interface SearchResult, searchSettings(), sectionMeta`
 - **sections.tsx** (175) — The sections of Settings: which exist on this device, what each shows in the list (symbol, a · `interface Detail, interface SectionDef, interface SectionGroup, useSections()`
-- **warm.ts** (38) — What the sections of Settings ask the computer. Asked as soon as Settings opens (`warmSettings`), so a section · `KEPT, askStatus, askHost, askAudit, askDiscord, warmSettings()`
+- **warm.ts** (56) — What the sections of Settings ask the computer. Asked as soon as Settings opens (`warmSettings`), so a section · `KEPT, askStatus, askHost, askAudit, askDiscord, warmSettings()`
+
+## packages/app/src/components/settings/discord/
+- **pictures.ts** (10) — The pictures of Discord's card, as the Discord application has them. · `logo, BADGES`
 
 ## packages/app/src/components/status/
 - **AgentStatus.tsx** (38) — An agent's status, said once and the same way everywhere (D96): Fluid Goo's `SessionStatus` · `interface AgentStatusProps, AgentStatus()`
@@ -746,7 +749,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **link.test.ts** (132) — Stands in for the browser's WebSocket; the test plays the relay.
 
 ## packages/ui/ui/
-- **index.ts** (24) — Everything, for projects that install the whole library. Copy-in projects · `useWallpaperUrl`
+- **index.ts** (24) — Everything, for projects that install the whole library. Copy-in projects · `useWallpaperUrl, wallpaperTile`
 
 ## packages/ui/ui/components/ai/
 - **AssistantOrb.tsx** (24) — Luna's presence in chat: the voice orb, driven by assistant state. · `AssistantOrb()`
@@ -833,7 +836,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## packages/ui/ui/fluid/
 - **DesignRoot.tsx** (32) — Root of the app (D96): Fluid Goo's `FluidApp`. It carries the theme (from our light/dark · `DesignRoot()`
-- **Wallpaper.tsx** (42) — The wallpaper behind the window and the phone (R9), drawn as the first child of `FluidApp`: · `useWallpaperUrl(), Wallpaper()`
+- **Wallpaper.tsx** (47) — The wallpaper behind the window and the phone (R9), drawn as the first child of `FluidApp`: · `wallpaperTile, useWallpaperUrl(), Wallpaper()`
 
 ## packages/ui/ui/lib/
 - **chrome.test.ts** (63)
@@ -922,8 +925,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **about.mjs** (93) — About and updates: release notes, an update that comes, fails and goes on, the way back into the tour. · `cases`
 - **agents.mjs** (314) — The Agents page: who asks is answered here. A row that was away can be answered when it comes · `cases`
 - **changes.mjs** (152) — The changes drawer: from the bar and from a file, its diffs, refresh, and an agent's own worktree. · `cases`
-- **chat.mjs** (222) — Reading a chat: nothing the reader did not ask for moves the words before them. · `cases`
-- **files.mjs** (523) — The Files pane: a folder like Finder's, a file beside or in place of it, the editor that loses · `choose(), cases`
+- **chat.mjs** (224) — Reading a chat: nothing the reader did not ask for moves the words before them. · `cases`
+- **files.mjs** (563) — The Files pane: a folder like Finder's, a file beside or in place of it, the editor that loses · `choose(), cases`
 - **firstrun.mjs** (187) — The first minutes: the tour over a filled window, the welcome screen without a project, and a service that do… · `cases`
 - **palette.mjs** (128) — The command palette (cmd+K): comes up whole, finds, goes there, and leaves nothing behind. · `cases`
 - **panes.mjs** (275) — The wall: split, close, zoom, divider, dragging a pane. A pane is one thing: it is never built again, · `FRONT, tiles, focused, rest, onceTogether(), go, cases`
@@ -932,14 +935,14 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **pictures.mjs** (203) — Pictures in the chat, the viewer over it, and the switch between chat and terminal. · `cases`
 - **preview.mjs** (194) — The preview: a page beside the agents, from a server of our own. · `cases`
 - **prompt.mjs** (242) — The prompt bar: typing, drafts, attachments, dictation, the queue. · `cases`
-- **settings.mjs** (504) — Settings: the window and every section in it but Voice (voice.mjs) and About (about.mjs). · `title, isOpen, open(), shut(), rests, says, question, answered, pick, yes, press, cases`
+- **settings.mjs** (533) — Settings: the window and every section in it but Voice (voice.mjs) and About (about.mjs). · `title, isOpen, open(), shut(), rests, says, question, answered, pick, yes, press, cases`
 - **shell.mjs** (311) — The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark. · `PLACE, wholeAllTheWay(), rest, FLOAT, comesAsOne(), cases`
 - **sidebar.mjs** (295) — The sidebar: pages, workspaces and their agents, the menus of its rows, search, Add workspace, the account. · `cases`
 - **steps.mjs** (236) — What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrot… · `cases`
 - **tabs.mjs** (220) — The workspace's bar: tabs, their dialogs and menus, Layout, New agent, the branch. · `AGENT, STOP, inPane, calm, whole, cases`
 - **terminal.mjs** (105) — The terminal: its menu, its text, the keyboard, what a new size does. · `cases`
 - **usage.mjs** (120) — The Usage page: what is left of the plan, the cost, the rankings, the token table. The figures come · `cases`
-- **voice.mjs** (108) — Voice: the section, the recent dictations, and the call screen that "Hey Neural" opens. · `cases`
+- **voice.mjs** (113) — Voice: the section, the recent dictations, and the call screen that "Hey Neural" opens. · `cases`
 - **workspaces.mjs** (141) — Adding a workspace: folders, a new folder, another computer; removing one. (Nothing real is reached.) · `cases`
 
 ## scripts/dev/macos/
