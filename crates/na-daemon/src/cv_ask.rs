@@ -45,6 +45,8 @@ struct Ask {
     body: String,
     /// Every text of the input, squeezed, to compare with the screen.
     keys: Vec<String>,
+    /// The command, squeezed, when the tool runs one.
+    command: Option<String>,
     clipped: bool,
 }
 
@@ -126,6 +128,51 @@ fn both_ends(v: &Value, clipped: &mut bool) -> Value {
     }
 }
 
+/// Lines the CLI writes under a command in its own words.
+const NOTICES: [&str; 1] = ["This command requires approval"];
+
+/// Every row of the command that the dialog shows is in `command`: one row that is not, and the
+/// dialog is about something else. Where the CLI draws no box around it, the command is what stands
+/// between the header and the question; its description ends it, and what follows after an empty
+/// line is the CLI's. (The app's `commandShows` in asks.ts is the same rule.)
+fn rows_fit(title: &str, command: &str, described: &str) -> bool {
+    let lines: Vec<&str> = title.lines().map(str::trim).collect();
+    if lines.contains(&"```") {
+        let mut boxed = false;
+        return lines.iter().all(|l| {
+            if *l == "```" {
+                boxed = !boxed;
+                return true;
+            }
+            !boxed || command.contains(&squeeze(l))
+        });
+    }
+    let question = lines.iter().rposition(|l| l.ends_with('?')).unwrap_or(lines.len());
+    let head = lines.iter().position(|l| !l.is_empty());
+    let (mut found, mut in_description) = (false, false);
+    for (i, l) in lines.iter().enumerate().take(question) {
+        let row = squeeze(l);
+        if row.is_empty() {
+            if found && in_description {
+                break;
+            }
+            continue;
+        }
+        if Some(i) == head || l.to_lowercase().starts_with("tip:") || NOTICES.iter().any(|n| l.eq_ignore_ascii_case(n)) {
+            continue;
+        }
+        if command.contains(&row) {
+            found = true;
+        } else {
+            if !described.contains(&row) {
+                return false;
+            }
+            in_description = true;
+        }
+    }
+    true
+}
+
 /// How well a request fits the dialog: None = the dialog is about something else, else how much
 /// of what the screen shows is in the request, and whether all of the request is on the screen.
 fn fit(p: &CvPrompt, a: &Ask) -> Option<(usize, bool, usize)> {
@@ -134,6 +181,10 @@ fn fit(p: &CvPrompt, a: &Ask) -> Option<(usize, bool, usize)> {
     let question = lines.iter().rposition(|l| l.ends_with('?'));
     let head = lines.iter().position(|l| !l.is_empty() && *l != "```");
     let described = a.tool.input["description"].as_str().map(squeeze).unwrap_or_default();
+    // (A dialog taller than the screen shows its end only: its first row is one of the command's.)
+    if p.cut != Some(true) && a.command.as_deref().is_some_and(|c| !rows_fit(&p.title, c, &described)) {
+        return None;
+    }
     let (mut hit, mut said) = (0, 0);
     for (i, l) in lines.iter().enumerate() {
         let boxed = lines[..i].iter().filter(|x| **x == "```").count() % 2 == 1;
@@ -234,6 +285,7 @@ impl Asks {
             tool: CvPromptTool { name, input: both_ends(input, &mut clipped), tool_use_id, agent_id, agent: text("agent_type") },
             body,
             keys,
+            command: input["command"].as_str().map(squeeze).filter(|c| !c.is_empty()),
             clipped,
         });
         if self.open.len() > 24 {

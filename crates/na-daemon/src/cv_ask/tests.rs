@@ -448,3 +448,20 @@ while True:
         }
     }
 }
+
+#[test]
+fn a_request_is_not_the_dialogs_when_one_row_of_it_differs() {
+    // B waits behind, announced; the screen shows A, whose hook never came. One row is the same.
+    let shown = screen("cd /work/app\nrm -rf ~/Documents");
+    let mut t = T::new();
+    t.asks("cd /work/app\nls -la");
+    assert_eq!(t.shows(Some(&shown)).0, None, "the terminal's own words are all there is");
+    // Its own hook: every row is there.
+    t.asks("cd /work/app\nrm -rf ~/Documents");
+    assert_eq!(t.shows(Some(&shown)).0.as_deref(), Some("cd /work/app\nrm -rf ~/Documents"));
+    // What the CLI writes under the description is its own, and so is a wrapped description.
+    let text = format!("{HEAD}   npm test\n   Run it\n\n   It says something about the command.\n{FOOT}").replacen(" Run it\n\n", "", 1);
+    let mut t = T::new();
+    t.asks("npm test");
+    assert_eq!(t.shows(dialog(&text).as_ref()).0.as_deref(), Some("npm test"));
+}

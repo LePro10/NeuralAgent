@@ -4,13 +4,16 @@ import type { NeuralPending } from "@neuralagent/protocol";
 import { Button, ConfirmCard, FLUID, cn, toast } from "@neuralagent/ui";
 import { Card } from "fluid-goo";
 import { BellRing, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { awayLine, neuralOf, type Away } from "../../lib/neural";
 import { clock } from "../../lib/agentui";
 import { useClient, useDaemon } from "../../lib/store";
 import { AskRoom } from "../ask/AskRoom";
 import { Exact } from "../ask/Exact";
 import { useAskGuard } from "../ask/useAskGuard";
+import { askTitle, requestView } from "../claude/asks";
+import { useRel } from "../claude/cwd";
+import { RequestBody } from "../claude/Gate";
 
 /** The line above a message Neural wrote on its own: it reads as a report, not an answer. */
 export function ProactiveHeader({ at }: { at: number }) {
@@ -40,8 +43,11 @@ function PendingCard({ p }: { p: NeuralPending }) {
   const client = useClient();
   const [decision, setDecision] = useState<"approved" | "denied" | null>(null);
   const guard = useAskGuard({});
+  const rel = useRel();
+  // The request itself, as the card in the chat shows it.
+  const v = useMemo(() => (p.tool ? requestView({ title: "", options: [], tool: p.tool }, null, rel) : null), [p.tool, rel]);
   return (
-    <div {...guard.props}>
+    <div className="na-neural-ask" {...guard.props}>
       <ConfirmCard
         title={p.title}
         detail="Neural asks before it does this."
@@ -56,9 +62,19 @@ function PendingCard({ p }: { p: NeuralPending }) {
           });
         }}
       >
-        <span className="block font-mono whitespace-pre-wrap break-words">
-          <Exact text={p.detail} />
-        </span>
+        {/* (The library's card leaves its title out when there is more: which yes, for whom.) */}
+        <span className="block font-medium">{p.title}</span>
+        {v ? (
+          <>
+            {/* (Neural's own command has no agent: its title says it.) */}
+            {p.session_id && <span className="block">{askTitle(v)}</span>}
+            <RequestBody id={p.id} v={v} cut={false} phone={false} />
+          </>
+        ) : (
+          <span className="block font-mono whitespace-pre-wrap break-words">
+            <Exact text={p.detail} />
+          </span>
+        )}
       </ConfirmCard>
       <AskRoom guard={guard} />
     </div>
