@@ -13,6 +13,7 @@ import {
   ArrowClockwiseIcon,
   Banner,
   Button,
+  ChevronRightIcon,
   GlassGroup,
   GlassGroupButton,
   GlassScope,
@@ -27,7 +28,9 @@ import {
 import { formatUsageReset } from "fluid-goo/claude-code";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compact, duration, money } from "../lib/format";
+import { useRemembered } from "../lib/remember";
 import { useClient, useDaemon } from "../lib/store";
+import { useWindowState } from "./workspace/windowState";
 import { agentTime, ago, costByDay, costText, engineName, groupBy, leftPercent, limitState, limitsByEngine, modelName, resetsIn, tokenSum, totalsOf, unpricedModels, type EngineLimits, type Group } from "./usage/usage";
 
 type Range = "1" | "7" | "30";
@@ -36,6 +39,9 @@ const RANGES: { value: Range; label: string }[] = [
   { value: "7", label: "7 days" },
   { value: "30", label: "30 days" },
 ];
+/** Figures older than this are read again while the page is looked at. */
+const STALE_MS = 5 * 60_000;
+let grown = false;
 /** Rows of a ranked list before "Show all". */
 const TOP = 5;
 /** The last report, also from the last run: the page opens with it at once and refreshes behind. */
@@ -78,7 +84,10 @@ export function UsagePage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [tokens, setTokens] = useState(false);
+  const [tokens, setTokens] = useRemembered("usage.tokens", false);
+  // The bars grow the first time and for another range. Coming back to the page, they stand.
+  const [still] = useState(() => (grown ? days : null));
+  useEffect(() => void (grown = true), []);
 
   const load = useCallback(
     async (d: Range) => {
@@ -105,6 +114,13 @@ export function UsagePage() {
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
   }, []);
+  // Left open all day, the figures are not this morning's: read again when they are some minutes old and somebody is there.
+  const read = useRef(0);
+  const { visible, focused } = useWindowState();
+  useEffect(() => {
+    if (loading) read.current = Date.now();
+    else if (visible && focused && read.current && Date.now() - read.current > STALE_MS) void load(days);
+  }, [loading, visible, focused, now, days, load]);
 
   const report = got?.report ?? null;
   const shownDays = got?.days ?? days;
@@ -167,7 +183,7 @@ export function UsagePage() {
               <div className="na-usage__in" data-busy={(loading && !first && shownDays !== days) || undefined}>
                 <div className="na-usage__sum">
                   <p className="na-usage__cost">{first ? " " : totals.unpriced && totals.cost === 0 ? "No price" : money(totals.cost)}</p>
-                  <p className="na-usage__facts" role="status">
+                  <p className="na-usage__facts" role="status" data-reading={first || undefined}>
                     {first ? (
                       "Reading the agents’ transcripts…"
                     ) : empty ? (
@@ -183,7 +199,7 @@ export function UsagePage() {
                   </p>
                 </div>
                 {days !== "1" && (
-                  <div className="na-usage__chart">
+                  <div className="na-usage__chart" data-one={series.length < 2 || undefined} data-still={still === shownDays || undefined}>
                     {!first && !empty && <SpendChart aria-label="API price equivalent per day" height={160} series={series} data={byDay.map((d) => ({ label: d.label, values: d.cost }))} />}
                   </div>
                 )}
@@ -200,8 +216,8 @@ export function UsagePage() {
 
           {!error && rows.length > 0 && (
             <section className="na-usage__part">
-              <Button variant="plain" size="sm" className="na-usage__more" aria-expanded={tokens} onClick={() => setTokens(!tokens)}>
-                {tokens ? "Hide token details" : "Token details"}
+              <Button variant="plain" size="sm" className="na-usage__more na-usage__fold" trailingIcon={<ChevronRightIcon />} aria-expanded={tokens} onClick={() => setTokens(!tokens)}>
+                Token details
               </Button>
               {tokens && <TokenTable groups={byModel} />}
               <p className="na-usage__note">Estimates from the agents' transcripts on this computer. With a subscription you pay the plan, not these amounts.</p>
@@ -255,7 +271,7 @@ function Limits({ of, now }: { of: EngineLimits; now: number }) {
 
 /** What cost the most: rows ranked, each with its share of the biggest. `null`: still reading (same height). */
 function Ranked({ title, groups, agent }: { title: string; groups: Group[] | null; agent?: boolean }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useRemembered(`usage.all.${title}`, false);
   const top = Math.max(1e-9, ...(groups ?? []).map((g) => g.cost));
   const shown = groups ? (all ? groups : groups.slice(0, TOP)) : [];
   return (
@@ -270,9 +286,12 @@ function Ranked({ title, groups, agent }: { title: string; groups: Group[] | nul
               {agent && g.engine && <span className="na-usage__agent">{engineName(g.engine)}</span>}
             </span>
             <span className="na-usage__amount">{costText(g, money)}</span>
-            <span className="na-usage__share" aria-hidden>
-              <span style={{ width: `${Math.max(g.cost > 0 ? 1 : 0, (g.cost / top) * 100)}%` }} />
-            </span>
+            {/* (A share of itself says nothing.) */}
+            {shown.length > 1 && (
+              <span className="na-usage__share" aria-hidden>
+                <span style={{ width: `${Math.max(g.cost > 0 ? 1 : 0, (g.cost / top) * 100)}%` }} />
+              </span>
+            )}
           </li>
         ))}
       </ul>
