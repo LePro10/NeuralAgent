@@ -18,7 +18,7 @@
 // beside a dialog) go to the pane that is in front: its prompt bar or its terminal. When that pane is still being
 // built, they wait for it.
 import { useEffect, useRef } from "react";
-import { closeMenus, focusFrontPane, frontField, keysFree, layerWithKeys, typeEarly, typedEarly } from "../../lib/keyboard";
+import { closeMenus, fieldComing, focusFrontPane, frontField, keysFree, layerWithKeys, typeEarly, typedEarly } from "../../lib/keyboard";
 import { closeSettings } from "../../lib/settingsRoute";
 import { isAppShortcut } from "../TerminalView";
 
@@ -73,6 +73,13 @@ export function useTypedToPane(coming: boolean) {
   const now = useRef(coming);
   now.current = coming;
   useEffect(() => {
+    // A press whose click is still to come: WebKit hands out keys and the mouse in two queues, so on a busy computer
+    // the first letter can be here before the click that says where it belongs.
+    let pressed = false;
+    const press = () => (pressed = true);
+    // (The click comes with the release, in the same turn.)
+    const released = () => void setTimeout(() => (pressed = false));
+    const wait = () => pressed || now.current;
     const onKey = (e: KeyboardEvent) => {
       const waiting = typedEarly();
       if (e.altKey || e.isComposing || !keysFree(e.target) || layerWithKeys()) return;
@@ -80,13 +87,18 @@ export function useTypedToPane(coming: boolean) {
       if (mod) return void (e.key.toLowerCase() === "v" && focusFrontPane());
       const letter = e.key.length === 1 || (e.key === "Backspace" && waiting);
       if (!letter) return;
-      if (!now.current && !waiting && frontField()) return;
+      if (!wait() && !waiting && frontField()) return;
       // Nothing that takes letters is in front, and nothing is on its way.
-      if (!now.current && !waiting && e.target === document.body) return;
+      if (!wait() && !waiting && e.target === document.body && !fieldComing()) return;
       e.preventDefault();
-      typeEarly(e.key, () => now.current);
+      typeEarly(e.key, wait);
     };
+    const pointer = { pointerdown: press, pointerup: released, pointercancel: released };
+    for (const [name, f] of Object.entries(pointer)) window.addEventListener(name, f, { capture: true, passive: true });
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    return () => {
+      for (const [name, f] of Object.entries(pointer)) window.removeEventListener(name, f, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
   }, []);
 }

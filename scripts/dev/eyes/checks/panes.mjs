@@ -39,16 +39,13 @@ export function onceTogether(t, seen, what) {
   t.ok(steps > 2, `${what}: it jumped (${steps} places on the way)`);
 }
 const head = (b) => `xy=${b[1] + 120},${b[2] + 20}`;
-/** The tabs of every workspace by its name (a case leaves them as they were). */
-const tabsOf = new Map();
 export const go = async (e, t, ws) => {
-  if (!tabsOf.has(ws)) {
-    const c = await connect(e.home, { name: "eyes-check", subscribe: true });
-    for (const w of Object.values(c.state().workspaces)) tabsOf.set(w.name, c.state().layouts[w.id]?.tabs.map((x) => x.id) ?? []);
-    c.close();
-  }
+  const c = await connect(e.home, { name: "eyes-check", subscribe: true });
+  const id = Object.values(c.state().workspaces).find((w) => w.name === ws).id;
+  const tabs = c.state().layouts[id]?.tabs.map((x) => x.id) ?? [];
+  c.close();
   await e.click(ws);
-  await t.until(async () => tabsOf.get(ws).includes(await e.js(`return document.querySelector("${FRONT}:has(.na-pane__body > *)")?.dataset.wall`)), `${ws} does not show`, 8000);
+  await t.until(async () => tabs.includes(await e.js(`return document.querySelector("${FRONT}:has(.na-pane__body > *)")?.dataset.wall`)), `${ws} does not show`, 8000);
   await sleep(500);
 };
 

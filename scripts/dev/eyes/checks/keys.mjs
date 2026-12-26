@@ -188,16 +188,16 @@ export const cases = [
         await e.key("cmd+k");
         await e.type("usage");
         await t.until(() => e.js(`return document.querySelector('.fg-command [role="option"]')?.innerText.startsWith("Usage")`), "Usage is not found");
-        const k = await e.js(`return !!document.querySelector('.fg-command [role="option"] .fg-kbd')`);
+        const k = await e.js(`return document.querySelector('.fg-command [role="option"]').querySelector(".fg-kbd")?.innerText.replace(/\\s/g, "") ?? null`);
         await e.key("escape");
         await rest(e, t);
         return k;
       };
       await go(e, t, "wall");
-      t.equal(await key(), false, "a shortcut that would go to a pane");
+      t.equal(await key(), null, "a shortcut that would go to a pane");
       await e.click("Agents");
       await sleep(300);
-      t.equal(await key(), true, "the shortcut on a page");
+      t.equal(await key(), "Command2", "the shortcut on a page");
       await e.key("cmd+2");
       await t.until(async () => (await chosen(e)) === "Usage", "⌘2 on a page is not Usage");
     },

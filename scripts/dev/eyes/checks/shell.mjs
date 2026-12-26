@@ -77,7 +77,7 @@ export const cases = [
       await e.cmd({ cmd: "reload" });
       const seen = [];
       for (const end = Date.now() + 9000; Date.now() < end; await sleep(25)) {
-        const f = await e.js(`const l = document.getElementById("na-launch"); return { mark: l ? (l.dataset.phase ?? "still") : "gone", ...(() => { ${PLACE} })() };`).catch(() => null);
+        const f = await e.js(`const l = document.getElementById("na-launch"); return { mark: l ? (l.dataset.phase ?? "still") : "gone", over: l ? [l, l.querySelector(".nl-mark")].map((x) => Number(getComputedStyle(x).opacity)) : null, behind: [...document.querySelectorAll(".na-ws[data-ws-behind], .na-ws__wall[data-behind]")].some((x) => getComputedStyle(x).opacity !== "0"), ...(() => { ${PLACE} })() };`).catch(() => null);
         if (f) seen.push(f);
         if (f?.mark === "gone" && f.at) break;
       }
@@ -85,6 +85,9 @@ export const cases = [
       t.ok(open.length, "the launch screen stays");
       t.equal(open.filter((f) => !f.at || f.waiting || f.empty).length, 0, "the launch screen lifts from an unfinished window");
       t.equal(open.at(-1).panes, 4, "panes after the start");
+      t.ok(!seen.some((f) => f.over && f.over[0] < 0.95 && f.over[1] > 0.1), "the mark stands over the window");
+      // (WebKit shows some layers of what is only `visibility: hidden` for a moment.)
+      t.ok(!seen.some((f) => f.behind), "a workspace behind the one on screen can be seen");
     },
   },
   {

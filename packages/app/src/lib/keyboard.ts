@@ -117,6 +117,11 @@ export function frontField(): HTMLElement | null {
   const now = document.activeElement;
   return now instanceof HTMLElement && now.matches("textarea, input") && now.closest(FRONT_PANE) ? now : null;
 }
+/** The pane in front is there and what it has for letters is not yet (a chat that is being read). */
+export const fieldComing = () => {
+  const pane = document.querySelector(FRONT_PANE);
+  return !!pane && !pane.querySelector(FIELD);
+};
 /** Nobody has the keyboard: it is on the page itself, or in something that is on its way out. */
 export const keysFree = (at: EventTarget | null) => at === document.body || (at instanceof Element && !!at.closest(FLOATS) && !layerWithKeys());
 
