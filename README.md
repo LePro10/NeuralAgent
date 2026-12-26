@@ -9,7 +9,7 @@ phone. Free and open source, for macOS, Windows, Linux and Android.
 **[Download](https://agent.neuralhub.dev/download/)** · **[Try the live demo](https://agent.neuralhub.dev/demo/)** ·
 [Changelog](https://agent.neuralhub.dev/changelog)
 
-[![The NeuralAgent window: three agents work on a website, one of them asks before it runs a test](apps/web/src/site/media/window-start-dark.webp)](https://agent.neuralhub.dev/)
+[![NeuralAgent: all your coding agents in one window, on a calm landscape](apps/web/public/og.png)](https://agent.neuralhub.dev/)
 
 ## What it does
 - **Side by side.** Every agent gets its own persistent terminal pane. Layouts are saved per

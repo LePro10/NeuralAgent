@@ -128,30 +128,6 @@ async function step(page, dt) {
       .catch(() => {});
 }
 
-/** Where the parts of a picture are, in points of the app: the page plays its moments with these numbers (landing/Landing.tsx). */
-const parts = (name, numbers) => {
-  const file = join(MEDIA, `${name}.json`);
-  // (Day and night each write their part: what is there stays.)
-  const list = { ...(existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}), ...Object.fromEntries(Object.entries(numbers).map(([k, v]) => [k, typeof v === "number" ? +v.toFixed(2) : v])) };
-  writeFileSync(file, `${JSON.stringify(list)}\n`);
-  written.add(`${name}.json`);
-  console.log(`  ${name}: ${JSON.stringify(list)}`);
-};
-
-/** The colour at a place of a finished picture (shares of its width and height). */
-const colour = (file, x, y) => {
-  const ppm = execFileSync("dwebp", ["-quiet", "-ppm", file, "-o", "-"], { maxBuffer: 1 << 28 });
-  const [head, w, h] = /^P6\s(\d+) (\d+)\s255\s/.exec(ppm.subarray(0, 40).toString("latin1"));
-  const at = head.length + 3 * (Math.round(h * y) * w + Math.round(w * x));
-  return `rgb(${[...ppm.subarray(at, at + 3)].join(" ")})`;
-};
-
-/** A part of the app, drawn `scale` times its size: the page is laid out as always, only this part is painted. */
-async function near(page, { x, y, width, height }, scale, png) {
-  const { data } = await (await page.context().newCDPSession(page)).send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true, clip: { x, y, width, height, scale } });
-  writeFileSync(png, Buffer.from(data, "base64"));
-}
-
 const allowButton = (page) => page.locator("button", { hasText: /^Allow/ }).first();
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: ["ignore", "ignore", "inherit"] });
 const webp = (from, name, q = 88, more = []) => {
@@ -161,91 +137,10 @@ const webp = (from, name, q = 88, more = []) => {
   console.log(`  ${name}.webp ${(statSync(out).size / 1024) | 0} KB`);
 };
 
-async function film(browser, base, camera, look) {
-  const name = `film-${camera}-${look}`;
-  const dir = join(TMP, name);
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  const page = await open(browser, base, VIEWS[camera], look, "work");
-  const world = (fn, ...a) => page.evaluate(([fn, a]) => window.__naDemoFrame.world[fn](...a), [fn, a]);
-  await page.screenshot({ path: join(dir, "start.png") });
-  await page.evaluate(() => window.__naDemoFrame.world.clock.resume());
-
-  const phone = camera === "phone";
-  const cues = [
-    [STORY.ask, () => world("cue", "ask")],
-    [STORY.touch, () => phone && touch(page, "in")],
-    [STORY.allow, () => phone && touch(page, "press")],
-    // The window hears it from the phone, at the moment the finger lifts.
-    [STORY.allow + 0.12, async () => (phone ? (await touch(page, "lift"), await allowButton(page).dispatchEvent("click")) : world("answer", "claude-house", true, "phone"))],
-    [STORY.phones, () => world("cue", "phones")],
-    [STORY.dark, () => world("cue", "dark")],
-  ];
-  const cdp = await page.context().newCDPSession(page);
-  const total = Math.round(STORY.end * FPS);
-  const list = [];
-  for (let i = 0; i < total; i++) {
-    while (cues.length && i / FPS >= cues[0][0]) await cues.shift()[1]();
-    await step(page, 1000 / FPS);
-    if (moves(i / FPS) || i % 3 === 0) {
-      const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 97, optimizeForSpeed: true, clip: { x: 0, y: 0, width: VIEWS[camera].w, height: VIEWS[camera].h, scale: VIEWS[camera].dpr } });
-      const file = `${String(i).padStart(4, "0")}.jpg`;
-      writeFileSync(join(dir, file), Buffer.from(data, "base64"));
-      list.push([file, i]);
-    }
-  }
-  // Every picture stands until the next one.
-  writeFileSync(join(dir, "list.txt"), list.map(([file, i], k) => `file '${file}'\nduration ${(((list[k + 1]?.[1] ?? total) - i) / FPS).toFixed(5)}`).join("\n") + `\nfile '${list.at(-1)[0]}'\n`);
-  await page.screenshot({ path: join(dir, "end.png") });
-  await page.context().close();
-  const out = join(MEDIA, `${name}.mp4`);
-  written.add(`${name}.mp4`);
-  // The colours are named on both sides (JPEG is BT.601, a film BT.709): the film must not differ from the pictures around it.
-  run("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", join(dir, "list.txt"), "-t", String(STORY.end), "-vf", "fps=60,scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos+accurate_rnd+full_chroma_int:in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-tune", "animation", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "-an", out]);
-  console.log(`  ${name}.mp4 ${(statSync(out).size / 1024) | 0} KB`);
-  webp(join(dir, "start.png"), `${camera}-start-${look}`);
-  webp(join(dir, "end.png"), `${camera}-end-${look}`);
-  rmSync(dir, { recursive: true, force: true });
-}
-
-/** The visitor's finger, drawn over the phone: it comes, presses Allow and goes. */
-async function touch(page, act) {
-  const b = await allowButton(page).boundingBox().catch(() => null);
-  await page.evaluate(
-    ([act, x, y]) => {
-      let el = document.getElementById("na-touch");
-      if (!el) {
-        el = Object.assign(document.createElement("div"), { id: "na-touch" });
-        el.style.cssText = "position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px;border-radius:50%;z-index:99999;pointer-events:none;background:rgb(110 110 118 / .42);box-shadow:inset 0 0 0 1.5px rgb(255 255 255 / .6), 0 3px 10px rgb(0 0 0 / .22)";
-        document.body.append(el);
-      }
-      if (act === "in") {
-        el.style.left = `${x}px`;
-        el.style.top = `${y}px`;
-        el.animate([{ opacity: 0, transform: "translate(64px, 110px)" }, { opacity: 1, offset: 0.35 }, { opacity: 1, transform: "none" }], { duration: 760, easing: "cubic-bezier(.3,0,.15,1)", fill: "both" });
-      } else if (act === "press") el.animate([{ transform: "scale(1)" }, { transform: "scale(.78)" }], { duration: 110, easing: "ease-out", fill: "both" });
-      else el.animate([{ opacity: 1, transform: "scale(.78)" }, { opacity: 0, transform: "scale(1.15)" }], { duration: 320, easing: "ease-out", fill: "both" });
-    },
-    [act, b ? b.x + b.width * 0.84 : 0, b ? b.y + b.height * 0.72 : 0],
-  );
-}
-
 // ── stills ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Pictures of the app besides the film: name, camera, scene, what to do first. */
+/** Pictures of the app: name, camera, scene, what to do first. */
 const STILLS = [
-  // The question itself, on the phone.
-  { name: "chat-ask", camera: { view: "phone", w: 360, h: 780, dpr: 3, q: "" }, scene: "ask", go: { agent: "claude-house" } },
-  // The question card of the window by itself (the security page).
-  { name: "ask-card", camera: { ...VIEWS.window, dpr: 3 }, scene: "ask", crop: questionCard },
-  // The project on the phone: what the agents changed.
-  { name: "phone-files", camera: VIEWS.phone, scene: "review" },
-  // Four agents side by side in their terminals.
-  { name: "grid", camera: { ...VIEWS.window, q: "" }, scene: "grid" },
-  // The pane to start an agent in, with all 13; and the same with every row lit, for the light that walks down the list.
-  { name: "next", camera: { view: "desk", w: 1160, h: 690, dpr: 3.2, q: "&split=44" }, scene: "next", crop: startPane, also: everyRowLit },
-  // The question about an address with a foreign letter, in a pane and in a narrow one (for a phone); and that letter without its mark.
-  { name: "letter", camera: { view: "desk", w: 1120, h: 690, dpr: 2, q: "&split=52" }, scene: "letter", crop: questionCard, inside: true, scale: 7, q: 86, also: plainLetter },
   // On glass: four agents in their terminals, the question, and in the evening two finished ones and one still at work.
   { name: "glass-window", camera: { ...VIEWS.window, q: "" }, scene: "grid", glass: true, cuts: [
     { name: "glass-narrow", x: 252, y: 0, w: 908, h: 690 }, // without its sidebar, for a tablet
@@ -261,7 +156,6 @@ const STILLS = [
   { name: "glass-chat", camera: { ...VIEWS.window, dpr: 3 }, scene: "done", crop: firstPane, glass: true, clear: true },
   // The pane to start an agent in: all thirteen, as the app lists them.
   { name: "glass-next", camera: { view: "desk", w: 1160, h: 690, dpr: 3, q: "&split=44" }, scene: "next", crop: startPane, glass: true, clear: true },
-  { name: "letter-narrow", camera: { view: "desk", w: 1120, h: 690, dpr: 2, q: "&split=44" }, scene: "letter", crop: questionCard, inside: true, scale: 3.2, also: plainLetter },
 ];
 
 /** For the start page, where the app stands as glass on a landscape: the window's ground is clear and its paper lets a little
@@ -350,50 +244,6 @@ function startPane() {
   return { x: r.x, y: r.y, width: r.width, height: r.height, radius: getComputedStyle(el).borderRadius };
 }
 
-/** `<name>-lit`: the list with each row as it looks when it is the lit one, row by row at its own place. Afterwards none is lit, as when another pane has the keyboard. */
-async function everyRowLit(page, clip, name) {
-  const at = { x: clip.x, y: clip.y, width: clip.width, height: clip.height };
-  const rows = page.locator(".na-picks__row");
-  const shots = [];
-  for (let i = 0; i < (await rows.count()); i++) {
-    await rows.nth(i).focus();
-    await settle(page);
-    const r = await rows.nth(i).boundingBox();
-    const pct = (n, of) => (100 * n) / of;
-    shots.push({ t: pct(r.y - clip.y, clip.height), l: pct(r.x - clip.x, clip.width), w: pct(r.width, clip.width), h: pct(r.height, clip.height), src: `data:image/png;base64,${(await page.screenshot({ clip: at })).toString("base64")}` });
-  }
-  await page.addStyleTag({ content: ".na-picks__row { background: none !important }" });
-  await settle(page);
-  const [first, second] = [await rows.nth(0).boundingBox(), await rows.nth(1).boundingBox()];
-  if (name.endsWith("light")) parts("next", { w: clip.width, h: clip.height, "row-x": first.x - clip.x, "row-y": first.y - clip.y, "row-w": first.width, "row-h": first.height, step: second.y - first.y, round: parseFloat(await rows.nth(0).evaluate((e) => getComputedStyle(e).borderRadius)) });
-  const sheet = await page.context().newPage();
-  await sheet.setViewportSize({ width: Math.round(clip.width), height: Math.round(clip.height) });
-  await sheet.setContent(`<body style="margin:0">${shots.map((s) => `<img src="${s.src}" style="position:absolute;inset:0;width:100%;height:100%;clip-path:inset(${s.t}% ${100 - s.l - s.w}% ${100 - s.t - s.h}% ${s.l}%)">`).join("")}`);
-  const png = join(TMP, `${name}-lit.png`);
-  await sheet.screenshot({ path: png });
-  webp(png, `${name.replace(/-(light|dark)$/, "-lit-$1")}`, 86);
-}
-
-/** `<name>-i`: the odd letter as it looks without the mark, which takes a little room of its own. */
-async function plainLetter(page, clip, name) {
-  const box = (sel) => page.locator(sel).first().boundingBox();
-  const mark = await box(".na-exact mark");
-  const text = await page.evaluate(() => {
-    const line = document.createRange();
-    line.selectNodeContents(document.querySelector(".fg-ask__input code"));
-    return (({ x, width, height }) => ({ x, width, height }))(line.getBoundingClientRect());
-  });
-  if (text.height > 24) throw new Error("the command must stand in one line");
-  await page.addStyleTag({ content: ".na-exact mark { all: unset !important }" });
-  await settle(page);
-  const bare = await box(".na-exact mark");
-  if (name.endsWith("light"))
-    parts(name.replace(/-light$/, ""), { w: clip.width, h: clip.height, round: parseFloat(clip.radius), "text-x": text.x - clip.x, "text-end": text.x + text.width - clip.x, "mark-x": mark.x - clip.x, "mark-y": mark.y - clip.y, "mark-w": mark.width, "mark-h": mark.height, advance: bare.width });
-  const png = join(TMP, `${name}-i.png`);
-  await near(page, { x: bare.x, y: mark.y, width: bare.width, height: mark.height }, 8, png);
-  webp(png, name.replace(/-(light|dark)$/, "-i-$1"), 90);
-}
-
 /** In the page: where the whole question card stands, with the field under it. */
 function questionCard() {
   let el = [...document.querySelectorAll("button")].find((b) => /^Allow/.test(b.textContent.trim()));
@@ -401,9 +251,6 @@ function questionCard() {
   const r = el.getBoundingClientRect();
   return { x: r.x, y: r.y, width: r.width, height: r.height, radius: getComputedStyle(el).borderRadius };
 }
-
-/** Where "house-noon" begins: a little left of the cut between day and night. */
-const NOON = 0.4;
 
 async function stills(browser, base) {
   for (const s of STILLS)
@@ -430,81 +277,41 @@ async function stills(browser, base) {
         await settle(page);
       }
       if (clip) console.log(`  ${s.name}: ${clip.width} x ${clip.height}, corners ${clip.radius}`);
-      // (`also` takes more pictures of the same moment and may put the page into another state first.)
-      if (s.name === "next") await s.also(page, clip, `${s.name}-${look}`);
-      if (s.scale) await near(page, clip, s.scale, png);
-      else await page.screenshot({ path: png, omitBackground: !!s.glass, clip: clip ? { x: clip.x, y: clip.y, width: clip.width, height: clip.height } : undefined });
-      if (s.also && s.name !== "next") await s.also(page, clip, `${s.name}-${look}`);
+      await page.screenshot({ path: png, omitBackground: !!s.glass, clip: clip ? { x: clip.x, y: clip.y, width: clip.width, height: clip.height } : undefined });
       await page.context().close();
       webp(png, `${s.name}-${look}`, s.q);
       for (const c of s.cuts ?? []) webp(png, `${c.name}-${look}`, s.q, ["-crop", ...[c.x, c.y, c.w, c.h].map((n) => String(n * s.camera.dpr))]);
-      // The ground of the command, as it is in the finished picture: right of the mark's line, where nothing stands.
-      if (s.also === plainLetter) parts(s.name, { [`well-${look}`]: colour(join(MEDIA, `${s.name}-${look}.webp`), (clip.width - 30) / clip.width, 65 / clip.height) });
     }
-  // The site the agents worked on.
-  for (const h of [
-    { name: "house-split", url: "?split", w: 1280, h: 760, dpr: 2, q: 84 },
-    { name: "house-split-medium", url: "?split", w: 860, h: 600, dpr: 2, q: 84 },
-    { name: "house-split-narrow", url: "?split", w: 560, h: 700, dpr: 2.5, q: 82 },
-    // The right half once more by day: evening comes over it.
-    { name: "house-noon", url: "", w: 1280, h: 760, dpr: 2, q: 80, half: true },
-    { name: "house-noon-medium", url: "", w: 860, h: 600, dpr: 2, q: 80, half: true },
-    { name: "house-noon-narrow", url: "", w: 560, h: 700, dpr: 2.5, q: 78, half: true },
-  ]) {
-    if (!on("stills", h.name)) continue;
-    const ctx = await browser.newContext({ viewport: { width: h.w, height: h.h }, deviceScaleFactor: h.dpr, isMobile: h.w < 500 });
-    const page = await ctx.newPage();
-    if (h.w < 500) await (await ctx.newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 48, bottom: 28 } });
-    await page.goto(`${base}/demo/house/index.html${h.url}`);
-    await page.waitForTimeout(1500);
-    const png = join(TMP, `${h.name}.png`);
-    await page.screenshot({ path: png, clip: h.half ? { x: h.w * NOON, y: 0, width: h.w * (1 - NOON), height: h.h } : undefined });
-    await ctx.close();
-    webp(png, h.name, h.q);
-  }
 }
 
 // ── share cards ──────────────────────────────────────────────────────────────────────────────────────────────
 
-/** 1200 x 630, by day: the site's own words, window and phone (taken from the start page), only placed anew. */
+/** 1200 x 630, by day: the top of a page itself, its name, words and window, without what is there to be pressed. */
 const CARDS = [
-  { out: "og.png", lines: ["Give them the work.", "Go outside."], window: "window-start-light", phone: "phone-start-light" },
-  { out: "og/download.png", lines: ["Download", "NeuralAgent."], window: "window-end-light", phone: "phone-end-light" },
-  { out: "og/changelog.png", lines: ["What is new", "in NeuralAgent."], window: "grid-light" },
-  { out: "og/app.png", lines: ["Your agents,", "from your phone."], phone: "chat-ask-light" },
+  { out: "og.png", page: "" },
+  { out: "og/download.png", page: "download/" },
+  { out: "og/changelog.png", page: "changelog/", words: ["What’s new.", "Every release of NeuralAgent, in plain words."] },
+  { out: "og/app.png", page: "security/", words: ["Your agents, <br>from your phone.", "One of them needs a yes? Give it from anywhere."] },
 ];
+const CARD_CSS = `.bar nav, .bar .pill, .bar button, .bar details { display: none !important; }
+  .bar { padding-block: 12px !important; } .bar__home { zoom: 1.35; }
+  h1 { font-size: 68px !important; } .home h1 { font-size: 74px !important; }
+  .lead { font-size: 26px !important; line-height: 1.35 !important; } .lead ~ * { display: none !important; }`;
 
 async function cards(browser, base) {
   mkdirSync(join(WEB, "public/og"), { recursive: true });
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: "light", reducedMotion: "reduce" });
   for (const c of CARDS) {
     if (!on("cards", c.out.replace(/^og\/|\.png$/g, ""))) continue;
-    await page.goto(base);
-    await page.waitForTimeout(1500);
-    await page.evaluate(async (c) => {
-      const take = (sel, name) => {
-        if (!name) return null;
-        const el = document.querySelector(sel).cloneNode(true);
-        el.className = sel.slice(1);
-        const img = Object.assign(new Image(), { src: `/src/site/media/${name}.webp` });
-        el.querySelector("picture").replaceWith(img);
-        el.querySelectorAll("video, .rest").forEach((e) => e.remove());
-        return el;
-      };
-      const win = take(".win", c.window);
-      const phone = take(".phone", c.phone);
-      const say = document.createElement("h1");
-      say.innerHTML = c.lines.join("<br>");
-      const name = document.querySelector(".bar__home").cloneNode(true);
-      document.body.replaceChildren(...[win, phone, name, say].filter(Boolean));
-      document.body.style.cssText = "position:relative;width:1200px;height:630px;overflow:hidden";
-      name.style.cssText = "position:absolute;left:64px;top:50px;display:flex;align-items:center;gap:11px;font:600 25px var(--sans);letter-spacing:-.022em;color:var(--ink)";
-      say.style.cssText = "position:absolute;left:62px;top:104px;font-size:74px;line-height:1.02;letter-spacing:-.042em;white-space:nowrap";
-      if (win) win.style.cssText = `position:absolute;left:64px;top:300px;width:${phone ? 960 : 1072}px`;
-      if (phone) phone.style.cssText = `position:absolute;right:64px;top:37px;width:270px`;
-      await Promise.all([...document.images].map((i) => i.decode()));
-    }, c);
-    await page.waitForTimeout(300);
+    await page.goto(`${base}/${c.page}`);
+    await page.addStyleTag({ content: CARD_CSS });
+    await page.evaluate((words) => {
+      if (!words) return;
+      document.querySelector("h1").innerHTML = words[0];
+      document.querySelector(".lead").textContent = words[1];
+    }, c.words);
+    await page.evaluate(() => dispatchEvent(new Event("resize")));
+    await page.waitForTimeout(1800);
     const out = join(WEB, "public", c.out);
     await page.screenshot({ path: out });
     console.log(`  ${c.out} ${(statSync(out).size / 1024) | 0} KB`);
@@ -525,7 +332,6 @@ if (!base) {
 }
 const browser = await chromium.launch();
 try {
-  for (const camera of Object.keys(VIEWS)) for (const look of LOOKS) if (on("film", `film-${camera}-${look}`)) await film(browser, base, camera, look);
   await stills(browser, base);
   await cards(browser, base);
 } finally {
