@@ -92,6 +92,8 @@ const chat = [
       });
       const look = async () => (await Promise.all(strips.map((clip) => p.page.screenshot({ clip })))).map((b) => b.toString("base64")).join();
       const seen = [];
+      // (The bar has come to rest: its edge light is the same in every picture.)
+      for (let was = null, now = await look(); was !== now; [was, now] = [now, await look()]) await sleep(150);
       for (const up of [120, 233, 341]) {
         await p.js(([s, up]) => { const box = document.querySelector(s); box.scrollTop = box.scrollHeight - box.clientHeight - up; }, [scroller, up]);
         await sleep(500);
@@ -503,6 +505,9 @@ const projects = [
         await p.tap("Add project folder");
         await t.until(() => p.js(() => !!document.querySelector("[role=dialog] .fg-folder-picker")), "no folders");
         const r = await t.until(() => p.js(() => { const d = document.querySelector("[role=dialog]"); return d.getAnimations({ subtree: true }).some((a) => a.playState === "running") ? null : d.getBoundingClientRect().toJSON(); }), "it never rests");
+        // (It pours frame by frame, which no animation of the page shows: a tap lands on what stands still.)
+        const at = () => p.js(() => JSON.stringify(document.querySelector("[role=dialog] .fg-dialog__close").getBoundingClientRect()));
+        for (let was = ""; was !== (was = await at()); ) await sleep(150);
         // (The stand-in's home is empty.)
         t.ok(/No folders in/.test(await words(p, "[role=dialog]")), "an empty folder says nothing");
         t.ok(r.top >= 28 && r.bottom <= p.size.height, `the dialog stands at ${r.top}–${r.bottom}`);

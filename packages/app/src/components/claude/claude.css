@@ -113,6 +113,8 @@
   .cc-transcript .fg-code { --fg-code-radius: 10px; }
   .cc-transcript .fg-code--single { min-height: 0; border-radius: 10px; }
   .cc-transcript .fg-code--single .fg-code__pre { padding: 9px 8px 9px var(--fg-space-4); }
+  /* (Its Copy is cut at the sheet's edge: for a finger the one line is as high as the finger needs.) */
+  @media (pointer: coarse) { .cc-transcript .fg-code--single .fg-code__pre { padding-block: 12px; } }
   .cc-transcript .fg-tool-step__body:not(:has(> .fg-tool-step)) { padding-inline-start: 0; }
   .cc-transcript .fg-tool-step__body > :is(.fg-diff, .fg-code), .cc-transcript .fg-tool-step__section > :is(.fg-tool-step__well, .fg-cmdline) { margin-inline: calc(-1 * var(--fg-space-4)); border-radius: 10px; }
   .cc-transcript .fg-tool-step__section > .fg-cmdline { padding-inline-start: var(--fg-space-4); }
