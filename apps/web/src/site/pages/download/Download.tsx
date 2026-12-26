@@ -80,9 +80,10 @@ export function Download() {
   return (
     <SiteFrame current="/download/" get={(main && downloads[main]) ?? (os === "ios" ? "/app/" : "#all")}>
       <PageHead title="Get NeuralAgent." lead="Free and open source. It updates itself, and your agents keep working while it does.">
-        <Primary rel={rel} main={main} arch={arch} downloads={downloads} none={none} />
+        <Primary rel={rel} main={main} downloads={downloads} none={none} />
       </PageHead>
       <Sheet className="dl">
+        <Know rel={rel} main={main} arch={arch} downloads={downloads} none={none} file={ok && main ? fileName(downloads[main]!) : "NeuralAgent_*.AppImage"} />
         {/* The list stands from the first paint: until the manifest is here (or when it does not come) its links go to
             /download/latest/<kind>, which always answers with the newest build. */}
         {!none && (
@@ -191,49 +192,54 @@ function FirstStart({ os }: { os: Os }) {
   );
 }
 
-/** The visitor's own download, with the one thing they need to know before the first start. The button works before the release
- * server has answered and when it never does: only the version and the date are missing then. */
-function Primary({ rel, main, arch, downloads, none }: { rel: Rel; main: string | null; arch: MacArch; downloads: Record<string, string>; none: boolean }) {
-  const { latest, os, phone } = rel;
-  const kind = KINDS.find((k) => k.kind === main);
+/** The visitor's own download. The button works before the release server has answered and when it never does. */
+function Primary({ rel, main, downloads, none }: { rel: Rel; main: string | null; downloads: Record<string, string>; none: boolean }) {
+  const { os, phone } = rel;
   const href = main ? downloads[main] : undefined;
-  const file = latest && href ? fileName(href) : "NeuralAgent_*.AppImage";
-  const otherMac = main === "mac" ? "mac-intel" : main === "mac-intel" ? "mac" : null;
-
-  let hint: ReactNode = null;
-  if (os === "mac" && main) hint = <>Not notarized yet: the Terminal command below installs it without the macOS prompt.</>;
-  else if (os === "linux" && main) hint = main === "linux" ? <>Make it executable and start it: <code>chmod +x {file} && ./{file}</code></> : <>Install it with <code>{DEB_HINT}</code></>;
-  else if (os === "windows" && main) hint = <>Not code-signed yet, so SmartScreen asks once: choose <B>More info</B>, then <B>Run anyway</B>.</>;
-  else if (os === "android" && main) hint = <>Android asks once to allow installs from your browser. The app tells you when a newer APK is out.</>;
-  else if (os === "ios") hint = <>There is no App Store build. In Safari, open the web remote, tap Share, then <B>Add to Home Screen</B>.</>;
-
   return (
-    <div className="dl-main">
-      <div className="actions">
-        {os === "ios" ? (
-          <a className="pill" href="/app/">Open the web remote</a>
-        ) : href && kind ? (
-          <a className="pill dl-get" href={href}>{os === "android" ? "Get the Android app" : `Download for ${rel.osLabel}`}</a>
-        ) : none ? (
-          <a className="pill" href="/app/">Open the web remote</a>
-        ) : (
-          // An unknown system, or no script: every build is one press away.
-          <a className="pill dl-get" href="#all">{os === "other" ? "Download" : "See every build"}</a>
-        )}
-        {phone && <SendToComputer />}
-        <a className="pill pill--quiet" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it in your browser</a>
-      </div>
-      <p className="dl-small">
-        {none ? "No builds are published yet. The web remote runs in any browser." : href && kind ? <>{latest ? `Version ${latest.version}, ${shortDate(latest.pub_date)}. ` : "The newest version. "}{kind.detail.replace(" \u00b7 ", ", ")}.</> : os === "ios" ? "The newest version, in your browser." : "For macOS, Windows, Linux and Android."}
-        {otherMac && downloads[otherMac] && (
-          <>
-            {" "}
-            {/* Browsers other than Chrome cannot tell the two apart. */}
-            {arch === "unknown" || otherMac === "mac" ? <a href={downloads[otherMac]}>{otherMac === "mac-intel" ? "Get it for an Intel Mac" : "Get it for Apple silicon"}</a> : null}
-          </>
-        )}
-      </p>
-      {hint && <p className="dl-small dl-hint">{hint}</p>}
+    <div className="actions">
+      {os === "ios" ? (
+        <a className="pill" href="/app/">Open the web remote</a>
+      ) : href ? (
+        <a className="pill dl-get" href={href}>{os === "android" ? "Get the Android app" : `Download for ${rel.osLabel}`}</a>
+      ) : none ? (
+        <a className="pill" href="/app/">Open the web remote</a>
+      ) : (
+        // An unknown system, or no script: every build is one press away.
+        <a className="pill dl-get" href="#all">{os === "other" ? "Download" : "See every build"}</a>
+      )}
+      {phone && <SendToComputer />}
+      <a className="pill pill--quiet" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it in your browser</a>
     </div>
   );
+}
+
+/** What the button brings, in one line (without the release server only the version and the date are missing), and the one thing to
+ * know before the first start. */
+function Know({ rel, main, arch, downloads, none, file }: { rel: Rel; main: string | null; arch: MacArch; downloads: Record<string, string>; none: boolean; file: string }) {
+  const { latest, os } = rel;
+  const kind = KINDS.find((k) => k.kind === main);
+  const otherMac = main === "mac" ? "mac-intel" : main === "mac-intel" ? "mac" : null;
+  // Only Chromium can tell the two kinds of Mac apart.
+  const other = otherMac && downloads[otherMac] && (arch === "unknown" || main === "mac-intel") ? otherMac : null;
+  const say = hint(os, main, file);
+  return (
+    <div className="edge dl-know">
+      <p>
+        <b>{none ? "No builds are published yet." : latest ? `Version ${latest.version}, ${shortDate(latest.pub_date)}.` : "The newest version."}</b>{" "}
+        {none ? "The web remote runs in any browser." : kind ? `${kind.detail.replace(" \u00b7 ", ", ")}.` : os === "ios" ? null : "For macOS, Windows, Linux and Android."}
+        {other && <> <a href={downloads[other]}>{other === "mac-intel" ? "Get it for an Intel Mac" : "Get it for Apple silicon"}</a></>}
+      </p>
+      {say && <p>{say}</p>}
+    </div>
+  );
+}
+
+function hint(os: Os, main: string | null, file: string): ReactNode {
+  if (os === "mac" && main) return <>Not notarized yet: the Terminal command below installs it without the macOS prompt.</>;
+  if (os === "linux" && main) return main === "linux" ? <>Make it executable and start it: <code>chmod +x {file} && ./{file}</code></> : <>Install it with <code>{DEB_HINT}</code></>;
+  if (os === "windows" && main) return <>Not code-signed yet, so SmartScreen asks once: choose <B>More info</B>, then <B>Run anyway</B>.</>;
+  if (os === "android" && main) return <>Android asks once to allow installs from your browser. The app tells you when a newer APK is out.</>;
+  if (os === "ios") return <>There is no App Store build. In Safari, open the web remote, tap Share, then <B>Add to Home Screen</B>.</>;
+  return null;
 }

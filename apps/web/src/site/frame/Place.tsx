@@ -35,18 +35,23 @@ export function Place() {
   return <div className="place" aria-hidden="true">{hours.map((h, i) => <Sky key={h} of={h} first={i === 0} />)}</div>;
 }
 
-/** A slab of glass: a polished edge with light in it and, inside, the frosted face. */
-export function Glass({ children, className }: { children: ReactNode; className?: string }) {
+/** What lies in a slab: the landscape as it looks through frosted glass, at its own place in the window. */
+export function GlassBack() {
   const hours = useContext(Hours);
   return (
-    <div className={`slab${className ? ` ${className}` : ""}`}>
-      <div className="slab__back" aria-hidden="true">
-        <div className="place">{hours.map((h) => <Sky key={h} of={h} soft />)}</div>
-      </div>
-      {children}
+    <div className="slab__back" aria-hidden="true">
+      <div className="place">{hours.map((h) => <Sky key={h} of={h} soft />)}</div>
     </div>
   );
 }
+
+/** A slab of glass: a polished edge with light in it and, inside, the frosted face. */
+export const Glass = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <div className={`slab${className ? ` ${className}` : ""}`}>
+    <GlassBack />
+    {children}
+  </div>
+);
 
 /** Dense glass with a page's text on it. What stands inside takes the ink of the glass, and `cqi` is a share of the sheet. */
 export const Sheet = ({ children, className }: { children: ReactNode; className?: string }) => (

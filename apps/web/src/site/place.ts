@@ -8,7 +8,7 @@ export type Hour = "noon" | "golden" | "blue" | "night" | "dawn";
 export type Look = "light" | "dark";
 
 /** The upper sky is a little deeper than photographed, as through a graduated filter: white words need 4.5:1 on it. */
-const veil = (top: number, middle: number, land: number) => `linear-gradient(rgb(4 14 40 / ${top}), rgb(4 14 40 / ${middle}) 42%, rgb(4 14 40 / ${land}) 72%)`; // token-ok
+const veil = (top: number, middle: number, land: number) => `linear-gradient(rgb(4 14 40 / ${top}), rgb(4 14 40 / ${middle}) 48%, rgb(4 14 40 / ${land}) 74%)`; // token-ok
 /** The same upright, where words reach further down the sky: even down to `end`, clear at `clear`. */
 const tallVeil = (deep: number, end: string, clear: string, land = 0.06) => `linear-gradient(rgb(4 14 40 / ${deep}), rgb(4 14 40 / ${deep}) ${end}, rgb(4 14 40 / ${land}) ${clear})`; // token-ok
 
@@ -47,18 +47,18 @@ const TOKENS: Record<Look, Record<string, string>> = {
     "sky-btn": "#fff", "sky-btn-over": "#e6ecf6", "sky-btn-ink": "#10203c", // token-ok
     "sky-quiet": "rgb(9 24 56 / 0.24)", "sky-quiet-over": "rgb(9 24 56 / 0.4)", "sky-quiet-line": "rgb(255 255 255 / 0.5)", // token-ok
     // Glass with a part of the app on it, dense glass with text on it, glass as wide as a line of marks.
-    "glass-app": "rgb(240 244 252 / 0.62)", "glass-card": "rgb(240 244 252 / 0.76)", "glass-sheet": "rgb(247 249 253 / 0.88)", "glass-row": "rgb(20 24 58 / 0.34)", // token-ok
+    "slab-app": "rgb(240 244 252 / 0.62)", "slab-card": "rgb(240 244 252 / 0.76)", "slab-sheet": "rgb(247 249 253 / 0.88)", "slab-row": "rgb(20 24 58 / 0.44)", // token-ok
     // The polished edge: how much light is in it, and its two lit lines.
-    "glass-rim": "linear-gradient(155deg, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.2) 28%, rgb(255 255 255 / 0.12) 66%, rgb(255 255 255 / 0.46))", // token-ok
-    "glass-line": "rgb(255 255 255 / 0.7)", "glass-inner": "rgb(255 255 255 / 0.6)", // token-ok
-    "glass-shadow": "0 2px 6px rgb(4 10 26 / 0.16), 0 28px 60px -18px rgb(4 10 26 / 0.46), 0 70px 120px -50px rgb(4 10 26 / 0.55)", // token-ok
+    "slab-rim": "linear-gradient(155deg, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.2) 28%, rgb(255 255 255 / 0.12) 66%, rgb(255 255 255 / 0.46))", // token-ok
+    "slab-line": "rgb(255 255 255 / 0.7)", "slab-inner": "rgb(255 255 255 / 0.6)", // token-ok
+    "slab-shadow": "0 2px 6px rgb(4 10 26 / 0.16), 0 28px 60px -18px rgb(4 10 26 / 0.46), 0 70px 120px -50px rgb(4 10 26 / 0.55)", // token-ok
     "on-ink": "#15181f", "on-soft": "#434956", "on-faint": "#596070", "on-line": "rgb(16 24 48 / 0.14)", "on-fill": "rgb(16 28 60 / 0.07)", "on-link": "#0a53b0", // token-ok
     "on-btn": "#10203c", "on-btn-over": "#22365c", "on-btn-ink": "#fff", // token-ok
   },
   dark: {
-    "glass-app": "rgb(10 14 28 / 0.6)", "glass-card": "rgb(10 14 28 / 0.56)", "glass-sheet": "rgb(11 15 28 / 0.82)", // token-ok
-    "glass-rim": "linear-gradient(155deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.1) 28%, rgb(255 255 255 / 0.05) 66%, rgb(255 255 255 / 0.24))", // token-ok
-    "glass-line": "rgb(255 255 255 / 0.42)", "glass-inner": "rgb(255 255 255 / 0.26)", // token-ok
+    "slab-app": "rgb(10 14 28 / 0.6)", "slab-card": "rgb(10 14 28 / 0.56)", "slab-sheet": "rgb(11 15 28 / 0.82)", // token-ok
+    "slab-rim": "linear-gradient(155deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.1) 28%, rgb(255 255 255 / 0.05) 66%, rgb(255 255 255 / 0.24))", // token-ok
+    "slab-line": "rgb(255 255 255 / 0.42)", "slab-inner": "rgb(255 255 255 / 0.26)", // token-ok
     "on-ink": "#f4f6fb", "on-soft": "#bcc3d2", "on-faint": "#a0a8b8", "on-line": "rgb(255 255 255 / 0.15)", "on-fill": "rgb(255 255 255 / 0.09)", "on-link": "#93c2ff", // token-ok
     "on-btn": "#fff", "on-btn-over": "#dfe5f0", "on-btn-ink": "#10203c", // token-ok
   },

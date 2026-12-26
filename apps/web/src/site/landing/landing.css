@@ -18,7 +18,7 @@
 .done { --tint: rgb(10 16 34 / 0.5); width: min(100%, 400px); } /* token-ok: glass at night, in light and dark */
 
 /* The agents' marks, cut into one bar of glass. */
-.dock { --tint: var(--glass-row); --r: 32px; width: 100%; max-width: 420px; color: #fff; } /* token-ok */
+.dock { --tint: var(--slab-row); --r: 32px; width: 100%; max-width: 420px; color: #fff; } /* token-ok */
 .dock ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 26px 0; padding: 30px 12px 26px; }
 .dock li { display: grid; flex: 0 0 33.33%; align-content: start; justify-items: center; gap: 11px; font-size: 13px; line-height: 1.2; letter-spacing: -0.004em; white-space: nowrap; }
 .dock li > span:first-child { width: 32px; height: 32px; filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.28)) drop-shadow(0 -1px 0 rgb(6 8 30 / 0.55)); } /* token-ok: the two sides of a cut */
@@ -26,7 +26,7 @@
 
 @media (min-width: 700px) {
   .screen :is(h1, h2) { font-size: clamp(60px, 9vw, 84px); }
-  .window { --tint: var(--glass-app); width: min(100%, 900px); --r: 30px; --rim: 8px; }
+  .window { --tint: var(--slab-app); width: min(100%, 900px); --r: 30px; --rim: 8px; }
   .card { width: 440px; }
   .dock { max-width: 660px; }
   .dock li { flex-basis: 20%; }

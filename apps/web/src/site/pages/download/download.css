@@ -1,11 +1,11 @@
 /* /download/. Sizes by the sheet's own width (container page). */
 .dl-b { font-weight: 600; }
-.dl-main { display: grid; gap: 10px; justify-items: center; width: 100%; }
-.dl-main .dl-get { min-width: 212px; }
-.dl-small { margin-top: 8px; font-size: 15px; line-height: 1.47; letter-spacing: -0.006em; text-wrap: balance; }
-.dl-small a { display: inline-block; padding-block: 12px; margin-block: -12px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; white-space: nowrap; }
-.dl-hint { max-width: 38em; margin-top: -8px; }
-.dl-hint code { background: var(--sky-quiet); }
+.dl-get { min-width: 212px; }
+/* What the button brings: the first lines of the sheet, over a hairline. */
+.dl-know { margin-bottom: clamp(32px, 5cqi, 52px); color: var(--soft); font-size: 17px; line-height: 1.5; text-wrap: pretty; }
+.dl-know b { color: var(--ink); }
+.dl-know a { display: inline-block; padding-block: 10px; margin-block: -10px; }
+.dl-know::after { content: ""; display: block; margin-top: clamp(24px, 4cqi, 36px); border-bottom: 1px solid var(--line); }
 .dl-block > .pg-actions { margin-top: 28px; }
 
 /* Builds */

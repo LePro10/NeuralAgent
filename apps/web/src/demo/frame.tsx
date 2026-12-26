@@ -82,7 +82,19 @@ function silence(): void {
   if (window.parent !== window) (window as { AudioContext?: unknown }).AudioContext = undefined;
 }
 
+/**
+ * `ground=clear`: the window of the /demo/ page stands in glass. As in the installed app on a Mac, what lies between its panels is
+ * not painted; the page around the frame shows the landscape there (stage.tsx). Every panel keeps its own paper.
+ */
+function clearGround(): void {
+  const s = document.createElement("style");
+  s.textContent = `html, body, #root, #root > div, .fg-app, .na-desk, .na-window { background: transparent !important } .na-wallpaper, .fg-app::before, .fg-app::after { display: none !important }`;
+  document.head.append(s);
+}
+
 export async function bootFrame(q: URLSearchParams): Promise<void> {
+  document.getElementById("site")?.remove(); // the page's own place and header, which this frame does not show
+  if (q.get("ground") === "clear") clearGround();
   holdFocus();
   silence();
   lightTerminals();

@@ -60,10 +60,10 @@ def grade(n,scale=1):
     if n=='golden':                                  # near the sun: apricot, not lemon (red runs into the end of the scale before green does)
         r=v[...,:1]; w=smooth(.30,.95,r); v=v*(1-w)+w*r*np.array([1,.66,.33],'f4')
     v=np.where(v<.0031308,v*12.92,1.055*v**(1/2.4)-.055)
-    if n=='golden':                                  # the sun itself is white
+    if n=='golden':                                  # the sun itself: warm, or it turns into a grey spot under the veil of the page
         raw=np.nan_to_num(np.load(f"v-{g['s']}.npy").astype('f4'),nan=6e4,posinf=6e4)
         raw=(raw[::scale,::scale] if scale>1 else raw).max(-1,keepdims=True)*(y<.62)
-        w=smooth(np.log(150),np.log(6000),np.log(raw+1e-3)); v=v*(1-w)+np.array([1,.97,.86],'f4')*w
+        w=smooth(np.log(150),np.log(6000),np.log(raw+1e-3)); v=v*(1-w)+np.array([1,.86,.56],'f4')*w
     return v*255
 
 OFF={'qwantani_noon':0,'qwantani_sunset':67.8,'qwantani_dusk_2':72.9,'qwantani_moonrise':-96.8}   # each panorama begins elsewhere

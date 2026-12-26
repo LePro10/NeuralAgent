@@ -26,17 +26,17 @@
 /* ── Glass ───────────────────────────────────────────────────────────────────────────────────────────────────────
    A slab: the landscape behind it, blurred beforehand (frame/Place.tsx), a polished edge with light in it (`--rim` wide), and the
    frosted face. `--tint` is the face, `--r` the outer corner. */
-.slab { --tint: var(--glass-card); --r: var(--r-card); position: relative; isolation: isolate; border-radius: var(--r); box-shadow: var(--glass-shadow); }
+.slab { --tint: var(--slab-card); --r: var(--r-card); position: relative; isolation: isolate; border-radius: var(--r); box-shadow: var(--slab-shadow); }
 .slab__back { position: absolute; z-index: -1; inset: 0; clip-path: inset(0 round var(--r)); }
 .slab__back .sky::after { opacity: 0.55; }
-.slab__back::before { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: var(--r); background: var(--glass-rim); box-shadow: inset 0 0 0 0.5px var(--glass-line), inset 0 1px 0 var(--glass-line); }
-.slab__back::after { content: ""; position: absolute; z-index: 2; inset: var(--rim); border-radius: calc(var(--r) - var(--rim)); background: var(--tint); box-shadow: inset 0 0 0 0.5px var(--glass-inner), inset 0 1px 0 var(--glass-inner); }
+.slab__back::before { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: var(--r); background: var(--slab-rim); box-shadow: inset 0 0 0 0.5px var(--slab-line), inset 0 1px 0 var(--slab-line); }
+.slab__back::after { content: ""; position: absolute; z-index: 2; inset: var(--rim); border-radius: calc(var(--r) - var(--rim)); background: var(--tint); box-shadow: inset 0 0 0 0.5px var(--slab-inner), inset 0 1px 0 var(--slab-inner); }
 .slab > picture { display: block; margin: var(--rim); overflow: hidden; border-radius: calc(var(--r) - var(--rim)); }
 .slab img { width: 100%; height: auto; }
 .slab__back .sky img { height: 100%; }
 
 /* A sheet: the page's text, on glass so dense that it can be read for an hour. */
-.sheet { --tint: var(--glass-sheet); --r: var(--r-sheet); --edge: clamp(20px, 6.4vw, 84px);
+.sheet { --tint: var(--slab-sheet); --r: var(--r-sheet); --edge: clamp(20px, 6.4vw, 84px);
   --ink: var(--on-ink); --soft: var(--on-soft); --faint: var(--on-faint); --line: var(--on-line); --fill: var(--on-fill); --link: var(--on-link);
   --btn: var(--on-btn); --btn-over: var(--on-btn-over); --btn-ink: var(--on-btn-ink); --quiet: var(--on-fill); --quiet-over: var(--on-line); --quiet-line: transparent;
   width: min(100% - 2 * clamp(10px, 2.8vw, 64px), var(--sheet-width)); margin-inline: auto; color: var(--ink); }
@@ -103,7 +103,7 @@
 @keyframes na-go { to { opacity: 0; } }
 @keyframes na-come { from { opacity: 0; translate: 0 10px; } }
 
-@media (prefers-reduced-transparency: reduce) { :root { --glass-app: #eef2f9; --glass-card: #eef2f9; --glass-sheet: #f7f9fd; --glass-row: #1b2040; } } /* token-ok */
-@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) { :root { --glass-app: #101523; --glass-card: #101523; --glass-sheet: #0b0f1c; } } /* token-ok */
+@media (prefers-reduced-transparency: reduce) { :root { --slab-app: #eef2f9; --slab-card: #eef2f9; --slab-sheet: #f7f9fd; --slab-row: #1b2040; } } /* token-ok */
+@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) { :root { --slab-app: #101523; --slab-card: #101523; --slab-sheet: #0b0f1c; } } /* token-ok */
 @media (prefers-reduced-motion: reduce) { .sky { transition: none !important; } }
 @media print { .place { display: none; } .page { --ink: black; --soft: black; } }

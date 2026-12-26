@@ -53,8 +53,9 @@
             var narrow = window.innerWidth < 900 || window.innerHeight < 500 || (matchMedia("(pointer: coarse)").matches && window.innerWidth < 1100);
             h.dataset.stage = narrow ? "full" : "wide";
             h.dataset.appearance = look.appearance;
-            h.dataset.fgTheme = look.appearance;
-            h.style.colorScheme = look.appearance;
+            // The page around the app is a sky, dark at every hour; the app inside has the look itself.
+            h.dataset.fgTheme = "dark";
+            h.style.colorScheme = "dark";
           }
         } catch (e) {}
       })();
@@ -62,8 +63,6 @@
     <!-- Link previews read the first theme-color: the brand accent. Browsers run the script and keep the dark one(s) below. -->
     <meta name="theme-color" content="#b9d3ff" id="embed-color" />
     <script>document.getElementById("embed-color").remove()</script>
-    <meta name="theme-color" content="#131a3d" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#f2f3f5" media="(prefers-color-scheme: light)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
