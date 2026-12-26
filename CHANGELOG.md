@@ -15,7 +15,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **A new look, calm and clear.** Agents, pages and the prompt bar are plain surfaces; glass is for what floats: menus, search and dialogs. In a wall the agent that needs you stands out.
 - **A new chat and prompt bar.** Every control has a fixed place, questions come as one card, files and long pastes as chips. New words are uncovered by a light that travels over them.
 - **Your agents by name** in the sidebar and in Cmd+K, which also starts agents and opens files. Cmd+J jumps to the next one that needs you.
-- **All thirteen agents with their own mark**, wherever you choose or read one.
+- **Every agent has its real mark:** Cursor, Copilot, Grok, Amp, Droid, Kimi, Qwen, Antigravity and Aider too.
 - **A quick first start:** NeuralAgent says when no coding agent is there, offers Claude Code, and finds one you install yourself.
 - **PDF, sound and film open in the desktop app**, and a link to a file in a chat opens it beside the chat.
 - **Connect your own NeuralCore (optional)** and search your notes or mail from Cmd+K.

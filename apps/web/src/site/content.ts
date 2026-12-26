@@ -8,7 +8,7 @@ export const MAIL = "agent@neuralhub.dev";
 export const GITHUB = "https://github.com/LePro10/NeuralAgent";
 export const INSTALL_CMD = "curl -fsSL https://agent.neuralhub.dev/install.sh | sh";
 
-/** The 13 agent CLIs in catalog order (crates/na-daemon/src/catalog.rs). `id` is the AgentGlyph engine id. */
+/** The 13 agent CLIs in catalog order (crates/na-daemon/src/catalog.rs). `id` is also the id of its mark (packages/ui/ui/lib/agentMarks.ts). */
 export const AGENTS = [
   { id: "claude", name: "Claude Code", cmd: "claude" },
   { id: "codex", name: "Codex", cmd: "codex" },

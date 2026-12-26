@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (968 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (962 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -211,7 +211,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **platforms.ts** (75) — The builds the release manifest can contain (`/api/releases/latest` → `downloads`, keys from · `interface Kind, KINDS, listKinds(), type MacArch, useMacArch(), primaryKind(), fileName(), WEB_REMOTE`
 
 ## apps/web/src/site/pages/features/
-- **Features.tsx** (59) — /features/: everything the app does, in plain lines, and the questions people ask (content/faq.ts; the same s… · `Features()`
+- **Features.tsx** (60) — /features/: everything the app does, in plain lines, and the questions people ask (content/faq.ts; the same s… · `Features()`
 
 ## apps/web/src/site/pages/legal/
 - **Legal.tsx** (59) — /imprint/, /privacy/, /terms/: a calm, well-set document. The wording is in content.tsx and stays as it is. · `Legal()`
@@ -227,6 +227,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **PageHead.tsx** (22) — The head every page starts with, on the page's one left edge: a title, a line under it, what can be done here. · `PageHead(), Column()`
 
 ## apps/web/src/site/ui/
+- **AgentMark.tsx** (8) — An agent CLI's real mark, drawn into the page's HTML when the site is built: the same shapes as in the app · `AgentMark()`
 - **hit.ts** (51) — Cookieless visit counting (docs/notes/insights.md): one anonymous beacon per page view to the · `downloadKind(), countVisits()`
 - **release.ts** (70) — The visitor's system and the latest release. No React in here: the plain pages use it as it is (client.ts); t… · `interface Latest, type Os, detectOs(), OS_LABEL, isMobileOs, type ReleaseStatus, interface ReleaseState, release(), interface Cta, cta(), shortDate()`
 - **useRelease.ts** (14) — release.ts for the pages React runs. The first render is the one of the static HTML: an unknown system, no re… · `useRelease()`
@@ -363,8 +364,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **AccountRow.tsx** (36) — The person at the foot of the desktop sidebar: portrait (Google/GitHub photo when the relay · `AccountRow()`
 - **AddWorkspace.tsx** (398) — "Add workspace": a library Dialog that opens on the folders of this computer. That is what nearly · `sshLabel, sameHost, parseHost(), addWorkspaceFlow(), changeFolderFlow(), AddWorkspaceSheet()`
 - **AgentCatalog.tsx** (33) — "Install agents…" from anywhere (`useCatalogSheet().setOpen(true)`) opens Settings → Agents · `AgentCatalog()`
-- **AgentGlyph.tsx** (36) — `AgentGlyph(), GlyphTile()`
-- **AgentLogo.tsx** (125) — The mark of the CLI behind an agent profile: Anthropic's Claude mark (Claude Code), OpenAI's · `type AgentLogoId, agentLogoId(), interface AgentLogoProps, AgentLogo(), agentLogoName`
+- **AgentLogo.tsx** (57) — The mark of the CLI behind an agent profile, for every agent of the catalog, and a terminal symbol for · `interface AgentLogoProps, AgentLogo()`
 - **AgentsDashboard.tsx** (187) — Desktop: the Agents page, the app's start page. It answers one question: who wants me, what are · `AgentsDashboard()`
 - **BrowserPane.tsx** (300) — A page next to the agents, usually the dev server of the app an agent is building: the address row · `BrowserPane()`
 - **CallAudioToggle.tsx** (26) — Earpiece / speaker switch among the call controls. Hidden where the browser cannot choose. · `CallAudioToggle()`
@@ -388,7 +388,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **TerminalView.tsx** (530) — One xterm.js view of a daemon session. The daemon holds the real terminal; this view attaches · `isAppShortcut(), TerminalView()`
 - **UpdateBadge.tsx** (85) — The running version, which becomes the Update action when a new one is out (lib/updates.ts). · `UpdateBadge()`
 - **UpdateDialog.tsx** (107) — "Version X is ready": what changed since this version, Install now / Later (desktop) or Reload · `UpdateDialog()`
-- **UsagePage.tsx** (331) — Usage answers three questions in this order: how much of my plan is left, when does it come back, · `UsagePage()`
+- **UsagePage.tsx** (335) — Usage answers three questions in this order: how much of my plan is left, when does it come back, · `UsagePage()`
 - **VoiceHud.tsx** (95) — `type VoiceLevelSource, VoiceHud()`
 - **WorkspaceView.tsx** (311) — The workspace (D96, the heart of the desktop app): its bar in the window toolbar (tabs and the · `WorkspaceView`
 - **ZoomControl.tsx** (96) — Desktop interface size: applies the chosen size to the window's web view and handles the zoom · `ZoomControl()`
@@ -398,8 +398,6 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **StartRows.tsx** (76) — "Start an agent", one tap, under a list of agents. In a project the rows are the installed · `StartRows()`
 - **board.test.ts** (75)
 - **board.ts** (71) — The desktop's Agents page: the phone's inbox (lib/inbox.ts) laid out for a big screen. Same · `interface Board, boardOf(), interface ProjectChoice, projectsOf(), shownProject, fold(), holdPlaces`
-- **rows.tsx** (289) — One agent as a row, the same on the phone and on the desktop's Agents page (AgentList.tsx): the · `interface AgentRowProps, AgentRow()`
-- **rows.tsx** (289) — One agent as a row, the same on the phone and on the desktop's Agents page (AgentList.tsx): the · `interface AgentRowProps, AgentRow()`
 - **rows.tsx** (289) — One agent as a row, the same on the phone and on the desktop's Agents page (AgentList.tsx): the · `interface AgentRowProps, AgentRow()`
 - **said.test.ts** (40)
 - **said.ts** (40) — What an agent's row says under its title (agents/rows.tsx, the phone's agent screen). Pure, so · `saidLine(), workingLine(), liveWords()`
@@ -424,8 +422,6 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## packages/app/src/components/claude/
 - **ChatScroll.tsx** (345) — Where a conversation scrolls (main chat or a subagent's). · `interface ChatScrollHandle, interface ChatScrollProps, classicBars(), ChatScroll`
 - **ClaudeView.tsx** (479) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
-- **ClaudeView.tsx** (479) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
-- **ClaudeView.tsx** (479) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
 - **Composer.tsx** (682) — The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the · `interface ComposerProps, Composer`
 - **Gate.tsx** (607) — What the CLI asks right now, as ONE Gate for the composer's `gate` slot: a permission, a · `interface GateInput, interface Gate, useGate(), RequestBody()`
 - **Images.tsx** (594) — Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under · `ImageSidContext, ImageAgentContext, interface Pic, GalleryContext, Thumb(), NoImage(), Pictures, Viewer()`
@@ -435,8 +431,6 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **Steps.tsx** (233) — The steps between two texts as the library's tool rows: one calm line per call (`ToolStep`: · `PermissionReceiptLine(), ToolRow, StepRun, EditRows()`
 - **SubagentView.tsx** (123) — A subagent's own transcript, laid over the conversation: a bar ("‹ Conversation / Explore · `taskOfRef(), SubagentView()`
 - **Subagents.tsx** (88) — Subagents in the transcript: the library's `SubagentCard` per Agent call (type, task, live · `interface AgentRef, TasksContext, AgentCards()`
-- **Transcript.tsx** (473) — The conversation as the library's agent transcript: one document that reads top to bottom. · `time, useEntries(), interface Activity, Transcript`
-- **Transcript.tsx** (473) — The conversation as the library's agent transcript: one document that reads top to bottom. · `time, useEntries(), interface Activity, Transcript`
 - **Transcript.tsx** (473) — The conversation as the library's agent transcript: one document that reads top to bottom. · `time, useEntries(), interface Activity, Transcript`
 - **actions.ts** (217) — Things the Claude view does to the CLI by typing keys into its terminal: answer menus, · `interface Keys, guarded, pressKey(), serverActions, act(), sendPrompt, runKeys(), STOP_AGENTS, interrupt, shellSteps(), memoryPrompt, inputMode(), type Armed, typedMode()` +13
 - **anchor.ts** (51) — For a scroller that is not ours (the phone shell's; a pane has `readingPlace.ts`): keeps the reader's · `interface Anchor, LINES, holdLine(), moved()`
@@ -595,7 +589,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **NewTab.tsx** (75) — "New tab" (⌘T, the tab strip's "+", a tab's menu): a small dialog that asks what the tab starts · `NewTabDialog()`
 - **PaneDrag.tsx** (109) — Dragging a pane by its header: onto another pane's middle the two change places, onto one of its edges the · `startPaneDrag(), DragGhost()`
 - **RenameTab.tsx** (22) — "Rename tab…": one field. · `RenameTabDialog()`
-- **WorkspaceBar.tsx** (363) — The workspace's part of the window toolbar (DesktopApp's slot, via <InToolbar>): · `TAB_PREFIX, WorkspaceBar(), TipText()`
+- **WorkspaceBar.tsx** (364) — The workspace's part of the window toolbar (DesktopApp's slot, via <InToolbar>): · `TAB_PREFIX, WorkspaceBar(), TipText()`
 - **agents.test.ts** (40)
 - **agents.ts** (69) — Which agent a new pane offers first (the launcher in an empty pane and the toolbar's "New agent" · `lastUsedProfile(), orderAgents(), dedupeAgents(), choiceDetails()`
 - **crashReason.test.ts** (24)
@@ -847,6 +841,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **Wallpaper.tsx** (47) — The wallpaper behind the window and the phone (R9), drawn as the first child of `FluidApp`: · `wallpaperTile, useWallpaperUrl(), Wallpaper()`
 
 ## packages/ui/ui/lib/
+- **agentMarks.test.ts** (52) — Agents of the catalog that show the terminal symbol, each with its reason (no usable mark, not allowed, …).
+- **agentMarks.ts** (159) — The real marks of the agent CLIs, as plain data: paths on a 24-unit grid and their colours. No React and no · `type MarkColor, interface MarkShape, interface AgentMark, AGENT_MARKS, type AgentMarkId, agentMarkId(), type MarkTone, markFill(), agentMarkSvg()`
 - **aiLight.ts** (21) — The AI light for this surface (design.ts): what was chosen in Settings, else the default of the desktop or · `useLight(), useAiLight()`
 - **chrome.test.ts** (63)
 - **chrome.ts** (97) — Pure rules behind the phone chrome (keyboard, hide-on-scroll, toasts), kept free of · `type KeyboardPlatform, interface ViewportSample, interface KeyboardState, KB_MIN, keyboardState(), detectPlatform(), interface ScrollSample, interface HideState, HIDE_START, hideStep(), neighbour()`
@@ -921,7 +917,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **wv.mjs** (21) — Evaluate JS in the Android app's WebView over raw CDP and print the result + recent console.
 
 ## scripts/dev/ask/
-- **check.mjs** (1770) — Attacks on a yes to an agent: everything here once let something run that nobody had read, or
+- **check.mjs** (1773) — Attacks on a yes to an agent: everything here once let something run that nobody had read, or
 - **cli.mjs** (186) — Stand-in for the Claude CLI: draws its dialogs like the real one, fires the real hooks, and
 - **kit.mjs** (277) — The stage for the checks of a yes: a test daemon with stand-in Claude sessions (cli.mjs), the UI · `connect, sleep, HOME, PORT, alone(), stage(), extra(), end(), frozen(), ctl, logs(), waitLog(), answers, yes` +21
 - **pdf.mjs** (64) — A PDF of a project whose link leads to a page that wants the whole window: the file has to come back, and the
@@ -948,14 +944,12 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **palette.mjs** (162) — The command palette (cmd+K): comes up whole, finds, goes there, and leaves nothing behind. · `cases`
 - **panes.mjs** (417) — The wall: split, close, zoom, divider, dragging a pane. A pane is one thing: it is never built again, · `FRONT, tiles, focused, rest, onceTogether(), go, cases`
 - **permission.mjs** (466) — What Claude asks, on the bar: a tool, a change, a plan, questions, the CLI's own menus, tight places. · `cases`
-- **permission.mjs** (466) — What Claude asks, on the bar: a tool, a change, a plan, questions, the CLI's own menus, tight places. · `cases`
-- **permission.mjs** (466) — What Claude asks, on the bar: a tool, a change, a plan, questions, the CLI's own menus, tight places. · `cases`
 - **pickers.mjs** (269) — What the prompt bar opens: the `/` and `@` lists, mode, model, context, usage, tasks, rewind. · `cases`
 - **pictures.mjs** (224) — Pictures in the chat, the viewer over it, and the switch between chat and terminal. · `cases`
 - **preview.mjs** (196) — The preview: a page beside the agents, from a server of our own. · `cases`
 - **prompt.mjs** (272) — The prompt bar: typing, drafts, attachments, dictation, the queue. · `cases`
 - **settings.mjs** (554) — Settings: the window and every section in it but Voice (voice.mjs) and About (about.mjs). · `title, isOpen, open(), shut(), rests, says, question, answered, pick, yes, press, cases`
-- **shell.mjs** (466) — The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark. · `PLACE, wholeAllTheWay(), rest, FLOAT, leaves(), inPlace, comesAsOne(), cases`
+- **shell.mjs** (483) — The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark. · `PLACE, wholeAllTheWay(), rest, FLOAT, leaves(), inPlace, comesAsOne(), cases`
 - **sidebar.mjs** (307) — The sidebar: pages, workspaces and their agents, the menus of its rows, search, Add workspace, the account. · `cases`
 - **steps.mjs** (281) — What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrot… · `cases`
 - **tabs.mjs** (225) — The workspace's bar: tabs, their dialogs and menus, Layout, New agent, the branch. · `AGENT, STOP, inPane, calm, whole, cases`

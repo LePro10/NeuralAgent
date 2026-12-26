@@ -31,6 +31,7 @@ import { compact, duration, money } from "../lib/format";
 import { useRemembered } from "../lib/remember";
 import { useClient, useDaemon } from "../lib/store";
 import { useWindowState } from "./workspace/windowState";
+import { AgentLogo } from "./AgentLogo";
 import { agentTime, ago, costByDay, costText, engineName, groupBy, leftPercent, limitState, limitsByEngine, modelName, resetsIn, tokenSum, totalsOf, unpricedModels, type EngineLimits, type Group } from "./usage/usage";
 
 type Range = "1" | "7" | "30";
@@ -236,7 +237,10 @@ function Limits({ of, now }: { of: EngineLimits; now: number }) {
   return (
     <div className="na-usage__engine">
       <p className="na-usage__from">
-        <strong>{of.name}</strong>
+        <strong>
+          <AgentLogo engine={of.engine} size={16} tone="mono" />
+          {of.name}
+        </strong>
         <span>{stale ? `Last heard from ${ago(of.updatedAt, now)}. Send a message in one of its agents to update.` : `Updated ${ago(of.updatedAt, now)}`}</span>
       </p>
       <ul className="na-usage__limits">
@@ -283,7 +287,7 @@ function Ranked({ title, groups, agent }: { title: string; groups: Group[] | nul
           <li key={g.key} className="na-usage__row">
             <span className="na-usage__name" title={g.label}>
               {g.label}
-              {agent && g.engine && <span className="na-usage__agent">{engineName(g.engine)}</span>}
+              {agent && g.engine && <span className="na-usage__agent"><AgentLogo engine={g.engine} size={12} tone="mono" />{engineName(g.engine)}</span>}
             </span>
             <span className="na-usage__amount">{costText(g, money)}</span>
             {/* (A share of itself says nothing.) */}

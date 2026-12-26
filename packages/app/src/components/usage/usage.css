@@ -56,6 +56,13 @@
   color: var(--fg-label);
   font-size: var(--fg-text-subhead);
 }
+/* The agent's mark stands in the line of its name. */
+.na-usage__from svg,
+.na-usage__agent svg {
+  display: inline-block;
+  margin-inline-end: var(--fg-space-1);
+  vertical-align: -0.15em;
+}
 .na-usage__engine {
   display: flex;
   flex-direction: column;

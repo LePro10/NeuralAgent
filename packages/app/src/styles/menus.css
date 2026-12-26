@@ -14,3 +14,8 @@
     max-height: calc(var(--fg-vv-h, 100dvh) - 2 * max(16px, 46px / var(--na-zoom, 1)));
   }
 }
+
+/* The lit row is the accent colour, and a blue mark would vanish on it: there an agent's mark is ink. */
+.fg-list__row.is-active [data-logo] path {
+  fill: currentColor;
+}
