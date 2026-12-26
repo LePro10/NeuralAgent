@@ -128,6 +128,10 @@ export const cases = [
     name: "the first menu: New agent opens with its rows, closes with Escape and by a click beside it",
     fresh: true,
     async run(e, t) {
+      // (A mouse press beside a menu also reaches what lies there: over a chat that is words, on the Agents page
+      // it was "Start Claude Code in wall", and the cases after this one had a fifth agent.)
+      await e.click("landing-site");
+      await sleep(600);
       for (const close of [() => e.key("escape"), () => e.click("xy=700,700")]) {
         await e.click("New agent");
         await t.until(() => e.js(`const m = document.querySelector('.fg-poured.is-ready [role="menu"]'); return !!m && m.querySelectorAll('[role="menuitem"]').length >= 5 && !document.querySelector(".fg-poured.is-flying")`), "the menu does not open");
