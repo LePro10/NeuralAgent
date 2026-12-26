@@ -36,16 +36,24 @@ pub fn enabled() -> bool {
     ON.get().copied().unwrap_or(false)
 }
 
-/// Before the app is built: the window takes no focus, and each home has its own web storage
-/// (else all instances, and every "first run", would share one).
+/// Before the app is built: the window takes no focus, and it is made by `open`, not by Tauri.
 pub fn configure(config: &mut tauri::Config) {
-    let Ok(home) = test_instance::home() else { return };
-    // `store.id` in the home: a random value the script writes, so a new home is a first run.
-    let seed = std::fs::read_to_string(home.join("store.id")).unwrap_or_else(|_| home.display().to_string());
     if let Some(w) = config.app.windows.first_mut() {
         w.focus = false;
-        w.data_store_identifier = Some(store_id(seed.trim()));
+        w.create = false;
     }
+}
+
+/// The window, with a web storage of its own for each home (else all instances, and every "first
+/// run", would share one, and one's Settings would change another's window). Tauri drops the
+/// config's `dataStoreIdentifier` on the way to the web view, so it has to be said here.
+pub fn open(app: &tauri::App) -> anyhow::Result<()> {
+    let home = test_instance::home().map_err(|e| anyhow::anyhow!("{e}"))?;
+    // `store.id` in the home: a random value the script writes, so a new home is a first run.
+    let seed = std::fs::read_to_string(home.join("store.id")).unwrap_or_else(|_| home.display().to_string());
+    let config = app.config().app.windows.first().ok_or_else(|| anyhow::anyhow!("no window in the config"))?;
+    tauri::WebviewWindowBuilder::from_config(app.handle(), config)?.data_store_identifier(store_id(seed.trim())).build()?;
+    Ok(())
 }
 
 /// The page from a folder instead of the one inside the binary (`NEURALAGENT_EYES_DIST`): a UI
