@@ -68,7 +68,7 @@
   }
 
   /* No wallpaper under a phone's screens (they slide over each other). */
-  body:has(.na-phone-root) .na-wallpaper {
+  [data-shell='phone'] .na-wallpaper {
     display: none;
   }
 
@@ -274,14 +274,14 @@
      chat until it hands its scrolling to the shell). The keyboard's room (the shell's spacer at
      the end of the scroller) shortens it, so its last line stays above the keys. The room is padding
      here: WebKit does not tell the spacer (a pseudo-element) when it changes (library-asks.md). */
-  .na-phone[data-body='fill'] > .fg-mobile-shell__scroller {
+  .na-phone:is([data-body='fill'], [data-body='terminal']) > .fg-mobile-shell__scroller {
     display: flex;
     flex-direction: column;
     padding: 0 0 var(--fg-shell-room);
     overflow: hidden;
   }
 
-  .na-phone[data-body='fill'] > .fg-mobile-shell__scroller::after {
+  .na-phone:is([data-body='fill'], [data-body='terminal']) > .fg-mobile-shell__scroller::after {
     display: none;
   }
 
@@ -322,7 +322,7 @@
      under the bar. The screen takes the terminal's colour instead, edge to edge: bar, island and
      keys float on one surface, as they do on a chat. (`--fg-terminal-bg` is scoped to the
      terminal; the fallback is its value.) */
-  .na-phone[data-space='agent']:has(.na-agent__term) {
+  .na-phone[data-body='terminal'] {
     --na-ground: var(--fg-terminal-bg, var(--fg-background-secondary));
   }
 
@@ -390,7 +390,7 @@
     flex: none;
   }
 
-  .na-phone[data-body='fill'] .na-agent__run {
+  .na-phone:is([data-body='fill'], [data-body='terminal']) .na-agent__run {
     margin-inline: 0;
   }
 

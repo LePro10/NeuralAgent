@@ -60,7 +60,7 @@ import { useBackCloses } from "./overlay";
 import { Waiting } from "./Waiting";
 
 /** How the body sits in the shell (see the top of the file). */
-export type AgentBody = "flow" | "fill";
+export type AgentBody = "flow" | "fill" | "terminal";
 
 /** Whether the chat docked its composer the last time: the next agent opens in that layout at once. */
 let chatDocks = false;
@@ -132,7 +132,7 @@ export function AgentScreen({ sid, backLabel, backMark, disconnected, onBody }: 
     return () => seen.disconnect();
   }, [dock, chat]);
   // (An ended chat has no composer to dock, but its conversation still scrolls with the page.)
-  const body: AgentBody = session && !(chat && (docks || !session.alive)) ? "fill" : "flow";
+  const body: AgentBody = !session ? "flow" : !chat ? "terminal" : docks || !session.alive ? "flow" : "fill";
   useLayoutEffect(() => onBody(body), [body, onBody]);
 
   // A layer inside the body (a subagent's conversation) takes the bar over: its title, its Back.
