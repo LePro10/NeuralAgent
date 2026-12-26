@@ -93,9 +93,9 @@ export const cases = [
         await e.type("/clear");
         await sleep(300);
         await e.key("enter");
-        await t.until(() => e.js(`return !!document.querySelector('[role="alertdialog"]')?.innerText.includes("/clear")`), "nothing asks");
+        await t.until(() => e.js(`return [...document.querySelectorAll('[role="alertdialog"]')].some((x) => x.innerText.includes("/clear"))`), "nothing asks");
         await sleep(500);
-        const said = await t.frames(`const d = document.querySelector('[role="alertdialog"]'); return d ? d.innerText.length : null;`, () => (close === "escape" ? e.key(close) : e.click(close)), 600);
+        const said = await t.frames(`const d = [...document.querySelectorAll('[role="alertdialog"]')].find((x) => x.checkVisibility({ visibilityProperty: true })); return d ? d.innerText.length : null;`, () => (close === "escape" ? e.key(close) : e.click(close)), 600);
         t.equal([...new Set(said)].length, 1, "its words left before it did");
         await gone(e, t, "the question");
         await clear(e, t);
