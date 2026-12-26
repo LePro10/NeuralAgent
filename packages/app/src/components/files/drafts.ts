@@ -15,6 +15,11 @@ export interface Draft {
 }
 
 const KEPT = "neuralagent.draft:";
+/**
+ * So many letters of all drafts together. The page has room for about 2.5 million, and shares it with the open
+ * project, the theme and the messages being written: with none left, choosing another project fails.
+ */
+export const MOST_KEPT = 1_500_000;
 export const draftKey = (workspaceId: string, path: string) => `${workspaceId}:${path}`;
 export const pathOfDraft = (key: string) => key.slice(key.indexOf(":") + 1);
 
@@ -36,10 +41,21 @@ export function readKept(store: Store): Record<string, Draft> {
   return out;
 }
 
+/** The letters of the other drafts that are kept. */
+function others(store: Store, own: string): number {
+  let n = 0;
+  for (let i = 0; i < store.length; i++) {
+    const k = store.key(i);
+    if (k?.startsWith(KEPT) && k !== own) n += store.getItem(k)?.length ?? 0;
+  }
+  return n;
+}
+
 /** Each draft under its own name, so one that is too big for the storage takes no other with it. */
 export function writeKept(store: Store, key: string, draft: Draft | undefined): void {
   try {
-    if (draft?.dirty) store.setItem(KEPT + key, JSON.stringify(draft));
+    const text = draft?.dirty ? JSON.stringify(draft) : null;
+    if (text !== null && text.length + others(store, KEPT + key) <= MOST_KEPT) store.setItem(KEPT + key, text);
     else store.removeItem(KEPT + key);
   } catch {
     // Too big: it lasts while the app runs. An older, shorter one must not come back in its place.

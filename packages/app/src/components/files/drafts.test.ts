@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { draftKey, outText, pathOfDraft, readKept, useDrafts, writeKept } from "./drafts.ts";
+import { draftKey, MOST_KEPT, outText, pathOfDraft, readKept, useDrafts, writeKept } from "./drafts.ts";
 
 function storage(limit = Infinity) {
   const m = new Map<string, string>();
@@ -41,6 +41,16 @@ test("one that is too big leaves the others, and no older version of itself", ()
   writeKept(s, draftKey("w1", "/p/other"), { text: "o", mtime: 1, dirty: true });
   writeKept(s, key, { text: "x".repeat(500), mtime: 5, dirty: true });
   assert.deepEqual(Object.keys(readKept(s)), [draftKey("w1", "/p/other")]);
+});
+
+test("drafts leave room for what else the page keeps", () => {
+  const s = storage();
+  const half = "x".repeat(MOST_KEPT / 2 - 100);
+  for (const n of [1, 2, 3]) writeKept(s, draftKey("w1", `/p/${n}`), { text: half, mtime: 1, dirty: true });
+  assert.deepEqual(Object.keys(readKept(s)), [draftKey("w1", "/p/1"), draftKey("w1", "/p/2")]);
+  // Written again, it is not counted twice.
+  writeKept(s, draftKey("w1", "/p/2"), { text: `${half}y`, mtime: 1, dirty: true });
+  assert.equal(readKept(s)[draftKey("w1", "/p/2")]?.text.length, half.length + 1);
 });
 
 test("what cannot be read is left out", () => {
