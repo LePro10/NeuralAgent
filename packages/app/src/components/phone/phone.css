@@ -28,6 +28,50 @@
     --sidebar-space: 0px;
   }
 
+  /* ───────────────────────────── the ground ───────────────────────────── */
+
+  /* One ground for every screen: flat, in the window's colour (a terminal's screen: in the terminal's).
+     What scrolls ends in it: at the top before the clock and the bar's buttons, at the bottom behind the
+     tab bar. A gradient of the ground's own colour over the content, never a mask or a blur (D113). */
+  .na-phone {
+    --na-ground: var(--fg-window);
+
+    background: var(--na-ground);
+  }
+
+  .na-phone .fg-navbar--pinned {
+    isolation: isolate;
+  }
+
+  .na-phone .fg-navbar--pinned::before,
+  .na-phone[data-space='tabs']::after,
+  .na-agent__run[data-on]::before {
+    --na-thin: color-mix(in srgb, var(--na-ground) 78%, transparent);
+    --na-none: color-mix(in srgb, var(--na-ground) 0%, transparent);
+
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .na-phone .fg-navbar--pinned::before {
+    inset: 0 0 -20px;
+    background: linear-gradient(var(--na-ground) var(--fg-safe-top), var(--na-thin) calc(var(--fg-safe-top) + 28px), var(--na-none));
+  }
+
+  .na-phone[data-space='tabs']::after {
+    inset: auto 0 0;
+    z-index: 1;
+    height: var(--fg-tabbar-space);
+    background: linear-gradient(to top, var(--na-ground) max(12px, calc(var(--fg-safe-bottom) - 6px)), var(--na-thin) 50%, var(--na-none));
+  }
+
+  /* No wallpaper under a phone's screens (they slide over each other). */
+  body:has(.na-phone-root) .na-wallpaper {
+    display: none;
+  }
+
   /* ───────────────────────────── pages ───────────────────────────── */
 
   /* One quiet line under a large title (a count, a branch). */
@@ -186,10 +230,6 @@
     touch-action: pan-y;
   }
 
-  .na-phone[data-space='agent'] {
-    background: var(--fg-window);
-  }
-
   .na-phone[data-moving] {
     will-change: transform;
     box-shadow: var(--fg-shadow-modal);
@@ -205,6 +245,29 @@
   }
   .na-phone[data-space='agent'] > .fg-mobile-shell__scroller::after {
     display: none;
+  }
+
+  /* The screen's gutter is the inset: message, rows, code and prompt bar share both edges, all words one x. */
+  .na-agent__flow .cc-column--shell {
+    padding-inline: 0;
+  }
+
+  /* Every button of the prompt bar is as wide as a fingertip. */
+  .na-dock .cc-composer .fg-cc-pill {
+    min-width: var(--fg-hit-min, 44px);
+  }
+
+  .na-dock .cc-composer .fg-composer__plus .fg-composer__round::after {
+    content: '';
+    position: absolute;
+    inset: -5px -4px -5px -5px;
+  }
+
+  /* While Claude works on the narrowest phones: the model's name before a context that is far from full. */
+  @container cc-composer (max-width: 340px) {
+    .na-dock .fg-agent-composer__footer-end:has(.cc-run) .fg-cc-context-gauge:not(.is-warning, .is-danger) {
+      display: none;
+    }
   }
 
   /* A body that fills the screen between bar and dock and scrolls for itself (the terminal; the
@@ -259,7 +322,7 @@
      keys float on one surface, as they do on a chat. (`--fg-terminal-bg` is scoped to the
      terminal; the fallback is its value.) */
   .na-phone[data-space='agent']:has(.na-agent__term) {
-    background: var(--fg-terminal-bg, var(--fg-background-secondary));
+    --na-ground: var(--fg-terminal-bg, var(--fg-background-secondary));
   }
 
   /* The agent's bar: its name gets the room. Back is the chevron alone; when another agent needs
@@ -343,32 +406,10 @@
     overflow: clip;
   }
 
-  /* No band behind the island: once lines are under the bar, its frost runs on past the bar and
-     fades out below the island. A pseudo element, never an ancestor's backdrop-filter. */
-  .na-agent__run::before {
-    --na-run-fade: var(--fg-space-6);
-    --na-run-solid: calc(100% - var(--na-run-fade) - var(--fg-space-2));
-
-    content: '';
-    position: absolute;
-    inset: calc(-1 * (var(--fg-safe-top) + 56px)) 0 calc(-1 * var(--na-run-fade));
-    z-index: -1;
-    background: color-mix(in srgb, var(--fg-window) 84%, transparent);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-mask-image: linear-gradient(black var(--na-run-solid), transparent);
-    mask-image: linear-gradient(black var(--na-run-solid), transparent);
-    opacity: 0;
-    transition: opacity var(--fg-duration-fast) var(--fg-ease-out);
-    pointer-events: none;
-  }
-
-  .na-phone:has(.na-agent__nav.is-scrolled) .na-agent__run[data-on]::before {
-    opacity: 1;
-  }
-
-  .na-phone:has(.na-agent__run[data-on]) .na-agent__nav.fg-navbar--hard::before {
-    box-shadow: none;
+  /* The island takes the bar's fade down with it. */
+  .na-agent__run[data-on]::before {
+    inset: calc(-1 * (var(--fg-safe-top) + 56px)) 0 calc(-1 * var(--fg-space-6));
+    background: linear-gradient(var(--na-ground) var(--fg-safe-top), var(--na-thin) calc(100% - 48px), var(--na-none));
   }
 
   /* The screen's edge says "needs you" without tinting what is read: the haze stays thin. */
@@ -499,4 +540,12 @@ html[data-design="fluid"] .na-keys textarea:focus-visible {
    conversation) it is a flex child and shrank to nothing, so the first rows lay under the bar. */
 .na-phone .fg-navbar-spacer {
   flex: none;
+}
+
+/* The list of commands over the field ends under the clock, not on it: the library measures its room from
+   the screen's edge (fluid-goo 0.22.1, library-asks.md). */
+@media (pointer: coarse) {
+  :root .fg-agent-composer__popup.fg-popover.fg-list {
+    max-height: min(520px, calc(var(--fg-agent-popup-room, 100dvh) - var(--safe-top)));
+  }
 }

@@ -89,7 +89,7 @@ export function PhoneSettingsRoot() {
   const retap = usePhoneNav((s) => (s.tab === "settings" ? s.retap : 0));
   const searching = query.trim() !== "";
   const all = flat(groups);
-  const rows = searching ? searchSettings(query, all.map((s) => s.id)).rows : [];
+  const rows = searching ? searchSettings(query, all.map((s) => s.id), ["appearance/wallpaper"]).rows : [];
   const open = (s: SectionDef) => phoneRouter().push({ k: "section", id: s.id });
   const jump = (r: IndexRow) => {
     useSettingsRoute.setState({ anchor: r.anchor });

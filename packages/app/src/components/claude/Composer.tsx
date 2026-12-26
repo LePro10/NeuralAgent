@@ -70,6 +70,8 @@ export interface ComposerProps {
   focused: boolean;
   /** …and it has the keyboard: the field takes focus (false while its wall is kept behind, R19). */
   keys: boolean;
+  /** The conversation is on its way: what it would say of the model and the time is not known yet. */
+  loading?: boolean;
   /** Nothing said yet: the greeting placeholder. */
   empty: boolean;
   /** What Claude asks right now. */
@@ -92,7 +94,7 @@ export interface ComposerProps {
 }
 
 /** Memoised: it draws when something in it changes, not on every line Claude writes. */
-export const Composer = memo(function Composer({ session, meta, chat, history, error, tasks, busy, phone, focused, keys, empty, gate, field, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
+export const Composer = memo(function Composer({ session, meta, chat, history, error, tasks, busy, phone, focused, keys, loading, empty, gate, field, onTerminal, onSent, onSubmitted, onAgent, onOutput, onTodoToggle, activityOpen, onActivityOpenChange }: ComposerProps) {
   // The light while Claude works is the field's own ring (`light`); whether it burns is decided by the
   // chat's (or the phone shell's) `IntelligenceContext` from Settings → Appearance (design.ts), never by
   // focus. `look="accent"`: no coloured frame for the keyboard and no coloured Send at rest (D113).
@@ -507,11 +509,13 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     return () => (seen.disconnect(), strip.removeEventListener("scroll", more), strip.removeEventListener("wheel", wheel));
   }, [files, field]);
   const alone = files > 0 && broken ? "Try the file again or remove it" : files > 0 && !chat.uploading ? `Say something about ${files === 1 ? "it" : "them"}, or press Enter to send` : undefined;
+  const short = gate.placeholder ?? (resets ? `Limit resets ${resets}` : "Reply");
   const placeholder = ((dict.phase === "recording" ? "Speak, then press the microphone again" : undefined) ?? gate.placeholder ?? alone ?? (empty ? "Message Claude" : busy ? "Queue another message" : resets ? `Reply when the limit resets, ${resets}` : "Reply to Claude"));
 
   return (
     <div
       className={focused ? "cc-composer" : "cc-composer cc-composer--rest"}
+      data-loading={loading ? "" : undefined}
       data-reply={reply ? "" : undefined}
       // The whole bar is the field: a press on the glass or on one of its buttons leaves the cursor in it.
       onMouseDown={(e) => {
@@ -557,8 +561,8 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
         autoFocus={keys && !phone && !keysTaken()}
         light
         look="accent"
-        placeholder={placeholder}
-        compactPlaceholder={gate.placeholder ?? (resets ? `Limit resets ${resets}` : "Reply")}
+        placeholder={narrow && !empty ? short : placeholder}
+        compactPlaceholder={short}
         banner={banner}
         // commands and files
         commands={commandList}

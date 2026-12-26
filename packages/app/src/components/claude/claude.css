@@ -280,6 +280,8 @@
 
   /* ── inside the composer's glass ── */
   .cc-composer { min-width: 0; }
+  /* A value nobody knows yet is not shown as one: its place is there, the words come with the conversation. */
+  .cc-composer[data-loading] :is(.fg-cc-model-picker, .cc-run, .fg-cc-context-gauge) { visibility: hidden; }
   .cc-queued { display: flex; align-items: center; gap: var(--fg-space-2); min-width: 0; }
   .cc-queued > :not(.cc-queued__text) { flex: none; }
   .cc-queued__text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

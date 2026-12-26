@@ -95,9 +95,11 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
 
   // Narrow: from the view's own width (a 320 px pane on a wide screen is narrow).
+  // Known before the first paint: the words of a wide view do not stand in a narrow one for a moment.
   const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = root.current;
+    if (el) setNarrow(el.clientWidth < NARROW);
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(([e]) => e && setNarrow(e.contentRect.width < NARROW));
     ro.observe(el);
@@ -296,6 +298,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
       focused={focused}
       keys={keys}
       empty={empty}
+      loading={!conv.ready}
       gate={gate}
       field={field}
       onTerminal={showTerminal}

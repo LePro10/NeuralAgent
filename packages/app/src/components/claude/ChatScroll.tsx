@@ -284,8 +284,9 @@ const ShellScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function Shell
   const [top, setTop] = useState<HTMLDivElement | null>(null);
   const [end, setEnd] = useState<HTMLDivElement | null>(null);
   // Looked up after every update until it is there: the shell's own layout can come later than the chat's.
+  // (Before the first paint: a conversation that is already here opens at its end, not above it for a frame.)
   const [root, setRoot] = useState<HTMLElement | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!root?.contains(content)) setRoot(scrollerOf(content));
   });
   const follow = useRef(p.onFollow);

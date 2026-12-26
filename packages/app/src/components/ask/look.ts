@@ -46,6 +46,8 @@ export function footOf(box: HTMLElement): number {
   const row = box.matches(".fg-ask__body") ? box.querySelector<HTMLElement>(FOOT) : null;
   return row && stays(row) ? row.offsetHeight : 0;
 }
+/** On a phone the page fades out under its bar: what lies there is not to be read (phone.css). */
+const headOf = (box: HTMLElement) => (box.matches(".fg-pane__scroller, .fg-mobile-shell__scroller") ? (box.querySelector<HTMLElement>(".fg-navbar-spacer")?.offsetHeight ?? 0) : 0);
 const cuts = (overflow: string, over: boolean): Box["x"] => (overflow === "visible" ? "open" : (overflow === "auto" || overflow === "scroll") && over ? "scroll" : "cut");
 
 /** The window as it can be seen: without what the phone's keyboard covers, or a pinch leaves outside. */
@@ -71,9 +73,9 @@ function boxesOf(el: Element, known: Map<Element, Box[]>, view: Box): Box[] {
   if (s.overflowX !== "visible" || s.overflowY !== "visible") {
     const h = el as HTMLElement;
     const r = h.getBoundingClientRect();
-    const [left, top] = [r.left + h.clientLeft, r.top + h.clientTop];
+    const [left, top] = [r.left + h.clientLeft, r.top + h.clientTop + headOf(h)];
     const foot = footOf(h);
-    out = [{ el: h, left, top, foot, right: left + (h.clientWidth || r.width), bottom: top + (h.clientHeight || r.height) - foot, x: cuts(s.overflowX, h.scrollWidth > h.clientWidth + 1), y: cuts(s.overflowY, h.scrollHeight > h.clientHeight + 1) }, ...up];
+    out = [{ el: h, left, top, foot, right: left + (h.clientWidth || r.width), bottom: r.top + h.clientTop + (h.clientHeight || r.height) - foot, x: cuts(s.overflowX, h.scrollWidth > h.clientWidth + 1), y: cuts(s.overflowY, h.scrollHeight > h.clientHeight + 1) }, ...up];
   }
   // (That row itself is not behind itself.)
   if (el.matches(FOOT) && stays(el)) out = out.map((b) => (b.foot ? { ...b, bottom: b.bottom + b.foot, foot: 0 } : b));

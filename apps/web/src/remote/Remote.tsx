@@ -60,7 +60,7 @@ function Screen({ title, lead, children, ready = true }: { title?: ReactNode; le
   }, [ready]);
   return (
     <main className="na-remote">
-      <div className="na-remote__column">
+      <div className="na-remote__column na-set-page">
         {/* (No link: in an installed app the website would open in its place, with no way back.) */}
         <div className="na-remote__brand">
           <LogoMark size={28} />
@@ -334,6 +334,7 @@ function SignIn({ error }: { error: string | null }) {
 function Pair({ pair, onDone, onCancel }: { pair: { code: string; host: string; fp: string }; onDone: (host: string) => void; onCancel: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const spent = !!error && /show a new/i.test(error);
   // Pairing waits for a tap: link previews and prefetchers must not use up the one-time code.
   const go = async () => {
     setBusy(true);
@@ -354,13 +355,16 @@ function Pair({ pair, onDone, onCancel }: { pair: { code: string; host: string; 
       {error && (
         <Banner tone="danger" title="Could not add this device">
           {plain(error)}
-          {/show a new/i.test(error) ? "" : " Show a new code on your computer and scan it again."}
+          {spent ? "" : " Show a new code on your computer and scan it again."}
         </Banner>
       )}
       <div className="na-remote__actions">
-        <Button size="lg" fullWidth loading={busy} onClick={() => void go()}>
-          Connect
-        </Button>
+        {/* (A code that was used or is too old never works again: no button that can only fail.) */}
+        {!spent && (
+          <Button size="lg" fullWidth loading={busy} onClick={() => void go()}>
+            Connect
+          </Button>
+        )}
         <Button size="lg" fullWidth variant="plain" onClick={onCancel}>
           Cancel
         </Button>
