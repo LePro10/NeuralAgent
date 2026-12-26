@@ -33,6 +33,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ### Fixed
 - **Chats no longer get slower the longer the app is open**, with long conversations, pictures or many agents.
 - Zooming no longer stalls with more than twelve agents; closing and splitting panes no longer shrinks them.
+- No black window at the start when you chose light on a dark Mac.
 - Right-click menus no longer close by themselves while an agent is writing.
 - What you type after a click in the sidebar goes to the agent in front, and a name you are typing is no longer cut off by a chat.
 - Pointing at a note no longer puts another agent's "Open" under the pointer, and long agent names fit.
