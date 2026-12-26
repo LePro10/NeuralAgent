@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { setClipboardPlatform } from "./clipboard";
 import { frameBatched } from "./frameBatch";
+import { writingNow } from "./keyboard";
 import type { Platform } from "./platform";
 
 interface Ctx {
@@ -15,6 +16,7 @@ const DaemonCtx = createContext<Ctx | null>(null);
 
 export function DaemonProvider({ client, platform, children }: Ctx & { children: ReactNode }) {
   setClipboardPlatform(platform);
+  client.writing = writingNow;
   return <DaemonCtx.Provider value={{ client, platform }}>{children}</DaemonCtx.Provider>;
 }
 

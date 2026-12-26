@@ -14,6 +14,17 @@ function keyOf(l: WorkspaceLayout): string {
 }
 
 /**
+ * `next`, said by somebody else, with this window's own place in it: the tab in front and its focused pane, as long
+ * as both are still there.
+ */
+export function inPlace(next: WorkspaceLayout, now: WorkspaceLayout | undefined): WorkspaceLayout {
+  const tab = now?.tabs.find((t) => t.id === now.active_tab);
+  const has = (n: LayoutNode): boolean => (n.type === "pane" ? n.id === tab!.focused : n.children.some(has));
+  if (!tab || !next.tabs.some((t) => t.id === tab.id && has(t.root))) return next;
+  return { ...next, active_tab: tab.id, tabs: next.tabs.map((t) => (t.id === tab.id ? { ...t, focused: tab.focused } : t)) };
+}
+
+/**
  * The layouts this client changed and has not heard back yet, per workspace. The daemon says every
  * change to everybody, also to who made it: an older one of our own must not undo a newer one, and
  * one from elsewhere that came in before ours is replaced by ours there too.

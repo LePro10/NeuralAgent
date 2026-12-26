@@ -37,6 +37,25 @@ export function whenKeysFree(take: () => void): () => void {
   return () => cancelAnimationFrame(frame);
 }
 
+/** So long after a letter somebody is still in the middle of writing. */
+const WRITING_MS = 2000;
+let wrote: { into: Element; at: number } | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      const into = e.target instanceof Element && e.target.matches("input, textarea, [contenteditable]") ? e.target : null;
+      // (Any other key, Return and the shortcuts, may be what brings the next pane to the front.)
+      const letter = e.isComposing || ((e.key.length === 1 || e.key === "Backspace") && !e.metaKey && !e.ctrlKey);
+      wrote = into && letter ? { into, at: performance.now() } : null;
+    },
+    { capture: true, passive: true },
+  );
+  window.addEventListener("pointerdown", () => (wrote = null), { capture: true, passive: true });
+}
+/** Somebody writes in this window, and has done nothing else since. */
+export const writingNow = () => wrote !== null && performance.now() - wrote.at < WRITING_MS && document.activeElement === wrote.into;
+
 /** Whatever `el` has for letters gets them. */
 export function focusField(el: Element | null | undefined) {
   el?.querySelector<HTMLElement>(FIELD)?.focus({ preventScroll: true });

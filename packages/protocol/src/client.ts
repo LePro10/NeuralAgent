@@ -1,5 +1,5 @@
 import { apply } from "./apply.ts";
-import { OwnLayouts } from "./ownLayouts.ts";
+import { inPlace, OwnLayouts } from "./ownLayouts.ts";
 import type {
   ApiError,
   AttachResult,
@@ -102,6 +102,11 @@ export class DaemonClient {
   private nextId = 1;
   /** Layouts changed here: shown at once, not when the daemon says them back. */
   private own = new OwnLayouts();
+  /**
+   * Set by the window: is somebody writing in it right now? An agent that is started from elsewhere (a phone, Neural)
+   * is put in front on every screen; not under the hands of who writes, whose next words would go to it.
+   */
+  writing: (() => boolean) | null = null;
   /** The save under way, per workspace. */
   private saving = new Map<string, Promise<void>>();
   private pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
@@ -411,7 +416,11 @@ export class DaemonClient {
         break;
       case "ev":
         if (!this.state || m.seq <= this.seq) return;
-        if (m.ev.e !== "layout_set" || this.own.heard(m.ev.workspace_id, m.ev.layout)) this.state = apply(this.state, m.ev);
+        if (m.ev.e !== "layout_set") this.state = apply(this.state, m.ev);
+        else if (this.own.heard(m.ev.workspace_id, m.ev.layout)) {
+          const now = this.state.layouts[m.ev.workspace_id];
+          this.state = apply(this.state, this.writing?.() ? { ...m.ev, layout: inPlace(m.ev.layout, now) } : m.ev);
+        }
         this.seq = m.seq;
         if (this.status !== "open") {
           this.status = "open";

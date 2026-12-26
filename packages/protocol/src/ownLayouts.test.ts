@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorkspaceLayout } from "./gen/index.ts";
-import { OwnLayouts } from "./ownLayouts.ts";
+import { inPlace, OwnLayouts } from "./ownLayouts.ts";
 
 const layout = (focused: string, size = 0.5): WorkspaceLayout => ({
   active_tab: "t",
@@ -43,6 +43,20 @@ test("one from elsewhere before ours is replaced by ours; other workspaces go on
   assert.equal(own.heard("x", layout("b")), true);
   assert.equal(own.heard("w", layout("a")), false);
   assert.equal(own.heard("w", layout("b", 0.7)), true);
+});
+
+test("an agent from elsewhere comes in, and the pane one writes in stays in front", () => {
+  const now = layout("a");
+  const next = layout("b", 0.4);
+  next.tabs.push({ id: "t2", title: "Tab 2", focused: "c", root: { type: "pane", id: "c", content: { kind: "terminal", session: "new" } } });
+  next.active_tab = "t2";
+  const kept = inPlace(next, now);
+  assert.equal(kept.active_tab, "t");
+  assert.equal(kept.tabs[0]!.focused, "a");
+  assert.deepEqual(kept.tabs[1], next.tabs[1]);
+  // That pane is gone, or nothing stood there: as it was said.
+  assert.equal(inPlace(next, layout("gone")), next);
+  assert.equal(inPlace(next, undefined), next);
 });
 
 test("refused: what the daemon has comes back, unless a newer one of ours stands", () => {

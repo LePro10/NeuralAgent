@@ -1080,6 +1080,27 @@ const GROUPS = {
       await k.show(p, S.one.id);
       return { ok: cardsUp === 4 && loose === 0 && one === 1 && two === 1, got: { cardsUp, loose, one, two } };
     },
+    async "an agent started elsewhere does not take the words of who writes here"() {
+      await k.fresh(p, sid);
+      await k.field(p).click();
+      await sleep(300);
+      const c = await k.connect(k.HOME);
+      let made;
+      const t = Date.now();
+      const first = "tell this one about ";
+      const rest = "the secret plan";
+      for (const x of first) (await kb.type(x), await sleep(40));
+      const started = c.req("session_start", { workspace_id: S.one.id, profile_id: "ask", cols: 110, rows: 36 }).then((s) => (made = s.id));
+      for (const x of rest) (await kb.type(x), await sleep(90));
+      await started;
+      await kb.press("Enter");
+      await sleep(1200);
+      const got = { here: k.sentTo(sid, t), there: k.sentTo(made, t), panes: await p.locator(".na-pane").count() };
+      await k.end(made);
+      c.close();
+      await k.show(p, S.one.id);
+      return { ok: got.here.join() === first + rest && !got.there.length && got.panes > 1, got };
+    },
     async "two windows: the second click answers nothing"() {
       const p2 = await p.context().newPage();
       await p2.goto(app.url);
