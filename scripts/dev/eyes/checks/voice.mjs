@@ -100,6 +100,8 @@ export const cases = [
       await inside(e, `MediaDevices.prototype.getUserMedia = () => Promise.reject(Object.assign(new Error("no"), { name: "NotAllowedError" }))`);
       await wake(e);
       await t.until(() => e.js(`return document.querySelector(".fg-toast")?.innerText.includes("Settings → System")`), "it does not say where to allow the microphone");
+      await sleep(400);
+      t.equal(await e.js(`return [...document.querySelectorAll(".fg-toast :is(.fg-toast__title, .fg-toast__description)")].filter((x) => x.scrollHeight > x.clientHeight + 1).map((x) => x.innerText)`), [], "words cut off in the note");
       await t.until(async () => !(await calls(e)), "the call stays open");
       await say(e, { orchestrator: { ready: false } });
     },
