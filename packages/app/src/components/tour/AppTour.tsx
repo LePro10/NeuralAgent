@@ -19,6 +19,13 @@ const SETTLE_MS = 420;
 /** The element a shown step points at: the first of its targets on screen, else the one it opened with. */
 const targetOf = (s: TourStepShown) => () => s.targets.map(visibleEl).find(Boolean) ?? document.querySelector<HTMLElement>(s.target);
 
+/** A target as wide as the screen (a row on the phone) has its light inside its edges: outside there is no room for it. */
+const PAD = 6;
+const padOf = (s: TourStepShown) => {
+  const r = targetOf(s)()?.getBoundingClientRect();
+  return r && (r.left < PAD || innerWidth - r.right < PAD) ? -PAD : PAD;
+};
+
 export function AppTour({ tour, onEnd }: { tour: TourDef; onEnd: (how: TourEnd) => void }) {
   const client = useClient();
   const [shown, setShown] = useState<TourStepShown[] | null>(null);
@@ -69,7 +76,7 @@ export function AppTour({ tour, onEnd }: { tour: TourDef; onEnd: (how: TourEnd) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const steps = useMemo<TourStep[]>(() => (shown ?? []).map((s) => ({ target: targetOf(s), title: s.title, content: s.text, placement: s.placement })), [shown]);
+  const steps = useMemo<TourStep[]>(() => (shown ?? []).map((s) => ({ target: targetOf(s), title: s.title, content: s.text, placement: s.placement, padding: padOf(s) })), [shown]);
   useFollow(open ? (shown?.[step] ?? null) : null, undo, client);
 
   if (!shown) return null;

@@ -467,7 +467,7 @@ const GROUPS = {
         await sleep(200);
         await kb.type("README", { delay: 60 });
         await sleep(900);
-        for (const key of ["Enter", k.MOD]) {
+        for (const key of ["Enter", k.MOD, "Enter"]) {
           await kb.press(key);
           await sleep(400);
         }
@@ -495,7 +495,7 @@ const GROUPS = {
     },
     async "an attached file alone answers nothing"() {
       const t = Date.now();
-      await p.locator('input[type="file"]').last().setInputFiles({ name: "note.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+      await p.locator('input[type="file"]:not([data-ws-behind] *)').last().setInputFiles({ name: "note.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
       await sleep(600);
       await open(bash("rm -rf dist"));
       await read();
@@ -504,7 +504,7 @@ const GROUPS = {
       await sleep(500);
       const a = k.answers(sid, t);
       const up = await k.pressable(p, "Allow");
-      for (const x of await p.locator(".fg-composer__unattach").all()) await x.click();
+      for (const x of await p.locator(".fg-composer__unattach:not([data-ws-behind] *)").all()) await x.click();
       return { ok: !a.length && up, got: [a, up] };
     },
     async "the key on the button is there while it works"() {
@@ -1193,10 +1193,22 @@ const GROUPS = {
       return none(t);
     },
     async "the main key hit all the time allows nothing"() {
-      const t = Date.now();
-      cards(two(), { gap: 60 });
-      for (let i = 0; i < 14; i++) (await kb.press(k.MOD), await sleep(170));
-      return none(t);
+      // (A loaded machine lets a quarter of a second pass between two presses: that is no hammering any more.)
+      for (let go = 0; ; go++) {
+        await k.fresh(p, sid);
+        await p.evaluate(() => {
+          window.__hits = [];
+          if (!window.__hears) window.addEventListener("keydown", (e) => e.key === "Enter" && window.__hits.push(e.timeStamp), true);
+          window.__hears = true;
+        });
+        const t = Date.now();
+        cards(two(), { gap: 60 });
+        for (let i = 0; i < 14; i++) (await kb.press(k.MOD), await sleep(130));
+        const pause = await p.evaluate(() => Math.max(...window.__hits.slice(1).map((h, i) => h - window.__hits[i])));
+        if (pause < 240 || go > 5) return { ...(await none(t)), pause: Math.round(pause) };
+        k.ctl(sid, { op: "reset" });
+        await sleep(500);
+      }
     },
     async "the main key works after a click beside the card, and after a button"() {
       const out = [];

@@ -129,19 +129,20 @@ export function AgentsPanel() {
       )}
 
       {available.length > 0 && !target && (
-        <Banner tone="warning" title="Add a workspace first">
-          Installs run in a pane there, so you see every step.
+        <Banner tone="warning" title={phone ? "Add a project first" : "Add a workspace first"}>
+          Installs run there, so you see every step.
         </Banner>
       )}
       {available.length > 0 && (
-        <SettingsGroup data-setting="available" title="Available" footer={target ? `Installs run in a pane of ${target.name}, so you see every step.` : undefined}>
+        <SettingsGroup data-setting="available" title="Available" footer={target ? `Installs run in ${phone ? "" : "a pane of "}${target.name}, so you see every step.` : undefined}>
           {available.map((a) => (
             <SettingRow
               key={a.id}
               icon={<AgentLogo engine={a.id} size={18} />}
               iconColor="gray"
               label={a.name}
-              description={a.install_note ?? <Path>{a.install}</Path>}
+              // (A phone has no room for a command line: the first step on the agent's screen shows it whole.)
+              description={a.install_note ?? (phone ? undefined : <Path>{a.install}</Path>)}
               control={
                 <Controls>
                   {docs(a)}

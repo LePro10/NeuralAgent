@@ -12,7 +12,7 @@
 
 ## UI (`packages/app`)
 - `lib/host.ts`, `components/HostSettings.tsx`, `HostWatcher.tsx` (toast + reload on version change),
-  `FolderBrowser.tsx` (sheet; App.tsx uses it when `platform.pickFolder` is missing),
+  `AddWorkspace.tsx` (the dialog for a new project and for "Change folder"),
   `lib/callaudio.ts`, `components/CallAudioToggle.tsx`; Settings split "This device" / host name.
 - Desktop (`apps/desktop/src/main.tsx`) registers as host UI and forwards voice/update progress.
 - Web/Android: `Remote.tsx` mounts `HostUpdateWatcher`, passes `call.audio`; `native.ts` has `callRoute`.

@@ -13,6 +13,8 @@ export function isNoiseLine(line: string | null | undefined): boolean {
   if (/^[a-z][A-Za-z]{2,}$/.test(t) && HOOKS.some((h) => h.endsWith(t))) return true;
   if (/^echo\s+['"]?\{/.test(t) || /\|\s*\S*neuralagentd/.test(t)) return true;
   if (/^[$%#❯›>]\s/.test(t)) return true;
+  // The CLI's footer: its keys and its mode, not what it does.
+  if (/^\? for shortcuts|\(shift\+tab to cycle\)|^⏵⏵|^(esc|ctrl\+\w|tab|↑|↓) to \w+/i.test(t)) return true;
   // Mostly one long path (a cut-off command line).
   const path = /(?:^|\s)(?:~|\.{0,2})?\/[^\s]{12,}/.exec(t);
   if (path && path[0].trim().length > t.length * 0.5) return true;

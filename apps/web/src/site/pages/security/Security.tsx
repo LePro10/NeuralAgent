@@ -1,10 +1,8 @@
 // /security/: the sealed-in-transit walkthrough with every exact fact, the honest limits, what leaves your computer.
 // Clarity first: one question travels in four steps; the first and the last are the app itself, the two between are what is on the wire.
-import "./security.css";
 import { Fragment } from "react";
-import { CodeBlock } from "fluid-goo";
 import { SiteFrame } from "../../frame/SiteFrame";
-import { Still } from "../../frame/Still";
+import { Phone, Picture } from "../../frame/Device";
 import { CIPHER_HEX, FACTS, LEAVES, LIMITS, NONCE_HEX, PLAIN, SEAL_STEPS, group4 } from "../../content/security";
 import { Column, PageHead } from "../shared/PageHead";
 
@@ -20,13 +18,13 @@ console.log([...new Uint8Array(sealed)].map((b) => b.toString(16).padStart(2, "0
 
 /** What there is to see at each step: the app's own question, the bytes it becomes, what the relay can read, the phone. */
 function Figure({ i }: { i: number }) {
-  if (i === 0) return <Still view="desk" name="ask" target="prompt" alt="The question in the window: Claude wants to run a command, pnpm test. Deny or Allow." />;
+  if (i === 0) return <div className="sc-card"><Picture name="ask-card" w={359} h={276} alt="The question in the window: Claude wants to run a command, npm test. Deny or Allow." /></div>;
   if (i === 1)
     return (
       <div className="sc-wire">
         <p className="sc-hex">{group4(CIPHER_HEX)}</p>
         <p className="sc-meta">
-          That is &ldquo;{PLAIN}&rdquo;, sealed: 16 bytes become 32, the message and a 16-byte tag. Nonce <span className="sc-mono">{group4(NONCE_HEX)}</span>.
+          That is &ldquo;{PLAIN}&rdquo;, sealed: 15 bytes become 31, the message and a 16‑byte tag. Nonce <span className="sc-mono">{group4(NONCE_HEX)}</span>.
         </p>
       </div>
     );
@@ -40,13 +38,13 @@ function Figure({ i }: { i: number }) {
         </dl>
       </div>
     );
-  return <Still view="phone" name="ask" target="prompt" alt="The same question on the phone, with Deny and Allow." />;
+  return <Phone className="sc-phone"><Picture name="chat-ask" w={360} h={780} alt="The same question on the phone, with Deny and Allow." /></Phone>;
 }
 
 function Journey() {
   return (
     <Column id="journey" className="sc-journey" aria-labelledby="sc-journey-h">
-      <h2 id="sc-journey-h" className="pg-h2">One question, four steps.</h2>
+      <h2 id="sc-journey-h" className="pg-h2">One question, four steps</h2>
       <ol className="sc-steps">
         {SEAL_STEPS.map((s, i) => (
           <li key={s.title} className="sc-step">
@@ -64,7 +62,7 @@ function Journey() {
           The envelope in step two is real: the key is the SHA-256 of a fixed phrase, so anyone can reproduce it. Your own messages use keys
           from the handshake, which only your two devices hold.
         </p>
-        <CodeBlock code={REPRODUCE} language="js" wrap />
+        <pre className="block"><code>{REPRODUCE}</code></pre>
       </details>
     </Column>
   );
@@ -73,7 +71,7 @@ function Journey() {
 function Facts() {
   return (
     <Column id="facts" className="sc-block" aria-labelledby="sc-facts-h">
-      <h2 id="sc-facts-h" className="pg-h2">The exact facts.</h2>
+      <h2 id="sc-facts-h" className="pg-h2">The exact facts</h2>
       <dl className="sc-facts">
         {FACTS.map((f) => (
           <div key={f.key} className="sc-fact">
@@ -97,7 +95,7 @@ function Facts() {
 function Limits() {
   return (
     <Column id="limits" className="sc-block" aria-labelledby="sc-limits-h">
-      <h2 id="sc-limits-h" className="pg-h2">What it does not do.</h2>
+      <h2 id="sc-limits-h" className="pg-h2">What it does not do</h2>
       <div className="sc-limits">
         {LIMITS.map((l) => (
           <div key={l.title}>
@@ -113,8 +111,8 @@ function Limits() {
 function Leaves() {
   return (
     <Column id="leaves" className="sc-block" aria-labelledby="sc-leaves-h">
-      <h2 id="sc-leaves-h" className="pg-h2">What leaves your computer.</h2>
-      <p className="pg-lead sc-llead">
+      <h2 id="sc-leaves-h" className="pg-h2">What leaves your computer</h2>
+      <p className="lead sc-llead">
         Everything that does, and where it goes. <a href="/privacy/">The privacy policy</a> has the full list.
       </p>
       <dl className="sc-facts">
@@ -134,16 +132,16 @@ function Leaves() {
 export function Security() {
   return (
     <SiteFrame current="/security/">
-      <main id="main" className="sc">
+      <div className="sc">
         <PageHead
-          title="Sealed in transit."
-          lead="What your agents ask travels from your computer to your phone as a sealed message. The relay in between can read the address on the envelope, never the message."
+          title="Sealed on the way."
+          lead="What your agents ask travels to your phone sealed. The relay in between reads the address, never the letter."
         />
         <Journey />
         <Facts />
         <Limits />
         <Leaves />
-      </main>
+      </div>
     </SiteFrame>
   );
 }

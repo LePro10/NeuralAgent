@@ -1,108 +1,58 @@
-// /features/: everything the app does, in groups. A group starts with the app itself where there is something to see, then
-// its facts as short lines. Data: site/content/spec.ts and agents.ts.
-import "./features.css";
+// /features/: everything the app does, in plain lines, and the questions people ask (content/faq.ts; the same six are the
+// FAQPage data in this page's head, written by content/sync-static.ts).
 import { Fragment, type ReactNode } from "react";
-import { AgentLogo, agentLogoId } from "../../../../../../packages/app/src/components/AgentLogo";
-import { Still } from "../../frame/Still";
-import { SiteFrame } from "../../frame/SiteFrame";
-import { AGENT_INFO, BYO } from "../../content/agents";
+import { AGENTS } from "../../content";
+import { FAQ } from "../../content/faq";
 import { SPEC } from "../../content/spec";
+import { Phone, Picture, Window } from "../../frame/Device";
+import { Actions, SiteFrame } from "../../frame/SiteFrame";
 import { Column, PageHead } from "../shared/PageHead";
 
-/** `code` spans inside a plain line. */
-function Line({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(/`([^`]+)`/g).map((p, i) => (i % 2 ? <code key={i} className="pg-code">{p}</code> : <Fragment key={i}>{p}</Fragment>))}
-    </>
-  );
-}
-
-/** The app at the head of a group. */
-const PICTURE: Record<string, ReactNode> = {
-  claude: <Still view="desk" name="ask" narrow={{ view: "slim", name: "ask", target: "claude" }} alt="Claude Code as a chat: its edits as lines with the count of changes, and a question that waits for Allow or Deny. Codex and OpenCode are done next to it." />,
-  files: <Still view="desk" name="files" narrow={{ view: "short", name: "review" }} alt="The changes of a project: the branch, eight files with their lines added and removed, next to the agents" />,
-};
-
-function Groups() {
-  return (
-    <>
-      {SPEC.map((g) => (
-        <section key={g.id} id={g.id} className={`ft-group${g.id === "phone" ? " ft-group--phone" : ""}`} aria-labelledby={`ft-${g.id}`}>
-          {g.id === "phone" ? (
-            <div className="ft-lake na-lake">
-              <div className="pg-col">
-                <h2 id={`ft-${g.id}`} className="pg-h2">{g.label}</h2>
-                <div className="ft-phones">
-                  <Still view="phone" name="list" alt="The phone app: every agent, the one that needs you on top with Allow and Deny" />
-                  <Still view="phone" name="ask" alt="The same agent opened on the phone, with its question" />
-                  <Still view="phone" name="review" alt="The changes of the project on the phone, with an open diff" />
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="pg-col">
-              <h2 id={`ft-${g.id}`} className="pg-h2">{g.label}</h2>
-              {PICTURE[g.id] && <div className="ft-shot">{PICTURE[g.id]}</div>}
-            </div>
-          )}
-          <dl className="ft-list pg-col">
-            {g.items.map((it) => (
-              <div key={it.term}>
-                <dt>{it.term}</dt>
-                <dd><Line text={it.line} /></dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
-    </>
-  );
-}
-
-function Roster() {
-  return (
-    <Column id="cli" className="ft-roster" aria-labelledby="ft-agents-h">
-      <h2 id="ft-agents-h" className="pg-h2">Thirteen agents, side by side.</h2>
-      <p className="pg-lead">
-        The command-line agents you already use, each in its own pane. Claude Code and Codex report exact status through hooks; the
-        rest is read from their output.
-      </p>
-      <ul className="ft-agents">
-        {AGENT_INFO.map((a) => (
-          <li key={a.id}>
-            <span className="ft-an">
-              {agentLogoId({ engine: a.id }) && <span className="ft-mark" aria-hidden><AgentLogo engine={a.id} size={20} /></span>}
-              {a.name}
-            </span>
-            <span className="ft-av">{a.vendor}</span>
-          </li>
-        ))}
-      </ul>
-      <dl className="ft-list">
-        {BYO.map((b) => (
-          <div key={b.title}>
-            <dt>{b.title}</dt>
-            <dd>{b.line}</dd>
-          </div>
-        ))}
-      </dl>
-    </Column>
-  );
+/** `code` and [text](href) in an answer. */
+function Rich({ text }: { text: string }) {
+  const parts: ReactNode[] = text.split(/(\[[^\]]+\]\([^)]+\)|`[^`]+`)/g).map((p) => {
+    const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(p);
+    if (link) return <a href={link[2]}>{link[1]}</a>;
+    return p.startsWith("`") ? <code>{p.slice(1, -1)}</code> : p;
+  });
+  return <>{parts.map((p, i) => <Fragment key={i}>{p}</Fragment>)}</>;
 }
 
 export function Features() {
   return (
     <SiteFrame current="/features/">
-      <main id="main" className="ft">
-        <PageHead
-          title="Everything it does."
-          lead="Run many coding agents on your own computer, and answer them from your phone."
-          picture={<Still view="desk" name="agents" narrow={{ view: "slim", name: "work", target: "claude" }} eager alt="The Agents page: one agent needs you and shows Allow and Deny, three are working, four have finished." />}
-        />
-        <Groups />
-        <Roster />
-      </main>
+      <PageHead title="Everything it does." lead={`One app for ${AGENTS.length} coding agents. This is the whole list.`}>
+        <Actions />
+      </PageHead>
+      <div className="ft-shot edge">
+        <Window>
+          <Picture name="grid" w={1160} h={690} alt="Four agents side by side in one NeuralAgent window, each in its terminal: Claude Code, Codex, OpenCode and Gemini CLI." />
+        </Window>
+        <Phone>
+          <Picture name="phone-files" w={320} h={694} alt="The files of a project on the phone. Three of them are marked: Modified." />
+        </Phone>
+      </div>
+      {SPEC.map((g) => (
+        <Column key={g.id} id={g.id} className="ft-group" aria-labelledby={`ft-${g.id}`}>
+          <h2 id={`ft-${g.id}`} className="pg-h2">{g.label}</h2>
+          <ul>{g.items.map((t) => <li key={t}>{t}</li>)}</ul>
+        </Column>
+      ))}
+      <Column id="which" className="ft-group" aria-labelledby="ft-which">
+        <h2 id="ft-which" className="pg-h2">The agents</h2>
+        <p className="ft-names">{AGENTS.map((a) => a.name).join(", ")}.</p>
+      </Column>
+      <Column id="faq" className="ft-group ft-faq" aria-labelledby="ft-faq">
+        <h2 id="ft-faq" className="pg-h2">Questions</h2>
+        <div>
+          {FAQ.map((f) => (
+            <details key={f.q} className="ft-q">
+              <summary>{f.q}</summary>
+              <p><Rich text={f.a} /></p>
+            </details>
+          ))}
+        </div>
+      </Column>
     </SiteFrame>
   );
 }

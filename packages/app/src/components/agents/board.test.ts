@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Profile, Session, Workspace } from "@neuralagent/protocol";
 import { buildInbox } from "../../lib/inbox.ts";
-import { boardOf, fold, projectsOf, shownProject } from "./board.ts";
+import { boardOf, fold, holdPlaces, projectsOf, shownProject } from "./board.ts";
 
 const profiles = [{ id: "claude", engine: "claude" }] as Profile[];
 const workspaces = [
@@ -65,4 +65,10 @@ test("only a long list folds, and open shows it all", () => {
   assert.deepEqual(fold(list, false), { shown: [0, 1, 2, 3, 4], more: 7 });
   assert.deepEqual(fold(list, true), { shown: list, more: 0 });
   assert.deepEqual(fold(list.slice(0, 8), false), { shown: list.slice(0, 8), more: 0 });
+});
+
+test("under a resting mouse an answered row stays, and a new one comes at the end", () => {
+  assert.deepEqual(holdPlaces(["a", "b", "c"], ["b", "c", "d"]), ["a", "b", "c", "d"]);
+  // Asked again it is the newest that waits, and still stands where it stood.
+  assert.deepEqual(holdPlaces(["a", "b"], ["b", "a"]), ["a", "b"]);
 });

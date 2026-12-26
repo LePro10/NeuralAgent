@@ -13,7 +13,6 @@ import { PhoneApp } from "./components/phone/PhoneApp";
 import { openSection } from "./components/SettingsPage";
 import { ChangesSheet } from "./components/ChangesSheet";
 import { AddWorkspaceSheet } from "./components/AddWorkspace";
-import { FolderBrowserSheet } from "./components/FolderBrowser";
 import { endCall, holdCall, startCall, useCall } from "./lib/call";
 import { canCall } from "./lib/callState";
 import { deskPlaceOf, phonePlaceOf } from "./lib/handover";
@@ -277,7 +276,6 @@ export function App() {
       <LaunchScreen ready={!!state && (phone || opened)} offline={status === "offline"} />
       {state && <AgentCatalog />}
       {state && <ChangesSheet />}
-      {state && <FolderBrowserSheet />}
       {state && <AddWorkspaceSheet />}
       <UpdateDialog />
       {/* What's new after an update, the welcome tour, one at a time (components/tour). */}

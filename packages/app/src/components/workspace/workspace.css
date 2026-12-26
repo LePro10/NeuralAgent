@@ -1007,7 +1007,23 @@ body[data-pane-drag] * {
 }
 
 .na-add__tree {
+  position: relative;
   height: 300px;
+}
+
+/* A folder without folders says so (gone as soon as one is made). */
+.na-add__none {
+  position: absolute;
+  inset: 40px 0 0;
+  display: grid;
+  margin: 0;
+  place-items: center;
+  color: var(--fg-label-secondary);
+  font-size: var(--fg-text-subhead);
+  pointer-events: none;
+}
+.na-add__tree:has([role="treeitem"]) > .na-add__none {
+  display: none;
 }
 
 .na-add__wait {

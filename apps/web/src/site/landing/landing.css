@@ -1,51 +1,87 @@
-/* The landing below and above the story. Left aligned, one container, no cards. Tokens only; sizes follow the page (fg-site). */
-.lp-hero { display: grid; justify-items: start; }
-.lp-hero h1 { margin: 0; font-family: var(--fg-font-display); font-size: clamp(2.5rem, 1.35rem + 3.3cqi, 4.125rem); font-weight: var(--fg-weight-semibold); line-height: 1.04; letter-spacing: -0.038em; text-wrap: balance; width: max-content; max-width: min(100cqi - 2 * var(--fg-site-gutter), 50cqi + var(--story-w) / 2 - var(--fg-site-gutter)); }
-.lp-hero p { margin: 14px 0 0; font-size: clamp(1.125rem, 1rem + 0.45cqi, 1.375rem); line-height: 1.4; letter-spacing: -0.012em; text-wrap: pretty; }
-.lp-hero__do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 24px; }
+/* The start page. Two objects on one floor, few words, one left edge (site.css). */
+.hero { padding-top: 26px; }
+.hero h1 { font-size: min(10.7vw, 60px); word-spacing: 0.03em; }
+.hero h1 br { display: block; }
+.hero__say { display: grid; gap: 20px; margin-top: 16px; }
 
-.lp-h2 { margin: 0; max-width: 16em; font-family: var(--fg-font-display); font-size: clamp(2rem, 1.2rem + 2.9cqi, 3.5rem); font-weight: var(--fg-weight-semibold); line-height: 1.05; letter-spacing: -0.035em; text-wrap: balance; }
-.lp-lead { margin: 0; max-width: 34em; font-size: clamp(1.0625rem, 1rem + 0.3cqi, 1.25rem); line-height: 1.48; color: var(--fg-label-secondary); text-wrap: pretty; }
-.lp-fine { margin: 0; max-width: 44em; font-size: 0.9375rem; line-height: 1.5; color: var(--fg-label-secondary); text-wrap: pretty; }
-.lp-fine a { color: var(--fg-accent); text-underline-offset: 0.2em; }
-.lp-block { max-width: var(--fg-site-max); margin-inline: auto; padding: var(--fg-site-space) var(--fg-site-gutter) 0; }
+/* The stage. On a wide page the window takes 84 % of it and the phone stands in front of its right edge, a little lower:
+   what it covers there is the end of a jetty. */
+.stage { position: relative; isolation: isolate; margin-top: 36px; }
+.stage__window { display: none; }
+.stage__phone { width: min(100%, 372px); margin-inline: auto; }
+.replay { display: block; min-height: 44px; margin: 10px 0 -54px; padding: 0; border: 0; background: none; color: var(--soft); font: 15px/1 var(--sans); cursor: pointer; }
+.replay:hover { color: var(--ink); }
+.replay[hidden] { display: block; visibility: hidden; }
 
-/* download */
-.gt { display: grid; gap: clamp(28px, 4cqi, 48px); }
-.gt__cols { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 9fr); gap: clamp(32px, 4.5cqi, 56px); align-items: start; }
-.gt__you { display: grid; justify-items: start; gap: 20px; }
-.gt__cmd { width: 100%; }
-.gt__list { margin: 0; padding: 0; list-style: none; }
-.gt__list li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 15px 0; border-top: 1px solid var(--fg-separator); font-size: var(--fg-text-body); }
-.gt__list li:last-child { border-bottom: 1px solid var(--fg-separator); }
-.gt__name { font-weight: var(--fg-weight-semibold); }
-.gt__detail { color: var(--fg-label-secondary); }
-.gt__links { display: flex; gap: 8px; justify-content: end; }
-.gt__links a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; padding-inline: 6px; color: var(--fg-accent); text-decoration: none; }
-.gt__links a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.back, .away, .yours, .end { padding-top: clamp(112px, 12.5vw, 208px); }
+.back .lead, .yours .lead { margin-top: 14px; }
 
-/* the agents, as type */
-.ag { display: grid; gap: clamp(28px, 4cqi, 48px); }
-.ag__names { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.3em 1.05em; font-family: var(--fg-font-display); font-size: clamp(1.375rem, 0.9rem + 1.9cqi, 2.375rem); font-weight: var(--fg-weight-medium); line-height: 1.3; letter-spacing: -0.028em; }
-.ag__names li { display: inline-flex; align-items: center; gap: 0.36em; white-space: nowrap; }
-.ag__mark { display: inline-flex; }
-.ag__mark svg { width: 0.95em; height: 0.95em; }
+/* What came of it. */
+.result { position: relative; isolation: isolate; margin-top: 32px; }
+.result__site { aspect-ratio: 560 / 700; --win-r: 24px; }
+.result__phone { width: min(74%, 300px); margin: -150px auto 0; }
 
-/* what stays at home */
-.sf { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(20px, 7cqi, 96px); align-items: start; }
-.sf__text { display: grid; justify-items: start; gap: 18px; padding-top: 0.5rem; }
+.away__say { display: grid; gap: 16px; }
+.away h2 span { white-space: nowrap; }
+.away__phone { width: min(100%, 372px); margin: 44px auto 0; }
 
-/* questions */
-.qs { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(20px, 7cqi, 96px); align-items: start; }
-.qs__a { margin: 0; font-size: var(--fg-text-body); color: var(--fg-label-secondary); line-height: 1.5; text-wrap: pretty; }
-.qs__a a { color: var(--fg-accent); }
-.qs__a code { font-family: var(--fg-font-mono); font-size: 0.92em; }
+.yours h2 { text-wrap: pretty; word-spacing: 0.05em; }
+.yours .lead { margin-top: 22px; }
 
-@container fg-site (max-width: 860px) {
-  .gt__cols, .sf, .qs { grid-template-columns: minmax(0, 1fr); }
+.end h2 { font-size: min(10.7vw, 60px); line-height: 1.05; letter-spacing: -0.036em; }
+.end .actions { margin-top: 26px; }
+.end .note { margin-top: 12px; }
+
+@media (max-width: 699.98px) {
+  .actions .pill { flex: 1 1 100%; }
+  .actions .more { margin-inline: auto; }
 }
-@container fg-site (max-width: 520px) {
-  .gt__list li { grid-template-columns: minmax(0, 1fr) auto; }
-  .gt__detail { grid-column: 1 / -1; grid-row: 2; }
-  .lp-hero__do { gap: 8px; }
+
+@media (min-width: 700px) {
+  .hero { padding-top: 40px; }
+  .hero h1, .end h2 { font-size: clamp(60px, 9.2vw, 84px); }
+  .hero__say { margin-top: 20px; }
+  /* The window keeps the size its text needs and may leave the page on the right. */
+  .stage { margin-top: 44px; padding-bottom: 330px; }
+  .stage__window { display: block; width: max(100%, 860px); aspect-ratio: 900 / 660; --win-r: 2.89% / 3.94%; }
+  .stage__window .win__lights { --u: calc(100cqw / 900); }
+  .stage__phone { position: absolute; z-index: 1; right: 0; bottom: 0; width: 322px; }
+  .replay { margin-top: -44px; }
+  .result { margin-top: 44px; padding-bottom: 300px; }
+  .result__site { aspect-ratio: 860 / 600; --win-r: 2.8% / 4%; }
+  .result__phone { position: absolute; z-index: 1; right: 4.5%; bottom: 0; width: 322px; margin: 0; }
+  .away { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: 40px; }
+  .away__phone { width: min(100%, 400px); margin: 0 0 0 auto; }
+}
+
+@media (min-width: 1100px) {
+  .hero { padding-top: 30px; }
+  .hero h1, .end h2 { font-size: clamp(60px, 5.3vw, 98px); line-height: 1; letter-spacing: -0.04em; }
+  .yours .lead { max-width: 40em; }
+  .hero h1 br { display: none; }
+  .hero__say { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 40px; margin-top: 12px; }
+  .hero__say .lead { max-width: 33em; }
+  .stage { aspect-ratio: 1380 / 930; margin-top: 34px; padding: 0; }
+  .stage__window { position: absolute; left: 0; top: 0; width: 84.06%; }
+  .stage__phone { width: 24.64%; }
+  .replay { margin: -52px 0 8px; }
+  .result { aspect-ratio: 1380 / 800; padding: 0; }
+  .result__site { position: absolute; inset: 0 0 auto; aspect-ratio: 1380 / 760; --win-r: 1.88% / 3.42%; }
+  .result__site img { object-fit: cover; object-position: 50% 0; }
+  .result__phone { right: 6%; width: 24.64%; }
+  .yours .lead { margin-top: 30px; }
+  .away { grid-template-columns: minmax(0, 1fr) auto; }
+  .away__phone { width: 432px; margin-right: 9vw; }
+  .away__say { max-width: 52rem; }
+}
+
+@media (min-width: 1420px) {
+  .stage { aspect-ratio: 1380 / 790; }
+  .stage__window { aspect-ratio: 1160 / 690; --win-r: 2.24% / 3.77%; }
+  .stage__window .win__lights { --u: calc(100cqw / 1160); }
+}
+
+/* By night the wall behind the objects catches a little of their light. */
+@media (prefers-color-scheme: dark) {
+  .stage::before, .result::before { content: ""; position: absolute; z-index: -1; inset: -16% -8% -10%; background: radial-gradient(closest-side, hsl(222 24% 40% / 0.34), hsl(222 24% 30% / 0.12) 62%, transparent); pointer-events: none; } /* token-ok: light on a dark wall */
 }

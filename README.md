@@ -6,10 +6,10 @@ Logo: https://github.com/LePro10/neuralmarke (gerueste/agent.json)
 nine more on your own computer, talk to them, and answer their questions from your
 phone. Free and open source, for macOS, Windows, Linux and Android.
 
-**[Download](https://agent.neuralhub.dev/download/)** · **[Try the live demo](https://agent.neuralhub.dev/)** ·
+**[Download](https://agent.neuralhub.dev/download/)** · **[Try the live demo](https://agent.neuralhub.dev/demo/)** ·
 [Changelog](https://agent.neuralhub.dev/changelog)
 
-[![The NeuralAgent desktop app: several coding agents working side by side](apps/web/public/demo/desk-work-dark.webp)](https://agent.neuralhub.dev/)
+[![The NeuralAgent window: three agents work on a website, one of them asks before it runs a test](apps/web/src/site/media/window-start-dark.webp)](https://agent.neuralhub.dev/)
 
 ## What it does
 - **Side by side.** Every agent gets its own persistent terminal pane. Layouts are saved per

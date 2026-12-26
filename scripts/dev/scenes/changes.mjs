@@ -37,7 +37,7 @@ export default async ({ p, shot, sleep, tap, phone, home }) => {
     await sleep(1500);
     await shot("02-diff");
   } else console.log("changes: no files.rs row");
-  // The folder picker (FolderBrowser.tsx): "Change folder" on a project (phone) or a sidebar
+  // The folder picker (AddWorkspace.tsx): "Change folder" on a project (phone) or a sidebar
   // workspace (desktop), on a device without a native picker.
   await p.keyboard.press("Escape");
   await sleep(700);

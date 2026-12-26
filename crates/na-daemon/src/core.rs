@@ -663,7 +663,7 @@ impl Core {
                 let since = crate::usage::since_day(days.clamp(1, 400));
                 let me = self.clone();
                 tokio::task::spawn_blocking(move || {
-                    me.usage.refresh(&me.env.home);
+                    me.usage.refresh(&me.usage_roots(), Some(&since));
                     let ws = me.read(|s| {
                         s.workspaces.iter().filter(|w| w.ssh.is_none()).map(|w| (w.id.clone(), w.path.clone())).collect::<Vec<_>>()
                     });
@@ -767,13 +767,19 @@ impl Core {
         BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
     }
 
+    /// Where conversations are kept: the usual places and what the profiles' environments name.
+    fn usage_roots(&self) -> crate::usage::Roots {
+        let envs: Vec<_> = self.read(|s| s.profiles.iter().filter(|p| !p.env.is_empty()).map(|p| p.env.clone()).collect());
+        crate::usage::Roots::new(&self.env.home, envs.iter())
+    }
+
     /// Reads new transcript lines: usage of running agents and the Codex limits.
     pub fn refresh_usage(&self) {
         static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         if BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {
             return;
         }
-        self.usage.refresh(&self.env.home);
+        self.usage.refresh(&self.usage_roots(), None);
         let codex = self.usage.codex_limits();
         if !codex.is_empty() {
             self.set_limits("codex", codex);

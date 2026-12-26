@@ -1,14 +1,16 @@
 // The full-screen /demo/ page: a slim bar, one line saying what this is, and one frame (window
 // or phone) of the live demo. The world lives here (window.__naDemo) and the frame iframe uses
-// it. Light on purpose: the app itself loads inside the iframe, behind a still of the same scene.
+// it. Light on purpose: the app itself loads inside the iframe.
 //
-// Layouts: a room of at least 900 px shows the window (or a phone) standing on the site's lake; anything smaller, a phone held
+// Layouts: a room of at least 900 px shows the window (or an iPhone), the same two objects as on the start page; anything smaller, a phone held
 // either way and a touch tablet below 1100 px get the app itself over the whole screen, in its phone layout.
 import { createRoot } from "react-dom/client";
 import "fluid-goo/styles/site.css";
 import { Button, ButtonLink, CheckmarkIcon, EllipsisIcon, FluidApp, Menu, SegmentedControl, Select } from "fluid-goo";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import "../site/frame/lake.css";
+import "../site/tokens.css";
+import "../site/frame/device.css";
+import { Phone, Window } from "../site/frame/Device";
 import { FrameMark } from "../site/frame/Mark";
 import { loadWorld, parseLook, parseScene, parseView, type DemoLook, type DemoScene, type DemoSummary, type DemoView, type DemoWorld } from "./api.ts";
 
@@ -16,20 +18,17 @@ import { loadWorld, parseLook, parseScene, parseView, type DemoLook, type DemoSc
 const PICK: { value: DemoScene; label: string }[] = [
   { value: "work", label: "Three at work" },
   { value: "ask", label: "One asks" },
+  { value: "done", label: "All done" },
   { value: "review", label: "The changes" },
   { value: "agents", label: "All agents" },
   { value: "grid", label: "Four in terminals" },
   { value: "idle", label: "Quiet" },
 ];
-/** The still of a scene (public/demo), shown while the app starts. index.html picks the same one for the first paint. */
-const POSTER: Record<DemoView, Partial<Record<DemoScene, string>>> = {
-  desk: { work: "desk-work", ask: "desk-ask", answered: "desk-answered", review: "desk-review", agents: "desk-agents", files: "desk-files" },
-  phone: { work: "phone-work", ask: "phone-list" },
-};
-
-/** The same window and the same phone as on the landing (scripts/site-posters.mjs). */
-const DESK = { w: 1080, h: 675 };
-const PHONE = { w: 360, h: 740 };
+/** The window as the start page shows it, and an iPhone: its screen, inside a body of 432.2 x 891.2 (site/frame/Device.tsx). */
+const DESK = { w: 1160, h: 690 };
+const PHONE = { w: 393, h: 852, body: { w: 432.2, h: 891.2 }, top: 59, bottom: 34 };
+/** The picture of the first scene, shown while the app starts: the start page's own first picture. */
+const FIRST = import.meta.glob("../site/media/window-start-*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const NOTE = "The real app on a simulated computer. Nothing you do here leaves this page.";
 const HINT = "Keyboard: press Shift+Escape, or Escape twice, to leave the demo and get back to the toolbar.";
 
@@ -164,7 +163,7 @@ function Stage({ q }: { q: URLSearchParams }) {
   // The world is made here once; the frame (a same-origin iframe) joins it.
   useEffect(() => {
     let alive = true;
-    void (window.__naDemo ? Promise.resolve(window.__naDemo) : loadWorld({ scene })).then((w) => {
+    void (window.__naDemo ? Promise.resolve(window.__naDemo) : loadWorld({ scene, split: 0.44, preview: `${location.origin}/demo/house/index.html` })).then((w) => {
       window.__naDemo = w;
       if (alive) setWorld(w);
     });
@@ -201,12 +200,12 @@ function Stage({ q }: { q: URLSearchParams }) {
     const { w: rw, h: rh } = room;
     if (!rw || !rh) return { w: 0, h: 0, s: 1, full: compact };
     if (compact) return { w: rw, h: rh, s: 1, full: true };
-    const d = shown === "phone" ? PHONE : DESK;
-    return { ...d, s: Math.min(shown === "phone" ? 1.1 : 1.35, rw / d.w, rh / d.h), full: false };
+    if (shown === "phone") return { w: PHONE.w, h: PHONE.h, s: Math.min(1.1, rw / PHONE.body.w, rh / PHONE.body.h), full: false };
+    return { ...DESK, s: Math.min(1.35, rw / DESK.w, rh / DESK.h), full: false };
   }, [compact, shown, room]);
 
   const src = useMemo(() => {
-    const p = new URLSearchParams({ embed: "1", view: shown, scene, traffic: "0" });
+    const p = new URLSearchParams({ embed: "1", view: shown, scene });
     if (q.get("seed")) p.set("seed", q.get("seed")!);
     if (look.appearance) p.set("appearance", look.appearance);
     return `${location.pathname}?${p}`;
@@ -215,7 +214,8 @@ function Stage({ q }: { q: URLSearchParams }) {
   }, [shown, world]);
 
   // What a real phone would tell the app about its screen (safe areas, tokens.css honours these).
-  const insets = { top: 0, bottom: compact && !kb.h ? bottomInset : 0 };
+  const drawn = !compact && shown === "phone";
+  const insets = { top: drawn ? PHONE.top : 0, bottom: drawn ? PHONE.bottom : compact && !kb.h ? bottomInset : 0 };
   const applyInsets = useCallback(() => {
     try {
       const root = frame.current?.contentDocument?.documentElement;
@@ -317,13 +317,26 @@ function Stage({ q }: { q: URLSearchParams }) {
   // A scene that came by URL is in the list as well, so the menu always says what is on.
   const scenes = PICK.some((x) => x.value === scene) ? PICK : [...PICK, { value: scene, label: "From the link" }];
 
-  const style = { "--stage-h": kb.h ? `${kb.h}px` : undefined, "--stage-top": kb.h ? `${kb.top}px` : undefined } as React.CSSProperties;
-  const still = POSTER[shown][scene];
-  const posterUrl = still && !compact ? `url(/demo/${still}-${appearance}.webp)` : undefined;
+  const style = { colorScheme: appearance, "--stage-h": kb.h ? `${kb.h}px` : undefined, "--stage-top": kb.h ? `${kb.top}px` : undefined } as React.CSSProperties;
+  const first = shown === "desk" && scene === "work" && !compact ? FIRST[`../site/media/window-start-${appearance}.webp`] : undefined;
+  const screen = (
+    <div className="stage-screen" data-live={live} aria-busy={!live}>
+      <div className="stage-poster" aria-hidden="true" style={first ? { backgroundImage: `url(${first})` } : undefined} />
+      {!live && (
+        <p className="stage-starting" role="status">
+          Starting the app…
+        </p>
+      )}
+      {world && sized && (
+        <iframe ref={frame} key={shown} onLoad={onLoad} title={shown === "desk" ? "NeuralAgent desktop demo" : "NeuralAgent phone demo"} aria-describedby="stage-hint" src={src} allow="clipboard-write" />
+      )}
+    </div>
+  );
+  const device = { "--w": size.w, "--h": size.h, "--s": size.s } as React.CSSProperties;
 
   return (
     <FluidApp accent="var(--fg-system-blue)" theme={appearance} toaster={false}>
-    <div className="stage na-lake" data-full={size.full} data-kb={kb.h ? "open" : "closed"} style={style}>
+    <div className="stage" data-full={size.full} data-kb={kb.h ? "open" : "closed"} style={style}>
       <div ref={probe} className="stage-probe" aria-hidden="true" />
       <header className="stage-bar">
         <a ref={brand} className="stage-brand" href="/" onClick={leave} aria-label="NeuralAgent: back to the site">
@@ -353,19 +366,8 @@ function Stage({ q }: { q: URLSearchParams }) {
         {world && shown === "phone" && !compact && <HostStrip world={world} />}
       </div>
       <main className="stage-well" ref={wellRef}>
-        <div className="stage-device" data-view={shown} style={{ "--w": size.w, "--h": size.h, "--s": size.s } as React.CSSProperties}>
-          <div className="stage-screen" data-live={live} aria-busy={!live}>
-            {/* The still of this scene, until the app has started. */}
-            <div className="stage-poster" aria-hidden="true" style={posterUrl ? { backgroundImage: posterUrl } : undefined} />
-            {!live && (
-              <p className="stage-starting" role="status">
-                Starting the app…
-              </p>
-            )}
-            {world && sized && (
-              <iframe ref={frame} key={shown} onLoad={onLoad} title={shown === "desk" ? "NeuralAgent desktop demo" : "NeuralAgent phone demo"} aria-describedby="stage-hint" src={src} allow="clipboard-write" />
-            )}
-          </div>
+        <div className="stage-device" data-view={shown} style={device}>
+          {size.full ? screen : shown === "phone" ? <Phone ink={appearance === "dark" ? "white" : "black"}>{screen}</Phone> : <Window>{screen}</Window>}
         </div>
         <p id="stage-hint" className="stage-sr">
           {HINT}

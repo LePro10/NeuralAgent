@@ -23,8 +23,8 @@ sent, frames on their start route), `client`, `agent-status`, `prompt-opened`, `
 
 | | size | layout | note |
 |---|---|---|---|
-| desk | 1080 x 675 css px on the site (any width >= 900) | desktop, the sidebar closed below 1100 px | Claude panes show **Chat** only where the scene says so (the frame sets it); otherwise Terminal |
-| phone | 360 x 740 css px | phone (kind "web") | tabs Agents / Neural / Projects / Settings; send with the Send button (Enter is a newline on touch) |
+| desk | 1160 x 690 css px on the site (any width >= 900) | desktop, the sidebar closed below 1100 px | Claude panes show **Chat** only where the scene says so (the frame sets it); otherwise Terminal |
+| phone | 393 x 852 css px | phone (kind "web") | tabs Agents / Neural / Projects / Settings; send with the Send button (Enter is a newline on touch) |
 
 ## What every scene shares (the past)
 
@@ -44,14 +44,17 @@ Handles (for `navigate`, `resolve`, `focus`): `agent.claude-billing`, `agent.cod
 `agent.shell-billing`, `project.{billing-api,web-shop,docs-site}`.
 The four billing agents exist in grid, permission, phone, neural, idle (three in agents, one in files).
 
-### work, ask, answered, review (the story of the landing, `STORY` in api.ts)
-Four moments of ONE session, so every number agrees from one to the next: Claude Code (webhook retries, as a chat in the
-large pane), Codex (idempotency keys) and OpenCode (refund tests) in billing-api.
-- **work**: all three are working. **ask**: the other two are done, Claude asks for `pnpm test`. **answered**: allowed, the tests run.
-  **review**: everything is done, the project's changes are open. Phone: `"agents"` (`review`: the project's files).
-- `play(scene, { hold: true })` (URL: `hold=1`) stops the world's clock at the moment itself, so a live frame continues from its still.
-- `DemoFrame.act("new-agent" | { diff: path } | "close")` presses things in the app by their names (acts.ts); it answers whether
-  the thing was there. `split=40` gives the large pane 40 % (the small window on phones).
+### work, ask, answered, done, review (the site's story, `STORY` in api.ts, `daemon/house.ts`)
+One afternoon in the project **jetty-house**, the website of a wooden house for rent (`public/demo/house/`), with its own
+user (Sam Keller). Claude Code (Fix the login, as a chat on the left), Codex (Add dark mode) and Gemini CLI (Make it work on
+phones); the website stands in the browser pane on the right. Handles `agent.claude-house`, `agent.codex-house`,
+`agent.gemini-house`, `project.jetty-house`.
+- **work**: all three are working. **ask**: Claude asks for `npm test`. **answered**: allowed, the tests run. **done**: all three
+  are done, the site is dark. **review**: the project's changes are open. Phone: `"agents"` (`review`: the project's files).
+- `play(scene, { hold: true })` (URL: `hold=1`) stops the world's clock at the moment itself. `world.cue("ask" | "phones" |
+  "dark")` lets the next step happen at once and `world.answer(handle, allow, by)` answers: the site's film is played this way.
+- `split=44` gives the chat 44 %, `preview=<url>` another address in the browser pane, `edge=off` no travelling light.
+- `DemoFrame.act("new-agent" | { diff: path } | "close")` presses things in the app by their names (acts.ts).
 
 ### grid
 - **Desk**: `{ project: "billing-api" }`. Tab "Agents": four terminals in a 2x2 grid, all working: Claude Code
@@ -129,8 +132,8 @@ A Claude pane answers what a visitor types (`claude/intent.ts` reads it, `claude
 
 ## Time and determinism
 
-Virtual clock (`world.clock`: pause, speed, advance). Same seed, same ids and texts. Stills: `scripts/site-posters.mjs`
-(freezes the browser's clock, holds the world, measures the named things into `site/story/targets.gen.json`).
+Virtual clock (`world.clock`: pause, speed, advance). Same seed, same ids and texts. Films and stills of
+the site: `scripts/site-pictures.mjs` (freezes the browser's clock and moves it by hand).
 
 ## Known limits
 

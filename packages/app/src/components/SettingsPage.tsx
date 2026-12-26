@@ -89,7 +89,7 @@ export function PhoneSettingsRoot() {
   const retap = usePhoneNav((s) => (s.tab === "settings" ? s.retap : 0));
   const searching = query.trim() !== "";
   const all = flat(groups);
-  const rows = searching ? searchSettings(query, all.map((s) => s.id)).rows : [];
+  const rows = searching ? searchSettings(query, all.map((s) => s.id), ["appearance/wallpaper"]).rows : [];
   const open = (s: SectionDef) => phoneRouter().push({ k: "section", id: s.id });
   const jump = (r: IndexRow) => {
     useSettingsRoute.setState({ anchor: r.anchor });
@@ -153,7 +153,7 @@ function ComputerGroup() {
           icon={<DisplayIcon />}
           iconColor={status === "open" ? "blue" : "gray"}
           label={remote ? (host ?? "Your computer") : "This computer"}
-          description={remote ? `${state} · Account, devices, switch computer` : `${state} · Remote access and devices`}
+          description={remote ? `${state} · Account and devices` : `${state} · Remote access and devices`}
           onClick={() => phoneRouter().push({ k: "section", id: "remote" })}
         />
       </SettingsGroup>

@@ -1,4 +1,4 @@
-// Regenerates every web / PWA / Discord icon from one master geometry (OG cards: scripts/dev/site-og.mjs).
+// Regenerates every web / PWA / Discord icon from one master geometry (OG cards: scripts/site-pictures.mjs).
 // Usage (from the repo root):
 //   PW=/path/to/node_modules/playwright-core/index.mjs node docs/brand/build-web-icons.mjs
 // Needs playwright-core with a Chromium build installed (npx playwright install chromium).
@@ -126,7 +126,7 @@ const out = [
 ];
 for (const [s, w, f, t] of out) optimise(await shot(s, w, w, f, t));
 
-// The Open Graph cards (public/og.png, public/og/*.png) are made by scripts/dev/site-og.mjs from
-// the demo posters, in the website's own look.
+// The Open Graph cards (public/og.png, public/og/*.png) are made by scripts/site-pictures.mjs from
+// the website's own pictures.
 await browser.close();
 console.log("done");

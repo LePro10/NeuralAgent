@@ -49,7 +49,7 @@ export function DiscordPanel({ hostName }: { hostName: string | null }) {
 
   return (
     <Stack>
-      <SettingsGroup footer="Shown on your Discord profile while the Discord app runs on this computer.">
+      <SettingsGroup footer={`Shown on your Discord profile while the Discord app runs on ${hostName ?? "this computer"}.`}>
         <SelectRow
           stack
           anchor="level"

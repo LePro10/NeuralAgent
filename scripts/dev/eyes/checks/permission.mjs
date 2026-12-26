@@ -223,6 +223,25 @@ export const cases = [
     },
   },
   {
+    name: "in a wall Cmd+Enter answers the card beside the cursor and leaves the pane as it is",
+    async run(e, t) {
+      const ask = await start(e, t);
+      const sid = stageOf(e).S.wall3;
+      await e.click("wall");
+      await sleep(900);
+      const { answers } = await put(e, t, [ask.bash("pnpm test")], sid);
+      await onCard(e, `card.closest(".cc-composer").querySelector("textarea").focus(); return true`);
+      await read();
+      const wide = () => e.js(`return Math.round([...document.querySelectorAll(".na-pane")].find((x) => x.innerText.includes("Write the release notes") && x.checkVisibility({ visibilityProperty: true })).getBoundingClientRect().width)`);
+      const was = await wide();
+      await e.key("cmd+enter");
+      await t.until(async () => answers()[0]?.answer === 1, "the key did not answer");
+      await sleep(400);
+      t.equal(await wide(), was, "the pane changed its size");
+      await none(e, t, sid);
+    },
+  },
+  {
     name: "a small pane shows every option, and its card opens in one movement",
     size: [1100, 700],
     async run(e, t) {

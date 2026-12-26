@@ -3,7 +3,9 @@
 // change under it, and Enter goes into the one that is shown.
 import { useEffect, useRef, type MouseEvent } from "react";
 
-const FIELD = ".fg-composer__input, .xterm-helper-textarea, .na-picks__row[data-first], .na-browser__page";
+/** Files: the text being edited, else the folder, else (the folder put aside) the file. */
+const FILES = ".na-file__editor textarea, .na-files:not(:has(.na-file__editor)) .na-files__side:not([inert]) .na-files__scroll, .na-files:not(:has(.na-file__editor)) .na-files__side[inert] ~ .na-files__viewer .na-file__body";
+const FIELD = `.fg-composer__input, .xterm-helper-textarea, .na-picks__row[data-first], .na-browser__page, ${FILES}`;
 const WALKING = "[data-walking]";
 
 /** The arrow keys are on their way through the tab strip: nothing else takes the keyboard now. */
@@ -23,6 +25,17 @@ const writingElsewhere = (me: Element | null) =>
 
 /** The keyboard is in use: what comes to the front leaves it there. (`me`: who asks, when it can be in a dialog itself.) */
 export const keysTaken = (me: Element | null = null) => walkingTabs() || writingElsewhere(me);
+
+/**
+ * Now, or as soon as the dialog that somebody chose from is gone ("New tab", Files): until then the page
+ * under it cannot take the keyboard. Returns the way to call it off.
+ */
+export function whenKeysFree(take: () => void): () => void {
+  let frame = 0;
+  const look = () => void (keysTaken() || document.activeElement?.closest(".fg-dialog__panel") ? (frame = requestAnimationFrame(look)) : take());
+  look();
+  return () => cancelAnimationFrame(frame);
+}
 
 /** Whatever `el` has for letters gets them. */
 export function focusField(el: Element | null | undefined) {

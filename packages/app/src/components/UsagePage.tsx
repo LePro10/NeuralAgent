@@ -285,10 +285,10 @@ function Ranked({ title, groups, agent }: { title: string; groups: Group[] | nul
   );
 }
 
-/** Token kinds per model, for who wants them. */
+/** Token kinds per model, for who wants them. The name gives way, never a number. */
 function TokenTable({ groups }: { groups: Group[] }) {
   const box = useRef<HTMLDivElement>(null);
-  const wide = useElementWidth(box) >= 640;
+  const wide = useElementWidth(box) >= 560;
   const kinds: TableColumn<Group>[] = wide
     ? [
         { key: "input", header: "Input", align: "end", render: (g) => compact(g.tokens.input) },
@@ -298,13 +298,13 @@ function TokenTable({ groups }: { groups: Group[] }) {
       ]
     : [];
   return (
-    <div ref={box}>
+    <div ref={box} className="na-usage__table">
       <Table<Group>
         aria-label="Tokens by model"
         dense
         rowKey={(g) => g.key}
         data={groups}
-        columns={[{ key: "label", header: "Model" }, ...kinds, { key: "tokens", header: wide ? "Total" : "Tokens", align: "end", render: (g) => compact(tokenSum(g.tokens)) }]}
+        columns={[{ key: "label", header: "Model", width: "100%", render: (g) => <span className="na-usage__model" title={g.label}>{g.label}</span> }, ...kinds, { key: "tokens", header: wide ? "Total" : "Tokens", align: "end", render: (g) => compact(tokenSum(g.tokens)) }]}
       />
     </div>
   );

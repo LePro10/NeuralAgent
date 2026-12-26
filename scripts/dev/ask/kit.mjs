@@ -162,7 +162,7 @@ export async function show(p, ws) {
   if (await big.count()) await big.click().catch(() => {});
   await sleep(400);
 }
-export const field = (p, i = 0) => p.locator('textarea[aria-label="Message Claude"]').nth(i);
+export const field = (p, i = 0) => p.locator('textarea[aria-label="Message Claude"]:not([data-ws-behind] *)').nth(i);
 export const card = (p) => p.locator("[data-ask]:not([aria-hidden=true] *, [data-ws-behind] *)").first();
 export const button = (p, name = "Allow") => card(p).getByRole("button", { name, exact: true });
 export const cardIn = (p, ms = 4000) => card(p).waitFor({ state: "visible", timeout: ms });

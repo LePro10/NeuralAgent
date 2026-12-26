@@ -3,14 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <!-- No-flash theme (site/frame/SiteFrame.tsx THEME_SNIPPET): the stored choice or the system scheme, before the first paint. -->
-    <script>try{var t=localStorage.getItem("fg-theme"),d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),h=document.documentElement;h.dataset.fgTheme=d?"dark":"light";h.style.colorScheme=d?"dark":"light"}catch(e){}</script>
-    <!-- The pictures of the first screen, asked for before any script has loaded (same choice as site/frame/lake.css and story/Story.tsx). -->
-    <script>try{var s=document.documentElement.dataset.fgTheme,n=!matchMedia("(min-width: 720px), (min-width: 600px) and (max-height: 520px)").matches,p=n&&matchMedia("(orientation: portrait)").matches;["/lake/"+(p?"tall":"wide")+"-"+s+".webp","/demo/"+(n?"slim":"desk")+"-work-"+s+".webp"].forEach(function(u){var l=document.createElement("link");l.rel="preload";l.as="image";l.href=u;l.fetchPriority=n?"low":"high";document.head.appendChild(l)})}catch(e){}</script>
     <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="index,follow" />
-    <title>NeuralAgent: run your coding agents side by side</title>
-    <meta name="description" content="NeuralAgent runs Claude Code, Codex and eleven more coding agents side by side on your own computer, keeps them going and speaks up only when one needs you. Answer from your phone, end-to-end encrypted. Free and open source for macOS, Windows, Linux and Android." />
+    <title>NeuralAgent: AI coding agents on your computer, answered from your phone</title>
+    <meta name="description" content="NeuralAgent runs AI coding agents like Claude Code, Codex and Gemini CLI side by side on your own computer. When one needs you, your phone asks. Free and open source for macOS, Windows and Linux." />
     <link rel="canonical" href="https://agent.neuralhub.dev/" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -18,52 +14,27 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="NeuralAgent" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:title" content="NeuralAgent: run your coding agents side by side" />
-    <meta property="og:description" content="Thirteen coding agents side by side on your own computer. You see at a glance which one needs you, and your phone tells you. Open source, end-to-end encrypted." />
+    <meta property="og:title" content="Give them the work. Go outside." />
+    <meta property="og:description" content="NeuralAgent runs AI coding agents like Claude Code and Codex on your computer. When one needs you, your phone asks. Free and open source." />
     <meta property="og:url" content="https://agent.neuralhub.dev/" />
     <meta property="og:image" content="https://agent.neuralhub.dev/og.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The line Run your coding agents side by side, over the NeuralAgent window on a lake at dawn: Claude Code as a chat next to Codex and OpenCode, all three at work." />
+    <meta property="og:image:alt" content="Give them the work. Go outside. Below, the NeuralAgent window and an iPhone: three agents work on a website, one asks." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="NeuralAgent: run your coding agents side by side" />
-    <meta name="twitter:description" content="Thirteen coding agents side by side on your own computer. You see at a glance which one needs you, and your phone tells you." />
+    <meta name="twitter:title" content="Give them the work. Go outside." />
+    <meta name="twitter:description" content="NeuralAgent runs AI coding agents like Claude Code and Codex on your computer. When one needs you, your phone asks. Free and open source." />
     <meta name="twitter:image" content="https://agent.neuralhub.dev/og.png" />
-    <meta name="twitter:image:alt" content="The line Run your coding agents side by side, over the NeuralAgent window on a lake at dawn: Claude Code as a chat next to Codex and OpenCode, all three at work." />
+    <meta name="twitter:image:alt" content="Give them the work. Go outside. Below, the NeuralAgent window and an iPhone: three agents work on a website, one asks." />
     <script type="application/ld+json">
-      {"@context":"https://schema.org","@type":"SoftwareApplication","name":"NeuralAgent","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux, Android, iOS (web remote)","url":"https://agent.neuralhub.dev/","downloadUrl":"https://agent.neuralhub.dev/download/","image":"https://agent.neuralhub.dev/og.png","screenshot":["https://agent.neuralhub.dev/demo/desk-work-light.webp","https://agent.neuralhub.dev/demo/desk-ask-light.webp","https://agent.neuralhub.dev/demo/phone-ask-light.webp"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Leandro Probst"},"description":"Desktop app that runs many AI coding agents side by side, keeps them going and tells you when one needs you, with an end-to-end encrypted phone remote.","license":"https://www.gnu.org/licenses/agpl-3.0.html","sameAs":["https://github.com/LePro10/NeuralAgent"]}
+      {"@context":"https://schema.org","@type":"SoftwareApplication","name":"NeuralAgent","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux, Android, iOS (web remote)","url":"https://agent.neuralhub.dev/","downloadUrl":"https://agent.neuralhub.dev/download/","image":"https://agent.neuralhub.dev/og.png","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Leandro Probst"},"description":"Desktop app that runs many AI coding agents side by side, keeps them going and tells you when one needs you, with an end-to-end encrypted phone remote.","license":"https://www.gnu.org/licenses/agpl-3.0.html","sameAs":["https://github.com/LePro10/NeuralAgent"]}
     </script>
-    <!-- static:faq-jsonld:start -->
-    <script type="application/ld+json">
-      {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"NeuralAgent is free and open source under the AGPL-3.0. The agent CLIs bill you separately, through your own subscriptions or keys."}},{"@type":"Question","name":"Do I need an account?","acceptedAnswer":{"@type":"Answer","text":"Not for the desktop app. An account is only needed for remote access from a phone or browser: you sign in with Google or GitHub, and access is approved on request."}},{"@type":"Question","name":"Does NeuralAgent upload my code?","acceptedAnswer":{"@type":"Answer","text":"No. Agents, terminals and files stay on your computer, in a background service that keeps running when you close the window, and NeuralAgent keeps no cloud copy. The agents you run still talk to their own providers, as they do in any terminal. Remote access goes through a relay that only passes end-to-end encrypted messages between your own devices."}},{"@type":"Question","name":"What can the relay see?","acceptedAnswer":{"@type":"Answer","text":"The relay sees who is connected and when: your account, device names and public keys, connection times and how much data moves. It never sees what your agents show or do, that is ciphertext. A push notification also tells Google, Apple or Mozilla that an event happened, such as an agent needing you. Two limits are worth knowing: a phone added by signing in trusts the relay's key directory the first time (QR pairing avoids that), and the relay also serves the web app, so encryption does not help against a compromised server shipping malicious web code. The details are on the security page."}},{"@type":"Question","name":"Is the macOS app notarized?","acceptedAnswer":{"@type":"Answer","text":"Not yet. It is signed with a stable self-signed identity. The Terminal command installs it without the macOS security prompt. With the dmg, open System Settings, Privacy & Security, then Open Anyway, once."}},{"@type":"Question","name":"Do Windows and Linux work?","acceptedAnswer":{"@type":"Answer","text":"Builds exist for both and are produced automatically. They have not been tested by hand yet, so macOS is the safe choice today. On Windows, SmartScreen may ask you to choose More info, then Run anyway, because there is no code-signing certificate."}}]}
-    </script>
-    <!-- static:faq-jsonld:end -->
+    <link rel="stylesheet" href="/src/site/site.css" />
+    <link rel="stylesheet" href="/src/site/landing/landing.css" />
   </head>
   <body data-page="landing">
-    <div id="root"></div>
-    <!-- static:noscript:start -->
-    <noscript>
-      <main style="max-width:46rem;margin:0 auto;padding:40px 24px 64px;color:CanvasText;font:17px/1.6 system-ui,sans-serif">
-        <h1 style="margin:0 0 12px;font-size:34px;line-height:1.15;color:CanvasText">Run your coding agents side by side.</h1>
-        <p style="margin:0 0 16px">NeuralAgent runs Claude Code, Codex and eleven more coding agents side by side on your own computer, keeps them going, and speaks up only when one needs you. Answer from your phone, end-to-end encrypted. Free and open source, for macOS, Windows, Linux and Android.</p>
-        <p style="margin:0 0 32px"><a href="/download/" style="color:LinkText">Download</a> · <a href="/demo/" style="color:LinkText">Live demo</a> · <a href="/changelog/" style="color:LinkText">Changelog</a> · <a href="/privacy/" style="color:LinkText">Privacy</a> · <a href="https://github.com/LePro10/NeuralAgent" style="color:LinkText">GitHub</a></p>
-        <h2 style="margin:0;font-size:24px;color:CanvasText">Questions</h2>
-        <h3 style="margin:24px 0 4px;font-size:18px;color:CanvasText">What does it cost?</h3>
-        <p style="margin:0">NeuralAgent is free and open source under the AGPL-3.0. The agent CLIs bill you separately, through your own subscriptions or keys.</p>
-        <h3 style="margin:24px 0 4px;font-size:18px;color:CanvasText">Do I need an account?</h3>
-        <p style="margin:0">Not for the desktop app. An account is only needed for remote access from a phone or browser: you sign in with Google or GitHub, and access is approved on request.</p>
-        <h3 style="margin:24px 0 4px;font-size:18px;color:CanvasText">Does NeuralAgent upload my code?</h3>
-        <p style="margin:0">No. Agents, terminals and files stay on your computer, in a background service that keeps running when you close the window, and NeuralAgent keeps no cloud copy. The agents you run still talk to their own providers, as they do in any terminal. Remote access goes through a relay that only passes end-to-end encrypted messages between your own devices.</p>
-        <h3 style="margin:24px 0 4px;font-size:18px;color:CanvasText">What can the relay see?</h3>
-        <p style="margin:0">The relay sees who is connected and when: your account, device names and public keys, connection times and how much data moves. It never sees what your agents show or do, that is ciphertext. A push notification also tells Google, Apple or Mozilla that an event happened, such as an agent needing you. Two limits are worth knowing: a phone added by signing in trusts the relay's key directory the first time (QR pairing avoids that), and the relay also serves the web app, so encryption does not help against a compromised server shipping malicious web code. <a href="/security/">The details are on the security page.</a></p>
-        <h3 style="margin:24px 0 4px;font-size:18px;color:CanvasText">Is the macOS app notarized?</h3>
-        <p style="margin:0">Not yet. It is signed with a stable self-signed identity. The Terminal command installs it without the macOS security prompt. With the dmg, open System Settings, Privacy &amp; Security, then Open Anyway, once.</p>
-        <h3 style="margin:24px 0 4px;font-size:18px;color:CanvasText">Do Windows and Linux work?</h3>
-        <p style="margin:0">Builds exist for both and are produced automatically. They have not been tested by hand yet, so macOS is the safe choice today. On Windows, SmartScreen may ask you to choose More info, then Run anyway, because there is no code-signing certificate.</p>
-      </main>
-    </noscript>
-    <!-- static:noscript:end -->
-    <script type="module" src="/src/landing.tsx"></script>
+    <div id="root"><!--page:landing--></div>
+    <script type="module" src="/src/landing.ts"></script>
   </body>
 </html>

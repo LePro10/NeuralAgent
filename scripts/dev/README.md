@@ -92,6 +92,18 @@ node scripts/dev/chat-scroll.mjs reader --engine webkit   # one check, one engin
 
 ## A yes to an agent (attacks on the card that asks)
 
+`phone-check.mjs` uses the phone app by finger: the web remote in WebKit (as the home-screen app of an iPhone) and Chromium, against
+its own relay, daemon and stand-in agents under `/tmp/na-phone`. One case per fault that was found: swipes held and let go, the
+keyboard, a phone on its side, a lost connection, sign-in and pairing. It needs `cargo build -p na-daemon` and
+`cargo build -p na-relay --features test-login`; never run two at once (they share the account).
+
+```sh
+node scripts/dev/phone-check.mjs --build                          # everything, both engines, about 6 min
+node scripts/dev/phone-check.mjs --only terminal --engine webkit --keep   # one case; relay and agents stay up
+node scripts/dev/phone-check.mjs shots /tmp/shots --size 360x740 --scheme light,dark   # every screen as a picture
+node scripts/dev/phone-check.mjs down
+```
+
 `ask/check.mjs` tries to make the app say yes to something nobody has read, and to lose somebody's
 words. A stand-in for the Claude CLI (`ask/cli.mjs`: real dialogs, hooks and transcript, no model)
 writes down every key it gets; that log is the verdict, not what the page shows.

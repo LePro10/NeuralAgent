@@ -14,20 +14,26 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 ### New
 - **A new prompt bar and chat.** Every control has a fixed place and stays quiet until you need it. Questions come as one card, files and long pastes as chips.
 - **Your agents by name** in the sidebar and in Cmd+K, which also starts agents and opens files. Cmd+J jumps to the next one that needs you.
-- **New website:** one window on one scene. Scroll through a job in the app and press Allow yourself.
+- **New website:** three jobs, one question on your phone, and the finished result, shown in the real app.
 - **Connect your own NeuralCore (optional)** and search your notes or mail from the command palette. Without it nothing changes.
 - **"Continue with Neural" at sign-in**, only on relays that have a Neural sign-in server set up.
 
 ### Improved
 - **A permission counts only when you meant it:** only on a card you had a moment to read, and only for the request it showed. Every place with Allow says what it allows, and a long command leads you to its end first.
 - **A calmer window.** Agents, pages and the prompt bar are plain, readable surfaces with one kind of header; glass is for what floats: menus, search and dialogs. In a wall the one that needs you stands out.
-- **The prompt bar keeps still.** The microphone says at once that it is starting, menus are complete when they open and end inside the window, and a press on the bar leaves the cursor in your words.
-- **What Claude asks opens in one movement**, on buttons that stay where they are. In a small pane a question shows all its options, and Deny always works.
 - **Everything opens complete, the first time too:** pages, workspaces, dialogs, menus, search and notes appear whole and move once.
 - **Settings is one calm page after the other:** one size of words, shorter texts, and what it shows is there when you open it. Search marks what it found, and Return opens it.
 - A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
 - **Panes move as one.** Opening, closing, zooming, dragging and resizing glide once and together, chats and terminals stay as they are, and the cursor is in the pane you chose.
 - **The preview tells you what is going on:** when no server runs it says so and shows the page once one does. It no longer reloads when you split or resize, goes to any address you type, and Back, Forward and the app's shortcuts work inside the page.
+- **The prompt bar keeps still.** The microphone says at once that it is starting, menus are complete when they open and end inside the window, and a press on the bar leaves the cursor in your words.
+- **What Claude asks opens in one movement**, on buttons that stay where they are. In a small pane a question shows all its options, and Deny always works.
+- The sidebar opens in one movement, and Settings is complete from the first moment.
+- **Files feels like Finder:** one line of controls, a list that keeps its place, arrow keys and letters, and links in a Markdown file open the file they name. What you type is kept until you save or discard it, also when you open another file, close the pane or quit the app.
+- **PDF, sound and film open in the desktop app.**
+- **Answering on the Agents page is safe and quick:** an answered row stays where it is until your mouse has left, so the next Allow never slides under it. Deny and Allow stand in the same order as in the chat.
+- Usage reads a long history once and then only what is new, and counts agents with a config folder of their own.
+- **The phone feels like one app.** An agent slides over the list and follows your finger back, bars and background no longer flash, and the list is where you left it. Words fade out under the clock instead of running through it.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
 - The app's logo now appears everywhere in the app, from the menu bar to the launch screen.
@@ -42,6 +48,9 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - Pictures open out of their place in the chat; a zoomed one can no longer get lost, a dark one with a clear background can be seen.
 - On the phone a chat opens at its end, and its last line is no longer behind the message field.
 - **Letters typed quickly into a terminal** could arrive in another order when the computer was busy.
+- A question on the Agents page that was scrolled away can be answered again when it comes back.
+- A question could be missing in an agent's own pane when the Agents page or the phone was open too.
+- "Show all of it" on a question that does not fit can be pressed.
 - Renaming an agent in the sidebar to a name with a space cut the name and sent the rest to that agent.
 - **Chats no longer get slower the longer the app is open**, with long conversations, pictures or many agents.
 - Zooming no longer stalls with more than twelve agents; closing and splitting panes no longer shrinks them.
@@ -56,9 +65,13 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - The cursor stays in the message field after you send, and a new card no longer takes the keys while you type.
 - Pictures reach Claude as pictures, and messages you take back are not sent later.
 - Terminal: no black boxes behind dim or italic text, readable inverse text, long lines survive a narrow pane.
-- Requests with a long command, or in a narrow terminal, no longer lose their Allow or appear twice.
 - An idle terminal no longer shows "Working" when its size changes, and a key that closes a menu no longer reaches the shell.
 - The project's branch and its number of changed files stand in the toolbar again; tabs with the same name are numbered.
+- Requests with a long command, or in a narrow terminal, no longer lose their Allow or appear twice.
+- On the phone, a question you swiped aside or scrolled past can still be answered, and one tap no longer turns your home folder into the project.
+- On the phone, signing in, pairing and a lost connection say in plain words what to do next, and this device says whether it is connected.
+- A phone on its side no longer hides the start of terminal lines under the camera.
+- On an Android phone the list of agents no longer runs away by itself after you answered one.
 - After Deny, "needs you" goes away in about two seconds.
 - An ended chat scrolls on the phone, and opening a file no longer pushes the window sideways.
 

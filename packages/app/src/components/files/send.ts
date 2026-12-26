@@ -4,7 +4,7 @@
 // is sent before you add your words.
 import type { DaemonClient, Profile, Session, State } from "@neuralagent/protocol";
 import { pathToken } from "../claude/files";
-import { CONTROL, termToken } from "./model";
+import { CONTROL, pathFrom, termToken } from "./model";
 
 const pending = new Map<string, string>();
 
@@ -51,11 +51,13 @@ export async function sendPathTo(
   session: Session,
   profiles: Profile[] | undefined,
   path: string,
-  opts: { appChat: boolean; phone: boolean },
+  /** `root`: the workspace's folder. */
+  opts: { appChat: boolean; phone: boolean; root?: string },
 ): Promise<"composer" | "terminal"> {
   const claude = profiles?.find((p) => p.id === session.profile_id)?.engine === "claude";
   if (claude && showsChat(session.id, opts.appChat, opts.phone)) {
-    const token = pathToken(path.replace(CONTROL, "?"));
+    // (An agent in a worktree of its own works on other files of the same names.)
+    const token = pathToken((session.worktree ? path : pathFrom(opts.root, path)).replace(CONTROL, "?"));
     putInDraft(session.id, token);
     return "composer";
   }

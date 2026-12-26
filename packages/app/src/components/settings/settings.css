@@ -368,6 +368,13 @@
   white-space: nowrap;
 }
 
+.na-key {
+  display: grid;
+  font-family: var(--fg-font-mono);
+  font-variant-ligatures: none;
+  white-space: nowrap;
+}
+
 .na-set-value--mono,
 .na-set-mono,
 .na-set-mono input {
@@ -427,6 +434,8 @@
  * at its rim is what bars, menus and sheets will show. */
 .na-set-glass {
   position: relative;
+  /* As tall as the menu in it, also where its lines are few. */
+  min-height: 168px;
 }
 .na-set-glass__text {
   display: flex;

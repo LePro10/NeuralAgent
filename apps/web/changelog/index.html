@@ -2,9 +2,6 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <script>try{var t=localStorage.getItem("fg-theme"),d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),h=document.documentElement;h.dataset.fgTheme=d?"dark":"light";h.style.colorScheme=d?"dark":"light"}catch(e){}</script>
-    <!-- The pictures of the first screen, asked for before any script has loaded (same choice as site/frame/lake.css). -->
-    <script>try{var s=document.documentElement.dataset.fgTheme,n=matchMedia("(max-width: 959px)").matches,p=n&&matchMedia("(orientation: portrait)").matches;["/lake/"+(p?"tall":"wide")+"-"+s+".webp"].forEach(function(u){var l=document.createElement("link");l.rel="preload";l.as="image";l.href=u;l.fetchPriority=n?"low":"high";document.head.appendChild(l)})}catch(e){}</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>Changelog · NeuralAgent</title>
@@ -23,18 +20,18 @@
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="What is new in NeuralAgent, over the app showing the changes of a project." />
+    <meta property="og:image:alt" content="What is new in NeuralAgent. Four agents side by side in one window." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="What&#x27;s new in NeuralAgent" />
     <meta name="twitter:description" content="What&#x27;s new in NeuralAgent: every release in plain words." />
     <meta name="twitter:image" content="https://agent.neuralhub.dev/og/changelog.png" />
-    <meta name="twitter:image:alt" content="What is new in NeuralAgent, over the app showing the changes of a project." />
+    <meta name="twitter:image:alt" content="What is new in NeuralAgent. Four agents side by side in one window." />
+    <link rel="stylesheet" href="/src/site/site.css" />
+    <link rel="stylesheet" href="/src/site/pages/shared/shared.css" />
+    <link rel="stylesheet" href="/src/site/pages/changelog/changelog.css" />
   </head>
   <body data-page="changelog">
-    <div id="root"></div>
-    <noscript>
-      <p style="padding:24px;font-family:system-ui;line-height:1.6">The release timeline needs JavaScript. The same notes are in <a href="https://github.com/LePro10/NeuralAgent/blob/main/CHANGELOG.md">CHANGELOG.md on GitHub</a>. <a href="/download/">Download</a> · <a href="/">Home</a></p>
-    </noscript>
+    <div id="root"><!--page:changelog--></div>
     <script type="module" src="/src/changelog.tsx"></script>
   </body>
 </html>

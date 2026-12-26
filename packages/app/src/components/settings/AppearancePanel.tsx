@@ -147,16 +147,18 @@ export function AppearancePanel() {
           description="Accent colour in the window"
           control={<Slider className="na-set-slider" aria-label="Tint" min={0} max={100} step={5} value={Math.round(tint * 100)} onValueChange={(v) => setFluidPrefs({ tint: v / 100 })} />}
         />
-        <SettingRow
-          data-setting="wallpaper"
-          label="Background"
-          keywords={["wallpaper", "picture", "image"]}
-          detail={WALLPAPERS.find((w) => w.id === wallpaper)?.name ?? "None"}
-          onClick={() => {
-            const to = backgroundDetail();
-            nav.push("background", to.title, to.node);
-          }}
-        />
+        {!phone && (
+          <SettingRow
+            data-setting="wallpaper"
+            label="Background"
+            keywords={["wallpaper", "picture", "image"]}
+            detail={WALLPAPERS.find((w) => w.id === wallpaper)?.name ?? "None"}
+            onClick={() => {
+              const to = backgroundDetail();
+              nav.push("background", to.title, to.node);
+            }}
+          />
+        )}
       </SettingsGroup>
 
       <SettingsGroup data-setting="light" title="AI light" footer="Shows what an agent is doing.">

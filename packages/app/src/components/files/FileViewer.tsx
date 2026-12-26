@@ -2,8 +2,13 @@
 // for a 4 MB log), Markdown rendered (with its source a tap away), pictures, PDFs (inline where the
 // browser shows them), audio and video; anything else as a card to open, show, download or share.
 // Big text opens with its first part. Text is edited in Fluid Goo's CodeEditor and saved; a file
-// changed on the computer meanwhile is never overwritten without asking.
-import type { FileEntry } from "@neuralagent/protocol";
+// changed on the computer meanwhile is never overwritten without asking, and what was typed and not
+// saved is never lost by leaving (drafts.ts).
+//
+// Files come from projects and are not trusted: they are shown as text, as `<img>` (no script in an SVG
+// runs there), as audio or video, and a PDF in WebKit's own viewer, always as `application/pdf`. An HTML
+// file is only ever text here.
+import type { DaemonClient, FileEntry } from "@neuralagent/protocol";
 import { RequestError } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
 import {
@@ -28,59 +33,84 @@ import {
 } from "fluid-goo";
 import { Dialog } from "../Dialog";
 import { ArrowClockwiseIcon, ChevronLeftForwardslashChevronRightIcon, DocTextIcon, Line3HorizontalIcon } from "fluid-goo";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { writeClipboard } from "../../lib/clipboard";
 import { useClient, usePlatform } from "../../lib/store";
 import { Markdown } from "../claude/Markdown";
 import { useBackCloses } from "../phone/overlay";
+import { useOnScreen } from "../workspace/onScreen";
 import type { FileActions, Fetch } from "./actions";
-import { saveText } from "./api";
+import { readPiece, readWhole, saveText } from "./api";
 import { CodeView } from "./CodeView";
+import { draftKey, outText, useDrafts } from "./drafts";
 import { useFile, useFolder } from "./hooks";
 import { showFileChange } from "../ChangesSheet";
-import { MAX_MEDIA, MAX_TEXT, dirOf, formatDate, formatSize, langOf, lineCount } from "./model";
+import { MAX_MEDIA, MAX_TEXT, dirOf, formatDate, formatSize, kindOf, langOf, lineCount, linesText, linkedPath, relativeLinks } from "./model";
 import { useFilePrefs } from "./prefs";
 
 /** How the viewer is framed: a phone page or the desktop pane's right side. */
-export type ViewerChrome = (p: { title: string; eyebrow: string; tools: ReactNode; body: ReactNode; editing: boolean }) => ReactNode;
+export type ViewerChrome = (p: { title: string; eyebrow: string; /** Why it cannot be edited: always said. */ note?: string; tools: ReactNode; body: ReactNode; editing: boolean }) => ReactNode;
 
-export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path: string; workspaceId: string; phone: boolean; actions: FileActions; chrome: ViewerChrome }) {
-  const changed = useChangedState(path);
+export function FileViewer({
+  path,
+  workspaceId,
+  phone,
+  actions,
+  chrome,
+  onShown,
+  onOpenFile,
+}: {
+  path: string;
+  workspaceId: string;
+  phone: boolean;
+  actions: FileActions;
+  chrome: ViewerChrome;
+  /** Told which file stands here: while the next one is read (a moment) it is still the one before. */
+  onShown?: (path: string | null) => void;
+  /** A link in a Markdown file to another file. */
+  onOpenFile?: (path: string) => void;
+}) {
   const client = useClient();
   const platform = usePlatform();
-  const { file, error, progress, loadAll, fetchBlob, reload, replace } = useFile(path);
+  const { file, shown, error, progress, loadAll, fetchBlob, reload, replace } = useFile(path);
+  useLayoutEffect(() => onShown?.(shown), [shown, onShown]);
+  const changed = useChangedState(shown ?? path, file?.head.path);
   const prefs = useFilePrefs();
   const wrap = prefs.wrap ?? phone;
   const [source, setSource] = useState(false);
-  const [draft, setDraft] = useState<string | null>(null);
+  const at = shown ?? path;
+  const key = draftKey(workspaceId, at);
+  const draft = useDrafts((d) => d.all[key]);
+  const setDraft = useDrafts((d) => d.set);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [discard, setDiscard] = useState(false);
   const editor = useRef<CodeEditorHandle>(null);
   useBackCloses(conflict, () => setConflict(false));
   useBackCloses(discard, () => setDiscard(false));
-  useEffect(() => {
-    setDraft(null);
-    setSource(false);
-  }, [path]);
+  useEffect(() => setSource(false), [at]);
 
-  const name = file?.head.name ?? path.split("/").pop() ?? path;
-  const editing = draft !== null;
-  const dirty = editing && draft !== file?.text?.replace(/\r\n/g, "\n");
-  const entry: Pick<FileEntry, "path" | "name" | "dir" | "size"> = { path: file?.head.path ?? path, name, dir: false, size: file?.head.size ?? 0 };
+  const name = file?.head.name ?? at.split("/").pop() ?? at;
+  const editing = !!draft && !!file;
+  const dirty = !!draft?.dirty;
+  const entry: Pick<FileEntry, "path" | "name" | "dir" | "size"> = { path: file?.head.path ?? at, name, dir: false, size: file?.head.size ?? 0 };
   const canEdit = !!file && file.head.writable && file.text !== null && file.head.size <= MAX_TEXT && file.kind !== "binary" && !file.lossy;
+  const plain = file?.text?.replace(/\r\n/g, "\n") ?? "";
+  const type = (text: string) => draft && setDraft(key, { ...draft, text, dirty: text !== plain });
 
   const save = async (force = false) => {
-    if (!file || draft === null) return;
+    if (!file || !draft) return;
     setSaving(true);
     try {
-      // The editor's line ends are "\n": a file with Windows line ends keeps them.
-      const out = file.text?.includes("\r\n") ? draft.replace(/\r?\n/g, "\r\n") : draft;
-      const saved = await saveText(client, file.head.path, out, force ? undefined : file.head.mtime);
-      replace(out, saved);
-      setDraft(null);
+      const out = outText(draft);
+      const saved = await saveText(client, file.head.path, out, force ? undefined : draft.mtime);
+      replace(file.src, out, saved);
+      // (What was typed while it was on its way is not saved yet.)
+      const now = useDrafts.getState().all[key];
+      setDraft(key, now && now.text !== draft.text ? { ...now, mtime: saved.mtime, dirty: true } : undefined);
       toast("Saved", { tone: "success" });
     } catch (e) {
-      if (e instanceof RequestError && e.code === "conflict") setConflict(true);
+      if (e instanceof RequestError && e.code === "conflict") ask(setConflict);
       else toast((e as Error).message, { tone: "danger" });
     } finally {
       setSaving(false);
@@ -93,9 +123,26 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
       toast("Loading the whole file first…", { tone: "neutral" });
       return;
     }
-    setDraft((file.text ?? "").replace(/\r\n/g, "\n"));
+    setDraft(key, { text: plain, mtime: file.head.mtime, crlf: file.text?.includes("\r\n"), dirty: false });
     setTimeout(() => editor.current?.focus(), 0);
   };
+  /** A question about the text: the keyboard goes back into it after "Cancel", "Keep editing" and Escape. */
+  const ask = (open: (o: boolean) => void) => {
+    editor.current?.focus();
+    open(true);
+  };
+  // Saved or discarded, the editor is gone: the keyboard stays with the file.
+  const home = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (editing) home.current = editor.current?.textarea?.closest<HTMLElement>("[tabindex='-1']") ?? null;
+    else if (home.current) {
+      const to = home.current;
+      home.current = null;
+      // (Or still with the question that was answered.)
+      requestAnimationFrame(() => (document.activeElement === document.body || document.activeElement?.closest("[role=dialog], [role=alertdialog]")) && to.focus({ preventScroll: true }));
+    }
+  }, [editing]);
+  useLeaving(key, name, !phone, () => void saveKept(client, key, at, name));
   // Once a "load all" for editing lands, editing can start.
   const wantEdit = useRef(false);
   useEffect(() => {
@@ -108,9 +155,10 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
 
   const eyebrow = !file
     ? ""
-    : [formatSize(file.head.size), file.text !== null && file.complete ? `${lineCount(file.text).toLocaleString()} lines` : null, formatDate(file.head.mtime), file.lossy ? `${file.encoding ?? "not UTF-8"}, read-only` : file.head.writable ? null : "read-only"]
+    : [formatSize(file.head.size), file.text !== null && file.complete ? linesText(lineCount(file.text)) : null, formatDate(file.head.mtime)]
         .filter(Boolean)
         .join(" · ");
+  const note = !file || file.text === null ? undefined : editing ? (dirty ? "Not saved" : undefined) : file.lossy ? `${file.encoding ?? "Not UTF-8"}, read-only` : file.head.writable ? undefined : "Read-only";
 
   const more: MenuEntry[] = [
     ...(file?.text !== null && file?.kind !== "markdown" && !editing ? [{ label: wrap ? "Don't wrap lines" : "Wrap lines", icon: <Line3HorizontalIcon />, onSelect: () => prefs.setWrap(!wrap) }] : []),
@@ -122,7 +170,10 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
     ...actions.menu(entry, file?.blob ? async () => file.blob! : fetchBlob),
   ];
   const edit = () => ((wantEdit.current = !file!.complete), startEdit());
-  const cancel = () => (dirty ? setDiscard(true) : setDraft(null));
+  const cancel = () => (dirty ? ask(setDiscard) : setDraft(key, undefined));
+
+  /** WebKit gives a pressed button no keyboard: it has it before the sheet opens, and gets it back. */
+  const changes = (from: HTMLElement) => (from.focus(), showFileChange(workspaceId, entry.path));
 
   const tools = phone ? (
     editing ? (
@@ -132,7 +183,7 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
       </NavigationBarGroup>
     ) : (
       <NavigationBarGroup>
-        {changed && <NavigationBarButton icon={<ArrowTriangleBranchIcon />} aria-label="Show changes" onClick={() => showFileChange(workspaceId, entry.path)} />}
+        {changed && <NavigationBarButton icon={<ArrowTriangleBranchIcon />} aria-label="Show changes" onClick={(e) => changes(e.currentTarget)} />}
         {canEdit && <NavigationBarButton icon={<PencilIcon />} aria-label="Edit" onClick={edit} />}
         <Menu aria-label={`More for ${name}`} items={more} trigger={<NavigationBarButton icon={<EllipsisIcon />} aria-label={`More for ${name}`} />} />
       </NavigationBarGroup>
@@ -149,7 +200,7 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
   ) : (
     <>
       {changed && (
-        <Button size="sm" variant="ghost" leadingIcon={<ArrowTriangleBranchIcon />} aria-label="Show changes" title="Show changes" onClick={() => showFileChange(workspaceId, entry.path)}>
+        <Button size="sm" variant="ghost" className="na-file__changes" leadingIcon={<ArrowTriangleBranchIcon />} aria-label="Show changes" title="Show changes" onClick={(e) => changes(e.currentTarget)}>
           Changes
         </Button>
       )}
@@ -158,8 +209,20 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
     </>
   );
 
+  /** Sound or film this browser cannot play: it gets the card. */
+  const [dead, setDead] = useState<string | null>(null);
+  const picture = useCallback(({ src, alt }: { src: string; alt?: string }) => <FilePicture from={at} src={src} alt={alt ?? ""} />, [at]);
+  const followLink = (e: MouseEvent) => {
+    const to = linkedPath(at, (e.target as Element).closest("a[href]")?.getAttribute("href") ?? "");
+    if (!to || !onOpenFile) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onOpenFile(to);
+  };
+
   let body: ReactNode;
-  if (error && !file) {
+  if (!shown) body = null;
+  else if (error && !file) {
     body = (
       <EmptyState
         tone="error"
@@ -167,9 +230,17 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
         title="This file cannot be opened"
         description={error}
         actions={
-          <Button size="sm" variant="soft" onClick={reload}>
-            Try again
-          </Button>
+          <>
+            <Button size="sm" variant="soft" onClick={reload}>
+              Try again
+            </Button>
+            {/* The file is gone, the words typed into it are not. */}
+            {draft?.dirty && (
+              <Button size="sm" variant="soft" onClick={() => void writeClipboard(draft.text, platform).then((ok) => ok && toast("Copied"))}>
+                Copy what you typed
+              </Button>
+            )}
+          </>
         }
       />
     );
@@ -184,13 +255,12 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
       <CodeEditor
         ref={editor}
         className="na-file__editor"
-        value={draft}
-        onValueChange={setDraft}
+        value={draft.text}
+        onValueChange={type}
         onSave={() => dirty && void save()}
         language={langOf(name) || "text"}
         wrap={wrap}
-        dirty={dirty}
-        minHeight={320}
+        height="100%"
         aria-label={`Edit ${name}`}
       />
     );
@@ -221,8 +291,8 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
           </Banner>
         )}
         {file.kind === "markdown" && !source ? (
-          <div className="na-file__md">
-            <Markdown text={file.text} />
+          <div className="na-file__md" onClickCapture={followLink}>
+            <Markdown text={relativeLinks(file.text)} renderImage={picture} />
           </div>
         ) : (
           <div className={cx("na-file__code", !wrap && "na-file__code--scroll")}>
@@ -232,23 +302,20 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
       </>
     );
   } else if (file.url && file.kind === "image") {
-    body = (
-      <div className="na-file__media">
-        <img src={file.url} alt={name} className="na-file__image" />
-      </div>
-    );
+    body = <Picture key={file.url} src={file.url} name={name} />;
   } else if (file.url && file.kind === "pdf" && !phone && platform.kind !== "android") {
-    body = <iframe src={file.url} title={name} className="na-file__pdf" />;
-  } else if (file.url && file.kind === "audio") {
+    body = <iframe key={file.url} src={file.url} title={name} className="na-file__pdf" />;
+  } else if (file.url && file.url !== dead && file.kind === "audio") {
     body = (
       <div className="na-file__media">
-        <audio src={file.url} controls className="na-file__audio" />
+        <audio key={file.url} src={file.url} controls className="na-file__audio" onError={() => setDead(file.url)} />
       </div>
     );
-  } else if (file.url && file.kind === "video") {
+  } else if (file.url && file.url !== dead && file.kind === "video") {
     body = (
       <div className="na-file__media">
-        <video src={file.url} controls playsInline className="na-file__image" />
+        {/* (`#t`: WebKit draws the first picture only when it is asked for a time.) */}
+        <video key={file.url} src={`${file.url}#t=0.001`} controls playsInline preload="auto" className="na-file__image" onError={() => setDead(file.url)} />
       </div>
     );
   } else if (progress || (file.kind !== "binary" && file.head.size <= MAX_MEDIA && !file.url)) {
@@ -264,7 +331,7 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
 
   return (
     <>
-      {chrome({ title: name, eyebrow, tools, body, editing })}
+      {chrome({ title: name, eyebrow, note, tools, body, editing })}
       {actions.sheet}
       <Dialog
         open={conflict}
@@ -272,23 +339,104 @@ export function FileViewer({ path, workspaceId, phone, actions, chrome }: { path
         size="sm"
         title="The file changed on the computer"
         description="Someone (maybe an agent) changed it since you opened it. Saving replaces their version with yours."
-        actions={[{ label: "Cancel" }, { label: "Replace with mine", variant: "destructive", onClick: () => save(true) }]}
+        actions={[{ label: "Cancel" }, { label: "Replace", variant: "destructive", onClick: () => save(true) }]}
       />
       <Dialog
         open={discard}
         onOpenChange={setDiscard}
         size="sm"
         title="Discard your changes?"
-        actions={[{ label: "Keep editing" }, { label: "Discard", variant: "destructive", onClick: () => setDraft(null) }]}
+        actions={[{ label: "Keep editing" }, { label: "Discard", variant: "destructive", onClick: () => setDraft(key, undefined) }]}
       />
     </>
   );
 }
 
 /** True when git says the file differs from the last commit (its folder's listing, kept from the list). */
-function useChangedState(path: string): boolean {
+function useChangedState(path: string, real: string | undefined): boolean {
   const { listing } = useFolder(dirOf(path), true);
-  return !!listing?.entries.find((e) => e.path === path || e.name === path.slice(path.lastIndexOf("/") + 1))?.git;
+  return !!listing?.entries.find((e) => e.path === path || e.path === real)?.git;
+}
+
+/** Leaving a file with words in it that are not saved: they stay, and that is said (once per draft). */
+function useLeaving(key: string, name: string, on: boolean, save: () => void) {
+  const latest = useRef({ name, save });
+  latest.current = { name, save };
+  const seen = useOnScreen();
+  const there = useRef(seen);
+  there.current = seen;
+  useEffect(() => {
+    if (!on) return;
+    const now = latest;
+    return () => {
+      const d = useDrafts.getState().all[key];
+      if (!d) return void told.delete(key);
+      if (!d.dirty) return useDrafts.getState().set(key, undefined); // opened to edit, nothing typed
+      if (there.current && !told.has(key)) toast(`${now.current.name} is not saved. Your changes are kept.`, { undo: now.current.save, actionLabel: "Save", tone: "neutral" });
+      told.add(key);
+    };
+  }, [key, on]);
+}
+const told = new Set<string>();
+
+/** Saves a draft whose file is no longer open. */
+async function saveKept(client: DaemonClient, key: string, path: string, name: string) {
+  const d = useDrafts.getState().all[key];
+  if (!d) return;
+  try {
+    await saveText(client, path, outText(d), d.mtime);
+    if (useDrafts.getState().all[key]?.text === d.text) useDrafts.getState().set(key, undefined);
+    toast("Saved", { tone: "success" });
+  } catch (e) {
+    toast(e instanceof RequestError && e.code === "conflict" ? `${name} changed on the computer. Open it to decide.` : (e as Error).message, { tone: "danger" });
+  }
+}
+
+/** A picture, fitted into the pane; one that is larger opens in its own size with a click. */
+function Picture({ src, name }: { src: string; name: string }) {
+  const img = useRef<HTMLImageElement>(null);
+  const [larger, setLarger] = useState(false);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const el = img.current;
+    if (!el || full) return;
+    const ro = new ResizeObserver(() => setLarger(el.naturalWidth > el.clientWidth + 1 || el.naturalHeight > el.clientHeight + 1));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [full]);
+  return (
+    <div className="na-file__media" data-full={full || undefined}>
+      <button type="button" className="na-file__zoom" data-larger={larger || undefined} disabled={!larger && !full} aria-label={full ? "Fit into the pane" : `${name}, show in full size`} onClick={() => setFull(!full)}>
+        <img ref={img} src={src} alt={name} className="na-file__image" />
+      </button>
+    </div>
+  );
+}
+
+/** A picture a Markdown file shows from beside it. Ones on the web are not fetched: opening a file tells nobody. */
+function FilePicture({ from, src, alt }: { from: string; src: string; alt: string }) {
+  const client = useClient();
+  const path = linkedPath(from, src);
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!path) return;
+    const ac = new AbortController();
+    let made: string | null = null;
+    readPiece(client, path, 0)
+      .then(async (first) => {
+        if (kindOf(first.name, first.mime, first.text) !== "image" || first.size > MAX_MEDIA) return;
+        const { blob } = await readWhole(client, path, { first, signal: ac.signal });
+        if (!ac.signal.aborted) setUrl((made = URL.createObjectURL(blob)));
+      })
+      .catch(() => {});
+    return () => {
+      ac.abort();
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [client, path]);
+  if (url) return <img src={url} alt={alt} />;
+  if (!path && /^https?:/i.test(src)) return <a href={src}>{alt || src}</a>;
+  return <span className="na-file__noimage">{alt || src}</span>;
 }
 
 /** Files the viewer cannot show (or too big to fetch): what you can do with them instead. */

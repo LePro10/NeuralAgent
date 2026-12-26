@@ -64,6 +64,15 @@ const control = (t: EventTarget): HTMLElement | null => {
   const el = (t as HTMLElement).closest<HTMLElement>(CONTROL);
   return el && !el.closest("[data-free]") ? el : null;
 };
+/**
+ * When the hand acted, not when the page got to it: while a big dialog leaves, a press can lie in the queue for half
+ * a second, and the card under it would have grown old enough by then.
+ */
+function actedAt(): number {
+  const now = performance.now();
+  const at = window.event instanceof UIEvent ? window.event.timeStamp : now;
+  return at > 0 && at < now ? at : now;
+}
 /** Says at the edge of the box that scrolls how much is still below. (The box itself is the library's: the hint lies on the card.) */
 function tellMore(root: HTMLElement, l: Look | null): void {
   let hint = root.querySelector<HTMLElement>(":scope > [data-ask-hint]");
@@ -193,7 +202,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     (held: boolean, no = false) => {
       measure.current();
       const shown = no ? (a.current.shown ?? folded.current) : a.current.shown;
-      const r = press({ ...a.current, shown }, performance.now(), held);
+      const r = press({ ...a.current, shown }, actedAt(), held);
       a.current = { ...r.next, shown: a.current.shown };
       if (!r.ok) {
         tell(true);
@@ -477,9 +486,9 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     [judge, go, primary, field, over, close],
   );
 
-  // ⌘↩ from the field (when it is empty: words there are the answer) or from anywhere in this view.
+  // ⌘↩ from anywhere in this view. Beside words in the field it means neither yes nor "send": nothing.
   useEffect(() => {
-    if (!keys || !root || (words && !over)) return;
+    if (!keys || !root) return;
     const mac = isMac();
     const on = (e: globalThis.KeyboardEvent) => {
       if (over && e.key === "Escape" && !root.contains(e.target as Node)) return e.preventDefault(), e.stopPropagation(), close();
@@ -489,7 +498,8 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       const f = field?.();
       const home = root.closest(".cc-view") ?? root.closest(".cc-composer");
       if (!t.contains(root) && !home?.contains(t)) return;
-      if (t.closest(LAYER) || (!over && f?.value.trim()) || (t !== f && t.matches(TEXT))) return;
+      if (!over && (words || f?.value.trim())) return t === f ? (e.preventDefault(), e.stopPropagation()) : undefined;
+      if (t.closest(LAYER) || (t !== f && t.matches(TEXT))) return;
       // (While the end is still to be seen, "Show the end" stands where the main button was.)
       const button = restNow.current ? root.querySelector<HTMLElement>('[data-ask-own="end"]') : primary();
       if (!button) return;

@@ -390,7 +390,7 @@ Dies ist der wichtigste Abschnitt. Er vergleicht den Auftrag mit dem, was gebaut
 | docs/SPEC.md mit ehrlicher E2E-Grenze | Existiert nicht; die Grenze steht in DECISIONS (D28) und in diesem Handbuch | Nachholen, falls gewünscht |
 | LAN-Direktverbindung ohne Relay | In den Dokumenten nicht erwähnt | Nicht umgesetzt |
 | Installations-/README-Pflege, Abschlussbericht | M10 offen | HANDOFF |
-| Datenschutz, Impressum, Nutzungsbedingungen | Entwürfe unter `/privacy`, `/imprint`, `/terms` (Quelle `apps/web/src/legal.tsx`); deine Angaben fehlen noch und eine rechtliche Prüfung | Checkliste |
+| Datenschutz, Impressum, Nutzungsbedingungen | Entwürfe unter `/privacy`, `/imprint`, `/terms` (Quelle `apps/web/src/site/pages/legal/content.tsx`); deine Angaben fehlen noch und eine rechtliche Prüfung | Checkliste |
 | Windows und Linux | Von der CI gebaut, **nicht von Hand getestet** | Wie im Auftrag verlangt |
 | iPhone | Nur Responsive-Modus; Push, Installation und Anruf auf echtem Gerät nicht getestet | D10 |
 | Code-Signierung | macOS nicht notarisiert, Windows nicht signiert (braucht Apple Developer ID bzw. Zertifikat) | D38, deine Entscheidung |

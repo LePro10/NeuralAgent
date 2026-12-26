@@ -12,6 +12,7 @@
 // 2026-12-11/B-report.md), so the click felt stuck; the daemon lists a folder in 2-7 ms.
 //
 // `addWorkspaceFlow` keeps its contract for every caller: resolves with the new workspace or null.
+// "Change folder" of a project is the same dialog: it opens where the project lies now.
 import { toast } from "@neuralagent/ui";
 import type { FsEntry, FsRoots, SshHost, SshKnown, Workspace } from "@neuralagent/protocol";
 import {
@@ -32,26 +33,29 @@ import {
   type TreeNode,
 } from "fluid-goo";
 import { Dialog } from "./Dialog";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import type { Platform } from "../lib/platform";
 import { useClient, useDaemon, usePlatform } from "../lib/store";
-import { pickHostFolder, sameHost, sshLabel } from "./FolderBrowser";
+
+/** `user@host:port`, for titles. */
+export const sshLabel = (h: SshHost) => `${h.user ? `${h.user}@` : ""}${h.host}${h.port ? `:${h.port}` : ""}`;
+export const sameHost = (a?: SshHost | null, b?: SshHost | null) => !!a && !!b && a.host === b.host && (a.user ?? "") === (b.user ?? "") && (a.port ?? 22) === (b.port ?? 22);
 
 type Client = ReturnType<typeof useClient>;
 /** `native`: the system's folder dialog picks; `path`: picked here (on `ssh`, a folder of that computer). */
 type Choice = { kind: "native" } | { kind: "path"; path: string; ssh?: SshHost } | null;
 
-const useChooser = create<{ resolve: ((c: Choice) => void) | null; first: Folders | null }>(() => ({ resolve: null, first: null }));
+const useChooser = create<{ resolve: ((c: Choice) => void) | null; first: Folders | null; change: Workspace | null }>(() => ({ resolve: null, first: null, change: null }));
 
 /** So long the dialog waits for its folders (a listing takes 2-7 ms); a service that hangs does not hold it back. */
 const FIRST_MS = 200;
 
 /** Opens with the folders in it: it has its size from the first frame. */
-async function choose(client: Client): Promise<Choice> {
+async function choose(client: Client, change: Workspace | null = null): Promise<Choice> {
   useChooser.getState().resolve?.(null);
-  const first = await Promise.race([firstFolders(client).catch(() => null), new Promise<null>((late) => setTimeout(() => late(null), FIRST_MS))]);
-  return new Promise((resolve) => useChooser.setState({ resolve, first }));
+  const first = await Promise.race([change?.ssh ? null : firstFolders(client, change).catch(() => null), new Promise<null>((late) => setTimeout(() => late(null), FIRST_MS))]);
+  return new Promise((resolve) => useChooser.setState({ resolve, first, change }));
 }
 
 /** Parses `user@host:port` (or just a host name, e.g. an alias from ~/.ssh/config). */
@@ -80,7 +84,8 @@ export async function addWorkspaceFlow(client: Client, platform: Platform): Prom
 
 /** Another folder for an existing workspace (the right-click "Change folder…"). */
 export async function changeFolderFlow(client: Client, platform: Platform, w: Workspace): Promise<void> {
-  const path = await (w.ssh ? pickHostFolder(w.ssh) : (platform.pickFolder ?? pickHostFolder)());
+  const c = !w.ssh && platform.pickFolder ? null : await choose(client, w);
+  const path = c ? c.kind === "path" && c.path : !w.ssh && (await platform.pickFolder?.());
   if (!path || path === w.path) return;
   try {
     await client.req({ m: "workspace_update", p: { id: w.id, path } });
@@ -97,6 +102,7 @@ type Step = { kind: "hosts" } | { kind: "browse"; ssh?: SshHost };
 export function AddWorkspaceSheet() {
   const resolve = useChooser((s) => s.resolve);
   const first = useChooser((s) => s.first);
+  const change = useChooser((s) => s.change);
   const client = useClient();
   const platform = usePlatform();
   const workspaces = useDaemon((c) => c.state?.workspaces);
@@ -106,13 +112,13 @@ export function AddWorkspaceSheet() {
   const [text, setText] = useState("");
   const [form, setForm] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
-    setStep({ kind: "browse" });
+    setStep({ kind: "browse", ssh: change?.ssh ?? undefined });
     setText("");
     setForm(false);
     client.req<SshKnown[]>({ m: "ssh_hosts" }).then(setKnown, () => setKnown([]));
-  }, [open, client]);
+  }, [open, client, change]);
 
   // Hosts used before come first, then the ones from ~/.ssh/config.
   const hosts = useMemo(() => {
@@ -136,9 +142,15 @@ export function AddWorkspaceSheet() {
       open={open}
       onOpenChange={(o) => !o && done(null)}
       size="lg"
-      title={step.kind === "hosts" ? "Another computer" : "Choose a project folder"}
+      title={step.kind === "hosts" ? "Another computer" : change ? `Folder of ${change.name}` : "Choose a project folder"}
       description={
-        step.kind === "hosts" ? "Its agents run there, over your own ssh." : step.ssh ? `On ${sshLabel(step.ssh)}` : "Its agents run side by side in one workspace."
+        step.kind === "hosts"
+          ? "Its agents run there, over your own ssh."
+          : step.ssh
+            ? `On ${sshLabel(step.ssh)}`
+            : change
+              ? "New agents start in it. The ones that run stay where they are."
+              : "Its agents run side by side in one workspace."
       }
     >
       {step.kind === "hosts" ? (
@@ -187,6 +199,7 @@ export function AddWorkspaceSheet() {
           key={step.ssh ? sshLabel(step.ssh) : ""}
           ssh={step.ssh}
           first={step.ssh ? null : first}
+          change={change}
           onHosts={() => setStep({ kind: "hosts" })}
           onPick={(path) => done({ kind: "path", path, ssh: step.ssh })}
           system={!step.ssh && platform.pickFolder ? { label: platform.trafficLights ? "Choose in Finder…" : "Choose in a window…", pick: () => done({ kind: "native" }) } : undefined}
@@ -233,14 +246,14 @@ const usualOf = (recent: Workspace[]) => recent[0] && parentOf(recent[0].path);
 const startOf = (roots: FsRoots, usual: string | undefined) => (usual && usual !== roots.home && usual.startsWith(roots.home) ? usual : roots.home);
 
 /** What the dialog shows first on this computer. */
-async function firstFolders(client: Client): Promise<Folders> {
+async function firstFolders(client: Client, change: Workspace | null): Promise<Folders> {
   const roots = await client.req<FsRoots>({ m: "fs_roots", p: {} });
-  const place = startOf(roots, usualOf(recentOn(client.state?.workspaces)));
+  const place = startOf(roots, change ? parentOf(change.path) : usualOf(recentOn(client.state?.workspaces)));
   return { roots, place, tree: nodesOf(await client.req<Listing>({ m: "fs_list", p: { path: place } })) };
 }
 
 /** The folders of a computer through the daemon: quick places, then the tree under the chosen place. */
-function Browse({ ssh, first, onHosts, onPick, system }: { ssh?: SshHost; first: Folders | null; onHosts: () => void; onPick: (path: string) => void; system?: { label: string; pick: () => void } }) {
+function Browse({ ssh, first, change, onHosts, onPick, system }: { ssh?: SshHost; first: Folders | null; change: Workspace | null; onHosts: () => void; onPick: (path: string) => void; system?: { label: string; pick: () => void } }) {
   const client = useClient();
   const workspaces = useDaemon((c) => c.state?.workspaces);
   const [roots, setRoots] = useState<FsRoots | null>(first?.roots ?? null);
@@ -254,7 +267,7 @@ function Browse({ ssh, first, onHosts, onPick, system }: { ssh?: SshHost; first:
   const list = (path: string) => client.req<Listing>({ m: "fs_list", p: { path, ...on } });
 
   const recent = useMemo(() => recentOn(workspaces, ssh), [workspaces, ssh]);
-  const usual = usualOf(recent);
+  const usual = change ? parentOf(change.path) : usualOf(recent);
 
   useEffect(() => {
     if (first) return;
@@ -297,7 +310,9 @@ function Browse({ ssh, first, onHosts, onPick, system }: { ssh?: SshHost; first:
         ...roots.projects.filter((p) => !p.needs_fda).map((p) => ({ value: p.path, label: p.name, icon: <FolderIcon /> })),
       ].filter((p, i, all) => all.findIndex((q) => q.value === p.value) === i)
     : [];
-  const target = picked ?? (place !== roots?.home || meant ? place : null);
+  const chosen = picked ?? (place !== roots?.home || meant ? place : null);
+  // (The folder it has, and the one that holds it, are only where one looks around.)
+  const target = change && (chosen === change.path || (chosen === usual && !picked && !meant)) ? null : chosen;
 
   if (failed)
     return (
@@ -310,10 +325,12 @@ function Browse({ ssh, first, onHosts, onPick, system }: { ssh?: SshHost; first:
           description={failed}
           actions={
             <>
-              <Button variant="soft" onClick={onHosts}>
-                {ssh ? "Back" : "Another computer…"}
-              </Button>
-              {ssh && <Button onClick={() => onPick("~")}>Add anyway</Button>}
+              {!change && (
+                <Button variant="soft" onClick={onHosts}>
+                  {ssh ? "Back" : "Another computer…"}
+                </Button>
+              )}
+              {ssh && !change && <Button onClick={() => onPick("~")}>Add anyway</Button>}
             </>
           }
         />
@@ -334,6 +351,8 @@ function Browse({ ssh, first, onHosts, onPick, system }: { ssh?: SshHost; first:
             <Spinner size="sm" label="Loading" />
           </div>
         ) : (
+          <>
+          {tree.nodes.length === 0 && <p className="na-add__none">No folders in “{lastPart(tree.place)}”</p>}
           <FolderPicker
             key={tree.place}
             root={tree.nodes}
@@ -348,12 +367,15 @@ function Browse({ ssh, first, onHosts, onPick, system }: { ssh?: SshHost; first:
               return { id: made.path, label: made.name, icon: <FolderIcon />, hasChildren: true };
             }}
           />
+          </>
         )}
       </div>
       <div className="na-add__foot">
-        <Button variant={ssh ? "soft" : "plain"} size={ssh ? "md" : "sm"} onClick={onHosts}>
-          {ssh ? "Back" : "Another computer…"}
-        </Button>
+        {!change && (
+          <Button variant={ssh ? "soft" : "plain"} size={ssh ? "md" : "sm"} onClick={onHosts}>
+            {ssh ? "Back" : "Another computer…"}
+          </Button>
+        )}
         {system && (
           <Button variant="plain" size="sm" onClick={system.pick}>
             {system.label}
@@ -361,7 +383,7 @@ function Browse({ ssh, first, onHosts, onPick, system }: { ssh?: SshHost; first:
         )}
         <span className="na-add__space" />
         <Button className="na-add__do" title={target ?? undefined} disabled={!target} onClick={() => target && onPick(target)}>
-          {target ? <span className="na-add__name">Add “{lastPart(target)}”</span> : "Add"}
+          {target ? <span className="na-add__name">{change ? "Use" : "Add"} “{lastPart(target)}”</span> : change ? "Choose another folder" : "Add"}
         </Button>
       </div>
     </div>

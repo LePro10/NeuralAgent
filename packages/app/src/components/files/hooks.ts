@@ -1,6 +1,6 @@
 // Files explorer: loading a folder (kept per path, so going back shows it at once and refreshes
 // behind) and opening a file (its first part; the rest on request; pictures and media whole).
-import type { DaemonClient, FileChunk, FileEntry, FileListing } from "@neuralagent/protocol";
+import { RequestError, type DaemonClient, type FileChunk, type FileEntry, type FileListing } from "@neuralagent/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient } from "../../lib/store";
 import { Aborted, listFolder, readPiece, readWhole, searchFiles } from "./api";
@@ -33,38 +33,45 @@ export function useFolderReady(path: string | undefined): void {
   }, [client, path, ok, hidden]);
 }
 
+/** What was on screen stays while the next thing is read, for this long; then the place says that it loads. */
+const HOLD = 200;
+
 export interface FolderState {
+  /** For a moment still the folder before: `listing.path` says which one it is. */
   listing: FileListing | null;
   error: string | null;
-  loading: boolean;
+  /** Reading takes long enough to say so. */
+  late: boolean;
   reload: () => void;
 }
 
 export function useFolder(path: string | null | undefined, hidden: boolean): FolderState {
   const client = useClient();
   const key = path ? keyOf(path, hidden) : "";
-  const [state, setState] = useState<{ key: string; listing: FileListing | null; error: string | null; loading: boolean }>(() => ({
-    key,
-    listing: folders.get(key) ?? null,
-    error: null,
-    loading: true,
-  }));
+  const [state, setState] = useState<{ key: string; listing: FileListing | null; error: string | null; late: boolean }>(() => ({ key, listing: folders.get(key) ?? null, error: null, late: false }));
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!path) return;
     let live = true;
-    setState((s) => (s.key === key ? { ...s, loading: true } : { key, listing: folders.get(key) ?? null, error: null, loading: true }));
+    const known = folders.get(key);
+    if (known) setState((s) => (s.key === key ? s : { key, listing: known, error: null, late: false }));
+    const wait = known ? undefined : setTimeout(() => setState((s) => (s.key === key && s.listing ? s : { key, listing: null, error: null, late: true })), HOLD);
     read(client, path, hidden).then(
-      (l) => live && setState({ key, listing: l, error: null, loading: false }),
-      (e: Error) => live && setState((s) => ({ ...s, key, error: e.message, loading: false })),
-    );
+      (l) => live && setState({ key, listing: l, error: null, late: false }),
+      (e: Error) => {
+        // Gone or locked: what was read before is no longer there. (Out of reach for a moment, it stays.)
+        const gone = e instanceof RequestError;
+        if (gone) folders.delete(key);
+        if (live) setState((s) => ({ key, listing: !gone && s.key === key ? s.listing : null, error: e.message, late: false }));
+      },
+    ).finally(() => clearTimeout(wait));
     return () => {
       live = false;
+      clearTimeout(wait);
     };
   }, [client, path, hidden, key, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  const shown = state.key === key ? state : { listing: folders.get(key) ?? null, error: null, loading: true };
-  return { listing: shown.listing, error: shown.error, loading: shown.loading, reload };
+  return { listing: state.listing, error: state.error, late: state.late, reload };
 }
 
 /** Name search under `path` (debounced); null while there is no query. */
@@ -112,7 +119,10 @@ export interface OpenFile {
 }
 
 export interface FileState {
+  /** For a moment still the file before (`src` says which one), until the next one is there whole. */
   file: OpenFile | null;
+  /** The path this is about: `file.src`, or the asked one once it takes long or failed; null while there is nothing to show yet. */
+  shown: string | null;
   error: string | null;
   /** Bytes loaded while a whole file comes in. */
   progress: { done: number; total: number } | null;
@@ -121,7 +131,7 @@ export interface FileState {
   fetchBlob: (onProgress?: (done: number, total: number) => void, signal?: AbortSignal) => Promise<Blob>;
   reload: () => void;
   /** After a save: the new text and times. */
-  replace: (text: string, entry: FileEntry) => void;
+  replace: (src: string, text: string, entry: FileEntry) => void;
 }
 
 /** Aborts when either signal does. */
@@ -147,6 +157,7 @@ async function whole(client: DaemonClient, path: string, first: FileChunk | unde
 export function useFile(path: string | null | undefined): FileState {
   const client = useClient();
   const [file, setFile] = useState<OpenFile | null>(null);
+  const [late, setLate] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [tick, setTick] = useState(0);
@@ -158,9 +169,21 @@ export function useFile(path: string | null | undefined): FileState {
     if (!path) return;
     const ac = new AbortController();
     ctl.current = ac;
-    setError(null);
-    setProgress(null);
-    setFile((f) => (f && f.src === path ? f : null));
+    // Only its head so far: shown once the rest takes long (how far it is, then).
+    let part: OpenFile | null = null;
+    let slow = false;
+    const wait = setTimeout(() => {
+      slow = true;
+      setLate(path);
+      setFile((f) => part ?? (f?.src === path ? f : null));
+    }, HOLD);
+    const land = (f: OpenFile | null, failed: string | null = null) => {
+      clearTimeout(wait);
+      setLate(path);
+      setProgress(null);
+      setError(failed);
+      setFile(f);
+    };
     (async () => {
       const head = await readPiece(client, path, 0, PREVIEW_BYTES);
       const kind = kindOf(head.name, head.mime, head.text);
@@ -168,21 +191,26 @@ export function useFile(path: string | null | undefined): FileState {
       if (isText(kind) || (kind === "binary" && head.text)) {
         const done = head.eof;
         const { text, lossy, encoding } = decodeChecked(b64ToBytes(head.data), done);
-        setFile({ src: path, head, kind, text, lossy, encoding, complete: done, blob: null, url: null });
-        return;
+        return land({ src: path, head, kind, text, lossy, encoding, complete: done, blob: null, url: null });
       }
       if (isMedia(kind) && head.size <= MAX_MEDIA) {
-        setFile({ src: path, head, kind, text: null, complete: false, blob: null, url: null });
+        part = { src: path, head, kind, text: null, complete: false, blob: null, url: null };
+        if (slow) setFile(part);
         const { blob, head: h } = await whole(client, path, head.size <= PREVIEW_BYTES ? head : undefined, setProgress, ac.signal);
         if (ac.signal.aborted) return;
-        setFile({ src: path, head: h, kind, text: null, complete: true, blob, url: URL.createObjectURL(blob) });
-        return;
+        // (A page handed to the PDF viewer by a wrong name is no PDF: it gets the card, never a frame.)
+        const real = kind !== "pdf" || (await blob.slice(0, 1024).text()).includes("%PDF-");
+        if (ac.signal.aborted) return;
+        return land({ src: path, head: h, kind: real ? kind : "binary", text: null, complete: true, blob, url: real ? URL.createObjectURL(blob) : null });
       }
-      setFile({ src: path, head, kind, text: null, complete: false, blob: null, url: null });
+      land({ src: path, head, kind, text: null, complete: false, blob: null, url: null });
     })().catch((e: Error) => {
-      if (!(e instanceof Aborted) && !ac.signal.aborted) setError(e.message);
+      if (!(e instanceof Aborted) && !ac.signal.aborted) land(null, e.message);
     });
-    return () => ac.abort();
+    return () => {
+      ac.abort();
+      clearTimeout(wait);
+    };
   }, [client, path, tick]);
 
   // Object URLs are let go when the file changes or the viewer closes.
@@ -211,18 +239,19 @@ export function useFile(path: string | null | undefined): FileState {
     async (onProgress?: (done: number, total: number) => void, signal?: AbortSignal) => {
       const f = fileRef.current;
       if (f?.blob) return f.blob;
-      if (!path) throw new Error("No file");
+      const at = f?.src ?? path;
+      if (!at) throw new Error("No file");
       // Stops when the viewer closes or the caller cancels.
-      const { blob } = await readWhole(client, path, { onProgress, signal: eitherSignal(ctl.current?.signal, signal) });
+      const { blob } = await readWhole(client, at, { onProgress, signal: eitherSignal(ctl.current?.signal, signal) });
       return blob;
     },
     [client, path],
   );
 
-  const replace = useCallback((text: string, entry: FileEntry) => {
-    setFile((f) => (f ? { ...f, text, complete: true, head: { ...f.head, size: entry.size, mtime: entry.mtime } } : f));
+  const replace = useCallback((src: string, text: string, entry: FileEntry) => {
+    setFile((f) => (f?.src === src ? { ...f, text, complete: true, head: { ...f.head, size: entry.size, mtime: entry.mtime } } : f));
   }, []);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  return { file: file && path && file.src === path ? file : null, error, progress, loadAll, fetchBlob, reload, replace };
+  return { file, shown: file?.src ?? (late && late === path ? late : null), error, progress, loadAll, fetchBlob, reload, replace };
 }
