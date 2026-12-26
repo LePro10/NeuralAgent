@@ -9,14 +9,6 @@
   height: 100%;
 }
 
-/* The window stands still behind a dialog. fluid-goo steps the page back (a scale on the child of <body>
-   that is exactly the window), but macOS draws the window's buttons on top of it, and they stay where they
-   are. A root that already has a transform is left alone.
-   fluid-goo gap: no way to say so (library-asks.md). */
-:root[data-shell='desktop'] :is(#root, #app) {
-  transform: translate(0);
-}
-
 .na-desk {
   /* One measure: the gap between panes, the margin around them, the sidebar's inset. */
   --na-gap: 8px;

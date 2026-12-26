@@ -37,7 +37,7 @@ import {
   type MenuEntry,
 } from "fluid-goo";
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { focusField, keysStayIn } from "../../lib/keyboard";
+import { focusField, keysStay } from "../../lib/keyboard";
 import { panes } from "../../lib/layout";
 import { TitleText } from "../desktop/PageFrame";
 import { useCatalogSheet, useChanges, useDaemon, useUi } from "../../lib/store";
@@ -207,7 +207,7 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
   ];
 
   return (
-    <div ref={bar} className="na-wsbar" {...keysStayIn(inFront)}>
+    <div ref={bar} className="na-wsbar" {...keysStay}>
       {!tabbed && (!lone || start) && (
         <div className="na-wsbar__name">
           <TitleText title={name} />

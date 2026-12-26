@@ -40,7 +40,7 @@ export function ChangesSheet() {
   const p = target ? { workspace_id: target.workspaceId, ...(target.sessionId ? { session_id: target.sessionId } : {}) } : null;
   const key = p ? `${p.workspace_id}/${target?.sessionId ?? ""}` : "";
   useBackCloses(!!target && phone, close);
-  useKeysAfter(!!target, ".na-changes-sheet");
+  useKeysAfter(!!target);
   useBackCloses(asking, () => setAsking(false));
 
   const load = useCallback(async () => {

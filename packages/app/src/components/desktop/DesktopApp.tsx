@@ -173,7 +173,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   // ── palette and keys ──
   const [palette, setPalette] = useState(false);
   useTypedToPane();
-  useKeysAfter(palette, ".fg-command");
+  useKeysAfter(palette);
   // What was typed on the sidebar's search field starts the palette's.
   const [words, setWords] = useState("");
   const search = useCallback((typed: string) => (setWords(typed), setPalette(true)), []);
@@ -253,7 +253,7 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
           {/* Reduced motion reaches every motion component of the pages, not only CSS. */}
           <MotionConfig reducedMotion="user">
             {/* (`off`: the controls on the paper are flat; what floats out of the window has its own scope.) */}
-            <div ref={win} className="na-window" data-fg-glass="off">
+            <div ref={win} className="na-window" data-fg-glass="off" data-fg-step-back="off">
             <AppShell
               className="na-desk"
               style={OLD_SPACING}

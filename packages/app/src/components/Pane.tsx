@@ -40,7 +40,7 @@ import {
 } from "fluid-goo";
 import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { focusField, keysStayIn } from "../lib/keyboard";
+import { focusField, keysStay } from "../lib/keyboard";
 import { HeadSlot } from "../lib/shellSlots";
 import { STATUS, sessionStateOf } from "../lib/status";
 import { useChanges, useClient, useDaemon } from "../lib/store";
@@ -243,7 +243,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   // The pane's controls: bare symbols, the toolbar's kind. "More" only when it holds something they do not
   // (a hosted toolbar has a "…" of its own; splitting stays in the window's Layout menu and keys).
   const controls = measured && (
-    <div className="na-pane__actions" role="toolbar" aria-label={`${title}: pane`} {...keysStayIn(() => wrap.current)}>
+    <div className="na-pane__actions" role="toolbar" aria-label={`${title}: pane`} {...keysStay}>
       {isClaude && sid && size !== "s" && <ClaudeViewSwitch sid={sid} />}
       {/* The same size in every header (a preview's address row sizes its own buttons to it). */}
       <GlassGroup bare size="sm" className="na-pane__group">
