@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (933 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (931 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -248,7 +248,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **call.rs** (759) — Voice calls with Neural. The client streams echo-cancelled microphone audio; everything · `const OUT_RATE, struct Engines, struct Calls, struct CallHandle, impl Drop for CallHandle, lang_of()`
 - **catalog.rs** (315) — Known agent CLIs: how to find, install, start and resume them, and how we get their status. · `enum PromptMode, enum Hooks, struct Agent, const AGENTS, agent(), detect(), parse_version()`
 - **claude_view.rs** (2787) — Claude view: reads the transcript of a Claude Code session (JSONL in `~/.claude/projects`) · `struct ClaudeView, struct Tail, struct Parsed, const EFFORTS, effort_from_output(), advisor_from_output(), settings_advisor(), detect_effort(), settings_effort(), parse_line(), parse_line_in(), detect_prompt(), detect_activity(), detect_mode()` +3
-- **core.rs** (1784) — The daemon's state and everything that changes it. · `now_ms(), err(), struct Core, struct Subscription, apply()`
+- **core.rs** (1816) — The daemon's state and everything that changes it. · `now_ms(), err(), struct Core, struct Subscription, apply()`
 - **cv_action.rs** (678) — Claude view: actions the phone asks for (`Request::CvAction`), done by typing the CLI's own · `put(), pause(), menu_now(), pick_keys(), typed_field()`
 - **cv_ask.rs** (795) — One answer, one request (D104). What the CLI asks gets an identity here, and every key that could · `const UNREAD, const OPEN, const CHANGED, struct Asks, about(), dialog()`
 - **cv_commands.rs** (369) — Claude view: the slash commands of Claude Code (table for CLI 2.1.316) plus the user's, · `builtin(), front_matter(), read_small(), collect_commands(), collect_skills(), collect_plugins()`
@@ -417,8 +417,6 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## packages/app/src/components/claude/
 - **ChatScroll.tsx** (343) — Where a conversation scrolls (main chat or a subagent's). · `interface ChatScrollHandle, interface ChatScrollProps, ChatScroll`
 - **ClaudeView.tsx** (452) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
-- **ClaudeView.tsx** (452) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
-- **ClaudeView.tsx** (452) — The Claude chat over the real CLI, built from the Fluid Goo Claude Code kit: the conversation · `interface ClaudeViewProps, ClaudeView()`
 - **Composer.tsx** (612) — The chat's composer: the library's `ClaudeCodeComposer`, wired to the CLI. One glass with the · `interface ComposerProps, Composer`
 - **Gate.tsx** (527) — What the CLI asks right now, as ONE Gate for the composer's `gate` slot: a permission, a · `interface GateInput, interface Gate, useGate(), RequestBody()`
 - **Images.tsx** (591) — Pictures in the conversation, like Claude Code desktop shows them: a rounded thumbnail under · `ImageSidContext, ImageAgentContext, interface Pic, GalleryContext, Thumb(), NoImage(), Pictures, Viewer()`
@@ -454,7 +452,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **pending.ts** (118) — A message the owner just sent, shown at once while the CLI has not written it into its · `interface Pending, NO_FILE_AFTER, SLOW_AFTER, type Stall, newestPrompt(), taken(), stallOf(), pendingMessage(), interface PendingPrompt, usePendingPrompt()`
 - **promptState.ts** (233) — What kind of menu the CLI shows (permission, plan approval, question, confirm, other menu) · `type PromptKind, interface PendingUse, type PromptX, isPlanPrompt(), isQuestionPrompt(), isReviewPrompt(), promptKind(), interface QOption, interface Question, questionsOf(), checkState(), interface ScreenOption, screenOptions(), currentQuestion()` +13
 - **queue.ts** (81) — Messages sent while Claude works wait in the CLI's queue until the next step. The view shows · `interface Queued, bare, addQueued(), reconcile(), expire(), shownQueue(), SEND_NOW, takeBackKeys()`
-- **readingPlace.ts** (244) — Keeps the words the reader has before them where they are (`holdPlace.ts` says when they may move). · `interface Parts, class ReadingPlace`
+- **readingPlace.ts** (253) — Keeps the words the reader has before them where they are (`holdPlace.ts` says when they may move). · `interface Parts, class ReadingPlace`
 - **receipts.ts** (27) — Answers the owner gave to a permission in this client, by the tool call they were about. The · `interface PermissionReceipt, rememberReceipt(), useReceipt`
 - **renderWindow.ts** (163) — Which part of a conversation is in the document (pure; tested in `lib/cvWindow.test.ts`). · `BASE, STEP, SLACK, MAX, type Row, rowsOf(), interface Unit, unitsOf(), interface TurnSlice, slice(), class RenderWindow`
 - **runPhrase.test.ts** (50)
@@ -915,20 +913,20 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **metrics.test.mjs** (40)
 - **page.js** (221) — Runs inside the app's page (sent with `eval`): finding elements, watching boxes, the audit.
 - **stage.mjs** (87) — Fills a test home with stand-in agents (no model, no account): workspaces with one agent and a
-- **talk.mjs** (168) — Writes into an agent's transcript on the stage, as the CLI would: words, steps, pictures, subagents. · `writer(), png(), LOOK, ROW, still, leap, rises, way, chat(), there(), press(), scrollTo()`
+- **talk.mjs** (169) — Writes into an agent's transcript on the stage, as the CLI would: words, steps, pictures, subagents. · `writer(), png(), LOOK, ROW, still, leap, rises, way, chat(), there(), press(), scrollTo()`
 
 ## scripts/dev/eyes/checks/
 - **about.mjs** (93) — About and updates: release notes, an update that comes, fails and goes on, the way back into the tour. · `cases`
-- **chat.mjs** (221) — Reading a chat: nothing the reader did not ask for moves the words before them. · `cases`
+- **chat.mjs** (222) — Reading a chat: nothing the reader did not ask for moves the words before them. · `cases`
 - **firstrun.mjs** (93) — The first minutes: the tour over a filled window, the welcome screen without a project, and a service that do… · `cases`
 - **palette.mjs** (128) — The command palette (cmd+K): comes up whole, finds, goes there, and leaves nothing behind. · `cases`
 - **panes.mjs** (275) — The wall: split, close, zoom, divider, dragging a pane. A pane is one thing: it is never built again, · `FRONT, tiles, focused, rest, onceTogether(), go, cases`
-- **pictures.mjs** (202) — Pictures in the chat, the viewer over it, and the switch between chat and terminal. · `cases`
+- **pictures.mjs** (203) — Pictures in the chat, the viewer over it, and the switch between chat and terminal. · `cases`
 - **preview.mjs** (173) — The preview: a page beside the agents, from a server of our own. · `cases`
 - **settings.mjs** (463) — Settings: the window and every section in it but Voice (voice.mjs) and About (about.mjs). · `title, isOpen, open(), shut(), rests, says, question, answered, pick, yes, press, cases`
 - **shell.mjs** (300) — The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark. · `PLACE, wholeAllTheWay(), rest, FLOAT, comesAsOne(), cases`
 - **sidebar.mjs** (295) — The sidebar: pages, workspaces and their agents, the menus of its rows, search, Add workspace, the account. · `cases`
-- **steps.mjs** (235) — What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrot… · `cases`
+- **steps.mjs** (236) — What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrot… · `cases`
 - **tabs.mjs** (220) — The workspace's bar: tabs, their dialogs and menus, Layout, New agent, the branch. · `AGENT, STOP, inPane, calm, whole, cases`
 - **terminal.mjs** (105) — The terminal: its menu, its text, the keyboard, what a new size does. · `cases`
 - **voice.mjs** (108) — Voice: the section, the recent dictations, and the call screen that "Hey Neural" opens. · `cases`

@@ -31,15 +31,16 @@ export const cases = [
       w.say(`First, ${k}: ${LONG}`);
       await there(e, t, `First, ${k}`);
       const foot = await e.js(see(`all(".cc-say").at(-1).getBoundingClientRect().bottom`));
-      const seen = await t.frames(see(`topOf(".cc-say p", ${JSON.stringify(`First, ${k}`)})`), async () => {
+      const timed = await t.frames(see(`((y) => (y === null ? null : [y, performance.now()]))(topOf(".cc-say p", ${JSON.stringify(`First, ${k}`)}))`), async () => {
         w.say(`Second: ${LONG}`);
         await sleep(500);
         w.say(`Third: ${LONG}`);
       }, 1200);
+      const seen = timed.map(([y]) => y);
       t.ok(rises(seen), `the first answer came down again on its way up: ${way(seen)}`);
       const all = seen[0] - seen.at(-1);
       t.ok(all > 100, `it went up by ${all} px only`);
-      t.ok(leap(seen) < 0.97, `one frame took ${(leap(seen) * 100).toFixed(0)} % of a way up: ${way(seen)}`);
+      t.ok(leap(timed) < 0.97, `one frame took ${(leap(timed) * 100).toFixed(0)} % of a way up: ${way(seen)}`);
       const now = await e.js(see(`all(".cc-say").at(-1).getBoundingClientRect().bottom`));
       t.ok(Math.abs(now - foot) < 1.5, `the last line ends at ${now}, before at ${foot}`);
     },
