@@ -131,12 +131,14 @@ const others = new Set(mac ? browserPids() : []);
 /** The page's own process: the one whose CPU time grows while the page spins. */
 async function pagePid(p) {
   const pids = browserPids().filter((x) => !others.has(x));
-  const a = new Map(pids.map((x) => [x, cpuOf(x)]));
+  // (A process of someone else's browser may end in between.)
+  const cpu = (x) => { try { return cpuOf(x); } catch { return NaN; } };
+  const a = new Map(pids.map((x) => [x, cpu(x)]));
   await p.evaluate(() => {
     const end = performance.now() + 400;
     while (performance.now() < end);
   });
-  const best = pids.map((x) => [cpuOf(x) - a.get(x), x]).sort((x, y) => y[0] - x[0])[0];
+  const best = pids.map((x) => [cpu(x) - a.get(x), x]).filter(([c]) => c >= 0).sort((x, y) => y[0] - x[0])[0];
   if (!best || best[0] < 250) throw new Error("cannot find the page's process");
   return best[1];
 }
