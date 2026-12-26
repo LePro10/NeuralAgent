@@ -246,7 +246,7 @@ function Guide({ api, status, ids, onDone, onRestart, canRestart }: { api: Syste
   const step = ids.length - left.length + 1;
   const fdaDone = ids.includes("full_disk_access") && byId.get("full_disk_access")?.state === "granted";
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.scrollIntoView({ block: "center", behavior: "smooth" }), []);
+  useEffect(() => void box.current?.scrollIntoView({ block: "center", behavior: "smooth" }), []);
   useEffect(() => {
     if (!current || asked.current === current.id) return;
     asked.current = current.id;

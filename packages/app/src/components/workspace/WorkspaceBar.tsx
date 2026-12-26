@@ -102,7 +102,8 @@ export function WorkspaceBar({ workspaceId, api, lone, setTitle, setTools }: {
     }
   }, []);
   // The tab in front is in sight, however narrow the strip gets.
-  const showTab = useCallback(() => strip.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ inline: "nearest", block: "nearest" }), []);
+  // (`void`: new browsers return a promise here, and an effect must not hand one to React as its cleanup.)
+  const showTab = useCallback(() => void strip.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ inline: "nearest", block: "nearest" }), []);
   useLayoutEffect(fold);
   const tabCount = layout?.tabs.length ?? 0;
   useLayoutEffect(showTab, [showTab, tab?.id, tabCount]);
