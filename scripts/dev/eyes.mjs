@@ -334,6 +334,12 @@ export async function stopApp(name) {
   if (pidCommand(pid)) await stopPid(pid, "NeuralAgent Eyes.app");
 }
 
+/** A device that has been used: no welcome tour over the screen, no first notice in the sidebar. */
+export async function notNew(e) {
+  await e.js(`localStorage.setItem("neuralagent.seen", JSON.stringify({ version: ${JSON.stringify(VERSION)}, tours: ["welcome"], owed: [] })); localStorage.setItem("na-usage-notice", "1"); return true;`);
+  await e.reload();
+}
+
 export async function up(name = "a", { stage = "full", dist, size, theme = "dark", wallpaper, front = false, glass, tour = false } = {}) {
   const home = homeOf(name);
   const fresh = !existsSync(join(home, "eyes-env.json"));
@@ -356,10 +362,7 @@ export async function up(name = "a", { stage = "full", dist, size, theme = "dark
   const e = await attach(name);
   await e.ready();
   // A filled stage is a device that has been used: no welcome tour over the screen.
-  if (stage === "full" && fresh && !tour) {
-    await used(e);
-    await e.reload();
-  }
+  if (stage === "full" && fresh && !tour) await notNew(e);
   if (theme) await e.appearance(theme);
   if (wallpaper !== undefined) await e.wallpaper(wallpaper);
   return e;
@@ -377,9 +380,6 @@ export async function down(name, { purge = false } = {}) {
 }
 
 /** A fresh start of the window (the service and its agents stay), ready to be used. */
-/** The page's storage is one that has been used (from its next start on). */
-export const used = (e) => e.js(`localStorage.setItem("neuralagent.seen", JSON.stringify({ version: ${JSON.stringify(VERSION)}, tours: ["welcome"], owed: [] })); return true;`);
-
 export async function restart(name, { forget = false, boot } = {}) {
   await stopApp(name);
   // A new web storage: as on the very first start (theme, wallpaper, remembered screens).

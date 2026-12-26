@@ -42,11 +42,16 @@ type Client = ReturnType<typeof useClient>;
 /** `native`: the system's folder dialog picks; `path`: picked here (on `ssh`, a folder of that computer). */
 type Choice = { kind: "native" } | { kind: "path"; path: string; ssh?: SshHost } | null;
 
-const useChooser = create<{ resolve: ((c: Choice) => void) | null }>(() => ({ resolve: null }));
+const useChooser = create<{ resolve: ((c: Choice) => void) | null; first: Folders | null }>(() => ({ resolve: null, first: null }));
 
-function choose(): Promise<Choice> {
+/** So long the dialog waits for its folders (a listing takes 2-7 ms); a service that hangs does not hold it back. */
+const FIRST_MS = 200;
+
+/** Opens with the folders in it: it has its size from the first frame. */
+async function choose(client: Client): Promise<Choice> {
   useChooser.getState().resolve?.(null);
-  return new Promise((resolve) => useChooser.setState({ resolve }));
+  const first = await Promise.race([firstFolders(client).catch(() => null), new Promise<null>((late) => setTimeout(() => late(null), FIRST_MS))]);
+  return new Promise((resolve) => useChooser.setState({ resolve, first }));
 }
 
 /** Parses `user@host:port` (or just a host name, e.g. an alias from ~/.ssh/config). */
@@ -60,7 +65,7 @@ export function parseHost(text: string): SshHost | null {
 
 /** Add workspace: asks where (this computer or an SSH host) and which folder, then adds it. */
 export async function addWorkspaceFlow(client: Client, platform: Platform): Promise<Workspace | null> {
-  const c = await choose();
+  const c = await choose(client);
   if (!c) return null;
   const path = c.kind === "native" ? await platform.pickFolder?.() : c.path;
   if (!path) return null;
@@ -91,6 +96,7 @@ type Step = { kind: "hosts" } | { kind: "browse"; ssh?: SshHost };
 /** Mounted once (App.tsx); opens while `addWorkspaceFlow` waits for an answer. */
 export function AddWorkspaceSheet() {
   const resolve = useChooser((s) => s.resolve);
+  const first = useChooser((s) => s.first);
   const client = useClient();
   const platform = usePlatform();
   const workspaces = useDaemon((c) => c.state?.workspaces);
@@ -180,6 +186,7 @@ export function AddWorkspaceSheet() {
         <Browse
           key={step.ssh ? sshLabel(step.ssh) : ""}
           ssh={step.ssh}
+          first={step.ssh ? null : first}
           onHosts={() => setStep({ kind: "hosts" })}
           onPick={(path) => done({ kind: "path", path, ssh: step.ssh })}
           system={!step.ssh && platform.pickFolder ? { label: platform.trafficLights ? "Choose in Finder…" : "Choose in a window…", pick: () => done({ kind: "native" }) } : undefined}
@@ -200,45 +207,61 @@ const NEEDS_FDA = "Needs Full Disk Access on the Mac";
 const lastPart = (p: string) => p.replace(/\/+$/, "").split("/").pop() || p;
 const parentOf = (p: string) => p.replace(/\/+$/, "").replace(/\/[^/]*$/, "") || "/";
 
+/** The quick places of a computer, and the folders in one of them. */
+interface Folders {
+  roots: FsRoots;
+  place: string;
+  tree: TreeNode[];
+}
+
+const nodesOf = (l: Listing): TreeNode[] =>
+  l.entries
+    .filter((e) => e.dir)
+    .map((e) => ({
+      id: e.path,
+      label: e.name,
+      icon: e.needs_fda ? <LockFillIcon /> : <FolderIcon />,
+      hasChildren: !e.needs_fda,
+      disabled: !!e.needs_fda,
+      trailing: e.needs_fda ? NEEDS_FDA : e.git ? "git" : undefined,
+    }));
+
+/** The newest workspaces on a computer. */
+const recentOn = (workspaces: Workspace[] | undefined, ssh?: SshHost) => [...(workspaces ?? [])].filter((w) => (ssh ? sameHost(w.ssh, ssh) : !w.ssh)).sort((a, b) => b.created_at - a.created_at).slice(0, 3);
+/** Where the newest workspace lies is where the next project most likely is too. */
+const usualOf = (recent: Workspace[]) => recent[0] && parentOf(recent[0].path);
+const startOf = (roots: FsRoots, usual: string | undefined) => (usual && usual !== roots.home && usual.startsWith(roots.home) ? usual : roots.home);
+
+/** What the dialog shows first on this computer. */
+async function firstFolders(client: Client): Promise<Folders> {
+  const roots = await client.req<FsRoots>({ m: "fs_roots", p: {} });
+  const place = startOf(roots, usualOf(recentOn(client.state?.workspaces)));
+  return { roots, place, tree: nodesOf(await client.req<Listing>({ m: "fs_list", p: { path: place } })) };
+}
+
 /** The folders of a computer through the daemon: quick places, then the tree under the chosen place. */
-function Browse({ ssh, onHosts, onPick, system }: { ssh?: SshHost; onHosts: () => void; onPick: (path: string) => void; system?: { label: string; pick: () => void } }) {
+function Browse({ ssh, first, onHosts, onPick, system }: { ssh?: SshHost; first: Folders | null; onHosts: () => void; onPick: (path: string) => void; system?: { label: string; pick: () => void } }) {
   const client = useClient();
   const workspaces = useDaemon((c) => c.state?.workspaces);
-  const [roots, setRoots] = useState<FsRoots | null>(null);
+  const [roots, setRoots] = useState<FsRoots | null>(first?.roots ?? null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [place, setPlace] = useState<string | null>(null);
-  const [tree, setTree] = useState<TreeNode[] | null>(null);
+  const [place, setPlace] = useState<string | null>(first?.place ?? null);
+  const [tree, setTree] = useState<{ place: string; nodes: TreeNode[] } | null>(first && { place: first.place, nodes: first.tree });
   const [picked, setPicked] = useState<string | null>(null);
   // The home folder is only where the list starts: it counts as the choice once its chip was pressed.
   const [meant, setMeant] = useState(false);
   const on = ssh ? { ssh } : {};
-
-  const nodesOf = (l: Listing): TreeNode[] =>
-    l.entries
-      .filter((e) => e.dir)
-      .map((e) => ({
-        id: e.path,
-        label: e.name,
-        icon: e.needs_fda ? <LockFillIcon /> : <FolderIcon />,
-        hasChildren: !e.needs_fda,
-        disabled: !!e.needs_fda,
-        trailing: e.needs_fda ? NEEDS_FDA : e.git ? "git" : undefined,
-      }));
   const list = (path: string) => client.req<Listing>({ m: "fs_list", p: { path, ...on } });
 
-  // Recent: the folders of the newest workspaces on this computer.
-  const recent = useMemo(
-    () => [...(workspaces ?? [])].filter((w) => (ssh ? sameHost(w.ssh, ssh) : !w.ssh)).sort((a, b) => b.created_at - a.created_at).slice(0, 3),
-    [workspaces, ssh],
-  );
-  // Where the newest workspace lies is where the next project most likely is too.
-  const usual = recent[0] && parentOf(recent[0].path);
+  const recent = useMemo(() => recentOn(workspaces, ssh), [workspaces, ssh]);
+  const usual = usualOf(recent);
 
   useEffect(() => {
+    if (first) return;
     client.req<FsRoots>({ m: "fs_roots", p: on }).then(
       (r) => {
         setRoots(r);
-        setPlace(usual && usual !== r.home && usual.startsWith(r.home) ? usual : r.home);
+        setPlace(startOf(r, usual));
       },
       (e: Error) => setFailed(e.message),
     );
@@ -246,19 +269,23 @@ function Browse({ ssh, onHosts, onPick, system }: { ssh?: SshHost; onHosts: () =
   }, [client, ssh?.host, ssh?.user, ssh?.port]);
 
   useEffect(() => {
-    if (!place) return;
-    setTree(null);
+    if (!place || tree?.place === place) return;
+    // Here the next list is there in a moment: the old one stays until then.
+    if (ssh) setTree(null);
     setPicked(null);
+    let left = false;
     list(place).then(
-      (l) => setTree(nodesOf(l)),
+      (l) => left || setTree({ place, nodes: nodesOf(l) }),
       (e: Error) =>
+        left ||
         // The usual place may be closed to the computer's NeuralAgent: home instead, quietly.
-        place !== roots?.home && place === usual && roots
+        (place !== roots?.home && place === usual && roots
           ? setPlace(roots.home)
           : e.message.startsWith(NEEDS_FDA)
-            ? (toast(`${NEEDS_FDA}. Turn it on once at the Mac: Settings → System.`), setTree([]))
-            : setFailed(e.message),
+            ? (toast(`${NEEDS_FDA}. Turn it on once at the Mac: Settings → System.`), setTree({ place, nodes: [] }))
+            : setFailed(e.message)),
     );
+    return () => void (left = true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place]);
 
@@ -308,11 +335,11 @@ function Browse({ ssh, onHosts, onPick, system }: { ssh?: SshHost; onHosts: () =
           </div>
         ) : (
           <FolderPicker
-            key={place ?? ""}
-            root={tree}
+            key={tree.place}
+            root={tree.nodes}
             height={260}
             aria-label="Folders"
-            emptyPathLabel={place ? lastPart(place) : undefined}
+            emptyPathLabel={lastPart(tree.place)}
             value={picked}
             onValueChange={(id) => setPicked(id)}
             loadChildren={(node) => list(node.id).then(nodesOf)}

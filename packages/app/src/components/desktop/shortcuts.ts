@@ -8,7 +8,11 @@
 // On Windows and Linux the key is Ctrl. A focused terminal keeps plain Ctrl keys for the shell
 // (Ctrl+B is tmux's prefix, Ctrl+K kills a line): there the shortcuts need Ctrl+Shift, the same
 // rule as the workspace's keys (`isAppShortcut`).
+//
+// Letters typed while nothing has the keyboard (after a click on a row of the sidebar, on the toolbar,
+// beside a dialog) go to the pane that is in front: its prompt bar or its terminal.
 import { useEffect, useRef } from "react";
+import { focusField } from "../../lib/keyboard";
 import { isAppShortcut } from "../TerminalView";
 
 export interface WindowKeys {
@@ -40,5 +44,20 @@ export function useWindowKeys(keys: WindowKeys) {
     // Bubble phase: whatever a page or pane handled first (and stopped) never arrives here.
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
+const FRONT_PANE = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind]) .na-pane[data-focused]";
+
+/** Moves the keyboard before the letter (or ⌘V) lands, so the first one is not lost. */
+export function useTypedToPane() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target !== document.body || e.altKey) return;
+      const paste = e.key.toLowerCase() === "v" && (e.metaKey || e.ctrlKey);
+      if (paste || (e.key.length === 1 && !e.metaKey && !e.ctrlKey)) focusField(document.querySelector(FRONT_PANE));
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 }
