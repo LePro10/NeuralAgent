@@ -273,9 +273,14 @@
     }
   }
 
-  /* In the buttons' place, as high as they are: nothing under it moves. */
+  /* In the buttons' place, as high and as wide as they are: nothing under it moves, and the second half of a
+     double click lands on it and not on the row, which would open the agent. */
   .na-ask__sent {
     display: flex;
+    position: relative;
+    z-index: 1;
+    justify-content: flex-end;
+    min-width: calc(2 * 96px + var(--fg-space-2));
     align-items: center;
     justify-self: end;
     min-height: var(--fg-hit-min, 44px);

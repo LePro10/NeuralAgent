@@ -52,7 +52,8 @@ function fluidTheme(glass = false): ITheme {
  * off the pane's rim and out of its rounded bottom corner. */
 const FLUID_FRAME = {
   paddingTop: "calc(var(--fg-terminal-inset) / 2)",
-  paddingLeft: "var(--fg-terminal-inset)",
+  // Its first column stands under the symbol in the pane's header.
+  paddingLeft: "var(--na-term-start, var(--fg-terminal-inset))",
   paddingRight: "calc(var(--fg-terminal-inset) / 2)",
   paddingBottom: "calc(var(--fg-terminal-inset) / 2)",
 } as const;

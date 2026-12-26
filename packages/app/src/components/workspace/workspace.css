@@ -252,6 +252,11 @@
 /* ------------------------------------------------------------------ the head
  * One kind: a bare title, the agent's tools at the end. Over a chat it has no ground of its own (the
  * conversation fades out under it, desktop.css); a terminal, files and a preview start below it. */
+/* A terminal's first column stands under the header's symbol. */
+.na-pane {
+  --na-term-start: 17px;
+}
+
 .na-pane__head {
   display: flex;
   flex: none;
