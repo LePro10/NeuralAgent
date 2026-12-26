@@ -10,16 +10,20 @@ export interface PageKey {
   shiftKey: boolean;
   altKey: boolean;
 }
-export type PageSays = { url: string; how: "push" | "replace" | "pop" } | { loaded: true } | { press: true } | { key: PageKey };
+export type PageSays = { url: string; how: "push" | "replace" | "pop" } | { loaded: true; empty: boolean } | { press: true } | { key: PageKey };
+
+/** (The same list as in preview.js.) */
+const SHORTCUT = /^(Digit[0-9]|Key[TWDNKBJ]|Enter|Bracket(Left|Right)|Comma|Backslash)$/;
 
 export function pageSays(data: unknown): PageSays | null {
   if (!data || typeof data !== "object" || (data as { naPreview?: unknown }).naPreview !== 1) return null;
   const m = data as Record<string, unknown>;
   if (typeof m.url === "string" && /^https?:\/\//.test(m.url) && m.url.length < 8192) return { url: m.url, how: m.how === "replace" || m.how === "pop" ? m.how : "push" };
-  if (m.loaded === true) return { loaded: true };
+  if (m.loaded === true) return { loaded: true, empty: m.empty === true };
   if (m.press === true) return { press: true };
   const k = m.key as Record<string, unknown> | undefined;
-  if (k && typeof k.code === "string" && typeof k.key === "string") return { key: { code: k.code, key: k.key, metaKey: k.metaKey === true, ctrlKey: k.ctrlKey === true, shiftKey: k.shiftKey === true, altKey: k.altKey === true } };
+  // The app's own shortcuts and nothing else, whatever the page sends: never a bare Enter, never a letter.
+  if (k && typeof k.code === "string" && typeof k.key === "string" && SHORTCUT.test(k.code) && (k.metaKey === true || (k.ctrlKey === true && k.shiftKey === true))) return { key: { code: k.code, key: k.key, metaKey: k.metaKey === true, ctrlKey: k.ctrlKey === true, shiftKey: k.shiftKey === true, altKey: k.altKey === true } };
   return null;
 }
 

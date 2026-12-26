@@ -32,3 +32,12 @@ test("isLocal", () => {
   for (const u of ["http://localhost:3000/", "http://127.0.0.1/", "https://localhost", "http://[::1]:5173/x"]) assert.ok(isLocal(u), u);
   for (const u of ["http://localhost.example.com/", "https://example.com/", "about:blank"]) assert.ok(!isLocal(u), u);
 });
+
+test("a page can only pass on the app's shortcuts, whatever it sends", () => {
+  const key = (code: string, mods: object) => pageSays({ naPreview: 1, key: { code, key: "x", ...mods } });
+  assert.ok(key("KeyK", { metaKey: true }));
+  assert.ok(key("KeyT", { ctrlKey: true, shiftKey: true }));
+  assert.equal(key("Enter", {}), null);
+  assert.equal(key("KeyY", { metaKey: true }), null);
+  assert.equal(key("KeyW", { ctrlKey: true }), null);
+});

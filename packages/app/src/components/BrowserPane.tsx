@@ -128,7 +128,7 @@ export function BrowserPane({ url, onNavigate, onFocus, keys = false, chrome }: 
   }, [state, there, told]);
 
   const loaded = () => {
-    setState("ready");
+    setState((s) => (s === "loading" ? "ready" : s));
     if (!speaks() || said.current) return;
     // Loaded, and not a word from it: the browser shows its own empty page in place of this one.
     const mine = frame.current;
@@ -146,7 +146,13 @@ export function BrowserPane({ url, onNavigate, onFocus, keys = false, chrome }: 
       if (!m) return;
       said.current = true;
       if ("url" in m) setWay((w) => went(w, m.url, m.how));
-      else if ("loaded" in m) setState((s) => (s === "offline" ? s : "ready"));
+      else if ("loaded" in m) {
+        // In place of a page that refuses to stand in a frame WebKit shows an empty one: nobody's, with that address.
+        if (m.empty && e.origin === "null") {
+          setTrouble("refused");
+          setState("error");
+        } else setState((s) => (s === "loading" ? "ready" : s));
+      }
       else if ("press" in m) now.current.onFocus();
       // Only while the keyboard is in it: a page cannot press keys on its own.
       else if (document.activeElement === frame.current) frame.current.dispatchEvent(new KeyboardEvent("keydown", { ...m.key, bubbles: true, cancelable: true }));
@@ -226,7 +232,8 @@ export function BrowserPane({ url, onNavigate, onFocus, keys = false, chrome }: 
       <BrowserFrame
         url={at}
         title="Preview"
-        addressPlaceholder="localhost:3000"
+        // (There always is one; its host stands there already.)
+        addressPlaceholder=""
         state={shown}
         onNavigate={go}
         onReload={reload}
@@ -241,7 +248,7 @@ export function BrowserPane({ url, onNavigate, onFocus, keys = false, chrome }: 
         onForward={() => step(1)}
         openLabel="Open in browser"
         offlineTitle={elsewhere ? "Preview runs on the computer" : `Nothing runs at ${hostOf(at)}`}
-        offlineMessage={elsewhere ? "Open it there; showing it on this device comes with remote previews." : "Start the dev server, or ask an agent to. The page shows here as soon as it runs."}
+        offlineMessage={elsewhere ? "Open it there; showing it on this device comes with remote previews." : "Start the dev server, or ask an agent to. The page comes up here by itself."}
         errorTitle={trouble === "refused" ? `${hostOf(at)} cannot be shown here` : trouble === "address" ? "That is not an address" : `${hostOf(at)} does not answer`}
         error={
           trouble === "refused" ? (

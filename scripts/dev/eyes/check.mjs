@@ -88,6 +88,7 @@ const anew = async () => {
   // A storage of its own, but no welcome tour over the screen: that would be the first thing clicked.
   const first = await restart(o.name, { forget: true });
   await used(first);
+  await sleep(1500); // (WebKit writes it down after a moment)
   first.close();
   await restart(o.name);
   e = await attach(o.name);

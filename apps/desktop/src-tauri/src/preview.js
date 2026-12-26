@@ -29,7 +29,7 @@
   addEventListener("pageshow", (e) => {
     if (e.persisted) last = "";
     where("pop");
-    say({ loaded: true });
+    say({ loaded: true, empty: !document.body?.childNodes.length });
   });
   where(back() ? "pop" : "push");
 
