@@ -311,9 +311,9 @@ export const cases = [
         if (way !== "Speed up the build") t.equal(await words(), [], `messages after ${way}`);
       }
       const now = await t.until(async () => ((await words()).length ? words() : null), "the path is in no message");
-      t.ok(now.length === 1 && now[0].includes("README.md"), `the messages: ${JSON.stringify(now)}`);
-      await e.js(`[...document.querySelectorAll("${FRONT} .fg-composer__input")].find((x) => x.value).focus(); return true;`);
-      await e.key("cmd+a");
+      t.ok(now.length === 1 && now[0].trim() === "README.md", `the messages: ${JSON.stringify(now)}`);
+      t.ok(!(await e.js(`return document.querySelector("${FRONT}").innerText.includes("No matches")`)), "the path was taken for a command");
+      await e.js(`const x = [...document.querySelectorAll("${FRONT} .fg-composer__input")].find((x) => x.value); x.focus(); x.select(); return true;`);
       await e.key("backspace");
       await t.until(async () => !(await words()).length, "the message is not empty again");
       await e.click(`css=${F} [aria-label="Close pane"]`).catch(() => e.click(`css=${FRONT} .na-pane:has(.na-files) [aria-label^="Close"]`));

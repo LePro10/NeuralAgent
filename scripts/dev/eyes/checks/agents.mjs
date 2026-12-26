@@ -90,6 +90,8 @@ export const cases = [
       try {
         await open(e, t);
         const three = await t.until(async () => ((await rows(e)).length === 3 && (await rows(e)).every((r) => r.room) ? rows(e) : null), "not three questions", 9000);
+        await still(e, t);
+        await sleep(300);
         const id = s.id("wall0");
         const next = s.id("wall1");
         await armed(e, t, id);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { foldCrumbs, formatSize, linesText, linkedPath, moveBetween, relativeLinks } from "./model.ts";
+import { foldCrumbs, formatSize, linesText, linkedPath, moveBetween, pathFrom, relativeLinks } from "./model.ts";
 
 test("a folder change knows which way it goes", () => {
   assert.equal(moveBetween("/a", "/a/src"), "in");
@@ -40,4 +40,11 @@ test("links in a file lead to files beside it, never to the web", () => {
 test("only links to files beside it are touched, and never code", () => {
   assert.equal(relativeLinks("[a](src/a.ts) [b](https://x.dev) [c](#top) [d](../d.md) [e](mailto:x@y.z)"), "[a](./src/a.ts) [b](https://x.dev) [c](#top) [d](../d.md) [e](mailto:x@y.z)");
   assert.equal(relativeLinks("`[a](b)` ![p](p.png)\n```\n[a](b)\n```\n[a](b)"), "`[a](b)` ![p](p.png)\n```\n[a](b)\n```\n[a](./b)");
+});
+
+test("an agent is told of a file from its own folder", () => {
+  assert.equal(pathFrom("/Users/me/shop", "/Users/me/shop/src/a.ts"), "src/a.ts");
+  assert.equal(pathFrom("/tmp/shop", "/private/tmp/shop/a.ts"), "a.ts");
+  assert.equal(pathFrom("/Users/me/shop", "/Users/me/shop-old/a.ts"), "/Users/me/shop-old/a.ts");
+  assert.equal(pathFrom(undefined, "/a/b"), "/a/b");
 });
