@@ -21,6 +21,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { AgentsDashboard } from "../AgentsDashboard";
 import { HistoryPage } from "../HistoryPage";
 import { UsagePage } from "../UsagePage";
+import { useFolderReady } from "../files/hooks";
 import { SettingsDialog } from "../SettingsPage";
 import { NeuralPage } from "../NeuralPage";
 import { KeptWorkspaces } from "../workspace/KeptWorkspaces";
@@ -99,6 +100,8 @@ export function DesktopApp({ shared, disconnected }: { shared: ReactNode; discon
   const layouts = state?.layouts;
   const shownLayout = current && page === current.id ? layouts?.[current.id] : undefined;
   const { on, next } = useStage(state ? { page, tab: shownLayout && activeTab(shownLayout)?.id } : null, (p) => !p.tab || !!layouts?.[p.page]?.tabs.some((t) => t.id === p.tab));
+  // Its files are one click away: the list is there by then.
+  useFolderReady(workspaces.find((w) => w.id === on?.page)?.path);
   const settingsOpen = useSettingsRoute((r) => r.open);
   const selected = page === "welcome" ? "" : page;
 
