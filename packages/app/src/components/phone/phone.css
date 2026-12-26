@@ -167,13 +167,16 @@
   /* ───────────────────────── the agent screen ───────────────────────── */
 
   /* The dock is in the layout: the conversation needs no room under it, and its end room sits
-     inside the content (a sticky run island cannot leave its scroller's content box). */
+     inside the content (a sticky run island cannot leave its scroller's content box).
+     The room for the dock and the keyboard is the scroller's own padding here: the shell's spacer after the
+     content inherits a variable that does not inherit, and WebKit gives it nothing, or gives it late: the
+     end of the chat then lay behind the prompt bar. (fluid-goo 0.22.1) */
   .na-phone[data-space='agent'] > .fg-mobile-shell__scroller {
-    padding-bottom: 0;
+    padding-bottom: var(--fg-shell-room);
   }
-
-
-
+  .na-phone[data-space='agent'] > .fg-mobile-shell__scroller::after {
+    display: none;
+  }
 
   /* A body that fills the screen between bar and dock and scrolls for itself (the terminal; the
      chat until it hands its scrolling to the shell). The keyboard's room (the shell's spacer at

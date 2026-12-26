@@ -2,9 +2,9 @@
  * Where a conversation scrolls (main chat or a subagent's).
  *
  * In a desktop pane (and anywhere without a shell dock) the chat owns its scroller:
- * `useStickToBottom` follows new output only while the reader is at the end, keeps the first
- * visible line still when older history is added on top, and a round button brings the reader
- * back to the latest line.
+ * `useStickToBottom` follows new output only while the reader is at the end, keeps the words before
+ * them still through everything else (`holdPlace.ts`), and a round button brings them back to the
+ * latest line.
  *
  * In the phone shell (`useShellSlots().dock` exists) the shell's scroller is the conversation's:
  * the chat renders only its column and the shell keeps it glued to the dock. Older history still
@@ -27,7 +27,7 @@ import { promptTurns, type PromptTurn } from "./transcriptData";
 import { useStickToBottom } from "./useStickToBottom";
 
 export interface ChatScrollHandle {
-  toBottom: (o?: { smooth?: boolean }) => void;
+  toBottom: () => void;
 }
 
 export interface ChatScrollProps {
@@ -175,7 +175,7 @@ function useUnderDock(dock: HTMLElement | null | undefined, whole: boolean) {
         place();
       };
       give(0);
-      const over = view.scrollHeight - view.clientHeight;
+      const over = view.scrollHeight - (view.lastElementChild as HTMLElement).offsetHeight - view.clientHeight;
       if (!whole || over <= 0 || over > view.clientHeight) return;
       const first = view.querySelector(".fg-agent-turn__head");
       if (!first) return;
@@ -189,7 +189,7 @@ function useUnderDock(dock: HTMLElement | null | undefined, whole: boolean) {
     const h = `${tall.current}px`;
     place();
     if (jump.current) jump.current.style.marginBottom = h;
-    const scroller = foot.current?.parentElement?.parentElement;
+    const scroller = foot.current?.closest<HTMLElement>(".cc-scroll");
     if (scroller) scroller.style.scrollPaddingBottom = h;
   }, [place]);
   useLayoutEffect(() => {
@@ -217,11 +217,11 @@ const OwnScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function OwnScro
   const [top, setTop] = useState<HTMLDivElement | null>(null);
   const [end, setEnd] = useState<HTMLDivElement | null>(null);
   const under = useUnderDock(p.dock, !p.more && rows.above === 0);
-  const stick = useStickToBottom(model.current, {
-    fit: under.fit,
-    entries: p.entries,
-    firstKey: rows.firstKey,
-    resetKey: p.resetKey,
+  const stick = useStickToBottom(model.current, { fit: under.fit, entries: p.entries, resetKey: p.resetKey, above: p.more || rows.above > 0, news: p });
+  // Short rows do not fill a tall pane: more of them come before the first picture, not after it.
+  useLayoutEffect(() => {
+    const s = stick.scroller;
+    if (s?.clientHeight && rows.pinned && rows.above > 0 && s.scrollHeight < 1.5 * s.clientHeight) rows.up();
   });
   useNear(stick.scroller, top, p.more || rows.above > 0, rows.up, `${rows.firstKey} ${rows.above} ${p.loadingOlder} ${rows.pinned}`);
   useNear(stick.scroller, end, rows.below, rows.down, rows.shown);
@@ -230,13 +230,17 @@ const OwnScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function OwnScro
   return (
     <div className="cc-scroll-box">
       <div ref={stick.scrollerRef} className="cc-scroll" data-empty={p.entries.length === 0 ? "" : undefined} data-bars={classicBars() ? "classic" : undefined}>
-        <div ref={stick.contentRef} className="cc-column">
-          <Column {...p} rows={rows} top={setTop} end={setEnd} />
-          <div ref={under.foot} aria-hidden className="cc-foot" />
+        {/* (What glides in under the prompt bar makes the page no longer.) */}
+        <div className="cc-sheet">
+          <div ref={stick.contentRef} className="cc-column">
+            <Column {...p} rows={rows} top={setTop} end={setEnd} />
+            <div ref={under.foot} aria-hidden className="cc-foot" />
+          </div>
         </div>
+        <div ref={stick.roomRef} aria-hidden />
       </div>
       {!stick.pinned && (
-        <Button ref={under.jumpRef} variant="glass" size="sm" className="cc-jump" leadingIcon={<ArrowDownIcon size={14} weight="semibold" />} aria-label={label ? `${label}, scroll to the latest` : "Scroll to the latest"} onClick={() => stick.toBottom({ smooth: true })}>
+        <Button ref={under.jumpRef} variant="glass" size="sm" className="cc-jump" leadingIcon={<ArrowDownIcon size={14} weight="semibold" />} aria-label={label ? `${label}, scroll to the latest` : "Scroll to the latest"} onClick={stick.toBottom}>
           {stick.unseen > 0 ? label : null}
         </Button>
       )}
@@ -272,7 +276,10 @@ function scrollerOf(el: HTMLElement | null): HTMLElement | null {
 
 const ShellScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function ShellScroll(p, ref) {
   const shell = useMobileShell();
-  const rows = useRows(p, () => shell?.conversation?.following ?? true);
+  const engine = shell?.conversation;
+  /** Being put at its end: the shell does not follow for two frames, the chat still does. */
+  const placing = useRef(0);
+  const rows = useRows(p, () => placing.current > 0 || (engine?.following ?? true));
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   const [top, setTop] = useState<HTMLDivElement | null>(null);
   const [end, setEnd] = useState<HTMLDivElement | null>(null);
@@ -288,11 +295,37 @@ const ShellScroll = forwardRef<ChatScrollHandle, ChatScrollProps>(function Shell
   useNear(root, end, rows.below, rows.down, rows.shown);
 
   // The line at the top edge is remembered while the document still shows the old state, and put back
-  // once the new one is in (as in `useStickToBottom`). At the end the shell's own glue does it.
-  const anchor = root && content && shell?.conversation?.following === false ? holdLine(root, content) : null;
+  // once the new one is in. At the end the shell's own glue does it. (Off the end by the scroller's own
+  // word, too: the shell says so only with its next render, and rows may come on top before that.)
+  const firstWas = useRef<string | null>(null);
+  const away = engine?.following === false || (root !== null && root.scrollHeight - root.scrollTop - root.clientHeight > 2);
+  const anchor = root && content && firstWas.current !== null && (away || rows.firstKey !== firstWas.current) ? holdLine(root, content) : null;
   useLayoutEffect(() => {
-    if (root && content && anchor) root.scrollTop += moved(root, content, anchor);
+    if (!root || !content) return;
+    const by = anchor ? moved(root, content, anchor) : 0;
+    const opens = firstWas.current === null && rows.firstKey !== null;
+    firstWas.current = rows.firstKey;
+    if (!opens && away && !placing.current) root.scrollTop += by;
+    // The whole conversation as it opens, and older rows on top, are no new lines at the end: the shell would
+    // glide past all of them. It lets go, the view stands at its end, and it follows from there. (fluid-goo 0.22.1)
+    else if (engine && (opens || by > 1)) {
+      engine.release();
+      root.scrollTop = root.scrollHeight;
+      cancelAnimationFrame(placing.current);
+      // (Two frames: the shell looks at the new height at the end of this one. A hand on it means reading.)
+      const hand = new AbortController();
+      const stop = () => (hand.abort(), cancelAnimationFrame(placing.current), (placing.current = 0));
+      for (const e of ["wheel", "touchstart"]) root.addEventListener(e, stop, { passive: true, signal: hand.signal });
+      placing.current = requestAnimationFrame(() => {
+        placing.current = requestAnimationFrame(() => {
+          stop();
+          root.scrollTop = root.scrollHeight;
+          engine.follow();
+        });
+      });
+    }
   });
+  useEffect(() => () => cancelAnimationFrame(placing.current), []);
 
   return (
     <div ref={setContent} className="cc-column cc-column--shell">

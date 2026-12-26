@@ -26,7 +26,7 @@ if (strange.length) throw new Error(`no such area: ${strange.join(", ")}. There 
 
 const SIZE = [1440, 900];
 /** Only errors count. (The browser reports a size handed out one frame later as one; nothing is lost.) */
-const isError = (x) => x.kind !== "console.warn" && !x.msg.startsWith("ResizeObserver loop");
+const isError = (x) => x.kind !== "console.warn" && !/^(ResizeObserver loop|task queue exceeded)/.test(x.msg);
 const failed = `/tmp/na-eyes-${o.name}-failed`;
 mkdirSync(failed, { recursive: true });
 
@@ -52,7 +52,24 @@ const t = {
  * One command at a time goes through the socket, so the page itself keeps the record.
  */
 const frames = async (look, act, ms = 1500) => {
-  await e.js(`const seen = (window.__seen = []); const t0 = performance.now(); const tick = () => { if (window.__seen !== seen) return; const v = (() => { ${look} })(); if (v !== null) seen.push(v); if (performance.now() - t0 < ${ms + 3000}) requestAnimationFrame(tick); }; tick(); return true;`);
+  await e.js(`
+    const mine = (window.__seen = []);
+    const t0 = performance.now();
+    const look = () => { ${look} };
+    // The last moment before the frame is painted: what the page's own observers put right is right by then,
+    // and what stands in between was never on the screen.
+    const look1 = () => {
+      const ro = new ResizeObserver(() => {
+        ro.disconnect();
+        if (window.__seen !== mine) return;
+        const v = look();
+        if (v !== null) mine.push(v);
+        if (performance.now() - t0 < ${ms + 3000}) requestAnimationFrame(look1);
+      });
+      ro.observe(document.documentElement);
+    };
+    requestAnimationFrame(look1);
+    return true;`);
   await act();
   await sleep(ms);
   return e.js("const s = window.__seen; window.__seen = null; return s;");

@@ -6,11 +6,11 @@
  *  a prompt + what Claude did      AgentTurn: the owner's message is the turn's prompt, everything
  *                                  Claude did hangs under it on the turn's rule (light while it
  *                                  runs, orange while it waits for you, red when it failed)
- *  Claude's text                   AgentMessage (new words stream in; Copy on the last one)
+ *  Claude's text                   AgentMessage (new text fades in as one; Copy on the last one)
  *  steps, edits, subagents         ToolStep / ToolStepGroup / SubagentCard (Steps.tsx, Subagents.tsx)
  *  compaction, hooks, errors       TranscriptNotice (Notices.tsx)
  *  answered question / plan        AskReceipt: one quiet line
- *  "what it does right now"        AgentActivity as the last line of the running turn
+ *  "what it does right now"        one row kept at the end of the running turn
  *  time separator                  Divider with the time
  *
  * Grouping lives in `entries.ts` and `transcriptData.ts`, which rows are drawn in `renderWindow.ts`
@@ -18,10 +18,11 @@
  * rows are `memo`, so a live update draws only the row it touches, however long the turn is.
  */
 import type { CvBlock, CvMessage, CvTodo } from "@neuralagent/protocol";
-import { AgentActivity, AgentMessage, AgentTranscript, AgentTurn, AskReceipt, Button, ChatAction, ClockArrowCirclepathIcon, CopyIcon, CheckmarkIcon, Divider, DocTextIcon, ToolRegister, ToolStep, type AgentActivityState, type AskAnswer } from "fluid-goo";
+import { AgentActivity, AgentMessage, AgentTranscript, AgentTurn, AskReceipt, Button, ChatAction, ClockArrowCirclepathIcon, CopyIcon, CheckmarkIcon, Divider, DocTextIcon, LightbulbIcon, ToolRegister, ToolStep, cx, type AgentActivityState, type AskAnswer } from "fluid-goo";
 import { AdvisorNote, claudeCodeTools, type AdvisorNoteStatus } from "fluid-goo/claude-code";
-import { createContext, Fragment, memo, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { last } from "../../lib/last";
+import { textDir } from "../../lib/textDir";
 import { canRewind } from "./actions";
 import { entryCache, gallery, isStopNote, latestTodo, sepLabel, textOf, toEntries, usesOf, type Entry, type Piece, type Turn } from "./entries";
 import { GalleryContext, NoImage, Pictures, Viewer, type Pic } from "./Images";
@@ -34,7 +35,7 @@ import { rowsOf, type Row, type TurnSlice } from "./renderWindow";
 import { AgentCards } from "./Subagents";
 import { Output, picName, picsOf, Todos } from "./tools";
 import { deniedReason, inputOf, readable, str, toolArg, todosOf, type Res, type Use } from "./toolText";
-import { planReceipt, planTitle, questionReceipt, turnFooter, turnState, type PromptTurn, type ReceiptData } from "./transcriptData";
+import { planBody, planReceipt, planTitle, questionReceipt, turnFooter, turnState, type PromptTurn, type ReceiptData } from "./transcriptData";
 
 export const time = (ts: number) => (ts ? new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
 
@@ -54,6 +55,8 @@ interface View {
   /** Main chat: "Rewind to here" on the owner's prompts. */
   onRewind?: (m: CvMessage) => void;
   hover: boolean;
+  /** The conversation has been on screen: what comes now comes before the reader's eyes. */
+  watched?: { readonly current: boolean };
 }
 const ViewContext = createContext<View>({ latestTodo: null, todosOpen: true, setTodosOpen: () => {}, hover: true });
 
@@ -106,7 +109,7 @@ function PlanStep({ use, res }: { use: Use; res?: Res }) {
   return (
     <>
       <ToolStep tool="ExitPlanMode" title={<>Plan: {planTitle(plan)}</>} open={open} onOpenChange={setOpen}>
-        {plan ? <Markdown text={plan} compact /> : undefined}
+        {plan ? <Markdown text={planBody(plan)} compact /> : undefined}
       </ToolStep>
       <AskReceipt answer={receipt({ ...r, title: undefined })} />
     </>
@@ -123,24 +126,42 @@ const Media = memo(function Media({ use, res }: { use: Use; res?: Res }) {
   );
 });
 
+/** So long the colour front runs over words that have just come (`--fg-ai-t-front`). */
+const FRONT_MS = 1000;
+
+/**
+ * Claude's words. They reach us a paragraph or an answer at a time: what comes while the reader watches
+ * has its short colour front once, bullets with their words, and is plain ink from then on. Copy under
+ * the last text takes the whole answer, under any other one that text.
+ */
+function Say({ p, live, copy, all }: { p: Extract<Piece, { t: "text" }>; live: boolean; copy: boolean; all: string }) {
+  const onLink = useExternalLinks();
+  const watched = useContext(ViewContext).watched;
+  const [front, setFront] = useState(() => live && !!watched?.current);
+  useEffect(() => {
+    if (!front) return;
+    const t = setTimeout(() => setFront(false), FRONT_MS);
+    return () => clearTimeout(t);
+  }, [front]);
+  return (
+    <AgentMessage data-entry={p.key} dir={textDir(p.text)} className={cx("cc-say", copy && "cc-say--copy", front && "cc-say--comes")} streaming={front} copyText={copy ? all : undefined} onClickCapture={onLink}>
+      {p.text}
+    </AgentMessage>
+  );
+}
+
 /**
  * One row. Memoised on what it shows: the same piece object is the same content (`keepPieces`),
  * so of its turn only the live state of its own calls and, for the last text, Copy can differ.
  */
-const PieceView = memo(function PieceView({ p, e, running, streaming, copy }: { p: Piece; e: Turn; running: ReadonlySet<string>; streaming: boolean; copy: boolean }) {
-  const onLink = useExternalLinks();
+const PieceView = memo(function PieceView({ p, e, running, live, copy }: { p: Piece; e: Turn; running: ReadonlySet<string>; /** The end of the running turn: it grows. */ live: boolean; copy: boolean }) {
   switch (p.t) {
     case "text":
-      return (
-        // Copy under the last text takes the whole answer, under any other one that text.
-        <AgentMessage data-entry={p.key} className={copy ? "cc-say cc-say--copy" : "cc-say"} streaming={streaming} copyText={copy ? e.text : undefined} onClickCapture={onLink}>
-          {p.text}
-        </AgentMessage>
-      );
+      return <Say p={p} live={live} copy={copy} all={e.text} />;
     case "steps":
-      return <StepRun steps={p.steps} res={e.res} running={running} />;
+      return <StepRun steps={p.steps} res={e.res} running={running} live={live} />;
     case "edits":
-      return <EditRows uses={p.uses} results={e.res} running={running} />;
+      return <EditRows uses={p.uses} results={e.res} running={running} live={live} />;
     case "agents":
       return <AgentCards uses={p.uses} results={e.res} running={running} />;
     case "media":
@@ -159,7 +180,7 @@ const PieceView = memo(function PieceView({ p, e, running, streaming, copy }: { 
       // The advice itself stays encrypted in the transcript: who advised and how it went.
       return <AdvisorNote status={ADVISOR_STATUS.has(p.status) ? (p.status as AdvisorNoteStatus) : "reviewed"} model={p.model ? modelName(p.model) : "Advisor"} />;
   }
-}, (a, b) => a.p === b.p && a.streaming === b.streaming && a.copy === b.copy && (!b.copy || a.e.text === b.e.text) && (a.running === b.running || usesOf(b.p).every((u) => a.running.has(u.id) === b.running.has(u.id))));
+}, (a, b) => a.p === b.p && a.live === b.live && a.copy === b.copy && (!b.copy || a.e.text === b.e.text) && (a.running === b.running || usesOf(b.p).every((u) => a.running.has(u.id) === b.running.has(u.id))));
 
 const ADVISOR_STATUS: ReadonlySet<string> = new Set(["advising", "reviewed", "declined", "unavailable"]);
 
@@ -222,7 +243,7 @@ const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
       )}
       {shown && (
         <div className="cc-prompt__row">
-          <div className={mono ? "cc-prompt__text cc-prompt__text--mono" : "cc-prompt__text"} data-clamped={long && !all ? (pasted && lines > 30 ? "few" : "") : undefined}>
+          <div className={mono ? "cc-prompt__text cc-prompt__text--mono" : "cc-prompt__text"} dir={textDir(shown)} data-clamped={long && !all ? (pasted && lines > 30 ? "few" : "") : undefined}>
             {shown}
           </div>
           {view.hover && (
@@ -278,19 +299,26 @@ export interface Activity {
 }
 
 /**
- * What Claude does right now, as the last line of the running turn. With a run bar (a pane's,
- * or the phone's island) the bar says it, as in Fluid Goo's Claude Code example: the turn keeps
- * only the shimmering thinking line ("Pondering…", then "Thought for 3s" once the transcript has
- * it); a running step and streaming text speak for themselves. Without one the library's
+ * What Claude does right now, as the last line of the running turn. With a run bar (a pane's, or the
+ * phone's island) the bar says it, as in Fluid Goo's Claude Code example: the turn keeps only the
+ * shimmering word while Claude thinks; a running step speaks for itself. Without one the library's
  * activity line stays.
+ *
+ * The line has its place, one row high, from the message on until the turn is over: the word comes and
+ * goes in it, the next step and at last the turn's footer take it over, and nothing above it moves.
  */
 function LiveLine({ activity, runBar }: { activity: Activity; runBar: boolean }) {
   if (!runBar) return <AgentActivity className="cc-activity" state={activity.state} label={activity.label} startedAt={activity.startedAt} display="minimal" />;
-  if (activity.state !== "thinking") return null;
+  if (activity.state === "working") return null;
   return (
-    <AgentMessage className="cc-thinking" thinking="Claude's reasoning shows here once it is written down." thinkingLabel={`${activity.label || "Thinking"}…`} streaming>
-      {null}
-    </AgentMessage>
+    <div className="cc-now">
+      {activity.state === "thinking" && (
+        <>
+          <LightbulbIcon size={15} aria-hidden />
+          <span className="fg-ai-shimmer">{activity.label || "Thinking"}…</span>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -327,7 +355,7 @@ const TurnView = memo(function TurnView({ t, rows, whole, open, tail, running, w
         if (r.t === "system") return afterDeny(r, rows[i - 1]) ? null : <SystemEntry key={r.key} m={r.m} />;
         const newest = r.e === lastTurn;
         const live = tail && working && newest;
-        return <PieceView key={r.key} p={r.p} e={r.e} running={tail && newest ? running : NONE} streaming={live && r.end} copy={(hover || newest) && !live && r.lastText} />;
+        return <PieceView key={r.key} p={r.p} e={r.e} running={tail && newest ? running : NONE} live={live && r.end} copy={(hover || newest) && !live && r.lastText} />;
       })}
       {tail && !open && todos && <TodosNow todos={todos} />}
       {tail && !open && activity && <LiveLine activity={activity} runBar={runBar} />}
@@ -392,7 +420,9 @@ export const Transcript = memo(function Transcript({ entries, turns, shown, runn
   const latest = atEnd ? null : written;
   const [ownTodos, setOwnTodos] = useState(true);
   const setTodosOpen = useCallback((o: boolean) => (onTodosOpen ?? setOwnTodos)(o), [onTodosOpen]);
-  const view = useMemo<View>(() => ({ latestTodo: latest, todosOpen: todosOpen ?? ownTodos, setTodosOpen, onRewind, hover }), [latest, todosOpen, ownTodos, setTodosOpen, onRewind, hover]);
+  const watched = useRef(false);
+  useEffect(() => void (watched.current ||= turns.length > 0), [turns]);
+  const view = useMemo<View>(() => ({ latestTodo: latest, todosOpen: todosOpen ?? ownTodos, setTodosOpen, onRewind, hover, watched }), [latest, todosOpen, ownTodos, setTodosOpen, onRewind, hover]);
 
   // One viewer that swipes across every picture of the conversation.
   const items = useMemo(() => gallery(entries, (u, r) => picName(u, r) || toolArg(u.name, inputOf(u)) || undefined), [entries]);
