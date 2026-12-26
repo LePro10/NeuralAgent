@@ -15,6 +15,7 @@ export async function createWorld(opts: WorldOptions = {}): Promise<DemoWorld> {
   const clock = makeClock({ start: realStart, auto: opts.auto ?? true });
   const sim = new Sim(clock, makeRng(opts.seed ?? 1), opts.latency ?? 6);
   if (opts.split) sim.split = opts.split;
+  if (opts.preview) sim.preview = opts.preview;
   let scene: DemoScene = opts.scene ?? "grid";
   let chain: Promise<void> = Promise.resolve();
   let disposed = false;
@@ -118,6 +119,11 @@ export async function createWorld(opts: WorldOptions = {}): Promise<DemoWorld> {
     summary() {
       const agents = Object.values(sim.state.sessions).filter((x) => x.alive && sim.profileOf(x.id)?.engine !== "shell");
       return { host: HOST.name, agents: agents.length, working: agents.filter((x) => x.status === "working" || x.status === "starting").length, waiting: agents.filter((x) => x.status === "waiting").length };
+    },
+    cue: (name) => sim.cue(name),
+    answer(agent, allow, by = "world") {
+      const id = resolve(agent);
+      return !!(id && sim.runs.get(id)?.answer(allow ? "1" : "3", by));
     },
     tell(text, to) {
       const msg = text.trim();

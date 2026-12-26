@@ -13,12 +13,7 @@
           var pick = function (v, ok, d) {
             return ok.indexOf(v) >= 0 ? v : d;
           };
-          // The site's own choice of light or dark (`fg-theme`, else the system), read before its storage is put away.
-          var own = null;
-          try {
-            own = localStorage.getItem("fg-theme");
-          } catch (e) {}
-          if (own !== "dark" && own !== "light") own = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          var own = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
           var look = {
             appearance: pick(q.get("appearance") || l[0], ["dark", "light"], own),
             scheme: pick(q.get("scheme") || l[1], ["night", "graphite", "midnight", "black", "dusk", "forest"], "night"),
@@ -52,13 +47,14 @@
           Object.defineProperty(window, "localStorage", { value: local, configurable: true, writable: true });
           Object.defineProperty(window, "sessionStorage", { value: session, configurable: true, writable: true });
           window.__naMem = { local: local, session: session };
-          // The stage page (not the iframe inside it) stands on the site's lake from the first paint, in the same light.
+          // The stage page (not the iframe inside it) has its colours from the first paint.
           if (q.get("embed") !== "1") {
             var h = document.documentElement;
             var narrow = window.innerWidth < 900 || window.innerHeight < 500 || (matchMedia("(pointer: coarse)").matches && window.innerWidth < 1100);
             h.dataset.stage = narrow ? "full" : "wide";
             h.dataset.appearance = look.appearance;
             h.dataset.fgTheme = look.appearance;
+            h.style.colorScheme = look.appearance;
           }
         } catch (e) {}
       })();
@@ -85,12 +81,12 @@
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The NeuralAgent window with three coding agents side by side." />
+    <meta property="og:image:alt" content="The NeuralAgent window and an iPhone showing the same three coding agents." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="NeuralAgent live demo" />
     <meta name="twitter:description" content="The real app against a simulated computer. No account, no install." />
     <meta name="twitter:image" content="https://agent.neuralhub.dev/og.png" />
-    <meta name="twitter:image:alt" content="The NeuralAgent window with three coding agents side by side." />
+    <meta name="twitter:image:alt" content="The NeuralAgent window and an iPhone showing the same three coding agents." />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

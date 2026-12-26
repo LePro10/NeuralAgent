@@ -4,6 +4,7 @@
 import { App, DaemonProvider, DesignRoot, useUi, type Platform } from "@neuralagent/app";
 import { DaemonClient } from "@neuralagent/protocol";
 import { detectPlatform, setAiLight } from "@neuralagent/ui";
+import { AI_LIGHT_OFF } from "@neuralagent/ui/lib/design.ts";
 import { createRoot } from "react-dom/client";
 import { act } from "./acts.ts";
 import { DEMO_VERSION, DESKTOP_PAGE, loadWorld, parseLook, parseScene, parseView, phoneHash, sceneChat, sceneRoute, type DemoFrame, type DemoLook, type DemoRoute, type DemoView, type DemoWorld } from "./api.ts";
@@ -28,7 +29,7 @@ function applyLook(look: DemoLook, world?: DemoWorld) {
   if (look.appearance) t.setAppearance(look.appearance);
   if (look.scheme) t.setScheme(look.scheme);
   if (look.accent !== undefined) t.setAccent(look.accent);
-  if (look.edge) setAiLight({ window: look.edge });
+  if (look.edge) setAiLight(look.edge === "off" ? AI_LIGHT_OFF : { window: look.edge });
 }
 
 /**
@@ -140,7 +141,7 @@ export async function bootFrame(q: URLSearchParams): Promise<void> {
     navigate,
     act: (a) =>
       ready.then(() => {
-        if (typeof a === "object" && !document.querySelector('[role="dialog"]')) useChanges.getState().show(resolveId("project", "billing-api"));
+        if (typeof a === "object" && !document.querySelector('[role="dialog"]')) useChanges.getState().show(resolveId("project", frameWorld?.resolve("project.jetty-house") ? "jetty-house" : "billing-api"));
         return act(a);
       }),
     setLook: (look: DemoLook) => applyLook(look, frameWorld),
@@ -150,8 +151,16 @@ export async function bootFrame(q: URLSearchParams): Promise<void> {
   } satisfies DemoFrame;
   window.__naDemoFrame = api;
 
-  const world = hostWorld() ?? (window.__naDemo ??= await loadWorld({ scene, appearance: look.appearance, hold: q.get("hold") === "1", split: Number(q.get("split")) / 100 || undefined, ...(seed ? { seed: /^\d+$/.test(seed) ? Number(seed) : seed } : {}) }));
+  const world = hostWorld() ?? (window.__naDemo ??= await loadWorld({ scene, preview: q.get("preview") ?? `${location.origin}/demo/house/index.html`, appearance: look.appearance, hold: q.get("hold") === "1", split: Number(q.get("split")) / 100 || undefined, ...(seed ? { seed: /^\d+$/.test(seed) ? Number(seed) : seed } : {}) }));
   frameWorld = world;
+
+  // The story's website (public/demo/house) in the browser pane: it turns to night when "Add dark mode" is done.
+  const night = () => {
+    const s = client?.state?.sessions[world.resolve("codex-house") ?? ""];
+    for (const f of document.querySelectorAll<HTMLIFrameElement>(".na-browser iframe")) f.contentWindow?.postMessage({ house: s?.status === "done" ? "night" : "day" }, "*");
+  };
+  window.addEventListener("message", (e) => (e.data as { house?: string } | null)?.house === "ready" && night());
+  world.on((s) => (s.type === "agent-status" || s.type === "scene-ready") && setTimeout(night, 60));
 
   // Where this scene starts the layout. The phone router reads its first page from the URL hash, which
   // is fine for the tab roots and one agent, but pages like Files read the daemon state while

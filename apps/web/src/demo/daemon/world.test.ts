@@ -135,6 +135,9 @@ test("same seed, same world", async () => {
   c.dispose();
 });
 
+/** The three jobs of the site's story. */
+const HOUSE = ["claude-house", "codex-house", "gemini-house"];
+
 test("scenes reach their moments", async () => {
   const check: Record<DemoScene, (st: any, w: Awaited<ReturnType<typeof make>>) => void> = {
     grid: (st) => {
@@ -164,16 +167,19 @@ test("scenes reach their moments", async () => {
       assert.ok(new Set(all.map((s) => s.workspace_id)).size >= 3, "all three projects");
     },
     work: (st, w) => {
-      for (const a of ["claude-billing", "codex-billing", "opencode-billing"]) assert.equal(st.sessions[w.resolve(a)!].status, "working", a);
+      for (const a of HOUSE) assert.equal(st.sessions[w.resolve(a)!].status, "working", a);
     },
     ask: (st, w) => {
-      assert.equal(st.sessions[w.resolve("claude-billing")!].status, "waiting");
-      for (const a of ["codex-billing", "opencode-billing"]) assert.equal(st.sessions[w.resolve(a)!].status, "done", a);
+      assert.equal(st.sessions[w.resolve("claude-house")!].status, "waiting");
+      for (const a of HOUSE.slice(1)) assert.equal(st.sessions[w.resolve(a)!].status, "working", a);
     },
-    answered: (st, w) => assert.equal(st.sessions[w.resolve("claude-billing")!].status, "working", "the tests run"),
+    answered: (st, w) => assert.equal(st.sessions[w.resolve("claude-house")!].status, "working", "the tests run"),
+    done: (st, w) => {
+      for (const a of HOUSE) assert.equal(st.sessions[w.resolve(a)!].status, "done", a);
+    },
     review: (st, w) => {
-      assert.equal(st.sessions[w.resolve("claude-billing")!].status, "done");
-      assert.ok(st.workspaces.find((x: any) => x.name === "billing-api").git.changed > 0, "git has changes to show");
+      assert.equal(st.sessions[w.resolve("claude-house")!].status, "done");
+      assert.ok(st.workspaces.find((x: any) => x.name === "jetty-house").git.changed > 0, "git has changes to show");
     },
     idle: (st) => {
       const busy = Object.values<any>(st.sessions).filter((s) => s.status === "working" || s.status === "waiting");
@@ -193,7 +199,7 @@ test("the landing's story is one session: hold stops its time until resume, Allo
   const w = await createWorld({ now: NOW, latency: 0, scene: "ask", hold: true });
   assert.equal(w.clock.paused, true);
   const c = await open(w);
-  const sid = w.resolve("claude-billing")!;
+  const sid = w.resolve("claude-house")!;
   w.clock.resume();
   const a = await c.req("cv_attach", { sid, features: ["tasks"] });
   assert.equal(a.r.prompt?.kind, "permission");
@@ -203,7 +209,7 @@ test("the landing's story is one session: hold stops its time until resume, Allo
   w.play("work", { hold: true });
   await c.until(() => c.msgs.filter((m) => m.t === "snapshot").length >= 2);
   assert.equal(w.clock.paused, true);
-  assert.equal(w.resolve("claude-billing"), sid, "the same session, earlier");
+  assert.equal(w.resolve("claude-house"), sid, "the same session, earlier");
   w.dispose();
 });
 

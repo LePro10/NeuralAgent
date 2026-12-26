@@ -40,6 +40,10 @@ export class Sim {
   marks = new Set<string>();
   /** Virtual ms Claude spends "pondering" before its first question (the grid scene: the question belongs to the next chapter). */
   holdAsk = 0;
+  /** The scripts that wait for a cue, by its name (house.ts). */
+  cues = new Map<string, () => void>();
+  /** What the story's browser pane shows. */
+  preview = "/demo/house/index.html";
   /** Share of the first pane in the story's scenes (a world option, kept over resets). */
   split = 0.56;
   /** Voice models of Settings → Voice (downloads are simulated); null = untouched. */
@@ -115,6 +119,7 @@ export class Sim {
     this.shells.clear();
     this.marks.clear();
     this.holdAsk = 0;
+    this.cues.clear();
     this.models = null;
     this.restarts = 0;
     this.restartedAt = 0;
@@ -130,6 +135,13 @@ export class Sim {
   /** Neural's own state travels as a host notice. */
   emitNeural() {
     this.emit({ e: "host_notice", topic: "neural", data: this.state.neural });
+  }
+
+  /** Let the script that waits for `name` go on. */
+  cue(name: string): boolean {
+    const go = this.cues.get(name);
+    go?.();
+    return !!go;
   }
 
   mark(name: string) {

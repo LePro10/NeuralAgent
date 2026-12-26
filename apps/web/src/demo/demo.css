@@ -28,8 +28,8 @@ button.rounded-full:has(svg.lucide-phone) {
 html[data-stage] #na-launch {
   display: none !important;
 }
-/* The boot page is the lake alone: the bar and the window come with the stage a moment later. */
-html[data-stage] #root:has(> .na-boot) { background: var(--na-lake-tint); }
+/* The page is empty until the bar and the window come with the stage, a moment later. */
+html[data-stage] #root:has(> .na-boot) { background: light-dark(white, black); }
 html[data-stage] .na-boot {
   position: fixed;
   left: 50%;
@@ -62,6 +62,7 @@ html[data-stage] .na-boot {
   grid-template-rows: auto auto minmax(0, 1fr);
   /* The notch and the sides of a landscape phone; the bottom is handed to the app inside the frame. */
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  background: light-dark(white, black);
   color: var(--fg-label);
   font-family: var(--fg-font-sans);
 }
@@ -177,6 +178,12 @@ html[data-stage] .na-boot {
   width: calc(var(--w) * var(--s) * 1px);
   height: calc(var(--h) * var(--s) * 1px);
 }
+/* The phone's body around its screen. */
+.stage-device[data-view="phone"]:has(> .phone) {
+  width: calc(432.2 * var(--s) * 1px);
+  height: calc(891.2 * var(--s) * 1px);
+}
+.stage-device .phone__status, .stage-device .phone__home, .stage-device .win__lights { z-index: 1; pointer-events: none; }
 .stage-screen {
   position: absolute;
   top: 0;
@@ -201,7 +208,7 @@ html[data-stage] .na-boot {
 .stage-screen[data-live="true"] iframe {
   opacity: 1;
 }
-/* The still of the scene stays under the app and fades out once the app has its first picture. */
+/* The picture of the scene stays under the app and fades out once the app has its first picture. */
 .stage-poster {
   position: absolute;
   inset: 0;
@@ -228,20 +235,8 @@ html[data-stage] .na-boot {
   box-shadow: 0 0 0 1px var(--color-line-2);
 }
 
-/* The same window and the same phone as on the landing. */
-.stage-device[data-view="desk"], .stage-device[data-view="desk"] .stage-screen { border-radius: 20px; }
-.stage-device[data-view="desk"] { box-shadow: var(--na-window-shadow); }
-.stage-device[data-view="phone"], .stage-device[data-view="phone"] .stage-screen { border-radius: 40px; }
-.stage-device[data-view="phone"] { box-shadow: var(--na-phone-shadow); }
 .stage[data-full="true"] .stage-well {
   padding: 0;
-}
-.stage[data-full="true"] .stage-device {
-  border-radius: 0;
-  box-shadow: none;
-}
-.stage[data-full="true"] .stage-screen {
-  border-radius: 0;
 }
 
 /* A phone held sideways: every pixel of height goes to the app. */

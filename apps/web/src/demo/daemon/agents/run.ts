@@ -24,6 +24,8 @@ export type Beat =
   | { k: "todo"; items: { content: string; active: string; status: "pending" | "in_progress" | "completed" }[] }
   | { k: "wait"; ms: number }
   | { k: "mark"; name: string }
+  /** Work on quietly until `sim.cue(name)`, or for `ms`. */
+  | { k: "cue"; name: string; ms: number }
   /** Subagents working in parallel (Claude): their transcripts, live labels, reports. */
   | { k: "agents"; items: SubAgent[] }
   /** A command running in the background (a dev server, a watch): a task with output; it ends by itself. */
@@ -417,10 +419,12 @@ export class Run {
     });
     this.term.write(`\x1b[${g.lines}A\x1b[J`);
     this.gate = null;
-    this.cv?.setPrompt(null);
     const allow = answer.n !== String(o.options.length);
     sim.patch(this.sid, { status: "working", last_line: allow ? "Approved, continuing" : "Declined" });
     sim.signal({ type: "prompt-answered", agent: this.sid, allow, by: answer.by });
+    // The list hears of the new status a moment later than the chat of the closed prompt: close it after that.
+    await new Promise<void>((ok) => sim.clock.after(120, ok));
+    this.cv?.setPrompt(null);
     return answer;
   }
 
@@ -446,14 +450,14 @@ export class Run {
     this.sim.patch(this.sid, { last_line: text.slice(0, 140) });
   }
 
-  /** Print a status line that ticks for `ms`, then erase it. */
-  private async spin(label: string, ms: number) {
+  /** Print a status line that ticks for `ms` (or until `over`), then erase it. */
+  private async spin(label: string, ms: number, over: () => boolean = () => false) {
     const t0 = this.sim.now();
     const end = t0 + ms * this.pace;
     let w = this.st.working[Math.floor(this.frame / 7) % this.st.working.length]!;
     if (label) w = label;
     let shown = -1;
-    while (this.sim.now() < end) {
+    while (this.sim.now() < end && !over()) {
       // The turn's own clock: what the CLI prints behind the spinner.
       const secs = Math.floor((this.sim.now() - (this.turnStart || t0)) / 1000);
       if (secs !== shown && this.cv) {
@@ -488,6 +492,13 @@ export class Run {
           await this.spin("Pondering", hold / this.pace);
         }
         return;
+      case "cue": {
+        let over = false;
+        sim.cues.set(b.name, () => (over = true));
+        await this.spin("", b.ms / this.pace, () => over);
+        sim.cues.delete(b.name);
+        return;
+      }
       case "agents":
         await this.runAgents(b.items);
         return;

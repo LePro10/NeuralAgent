@@ -8,6 +8,7 @@ import type { Sim } from "../sim.ts";
 import { join } from "../vfs.ts";
 import { testOutput } from "../agents/scripts.ts";
 import type { Beat, Question, SubAgent } from "../agents/run.ts";
+import { HOUSE, houseReply } from "../house.ts";
 import { MODELS } from "./cv.ts";
 import { matchIntent, type Intent, type Recipe, type Topic } from "./intent.ts";
 
@@ -31,7 +32,8 @@ const say = (text: string): Beat => ({ k: "say", text });
 export function claudeReply(sim: Sim, sid: string, text: string, depth = 0): Beat[] {
   const s = sim.session(sid);
   const c: Ctx = { sim, sid, cwd: s?.cwd ?? "/", project: sim.workspaceOf(sid)?.name ?? "project", mode: sim.cvs.get(sid)?.meta.mode ?? "default" };
-  return reply(c, matchIntent(text, c.mode), text, depth);
+  const it = matchIntent(text, c.mode);
+  return (c.project === HOUSE ? houseReply(it) : null) ?? reply(c, it, text, depth);
 }
 
 function reply(c: Ctx, it: Intent, text: string, depth: number): Beat[] {
