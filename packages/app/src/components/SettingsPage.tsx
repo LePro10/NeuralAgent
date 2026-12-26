@@ -245,9 +245,8 @@ function OwnPageFrame({ header, children }: PageProps) {
 /** One screen of the dialog: its head (back, title) over what scrolls. The head moves with it. */
 function Sheet({ title, onBack, children }: { title: string; onBack?: () => void; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
-  // A banner or a hint that comes with the page is simply there; one that comes later unfolds.
-  // fluid-goo gap: both always unfold when they mount, and push the page down.
-  useLayoutEffect(() => root.current?.querySelectorAll<HTMLElement>(".fg-banner, .fg-field__hint").forEach((b) => (b.style.animation = "none")), []);
+  // A banner that comes with the page is simply there; one that comes later unfolds.
+  useLayoutEffect(() => root.current?.querySelectorAll<HTMLElement>(".fg-banner").forEach((b) => (b.style.animation = "none")), []);
   return (
     <div ref={root} className="na-settings__sheet">
       <div className="na-settings__scroll">
@@ -264,8 +263,6 @@ function Sheet({ title, onBack, children }: { title: string; onBack?: () => void
     </div>
   );
 }
-
-const FIELD = "input, textarea, [contenteditable]";
 
 function DialogBody() {
   const groups = useSections();
@@ -292,32 +289,15 @@ function DialogBody() {
   }, [want]);
   useReveal(main, section.id);
 
-  // The control pressed last: a detail opened by it gives the keyboard back to it. (macOS does not focus a pressed button.)
-  const pressed = useRef<HTMLElement | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
   const back = () => setDetail(null);
   const nav: SettingsNav = useMemo(
     () => ({
-      push: (key, title, node) => {
-        opener.current = pressed.current;
-        setDetail({ key, title, node });
-      },
+      push: (key, title, node) => setDetail({ key, title, node }),
       back,
     }),
     [],
   );
   useDetailKeys(!!detail, back);
-  const shown = useRef(detail);
-  useLayoutEffect(() => {
-    const was = shown.current;
-    shown.current = detail;
-    if (!!was === !!detail) return;
-    const field = document.activeElement;
-    const to = detail ? (field?.matches(FIELD) && main.current?.contains(field) ? field : null) : opener.current;
-    // fluid-goo gap: PaneStack gives the keyboard to the new pane one frame later, over a field that has it already.
-    const f = requestAnimationFrame(() => to instanceof HTMLElement && to.isConnected && to.focus({ preventScroll: true }));
-    return () => cancelAnimationFrame(f);
-  }, [detail]);
 
   const searching = query.trim() !== "";
   const client = useClient();
@@ -360,7 +340,7 @@ function DialogBody() {
 
   return (
     <SettingsNavCtx.Provider value={nav}>
-      <div className="na-settings__layout" onClickCapture={(e) => (pressed.current = (e.target as Element).closest<HTMLElement>("button, a"))}>
+      <div className="na-settings__layout">
         <nav className="na-settings__side" aria-label="Settings sections" onKeyDown={walk}>
           <SearchField aria-label="Search settings" placeholder="Search" size="sm" value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery("")} />
           <div ref={list} className="na-settings__nav">

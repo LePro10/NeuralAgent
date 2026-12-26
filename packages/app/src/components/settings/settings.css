@@ -196,11 +196,6 @@
   min-height: 0;
 }
 
-/* fluid-goo gap: `contentMode="fill"` still keeps room for a phone's bars. */
-.na-settings .fg-pane__scroller {
-  padding: 0;
-}
-
 .na-settings .fg-pane__scroller > .na-settings__sheet {
   margin: 0;
 }
@@ -295,7 +290,7 @@
   box-shadow: var(--fg-focus-ring);
 }
 
-/* A card's line is the paper's line. fluid-goo gap: its half pixel is missing at some edges. */
+/* A card's line is the paper's line. */
 .na-settings__content .fg-settings-group__rows--solid {
   box-shadow: inset 0 0 0 1px var(--na-line);
 }
@@ -1013,13 +1008,3 @@
   }
 }
 
-/* fluid-goo gap: a name without a space is cut at the edge of an alert. */
-.na-set-ask .fg-dialog__title {
-  overflow-wrap: anywhere;
-}
-
-/* What a switch needs is said in words that can be read; only its name and the switch step back.
-   fluid-goo gap: a disabled row's description has the colour of its label. */
-:is(.na-settings, .na-set-page) .fg-setting.is-disabled .fg-setting__description {
-  color: var(--fg-label-secondary);
-}
