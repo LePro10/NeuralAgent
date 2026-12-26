@@ -49,7 +49,7 @@ export const cases = [
     },
   },
   {
-    name: "it closes the menus that are open, and one Escape closes one thing",
+    name: "it closes the menus that are open, and one Escape closes it" /* (with Settings: keys.mjs) */,
     async run(e, t) {
       const menus = () => e.js(`return document.querySelectorAll(".fg-poured.is-out").length`);
       for (const open of [() => e.click("wall", { button: "right" }), () => e.click("css=.na-bar__actions [aria-haspopup], .na-bar__slot [aria-haspopup]")]) {
@@ -61,16 +61,6 @@ export const cases = [
         await e.key("escape");
         await rest(e, t);
       }
-      await e.key("cmd+,");
-      await t.until(() => e.js(`return !!document.querySelector(".na-settings")`), "Settings does not open");
-      await sleep(400);
-      await e.key("cmd+k");
-      await t.until(() => e.js(`return document.activeElement.matches(".fg-command input")`), "the palette does not open over Settings");
-      await e.key("escape");
-      await t.until(() => e.js(`return !document.querySelector(".fg-command")`), "Escape does not close the palette");
-      t.ok(await e.js(`return document.querySelector(".fg-dialog")?.dataset.state === "open"`), "one Escape closed Settings too");
-      await e.key("escape");
-      await rest(e, t);
     },
   },
   {
