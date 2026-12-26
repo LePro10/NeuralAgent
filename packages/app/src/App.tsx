@@ -1,3 +1,4 @@
+import type { LostInput } from "@neuralagent/protocol";
 import { toast, useLayoutMode } from "@neuralagent/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LaunchScreen } from "./components/LaunchScreen";
@@ -15,6 +16,7 @@ import { ChangesSheet } from "./components/ChangesSheet";
 import { AddWorkspaceSheet } from "./components/AddWorkspace";
 import { endCall, holdCall, startCall, useCall } from "./lib/call";
 import { canCall } from "./lib/callState";
+import { NO_CALL } from "./lib/neural";
 import { deskPlaceOf, phonePlaceOf } from "./lib/handover";
 import { useLaunch } from "./lib/launch";
 import { onAgentsPage } from "./lib/nav";
@@ -25,10 +27,10 @@ import { alertsFor, storedScope } from "./lib/notifyScope";
 import { closeSettings, openSettings, requestSettingsSection } from "./lib/settingsRoute";
 import { useClient, useDaemon, usePlatform, useUi } from "./lib/store";
 import type { HudCallState } from "./lib/platform";
+import { isArchived } from "./lib/archive";
 import { useUpdateWatch } from "./lib/updates";
 import { useFindAgents } from "./lib/findAgents";
 import { startTheme } from "./lib/theme";
-import "./lib/menuFit";
 
 startTheme();
 
@@ -82,6 +84,13 @@ function useLongDisconnect(ms = 2500) {
   return long && status !== "open";
 }
 
+/** Typed, but not in the terminal. */
+const LOST_INPUT: Record<LostInput, string> = {
+  away: "What you typed while disconnected was not sent",
+  restarted: "The terminal restarted while you were typing. Type the line again.",
+  too_much: "Too much text to paste into a terminal (8 MB at most). Attach it as a file instead.",
+};
+
 /**
  * A window made narrow or wide again shows the other shell: it opens where the one before stood
  * (lib/handover.ts). A layout effect: the new shell never paints the place it remembered itself.
@@ -130,6 +139,8 @@ export function App() {
   useUpdateWatch(); // version label, Update button and dialog (lib/updates.ts)
   useFindAgents(); // agent CLIs installed outside the app (lib/findAgents.ts)
   useWindowDrag();
+  // Typed, but not in the terminal: say so, and why.
+  useEffect(() => client.onLostInput((why) => toast(LOST_INPUT[why], { tone: "danger" })), [client]);
   // Phones get their own shell and router; the effects below serve both.
   const phone = useLayoutMode() === "phone";
   const phoneRef = useRef(phone);
@@ -142,9 +153,10 @@ export function App() {
   // window plays the answers while it is hidden). What was said with the wake word comes first.
   useEffect(() => {
     const voice = platform.voice;
+    if (isArchived("neural")) return; // no calls while Neural is shelved
     return voice?.onWake(() => {
       if (canCall(client.state)) return void startCall(client, { wake: true, preroll: voice.preroll });
-      toast("Neural cannot take calls: it has no model yet.", { actionLabel: "Wake word", undo: () => requestSettingsSection("voice", "wake") });
+      toast(NO_CALL, { actionLabel: "Wake word", undo: () => requestSettingsSection("voice", "wake") });
     });
   }, [platform.voice, client]);
   // The listening pill shows a wake word call outside the window, with a hang-up button.
@@ -176,6 +188,8 @@ export function App() {
     () =>
       platform.call?.onDial((start) => {
         if (!start) return endCall();
+        // Shelved: an older Android app still has the tile and waits for a call over the lock screen.
+        if (isArchived("neural")) return platform.call?.active(false);
         dialled.current = true;
         // The call screen is global (it stays over any page): no need to move.
         void startCall(client);
@@ -227,6 +241,7 @@ export function App() {
         whenPointerIsOff(() =>
           toast(title, {
             detail: ALERT_TEXT[ev.kind],
+            about: ev.session_id,
             from: () => rowOnScreen(ev.session_id, s?.workspace_id),
             actionLabel: "Open",
             undo: () => (phoneRef.current ? phoneRouter().openAgent(ev.session_id) : setOpening(ev.session_id)),

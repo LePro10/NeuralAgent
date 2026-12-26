@@ -13,7 +13,7 @@
 //
 // `addWorkspaceFlow` keeps its contract for every caller: resolves with the new workspace or null.
 // "Change folder" of a project is the same dialog: it opens where the project lies now.
-import { toast } from "@neuralagent/ui";
+import { Answers, toast } from "@neuralagent/ui";
 import type { FsEntry, FsRoots, SshHost, SshKnown, Workspace } from "@neuralagent/protocol";
 import {
   Button,
@@ -46,7 +46,7 @@ type Client = ReturnType<typeof useClient>;
 /** `native`: the system's folder dialog picks; `path`: picked here (on `ssh`, a folder of that computer). */
 type Choice = { kind: "native" } | { kind: "path"; path: string; ssh?: SshHost } | null;
 
-const useChooser = create<{ resolve: ((c: Choice) => void) | null; first: Folders | null; change: Workspace | null }>(() => ({ resolve: null, first: null, change: null }));
+const useChooser = create<{ resolve: ((c: Choice) => void) | null; first: Folders | null; change: Workspace | null; leaves: boolean }>(() => ({ resolve: null, first: null, change: null, leaves: false }));
 
 /** So long the dialog waits for its folders (a listing takes 2-7 ms); a service that hangs does not hold it back. */
 const FIRST_MS = 200;
@@ -55,7 +55,7 @@ const FIRST_MS = 200;
 async function choose(client: Client, change: Workspace | null = null): Promise<Choice> {
   useChooser.getState().resolve?.(null);
   const first = await Promise.race([change?.ssh ? null : firstFolders(client, change).catch(() => null), new Promise<null>((late) => setTimeout(() => late(null), FIRST_MS))]);
-  return new Promise((resolve) => useChooser.setState({ resolve, first, change }));
+  return new Promise((resolve) => useChooser.setState({ resolve, first, change, leaves: false }));
 }
 
 /** Parses `user@host:port` (or just a host name, e.g. an alias from ~/.ssh/config). */
@@ -103,6 +103,7 @@ export function AddWorkspaceSheet() {
   const resolve = useChooser((s) => s.resolve);
   const first = useChooser((s) => s.first);
   const change = useChooser((s) => s.change);
+  const leaves = useChooser((s) => s.leaves);
   const client = useClient();
   const platform = usePlatform();
   const workspaces = useDaemon((c) => c.state?.workspaces);
@@ -133,7 +134,8 @@ export function AddWorkspaceSheet() {
 
   const done = (c: Choice) => {
     resolve?.(c);
-    useChooser.setState({ resolve: null });
+    // The first project takes the welcome screen's place, and with it the button this came from.
+    useChooser.setState({ resolve: null, leaves: c?.kind === "path" && !workspaces?.length });
   };
   const parsed = parseHost(text);
 
@@ -142,6 +144,8 @@ export function AddWorkspaceSheet() {
       open={open}
       onOpenChange={(o) => !o && done(null)}
       size="lg"
+      className="na-held-dialog"
+      originRef={leaves ? null : undefined}
       title={step.kind === "hosts" ? "Another computer" : change ? `Folder of ${change.name}` : "Choose a project folder"}
       description={
         step.kind === "hosts"
@@ -324,14 +328,16 @@ function Browse({ ssh, first, change, onHosts, onPick, system }: { ssh?: SshHost
           title={ssh ? "Could not look at that computer" : "Could not read the folders"}
           description={failed}
           actions={
-            <>
-              {!change && (
-                <Button variant="soft" onClick={onHosts}>
-                  {ssh ? "Back" : "Another computer…"}
-                </Button>
-              )}
-              {ssh && !change && <Button onClick={() => onPick("~")}>Add anyway</Button>}
-            </>
+            <Answers
+              yes={ssh && !change && <Button onClick={() => onPick("~")}>Add anyway</Button>}
+              out={
+                !change && (
+                  <Button variant="soft" onClick={onHosts}>
+                    {ssh ? "Back" : "Another computer…"}
+                  </Button>
+                )
+              }
+            />
           }
         />
         </div>

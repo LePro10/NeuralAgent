@@ -5,6 +5,7 @@ import type { DaemonClient, ModelInfo } from "@neuralagent/protocol";
 import { toast } from "@neuralagent/ui";
 import { Badge, Banner, Button, DownloadIcon, Progress, SegmentedControl, SettingRow, SettingsGroup, Skeleton, TrashIcon } from "fluid-goo";
 import { useEffect, useRef, useState } from "react";
+import { isArchived } from "../../lib/archive";
 import { useHostModels, useHostVoice } from "../../lib/host";
 import { canCall } from "../../lib/callState";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
@@ -15,6 +16,11 @@ import { useSettingsNav } from "./nav";
 import { useKept } from "../../lib/kept";
 import type { SystemStatus } from "../../lib/platform";
 import { KEPT } from "./warm";
+
+/** Neural is shelved (lib/archive.ts): no wake word, no calls, so nothing here speaks of them. */
+const shelved = isArchived("neural");
+/** Models only the wake word and calls use: offered no more, but one that is there can be deleted. */
+const CALL_MODELS = ["wake", "vad", "supertonic"];
 
 export function VoicePanel({ mac, hostName }: { mac: boolean; hostName: string | null }) {
   const client = useClient();
@@ -46,7 +52,7 @@ function VoiceControls({ api, status, models, mac, hostName }: { api: VoiceApi; 
   const installed = (id: string) => models.find((m) => m.id === id)?.installed ?? false;
   const set = (patch: Partial<VoiceConfig>) => api.set({ ...config, ...patch }).catch(fail);
   const mic = hostName ? `${hostName}'s microphone` : "the microphone";
-  const calls = useDaemon((c) => canCall(c.state));
+  const calls = useDaemon((c) => !shelved && canCall(c.state));
   // Guided "Learn my voice": three takes in a row (more after a miss), started by the Record
   // button or when the wake word is switched on with fewer than three recordings learned.
   const [take, setTake] = useState(0);
@@ -126,7 +132,7 @@ function VoiceControls({ api, status, models, mac, hostName }: { api: VoiceApi; 
       </SettingsGroup>
 
       {/* Without a model a call could only fail: then there is only the way to turn it off. */}
-      {(calls || config.wake_word) && <SettingsGroup title="Wake word" footer={calls ? "“Hey Neural” starts a call with Neural. It hangs up by itself when it stays quiet." : undefined}>
+      {!shelved && (calls || config.wake_word) && <SettingsGroup title="Wake word" footer={calls ? "“Hey Neural” starts a call with Neural. It hangs up by itself when it stays quiet." : undefined}>
         <SwitchRow
           anchor="wake"
           label="Listen for “Hey Neural”"
@@ -240,8 +246,8 @@ function CallPlayers({ api }: { api: VoiceApi }) {
 function VoiceModels({ client, models, hostName }: { client: DaemonClient; models: ModelInfo[] | null; hostName: string | null }) {
   const [confirm, confirming] = useConfirm();
   // The wake word starts a call: where nobody can call, its model is only there to be deleted.
-  const calls = useDaemon((c) => canCall(c.state));
-  const shown = (models ?? []).filter((m) => m.id !== "wake" || calls || m.installed);
+  const calls = useDaemon((c) => !shelved && canCall(c.state));
+  const shown = (models ?? []).filter((m) => m.installed || (shelved ? !CALL_MODELS.includes(m.id) : m.id !== "wake" || calls));
   if (!models)
     return (
       <SettingsGroup title="Voice models">
@@ -260,7 +266,7 @@ function VoiceModels({ client, models, hostName }: { client: DaemonClient; model
         <SettingRow
           key={m.id}
           label={m.name}
-          description={m.error ? `The download failed: ${m.error}` : `${m.purpose} · ${megabytes(m.size)}`}
+          description={m.error ? `The download failed: ${m.error}` : `${shelved && CALL_MODELS.includes(m.id) ? "Not used any more, you can delete it" : m.purpose} · ${megabytes(m.size)}`}
           control={
             m.progress != null ? (
               <Progress className="na-set-progress" size="sm" max={1} value={m.progress} aria-label={`Downloading ${m.name}`} valueLabel={`${Math.round(m.progress * 100)} %`} showValue />

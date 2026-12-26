@@ -23,6 +23,8 @@ import org.json.JSONObject;
  */
 final class WidgetData {
     static final String KEY = "snap";
+    /** The most agents a snapshot or a glance lists (widgets.ts, glance.rs). */
+    static final int MAX = 12;
 
     static final class Agent {
         String id = "", title = "Agent", project = "", engine = "x", status = "i";
@@ -156,6 +158,10 @@ final class WidgetData {
         }
         d.at = System.currentTimeMillis();
         Status.prefs(c).edit().putBoolean("attention", false).apply();
+        // The page is connected and shows this right now: newer than any notification.
+        Map<String, String> now = new HashMap<>();
+        for (Agent g : d.agents) now.put(g.id, g.status);
+        Settled.sweep(c, d.host, now, Long.MAX_VALUE);
         d.store(c);
     }
 
@@ -164,9 +170,15 @@ final class WidgetData {
      * {@code l: e|window|pct|resets;…}). Names come from the last snapshot or the push names.
      * A glance from another computer than the one shown is ignored.
      */
-    static void glance(Context c, Map<String, String> m) {
+    static void glance(Context c, Map<String, String> m, long sent) {
         String host = m.get("host"), a = m.get("a");
         if (host == null || a == null) return;
+        Map<String, String> now = new HashMap<>();
+        for (String part : a.split(";")) {
+            String[] f = part.split("\\|");
+            if (f.length >= 2) now.put(f[0], f[1]);
+        }
+        Settled.sweep(c, host, now, sent);
         WidgetData old = load(c);
         if (!old.countsOnly && !old.host.isEmpty() && !old.host.equals(host)) return;
         long at = 0;

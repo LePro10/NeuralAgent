@@ -1,4 +1,4 @@
-//! Scoped admin API keys and answers to problem reports (docs/notes/autopilot.md, D91).
+//! Scoped admin API keys and answers to problem reports (D91).
 //!
 //! A key (`nak_…`) is shown once when created and stored hashed. It carries scopes:
 //! `reports:read` (list and read reports), `reports:reply` (answer, change status) and `stats:read`

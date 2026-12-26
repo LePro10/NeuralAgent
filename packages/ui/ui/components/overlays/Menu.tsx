@@ -1,33 +1,22 @@
 /**
- * Menu for toolbars and rows (sort, filter, "more", account switch, any choice
- * that would otherwise be a <select>). Desktop: a pull-down that grows out of
- * the button you clicked — a small opaque card, no dimmed screen. Phones: the
- * same entries rise as an ActionSheet (finger-sized rows, Cancel below), so a
- * menu never runs off the screen or out of a sheet.
+ * Menu: Fluid Goo's pull-down (`fg-popover fg-list`), same props as ours.
  *
- * Motion: grows from the trigger's corner (spring 520/36 from 0.7), rows
- * follow 18ms apart; closing is quicker (140ms, shrinks to 0.94 and fades).
- * It opens below the trigger and flips above when there is no room, and
- * keeps 12px from the surface edges.
- *
- * A transparent catcher takes the next tap outside (it closes the menu and
- * does nothing else, as on iOS). Keyboard like an OS menu: arrows, Home/End,
- * first letter jumps, Tab and Escape close, focus returns to the trigger.
- * Scrolling the page or resizing closes it.
+ * Desktop: the glass list card grows out of the trigger with the package's own open/close
+ * transition (`data-state`), placed by our geometry (below, flips above, 12px from the surface
+ * edges) inside our portal. Phones: the entries rise as the ActionSheet, as in the neural
+ * design. Layer stack, focus return, keyboard (`menuKeys`) and "scroll or resize closes it" are
+ * the neural behaviour. Fluid Goo's own `Menu` is not used: it portals to <body>, takes no
+ * checked/sections/keepOpen and closes on Escape outside our layer stack.
  */
-import { AnimatePresence, motion } from 'motion/react';
 import type { LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { haptic } from '../../lib/haptics';
 import { useLayer } from '../../lib/layers';
-import { SPRING, prefersReducedMotion } from '../../lib/motion';
 import { useLayoutMode, usePortalTarget } from '../../lib/surface';
 import { frameOf, toLocal, type Box } from './geometry';
-import { MENU_SURFACE, MenuItems, menuHeight } from './MenuList';
+import { MenuItems, menuHeight } from './MenuList';
 import { ActionSheet } from './ActionSheet';
-import { byDesign } from '../../lib/design';
-import { FluidMenu } from './Menu.fluid';
+import { FgPortal, usePresence } from './fluidParts';
 
 export interface MenuEntry {
   label: string;
@@ -75,23 +64,18 @@ export function menuKeys(e: React.KeyboardEvent<HTMLElement>, close: () => void)
   }
 }
 
-/** Grows quickly, settles without a wobble. */
-const GROW = { ...SPRING.snap, damping: 36 };
-const EDGE = 12;
-
-function NeuralMenu({ trigger, items, title, align = 'end', width = 220, block }: {
-  /** Render the trigger; call `open()` from its onClick. */
+interface MenuProps {
   trigger: (open: () => void, isOpen: boolean) => ReactNode;
   items: MenuEntry[];
-  /** Accessible name of the menu. */
   title?: string;
-  /** Which edge of the trigger the menu lines up with. */
   align?: 'start' | 'end';
-  /** Preferred width; kept between 180px and the surface width − 24px. */
   width?: number;
-  /** The trigger fills its container's width and never grows past it. */
   block?: boolean;
-}) {
+}
+
+const EDGE = 12;
+
+export function Menu({ trigger, items, title, align = 'end', width = 220, block }: MenuProps) {
   const target = usePortalTarget();
   const phone = useLayoutMode() === 'phone';
   const ref = useRef<HTMLSpanElement>(null);
@@ -115,19 +99,23 @@ function NeuralMenu({ trigger, items, title, align = 'end', width = 220, block }
   );
 }
 
-function PullDown({ at, align, width, items, title, onClose, onChoose, target }: {
+function PullDown({ at: live, align, width, items, title, onClose, onChoose, target }: {
   at: Box | null; align: 'start' | 'end'; width: number; items: MenuEntry[]; title?: string;
   onClose: () => void; onChoose: (e: MenuEntry) => void; target: HTMLElement;
 }) {
-  const touch = useLayoutMode() === 'phone';
   const box = useRef<HTMLDivElement>(null);
-  useLayer(!!at, onClose);
+  useLayer(!!live, onClose);
+  const { mounted, state } = usePresence(!!live, 200);
+  // Keep the last place while it closes.
+  const last = useRef<Box | null>(null);
+  if (live) last.current = live;
+  const at = live ?? last.current;
+
   useEffect(() => {
-    if (!at) return;
+    if (!live) return;
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const menu = box.current;
     const scroll = (e: Event) => { if (!box.current?.contains(e.target as Node)) onClose(); };
-    // Focus into the menu (the checked entry, else the first) so arrows work at once — keyboard users only see it.
     const f = requestAnimationFrame(() => {
       const el = box.current;
       (el?.querySelector<HTMLElement>('[aria-checked="true"]') ?? el?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true });
@@ -140,47 +128,37 @@ function PullDown({ at, align, width, items, title, onClose, onChoose, target }:
       const now = document.activeElement;
       if ((!now || now === document.body || menu?.contains(now)) && before?.isConnected) before.focus({ preventScroll: true });
     };
-  }, [at, onClose]);
+  }, [live, onClose]);
 
+  if (!mounted || !at) return null;
   const frame = frameOf(target);
-  const w = Math.max(180, Math.min(width, frame.w - EDGE * 2));
-  const h = menuHeight(items, touch);
-  const left = at ? Math.max(EDGE, Math.min(frame.w - w - EDGE, align === 'end' ? at.right - w : at.left)) : 0;
-  const below = at ? at.bottom + 6 + h < frame.h - EDGE || at.top < h + EDGE + 6 : true;
-  // Grow out of the trigger: the origin is the trigger's centre, at the menu edge that touches it.
-  const originX = at ? Math.max(14, Math.min(w - 14, at.left + at.width / 2 - left)) : 0;
-  const still = prefersReducedMotion();
+  const w = Math.max(200, Math.min(width, frame.w - EDGE * 2));
+  const h = menuHeight(items, false) + items.length * 4;
+  const left = Math.max(EDGE, Math.min(frame.w - w - EDGE, align === 'end' ? at.right - w : at.left));
+  const below = at.bottom + 6 + h < frame.h - EDGE || at.top < h + EDGE + 6;
+  const originX = Math.max(14, Math.min(w - 14, at.left + at.width / 2 - left));
 
-  return createPortal(
-    <AnimatePresence>
-      {at && (
-        <motion.div key="catch" className="fixed inset-0 z-[var(--z-popover)]" onPointerDown={(e) => { e.preventDefault(); onClose(); }}
-          initial={false} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} />
-      )}
-      {at && (
-        <motion.div
-          key="menu"
-          ref={box}
-          role="menu"
-          aria-label={title}
-          onKeyDown={(e) => menuKeys(e, onClose)}
-          className={`scroller fixed z-[var(--z-popover)] outline-none ${MENU_SURFACE}`}
-          style={{
-            left, width: w,
-            maxHeight: below ? frame.h - at.bottom - EDGE - 6 : at.top - EDGE - 6,
-            ...(below ? { top: at.bottom + 6 } : { bottom: frame.h - at.top + 6 }),
-            transformOrigin: `${originX}px ${below ? '0%' : '100%'}`,
-          }}
-          initial={still ? { opacity: 0 } : { opacity: 0, scale: 0.7 }}
-          animate={{ opacity: 1, scale: 1, transition: { scale: GROW, opacity: { duration: 0.14 } } }}
-          exit={{ opacity: 0, scale: still ? 1 : 0.94, transition: { duration: 0.14, ease: [0.4, 0, 1, 1] } }}
-        >
-          <MenuItems items={items} touch={touch} onChoose={onChoose} animate={!still} />
-        </motion.div>
-      )}
-    </AnimatePresence>,
-    target,
+  return (
+    <FgPortal target={target}>
+      {live && <div className="fixed inset-0" style={{ zIndex: 'var(--z-popover)' }} onPointerDown={(e) => { e.preventDefault(); onClose(); }} />}
+      <div
+        ref={box}
+        role="menu"
+        aria-label={title}
+        data-state={state}
+        onKeyDown={(e) => menuKeys(e, onClose)}
+        className="fg-popover fg-list fg-material !max-w-none"
+        style={{
+          zIndex: 'var(--z-popover)',
+          left, width: w,
+          maxHeight: below ? frame.h - at.bottom - EDGE - 6 : at.top - EDGE - 6,
+          ...(below ? { top: at.bottom + 6 } : { top: 'auto', bottom: frame.h - at.top + 6 }),
+          transformOrigin: `${originX}px ${below ? '0%' : '100%'}`,
+          pointerEvents: live ? undefined : 'none',
+        }}
+      >
+        <MenuItems items={items} touch={false} onChoose={onChoose} />
+      </div>
+    </FgPortal>
   );
 }
-
-export const Menu = byDesign(NeuralMenu, FluidMenu);

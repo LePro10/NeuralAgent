@@ -158,7 +158,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
   // The page under the top one names Back.
   const under = useDaemon((c) => {
     const r = stack.at(-2);
-    if (!r) return PHONE_TABS.find((t) => t.id === tab)!.label;
+    if (!r) return PHONE_TABS.find((t) => t.id === tab)?.label ?? ""; // none: a shelved tab, left at once (above)
     return liveTitle(c.state, r) ?? titleOf(r);
   });
   // (What Back says does not change while the screen leaves.)
@@ -189,7 +189,7 @@ export function PhoneApp({ disconnected, children }: { disconnected: boolean; ch
     badgeTone: waiting ? "warning" : "danger",
   }));
 
-  // The AI light as chosen in Settings → Appearance, place by place (design.ts; default: all on):
+  // The AI light as chosen in Settings → Appearance, place by place (design.ts; by default calm while agents work):
   // the island = the run bar, the composer, the screen edge = a pane's edge.
   const light = useAiLight();
   // On an agent's screen one light leads. While it works that is the prompt field, while it wants

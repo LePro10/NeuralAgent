@@ -350,7 +350,9 @@ export const cases = [
       await e.js(`const x = [...document.querySelectorAll("${FRONT} .fg-composer__input")].find((x) => x.value); x.focus(); x.select(); return true;`);
       await e.key("backspace");
       await t.until(async () => !(await words()).length, "the message is not empty again");
-      await e.click(`css=${F} [aria-label="Close pane"]`).catch(() => e.click(`css=${FRONT} .na-pane:has(.na-files) [aria-label^="Close"]`));
+// (The keyboard is with the agent now, so its pane is the one in use and shows its buttons.)
+      await e.click(`css=${FRONT} .na-files__head`);
+      await e.click(`css=${FRONT} .na-pane:has(.na-files) [aria-label^="Close"]`);
       await t.until(async () => (await tiles(e)).length === before, "the pane does not close");
     },
   },

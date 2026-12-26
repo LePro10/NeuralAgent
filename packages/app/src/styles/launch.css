@@ -55,8 +55,8 @@
 
 /* out: one fading layer; inside it only the mark moves (no nested opacity animations, which some
    Android WebViews composite wrongly, and nothing on the app itself, which would re-raster it). */
-#na-launch[data-phase="out"] { pointer-events: none; animation: nl-out 0.42s cubic-bezier(0.32, 0.72, 0, 1) both; }
-#na-launch[data-phase="out"] .nl-mark { animation: nl-lift 0.14s ease-in both; }
+#na-launch[data-phase="out"] { pointer-events: none; animation: nl-out 0.32s cubic-bezier(0.32, 0.72, 0, 1) 0.11s both; }
+#na-launch[data-phase="out"] .nl-mark { animation: nl-lift 0.12s ease-in both; }
 
 @keyframes nl-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes nl-blink { 0%, 18%, 66%, 100% { opacity: 1; } 24%, 60% { opacity: 0; } }
@@ -68,7 +68,9 @@
    briefly. The ID outranks the global `* { animation-duration: .01ms !important }`. */
 @media (prefers-reduced-motion: reduce) {
   #na-launch[data-phase] .nl-dot, #na-launch[data-phase="out"] .nl-mark { animation: none !important; }
-  #na-launch[data-phase="out"] { animation-duration: 0.22s !important; }
+  #na-launch[data-phase="out"] .nl-mark { opacity: 0; }
+  #na-launch[data-phase="out"] { animation-duration: 0.22s !important; animation-delay: 0s !important; }
 }
 .reduce-motion #na-launch[data-phase] .nl-dot, .reduce-motion #na-launch[data-phase="out"] .nl-mark { animation: none !important; }
-.reduce-motion #na-launch[data-phase="out"] { animation-duration: 0.22s !important; }
+.reduce-motion #na-launch[data-phase="out"] .nl-mark { opacity: 0; }
+.reduce-motion #na-launch[data-phase="out"] { animation-duration: 0.22s !important; animation-delay: 0s !important; }

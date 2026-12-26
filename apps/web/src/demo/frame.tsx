@@ -4,7 +4,7 @@
 import { App, DaemonProvider, DesignRoot, useUi, type Platform } from "@neuralagent/app";
 import { DaemonClient } from "@neuralagent/protocol";
 import { detectPlatform, setAiLight } from "@neuralagent/ui";
-import { AI_LIGHT_OFF } from "@neuralagent/ui/lib/design.ts";
+import { AI_LIGHT_DEFAULT, AI_LIGHT_OFF } from "@neuralagent/ui/lib/design.ts";
 import { createRoot } from "react-dom/client";
 import { act } from "./acts.ts";
 import { DEMO_VERSION, DESKTOP_PAGE, loadWorld, parseLook, parseScene, parseView, phoneHash, sceneChat, sceneRoute, type DemoFrame, type DemoLook, type DemoRoute, type DemoView, type DemoWorld } from "./api.ts";
@@ -29,7 +29,7 @@ function applyLook(look: DemoLook, world?: DemoWorld) {
   if (look.appearance) t.setAppearance(look.appearance);
   if (look.scheme) t.setScheme(look.scheme);
   if (look.accent !== undefined) t.setAccent(look.accent);
-  if (look.edge) setAiLight(look.edge === "off" ? AI_LIGHT_OFF : { window: look.edge });
+  if (look.edge) setAiLight(look.edge === "off" ? AI_LIGHT_OFF : { ...AI_LIGHT_DEFAULT, window: look.edge });
 }
 
 /**

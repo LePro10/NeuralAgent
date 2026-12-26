@@ -1,6 +1,6 @@
 // "Rename tab…": one field.
+import { PromptDialog } from "@neuralagent/ui";
 import type { Tab } from "@neuralagent/protocol";
-import { PromptDialog } from "fluid-goo";
 import { useKeysAfter } from "../../lib/keyboard";
 
 export function RenameTabDialog({ open, tab, onClose, onRename }: { open: boolean; tab: Tab | null; onClose: () => void; onRename: (title: string) => void }) {

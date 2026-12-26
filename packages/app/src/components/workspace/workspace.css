@@ -35,6 +35,7 @@
   position: absolute;
   inset: 0;
   visibility: hidden;
+  opacity: 0; /* a control in it that says `visibility: visible` itself (Stop, the microphone) shone through */
   pointer-events: none;
 }
 
@@ -62,6 +63,7 @@
   position: absolute;
   inset: 0;
   visibility: hidden;
+  opacity: 0;
   pointer-events: none;
 }
 
@@ -115,7 +117,6 @@
   pointer-events: none;
 }
 
-/* `opacity` too: a control that sets its own `visibility: visible` (a composer's Stop) showed through. */
 .na-tile[data-behind] {
   visibility: hidden;
   opacity: 0;
@@ -194,7 +195,11 @@
   --na-head: var(--na-head-h);
 }
 
+/* The frame: what is in it is seen in it and nowhere else. (Positioned, or a body that hangs on it while it moves is
+   not cut off; a stack of its own, or a layer of the chat covers the pane's line.) */
 .na-pane__surface {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -289,19 +294,25 @@
 }
 
 /* The InlineEdit's read button reaches 6px past its text on each side (padding plus a negative
-   margin, for its hover fill); the title keeps that room inside so nothing clips the text. */
+   margin, for its hover fill) and 2 px over and under it; the title keeps that room inside so nothing clips the text or the ring. */
 .na-pane__title {
   display: flex;
   flex: 0 1 auto;
   min-width: 0;
-  margin-inline-start: -6px;
-  padding-inline: 6px;
+  margin: -3px 0 -3px -6px;
+  padding: 3px 6px;
   overflow: hidden;
   color: var(--fg-label-secondary);
   font-size: var(--fg-text-footnote);
   font-weight: var(--fg-weight-semibold);
   letter-spacing: var(--fg-tracking-footnote);
   white-space: nowrap;
+}
+
+/* (Dragged from a pane to the next, a selection stays in the one it began in: selection.ts.) */
+.na-wall[data-selecting] > .na-tile:not([data-selecting]) {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .na-pane[data-focused] .na-pane__title {
@@ -331,13 +342,17 @@
 /* Where this agent works: the sidebar says it, so only while that is tucked away. */
 .na-pane__where {
   display: none;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--fg-label-secondary);
   font-weight: var(--fg-weight-regular);
 }
 
-.na-desk.is-sidebar-collapsed .na-wsbar__pane .na-pane__where {
-  display: inline;
+.na-desk.is-sidebar-collapsed .na-wsbar:not([data-tight]) .na-pane__where {
+  display: block;
 }
 
 .na-wsbar__pane .na-pane__title {
@@ -385,7 +400,8 @@
   flex: none;
 }
 
-/* Chat | Terminal: two symbols, the one on screen filled. No track around them. */
+/* Chat | Terminal: two symbols, the one on screen filled. No track around them; the fill is the library's
+   drop, so it glides over as one round piece. */
 .na-view-switch.fg-segmented {
   --fg-glass-fill: transparent;
   border-image-source: none;
@@ -395,18 +411,13 @@
   backdrop-filter: none;
 }
 
-.na-view-switch.fg-segmented::before,
-.na-view-switch .fg-segmented__thumb {
+.na-view-switch.fg-segmented::before {
   display: none;
 }
 
-.na-view-switch .fg-segmented__item {
-  border-radius: var(--fg-radius-full);
-  transition: background-color var(--fg-duration-fast) var(--fg-ease-out), color var(--fg-duration-fast) var(--fg-ease-out);
-}
-
-.na-view-switch .fg-segmented__item[aria-checked='true'] {
-  background: var(--fg-fill-tertiary);
+.na-view-switch.na-view-switch .fg-segmented__thumb {
+  --fg-drop-fill: var(--fg-fill-tertiary);
+  --fg-drop-shadow: none;
 }
 
 /* A preview's address row and the files' path row are the pane's header (paneChrome.ts): the
@@ -521,16 +532,51 @@
   min-height: 0;
 }
 
-/* The frame moves and this has its size already (wallMotion.ts). A chat hangs on its lower edge, where
-   its prompt bar and its last words are; what has a first line stands under its head. */
+/* The frame moves and this has its size already (held.ts). What has a first line stands under its head. */
 .na-pane__body[data-held] {
   flex: none;
 }
 
+/* A chat hangs on the frame's lower edge, where its prompt bar and its last words are. Its column (760 px and its
+   insets, claude.css) stands where a frame as wide as this one is now would put it. */
 .na-pane[data-chat] .na-pane__body[data-held] {
+  --na-column: 800px;
+
   position: absolute;
   inset-block-end: 0;
+  inset-inline-start: calc(max(0px, (100% - var(--na-column)) / 2) - max(0px, (var(--held-w, 100%) - var(--na-column)) / 2));
+}
+
+/* (Here the prompt bar goes with the frame, and only the words hold still.) */
+.na-pane[data-chat] .na-pane__body[data-held='along'] {
   inset-inline-start: 0;
+}
+
+.na-pane[data-chat] .na-pane__body[data-held='along'] .cc-scroll-box {
+  align-self: flex-start;
+  width: var(--held-w);
+  margin-inline-start: calc(max(0px, (100% - 800px) / 2) - max(0px, (var(--held-w) - 800px) / 2));
+}
+
+/* (A bar that takes room would stand in the middle of the pane until the frame is there.) */
+.na-pane__body[data-held] .cc-scroll[data-bars='classic'] {
+  scrollbar-color: transparent transparent;
+}
+
+/* The launcher stands in the middle, on the way too. */
+.na-pane[data-launcher] .na-pane__body[data-held] {
+  position: absolute;
+  inset-block-start: calc((100% + var(--na-head) - var(--held-h, 100%)) / 2);
+  inset-inline-start: calc((100% - var(--held-w, 100%)) / 2);
+}
+
+.na-pane[data-launcher][data-alone] .na-pane__body[data-held] {
+  inset-block-start: calc((100% - var(--held-h, 100%)) / 2);
+}
+
+/* And its prompt bar has the form it will have: it does not change it on the way, and not after it. */
+.na-pane__body[data-held] :is(.fg-composer__field, .fg-composer__plus, .fg-composer__footer, .fg-composer__text, .fg-composer__input) {
+  transition: none !important;
 }
 
 .na-pane[data-alone]:not([data-chat]) .na-pane__body {
@@ -758,8 +804,10 @@ body[data-pane-drag] * {
   padding-inline: 8px 10px;
 }
 
+/* Names give way, buttons never do. */
 .na-wsbar__name {
   flex: 0 1 auto;
+  min-width: 0;
 }
 
 .na-wsbar__group,
@@ -786,7 +834,23 @@ body[data-pane-drag] * {
 }
 
 .na-wsbar__count {
+  display: none;
   font-variant-numeric: tabular-nums;
+}
+
+/* Its words give way when there is no room (WorkspaceBar.tsx `fold`). */
+.na-wsbar:is([data-fold='1'], [data-fold='2']) :is(.na-wsbar__branch, .na-needs__words),
+.na-wsbar:is([data-fold='1'], [data-fold='2']) .na-wsbar__quiet .fg-glass-group__label,
+.na-wsbar[data-fold='2'] .na-wsbar__new .fg-button__label {
+  display: none;
+}
+
+.na-wsbar:is([data-fold='1'], [data-fold='2']) :is(.na-wsbar__count, .na-needs__count) {
+  display: inline;
+}
+
+.na-wsbar[data-fold='2'] .na-wsbar__new {
+  padding-inline: 8px;
 }
 
 .na-tip {
@@ -989,9 +1053,36 @@ body[data-pane-drag] * {
 }
 
 /* ------------------------------------------------------------------ new tab (NewTab.tsx) */
+/* (`na-held-dialog`, also "Add workspace": in a low window the list in the middle gets less room and scrolls;
+   what stands over and under it stays.) */
+.na-held-dialog .fg-dialog__body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 .na-newtab {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
+  min-height: 0;
+}
+
+/* (The room around the rows is for the keyboard's ring.) */
+.na-newtab > .na-picks {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.na-newtab > .na-picks::-webkit-scrollbar {
+  display: none;
 }
 
 .na-newtab__other {
@@ -1002,13 +1093,15 @@ body[data-pane-drag] * {
 
 /* ------------------------------------------------------------------ add a workspace */
 /* Its steps are of one height: the panel stands still when one follows the other, and while the
-   folders are on their way. Nothing in it is wider than the panel. */
+   folders are on their way. Nothing in it is wider than the panel. In a low window only the folders get
+   less room. */
 .na-add {
   display: flex;
+  flex: 0 1 396px;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-  height: 396px;
+  min-height: 0;
 }
 
 .na-add > * {
@@ -1038,9 +1131,19 @@ body[data-pane-drag] * {
   padding: 12px 16px;
 }
 
-.na-add__tree {
+.na-add > .na-add__tree {
   position: relative;
-  height: 300px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.na-add__tree > .fg-folder-picker {
+  height: 100%;
+}
+
+.na-add__tree .fg-folder-picker__well {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 /* A folder without folders says so (gone as soon as one is made). */

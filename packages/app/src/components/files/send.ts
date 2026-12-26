@@ -61,6 +61,6 @@ export async function sendPathTo(
     putInDraft(session.id, token);
     return "composer";
   }
-  await client.req({ m: "term_write", p: { sid: session.id, data: `${termToken(path)} ` } });
+  await client.type(session.id, `${termToken(path)} `);
   return "terminal";
 }

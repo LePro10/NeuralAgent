@@ -39,12 +39,12 @@ const t = {
   equal(got, want, message) {
     if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${message}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
   },
-  /** Waits until `fn` gives something true, and returns it. */
+  /** Waits until `fn` gives something true, and returns it. (`message`: a function when it says what is there by then.) */
   async until(fn, message, ms = 4000) {
     for (const end = Date.now() + ms; ; await sleep(60)) {
       const v = await fn();
       if (v) return v;
-      if (Date.now() > end) throw new Error(`${message} (waited ${ms} ms)`);
+      if (Date.now() > end) throw new Error(`${typeof message === "function" ? await message() : message} (waited ${ms} ms)`);
     }
   },
 };

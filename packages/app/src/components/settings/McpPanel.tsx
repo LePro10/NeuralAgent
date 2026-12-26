@@ -2,7 +2,7 @@
 // daemon and never come back: a stored one shows as saved and can only be replaced. The editor is
 // a detail page of the section (`useSettingsNav`).
 import type { McpServer } from "@neuralagent/protocol";
-import { toast } from "@neuralagent/ui";
+import { Answers, toast } from "@neuralagent/ui";
 import { Button, DownloadIcon, EllipsisIcon, Menu, PlusIcon, SecretField, SegmentedControl, SettingRow, SettingsGroup, Switch, TextField, XmarkIcon } from "fluid-goo";
 import { useState } from "react";
 import { joinArgs, splitArgs } from "../../lib/profiles";
@@ -243,12 +243,18 @@ function McpEditor({ server, onDone }: { server: McpServer | null; onDone: () =>
       </SettingsGroup>
 
       <Actions>
-        <Button variant="soft" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button loading={busy} disabled={!valid} onClick={() => void save()}>
-          Save
-        </Button>
+        <Answers
+          yes={
+            <Button loading={busy} disabled={!valid} onClick={() => void save()}>
+              Save
+            </Button>
+          }
+          out={
+            <Button variant="soft" onClick={onDone}>
+              Cancel
+            </Button>
+          }
+        />
         {existing && (
           <Button className="na-set-actions__end" variant="danger" onClick={remove}>
             Delete server

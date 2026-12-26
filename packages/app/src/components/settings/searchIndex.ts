@@ -2,7 +2,11 @@
 // a person is likely to look for by name. Pure data and matching, so it can be tested; the
 // sections' content lives in the panels, and each row here names the `data-setting` anchor of the
 // row it leads to.
+import { isArchived } from "../../lib/archive.ts";
 import type { SectionId } from "../../lib/settingsRoute.ts";
+
+/** Shelved with Neural: its settings, calls and the wake word are not shown, so nothing finds them. */
+const shelved = isArchived("neural");
 
 export type GroupId = "general" | "agents" | "computer" | "about";
 
@@ -62,7 +66,7 @@ export const ROWS: IndexRow[] = [
   { section: "notifications", anchor: "alerts", label: "When an agent finishes, needs you or fails", keywords: ["sound", "chime", "push", "notification"] },
   { section: "notifications", anchor: "test", label: "Send a test alert", keywords: ["try", "sound", "chime"] },
   { section: "notifications", anchor: "sound", label: "Alert sound", keywords: ["sound", "chime", "tone", "finished", "glass", "drop", "bell"] },
-  { section: "agents", anchor: "default-agent", label: "Default agent", keywords: ["neural starts"] },
+  { section: "agents", anchor: "default-agent", label: "Default agent", keywords: ["new agent"] },
   { section: "agents", anchor: "claude-view", label: "Open Claude agents as", keywords: ["chat", "terminal", "default view"] },
   { section: "agents", anchor: "available", label: "Install an agent", keywords: ["claude code", "codex", "gemini", "opencode", "cli", "available"] },
   { section: "agents", anchor: "refresh", label: "Look for agents again", keywords: ["refresh", "detect", "installed"] },
@@ -126,9 +130,9 @@ export interface SearchResult {
  * section does not draw right now ("voice/wake").
  */
 export function searchSettings(query: string, available: readonly SectionId[] = SECTIONS.map((s) => s.id), without: readonly string[] = [], touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches): SearchResult {
-  const on = new Set(available);
+  const on = new Set(available.filter((s) => !shelved || (s !== "neural" && s !== "calls")));
   const sections = SECTIONS.filter((s) => on.has(s.id) && matches(query, s.title, s.keywords.join(" "), groupTitle(s.group)));
-  const rows = ROWS.filter((r) => on.has(r.section) && (touch || !r.touch) && !without.includes(`${r.section}/${r.anchor}`) && matches(query, r.label, (r.keywords ?? []).join(" ")));
+  const rows = ROWS.filter((r) => on.has(r.section) && (touch || !r.touch) && !(shelved && r.section === "voice" && r.anchor === "wake") && !without.includes(`${r.section}/${r.anchor}`) && matches(query, r.label, (r.keywords ?? []).join(" ")));
   return { sections, rows };
 }
 

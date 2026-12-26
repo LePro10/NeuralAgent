@@ -10,7 +10,7 @@
 // file is only ever text here.
 import type { DaemonClient, FileEntry } from "@neuralagent/protocol";
 import { RequestError } from "@neuralagent/protocol";
-import { toast } from "@neuralagent/ui";
+import { Answers, inOrder, toast } from "@neuralagent/ui";
 import {
   ArrowTriangleBranchIcon,
   Banner,
@@ -226,8 +226,10 @@ export function FileViewer({
   const tools = phone ? (
     editing ? (
       <NavigationBarGroup>
-        <NavigationBarButton icon={<XmarkIcon />} aria-label="Cancel" onClick={cancel} />
-        <NavigationBarButton icon={saving ? <Spinner size="sm" /> : <CheckmarkIcon />} aria-label="Save" prominent={dirty} disabled={!dirty || saving} onClick={() => void save()} />
+        <Answers
+          yes={<NavigationBarButton icon={saving ? <Spinner size="sm" /> : <CheckmarkIcon />} aria-label="Save" prominent={dirty} disabled={!dirty || saving} onClick={() => void save()} />}
+          out={<NavigationBarButton icon={<XmarkIcon />} aria-label="Cancel" onClick={cancel} />}
+        />
       </NavigationBarGroup>
     ) : (
       <NavigationBarGroup>
@@ -237,14 +239,18 @@ export function FileViewer({
       </NavigationBarGroup>
     )
   ) : editing ? (
-    <>
-      <Button size="sm" variant="ghost" onClick={cancel}>
-        Cancel
-      </Button>
-      <Button size="sm" variant="primary" loading={saving} disabled={!dirty} onClick={() => void save()}>
-        Save
-      </Button>
-    </>
+    <Answers
+      yes={
+        <Button size="sm" variant="primary" loading={saving} disabled={!dirty} onClick={() => void save()}>
+          Save
+        </Button>
+      }
+      out={
+        <Button size="sm" variant="ghost" onClick={cancel}>
+          Cancel
+        </Button>
+      }
+    />
   ) : (
     <>
       {changed && (
@@ -387,14 +393,14 @@ export function FileViewer({
         size="sm"
         title="The file changed on the computer"
         description="Someone (maybe an agent) changed it since you opened it. Saving replaces their version with yours."
-        actions={[{ label: "Cancel" }, { label: "Replace", variant: "destructive", onClick: () => save(true) }]}
+        actions={inOrder({ label: "Replace", variant: "destructive", onClick: () => save(true) }, { label: "Cancel" })}
       />
       <Dialog
         open={discard}
         onOpenChange={setDiscard}
         size="sm"
         title="Discard your changes?"
-        actions={[{ label: "Keep editing" }, { label: "Discard", variant: "destructive", onClick: leaveEdit }]}
+        actions={inOrder({ label: "Discard", variant: "destructive", onClick: leaveEdit }, { label: "Keep editing" })}
       />
     </>
   );

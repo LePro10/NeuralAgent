@@ -1,37 +1,35 @@
 /**
- * Action sheet (phones): a choice rises from the bottom as an opaque card of
- * finger-sized rows, with Cancel in its own group below — iOS's
- * UIAlertController.actionSheet. `Menu` turns into one by itself on phones,
- * so a pull-down inside a sheet never overflows the screen; use it directly
- * for "what do you want to do with this?" moments.
- *
- * Rows are 56px with 16px text, a leading icon, a check at the right for the
- * chosen entry, red for destructive ones; sections and dividers carry over
- * from MenuEntry. Long lists scroll inside the card, which stays under the
- * status bar. Back gesture, Escape, the scrim and Cancel close it.
+ * ActionSheet and ActionRows. Fluid Goo has no action sheet, so this is
+ * built from its parts: two glass cards (`fg-material`, continuous corners `--fg-radius-2xl`), the
+ * choice card and Cancel, rising on the goo curve over Fluid Goo's dialog scrim. Rows follow the
+ * package's list rows: 56px, a leading symbol tile (`fg-list__icon`), label + detail, a check for
+ * the chosen entry (Fluid Goo's checkmark), destructive rows in `--fg-danger-text`.
+ * Layer stack (Back, Escape), focus trap, safe area and `menuKeys` are ours.
  */
-import { AnimatePresence, motion } from 'motion/react';
-import { Check } from 'lucide-react';
-import { useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { useRef, type CSSProperties } from 'react';
 import { cn } from '../../lib/cn';
 import { useFocusTrap } from '../../lib/focus-trap';
 import { haptic } from '../../lib/haptics';
 import { useLayer } from '../../lib/layers';
-import { SPRING } from '../../lib/motion';
 import { usePortalTarget } from '../../lib/surface';
 import { menuKeys, type MenuEntry } from './Menu';
-import { byDesign } from '../../lib/design';
-import { FluidActionRows, FluidActionSheet } from './ActionSheet.fluid';
+import { CheckmarkIcon } from 'fluid-goo';
+import { FgPortal, usePresence } from './fluidParts';
 
-function NeuralActionSheet({ open, onClose, title, message, items, onChoose, cancelLabel = 'Cancel' }: {
+const CARD = 'fg-material fg-continuous overflow-hidden';
+/** Fluid Goo's sheet material: 2xl corners, a little denser glass, the dialog rim and shadow. */
+const CARD_STYLE = {
+  ['--fg-corner-radius' as string]: 'var(--fg-radius-2xl)',
+  ['--fg-translucency' as string]: 0.2,
+  boxShadow: 'inset 0 0 0 1px var(--fg-glass-edge), inset 0 0 14px 0 var(--fg-glass-glow), var(--fg-shadow-xl)',
+} as CSSProperties;
+
+export function ActionSheet({ open, onClose, title, message, items, onChoose, cancelLabel = 'Cancel' }: {
   open: boolean;
   onClose: () => void;
-  /** Small centred heading (what the choice is about). */
   title?: string;
   message?: string;
   items: MenuEntry[];
-  /** Defaults to: close (unless keepOpen), then the entry's onSelect. */
   onChoose?: (e: MenuEntry) => void;
   cancelLabel?: string;
 }) {
@@ -39,77 +37,78 @@ function NeuralActionSheet({ open, onClose, title, message, items, onChoose, can
   const box = useRef<HTMLDivElement>(null);
   useLayer(open, onClose);
   useFocusTrap(open, box);
+  const { mounted, state } = usePresence(open, 320);
+  if (!mounted) return FgPortal({ target, children: null });
   const choose = onChoose ?? ((e: MenuEntry) => { if (!e.keepOpen) onClose(); haptic('select'); e.onSelect(); });
-  return createPortal(
-    <AnimatePresence>
-      {open && (
-        <motion.div key="scrim" className="fixed inset-0 z-[var(--z-popover)] bg-scrim" onClick={onClose}
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }} />
-      )}
-      {open && (
-        <motion.div
-          key="sheet"
+  const shown = state === 'open';
+  return FgPortal({
+    target,
+    children: (
+      <div className="fixed inset-0" style={{ zIndex: 'var(--z-popover)' }}>
+        <div aria-hidden="true" className="absolute inset-0" onClick={onClose}
+          style={{ background: 'light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .6))', opacity: shown ? 1 : 0, transition: 'opacity .28s var(--fg-ease-out)' }} />
+        <div
           ref={box}
-          className="fixed inset-x-2 z-[var(--z-popover)] flex flex-col gap-2 outline-none"
-          style={{ bottom: 'max(8px, var(--safe-bottom))', maxHeight: 'calc(100% - var(--safe-top) - 24px)' }}
-          initial={{ y: '115%' }}
-          animate={{ y: 0 }}
-          exit={{ y: '115%', transition: { duration: 0.26, ease: [0.32, 0.72, 0, 1] } }}
-          transition={SPRING.sheet}
+          className="absolute inset-x-2 flex flex-col gap-2 outline-none"
+          style={{
+            bottom: 'max(8px, var(--safe-bottom))',
+            maxHeight: 'calc(100% - var(--safe-top) - 24px)',
+            translate: shown ? '0 0' : '0 calc(100% + 24px)',
+            transition: shown ? 'translate var(--fg-duration-goo) var(--fg-ease-goo)' : 'translate .26s cubic-bezier(.4,0,.2,1)',
+          }}
         >
-          <div role="menu" aria-label={title} onKeyDown={(e) => menuKeys(e, onClose)} className="material flex min-h-0 flex-col overflow-hidden rounded-[calc(16px*var(--rk))]">
+          <div role="menu" aria-label={title} onKeyDown={(e) => menuKeys(e, onClose)} className={cn(CARD, 'flex min-h-0 flex-col')} style={CARD_STYLE}>
             {(title || message) && (
-              <div className="shrink-0 border-b-hair border-line px-5 py-3 text-center">
-                {title && <div className="text-footnote text-dim">{title}</div>}
-                {message && <div className="mt-0.5 text-footnote text-faint">{message}</div>}
+              <div className="shrink-0 px-5 py-3 text-center" style={{ boxShadow: '0 1px 0 0 var(--fg-separator)' }}>
+                {title && <div style={{ color: 'var(--fg-label-secondary)', fontSize: 'var(--fg-text-footnote)', fontWeight: 'var(--fg-weight-semibold)' }}>{title}</div>}
+                {message && <div className="mt-0.5" style={{ color: 'var(--fg-label-tertiary)', fontSize: 'var(--fg-text-footnote)' }}>{message}</div>}
               </div>
             )}
-            <div className="scroller min-h-0">
+            <div className="min-h-0 overflow-y-auto overscroll-contain">
               <ActionRows items={items} onChoose={choose} />
             </div>
           </div>
-          <button type="button" onClick={onClose}
-            className="material press-row h-14 shrink-0 rounded-[calc(16px*var(--rk))] text-headline text-accent outline-none">
+          <button type="button" onClick={onClose} className={cn(CARD, 'h-14 shrink-0 border-0 outline-none active:scale-[.98]')}
+            style={{ ...CARD_STYLE, color: 'var(--fg-accent)', fontSize: 'var(--fg-text-headline)', fontWeight: 'var(--fg-weight-semibold)', transition: 'scale var(--fg-duration-goo) var(--fg-ease-goo)' }}>
             {cancelLabel}
           </button>
-        </motion.div>
-      )}
-    </AnimatePresence>,
-    target,
-  );
+        </div>
+      </div>
+    ),
+  });
 }
 
-/** The rows of an action sheet (also usable inside any sheet). */
-function NeuralActionRows({ items, onChoose }: { items: MenuEntry[]; onChoose: (e: MenuEntry) => void }) {
+export function ActionRows({ items, onChoose }: { items: MenuEntry[]; onChoose: (e: MenuEntry) => void }) {
   const choices = items.some((e) => e.checked !== undefined);
   return (
-    <div className="list-rows">
+    <div>
       {items.map((e, i) => (
-        <div key={`${e.id ?? e.label}-${i}`} role="none" className={cn(e.divider && i > 0 && 'border-t-[6px] border-[rgb(var(--fg-rgb)/.04)]')}>
-          {e.section && <div className="px-5 pt-3 pb-1 text-footnote text-dim">{e.section}</div>}
+        <div key={`${e.id ?? e.label}-${i}`} role="none">
+          {e.divider && i > 0 && <div className="h-1.5" style={{ background: 'var(--fg-fill-quaternary)' }} />}
+          {e.section && <div className="fg-list__heading !px-5">{e.section}</div>}
           <button
             type="button"
             disabled={e.disabled}
             role={e.checked === undefined ? 'menuitem' : e.kind === 'check' ? 'menuitemcheckbox' : 'menuitemradio'}
             aria-checked={e.checked}
             onClick={() => onChoose(e)}
-            className={cn(
-              'press-row flex min-h-14 w-full items-center gap-3.5 px-5 py-2 text-left outline-none focus-visible:bg-fill-2 disabled:opacity-35',
-              e.destructive ? 'text-danger' : 'text-bright',
-            )}
+            className="flex min-h-14 w-full items-center gap-3.5 border-0 bg-transparent px-5 py-2 text-left outline-none transition-colors duration-100 hover:bg-[var(--fg-fill-quaternary)] focus-visible:bg-[var(--fg-fill-tertiary)] active:bg-[var(--fg-fill-tertiary)] disabled:opacity-40"
+            style={{ color: e.destructive ? 'var(--fg-danger-text)' : 'var(--fg-label)', boxShadow: i > 0 && !e.divider && !e.section ? 'inset 0 .5px 0 0 var(--fg-separator)' : undefined }}
           >
-            {e.glyph ? <span className="grid size-icon shrink-0 place-items-center text-accent [&_svg]:size-icon">{e.glyph}</span> : e.Icon && <e.Icon strokeWidth={1.75} className={cn('size-icon shrink-0', !e.destructive && 'text-accent')} />}
+            {(e.glyph || e.Icon) && (
+              <span className="grid size-[30px] shrink-0 place-items-center rounded-lg [&_svg]:size-[17px]"
+                style={{ background: 'var(--fg-fill-tertiary)', color: e.destructive ? 'var(--fg-danger-text)' : 'var(--fg-accent)' }}>
+                {e.glyph ?? (e.Icon && <e.Icon strokeWidth={1.75} />)}
+              </span>
+            )}
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-body">{e.label}</span>
-              {e.detail && <span className="block truncate text-footnote text-dim">{e.detail}</span>}
+              <span className="block truncate" style={{ fontSize: 'var(--fg-text-body)' }}>{e.label}</span>
+              {e.detail && <span className="block truncate" style={{ fontSize: 'var(--fg-text-footnote)', color: 'var(--fg-label-secondary)' }}>{e.detail}</span>}
             </span>
-            {choices && <span className="grid w-5 shrink-0 place-items-center text-accent">{e.checked && <Check size={18} strokeWidth={2.4} />}</span>}
+            {choices && <span className="grid w-5 shrink-0 place-items-center" style={{ color: 'var(--fg-accent)' }}>{e.checked && <CheckmarkIcon size={17} weight="bold" />}</span>}
           </button>
         </div>
       ))}
     </div>
   );
 }
-
-export const ActionSheet = byDesign(NeuralActionSheet, FluidActionSheet);
-export const ActionRows = byDesign(NeuralActionRows, FluidActionRows);

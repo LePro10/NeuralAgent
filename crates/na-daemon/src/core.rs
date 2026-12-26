@@ -76,6 +76,16 @@ struct Live {
     line_sent: Option<Instant>,
     /// The ask that makes a Claude session "needs you", from its hooks (`status_watch::ask_step`).
     ask: Option<crate::status_watch::Ask>,
+    /// What runs in a terminal (`status_watch::ShellWork`).
+    shell: crate::status_watch::ShellWork,
+    running: crate::running::Running,
+    /// When its work began: the first line entered in a terminal, an agent's first turn. What was
+    /// there before belongs to the shell or the agent itself (`running`).
+    began: Option<Instant>,
+    /// It was started with a prompt, then.
+    asked: Option<Instant>,
+    /// When it was started with a prompt that it has not taken up yet: it is not at rest.
+    pending: Option<Instant>,
 }
 
 struct Inner {
@@ -93,6 +103,8 @@ pub struct Core {
     pub env: LoginEnv,
     pub paths: Paths,
     pub host: HostInfo,
+    /// This start of the daemon (`HelloOk.run`).
+    pub run: String,
     pub port: Mutex<u16>,
     /// Sessions that were running when the previous daemon stopped (for `resume_on_start`).
     was_running: Mutex<Vec<Id>>,
@@ -167,6 +179,7 @@ impl Core {
             env,
             paths,
             host,
+            run: layout::new_id(),
             port: Mutex::new(0),
             was_running: Mutex::new(was_running),
             closing: std::sync::atomic::AtomicBool::new(false),
@@ -184,11 +197,13 @@ impl Core {
         })
     }
 
-    /// Restarts what ran before the daemon stopped (setting `resume_on_start`). Agents with a
-    /// known conversation id continue that conversation; others start fresh in the same pane.
+    /// Restarts what ran before the daemon stopped (setting `resume_on_start`; always after a
+    /// restart the user asked for, which promises it). Agents with a known conversation id
+    /// continue that conversation; others start fresh in the same pane.
     pub fn resume_after_restart(self: &Arc<Self>) {
         let ids = std::mem::take(&mut *self.was_running.lock());
-        if ids.is_empty() || !self.read(|s| s.settings.resume_on_start) {
+        let promised = std::fs::remove_file(self.paths.root.join(crate::service::RESUME)).is_ok();
+        if ids.is_empty() || !(promised || self.read(|s| s.settings.resume_on_start)) {
             return;
         }
         for id in ids {
@@ -441,12 +456,16 @@ impl Core {
                 Ok(Value::Null)
             }
             Request::SessionPrompt { id, text } => {
+                self.session(&id)?;
                 // In a Claude session the prompt ends with Enter, which would accept whatever an
-                // open dialog has highlighted (often "Yes").
+                // open dialog has highlighted (often "Yes"). (It takes its turn there, `acting`.)
                 if self.cv.has_tail(&id) {
                     self.cv_send(&id, &text).await?;
                     return Ok(Value::Null);
                 }
+                // Not into the middle of a menu another request is stepping through.
+                let lock = self.acting(&id);
+                let _one_at_a_time = lock.lock().await;
                 // An agent without hooks: its screen is all there is to go by.
                 if self.session(&id)?.status == AgentStatus::Waiting
                     && self.pty(&id).is_ok_and(|p| crate::cv_action::menu_now(&p.screen_text()).is_some())
@@ -456,26 +475,39 @@ impl Core {
                 self.send_prompt(&id, &text)?;
                 Ok(Value::Null)
             }
-            Request::TermWrite { sid, data } => {
-                self.pty(&sid)?.write(data.as_bytes()).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+            Request::TermWrite { sid, data, typist, n } => {
+                let pty = self.pty(&sid)?;
+                let new = match (typist, n) {
+                    (Some(who), Some(n)) => pty.type_in(data.as_bytes(), &who, n),
+                    _ => pty.write(data.as_bytes()).map(|_| true),
+                }
+                .map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+                if !new {
+                    return Ok(Value::Null);
+                }
                 self.ask_typed(&sid);
                 if data.contains('\r')
                     && let Some(l) = self.live.lock().get_mut(&sid)
                 {
                     l.entered = Some(Instant::now());
+                    l.running.entered(Instant::now());
+                    if l.pty.is_shell() {
+                        l.began.get_or_insert_with(Instant::now);
+                    }
                 }
                 Ok(Value::Null)
             }
             Request::TermResize { sid, cols, rows } => {
                 let pty = self.pty(&sid)?;
-                // Agents (and an install, which draws progress bars) paint their screen again themselves.
-                let shell = self.read(|s| s.sessions.get(&sid).is_some_and(|x| x.profile_id == "shell"));
                 let before = pty.size();
                 if let Some(l) = self.live.lock().get_mut(&sid) {
                     l.redraw_until = redraw_until(l.last_output, l.redraw_until, Instant::now());
                 }
-                pty.resize(cols, rows, shell).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
-                let (c, r) = pty.size();
+                let (c, r) = blocking(move || {
+                    pty.resize(cols, rows).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+                    Ok(pty.size())
+                })
+                .await?;
                 if (c, r) == before {
                     return Ok(Value::Null);
                 }
@@ -981,6 +1013,7 @@ impl Core {
             preview_url: None,
             usage: None,
             status_source: StatusSource::Output,
+            running: None,
         };
         let s = self.spawn_into(session, start.prompt)?;
         // show it somewhere
@@ -1035,6 +1068,7 @@ impl Core {
         let known = Arc::new(Mutex::new(()));
         let not_yet = known.lock();
         let heard = known.clone();
+        let running = crate::running::Running::of(&launch.program);
         let pty = Pty::spawn(
             Spawn {
                 program: launch.program,
@@ -1044,6 +1078,8 @@ impl Core {
                 env_remove: STRIP.iter().map(|s| s.to_string()).filter(|k| !k.starts_with("NEURALAGENT_")).collect(),
                 cols: session.cols,
                 rows: session.rows,
+                shell: session.profile_id == "shell" && remote.is_none(),
+                here: remote.is_none(),
             },
             move |note| {
                 drop(heard.lock());
@@ -1063,9 +1099,11 @@ impl Core {
         let now = now_ms();
         session.alive = true;
         session.exit_code = None;
+        session.running = None;
         session.status = AgentStatus::Starting;
         session.status_since = now;
         session.started_at = now;
+        let asked = (launch.prompt_in_args && prompt.is_some()).then(Instant::now);
         self.live.lock().insert(
             session.id.clone(),
             Live {
@@ -1082,6 +1120,11 @@ impl Core {
                 last_hook: None,
                 line_sent: None,
                 ask: None,
+                shell: Default::default(),
+                running,
+                began: asked,
+                asked,
+                pending: prompt.is_some().then(Instant::now),
             },
         );
         self.emit(Event::SessionUpsert { session: session.clone() });
@@ -1124,11 +1167,9 @@ impl Core {
     pub fn send_prompt(&self, id: &Id, text: &str) -> std::result::Result<(), ApiError> {
         let pty = self.pty(id)?;
         // Bracketed paste keeps multi-line prompts in one message; Enter is sent separately so
-        // TUIs see it as a key press.
+        // TUIs see it as a key press (the writer keeps a gap between the two).
         let body = format!("\x1b[200~{}\x1b[201~", text.replace("\x1b", ""));
-        pty.write(body.as_bytes()).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
-        std::thread::sleep(Duration::from_millis(60));
-        pty.write(b"\r").map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
+        pty.write_all(&[body.as_bytes(), b"\r"]).map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
         self.prompted(id, text);
         Ok(())
     }
@@ -1137,6 +1178,7 @@ impl Core {
     pub(crate) fn prompted(&self, id: &Id, text: &str) {
         if let Some(l) = self.live.lock().get_mut(id) {
             l.prompted = true;
+            l.began.get_or_insert_with(Instant::now);
         }
         self.update_session(id, |s| {
             if s.prompt.is_none() {
@@ -1186,9 +1228,8 @@ impl Core {
             PtyNote::Output { bytes } => {
                 let mut live = self.live.lock();
                 if let Some(l) = live.get_mut(sid) {
-                    let echo = bytes < 64 && l.pty.last_input.lock().is_some_and(|t| t.elapsed() < Duration::from_millis(120));
                     let redraw = l.redraw_until.is_some_and(|t| Instant::now() < t);
-                    if !echo && !redraw {
+                    if !redraw && !l.pty.echoing(bytes) {
                         l.last_output = Some(Instant::now());
                     }
                 }
@@ -1201,6 +1242,9 @@ impl Core {
             }
             PtyNote::Bell => {}
             PtyNote::Url(url) => {
+                if let Some(l) = self.live.lock().get_mut(sid) {
+                    l.shell.serves(l.pty.foreground());
+                }
                 if self.read(|s| s.sessions.get(sid).is_some_and(|x| x.preview_url.as_deref() != Some(url.as_str()))) {
                     self.update_session(sid, |s| s.preview_url = Some(url));
                 }
@@ -1216,6 +1260,7 @@ impl Core {
                     s.alive = false;
                     s.asks = None;
                     s.exit_code = code;
+                    s.running = None;
                     if last.is_some() {
                         s.last_line = last;
                     }
@@ -1250,8 +1295,12 @@ impl Core {
         {
             if next == AgentStatus::Working {
                 l.working_since.get_or_insert_with(Instant::now);
+                l.began.get_or_insert_with(Instant::now);
             } else if let Some(t) = l.working_since.take() {
                 busy_add = t.elapsed().as_millis() as i64;
+            }
+            if !matches!(next, AgentStatus::Starting | AgentStatus::Idle) {
+                l.pending = None;
             }
             if next == AgentStatus::Done {
                 l.prompted = false;
@@ -1287,6 +1336,37 @@ impl Core {
         }
     }
 
+    /// What runs in a terminal, or was left running by an agent (`Session.running`).
+    fn look_at(&self, id: &Id, s: &Session, pty: &Pty, processes: &mut Option<Vec<crate::running::Proc>>) {
+        use crate::running;
+        let Some(pid) = pty.pid() else { return };
+        if s.profile_id.starts_with(crate::profiles::INSTALL_PREFIX) {
+            return;
+        }
+        let (now, fg) = (Instant::now(), pty.is_shell().then(|| pty.foreground()));
+        let mut live = self.live.lock();
+        let Some(l) = live.get_mut(id) else { return };
+        if l.running.due(now, fg, pty.keys()) {
+            let all = processes.get_or_insert_with(running::processes);
+            let ago = |t: Option<Instant>| t.map(|t| now.duration_since(t));
+            l.running.look(
+                now,
+                if fg.is_some() { running::terminal(all, pid, ago(l.began)) } else { running::agent(all, pid, ago(l.began), ago(l.asked)) },
+            );
+        }
+        let mut running = l.running.names(now);
+        if l.pending.is_some_and(|t| !running::starting(now.duration_since(t), l.last_output.map(|t| now.duration_since(t)))) {
+            l.pending = None;
+        }
+        if let (Some(_), Some(names), Some(name)) = (l.pending, &mut running, l.running.program()) {
+            names.insert(0, name.into());
+        }
+        drop(live);
+        if s.running != running {
+            self.update_session(id, |x| x.running = running);
+        }
+    }
+
     /// Output-based status for sessions without hooks, plus `last_line` refresh. Runs ~3×/s.
     /// (The Claude view's tick runs on its own thread: it reads files.)
     pub fn tick(&self) {
@@ -1296,8 +1376,11 @@ impl Core {
             .iter()
             .map(|(id, l)| (id.clone(), l.last_output, l.prompted || typed_prompt(l.entered, l.last_output), l.pty.clone(), l.line_sent))
             .collect();
+        // Listed once for all terminals, and only when one of them needs it.
+        let mut processes = None;
         for (id, last_output, prompted, pty, line_sent) in ids {
             let Some(s) = self.read(|st| st.sessions.get(&id).cloned()) else { continue };
+            self.look_at(&id, &s, &pty, &mut processes);
             let line = pty.last_line();
             if s.status_source == StatusSource::Hooks
                 && let Some(next) = self.screen_says(&id, &s, &pty)
@@ -1309,9 +1392,20 @@ impl Core {
                 self.transition(&id, next, None, |x| x.last_line = line.clone());
                 continue;
             }
-            let active = last_output.is_some_and(|t| t.elapsed() < Duration::from_millis(1200));
-            let quiet = last_output.is_some_and(|t| t.elapsed() > Duration::from_millis(2500));
+            let mut active = last_output.is_some_and(|t| t.elapsed() < Duration::from_millis(1200));
+            let mut quiet = last_output.is_some_and(|t| t.elapsed() > Duration::from_millis(2500));
             let shell = s.profile_id == "shell" || s.profile_id.starts_with(crate::profiles::INSTALL_PREFIX);
+            // A terminal works while a command runs in it, whether or not that prints something.
+            if s.profile_id == "shell" && pty.is_shell() {
+                let busy = self
+                    .live
+                    .lock()
+                    .get_mut(&id)
+                    .and_then(|l| l.shell.look(Instant::now(), pty.foreground(), active && !pty.typing(), &l.running));
+                if let Some(busy) = busy {
+                    (active, quiet) = (busy, !busy);
+                }
+            }
             // Agents without hooks for it (Codex and the others) say on their screen that they ask.
             // Working: read once the screen stands still. Waiting: it lasts as long as the menu does,
             // also while someone moves through it. Idle or done, and the user just typed something: a
@@ -1747,6 +1841,50 @@ fn slug(name: &str) -> String {
     if s.is_empty() { "agent".into() } else { s.chars().take(24).collect() }
 }
 
+/// A daemon core with its own empty home, for tests.
+#[cfg(test)]
+pub(crate) fn test_core() -> Arc<Core> {
+    test_core_in(std::env::temp_dir().join(format!("na-core-test-{}-{}", std::process::id(), rand::random::<u32>())))
+}
+
+#[cfg(test)]
+pub(crate) fn test_core_in(root: std::path::PathBuf) -> Arc<Core> {
+    test_core_with(root, "/bin/sh")
+}
+
+#[cfg(test)]
+pub(crate) fn test_core_with(root: std::path::PathBuf, shell: &str) -> Arc<Core> {
+    // Its shells have a home of their own with empty startup files. Neither the developer's setup nor
+    // a missing one plays a part (zsh asks its setup questions then, but not as root), and nothing is
+    // written to the real one.
+    let home = root.join("shell-home");
+    std::fs::create_dir_all(home.join(".config/fish")).unwrap();
+    // Without this folder fish builds its completions in the background, in every new home: 4.x looks
+    // for it in the cache, 3.x in its data.
+    for fish in [".cache/fish", ".local/share/fish"] {
+        std::fs::create_dir_all(home.join(fish).join("generated_completions")).unwrap();
+    }
+    for file in [".profile", ".bash_profile", ".bashrc", ".zshenv", ".zprofile", ".zshrc", ".zlogin", ".config/fish/config.fish"] {
+        std::fs::write(home.join(file), "").unwrap();
+    }
+    // Ubuntu's zsh sets up completion for everyone and asks whether to go on when others may write to
+    // /usr/local/share, as on a GitHub runner.
+    std::fs::write(home.join(".zshenv"), "skip_global_compinit=1\n").unwrap();
+    let at = |dir: &str| home.join(dir).to_string_lossy().into_owned();
+    let vars = [
+        ("HOME", at("")),
+        ("ZDOTDIR", at("")),
+        ("XDG_CONFIG_HOME", at(".config")),
+        ("XDG_DATA_HOME", at(".local/share")),
+        ("XDG_STATE_HOME", at(".local/state")),
+        ("XDG_CACHE_HOME", at(".cache")),
+        ("HISTFILE", at(".history")),
+    ];
+    let vars = vars.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+    let env = crate::env::LoginEnv { vars, shell: shell.into(), home: root.clone() };
+    Core::load(crate::paths::Paths { root }, env)
+}
+
 #[cfg(test)]
 mod tests {
     #[cfg(unix)]
@@ -1754,9 +1892,7 @@ mod tests {
     async fn a_program_that_ends_at_once_is_seen_to_end() {
         use serde_json::{from_value, json};
         let root = std::env::temp_dir().join(format!("na-core-test-{}-{}", std::process::id(), rand::random::<u32>()));
-        std::fs::create_dir_all(&root).unwrap();
-        let env = crate::env::LoginEnv { vars: Default::default(), shell: "/bin/sh".into(), home: root.clone() };
-        let core = super::Core::load(crate::paths::Paths { root: root.clone() }, env);
+        let core = super::test_core_in(root.clone());
         let w = json!({ "id": "w", "name": "w", "path": root, "approved": true, "pinned": false, "order": 0, "created_at": 0 });
         core.emit(super::Event::WorkspaceUpsert { workspace: from_value(w).unwrap() });
         let p = json!({ "id": "p", "name": "p", "engine": "custom", "command": "/bin/ls", "args": ["--nope"], "env": {}, "icon": "x", "builtin": false });

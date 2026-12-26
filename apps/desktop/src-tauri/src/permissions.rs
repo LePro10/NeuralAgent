@@ -57,7 +57,7 @@ pub fn list() -> Vec<Permission> {
             Permission {
                 id: "microphone",
                 title: "Microphone",
-                detail: "Dictation and “Hey Neural”. Audio never leaves this computer.",
+                detail: "For dictation. Audio never leaves this computer.",
                 state: macos::microphone(),
                 remote: false,
                 optional: false,
@@ -85,7 +85,7 @@ pub fn list() -> Vec<Permission> {
         vec![Permission {
             id: "microphone",
             title: "Microphone",
-            detail: "Dictation and “Hey Neural”: “Let desktop apps access your microphone” must be on.",
+            detail: "For dictation: “Let desktop apps access your microphone” must be on.",
             state: State::Unknown,
             remote: false,
             optional: false,

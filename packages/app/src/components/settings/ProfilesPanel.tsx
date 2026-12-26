@@ -1,5 +1,6 @@
 // Settings → Profiles: your own launch profiles (an agent CLI with extra arguments, for example
 // Claude with another model). The editor is a detail page of the section.
+import { Answers } from "@neuralagent/ui";
 import type { Profile } from "@neuralagent/protocol";
 import { Button, PlusIcon, Select, SettingRow, SettingsGroup, TextField } from "fluid-goo";
 import { useState } from "react";
@@ -128,12 +129,18 @@ function ProfileEditor({ profile, onDone }: { profile: Profile | null; onDone: (
         </Block>
       </SettingsGroup>
       <Actions>
-        <Button variant="soft" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button loading={busy} disabled={!valid} onClick={() => void save()}>
-          Save
-        </Button>
+        <Answers
+          yes={
+            <Button loading={busy} disabled={!valid} onClick={() => void save()}>
+              Save
+            </Button>
+          }
+          out={
+            <Button variant="soft" onClick={onDone}>
+              Cancel
+            </Button>
+          }
+        />
         {profile && (
           <Button className="na-set-actions__end" variant="danger" onClick={remove}>
             Delete profile

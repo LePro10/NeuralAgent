@@ -492,7 +492,8 @@
   /* No agents yet: the empty state in the middle of what is left of the window. */
   .na-board__empty {
     display: grid;
-    place-items: center;
-    min-height: 60vh;
+    justify-items: center;
+    /* From the top, not in the middle: with other words under it the picture stands where it stood. */
+    padding-block: min(13.5vh, 160px) 24px;
   }
 }

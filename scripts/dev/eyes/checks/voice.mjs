@@ -1,8 +1,12 @@
 // Voice: the section, the recent dictations, and the call screen that "Hey Neural" opens.
 // No microphone is opened, no model is loaded: the app's own voice functions are replaced (../inside.mjs).
-import { sleep } from "../../lib.mjs";
+import { readFileSync } from "node:fs";
+import { DEV, sleep } from "../../lib.mjs";
 import { inside, say } from "../inside.mjs";
 import { answered, isOpen, open, press, question, rests, says, shut, yes } from "./settings.mjs";
+
+/** Neural is shelved (lib/archive.ts): the wake word is not offered and starts nothing. Its own cases wait until it is back. */
+const SHELVED = /^\s*neural: true/m.test(readFileSync(`${DEV}/../../packages/app/src/lib/archive.ts`, "utf8"));
 
 const TEXTS = ["Short one.", `A long dictation. ${"It goes on and on about the login test. ".repeat(12)}`, "The third."];
 const dictations = (e) =>
@@ -12,7 +16,7 @@ const CALL = `[role="dialog"][aria-label="Call with Neural"]`;
 const calls = (e) => e.js(`return !!document.querySelector('${CALL}')`);
 const words = (e) => e.js(`return document.querySelector(".na-settings__main")?.innerText ?? ""`);
 
-export const cases = [
+const always = [
   {
     name: "the section says what is there: no wake word without a model, levels fold out, a model is asked about",
     async run(e, t) {
@@ -33,11 +37,16 @@ export const cases = [
       await answered(e, t);
       t.ok(await isOpen(e), "Settings closed with the question");
       await say(e, { orchestrator: { ready: true } });
-      await says(e, t, "Listen for “Hey Neural”");
-      await says(e, t, "Wake word spotter");
-      // Off limits until its models are here: its name can be read all the same.
-      const seen = await e.js(`const x = document.querySelector('[data-setting="wake"]'), c = (n) => getComputedStyle(x.querySelector(n)).color; return [x.classList.contains("is-disabled"), c(".fg-setting__label") === c(".fg-setting__description")]`);
-      t.equal(seen, [true, true], "a switch that is off limits, its label as readable as the line under it");
+      if (!SHELVED) {
+        await says(e, t, "Listen for “Hey Neural”");
+        await says(e, t, "Wake word spotter");
+        // Off limits until its models are here: its name can be read all the same.
+        const seen = await e.js(`const x = document.querySelector('[data-setting="wake"]'), c = (n) => getComputedStyle(x.querySelector(n)).color; return [x.classList.contains("is-disabled"), c(".fg-setting__label") === c(".fg-setting__description")]`);
+        t.equal(seen, [true, true], "a switch that is off limits, its label as readable as the line under it");
+      } else {
+        await sleep(600);
+        t.ok(!(await words(e)).includes("Hey Neural"), "a shelved wake word is offered");
+      }
       await say(e, { orchestrator: { ready: false } });
       await shut(e, t);
     },
@@ -71,6 +80,9 @@ export const cases = [
       await shut(e, t);
     },
   },
+];
+
+const withNeural = [
   {
     name: "Hey Neural without a model: no call, a word about it that leads to the switch",
     async run(e, t) {
@@ -98,6 +110,13 @@ export const cases = [
         t.ok(at.keys, "the keyboard is not in the call");
         t.equal(at.says, 1, "how often it says Connecting");
         await sleep(300);
+        // It can open while somebody types: a space, Return or a shortcut meant for the page does nothing to it, or to the page.
+        const panes = () => e.js(`return document.querySelectorAll(".na-tile").length + " " + [...document.querySelectorAll("textarea")].map((x) => x.value).join("|")`);
+        const before = await panes();
+        await e.type(" words and more ");
+        for (const k of ["enter", "cmd+w", "cmd+d", "cmd+k"]) await e.key(k);
+        await sleep(200);
+        t.equal([await calls(e), await panes(), await e.js(`return !!document.querySelector(".fg-command, .fg-dialog")`)], [true, before, false], "the call, the page behind it, something over it");
         await end();
         await t.until(async () => !(await calls(e)), "the call does not end");
         t.ok(!(await e.js(`return document.getElementById("root").inert`)), "the window stays locked after the call");
@@ -110,3 +129,21 @@ export const cases = [
     },
   },
 ];
+
+const whileShelved = [
+  {
+    name: "Hey Neural while Neural is shelved: no call and no word, also with everything ready",
+    async run(e, t) {
+      for (const ready of [false, true]) {
+        await say(e, { orchestrator: { ready } });
+        await wake(e);
+        await sleep(900);
+        t.ok(!(await calls(e)), "a call opens");
+        t.ok(!(await e.js(`return !!document.querySelector(".fg-toast")`)), "it speaks about something that is not there");
+      }
+      await say(e, { orchestrator: { ready: false } });
+    },
+  },
+];
+
+export const cases = [...always, ...(SHELVED ? whileShelved : withNeural)];

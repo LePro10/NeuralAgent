@@ -121,6 +121,13 @@ pub enum Refresh {
     Unknown,
 }
 
+/// A device that just signed in.
+pub struct Added {
+    pub device: Device,
+    /// Devices whose sign-in this one ended, itself included when it was signed in before.
+    pub ended: Vec<String>,
+}
+
 pub struct Db(pub(crate) Mutex<Connection>);
 
 const USER_COLS: &str = "id, email, name, avatar, status, is_admin, remote, message, provider, created_at, decided_at";
@@ -157,6 +164,11 @@ fn device_row(r: &Row) -> rusqlite::Result<Device> {
         os: r.get(10)?,
         country: r.get(11)?,
     })
+}
+
+fn revoke(c: &Connection, id: &str) -> rusqlite::Result<()> {
+    c.execute("UPDATE devices SET revoked_at = ?2, refresh_hash = NULL, prev_hash = NULL, push = NULL WHERE id = ?1", params![id, now()])?;
+    Ok(())
 }
 
 impl Db {
@@ -270,6 +282,8 @@ impl Db {
         Ok(())
     }
 
+    /// Signs a device in. One with a key is recognized by it: signing in or pairing again takes over its
+    /// entry (with its push target and choices) instead of filling another of the account's places.
     pub fn add_device(
         &self,
         user_id: &str,
@@ -278,19 +292,47 @@ impl Db {
         kind: &str,
         pubkey: Option<&str>,
         refresh_hash: &str,
-    ) -> Result<Device> {
-        let c = self.0.lock();
-        let active: i64 = c.query_row("SELECT COUNT(*) FROM devices WHERE user_id = ?1 AND revoked_at IS NULL", [user_id], |r| r.get(0))?;
-        if active as usize >= MAX_DEVICES {
-            bail!("too many devices: sign out an old one first");
-        }
-        let id = uuid::Uuid::new_v4().to_string();
+    ) -> Result<Added> {
+        let mut c = self.0.lock();
+        let tx = c.transaction()?;
         let t = now();
-        c.execute(
-            "INSERT INTO devices(id, user_id, name, platform, kind, pubkey, refresh_hash, created_at, last_seen) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
-            params![id, user_id, name, platform, kind, pubkey, refresh_hash, t],
-        )?;
-        Ok(c.query_row(&format!("SELECT {DEVICE_COLS} FROM devices WHERE id = ?1"), [&id], device_row)?)
+        // Only this account's: a key is public, so it says nothing about who asks. The entry used last
+        // stays; older ones with the same key are left over from before keys were compared.
+        let ended: Vec<String> = tx
+            .prepare(
+                "SELECT id FROM devices WHERE user_id = ?1 AND pubkey = ?2 AND kind = ?3 AND revoked_at IS NULL ORDER BY last_seen DESC, rowid DESC",
+            )?
+            .query_map(params![user_id, pubkey, kind], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let id = match ended.split_first() {
+            Some((id, rest)) => {
+                for old in rest {
+                    revoke(&tx, old)?;
+                }
+                // The former sign-in's tokens are gone, not "the one before": they open nothing.
+                tx.execute(
+                    "UPDATE devices SET name = ?2, platform = ?3, refresh_hash = ?4, prev_hash = NULL, last_seen = ?5 WHERE id = ?1",
+                    params![id, name, platform, refresh_hash, t],
+                )?;
+                id.clone()
+            }
+            None => {
+                let active: i64 =
+                    tx.query_row("SELECT COUNT(*) FROM devices WHERE user_id = ?1 AND revoked_at IS NULL", [user_id], |r| r.get(0))?;
+                if active as usize >= MAX_DEVICES {
+                    bail!("too many devices: sign out an old one first");
+                }
+                let id = uuid::Uuid::new_v4().to_string();
+                tx.execute(
+                    "INSERT INTO devices(id, user_id, name, platform, kind, pubkey, refresh_hash, created_at, last_seen) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+                    params![id, user_id, name, platform, kind, pubkey, refresh_hash, t],
+                )?;
+                id
+            }
+        };
+        let device = tx.query_row(&format!("SELECT {DEVICE_COLS} FROM devices WHERE id = ?1"), [&id], device_row)?;
+        tx.commit()?;
+        Ok(Added { device, ended })
     }
 
     /// An active (not signed out) device.
@@ -351,11 +393,7 @@ impl Db {
     }
 
     pub fn revoke_device(&self, id: &str) -> Result<()> {
-        self.0.lock().execute(
-            "UPDATE devices SET revoked_at = ?2, refresh_hash = NULL, prev_hash = NULL, push = NULL WHERE id = ?1",
-            params![id, now()],
-        )?;
-        Ok(())
+        Ok(revoke(&self.0.lock(), id)?)
     }
 
     /// What a device is woken with (FCM token or Web Push subscription); `None` clears it.
@@ -485,7 +523,7 @@ mod tests {
     fn refresh_rotation_detects_reuse() {
         let db = Db::memory().unwrap();
         let (u, _) = db.login(&id("github", "1", "a@example.com"), &[]).unwrap();
-        let d = db.add_device(&u.id, "Mac", "macos", "host", None, "h1").unwrap();
+        let d = db.add_device(&u.id, "Mac", "macos", "host", None, "h1").unwrap().device;
         assert!(matches!(db.refresh("h1").unwrap(), Refresh::Ok(_)));
         db.rotate(&d.id, "h2").unwrap();
         assert!(matches!(db.refresh("h2").unwrap(), Refresh::Ok(_)));
@@ -503,5 +541,71 @@ mod tests {
             db.add_device(&u.id, "d", "web", "client", None, &format!("h{i}")).unwrap();
         }
         assert!(db.add_device(&u.id, "d", "web", "client", None, "hx").is_err());
+    }
+
+    #[test]
+    fn a_device_with_the_same_key_takes_its_place_again() {
+        let db = Db::memory().unwrap();
+        let (u, _) = db.login(&id("github", "1", "a@example.com"), &[]).unwrap();
+        let first = db.add_device(&u.id, "Phone", "web", "client", Some("k"), "h0").unwrap();
+        assert!(first.ended.is_empty());
+        db.rotate(&first.device.id, "h0b").unwrap();
+        db.set_notify_scope(&first.device.id, crate::push::Scope::All).unwrap();
+        for i in 1..=25 {
+            let again = db.add_device(&u.id, "Phone 2", "android", "client", Some("k"), &format!("h{i}")).unwrap();
+            assert_eq!(again.device.id, first.device.id);
+            assert_eq!(again.ended, [first.device.id.as_str()]);
+        }
+        let list = db.devices(&u.id).unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!((list[0].name.as_str(), list[0].platform.as_str()), ("Phone 2", "android"));
+        assert_eq!(db.notify_scope(&first.device.id).unwrap().as_str(), "all", "its choices stay");
+        for old in ["h0", "h0b", "h24"] {
+            assert!(matches!(db.refresh(old).unwrap(), Refresh::Unknown), "{old} opens nothing");
+        }
+        assert!(matches!(db.refresh("h25").unwrap(), Refresh::Ok(_)));
+        // Copied tokens of the new sign-in are caught as before.
+        db.rotate(&first.device.id, "h26").unwrap();
+        assert!(matches!(db.refresh("h25").unwrap(), Refresh::Reused(_)));
+    }
+
+    #[test]
+    fn only_the_same_account_kind_and_key_is_the_same_device() {
+        let db = Db::memory().unwrap();
+        let (a, _) = db.login(&id("github", "1", "a@example.com"), &[]).unwrap();
+        let (b, _) = db.login(&id("github", "2", "b@example.com"), &[]).unwrap();
+        let add = |u: &User, kind: &str, key: Option<&str>, h: &str| db.add_device(&u.id, "d", "web", kind, key, h).unwrap().ended.len();
+        assert_eq!(add(&a, "client", Some("k"), "h1"), 0);
+        assert_eq!(add(&b, "client", Some("k"), "h2"), 0, "another account's device is not touched");
+        assert_eq!(add(&a, "host", Some("k"), "h3"), 0);
+        assert_eq!(add(&a, "client", Some("other"), "h4"), 0);
+        assert_eq!(add(&a, "client", None, "h5"), 0);
+        assert_eq!(add(&a, "client", None, "h6"), 0, "without a key nothing says it is the same device");
+        assert_eq!((db.devices(&a.id).unwrap().len(), db.devices(&b.id).unwrap().len()), (5, 1));
+        for h in ["h1", "h2", "h3", "h4", "h5", "h6"] {
+            assert!(matches!(db.refresh(h).unwrap(), Refresh::Ok(_)), "{h}");
+        }
+        // Signed out is signed out: the same key starts over as a new device.
+        let gone = db.devices(&b.id).unwrap().remove(0).id;
+        db.revoke_device(&gone).unwrap();
+        assert_ne!(db.add_device(&b.id, "d", "web", "client", Some("k"), "h7").unwrap().device.id, gone);
+        assert!(db.device(&gone).unwrap().is_none());
+    }
+
+    /// Accounts already full of entries of one browser get their places back with the next sign-in.
+    #[test]
+    fn left_over_entries_of_the_same_device_go() {
+        let db = Db::memory().unwrap();
+        let (u, _) = db.login(&id("github", "1", "a@example.com"), &[]).unwrap();
+        for i in 0..MAX_DEVICES {
+            let d = db.add_device(&u.id, "d", "web", "client", None, &format!("h{i}")).unwrap().device;
+            if i > 0 {
+                db.update_device(&d.id, None, Some("k")).unwrap();
+            }
+        }
+        let again = db.add_device(&u.id, "d", "web", "client", Some("k"), "hx").unwrap();
+        assert_eq!(again.ended.len(), MAX_DEVICES - 1);
+        assert_eq!(db.devices(&u.id).unwrap().len(), 2, "the one without a key and this one");
+        assert!(db.add_device(&u.id, "d", "web", "client", Some("new"), "hy").is_ok());
     }
 }

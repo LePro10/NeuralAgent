@@ -105,6 +105,16 @@ export function fold(mine: Px, near: Px, then: Px, gap: number): Px {
   return { x, y, w, h };
 }
 
+/**
+ * A pane that stops having the workspace to itself has a header of its own again, and one that begins to has none:
+ * the room under the toolbar is its, or not, from the first frame. An edge that travelled there would take one header
+ * through the other. (`from`: where the way begins, so only what happens below the toolbar is a way.)
+ */
+export function belowBar(from: Px, to: Px): Px {
+  const y = to.y < 0 ? (from.y < 1 ? to.y : from.y) : Math.max(0, from.y);
+  return { ...from, y, h: from.h + from.y - y };
+}
+
 /** The box (by id) that covers the middle of `of`, else the one nearest to it: whose room was taken, or who gets it. */
 export function nearest(of: Px, boxes: ReadonlyMap<string, Px>): string | null {
   const cx = of.x + of.w / 2;

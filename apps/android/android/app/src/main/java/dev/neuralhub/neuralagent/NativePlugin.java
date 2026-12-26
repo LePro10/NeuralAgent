@@ -10,6 +10,7 @@ import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import android.os.Build;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -245,16 +246,29 @@ public class NativePlugin extends Plugin {
     }
 
     private boolean allowed() {
-        return Build.VERSION.SDK_INT < 33
-                || ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        // Also the app's own switch: before Android 13 it is the only one.
+        return NotificationManagerCompat.from(getContext()).areNotificationsEnabled()
+                && (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
     }
 
     @PluginMethod
     public void pushState(PluginCall call) {
         JSObject r = new JSObject();
         r.put("available", firebase());
-        r.put("permission", allowed() ? "granted" : getPermissionState("notifications") == PermissionState.DENIED ? "denied" : "prompt");
+        r.put("permission", allowed() ? "granted" : Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.DENIED ? "denied" : "prompt");
         call.resolve(r);
+    }
+
+    /** This app's notification switch in Android's settings (Android asks only once by itself). */
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        try {
+            getActivity().startActivity(new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getContext().getPackageName()));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Could not open the settings");
+        }
     }
 
     /** Asks for the notification permission if needed, then returns this install's FCM token. */

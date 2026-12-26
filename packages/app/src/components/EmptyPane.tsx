@@ -34,8 +34,8 @@ export function useNoAgent(): { none: boolean; offer: CatalogEntry | undefined }
 /** The installer as something to start: it runs where everybody can see it. */
 export const installer = (a: CatalogEntry) => ({ id: `install:${a.id}`, name: `Install ${a.name}`, engine: "install" }) as Profile;
 
-/** The agent started last in this workspace (else anywhere): the obvious choice. */
-export const useLastAgent = (workspaceId: string) => useDaemon((c) => lastUsedProfile(c.state?.sessions, workspaceId));
+/** The agent started last in this workspace (else anywhere), else the default agent (Settings → Agents): the obvious choice. */
+export const useLastAgent = (workspaceId: string) => useDaemon((c) => lastUsedProfile(c.state?.sessions, workspaceId) ?? c.state?.settings.default_profile ?? undefined);
 
 export function EmptyPane({ workspaceId, paneId, focused, actions }: { workspaceId: string; paneId: string; focused: boolean; actions: PaneActions }) {
   const agents = useAgentChoices();

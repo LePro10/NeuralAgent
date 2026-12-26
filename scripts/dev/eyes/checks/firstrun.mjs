@@ -1,6 +1,7 @@
 // The first minutes: the tour over a filled window, the welcome screen without a project, and a service that does not answer.
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { sleep } from "../../lib.mjs";
+import { join } from "node:path";
+import { connect, sleep } from "../../lib.mjs";
 import { ask, say } from "../inside.mjs";
 import { open as openSettings } from "./settings.mjs";
 import { FLOAT, comesAsOne, rest } from "./shell.mjs";
@@ -160,6 +161,33 @@ export const cases = [
         t.ok(await e.js(`return Number(getComputedStyle(document.querySelector(".na-welcome button")).opacity) === 1`), "the button that the dialog lay on is not back");
       }
       t.ok(!(await card(e)), "the tour comes before there is a project");
+    },
+  },
+  {
+    name: "the first project: the folder dialog goes where it is, not to a button that is gone",
+    stage: "empty",
+    async run(e, t) {
+      const name = `first-${Date.now() % 100000}`;
+      await e.click("css=.na-welcome button");
+      await e.click("New folder");
+      await t.until(() => e.js(`return document.activeElement.matches("input")`), "the field has no keyboard");
+      await e.type(name);
+      await e.key("enter");
+      await t.until(() => e.js(`return document.querySelector(".na-add__do").innerText.includes(${JSON.stringify(name)})`), "the new folder is not the one to add");
+      await sleep(400);
+      const seen = await t.frames(FLOAT(".fg-dialog"), () => e.click("css=.na-add__do"), 1200);
+      const small = seen.filter((f) => f.show > 0.05 && f.w < seen[0].w * 0.8);
+      t.equal(small.length, 0, "frames in which it is a miniature");
+      await t.until(() => e.js(`return !!document.querySelector(".na-launch")?.checkVisibility()`), "the project does not open");
+      t.equal(await e.js(`return document.querySelectorAll(".fg-dialog").length`), 0, "dialogs that are left");
+      const c = await connect(e.home, { name: "eyes-check", subscribe: true });
+      try {
+        await c.req("workspace_remove", { id: c.state().workspaces[0].id });
+      } finally {
+        c.close();
+      }
+      await t.until(() => e.js(`return !!document.querySelector(".na-welcome")`), "the welcome screen is not back");
+      rmSync(join(`${e.home}-cli`, "user", name), { recursive: true, force: true });
     },
   },
   {

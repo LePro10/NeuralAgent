@@ -6,6 +6,7 @@
 import type { Diagnostics, DiagnosticsSent } from "@neuralagent/protocol";
 import { Banner, Button, LadybugIcon, SettingRow, SettingsGroup, TextArea, TextField, prefersReducedMotion } from "fluid-goo";
 import { useEffect, useRef, useState } from "react";
+import { isArchived } from "../../lib/archive";
 import { canCall } from "../../lib/callState";
 import { copyWithToast } from "../../lib/clipboard";
 import { EMPTY, contactOk, useReportDraft, wholeReport } from "../../lib/reportDraft";
@@ -92,8 +93,8 @@ export function ReportForm() {
   const reachable = contactOk(contact);
   // (Come back to a draft, the reason stands beside its field at once.)
   const [left, setLeft] = useState(!!draft.contact);
-  // Without a model nobody has talked to Neural.
-  const neural = useDaemon((c) => canCall(c.state));
+  // Shelved (lib/archive.ts) or without a model nobody has talked to Neural.
+  const neural = useDaemon((c) => !isArchived("neural") && canCall(c.state));
   const typeFirst = useTypeFirst();
   const report = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<string | null>(null);

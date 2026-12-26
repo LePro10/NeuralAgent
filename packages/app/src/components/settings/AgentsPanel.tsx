@@ -1,4 +1,4 @@
-// Settings → Agents: which agent NeuralAgent starts on its own, how Claude agents open (chat or
+// Settings → Agents: which agent New agent starts, how Claude agents open (chat or
 // terminal), the agent CLIs that are installed, and the ones that can be installed with one click
 // (the install runs visibly in a pane, so every step can be seen and answered).
 import type { CatalogEntry, Profile, Session } from "@neuralagent/protocol";
@@ -73,7 +73,7 @@ export function AgentsPanel() {
     }
   };
 
-  // Agents NeuralAgent may start on its own (Neural), default first.
+  // Default first.
   const agents = builderAgents(profiles, catalog, settings?.default_profile);
   const installed = (catalog ?? []).filter((a) => a.installed);
   const available = (catalog ?? []).filter((a) => !a.installed);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DaemonClient, LayoutNode, Profile, Session, Workspace, WorkspaceLayout } from "@neuralagent/protocol";
-import { agentNumbers, agentRows, attention, attentionLabel, canMove, failureKey, focusedAgent, moveWorkspace, nextAway, rowMark, sortWorkspaces, visibleSessions } from "./attention.ts";
+import { agentNumbers, agentRows, attention, attentionLabel, canMove, failureKey, focusedAgent, moveWorkspace, nextWanting, rowMark, sortWorkspaces, visibleSessions } from "./attention.ts";
 
 type State = NonNullable<DaemonClient["state"]>;
 
@@ -103,12 +103,18 @@ test("waiting agents come before failures; a failure counts until it was seen on
   assert.equal(attention(st, undefined, { seenFailures: new Set([failureKey(waits)]) }).needs, 1);
 });
 
-test("clicking the capsule walks through the agents and starts over", () => {
-  const list = [s("waiting"), s("waiting"), s("error", { alive: false })];
-  assert.equal(nextAway(list, new Set())?.id, list[0]!.id);
-  assert.equal(nextAway(list, new Set([list[0]!.id]))?.id, list[1]!.id);
-  assert.equal(nextAway(list, new Set(list.map((x) => x.id)))?.id, list[0]!.id);
-  assert.equal(nextAway([], new Set()), undefined);
+test("the next agent that wants you: every one of them, also two in one wall, then from the start", () => {
+  const list = [s("waiting"), s("waiting"), s("waiting")];
+  const [a, b, c] = list.map((x) => x.id) as [string, string, string];
+  let here: string | undefined;
+  assert.deepEqual(Array.from({ length: 7 }, () => (here = nextWanting(list, here)!.id)), [a, b, c, a, b, c, a]);
+  // The one in the middle was answered: on to the one after it, not back to the first.
+  assert.equal(nextWanting([list[0]!, list[2]!], b, [a, b, c])?.id, c);
+  assert.equal(nextWanting([list[0]!, list[1]!], c, [a, b, c])?.id, a);
+  assert.equal(nextWanting(list, "elsewhere", [a, b, c])?.id, a);
+  // Never the one that one is with already.
+  assert.equal(nextWanting([list[0]!], a), undefined);
+  assert.equal(nextWanting([], undefined), undefined);
 });
 
 test("the capsule's words", () => {

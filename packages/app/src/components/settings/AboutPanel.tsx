@@ -2,6 +2,7 @@
 // the way back into the tour. Desktop: app and background-service versions (the service follows
 // once no agent runs). Web remote and Android: this page's version, and the computer's update
 // from afar. State and checks: lib/updates.ts (the same as the sidebar's Update button).
+import { toast } from "@neuralagent/ui";
 import {
   ArrowUpCircleIcon,
   Badge,
@@ -21,6 +22,7 @@ import { requestTour } from "../../lib/settingsRoute";
 import { useClient, usePlatform } from "../../lib/store";
 import { applyUpdate, checkNow, openUpdateDialog, useUpdates } from "../../lib/updates";
 import { CHANGELOG_URL } from "../ReleaseNotes";
+import { useSwitchService } from "../SwitchDialog";
 import { Controls, Stack, Value } from "./kit";
 
 const SITE = "https://agent.neuralhub.dev";
@@ -99,13 +101,15 @@ function ThisDevice({ web }: { web: boolean }) {
   const platform = usePlatform();
   const u = useUpdates();
   const svc = u.service;
+  const api = platform.updates?.service;
+  const [ask, dialog] = useSwitchService({ now: () => api?.now(), whenIdle: () => api?.whenIdle(true) });
   const behind = !web && !!svc?.version && !!u.current && svc.version !== u.current;
   const status = web || !svc?.version ? null : svc.error ? (
     <Badge tone="danger">Switch failed</Badge>
   ) : svc.switching ? (
     <Badge tone="accent">Switching…</Badge>
   ) : behind ? (
-    <Badge tone="warning">Switches when agents are idle</Badge>
+    <Badge tone="warning">{svc.scheduled ? "Switches when all is done" : "Waits for your agents"}</Badge>
   ) : null;
   return (
     <SettingsGroup
@@ -143,6 +147,11 @@ function ThisDevice({ web }: { web: boolean }) {
             <Controls>
               {status}
               <Value>{svc?.version || "…"}</Value>
+              {behind && !svc?.error && !svc?.switching && (
+                <Button size="sm" variant="soft" onClick={ask}>
+                  Switch now
+                </Button>
+              )}
               {svc?.error && (
                 <Button size="sm" variant="ghost" loading={svc.switching} onClick={() => platform.updates?.service?.retry()}>
                   Retry
@@ -152,6 +161,7 @@ function ThisDevice({ web }: { web: boolean }) {
           }
         />
       )}
+      {dialog}
     </SettingsGroup>
   );
 }
@@ -165,6 +175,13 @@ function HostUpdates({ hostName }: { hostName: string }) {
     return watchHostUpdate(client);
   }, [client]);
   const behind = info && info.service !== info.current;
+  const [ask, dialog] = useSwitchService({
+    now: () =>
+      void client.req({ m: "host_restart" }).then(
+        () => toast(`${hostName} switches to ${info?.current}…`),
+        (e: Error) => toast.error(e.message),
+      ),
+  });
   return (
     <>
       {error && (
@@ -176,10 +193,25 @@ function HostUpdates({ hostName }: { hostName: string }) {
         data-setting="host-updates"
         title={`On ${hostName}`}
         footer={
-          `An update restarts only the window on ${hostName}. Your agents keep running.` + (behind ? ` The service switches over once no agent works.` : "")
+          `An update restarts only the window on ${hostName}. Your agents keep running.` + (behind ? ` The background service switches over once nothing runs any more.` : "")
         }
       >
         <SettingRow label="Version" control={<Value>{info?.current ?? "…"}</Value>} />
+        {behind && (
+          <SettingRow
+            label="Background service"
+            description="Your agents carry on in their conversations"
+            control={
+              <Controls>
+                <Value>{info.service}</Value>
+                <Button size="sm" variant="soft" onClick={ask}>
+                  Switch now
+                </Button>
+              </Controls>
+            }
+          />
+        )}
+        {dialog}
         {installing ? (
           <div className="na-set-block">
             <Progress

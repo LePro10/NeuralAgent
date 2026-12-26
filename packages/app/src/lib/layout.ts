@@ -117,7 +117,23 @@ export function swapPanes(tab: Tab, a: string, b: string): Tab {
   return { ...tab, root: go(tab.root), focused: a };
 }
 
-/** Pane ids in on-screen reading order (top to bottom, left to right), for ⌘1…9 and re-arranging. */
+/** The pane of a tab that is in use: the keyboard, ⌘W and ⌘D are about it. A zoomed pane covers the others, whatever a layout says that was saved before. */
+export const inUse = (tab: Tab): string => (tab.zoomed && panes(tab.root).some((p) => p.id === tab.zoomed) ? tab.zoomed : tab.focused);
+
+/** Another pane is in use. A zoom goes with it: what has the keyboard is what is seen. */
+export const usePane = (tab: Tab, paneId: string): Tab => ({ ...tab, focused: paneId, zoomed: tab.zoomed && paneId });
+
+/**
+ * Pane ids by their number (⌘1 … ⌘9): the agents as the sidebar lists them, then the panes without one. (The tree's
+ * order: moving a divider changes no number.)
+ */
+export function numbered(tab: Tab): string[] {
+  const all = panes(tab.root);
+  const agent = (p: PaneNode) => p.content.kind === "terminal";
+  return [...all.filter(agent), ...all.filter((p) => !agent(p))].map((p) => p.id);
+}
+
+/** Pane ids in on-screen reading order (top to bottom, left to right), for re-arranging. */
 export function order(tab: Tab): string[] {
   const out: { id: string; x: number; y: number }[] = [];
   const walk = (n: LayoutNode, x: number, y: number, w: number, h: number) => {
@@ -156,15 +172,14 @@ export function gridOf(list: PaneNode[]): LayoutNode {
 
 /**
  * The layout with the tab and pane that show `sid` in front and focused, or null when they already
- * are (or it is not shown). A zoomed neighbour would hide the pane: the zoom is let go then.
+ * are (or it is not shown). A zoomed neighbour would hide the pane: the zoom goes with the keyboard.
  */
 export function frontTabFor(l: WorkspaceLayout | undefined, sid: string): WorkspaceLayout | null {
   for (const t of l?.tabs ?? []) {
     const pane = panes(t.root).find((p) => p.content.kind === "terminal" && p.content.session === sid);
     if (!pane) continue;
-    const hidden = !!t.zoomed && t.zoomed !== pane.id;
-    if (l!.active_tab === t.id && t.focused === pane.id && !hidden) return null;
-    return { ...l!, active_tab: t.id, tabs: l!.tabs.map((x) => (x.id === t.id ? { ...x, focused: pane.id, zoomed: hidden ? undefined : x.zoomed } : x)) };
+    if (l!.active_tab === t.id && t.focused === pane.id && inUse(t) === pane.id) return null;
+    return { ...updateTab(l!, t.id, (x) => usePane(x, pane.id)), active_tab: t.id };
   }
   return null;
 }
@@ -324,7 +339,7 @@ export function placeAgent(l: WorkspaceLayout, aspect = 16 / 10): { layout: Work
     return { layout: { tabs: [t], active_tab: t.id }, paneId: t.focused };
   }
   const all = panes(tab.root);
-  const focused = all.find((p) => p.id === tab.focused) ?? all[0]!;
+  const focused = all.find((p) => p.id === inUse(tab)) ?? all[0]!;
   if (focused.content.kind === "empty") {
     const next = { ...tab, focused: focused.id, zoomed: tab.zoomed === focused.id ? tab.zoomed : undefined };
     return { layout: { ...updateTab(l, tab.id, () => next), active_tab: tab.id }, paneId: focused.id };

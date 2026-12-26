@@ -1335,14 +1335,22 @@ const GROUPS = {
       await open(bash("rm -rf x"));
       await read();
       const size = p.viewportSize();
+      await p.evaluate(() => {
+        window.__small = window.__down = 0;
+        window.addEventListener("resize", () => (window.__small = performance.now()), { once: true });
+        window.addEventListener("pointerdown", (e) => (window.__down = e.timeStamp), { capture: true, once: true });
+      });
       await p.setViewportSize({ width: size.width, height: size.height - 160 });
       await sleep(130);
       const at = await center(k.button(p));
       await p.mouse.click(...at);
       await sleep(400);
       const n = k.answers(sid, t).length;
+      // A busy computer presses later than asked, and then the press may count: buttons that moved wait 250 ms
+      // (arming.ts), and the card may have seen the new size a frame before the page is told of it.
+      const ms = await p.evaluate(() => Math.round(window.__small && window.__down ? window.__down - window.__small : 0));
       await p.setViewportSize(size);
-      return { ok: n === 0, got: n };
+      return { ok: ms > 0 && (n === 0 || ms >= 230), got: { ms, n } };
     },
     async "Send now, pressed as a card opens, stops nothing"() {
       await kb.type("queued one");

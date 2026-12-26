@@ -2,7 +2,7 @@
 // accent tints the window, when the AI light shows, and (desktop app) the interface size. All of
 // it is saved on this device: the look in `packages/ui/ui/lib/design.ts`, light/dark in
 // `lib/theme.ts`, the size in `lib/zoom.ts`.
-import { EDGE_LIGHTS, FLUID_ACCENTS, RUN_BAR_LIGHTS, fluidAccentColor, haptic, setAiLight, setFluidPrefs, useFluidPrefs, useLayoutMode, type EdgeLight, type RunBarLight } from "@neuralagent/ui";
+import { EDGE_LIGHTS, FLUID_ACCENTS, RUN_BAR_LIGHTS, fluidAccentColor, haptic, setAiLight, setFluidPrefs, useFluidPrefs, useLayoutMode, useLight, type EdgeLight, type RunBarLight } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, Button, CircleLefthalfFilledIcon, ColorPicker, Glass, MoonIcon, PencilIcon, SegmentedControl, SettingRow, SettingsGroup, Slider, StopFillIcon, SunIcon } from "fluid-goo";
 import { WALLPAPERS, useWallpaper } from "@neuralagent/ui";
 import { useEffect, useRef, useState } from "react";
@@ -88,7 +88,8 @@ export function AppearancePanel() {
   const wallpaper = useWallpaper();
   const appearance = useTheme((t) => t.appearance) ?? "system";
   const setAppearance = useTheme((t) => t.setAppearance);
-  const { accent, translucency, tint, light } = useFluidPrefs();
+  const { accent, translucency, tint } = useFluidPrefs();
+  const light = useLight();
   const zoomable = !!usePlatform().zoom;
   return (
     <Stack>
@@ -170,7 +171,7 @@ export function AppearancePanel() {
             keywords={["glow", "light", "island", "status", "rgb", "apple intelligence"]}
             value={light.runBar}
             options={RUN_BAR_OPTIONS}
-            onChange={(runBar) => setAiLight({ runBar })}
+            onChange={(runBar) => setAiLight({ ...light, runBar })}
           />
         )}
         <SelectRow stack
@@ -180,7 +181,7 @@ export function AppearancePanel() {
           keywords={["glow", "light", "edge", "border", "window", "needs you", "alerts", "rgb", "apple intelligence"]}
           value={light.window}
           options={EDGE_OPTIONS}
-          onChange={(window) => setAiLight({ window })}
+          onChange={(window) => setAiLight({ ...light, window })}
         />
         <SwitchRow
           anchor="light-composer"
@@ -188,7 +189,7 @@ export function AppearancePanel() {
           description="Glows while Claude works"
           keywords={["glow", "light", "prompt", "composer", "rgb", "apple intelligence"]}
           checked={light.composer}
-          onChange={(composer) => setAiLight({ composer })}
+          onChange={(composer) => setAiLight({ ...light, composer })}
         />
       </SettingsGroup>
 

@@ -15,7 +15,7 @@ import type { WorkspaceLayout } from "./WorkspaceLayout";
 export type Event = { "e": "workspace_upsert", workspace: Workspace, } | { "e": "workspace_removed", id: string, } | { "e": "layout_set", workspace_id: string, layout: WorkspaceLayout, } | { "e": "session_upsert", session: Session, } | { "e": "session_removed", id: string, } | { "e": "profiles_set", profiles: Array<Profile>, } | { "e": "mcp_set", servers: Array<McpServer>, } | { "e": "limits_set", limits: Array<UsageLimit>, } | { "e": "remote_set", remote: RemoteState, } | { "e": "catalog_set", catalog: Array<CatalogEntry>, } | { "e": "settings_set", settings: Settings, } | { "e": "orch_message", message: OrchMessage, } | { "e": "orch_status", ready: boolean, keys: Array<LlmProvider>, busy: boolean, } | { "e": "orch_cleared" } | { "e": "attention", session_id: string, kind: AttentionKind, text: string, 
 /**
  * Who drove the agent's current turn (sent the prompt or answer, or started it): the
- * remote device's relay id. `None`: this computer (desktop app, Neural, Autopilot).
+ * remote device's relay id. `None`: this computer (desktop app, Neural).
  * Phones notify only for their own turns unless set otherwise (R24, feature "attention_by").
  */
 by?: string, } | { "e": "host_notice", topic: string, data: unknown, };

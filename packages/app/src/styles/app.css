@@ -14,7 +14,7 @@
 @import "../components/files/files.css";
 /* Where the one toast stack sits on the desktop and the phone. */
 @import "./toasts.css";
-/* Menus, selects, popovers: no scrollbar flash (lib/menuFit.ts). */
+/* Menus, the palette, dialogs. */
 @import "./menus.css";
 /* Changes sheet, folder picker, browser pane (components/ChangesSheet, AddWorkspace, BrowserPane). */
 @import "../components/tools.css";
@@ -90,6 +90,13 @@ body,
 
 :root[data-na-rings='pointer'] :focus-visible {
   outline-color: transparent;
+}
+
+/* What was last touched with the pointer and only gets the focus back (from a dialog that a key closed). */
+[data-na-touched]:focus-visible {
+  --fg-focus-ring-color: transparent;
+  --fg-focus-ring: 0 0 0 0 transparent;
+  --na-ring: 0 0 0 0 transparent;
 }
 
 /* fluid-goo gap: a context menu outlines what it opened on in the accent colour (square on a

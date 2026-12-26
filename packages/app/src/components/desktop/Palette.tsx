@@ -4,7 +4,7 @@
 // palette for slash commands (components/claude).
 import type { State, Session, Workspace } from "@neuralagent/protocol";
 import { useCoreAvailable, openCoreDialog } from "../CoreDialog";
-import { AGENT_STATUS_LABEL, ArrowRightIcon, ArrowUpCircleIcon, ArrowsExpandIcon, ColumnsIcon, CommandPalette, FolderBadgePlusIcon, FolderIcon, GearIcon, InternaldriveIcon, IphoneIcon, PaintbrushIcon, PuzzlepieceExtensionIcon, SidebarLeftIcon, type CommandItem } from "fluid-goo";
+import { AGENT_STATUS_LABEL, ArrowRightIcon, ArrowUpCircleIcon, ArrowsExpandIcon, CommandPalette, FolderBadgePlusIcon, FolderIcon, GearIcon, InternaldriveIcon, IphoneIcon, PaintbrushIcon, PuzzlepieceExtensionIcon, SidebarLeftIcon, type CommandItem } from "fluid-goo";
 import { useMemo, useRef } from "react";
 import { type PageDef } from "../../lib/nav";
 import { useDaemon } from "../../lib/store";
@@ -13,7 +13,7 @@ import { useAgentChoices } from "../EmptyPane";
 import { choiceDetails } from "../workspace/agents";
 import { useFilesSupported } from "../files/support";
 import { KEYS, combo } from "../workspace/keys";
-import { RowsIcon } from "../workspace/paneMenu";
+import { SplitDownIcon, SplitRightIcon } from "../workspace/paneMenu";
 import { requestInWorkspace, type WorkspaceAction } from "../workspace/requests";
 import { agentNumbers, rowMark } from "./attention";
 
@@ -46,6 +46,13 @@ export interface PaletteProps {
   sidebarShown: boolean;
   onToggleSidebar: () => void;
 }
+
+/** It comes out of the sidebar's Search and goes back there, also by ⌘K; with the sidebar away it opens in its place. */
+const SEARCH = {
+  get current() {
+    return document.querySelector<HTMLElement>(".na-side__search");
+  },
+};
 
 export function Palette({ open, onOpenChange, words, onWords, pages, workspaces, markOf, shown, onGo, onAgent, onNext, onSettings, onAddWorkspace, sidebarShown, onToggleSidebar }: PaletteProps) {
   const core = useCoreAvailable();
@@ -97,8 +104,8 @@ export function Palette({ open, onOpenChange, words, onWords, pages, workspaces,
       ...(shown
         ? [
             ...(filesOk ? [{ id: "files", group: "Actions", label: "Files", keywords: ["folder", "browse", "open"], icon: <FolderIcon />, description: shown.name, onSelect: () => ask({ act: "files" }) }] : []),
-            { id: "split-right", group: "Actions", label: "Split right", keywords: ["pane", "column"], icon: <ColumnsIcon />, shortcut: combo(KEYS.splitRight), onSelect: () => ask({ act: "split-right" }) },
-            { id: "split-down", group: "Actions", label: "Split down", keywords: ["pane", "row"], icon: <RowsIcon />, shortcut: combo(KEYS.splitDown), onSelect: () => ask({ act: "split-down" }) },
+            { id: "split-right", group: "Actions", label: "Split right", keywords: ["pane", "column"], icon: <SplitRightIcon />, shortcut: combo(KEYS.splitRight), onSelect: () => ask({ act: "split-right" }) },
+            { id: "split-down", group: "Actions", label: "Split down", keywords: ["pane", "row"], icon: <SplitDownIcon />, shortcut: combo(KEYS.splitDown), onSelect: () => ask({ act: "split-down" }) },
             { id: "zoom", group: "Actions", label: "Zoom the pane", keywords: ["maximize", "full", "restore"], icon: <ArrowsExpandIcon />, shortcut: combo(KEYS.zoom), onSelect: () => ask({ act: "zoom" }) },
           ]
         : []),
@@ -111,7 +118,7 @@ export function Palette({ open, onOpenChange, words, onWords, pages, workspaces,
         description: markOf(w),
         onSelect: () => onGo(w.id),
       })),
-      ...pages.map((p, i) => ({ id: p.id, group: "Go to", label: p.label, keywords: p.keywords?.split(" "), icon: <p.Icon />, shortcut: `mod+${i + 1}`, onSelect: () => onGo(p.id) })),
+      ...pages.map((p, i) => ({ id: p.id, group: "Go to", label: p.label, keywords: p.keywords?.split(" "), icon: <p.Icon />, shortcut: shown ? undefined : `mod+${i + 1}`, onSelect: () => onGo(p.id) })),
       { id: "settings", group: "Go to", label: "Settings", keywords: ["preferences", "account"], icon: <GearIcon />, shortcut: "mod+,", onSelect: () => onSettings() },
       ...SETTINGS_SHORTCUTS.map(({ section, ...s }) => ({ ...s, group: "Go to", onSelect: () => onSettings(section) })),
       { id: "add-workspace", group: "Actions", label: "Add workspace…", keywords: ["folder", "project", "open", "new"], icon: <FolderBadgePlusIcon />, onSelect: onAddWorkspace },
@@ -123,5 +130,5 @@ export function Palette({ open, onOpenChange, words, onWords, pages, workspaces,
     [agents, profiles, choices, shown?.id, filesOk, !!onNext, workspaces, pages, sidebarShown, core, workspaces.map(markOf).join("|")],
   );
   // The window's own key handler opens it (shortcuts.ts: a focused terminal keeps plain Ctrl+K).
-  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} query={words} onQueryChange={onWords} hotkey={false} placeholder="Find an agent, or start one…" aria-label="Command palette" />;
+  return <CommandPalette items={items} open={open} onOpenChange={onOpenChange} originRef={SEARCH} query={words} onQueryChange={onWords} hotkey={false} placeholder="Find an agent, or start one…" aria-label="Command palette" />;
 }

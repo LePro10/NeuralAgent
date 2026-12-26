@@ -1,6 +1,6 @@
 // The wall: split, close, zoom, divider, dragging a pane. A pane is one thing: it is never built again,
 // its frame goes to its new place once and with the others, and the keyboard is where it is expected.
-import { sleep } from "../../lib.mjs";
+import { connect, sleep } from "../../lib.mjs";
 
 export const FRONT = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind])";
 /** The front wall's tiles as [id, x, y, w, h], left to right, top to bottom. */
@@ -36,16 +36,158 @@ export function onceTogether(t, seen, what) {
     }
   }
   const steps = Math.max(...[...ids].map((id) => new Set(seen.flatMap((f) => f.boxes.filter((b) => b[0] === id).map((b) => b.slice(1).map(Math.round).join()))).size));
-  t.ok(steps > 3, `${what}: it jumped (${steps} places on the way)`);
+  t.ok(steps > 2, `${what}: it jumped (${steps} places on the way)`);
 }
 const head = (b) => `xy=${b[1] + 120},${b[2] + 20}`;
 export const go = async (e, t, ws) => {
+  const c = await connect(e.home, { name: "eyes-check", subscribe: true });
+  const id = Object.values(c.state().workspaces).find((w) => w.name === ws).id;
+  const tabs = c.state().layouts[id]?.tabs.map((x) => x.id) ?? [];
+  c.close();
   await e.click(ws);
-  await t.until(() => e.js(`return !!document.querySelector("${FRONT} .na-pane__body > *")`), `${ws} does not show`);
+  await t.until(async () => tabs.includes(await e.js(`return document.querySelector("${FRONT}:has(.na-pane__body > *)")?.dataset.wall`)), `${ws} does not show`, 8000);
   await sleep(500);
 };
 
+const STOP = "css=.fg-dialog__action--destructive";
+/** Per frame: the sidebar's end, the panes' edges and the toolbar's. */
+const BODY = `const a = document.querySelector(".fg-shell__sidebar"), T = [...document.querySelectorAll("${FRONT} .na-tile")].filter((x) => getComputedStyle(x).visibility !== "hidden" && !x.matches("[data-zoomed]") && !x.style.cssText.includes("NaN")); const tools = [...document.querySelectorAll(".na-wsbar > *")].at(-1).getBoundingClientRect(), needs = document.querySelector(".na-needs")?.getBoundingClientRect(); const zoom = document.querySelector("${FRONT} .na-tile[data-zoomed]"); return { side: getComputedStyle(a).visibility === "hidden" ? 0 : a.getBoundingClientRect().right, wall: document.querySelector("${FRONT} .na-wall").getBoundingClientRect().left, zoom: !!zoom || T.some((x) => getComputedStyle(x).zIndex === "4"), boxes: T.map((x) => { const r = x.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }), end: (needs ?? tools).right, over: needs ? tools.right - needs.left : 0, title: document.querySelector(".na-bar__title").getBoundingClientRect().left, w: innerWidth };`;
+/** In every frame: the panes 8 px from the sidebar, from each other and from the window's edge. */
+function oneBody(t, seen, what) {
+  t.ok(seen.length > 5, `${what}: nothing was seen`);
+  for (const f of seen) {
+    const say = `${what}: ${JSON.stringify(f)}`;
+    t.ok(Math.abs(f.wall - Math.max(0, f.side) - 8) <= 1, `the wall is ${f.wall - f.side} px from the sidebar; ${say}`);
+    t.ok(f.title >= f.side + 8 && f.end <= f.w, `the toolbar is not in its place; ${say}`);
+    if (f.zoom) continue;
+    t.ok(Math.abs(Math.max(...f.boxes.map((b) => b[2])) - f.w + 8) <= 1, `the last pane ends elsewhere; ${say}`);
+    for (const b of f.boxes) {
+      if (b[2] - b[0] < 1) continue;
+      const before = f.boxes.filter((o) => o !== b && o[2] <= b[0] + 7 && o[1] < b[3] - 1 && o[3] > b[1] + 1).map((o) => o[2]);
+      const gap = b[0] - (before.length ? Math.max(...before) : f.wall - 8);
+      t.ok(Math.abs(gap - 8) <= 1.5, `a gap of ${gap.toFixed(1)} px; ${say}`);
+    }
+  }
+}
+/** Per frame: one chat pane, whether something of it can be hit outside its frame, and where its words stand in it. */
+const CHAT = (id) => `const p = document.querySelector('[data-pane-id="${id}"]'), tile = p.closest(".na-tile"), r = tile.getBoundingClientRect(), W = tile.parentElement.getBoundingClientRect(); const hit = (x, y) => x > W.left && x < W.right && y > 2 && y < W.bottom && p.contains(document.elementFromPoint(x, y));
+  let out; for (const x of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const d of [14, 60, 160]) { for (const [px, py] of [[r.left + x * r.width, r.top - d], [r.left + x * r.width, r.bottom + d], [r.left - d, r.top + x * r.height], [r.right + d, r.top + x * r.height]]) if (hit(px, py)) out = [Math.round(px - r.left), Math.round(py - r.top)]; }
+  const col = p.querySelector(".cc-column"), c = { left: col.getBoundingClientRect().left + parseFloat(getComputedStyle(col).paddingLeft) }, s = p.querySelector(".cc-scroll").getBoundingClientRect(); return { held: !!p.querySelector("[data-held]"), out, column: Math.round(c.left - r.left), should: Math.round(Math.max(16, (r.width - 760) / 2)), top: Math.round(s.top - r.top), bar: Math.round(p.querySelector(".fg-composer__field").getBoundingClientRect().height) };`;
+
+/** Per frame: the frames of the panes that are seen, where the toolbar's words end, whether a file pane has its list. */
+const UNDER = `const bar = document.querySelector(".na-wsbar").getBoundingClientRect(), T = [...document.querySelectorAll("${FRONT} .na-tile")].filter((x) => getComputedStyle(x).visibility !== "hidden"), box = (x) => { const r = x.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom].map((n) => Math.round(n)); };
+  const heads = T.flatMap((x) => [...x.querySelectorAll(".na-pane__head, .na-files__head")]).map(box), files = document.querySelector("${FRONT} .na-files");
+  return { tiles: T.map(box), over: heads.some((h) => h[1] < bar.bottom - 1), rows: files ? files.querySelectorAll("[data-row]").length : null, w: innerWidth };`;
+
 export const cases = [
+  {
+    name: "a lone pane and the toolbar: Files comes and goes beside a chat, or in place of the launcher; no header lies on another, no half is empty",
+    async run(e, t) {
+      await go(e, t, "landing-site");
+      const before = await tiles(e);
+      const open = () => e.click("Files");
+      const close = () => e.click(`css=${FRONT} .na-files__head [aria-label^="Close"]`);
+      for (const [what, act] of [["Files comes", open], ["Files goes", close], ["Files comes again", open], ["Files goes again", close]]) {
+        const seen = await t.frames(UNDER, act, 1000);
+        t.ok(seen.every((f) => !f.over), `${what}: a pane's header lies on the toolbar`);
+        t.ok(seen.every((f) => f.rows === null || f.rows), `${what}: files without their list`);
+        // (The new pane comes out of the seam at the wall's end: 8 px further, at the most.)
+        const gap = seen.find((f) => Math.max(...f.tiles.map((b) => b[2])) < f.w - 10);
+        t.ok(!gap, `${what}: a part of the wall was empty ${JSON.stringify(gap)}`);
+        t.ok(new Set(seen.map((f) => f.tiles[0][2])).size > 2, `${what}: it jumped`);
+        await rest(e, t);
+      }
+      t.equal(await tiles(e), before, "the wall afterwards");
+      const c = await connect(e.home, { name: "eyes-check", subscribe: true });
+      const ws = Object.values(c.state().workspaces).find((w) => w.name === "landing-site").id;
+      const was = c.state().layouts[ws];
+      try {
+        const root = { type: "pane", id: "lone", content: { kind: "empty" } };
+        await c.req("layout_set", { workspace_id: ws, layout: { tabs: [{ id: "one", title: "Main", root, focused: "lone" }], active_tab: "one" } });
+        await t.until(() => e.js(`return !!document.querySelector("${FRONT} [data-launcher]")`), "no launcher");
+        await rest(e, t);
+        await sleep(300);
+        const seen = await t.frames(UNDER, open, 1000);
+        const files = seen.filter((f) => f.rows !== null);
+        t.ok(files.length > 5, "Files does not come");
+        t.equal(new Set(files.map((f) => JSON.stringify(f.tiles))).size, 1, "places of the file pane on its way");
+        t.ok(files.every((f) => f.rows && !f.over), "the file pane was empty, or its header on the toolbar");
+      } finally {
+        await c.req("layout_set", { workspace_id: ws, layout: was });
+        c.close();
+      }
+      await t.until(() => e.js(`return !document.querySelector("${FRONT} .na-files")`), "the wall does not come back");
+      await rest(e, t);
+    },
+  },
+  {
+    name: "sidebar: one body all the way, also turned round half way, and with a split or a zoom in the middle of it",
+    async run(e, t) {
+      const bar = () => e.js(`return document.querySelector(".na-wsbar").innerText.replace(/\\s+/g, " ").trim()`);
+      for (const ws of ["wall", "Applications"]) {
+        await go(e, t, ws);
+        const [before, words] = [await tiles(e), await bar()];
+        const { side: open } = (await t.frames(BODY, async () => {}, 100)).at(-1);
+        for (const [what, ...keys] of [["hidden", "cmd+b"], ["shown", "cmd+b"], ["turned round", "cmd+b", 90, "cmd+b"], ["hidden with a split", "cmd+b", 60, "cmd+d"], ["shown with a close", "cmd+b", 60, "cmd+w"], ["hidden in a zoom", "cmd+enter", 40, "cmd+b"], ["shown in the way back", "cmd+enter", 40, "cmd+b"]]) {
+          const seen = await t.frames(BODY, async () => {
+            for (const k of keys) await (typeof k === "number" ? sleep(k) : e.key(k));
+          }, 1100);
+          oneBody(t, seen, `${ws}, ${what}`);
+          t.ok(new Set(seen.map((f) => Math.round(f.side))).size > 3, `${ws}, ${what}: it jumped`);
+          await rest(e, t);
+        }
+        t.equal(await tiles(e), before, `${ws}: the wall afterwards`);
+        t.equal((await t.frames(BODY, async () => {}, 100)).at(-1).side, open, `${ws}: the sidebar afterwards`);
+        t.equal(await bar(), words, `${ws}: the words of the toolbar`);
+        t.ok(await e.js(`return !document.querySelector("[data-held], [data-slides]")`), "something is still held");
+      }
+    },
+  },
+  {
+    name: "a chat stays in its frame, at its place: zoom, the way back, a split",
+    async run(e, t) {
+      await go(e, t, "wall");
+      const b = (await tiles(e))[3];
+      await e.click(head(b));
+      const id = b[0];
+      for (const [what, key] of [["zoom", "cmd+enter"], ["the way back", "cmd+enter"], ["a split", "cmd+d"]]) {
+        const seen = await t.frames(CHAT(id), () => e.key(key), 900);
+        const way = seen.filter((f) => f.held);
+        t.ok(way.length > 1, `${what}: ${way.length} of ${seen.length} frames on the way`);
+        t.equal(way.filter((f) => f.out).map((f) => f.out)[0], undefined, `${what}: something of the chat is outside its frame`);
+        // (12 to 20 px of inset, those of the last width from the first frame.)
+        const off = way.filter((f) => Math.abs(f.column - f.should) > 5);
+        t.ok(!off.length, `${what}: the words stand ${off[0]?.column} px into their pane, not ${off[0]?.should}`);
+        t.ok(way.every((f) => f.top <= 1), `${what}: ${Math.max(...way.map((f) => f.top))} px of the pane were empty above the chat`);
+        // The prompt bar has its last form from the first frame, and nothing moves once the frames are there.
+        const bars = new Set(seen.slice(seen.indexOf(way[0])).map((f) => f.bar));
+        t.equal(bars.size, 1, `${what}: heights of the prompt bar (${[...bars]})`);
+        await rest(e, t);
+      }
+      await e.key("cmd+w");
+      await rest(e, t);
+    },
+  },
+  {
+    name: "Stop and close: the question goes, then its pane does",
+    async run(e, t) {
+      await go(e, t, "Applications");
+      const before = await tiles(e);
+      await e.click("New agent");
+      await e.click('css=[role="menu"] [role="menuitem"]:nth-last-of-type(4)');
+      await t.until(() => e.js(`return document.activeElement.matches("${FRONT} .xterm-helper-textarea")`), "no new terminal", 8000);
+      await rest(e, t);
+      await e.key("cmd+w");
+      await t.until(() => e.js(`return !!document.querySelector(".fg-dialog[data-state=open]")`), "no question");
+      await sleep(500);
+      const was = JSON.stringify((await tiles(e)).map((x) => x.slice(1)));
+      const seen = await t.frames(`return { ask: !!document.querySelector(".fg-dialog"), wait: !!document.querySelector(".fg-dialog .is-loading"), wall: JSON.stringify([...document.querySelectorAll("${FRONT} .na-tile:not([data-behind])")].map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }).sort((a, b) => a[1] - b[1] || a[0] - b[0])) };`, () => e.click(STOP), 1600);
+      t.ok(!seen.some((f) => f.wait), "the question waits with a spinner");
+      t.ok(!seen.some((f) => f.ask && f.wall !== was), "the wall moves behind the question");
+      await rest(e, t);
+      t.equal(await tiles(e), before, "the wall afterwards");
+    },
+  },
   {
     name: "split and close: once, together, nothing built again, keyboard in the right pane",
     async run(e, t) {

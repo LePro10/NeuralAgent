@@ -10,10 +10,12 @@ import {
   freeTabTitle,
   frontTabFor,
   gridOf,
+  inUse,
   leastShare,
   moveDivider,
   movePane,
   newTab,
+  numbered,
   order,
   panes,
   placeAgent,
@@ -23,6 +25,7 @@ import {
   splitPane,
   splitThatFits,
   swapPanes,
+  usePane,
   withoutTab,
 } from "./layout.ts";
 
@@ -76,18 +79,34 @@ test("frontTabFor brings the tab and pane to the front", () => {
   assert.equal(frontTabFor(l, "missing"), null);
 });
 
-test("frontTabFor lets go of a zoomed neighbour that would hide the pane", () => {
+test("frontTabFor takes the zoom along when a zoomed neighbour would hide the pane", () => {
   const t: Tab = tabOf({ type: "split", id: "x", dir: "row", sizes: [0.5, 0.5], children: [pane("a", term("s1")), pane("b", term("s2"))] }, "b", { zoomed: "a" });
   const l: WorkspaceLayout = { tabs: [t], active_tab: "t1" };
   // Already focused and in front, but hidden behind the zoomed pane: not "nothing to do".
   const next = frontTabFor(l, "s2");
   assert.ok(next);
-  assert.equal(next.tabs[0]!.zoomed, undefined);
+  assert.equal(next.tabs[0]!.zoomed, "b");
   assert.equal(next.tabs[0]!.focused, "b");
   // The zoomed pane itself stays zoomed.
   const own = frontTabFor({ tabs: [{ ...t, focused: "b" }], active_tab: "t1" }, "s1");
   assert.equal(own?.tabs[0]!.zoomed, "a");
   assert.equal(frontTabFor({ tabs: [{ ...t, focused: "a" }], active_tab: "t1" }, "s1"), null);
+});
+
+test("the pane in use is the one that is seen: a zoom goes with the keyboard", () => {
+  const root: LayoutNode = { type: "split", id: "x", dir: "row", sizes: [0.5, 0.5], children: [pane("a", term("s1")), pane("b", term("s2"))] };
+  assert.deepEqual(usePane(tabOf(root, "a", { zoomed: "a" }), "b"), tabOf(root, "b", { zoomed: "b" }));
+  assert.equal(usePane(tabOf(root, "a"), "b").zoomed, undefined);
+  assert.equal(inUse(tabOf(root, "b", { zoomed: "a" })), "a"); // (saved by an older version)
+  assert.equal(inUse(tabOf(root, "b", { zoomed: "gone" })), "b");
+  assert.equal(inUse(tabOf(root, "b")), "b");
+});
+
+test("panes are numbered as the sidebar lists their agents; a divider changes no number", () => {
+  const column = (id: string, top: number, ...kids: LayoutNode[]): LayoutNode => ({ type: "split", id, dir: "column", sizes: [top, 1 - top], children: kids });
+  const wall = (top: number): LayoutNode => ({ type: "split", id: "x", dir: "row", sizes: [0.5, 0.5], children: [column("l", 0.5, pane("a", term("s1")), pane("b", term("s2"))), column("r", top, pane("f", { kind: "files", path: "/" }), pane("c", term("s3")))] });
+  assert.deepEqual(numbered(tabOf(wall(0.5), "a")), ["a", "b", "c", "f"]);
+  assert.deepEqual(numbered(tabOf(wall(0.3), "a")), ["a", "b", "c", "f"]);
 });
 
 test("evenOut gives every split equal shares", () => {

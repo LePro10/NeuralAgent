@@ -2,7 +2,7 @@
 // project's page: its files and git changes, its agents, a one-tap start, its past conversations.
 import { isArchived } from "../../lib/archive";
 import type { Workspace } from "@neuralagent/protocol";
-import { toast } from "@neuralagent/ui";
+import { inOrder, toast } from "@neuralagent/ui";
 import {
   ActionSheet,
   ArrowTriangleBranchIcon,
@@ -23,6 +23,7 @@ import {
 } from "fluid-goo";
 import { useMemo, useRef, useState } from "react";
 import { writeClipboard } from "../../lib/clipboard";
+import { openLine } from "../../lib/inbox";
 import { phoneRouter, usePhoneNav } from "../../lib/phoneRoute";
 import { mostUrgent, STATUS } from "../../lib/status";
 import { useChanges, useClient, useDaemon, usePlatform } from "../../lib/store";
@@ -59,6 +60,7 @@ const gitLine = (w: Workspace) => (w.git ? (w.git.changed ? `${w.git.branch} · 
 export function ProjectsPage() {
   const workspaces = useWorkspaces();
   const sessions = useDaemon((c) => c.state?.sessions);
+  const profiles = useDaemon((c) => c.state?.profiles);
   const retap = usePhoneNav((s) => (s.tab === "projects" ? s.retap : 0));
   const add = useAddProject();
   const loaded = useHasState();
@@ -101,13 +103,12 @@ export function ProjectsPage() {
           <SettingsGroup>
             {workspaces.map((w) => {
               const own = Object.values(sessions ?? {}).filter((s) => s.workspace_id === w.id);
-              const alive = own.filter((s) => s.alive).length;
               const urgent = mostUrgent(own.filter((s) => s.alive || s.status === "error").map((s) => s.status));
               return (
                 <SettingRow
                   key={w.id}
                   label={w.name}
-                  description={[gitLine(w), alive ? `${alive} ${alive === 1 ? "agent" : "agents"}` : "No agents"].filter(Boolean).join(" · ")}
+                  description={[gitLine(w), openLine(own, profiles)].filter(Boolean).join(" · ")}
                   detail={urgent === "waiting" || urgent === "error" ? <span className={`na-phone__urgent na-phone__urgent--${urgent}`}>{STATUS[urgent].label}</span> : undefined}
                   onClick={() => phoneRouter().push({ k: "project", id: w.id })}
                 />
@@ -229,10 +230,10 @@ export function ProjectPage({ id }: { id: string }) {
         size="sm"
         title={`Remove ${w.name}?`}
         description="It leaves NeuralAgent and its agents stop. The folder and its files stay on the computer."
-        actions={[
-          { label: "Cancel" },
+        actions={inOrder(
           { label: "Remove", variant: "destructive", onClick: () => client.req({ m: "workspace_remove", p: { id: w.id } }).then(() => void phoneRouter().pop(), fail) },
-        ]}
+          { label: "Cancel" },
+        )}
       />
     </>
   );

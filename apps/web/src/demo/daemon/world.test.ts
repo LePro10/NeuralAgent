@@ -52,7 +52,7 @@ test("every request kind gets an answer (never a hang)", async () => {
   for (const m of kinds) {
     if (skip.has(m)) continue;
     // Plausible parameters; a sensible error is as good as an answer, silence is not.
-    const r = await c.req(m, { sid, workspace_id: ws, path: "/Users/demo/code/billing-api", id: sid, query: "a", name: "x", profile_id: "shell", cols: 80, rows: 24, data: "", text: "hi", goal: "g", days: 7 }, 4000);
+    const r = await c.req(m, { sid, workspace_id: ws, path: "/Users/demo/code/billing-api", id: sid, query: "a", name: "x", profile_id: "shell", cols: 80, rows: 24, data: "", text: "hi", goal: "g", days: 7 });
     assert.equal(r.t, "res", m);
     assert.equal(typeof r.ok, "boolean", m);
   }

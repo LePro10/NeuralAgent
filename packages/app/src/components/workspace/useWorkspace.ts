@@ -11,6 +11,7 @@ import {
   arrange as arrangeTab,
   evenOut as evenOutTab,
   freeTabTitle,
+  inUse,
   movePane,
   newTab,
   panes,
@@ -22,10 +23,12 @@ import {
   splitPane,
   splitThatFits,
   updateTab,
+  usePane,
   withoutTab,
   type DropEdge,
 } from "../../lib/layout";
 import { useClient, useDaemon } from "../../lib/store";
+import { questionGone } from "../../lib/keyboard";
 import { useWorktreeStart } from "../../lib/worktree";
 import { wallAtRest } from "./wallMotion";
 import { pickSessions, type Sessions } from "./wsSessions";
@@ -158,8 +161,8 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
         focus: () => {
           const l = now.current.layout;
           const t = tabOfPane(paneId);
-          if (!l || !t || (l.active_tab === t.id && t.focused === paneId)) return;
-          void save({ ...updateTab(l, t.id, (x) => ({ ...x, focused: paneId })), active_tab: t.id });
+          if (!l || !t || (l.active_tab === t.id && t.focused === paneId && inUse(t) === paneId)) return;
+          void save({ ...updateTab(l, t.id, (x) => usePane(x, paneId)), active_tab: t.id });
         },
         split: (dir) => {
           const t = tabOfPane(paneId);
@@ -193,7 +196,7 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
 
   const focusedActions = () => {
     const t = now.current.layout && activeTab(now.current.layout);
-    return t ? actionsFor(t.focused) : null;
+    return t ? actionsFor(inUse(t)) : null;
   };
 
   const ops = useMemo(
@@ -238,7 +241,7 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
           const all = panes(t.root);
           const have = all.find((p) => p.content.kind === "files");
           if (have) return { ...t, focused: have.id, zoomed: undefined };
-          const at = all.find((p) => p.id === t.focused) ?? all[0]!;
+          const at = all.find((p) => p.id === inUse(t)) ?? all[0]!;
           const content: PaneContent = { kind: "files", path };
           if (at.content.kind === "empty") return { ...setContent(t, at.id, content), focused: at.id, zoomed: undefined };
           const next = splitPane(t, at.id, splitDirFor(t, at.id, aspect()), content);
@@ -276,6 +279,7 @@ export function useWorkspace(workspaceId: string, box: { current: HTMLElement | 
   /** The answer to the open dialog. */
   const answer = async () => {
     if (!ask) return;
+    await questionGone();
     if (ask.kind === "close-pane") await closeNow(ask.paneId);
     if (ask.kind === "close-tab") await closeTabNow(ask.tab);
   };

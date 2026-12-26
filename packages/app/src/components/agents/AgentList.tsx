@@ -1,8 +1,8 @@
 // Agents in sections ("Needs you", "Working", …), the phone's inbox and project pages and the
 // desktop's Agents page: the rows (rows.tsx), what can be done with one, and the two dialogs.
 import type { Session } from "@neuralagent/protocol";
-import { toast } from "@neuralagent/ui";
-import { ArrowClockwiseIcon, ArrowUpForwardSquareIcon, Button, PencilIcon, PromptDialog, StopFillIcon, TrashIcon, type MenuEntry, type SwipeAction } from "fluid-goo";
+import { inOrder, PromptDialog, toast } from "@neuralagent/ui";
+import { ArrowClockwiseIcon, ArrowUpForwardSquareIcon, Button, PencilIcon, StopFillIcon, TrashIcon, type MenuEntry, type SwipeAction } from "fluid-goo";
 import { Dialog } from "../Dialog";
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useNow } from "../../lib/agentui";
@@ -133,10 +133,10 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
         size="sm"
         title={`Close “${closing?.title ?? ""}”?`}
         description={closing?.alive ? "The agent stops and leaves the list." : "It leaves the list."}
-        actions={[
-          { label: "Cancel" },
+        actions={inOrder(
           { label: "Close agent", variant: "destructive", onClick: () => (closing ? client.req({ m: "session_close", p: { id: closing.id } }).catch(fail) : undefined) },
-        ]}
+          { label: "Cancel" },
+        )}
       />
       <PromptDialog
         open={renaming !== null}
@@ -144,7 +144,6 @@ export function AgentList({ sections, label, showProject = () => true, touch = f
         title="Rename agent"
         label="Name"
         defaultValue={renaming?.title ?? ""}
-        selectOnOpen
         confirmLabel="Rename"
         onSubmit={(title) => (renaming && title !== renaming.title ? client.req({ m: "session_rename", p: { id: renaming.id, title } }) : undefined)}
       />
