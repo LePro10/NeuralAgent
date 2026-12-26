@@ -130,7 +130,12 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
     interrupt(client, sid, live).catch((e: { code?: string }) => e.code !== "conflict" && refused(e));
   };
   // The field is cleared after a send: a line that could not go out comes back.
-  const keep = (text: string) => queueMicrotask(() => chat.setText(text));
+  const keep = (text: string) => {
+    keeping.current = true;
+    queueMicrotask(() => (chat.setText(text), (keeping.current = false)));
+  };
+  /** The field is empty for a moment: its words come back. */
+  const keeping = useRef(false);
   /** While Claude asks, only an answer goes out. */
   const first = (text: string) => (say("Answer Claude first. Your words stay here."), keep(text));
 
@@ -190,7 +195,7 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   const has = chat.text.trim() !== "" || chat.chips.length > 0;
   const draft = useRef<{ id: string | null; before: boolean }>({ id: null, before: false });
   if (draft.current.id !== gate.id) draft.current = { id: gate.id, before: gate.id !== null && has };
-  else if (!has) draft.current.before = false;
+  else if (!has && !keeping.current) draft.current.before = false;
   const enterAnswers = !draft.current.before && chat.text.trim() !== "";
   /** `said`: from the button that names it. */
   const onSubmit = (text: string, said = false) => {
