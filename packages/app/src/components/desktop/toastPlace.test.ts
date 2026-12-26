@@ -38,6 +38,14 @@ test("a big dialog: the room above it, else below, else beside", () => {
   assert.equal(placeToasts(base({ overlays: [full] })).place, "beside");
 });
 
+test("a drawer at the trailing edge, as tall as the window: before it, never over its title", () => {
+  const p = placeToasts(base({ vw: 1000, vh: 700, sidebar: undefined, overlays: [box(390, 8, 602, 684)] }));
+  assert.deepEqual(p, { place: "beside", vars: { "--na-toast-top": "108px", "--na-toast-width": "353px", "--na-toast-left": "29px" } });
+  const wide = placeToasts(base({ vw: 860, vh: 600, sidebar: undefined, overlays: [box(250, 8, 602, 584)] }));
+  assert.deepEqual([wide.place, wide.vars["--na-toast-left"], wide.vars["--na-toast-width"]], ["beside", "8px", "234px"]);
+  assert.equal(placeToasts(base({ vw: 760, vh: 600, sidebar: undefined, overlays: [box(150, 8, 602, 584)] })).place, "above");
+});
+
 test("a small dialog in the middle leaves the corner free", () => {
   assert.equal(placeToasts(base({ sidebar: undefined, overlays: [box(490, 300, 460, 220)] })).place, "trail");
 });

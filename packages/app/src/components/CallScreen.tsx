@@ -3,7 +3,7 @@ import { AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { callLevel, endCall, interruptCall, muteCall, resumeCall, useCall } from "../lib/call";
-import { type CallHold, type CallNotice, callSubtitle } from "../lib/callState";
+import { type CallHold, type CallNotice, callSubtitle, errorNote } from "../lib/callState";
 import { closeSettings } from "../lib/settingsRoute";
 import { usePlatform } from "../lib/store";
 import { CallAudioToggle } from "./CallAudioToggle";
@@ -19,7 +19,9 @@ export function CallScreen() {
   }, [call.on]);
   // A call that ended on its own (models missing, connection lost) says why.
   useEffect(() => {
-    if (call.error) toast(call.error, { tone: "danger" });
+    if (!call.error) return;
+    const { title, detail } = errorNote(call.error);
+    toast(title, { tone: "danger", detail });
   }, [call.error]);
   return createPortal(
     <AnimatePresence>

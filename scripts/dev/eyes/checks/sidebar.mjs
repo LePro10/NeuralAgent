@@ -1,7 +1,7 @@
 // The sidebar: pages, workspaces and their agents, the menus of its rows, search, Add workspace, the account.
 import { readFileSync } from "node:fs";
 import { connect, sleep } from "../../lib.mjs";
-import { FLOAT, comesAsOne, rest } from "./shell.mjs";
+import { FLOAT, comesAsOne, inPlace, leaves, rest } from "./shell.mjs";
 
 const NAV = ".na-side__nav";
 /** The row with this name: its value, and what a click on it aims at. */
@@ -222,7 +222,8 @@ export const cases = [
       await menu(e, t, "short-lived");
       await e.click("Remove…");
       await sleep(500);
-      await e.click("Remove");
+      const way = await leaves(e, t, () => e.click("Remove"));
+      t.ok(inPlace(way), `the question flies to a row that goes: ${JSON.stringify(way)}`);
       await t.until(async () => (await names(e)).join() === before.join(), "it is not gone");
       await rest(e, t);
       t.ok(await e.js(`return !!document.querySelector(".na-sheet, .na-ws:not([data-ws-behind])")`), "nothing is on screen after it");
