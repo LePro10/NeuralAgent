@@ -136,10 +136,6 @@ export const cases = [
     name: "the first menu: New agent opens with its rows, closes with Escape and by a click beside it",
     fresh: true,
     async run(e, t) {
-      // (A mouse press beside a menu also reaches what lies there: over a chat that is words, on the Agents page
-      // it was "Start Claude Code in wall", and the cases after this one had a fifth agent.)
-      await e.click("landing-site");
-      await sleep(600);
       for (const close of [() => e.key("escape"), () => e.click("xy=700,700")]) {
         await e.click("New agent");
         await t.until(() => e.js(`const m = document.querySelector('.fg-poured.is-ready [role="menu"]'); return !!m && m.querySelectorAll('[role="menuitem"]').length >= 5 && !document.querySelector(".fg-poured.is-flying")`), "the menu does not open");
@@ -148,6 +144,27 @@ export const cases = [
         await close();
         await rest(e, t);
       }
+    },
+  },
+  {
+    name: "a click that closes a menu starts nothing: not the button below it, and the next click counts",
+    fresh: true,
+    async run(e, t) {
+      const agents = () => e.js(`return document.querySelectorAll(".fg-shell__sidebar [data-session], .fg-shell__sidebar .fg-sessions__row").length`);
+      const at = await e.js(`const b = [...document.querySelectorAll(".na-desk__page button")].find((x) => /^Start /.test(x.getAttribute("aria-label") ?? x.innerText) && x.checkVisibility()); if (!b) return null; const r = b.getBoundingClientRect(); return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)];`);
+      t.ok(at, "no button that starts an agent on this page");
+      const [was, before] = [await agents(), await e.js(PLACE)];
+      await e.click("New agent");
+      await t.until(() => e.js(`return !!document.querySelector('.fg-poured.is-ready [role="menu"]') && !document.querySelector(".fg-poured.is-flying")`), "the menu does not open");
+      await e.js(`window.__heard = []; for (const k of ["pointerdown", "mousedown", "mouseup", "click"]) document.addEventListener(k, () => window.__heard.push(k));`);
+      await e.click(`xy=${at.join()}`);
+      await rest(e, t);
+      await sleep(1200);
+      t.equal(await e.js(`return window.__heard.join()`), "", "the page heard the click");
+      t.equal(await agents(), was, "agents in the sidebar");
+      t.equal((await e.js(PLACE)).at, before.at, "the page");
+      await e.click("landing-site");
+      await t.until(() => e.js(`return !!document.querySelector("${FRONT}")`), "the next click is lost");
     },
   },
   {
