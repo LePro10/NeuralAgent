@@ -1505,4 +1505,4 @@ Supersedes D108 and the website part of D102.
   visitor's system. The questions moved to `/features/#faq`. One command renders every picture.
 - **Alternatives rejected**: the running app on the start page (1.5 MB, a different picture on every
   device); a stage that sticks while you scroll; cards or drawings instead of the app; a theme switch.
-- **Costs**: about ten minutes of rendering after a visible change of the app.
+- **Costs**: 10 to 25 minutes of rendering after a visible change of the app.

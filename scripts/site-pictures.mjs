@@ -1,7 +1,7 @@
 // Every picture and film of the website, rendered from the real app (its /demo/ frame) and the demo's own site (public/demo/house).
 // Run it after every visible change of the app, from the repo root:
 //
-//   pnpm site:pictures                 everything (about ten minutes: films are taken frame by frame)
+//   pnpm site:pictures                 everything (10 to 25 minutes by the load of the machine: films are taken frame by frame)
 //   pnpm site:pictures stills cards    only these groups: film | stills | cards; or a name: film-window-light
 //   BASE=http://localhost:5305 ...     use a Vite that already runs (default: its own on 5291; edits do not disturb that one)
 //
@@ -159,7 +159,8 @@ async function film(browser, base, camera, look) {
   await page.screenshot({ path: join(dir, "end.png") });
   await page.context().close();
   const out = join(MEDIA, `${name}.mp4`);
-  run("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", join(dir, "list.txt"), "-t", String(STORY.end), "-vf", "fps=60,scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-tune", "animation", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "-an", out]);
+  // The colours are named on both sides (JPEG is BT.601, a film BT.709): the film must not differ from the pictures around it.
+  run("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", join(dir, "list.txt"), "-t", String(STORY.end), "-vf", "fps=60,scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos+accurate_rnd+full_chroma_int:in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-tune", "animation", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "-an", out]);
   console.log(`  ${name}.mp4 ${(statSync(out).size / 1024) | 0} KB`);
   webp(join(dir, "start.png"), `${camera}-start-${look}`);
   webp(join(dir, "end.png"), `${camera}-end-${look}`);
@@ -196,16 +197,18 @@ const STILLS = [
   { name: "chat-ask", camera: { view: "phone", w: 360, h: 780, dpr: 3, q: "" }, scene: "ask", go: { agent: "claude-house" } },
   // The question card of the window by itself (the security page).
   { name: "ask-card", camera: { ...VIEWS.window, dpr: 3 }, scene: "ask", crop: questionCard },
+  // The project on the phone: what the agents changed.
+  { name: "phone-files", camera: VIEWS.phone, scene: "review" },
   // Four agents side by side in their terminals.
   { name: "grid", camera: { ...VIEWS.window, q: "" }, scene: "grid" },
 ];
 
-/** In the page: the question card without its frame: its own padding stays around the words. */
+/** In the page: where the whole question card stands, with the field under it. */
 function questionCard() {
   let el = [...document.querySelectorAll("button")].find((b) => /^Allow/.test(b.textContent.trim()));
-  while (el && !/wants to/.test(el.textContent)) el = el.parentElement;
+  while (el && !(/wants to/.test(el.textContent) && el.querySelector("textarea, input[type=text], [contenteditable]"))) el = el.parentElement;
   const r = el.getBoundingClientRect();
-  return { x: Math.round(r.x) - 14, y: Math.round(r.y) - 14, width: Math.round(r.width) + 28, height: Math.round(r.height) + 28 };
+  return { x: r.x, y: r.y, width: r.width, height: r.height, radius: getComputedStyle(el).borderRadius };
 }
 
 async function stills(browser, base) {
@@ -218,8 +221,8 @@ async function stills(browser, base) {
       await settle(page);
       const png = join(TMP, `${s.name}.png`);
       const clip = s.crop && (await page.evaluate(s.crop));
-      if (clip) console.log(`  ${s.name}: ${clip.width} x ${clip.height}`);
-      await page.screenshot({ path: png, clip: clip || undefined });
+      if (clip) console.log(`  ${s.name}: ${clip.width} x ${clip.height}, corners ${clip.radius}`);
+      await page.screenshot({ path: png, clip: clip ? { x: clip.x, y: clip.y, width: clip.width, height: clip.height } : undefined });
       await page.context().close();
       webp(png, `${s.name}-${look}`);
     }

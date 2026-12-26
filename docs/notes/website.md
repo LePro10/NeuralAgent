@@ -30,7 +30,7 @@ three agents on its website (Fix the login, Add dark mode, Make it work on phone
 
 ## Pictures, film and share cards
 ```
-pnpm site:pictures                      # everything, about ten minutes; needs ffmpeg and cwebp
+pnpm site:pictures                      # everything, 10 to 25 minutes; needs ffmpeg and cwebp
 pnpm site:pictures stills cards         # only these; or film, or one name: film-window-light, grid, og
 ```
 `scripts/site-pictures.mjs` opens the real app in the demo's frame, moves its clock by hand and takes it
