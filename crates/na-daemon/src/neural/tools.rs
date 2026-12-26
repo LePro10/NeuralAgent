@@ -448,8 +448,9 @@ impl Core {
             let risky = !safe
                 && (unseen || guard::destructive_command(&command).is_some() || p.plan.as_deref().and_then(guard::destructive).is_some());
             if yes && (risky || lasting || why.is_some()) && !confirmed {
-                // No Allow for what the user could not read there either.
-                if unseen {
+                // No Allow for what the user could not read there either: a part is missing, or the
+                // dialog's text reaches the most that is read off the screen.
+                if p.cut == Some(true) || p.tool.is_none() && p.title.lines().count() >= 48 {
                     self.neural_attention(sid, na_protocol::AttentionKind::Waiting, "Asks for a yes on its own screen");
                     return fail(
                         "Not all of this request can be seen, so nobody can allow it here. Tell the user to answer it on the agent's screen.",

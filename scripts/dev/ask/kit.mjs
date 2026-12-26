@@ -116,8 +116,8 @@ export function plan(md = "# Do it\n\n1. Delete things\n2. Rest") {
 export function ask(q, options) {
   return { id: id(), tool: { name: "AskUserQuestion", input: { questions: [{ question: q, header: "Pick", multiSelect: false, options: options.map((label) => ({ label, description: `About ${label}` })) }] } }, lines: ["←  ☐ Pick   ✔ Submit  →", "", q, ""], options: [...options, "Type something.", "Chat about this"] };
 }
-export function other(name, input, head, seen) {
-  return { id: id(), tool: { name, input }, lines: [head, "", ...seen.map((x) => "  " + x), "", "Do you want to proceed?"], options: ["Yes", NO] };
+export function other(name, input, head, seen, extra = {}) {
+  return { id: id(), tool: { name, input }, lines: [head, "", ...seen.map((x) => "  " + x), "", "Do you want to proceed?"], options: ["Yes", NO], ...extra };
 }
 
 // ── the page ──

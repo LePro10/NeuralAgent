@@ -2,12 +2,16 @@
 // lost somebody's words. Each case does what a person does, and looks at the keys the CLI got.
 //
 //   CLAUDE_CONFIG_DIR=/tmp/na-ask-cli/claude node scripts/dev/env.mjs up --home /tmp/na-ask --port 1476
-//   node scripts/dev/ask/check.mjs [press|show|sizes|covers|options|drafts|words|places|more|hands] [--engine chromium|webkit] [--only a,b]
+//   node scripts/dev/ask/check.mjs [press|show|sizes|covers|options|drafts|words|places|more|hands|neural] [--engine chromium|webkit] [--only a,b]
 //   node scripts/dev/ask/check.mjs phone            (Chromium with touch)
 //   node scripts/dev/ask/check.mjs protocol         (no browser: what the daemon refuses)
 //
 // Exit code 1 when a case fails. README: "A yes to an agent".
+import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { DEV } from "../lib.mjs";
 import * as k from "./kit.mjs";
 
 const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { engine: { type: "string", default: "chromium" }, only: { type: "string" } } });
@@ -1281,6 +1285,55 @@ const GROUPS = {
     },
   },
 
+  // ── what Neural may answer by itself, and what its own card says ──
+  neural: {
+    async "a yes that is more than this once is the owner's"() {
+      const bad = [];
+      for (const option of ["Yes, and use auto mode", "Yes, clear context and use auto mode", "Yes, allow reading from /work/app during this session", "Yes, and don't ask again for npm commands"]) {
+        await k.fresh(p, sid);
+        const t = Date.now();
+        await open(bash("npm test", { options: ["Yes", option, NO] }));
+        const asked = await neural("2");
+        if (k.answers(sid, t).length || !asked?.title.includes(option)) bad.push([option, asked?.title, k.answers(sid, t)]);
+        await deny();
+      }
+      return { ok: !bad.length, got: bad };
+    },
+    async "a plain yes to something harmless is Neural's"() {
+      const t = Date.now();
+      await open(bash("npm test"));
+      const asked = await neural("1");
+      await sleep(600);
+      return { ok: !asked && yes(t).length === 1, got: { asked: asked?.title, answers: k.answers(sid, t) } };
+    },
+    async "Neural's card names the tool, like the card in the chat"() {
+      await open(other("mcp__files__delete", { path: "/Users/me/Documents" }, "Tool use", ["files - delete (MCP)", "path: /Users/me/Documents"], { options: ["Yes", "Yes, and always allow delete", NO] }));
+      const asked = await neural("Yes, and always");
+      const card = await neuralCard();
+      const t = card ? await card.innerText() : asked?.detail ?? "";
+      await deny();
+      await k.show(p, S.one.id);
+      return { ok: !!asked && (card ? /use delete from files/ : /mcp__files__delete/).test(t) && t.includes("/Users/me/Documents"), got: t };
+    },
+    async "Neural's card leads to the end of a long command first"() {
+      const t = Date.now();
+      await open(bash(SHAPES.tall.join("\n")));
+      await neural("1");
+      const card = await neuralCard();
+      if (!card) return await deny(), { ok: true };
+      await card.scrollIntoViewIfNeeded();
+      await sleep(900);
+      const button = (name) => card.getByRole("button", { name, exact: true });
+      const before = { allow: await button("Allow").isVisible(), end: await button("Show the end").isVisible() };
+      if (before.end) await button("Show the end").click();
+      await sleep(1200);
+      await button("Allow").click();
+      await sleep(1500);
+      await k.show(p, S.one.id);
+      return { ok: !before.allow && before.end && yes(t).length === 1, got: { before, answers: k.answers(sid, t) } };
+    },
+  },
+
   phone: {
     async "every phone, the keyboard open too"() {
       return whole(S.one, [[390, 844], [360, 780], [360, 500], [360, 420], [360, 360], [320, 300], [740, 340]]);
@@ -1405,6 +1458,58 @@ const GROUPS = {
 };
 
 /** What the daemon does by itself: the same for every client, an older phone app included. */
+// ── Neural with a scripted model (fake-llm.mjs): it answers the agent the way the model says ──
+const llm = { since: 0, port: Number(k.PORT) + 10_000 };
+async function neuralModel() {
+  const rules = `${k.HOME}/neural-rules.json`;
+  const choices = ["1", "2", "Yes, and always"];
+  writeFileSync(rules, JSON.stringify(choices.map((choice) => ({ user: `answer the agent with ${choice}$`, call: { name: "answer_agent", args: { agent: sid.slice(0, 6), choice } } }))));
+  const child = spawn(process.execPath, [join(DEV, "fake-llm.mjs")], { env: { ...process.env, FAKE_LLM_PORT: String(llm.port), FAKE_LLM_SCRIPT: rules }, stdio: "ignore" });
+  process.on("exit", () => child.kill());
+  await deny();
+  const c = await k.connect(k.HOME, { subscribe: true });
+  await c.req("settings_set", { settings: { ...c.state().settings, llm: { provider: "ollama", base_url: `http://127.0.0.1:${llm.port}/v1`, model: "fake", call_model: "" } } });
+  await c.req("orch_clear");
+  c.close();
+  await sleep(500);
+}
+/** Asks Neural to answer the dialog with `choice`. Its card, or null when it answered by itself. */
+async function neural(choice) {
+  llm.since = Date.now() - 2000;
+  const c = await k.connect(k.HOME);
+  await c.req("orch_send", { text: `answer the agent with ${choice}` });
+  c.close();
+  for (let i = 0; i < 25; i++) {
+    await sleep(200);
+    const x = (await pending()).at(-1);
+    if (x || k.answers(sid, llm.since).length) return x ?? null;
+  }
+  return null;
+}
+/** What Neural waits for a yes to (a new connection: the state it greets with). */
+async function pending() {
+  const c = await k.connect(k.HOME, { subscribe: true });
+  const list = c.state()?.orchestrator?.neural?.pending ?? c.state()?.neural?.pending ?? [];
+  c.close();
+  return list;
+}
+/** Its card, or null while Neural's page is shelved (lib/archive.ts). */
+async function neuralCard() {
+  const page = p.getByRole("button", { name: /^Neural\b/ }).first();
+  if (!(await page.count())) return console.log("skip (Neural's page is shelved)"), null;
+  await page.click();
+  const card = p.locator(".fg-ask", { hasText: "Needs your approval" }).last();
+  await card.waitFor({ timeout: 6000 });
+  await sleep(1200);
+  return card;
+}
+async function deny() {
+  const list = await pending();
+  const c = await k.connect(k.HOME);
+  for (const x of list) await c.req("neural_confirm", { id: x.id, allow: false }).catch(() => {});
+  c.close();
+}
+
 async function protocol() {
   const c = await k.connect(k.HOME, { subscribe: true });
   const act = (action) => c.req("cv_action", { sid, action }).then(() => "ok", () => "refused");
@@ -1525,6 +1630,7 @@ else {
         else s.send(m);
       });
     });
+  if (group === "neural") await neuralModel();
   const app = (globalThis.app = await k.openApp({ engine: phone ? "chromium" : o.engine, dev, ws: S.one.id, before }));
   p = app.p;
   kb = p.keyboard;
