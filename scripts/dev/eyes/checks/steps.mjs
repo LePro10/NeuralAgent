@@ -107,7 +107,7 @@ export const cases = [
       try {
         w.say(`Watch this line, ${k}.`);
         await there(e, t, `Watch this line, ${k}`);
-        const seen = await t.frames(see(`topOf(".cc-say p", ${JSON.stringify(k)})`), async () => {
+        const timed = await t.frames(see(`((y) => (y === null ? null : [y, performance.now()]))(topOf(".cc-say p", ${JSON.stringify(k)}))`), async () => {
           for (let i = 0; i < 8; i++) {
             const id = w.call("Bash", { command: `echo ${k}-${i}` });
             await sleep(180);
@@ -118,8 +118,9 @@ export const cases = [
           await sleep(200);
           w.say(`All done. ${LONG}`);
         }, 900);
+        const seen = timed.map(([y]) => y);
         t.ok(rises(seen), `the line came down: ${way(seen)}`);
-        t.ok(leap(seen) < 0.97, `one frame took ${(leap(seen) * 100).toFixed(0)} % of a way up: ${way(seen)}`);
+        t.ok(leap(timed) < 0.97, `one frame took ${(leap(timed) * 100).toFixed(0)} % of a way up: ${way(seen)}`);
       } finally {
         await w.rest();
       }

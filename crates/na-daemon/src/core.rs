@@ -1029,6 +1029,10 @@ impl Core {
 
         let sid = session.id.clone();
         let weak = Arc::downgrade(self);
+        // A CLI that ends at once must not be heard before the session is known: nobody would note that it ended.
+        let known = Arc::new(Mutex::new(()));
+        let not_yet = known.lock();
+        let heard = known.clone();
         let pty = Pty::spawn(
             Spawn {
                 program: launch.program,
@@ -1040,6 +1044,7 @@ impl Core {
                 rows: session.rows,
             },
             move |note| {
+                drop(heard.lock());
                 if let Some(core) = weak.upgrade() {
                     core.on_note(&sid, note);
                 }
@@ -1078,6 +1083,7 @@ impl Core {
             },
         );
         self.emit(Event::SessionUpsert { session: session.clone() });
+        drop(not_yet);
 
         if let (Some(p), false) = (prompt, launch.prompt_in_args) {
             // CLIs without a prompt argument: type it once the TUI is up.
@@ -1734,6 +1740,32 @@ fn slug(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_program_that_ends_at_once_is_seen_to_end() {
+        use serde_json::{from_value, json};
+        let root = std::env::temp_dir().join(format!("na-core-test-{}-{}", std::process::id(), rand::random::<u32>()));
+        std::fs::create_dir_all(&root).unwrap();
+        let env = crate::env::LoginEnv { vars: Default::default(), shell: "/bin/sh".into(), home: root.clone() };
+        let core = super::Core::load(crate::paths::Paths { root: root.clone() }, env);
+        let w = json!({ "id": "w", "name": "w", "path": root, "approved": true, "pinned": false, "order": 0, "created_at": 0 });
+        core.emit(super::Event::WorkspaceUpsert { workspace: from_value(w).unwrap() });
+        let p = json!({ "id": "p", "name": "p", "engine": "custom", "command": "/bin/ls", "args": ["--nope"], "env": {}, "icon": "x", "builtin": false });
+        core.emit(super::Event::ProfilesSet { profiles: vec![from_value(p).unwrap()] });
+        let ids: Vec<_> = (0..40)
+            .map(|_| core.session_start(from_value(json!({ "workspace_id": "w", "profile_id": "p" })).unwrap()).unwrap().id)
+            .collect();
+        let running = || core.read(|s| ids.iter().filter(|i| s.sessions[*i].alive).count());
+        for _ in 0..100 {
+            if running() == 0 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert_eq!(running(), 0, "ended, and nobody noticed");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     #[test]
     fn the_notice_says_what_the_dialog_asks() {
         let t = "agent ready\nstep 8\n\nWould you like to run the following command?\n\n$ rm -rf build";

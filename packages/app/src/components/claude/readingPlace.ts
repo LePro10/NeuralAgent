@@ -39,6 +39,8 @@ export class ReadingPlace {
   private left = 0;
   private top = 0;
   private wrote: number | null = null;
+  /** What the engine made of it: where the words were painted. */
+  private seen = 0;
   /** Where the view stood while a render was prepared. */
   private before: number | null = null;
   private room = 0;
@@ -84,13 +86,17 @@ export class ReadingPlace {
    * far it scrolls, and rounded down that pulled every line down by one. What fits into what is held stays as it is: a
    * wheel that runs into that pixel would get another one each time.
    */
-  private hold(px: number, over: boolean) {
-    const fits = over && px <= this.tall + 0.5 && px > this.tall - 2;
-    const tall = fits ? this.tall : px || over ? Math.ceil(px) + 1 : 0;
+  private hold(px: number, over: boolean, top = 0) {
     this.room = px;
-    if (tall === this.tall) return;
-    this.tall = tall;
-    this.p.room.style.height = `${tall}px`;
+    const { view, room } = this.p;
+    const set = (tall: number) => {
+      if (tall === this.tall) return;
+      this.tall = tall;
+      room.style.height = `${tall}px`;
+    };
+    const tall = px || over ? Math.ceil(px) + 1 : 0;
+    if (!over || px > this.tall + 0.5 || px <= this.tall - 2) set(tall);
+    else if (px > this.tall - 1 && view.scrollHeight - view.clientHeight < top) set(tall);
   }
 
   private pad() {
@@ -159,14 +165,17 @@ export class ReadingPlace {
     };
     const a = place(b);
     if (a.pinned !== model.pinned) a.pinned ? model.pin() : model.read();
-    this.hold(a.room, end > 0);
-    if (Math.abs(view.scrollTop - a.top) >= 0.5) {
+    // Words that stay, stay on the very pixel they were painted on, whichever way the engine rounded.
+    const pixel = Math.round(this.seen + a.top - top);
+    const goal = a.pinned && !a.by && Math.abs(pixel - a.top) < 1 ? pixel : a.top;
+    this.hold(a.room, end > 0, goal);
+    if (Math.abs(view.scrollTop - goal) >= 0.5) {
       model.programmatic(performance.now());
-      view.scrollTop = a.top;
+      view.scrollTop = goal;
     }
     // At the very end the engine has the last word (it scrolls whole pixels): what it made of it is where the
     // words are, and where they stay when room is held.
-    const got = view.scrollTop;
+    const got = (this.seen = view.scrollTop);
     this.wrote = this.top = a.pinned && !a.room && Math.abs(got - a.top) < 1 ? got : a.top;
     const most = client * TRAVEL;
     // (By what is seen, whole pixels: half a pixel too far is a twitch at the start.)
@@ -231,8 +240,8 @@ export class ReadingPlace {
     const top = view.scrollTop;
     if (this.wrote !== null && Math.abs(top - this.wrote) < 1) return;
     this.wrote = null;
-    this.top = top;
-    if (this.room) this.hold(Math.max(0, top - this.end()), this.end() > 0);
+    this.top = this.seen = top;
+    if (this.room) this.hold(Math.max(0, top - this.end()), this.end() > 0, top);
     this.look();
   }
 

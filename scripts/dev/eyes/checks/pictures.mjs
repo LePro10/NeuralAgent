@@ -43,7 +43,8 @@ export const cases = [
       w.user(`Look at this, ${k}.`);
       w.say(`Above it, ${k}. ${LONG}`);
       await there(e, t, `Above it, ${k}`);
-      const seen = await t.frames(see(`(() => { const a = all(".cc-say p", ${JSON.stringify(`Above it, ${k}`)}).at(-1); const b = all(".cc-say p", ${JSON.stringify(`Below it, ${k}`)}).at(-1); return a ? [a.getBoundingClientRect().top, b ? b.getBoundingClientRect().top - a.getBoundingClientRect().top : null] : null; })()`), () => {
+      // (Both are read in one go: a glide goes on by the clock between two reads that are apart.)
+      const seen = await t.frames(see(`(() => { const a = all(".cc-say p", ${JSON.stringify(`Above it, ${k}`)}).at(-1); const b = all(".cc-say p", ${JSON.stringify(`Below it, ${k}`)}).at(-1); if (!a) return null; const [y, z] = [a, b ?? a].map((x) => x.getBoundingClientRect().top); return [y, b ? z - y : null]; })()`), () => {
         w.picture(`/tmp/${k}.png`, png(1200, 700, (x, y) => [x % 256, y % 256, (x * y) % 256, 255]));
         w.say(`Below it, ${k}. ${LONG}`);
       }, 1800);
