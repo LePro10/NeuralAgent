@@ -6,19 +6,21 @@ import { useEffect, useState } from "react";
 import { copyWithToast } from "../../lib/clipboard";
 import { dictationTime, wordCount } from "../../lib/dictations";
 import { useHostVoice } from "../../lib/host";
+import { useKept } from "../../lib/kept";
 import { useClient, usePlatform } from "../../lib/store";
 import type { Dictation, VoiceApi, VoiceStatus } from "../../lib/voice";
 import { Actions, Controls, Stack, useConfirm } from "./kit";
+import { KEPT } from "./warm";
 
 /** The voice engine's state, live. */
 export function useVoiceStatus(api: VoiceApi | null | undefined): VoiceStatus | null {
-  const [status, setStatus] = useState<VoiceStatus | null>(null);
+  const [status, setStatus] = useKept<VoiceStatus>(useClient(), KEPT.voice);
   useEffect(() => {
-    if (!api) return setStatus(null);
+    if (!api) return;
     api.status().then(setStatus, () => {});
     return api.onStatus(setStatus);
-  }, [api]);
-  return status;
+  }, [api, setStatus]);
+  return api ? status : null;
 }
 
 export function DictationHistory() {
@@ -26,7 +28,7 @@ export function DictationHistory() {
   const platform = usePlatform();
   const { api } = useHostVoice(client, platform.voice);
   const status = useVoiceStatus(api);
-  const [list, setList] = useState<Dictation[] | null>(null);
+  const [list, setList] = useKept<Dictation[]>(client, KEPT.dictations);
   const [confirm, confirming] = useConfirm();
   const idle = status?.activity === "idle";
   const latest = status?.last_text;
@@ -41,7 +43,7 @@ export function DictationHistory() {
     return () => {
       live = false;
     };
-  }, [api, idle, latest]);
+  }, [api, idle, latest, setList]);
 
   if (!api?.history) return <EmptyState icon={<MicIcon />} size="sm" title="Not available" description="Open NeuralAgent on the computer to see its dictations." />;
   if (!list)
@@ -52,14 +54,14 @@ export function DictationHistory() {
         </div>
       </SettingsGroup>
     );
-  if (list.length === 0) return <EmptyState icon={<MicIcon />} size="sm" title="Nothing yet" description="Your last 50 dictations are kept here, only on this computer." />;
+  if (list.length === 0) return <EmptyState icon={<MicIcon />} size="sm" title="Nothing yet" description="Your last 50 dictations, kept on the computer." />;
 
   const remove = async (id: string) => {
     try {
       await api.deleteDictation?.(id);
-      setList((l) => l?.filter((d) => d.id !== id) ?? l);
+      setList(list.filter((d) => d.id !== id));
     } catch (e) {
-      toast(`Could not delete: ${String(e)}`, { tone: "danger" });
+      toast("The dictation was not deleted. Try again.", { tone: "danger" });
     }
   };
   const clear = () =>
@@ -107,7 +109,7 @@ function DictationItem({ d, onCopy, onDelete }: { d: Dictation; onCopy: () => vo
       </div>
       <p className={full ? "na-set-note__text" : "na-set-note__text na-set-note__text--clamp"}>{d.text}</p>
       {long && (
-        <Button size="sm" variant="plain" onClick={() => setFull(!full)}>
+        <Button className="na-set-note__more" size="sm" variant="plain" onClick={() => setFull(!full)}>
           {full ? "Show less" : "Show all"}
         </Button>
       )}

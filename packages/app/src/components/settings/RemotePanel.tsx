@@ -3,10 +3,13 @@
 // show their own page instead (`platform.account`).
 import type { AuditEntry, RemoteDevice, RemotePairCode, RemoteState } from "@neuralagent/protocol";
 import { Avatar, Badge, Banner, Button, SettingRow, SettingsGroup, Spinner, TextArea } from "fluid-goo";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useKept } from "../../lib/kept";
+import { reachText, relayLost } from "../../lib/remoteWords";
 import { useClient, useDaemon, usePlatform } from "../../lib/store";
 import { ago } from "../../lib/time";
-import { Actions, Block, Stack, SwitchRow, Value, fail, useConfirm, useSettings } from "./kit";
+import { Actions, Block, Fold, Stack, SwitchRow, Value, fail, useConfirm, useSettings } from "./kit";
+import { KEPT, askAudit } from "./warm";
 
 export function RemotePanel() {
   const remote = useDaemon((c) => c.state?.remote);
@@ -51,16 +54,15 @@ function SignIn({ remote }: { remote: RemoteState }) {
   return (
     <>
       <Banner tone="info" variant="material" title="Use your agents from your phone">
-        Remote access is invite-only. Sign in to ask for it; once approved, your phone and any browser signed in to the same account can see and steer the agents on this computer. Everything between them
-        is end-to-end encrypted.
+        Remote access is by invitation. Once you are approved, your phone and any browser with your account can see and steer the agents here, end-to-end encrypted.
       </Banner>
       {remote.error && <Banner tone="warning">{remote.error}</Banner>}
       {waiting && (
         <Banner tone="neutral" icon={<Spinner />} title="Finish signing in in your browser">
-          This page goes on by itself.
+          Then come back here.
         </Banner>
       )}
-      <SettingsGroup title="Request access" footer="Signing in opens your browser. Nothing on this computer changes until you are approved.">
+      <SettingsGroup title="Request access" footer="Signing in opens your browser.">
         <Block>
           <TextArea label="Why do you want access? (optional)" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={500} minRows={2} placeholder="A sentence helps us say yes." />
           <Actions>
@@ -95,18 +97,18 @@ function Account({ remote }: { remote: RemoteState }) {
   const act = useAct();
   const [confirm, confirming] = useConfirm();
   const approved = !["pending", "denied", "blocked"].includes(remote.status);
-  const s = STATUS[remote.status];
+  const s = STATUS[relayLost(remote) ? "offline" : remote.status];
   const name = remote.account?.name || remote.account?.email || "Signed in";
   return (
     <>
       {remote.status === "pending" && (
         <Banner tone="warning" title="Waiting for approval">
-          Your request was sent. You get an email, and this page unlocks by itself, as soon as it is approved.
+          You get an email as soon as your request is approved.
         </Banner>
       )}
       {remote.status === "denied" && (
         <Banner tone="danger" title="Not approved">
-          This request was not approved. NeuralAgent keeps working on this computer as before.
+          NeuralAgent keeps working on this computer as before.
         </Banner>
       )}
       {remote.status === "blocked" && (
@@ -114,7 +116,7 @@ function Account({ remote }: { remote: RemoteState }) {
           This account cannot use remote access.
         </Banner>
       )}
-      {remote.error && approved && <Banner tone="warning">{remote.error}</Banner>}
+      {remote.error && approved && !relayLost(remote) && <Banner tone="warning">{remote.error}</Banner>}
 
       <SettingsGroup>
         <div className="na-set-account">
@@ -131,7 +133,7 @@ function Account({ remote }: { remote: RemoteState }) {
           <SwitchRow
             anchor="enable"
             label="Remote access"
-            description={remote.paused ? "Disconnected on this computer" : "Phones and browsers can reach this computer"}
+            description={reachText(remote)}
             keywords={["disconnect", "pause"]}
             checked={!remote.paused}
             onChange={(enabled) => void act({ m: "remote_enable", p: { enabled } })}
@@ -145,7 +147,7 @@ function Account({ remote }: { remote: RemoteState }) {
       {approved && <Activity />}
 
       {remote.fingerprint && (
-        <SettingsGroup title="Security" footer="Compare this code with the one shown when a phone connects for the first time.">
+        <SettingsGroup title="Security" footer="A phone shows the same code when it connects for the first time.">
           <SettingRow label="This computer's key" control={<Value mono>{remote.fingerprint}</Value>} />
         </SettingsGroup>
       )}
@@ -186,6 +188,14 @@ function AddPhone({ disabled }: { disabled: boolean }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [code]);
+  // Its button goes with the row or the code: the keyboard goes on to the one that takes its place.
+  const box = useRef<HTMLDivElement>(null);
+  const showing = !!code && code.until > now;
+  const before = useRef(showing);
+  useEffect(() => {
+    if (before.current !== showing) box.current?.querySelector<HTMLElement>("[data-open] button")?.focus({ preventScroll: true });
+    before.current = showing;
+  }, [showing]);
   const left = code ? Math.max(0, Math.round((code.until - now) / 1000)) : 0;
   const create = async () => {
     const pair = await act<RemotePairCode>({ m: "remote_pair" });
@@ -195,17 +205,19 @@ function AddPhone({ disabled }: { disabled: boolean }) {
     }
   };
   return (
-    <SettingsGroup data-setting="pair" title="Add a phone" footer="The code works once, for two minutes, and only for this account. Or sign in on the phone with the same account.">
-      {code && left > 0 ? (
+    <div ref={box}>
+    <SettingsGroup data-setting="pair" title="Add a phone" footer="Or sign in on the phone with the same account.">
+      <Fold open={showing}>
         <div className="na-set-qr">
           {/* The daemon renders the QR (black on white, readable in any theme). */}
-          <div className="na-set-qr__code" dangerouslySetInnerHTML={{ __html: code.pair.svg }} />
-          <p className="na-set-qr__hint">Scan with your phone's camera · {left} s left</p>
+          <div className="na-set-qr__code" dangerouslySetInnerHTML={{ __html: code?.pair.svg ?? "" }} />
+          <p className="na-set-qr__hint">Scan it with the phone's camera · works once, {left} s left</p>
           <Button size="sm" variant="soft" onClick={() => setCode(null)}>
             Done
           </Button>
         </div>
-      ) : (
+      </Fold>
+      <Fold open={!showing}>
         <SettingRow
           label="Show a code to scan"
           description={code ? "That code expired." : disabled ? "Available while remote access is online." : undefined}
@@ -216,8 +228,9 @@ function AddPhone({ disabled }: { disabled: boolean }) {
             </Button>
           }
         />
-      )}
+      </Fold>
     </SettingsGroup>
+    </div>
   );
 }
 
@@ -265,7 +278,7 @@ function FilesHome() {
   if (!settings || !supported || platform.kind !== "desktop") return null;
   const on = settings.remote_files_home === true;
   return (
-    <SettingsGroup title="Files" footer="Phones always see the files of approved projects. Desktop, Documents and Downloads are never opened in the background.">
+    <SettingsGroup title="Files" footer="Phones always see the files of approved projects.">
       <SwitchRow
         anchor="home"
         label="Home folder on phones"
@@ -296,13 +309,13 @@ const ACTIONS: Record<string, string> = {
 /** The audit log: what phones, browsers and Neural did here. */
 function Activity() {
   const client = useClient();
-  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
+  const [entries, setEntries] = useKept<AuditEntry[]>(client, KEPT.audit);
   const [all, setAll] = useState(false);
   useEffect(() => {
     let live = true;
     const load = () =>
-      void client.req({ m: "audit_list", p: { limit: 100 } }).then(
-        (r) => live && setEntries(r as AuditEntry[]),
+      void askAudit(client).then(
+        (r) => live && setEntries(r),
         () => {},
       );
     load();
@@ -311,14 +324,13 @@ function Activity() {
       live = false;
       clearInterval(t);
     };
-  }, [client]);
+  }, [client, setEntries]);
   if (!entries) return null;
   const shown = all ? entries : entries.slice(0, 8);
   return (
     <SettingsGroup
       data-setting="activity"
       title="Activity"
-      footer={entries.length ? "What phones, browsers and Neural did on this computer. Refused actions are listed too." : "Nothing yet. What phones, browsers and Neural do on this computer shows up here."}
     >
       {shown.map((a, i) => (
         <SettingRow
@@ -329,7 +341,7 @@ function Activity() {
         />
       ))}
       {entries.length > 8 && !all && <SettingRow label={`Show all ${entries.length}`} onClick={() => setAll(true)} />}
-      {entries.length === 0 && <SettingRow label="No activity yet" disabled />}
+      {entries.length === 0 && <SettingRow label="Nothing yet" description="What phones and browsers do on this computer shows up here" />}
     </SettingsGroup>
   );
 }

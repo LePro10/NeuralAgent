@@ -5,6 +5,7 @@
 import { EDGE_LIGHTS, FLUID_ACCENTS, RUN_BAR_LIGHTS, fluidAccentColor, haptic, setAiLight, setFluidPrefs, useFluidPrefs, useLayoutMode, type EdgeLight, type RunBarLight } from "@neuralagent/ui";
 import { ArrowClockwiseIcon, Button, CircleLefthalfFilledIcon, ColorPicker, Glass, MoonIcon, PencilIcon, SegmentedControl, SettingRow, SettingsGroup, Slider, StopFillIcon, SunIcon } from "fluid-goo";
 import { WALLPAPERS, useWallpaper } from "@neuralagent/ui";
+import { useState } from "react";
 import { usePlatform } from "../../lib/store";
 import { useTheme, type Appearance } from "../../lib/theme";
 import { useZoom, ZOOM_STEPS } from "../../lib/zoom";
@@ -61,10 +62,10 @@ function GlassSample() {
   return (
     <div className="na-set-glass" aria-hidden>
       <div className="na-set-glass__text">
-        <p className="na-set-glass__me">Why does the login test fail?</p>
-        <p>The token expires before the second request. I moved the refresh in front of it and ran the tests.</p>
-        <p className="na-set-glass__code">✓ auth.test.ts — 14 passed</p>
-        <p>Everything is green. Want me to commit it?</p>
+        <p className="na-set-glass__me">Why does the login test fail? It worked before the last change.</p>
+        <p>The token expires before the second request, so the refresh now comes first. I ran all of the tests again.</p>
+        <p className="na-set-glass__code">✓ auth.test.ts, session.test.ts, cart.test.ts, checkout.test.ts: 14 passed</p>
+        <p>Everything is green.</p>
       </div>
       <Glass radius="lg" className="na-set-glass__menu na-float">
         <span>
@@ -158,11 +159,10 @@ export function AppearancePanel() {
         />
       </SettingsGroup>
 
-      <SettingsGroup title="AI light" footer="Shows what an agent is doing. “Only alerts” keeps it for agents that need you or failed.">
+      <SettingsGroup data-setting="light" title="AI light" footer="Shows what an agent is doing.">
         <LightPreview light={light} />
         {phone && (
           <SelectRow stack
-            anchor="light"
             label="Status island"
             description="Over an agent's terminal"
             keywords={["glow", "light", "island", "status", "rgb", "apple intelligence"]}
@@ -174,7 +174,7 @@ export function AppearancePanel() {
         <SelectRow stack
           anchor="light-edge"
           label="Pane edge"
-          description="The screen's edge on a phone"
+          description={phone ? "The edge of the screen" : undefined}
           keywords={["glow", "light", "edge", "border", "window", "needs you", "alerts", "rgb", "apple intelligence"]}
           value={light.window}
           options={EDGE_OPTIONS}
@@ -200,13 +200,16 @@ export function AppearancePanel() {
 /** Desktop: how big everything is drawn (the window's zoom), with the shortcuts that change it. */
 function InterfaceSize() {
   const { scale, setScale } = useZoom();
+  // Only its number follows the hand: the window takes the size when it lets go, or the slider would move under it.
+  const [held, setHeld] = useState<number | null>(null);
+  const shown = held ?? Math.round(scale * 100);
   const mod = navigator.userAgent.includes("Mac") ? "⌘" : "Ctrl ";
   const min = Math.round(ZOOM_STEPS[0]! * 100);
   const max = Math.round(ZOOM_STEPS.at(-1)! * 100);
   return (
     <SettingsGroup
       title="Interface size"
-      footer={`Text and controls in this window, on this computer only. Also ${mod}+ and ${mod}−, ${mod}0 for 100%, ${mod.trim()} with the scroll wheel, or a pinch.`}
+      footer={`Also ${mod}+ and ${mod}−, and ${mod}0 for 100%.`}
     >
       <SettingRow
         data-setting="zoom"
@@ -214,8 +217,14 @@ function InterfaceSize() {
         keywords={["zoom", "scale", "text size"]}
         control={
           <span className="na-set-controls">
-            <Slider className="na-set-slider" aria-label="Interface size" min={min} max={max} step={10} ticks value={Math.round(scale * 100)} onValueChange={(v) => setScale(v / 100)} />
-            <Value>{Math.round(scale * 100)}%</Value>
+            <Slider className="na-set-slider" aria-label="Interface size" min={min} max={max} step={10} ticks value={shown}
+              onValueChange={setHeld}
+              onValueCommit={(v) => {
+                setHeld(null);
+                setScale(v / 100);
+              }}
+            />
+            <Value>{shown}%</Value>
             <Button size="sm" variant="soft" disabled={scale === 1} onClick={() => setScale(1)}>
               Reset
             </Button>

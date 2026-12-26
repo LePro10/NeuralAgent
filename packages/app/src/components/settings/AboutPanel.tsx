@@ -58,7 +58,7 @@ export function AboutPanel({ hostName }: { hostName: string | null }) {
             </>
           }
         >
-          {web ? "Reloading loads it; agents keep running." : "Agents keep running while the app updates."}
+          {u.installError ? "It did not install. This version keeps working." : "Your agents keep running."}
         </Banner>
       )}
       {(platform.updates || web) && <ThisDevice web={web} />}
@@ -78,7 +78,7 @@ export function AboutPanel({ hostName }: { hostName: string | null }) {
           icon={<MapIcon />}
           iconColor="green"
           label="Take the tour again"
-          description="A short walk through workspaces, agents, the orange light and the phone"
+          description="A short walk through the app"
           keywords={["onboarding", "intro", "help", "guide"]}
           onClick={requestTour}
         />
@@ -113,10 +113,10 @@ function ThisDevice({ web }: { web: boolean }) {
       title={web ? "On this device" : "Updates"}
       footer={
         web
-          ? "This page comes from agent.neuralhub.dev; a newer version is offered here as soon as it is out."
+          ? "A newer version is offered here as soon as it is out."
           : behind
-            ? `The background service still runs ${svc!.version}. It keeps your agents running and switches to ${u.current} by itself as soon as no agent or terminal is running.`
-            : "Installing an update restarts the app window only: the background service and every agent keep running."
+            ? `The background service switches to ${u.current} as soon as no agent or terminal is running.`
+            : "An update restarts only the window. Your agents keep running."
       }
     >
       {u.installing ? (
@@ -125,14 +125,8 @@ function ThisDevice({ web }: { web: boolean }) {
         </div>
       ) : (
         <SettingRow
-          label={u.offer ? "Update available" : u.checkedAt && !u.error ? "Up to date" : "Updates"}
-          description={
-            u.error
-              ? `Could not check: ${u.error}`
-              : u.checkedAt
-                ? `Checked at ${time(u.checkedAt)}; checks again by itself every few minutes`
-                : "Checks by itself a few seconds after start and every few minutes"
-          }
+          label={u.installError ? "The update did not install" : u.error ? "Could not check for updates" : u.offer ? "Update available" : u.checkedAt ? "Up to date" : "Updates"}
+          description={u.installError ? <span className="na-set-mono">{u.installError}</span> : u.error ? "The update server did not answer. It is asked again by itself." : u.checkedAt ? `Checked at ${time(u.checkedAt)}` : undefined}
           keywords={["update", "check", "version", "upgrade"]}
           control={
             <Button size="sm" variant="soft" loading={u.checking} onClick={() => void checkNow()}>
@@ -144,7 +138,7 @@ function ThisDevice({ web }: { web: boolean }) {
       {!web && (
         <SettingRow
           label="Background service"
-          description={svc?.error ?? undefined}
+          description={svc?.error ? <span className="na-set-mono">{svc.error}</span> : undefined}
           control={
             <Controls>
               {status}
@@ -182,8 +176,7 @@ function HostUpdates({ hostName }: { hostName: string }) {
         data-setting="host-updates"
         title={`On ${hostName}`}
         footer={
-          `Installing updates the NeuralAgent app on ${hostName} and restarts it; agents keep running. This page reloads by itself once the computer runs the new version.` +
-          (behind ? ` The service still runs ${info.service} and switches over once no agent works.` : "")
+          `An update restarts only the window on ${hostName}. Your agents keep running.` + (behind ? ` The service switches over once no agent works.` : "")
         }
       >
         <SettingRow label="Version" control={<Value>{info?.current ?? "…"}</Value>} />
