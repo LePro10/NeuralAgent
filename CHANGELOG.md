@@ -26,6 +26,10 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
 - **Panes move as one.** Opening, closing, zooming, dragging and resizing glide once and together, chats and terminals stay as they are, and the cursor is in the pane you chose.
 - **The preview tells you what is going on:** when no server runs it says so and shows the page once one does. It no longer reloads when you split or resize, goes to any address you type, and Back, Forward and the app's shortcuts work inside the page.
+- **Files feels like Finder:** one line of controls, a list that keeps its place, arrow keys and letters, and links in a Markdown file open the file they name. What you type is kept until you save or discard it, also when you open another file, close the pane or quit the app.
+- **PDF, sound and film open in the desktop app.**
+- **Answering on the Agents page is safe and quick:** an answered row stays where it is until your mouse has left, so the next Allow never slides under it. Deny and Allow stand in the same order as in the chat.
+- Usage reads a long history once and then only what is new, and counts agents with a config folder of their own.
 - One list to start an agent, with fixed numbers; adding a workspace opens your folders right away.
 - The Agents page, Files, Usage, Settings and the phone app are tidier, with less boxing and fewer headings.
 - The app's logo now appears everywhere in the app, from the menu bar to the launch screen.
@@ -35,6 +39,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ### Fixed
 - **Letters typed quickly into a terminal** could arrive in another order when the computer was busy.
+- A question on the Agents page that was scrolled away can be answered again when it comes back.
+- "Show all of it" on a question that does not fit can be pressed.
 - Renaming an agent in the sidebar to a name with a space cut the name and sent the rest to that agent.
 - **Chats no longer get slower the longer the app is open**, with long conversations, pictures or many agents.
 - Zooming no longer stalls with more than twelve agents; closing and splitting panes no longer shrinks them.

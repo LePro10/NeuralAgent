@@ -102,6 +102,6 @@ test("Stop ends it between pieces", async () => {
 });
 
 test("progress words", () => {
-  assert.equal(uploadWords(0, 0), "0 B of 0 B · 100%");
-  assert.match(uploadWords(150 * 1024 * 1024, 300 * 1024 * 1024), /^150(\.0)? MB of 300(\.0)? MB · 50%$/);
+  assert.equal(uploadWords(0, 0), "0 bytes of 0 bytes · 100%");
+  assert.match(uploadWords(150e6, 300e6), /^150(\.0)? MB of 300(\.0)? MB · 50%$/);
 });
