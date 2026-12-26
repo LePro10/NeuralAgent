@@ -323,7 +323,7 @@ pub struct State {
     #[ts(as = "Option<NeuralState>", optional)]
     pub neural: NeuralState,
     /// Something went wrong with what the service keeps for the person (its saved state could not be
-    /// read, or cannot be saved): one plain sentence to show. Changes travel as a host notice of the
+    /// read, or cannot be saved), in plain words: a short headline sentence, then the rest. Changes travel as a host notice of the
     /// topic `trouble`, which older clients ignore; older daemons never set it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

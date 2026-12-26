@@ -57,6 +57,26 @@ async fn a_damaged_state_file_costs_nothing_older_than_the_last_start() {
     std::fs::remove_dir_all(&root).ok();
 }
 
+/// The service runs for weeks without a start.
+#[tokio::test]
+async fn the_copy_is_a_day_old_at_most() {
+    let root = root();
+    let last = root.join("state.last.json");
+    let core = test_core_in(root.clone());
+    workspace(&core, "one", &root);
+    core.save_if_dirty().unwrap();
+    workspace(&core, "two", &root);
+    core.save_if_dirty().unwrap();
+    assert!(!std::fs::read_to_string(&last).unwrap().contains("\"two\""), "not with every save");
+    let f = std::fs::File::options().write(true).open(&last).unwrap();
+    f.set_modified(std::time::SystemTime::now() - Duration::from_secs(25 * 3600)).unwrap();
+    workspace(&core, "three", &root);
+    core.save_if_dirty().unwrap();
+    std::fs::write(root.join("state.json"), "").unwrap();
+    assert_eq!(names(&test_core_in(root.clone())), ["one", "two", "three"]);
+    std::fs::remove_dir_all(&root).ok();
+}
+
 /// Back on an older version, which does not know a value the newer one wrote.
 #[tokio::test]
 async fn one_unknown_value_does_not_cost_the_rest() {

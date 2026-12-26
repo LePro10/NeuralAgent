@@ -1804,11 +1804,11 @@ stand-in for each address in the code only covers the addresses somebody thought
 - **In doubt it is there.** A check that could not be made counts as "there is something", never as "there is
   nothing": a worktree git cannot read is dirty, a file that cannot be read is not replaced. New files count also
   where the user's git hides them, and commits also where the agent left its branch.
-- **`state.json`**: every start that can read it keeps a copy (`state.last.json`). One that cannot be read is put
+- **`state.json`**: every start that can read it keeps a copy (`state.last.json`), renewed once a day. One that cannot be read is put
   aside as `state.unreadable-<time>.json`. If it is still JSON (written by a newer version, one odd value), what
   fits is taken from it, field by field: it is newer than the copy, and the copy may have the same value in it.
   Otherwise the copy is used. Alternative: refuse to start. Rejected: the agents and the phone need the service.
-- **The person hears it in one sentence** (`State.trouble`): a note that stays until OK, and Settings → System. It
+- **The person hears it in plain words** (`State.trouble`): a note that stays until OK, and Settings → System. It
   travels like Neural's state, as a host notice older clients ignore. A save that fails is tried again every five
   seconds and is mentioned after ten.
 - **Merge first, then end the agent**, then once more for what it wrote in its last moment. The folder is removed

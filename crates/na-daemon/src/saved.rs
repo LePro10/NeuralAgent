@@ -2,11 +2,12 @@
 //!
 //! - `state.json` that cannot be read is put aside (`state.unreadable-<time>.json`), never replaced.
 //!   What still fits is taken from it; else the copy of the last start that went well is used
-//!   (`state.last.json`).
+//!   (`state.last.json`; a day old at most).
 //! - The small files with keys and the sign-in are looked at once, at the start. After that nothing
 //!   is written over a file that cannot be read.
 //! - A save that fails is tried again until it works.
-//! - The person is told, in one sentence (`State::trouble`).
+//! - The person is told in plain words (`State::trouble`). The first sentence is the headline of a note:
+//!   it has room for about 35 characters.
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -21,8 +22,9 @@ use serde_json::{Value, json};
 use crate::core::Core;
 use crate::paths::write_private;
 
-/// The copy made at every start that could read the state.
+/// The copy made at every start that could read the state, and once a day after that.
 const LAST: &str = "state.last.json";
+const A_DAY: Duration = Duration::from_secs(24 * 3600);
 
 /// The files with keys and the sign-in, and what the person calls them.
 const KEYS: [(&str, &str); 3] =
@@ -51,26 +53,34 @@ pub fn state<T: Default + Serialize + DeserializeOwned>(root: &Path) -> (T, Opti
         Err(e) => e,
     };
     tracing::error!("state.json is not what it should be: {e}");
-    let kept = put_aside(&path);
-    let kept = kept.map(|n| format!(" The old file is kept as {n}.")).unwrap_or_default();
+    let kept = if put_aside(&path) { " The old file is kept." } else { "" };
     // Written by a newer version, or one value is off.
     if let Ok(v @ Value::Object(_)) = serde_json::from_slice(&bytes) {
         let (state, left_out) = what_fits(v);
         tracing::warn!("left out: {}", left_out.join(", "));
-        return (state, Some(format!("Part of your saved workspaces and settings could not be read and was left out.{kept}")));
+        return (
+            state,
+            Some(format!("Some saved data could not be read. It was left out; the rest of your workspaces and settings is here.{kept}")),
+        );
     }
     let last = root.join(LAST);
     let when = std::fs::metadata(&last).and_then(|m| m.modified()).ok();
     if let Ok(Some(b)) = read(&last)
         && let Ok(v @ Value::Object(_)) = serde_json::from_slice(&b)
     {
-        let when = when.map(|t| chrono::DateTime::<chrono::Local>::from(t).format(" from %b %-d, %H:%M").to_string()).unwrap_or_default();
-        return (
-            what_fits(v).0,
-            Some(format!("Your saved workspaces and settings could not be read. NeuralAgent went back to the copy{when}.{kept}")),
-        );
+        let when = when.map(|t| chrono::DateTime::<chrono::Local>::from(t).format(" as of %b %-d, %H:%M").to_string()).unwrap_or_default();
+        return (what_fits(v).0, Some(format!("Saved data could not be read. Your workspaces and settings are back{when}.{kept}")));
     }
-    (T::default(), Some(format!("Your saved workspaces and settings could not be read, so NeuralAgent started without them.{kept}")))
+    (T::default(), Some(format!("Saved data could not be read. NeuralAgent started without your workspaces and settings.{kept}")))
+}
+
+/// The service runs for weeks: a copy older than a day is replaced by what was just saved.
+pub fn copy(root: &Path, state: &[u8]) {
+    let last = root.join(LAST);
+    let fresh = std::fs::metadata(&last).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|age| age < A_DAY));
+    if !fresh && let Err(e) = write_private(&last, state) {
+        tracing::warn!("no copy of the state: {e:#}");
+    }
 }
 
 /// Looks at the other files once. One that is no JSON is put aside, so that nothing replaces it.
@@ -85,8 +95,7 @@ pub fn keys(root: &Path) -> Option<String> {
     };
     broken("neural.json");
     let lost: Vec<&str> = KEYS.iter().filter(|(name, _)| broken(name).is_some()).map(|(_, what)| *what).collect();
-    (!lost.is_empty())
-        .then(|| format!("Your saved {} could not be read and must be entered again. The old file is kept.", lost.join(" and ")))
+    (!lost.is_empty()).then(|| format!("Saved keys could not be read. Please enter again: {}. The old file is kept.", lost.join(", ")))
 }
 
 /// A JSON file that is about to be changed: empty when there is none, an error when it is there and
@@ -111,20 +120,17 @@ fn read(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
     }
 }
 
-/// Renames `name.json` to `name.unreadable-<time>.json`. The new name, if there was a file.
-fn put_aside(path: &Path) -> Option<String> {
-    let stem = path.file_stem()?.to_string_lossy().into_owned();
+/// Renames `name.json` to `name.unreadable-<time>.json`. Whether there is one now.
+fn put_aside(path: &Path) -> bool {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let time = chrono::Local::now().format("%Y%m%d-%H%M%S-%3f");
-    let name = format!("{stem}.unreadable-{time}.json");
-    match std::fs::rename(path, path.with_file_name(&name)) {
-        Ok(()) => Some(name),
-        Err(e) => {
-            if e.kind() != ErrorKind::NotFound {
-                tracing::error!("could not put {} aside: {e}", path.display());
-            }
-            None
-        }
+    let r = std::fs::rename(path, path.with_file_name(format!("{stem}.unreadable-{time}.json")));
+    if let Err(e) = &r
+        && e.kind() != ErrorKind::NotFound
+    {
+        tracing::error!("could not put {} aside: {e}", path.display());
     }
+    r.is_ok()
 }
 
 /// As much of `v` as a `T` takes, on top of an empty one, and the names of what it does not take.
@@ -234,7 +240,7 @@ impl Core {
                     }
                     s.failing = Some((since, now));
                     if now.duration_since(since) >= PATIENCE {
-                        s.now = Some(format!("Your latest changes cannot be saved{}. NeuralAgent keeps trying.", why(&e)));
+                        s.now = Some(format!("Changes are not being saved.{} NeuralAgent keeps trying.", why(&e)));
                     }
                 }
             }
@@ -248,8 +254,8 @@ impl Core {
 
 fn why(e: &anyhow::Error) -> &'static str {
     match e.chain().find_map(|c| c.downcast_ref::<std::io::Error>()).map(|e| e.kind()) {
-        Some(ErrorKind::StorageFull | ErrorKind::QuotaExceeded) => ": the disk is full",
-        Some(ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem) => ": its folder cannot be written to",
+        Some(ErrorKind::StorageFull | ErrorKind::QuotaExceeded) => " The disk is full.",
+        Some(ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem) => " Its folder cannot be written to.",
         _ => "",
     }
 }
@@ -326,7 +332,7 @@ mod tests {
         core.saved(t, full());
         assert_eq!(trouble(), None, "once is no news");
         core.saved(t + Duration::from_secs(12), full());
-        assert_eq!(trouble().as_deref(), Some("Your latest changes cannot be saved: the disk is full. NeuralAgent keeps trying."));
+        assert_eq!(trouble().as_deref(), Some("Changes are not being saved. The disk is full. NeuralAgent keeps trying."));
         core.saved(t + Duration::from_secs(17), Ok(()));
         assert_eq!(trouble(), None);
         std::fs::remove_dir_all(&core.paths.root).ok();

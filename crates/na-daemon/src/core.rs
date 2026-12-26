@@ -296,8 +296,9 @@ impl Core {
             })?
         };
         let saved = write_private(&crate::saved::path(&self.paths.root), &data);
-        if saved.is_err() {
-            self.inner.lock().dirty = true;
+        match &saved {
+            Ok(()) => crate::saved::copy(&self.paths.root, &data),
+            Err(_) => self.inner.lock().dirty = true,
         }
         saved
     }

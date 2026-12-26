@@ -1,6 +1,6 @@
 // Something went wrong with what the computer keeps for you (its saved state could not be read, or
-// cannot be saved): the service says so in one sentence (`State.trouble`), and it is shown as a note
-// that stays until you press OK. Once per device: the same sentence does not come back with every start.
+// cannot be saved): the service says so (`State.trouble`), and it is shown as a note
+// that stays until you press OK. Once per device: the same words do not come back with every start.
 import { toast, type ToastHandle } from "@neuralagent/ui";
 import { useEffect, useRef } from "react";
 import { useDaemon } from "./store";
