@@ -93,8 +93,10 @@ body,
 }
 
 /* What was last touched with the pointer and only gets the focus back (from a dialog that a key closed). */
-[data-na-touched] {
+[data-na-touched]:focus-visible {
   --fg-focus-ring-color: transparent;
+  --fg-focus-ring: 0 0 0 0 transparent;
+  --na-ring: 0 0 0 0 transparent;
 }
 
 /* fluid-goo gap: a context menu outlines what it opened on in the accent colour (square on a

@@ -111,8 +111,14 @@ export const cases = [
       await rest(e, t);
       await e.key("cmd+k");
       await t.until(async () => (await layers(e)).length, "no palette");
-      const seen = await t.frames(`const a = document.querySelector(".na-side__nav .fg-nav__item:focus-visible"); if (!a) return false; const p = document.createElement("i"); p.style.color = "var(--fg-focus-ring-color)"; a.append(p); const c = getComputedStyle(p).color; p.remove(); return !/, 0\\)$|\\/ 0\\)$|transparent/.test(c);`, () => e.key("escape"), 700);
+      const seen = await t.frames(`if (!document.activeElement.matches(".fg-nav__item")) return null; const r = (() => { ${RING} })(); return r.ok;`, () => e.key("escape"), 700);
       t.ok(!seen.some(Boolean), "a ring on the row");
+      // Tab from there, and back: now it has one.
+      await e.js(`[...document.querySelectorAll(".na-side__nav .fg-nav__item")].find((x) => x.innerText.startsWith("wall")).focus(); return true`);
+      await e.key("tab");
+      await e.key("shift+tab");
+      await sleep(300);
+      t.equal((await e.js(RING))?.ok, true, "a ring after Tab");
       await rest(e, t);
     },
   },

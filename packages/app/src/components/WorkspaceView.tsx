@@ -21,7 +21,7 @@ import { isAppShortcut } from "./TerminalView";
 import { NewTabDialog } from "./workspace/NewTab";
 import { DragGhost } from "./workspace/PaneDrag";
 import { RenameTabDialog } from "./workspace/RenameTab";
-import { closeMenus, layerWithKeys, walkingTabs } from "../lib/keyboard";
+import { closeMenus, focusField, layerWithKeys, walkingTabs } from "../lib/keyboard";
 import { useDaemon } from "../lib/store";
 import { takeRequest, useWorkspaceRequest } from "./workspace/requests";
 import { useSeen } from "./workspace/useSeen";
@@ -133,7 +133,8 @@ export const WorkspaceView = memo(function WorkspaceView({ workspaceId, front = 
     };
     const digit = /^Digit([1-9])$/.exec(e.code);
     const nth = digit ? order[Number(digit[1]) - 1] : undefined;
-    const f = digit ? (nth ? () => actionsFor(nth).focus() : null) : run[e.code];
+    // (It can be the one in use already while the keyboard is elsewhere, in the sidebar.)
+    const f = digit ? (nth ? () => (actionsFor(nth).focus(), nth === inUse(tab) && focusField(document.querySelector(`[data-pane-id="${CSS.escape(nth)}"]`))) : null) : run[e.code];
     if (!f) return;
     e.preventDefault();
     e.stopPropagation();
