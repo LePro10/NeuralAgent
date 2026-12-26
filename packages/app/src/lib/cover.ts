@@ -1,0 +1,21 @@
+// A layer that covers what is under it (a picture, a subagent's transcript, the terminal): the keyboard goes
+// into it and stays there, what it covers is out of reach, and afterwards the keyboard is where it was.
+import { useLayoutEffect, type RefObject } from "react";
+
+/** `under`: what lies under the layer now; `first`: what gets the keyboard; `back`: who has it afterwards when the old place is gone. */
+export function useCover(layer: RefObject<HTMLElement | null>, o: { under: () => Iterable<Element | null>; first?: () => HTMLElement | null; back?: () => HTMLElement | null }) {
+  useLayoutEffect(() => {
+    const was = document.activeElement as HTMLElement | null;
+    const covered = [...o.under()].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== layer.current && !el.inert);
+    for (const el of covered) el.inert = true;
+    (o.first?.() ?? layer.current)?.focus({ preventScroll: true });
+    return () => {
+      for (const el of covered) el.inert = false;
+      const at = document.activeElement;
+      // (Somebody else has taken it meanwhile: a next layer, another pane.)
+      if (at && at !== document.body && !layer.current?.contains(at)) return;
+      const to = was?.isConnected && was !== document.body ? was : o.back?.();
+      to?.focus({ preventScroll: true });
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+}

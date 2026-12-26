@@ -3,13 +3,14 @@
  * `CommandLine`, output as `TerminalOutput` in the step's well, a file change as `DiffView`
  * (fed with the CLI's own hunks so the line numbers are the file's), a checklist as `TodoList`.
  */
-import { CommandLine, DiffView, TerminalOutput, TodoList, ToolStep } from "fluid-goo";
-import { useMemo } from "react";
+import { Button, CommandLine, DiffView, TerminalOutput, TodoList, ToolStep } from "fluid-goo";
+import { useContext, useMemo } from "react";
 import { sourceOf, withoutSources } from "../../lib/cvImages";
 import { plainExact } from "../ask/exactText";
 import { useRel } from "./cwd";
 import type { Pic } from "./Images";
-import { changeHunks, inputOf, metaOf, str, todosOf, type Res, type Row, type Todo, type Use } from "./toolText";
+import { TasksContext } from "./Subagents";
+import { changeHunks, inputOf, isBackground, metaOf, str, todosOf, type Res, type Row, type Todo, type Use } from "./toolText";
 import { diffInput } from "./transcriptData";
 
 export { CwdContext, useRel } from "./cwd";
@@ -80,14 +81,17 @@ export function StepBody({ use, res, cwd }: { use: Use; res?: Res; cwd?: string 
   switch (use.name) {
     case "Bash": {
       const command = str(input.command);
+      const away = isBackground(res);
       return (
         <>
-          {command.includes("\n") || command.length > 100 ? (
+          {away || command.includes("\n") || command.length > 100 ? (
             <ToolStep.Input>
               <CommandLine command={command} cwd={cwd} copyable={false} />
             </ToolStep.Input>
           ) : null}
-          <Output text={meta?.stdout ?? res?.text ?? ""} stderr={meta?.stderr} error={res?.is_error} />
+          {/* (The CLI's note to Claude, "running in background with ID …", is not output.) */}
+          <Output text={meta?.stdout || (away ? "" : (res?.text ?? ""))} stderr={meta?.stderr} error={res?.is_error} />
+          {away && <LiveOutput id={use.id} />}
         </>
       );
     }
@@ -108,11 +112,23 @@ export function StepBody({ use, res, cwd }: { use: Use; res?: Res; cwd?: string 
       return (
         <>
           {keys.length > 0 && <ToolStep.Input values={Object.fromEntries(keys.map((k) => [k.replace(/_/g, " "), shown(input[k])]))} />}
-          {text && <Output text={text} error={res?.is_error} />}
+          {isBackground(res) ? <LiveOutput id={use.id} /> : text && <Output text={text} error={res?.is_error} />}
         </>
       );
     }
   }
+}
+
+/** The way to what a background command or monitor writes. */
+function LiveOutput({ id }: { id: string }) {
+  const { tasks, output } = useContext(TasksContext);
+  const task = tasks.find((t) => t.tool_use_id === id);
+  if (!output || !task?.output_file) return null;
+  return (
+    <Button variant="plain" size="sm" className="cc-live-output" onClick={() => output(task)}>
+      Show its output
+    </Button>
+  );
 }
 
 /** Whether `StepBody` would render something (a row without a body does not expand). */
