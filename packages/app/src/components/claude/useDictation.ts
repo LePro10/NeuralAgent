@@ -30,9 +30,25 @@ async function canWriteDown(client: DaemonClient): Promise<boolean> {
   return ready;
 }
 
+/**
+ * Has a recording written down. When that fails (the line is gone, the service restarts), `failed` gets a way to
+ * send the same recording once more: nobody has to say it all again.
+ */
+export async function writeDown(client: Pick<DaemonClient, "req">, audio: string, done: (words: string) => void, failed: (m: string, again: () => Promise<void>) => void): Promise<void> {
+  let words: string;
+  try {
+    words = (await client.req<TranscribeResult>({ m: "transcribe", p: { audio } })).text.trim();
+  } catch (e) {
+    return failed((e as Error).message || "Transcription failed", () => writeDown(client, audio, done, failed));
+  }
+  done(words);
+}
+
 export interface DictationTo {
   onText: (t: string) => void;
   onError: (m: string) => void;
+  /** The recording could not be written down. `again` sends it once more. */
+  onFailed: (m: string, again: () => void) => void;
   /** The words of a recording whose view is gone (another tab, a session that ended). They are never dropped. */
   onLate: (t: string) => void;
   /** The speech model is not on the computer: nothing was recorded. */
@@ -62,6 +78,11 @@ export function useDictation(client: DaemonClient, to: DictationTo) {
   const here = useRef(true);
   const say = useRef(to);
   say.current = to;
+  /** Recordings being written down: one tried again may run beside a new one. */
+  const writing = useRef(0);
+  const rest = useCallback(() => {
+    if (!take.current) setPhase(writing.current ? "writing" : "idle");
+  }, []);
 
   const stop = useCallback(async () => {
     clearTimeout(timer.current);
@@ -71,19 +92,25 @@ export function useDictation(client: DaemonClient, to: DictationTo) {
     const heard = mine.ctx !== undefined && mine.ctx.state === "running";
     close(mine);
     // (Taken back before it ran: there is nothing to say about it.)
-    if (!heard || !mine.chunks.length) return setPhase("idle"), void (heard && here.current && say.current.onError("Nothing was recorded."));
-    setPhase("writing");
-    try {
-      const res = await client.req<TranscribeResult>({ m: "transcribe", p: { audio: b64(mine.chunks) } });
-      const words = res.text.trim();
-      if (words) (here.current ? say.current.onText : say.current.onLate)(words);
-      else say.current.onError("Nothing was understood.");
-    } catch (e) {
-      say.current.onError((e as Error).message || "Transcription failed");
-    } finally {
-      setPhase("idle");
-    }
-  }, [client]);
+    if (!heard || !mine.chunks.length) return rest(), void (heard && here.current && say.current.onError("Nothing was recorded."));
+    const busy = async (work: () => Promise<void>) => {
+      writing.current++;
+      rest();
+      await work().finally(() => writing.current--);
+      rest();
+    };
+    await busy(() =>
+      writeDown(
+        client,
+        b64(mine.chunks),
+        (words) => {
+          if (words) (here.current ? say.current.onText : say.current.onLate)(words);
+          else say.current.onError("Nothing was understood.");
+        },
+        (m, again) => say.current.onFailed(m, () => void busy(again)),
+      ),
+    );
+  }, [client, rest]);
 
   const start = useCallback(async () => {
     const mine: Take = { over: false, chunks: [] };
@@ -94,7 +121,7 @@ export function useDictation(client: DaemonClient, to: DictationTo) {
       close(mine);
       if (take.current !== mine) return;
       take.current = null;
-      setPhase("idle");
+      rest();
     };
     try {
       if (!(await canWriteDown(client))) return drop(), say.current.onNoModel();
@@ -117,7 +144,7 @@ export function useDictation(client: DaemonClient, to: DictationTo) {
       drop();
       say.current.onError((e as Error).name === "NotAllowedError" ? "Microphone access was denied." : "No microphone available.");
     }
-  }, [client, stop]);
+  }, [client, stop, rest]);
 
   const end = useRef(stop);
   end.current = stop;
