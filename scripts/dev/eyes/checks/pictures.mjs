@@ -1,5 +1,5 @@
 // Pictures in the chat, the viewer over it, and the switch between chat and terminal.
-import { chat, LOOK, png, press, rises, scrollTo, still, way } from "../talk.mjs";
+import { chat, LOOK, png, press, rises, scrollTo, still, there, way } from "../talk.mjs";
 import { sleep } from "../../lib.mjs";
 
 const see = (what) => `${LOOK} return ${what};`;
@@ -22,6 +22,7 @@ async function gallery(e, t) {
   w.picture(`/tmp/${k}-icon.png`, png(48, 48, (x, y) => (Math.hypot(x - 24, y - 24) < 20 ? [16, 16, 20, 255] : [0, 0, 0, 0])));
   w.picture(`/tmp/${k}-broken.png`, Buffer.from("not a picture at all"));
   w.say(`Under the pictures, ${k}. ${LONG}`);
+  await there(e, t, `Under the pictures, ${k}`);
   await t.until(() => e.js(see(`all('[aria-label="Open ${k}-icon.png"] img').length === 1`)), "the pictures did not come");
   await sleep(700);
   const open = async (name) => {
@@ -41,7 +42,7 @@ export const cases = [
       const k = `load${Date.now() % 1e6}`;
       w.user(`Look at this, ${k}.`);
       w.say(`Above it, ${k}. ${LONG}`);
-      await sleep(700);
+      await there(e, t, `Above it, ${k}`);
       const seen = await t.frames(see(`(() => { const a = all(".cc-say p", ${JSON.stringify(`Above it, ${k}`)}).at(-1); const b = all(".cc-say p", ${JSON.stringify(`Below it, ${k}`)}).at(-1); return a ? [a.getBoundingClientRect().top, b ? b.getBoundingClientRect().top - a.getBoundingClientRect().top : null] : null; })()`), () => {
         w.picture(`/tmp/${k}.png`, png(1200, 700, (x, y) => [x % 256, y % 256, (x * y) % 256, 255]));
         w.say(`Below it, ${k}. ${LONG}`);
@@ -81,6 +82,26 @@ export const cases = [
         t.equal(await viewer(e), null, "the viewer");
         t.ok(await e.js(`return !document.getElementById("root").inert && ![...document.querySelectorAll(".cc-img")].some((x) => x.style.visibility === "hidden")`), "something was left behind");
         if (y !== null) t.ok(Math.abs((await e.js(see(`topOf(".cc-say p", "Under the pictures")`))) - y) < 1, "the chat moved under it");
+      }
+    },
+  },
+  {
+    name: "a picture of the reader's own message opens and goes back the same way",
+    async run(e, t) {
+      const w = await chat(e, t);
+      const k = `mine${Date.now() % 1e6}`;
+      w.user([{ type: "image", source: { type: "base64", media_type: "image/png", data: png(900, 600).toString("base64") } }, { type: "text", text: `What is this, ${k}?` }]);
+      w.say("A picture.");
+      await t.until(() => e.js(see(`!!all(".cc-prompt", ${JSON.stringify(k)}).at(-1)?.querySelector("img")?.complete`)), "it is not above the words");
+      await sleep(600);
+      for (let i = 0; i < 2; i++) {
+        const y = await e.js(see(`topOf(".cc-prompt__text", ${JSON.stringify(k)})`));
+        await press(e, ".cc-prompt .cc-img__open");
+        await t.until(() => viewer(e), "it did not open");
+        await sleep(400);
+        await e.key("escape");
+        await t.until(async () => !(await viewer(e)), "Escape did not close it");
+        t.ok(Math.abs((await e.js(see(`topOf(".cc-prompt__text", ${JSON.stringify(k)})`))) - y) < 1, "the chat moved under it");
       }
     },
   },

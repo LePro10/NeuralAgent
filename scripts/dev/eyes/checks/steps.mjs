@@ -1,5 +1,5 @@
 // What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrote.
-import { chat, LOOK, press, rises, scrollTo, still, way } from "../talk.mjs";
+import { chat, LOOK, press, rises, scrollTo, still, there, way } from "../talk.mjs";
 import { sleep } from "../../lib.mjs";
 
 const see = (what) => `${LOOK} return ${what};`;
@@ -42,8 +42,8 @@ export const cases = [
     async run(e, t) {
       const w = await chat(e, t);
       const rows = kinds(w);
-      for (let i = 0; i < 4; i++) w.say(`After it, ${i}: ${LONG}`);
-      await sleep(900);
+      for (let i = 0; i < 4; i++) w.say(`After it, ${rows[0]} ${i}: ${LONG}`);
+      await there(e, t, `${rows[0]} 3`);
       for (const r of rows) {
         await scrollTo(e, ROW, r, 300);
         await opens(e, t, r, "further up", r === rows[0] ? 2 : 1);
@@ -60,7 +60,7 @@ export const cases = [
         w.say(LONG);
         if (name === "Write") w.result(w.call("Write", { file_path: `/tmp/${k}.ts`, content: LINES }), "ok");
         else w.ran(`echo ${k}`, LINES);
-        await sleep(900);
+        await there(e, t, name === "Write" ? `${k}.ts` : `echo ${k}`);
         const seen = await t.frames(see(`topOf(${JSON.stringify(ROW)}, ${JSON.stringify(k)})`), () => press(e, ROW, k), 700);
         t.ok(rises(seen) && seen[0] - seen.at(-1) < 160, `it gave way by too much: ${way(seen)}`);
         const [row, bar] = await e.js(see(`[topOf(${JSON.stringify(ROW)}, ${JSON.stringify(k)}), S.closest(".cc-view").querySelector(".cc-dock").getBoundingClientRect().top]`));
@@ -84,6 +84,7 @@ export const cases = [
       w.say("And many edits.");
       for (let i = 0; i < 9; i++) w.result(w.call("Edit", { file_path: `/tmp/${k}-e${i}.ts`, old_string: "a", new_string: "b" }), i === 4 ? "<tool_use_error>String to replace not found in file.</tool_use_error>" : "ok", { error: i === 4 });
       w.say(`Under both, ${k}. ${LONG}`);
+      await there(e, t, `Under both, ${k}`);
       await e.click("Usage");
       await chat(e, t);
       await scrollTo(e, ROW, "Ran 9 commands", 200);
@@ -105,7 +106,7 @@ export const cases = [
       await w.busy();
       try {
         w.say(`Watch this line, ${k}.`);
-        await sleep(700);
+        await there(e, t, `Watch this line, ${k}`);
         const seen = await t.frames(see(`topOf(".cc-say p", ${JSON.stringify(k)})`), async () => {
           for (let i = 0; i < 8; i++) {
             const id = w.call("Bash", { command: `echo ${k}-${i}` });
@@ -135,8 +136,8 @@ export const cases = [
       const k = `serve${Date.now() % 1e6}`;
       w.user(`Start it, ${k}.`);
       w.background(`pnpm ${k}`, `ready on port 4173, ${k}\n`);
-      w.say("It runs.");
-      await sleep(900);
+      w.say(`It runs, ${k}.`);
+      await there(e, t, `It runs, ${k}`);
       const row = await e.js(see(`all(${JSON.stringify(ROW)}, ${JSON.stringify(k)}).at(-1).innerText`));
       t.ok(/in the background/.test(row), `the row says: ${row}`);
       await press(e, ROW, k);
@@ -160,7 +161,7 @@ export const cases = [
       w.result(w.call("Edit", { file_path: `/tmp/${k}.ts`, old_string: "a", new_string: "b" }), "<tool_use_error>String to replace not found in file.</tool_use_error>", { error: true });
       w.say("And a plan.");
       w.plan(`# The way for ${k}\n\nFirst the form.`);
-      await sleep(900);
+      await there(e, t, `The way for ${k}`);
       const row = await e.js(see(`all(".fg-tool-step", ${JSON.stringify(`${k}.ts`)}).at(-1).innerText`));
       t.ok(!/[+−]1/.test(row), `the failed change says: ${row}`);
       await press(e, ROW, `The way for ${k}`);
@@ -175,7 +176,8 @@ export const cases = [
     async run(e, t) {
       const w = await chat(e, t);
       w.agents();
-      await sleep(1200);
+      w.say(`They all run, ${w.sid}.`);
+      await there(e, t, `They all run, ${w.sid}`);
       const layers = () => e.js(`return [...document.querySelectorAll(".cc-layer")].map((l) => l.querySelector(".cc-layer__title").innerText.replace(/\\s+/g, " "))`);
       const nameOf = `(document.activeElement?.innerText ?? "").trim()`;
       for (let round = 0; round < 2; round++) {
@@ -218,8 +220,8 @@ export const cases = [
       const k = `todo${Date.now() % 1e6}`;
       w.user(`Make a list, ${k}.`);
       w.result(w.call("TodoWrite", { todos: [{ content: `First ${k}`, activeForm: "Doing it", status: "in_progress" }, { content: "Second", activeForm: "Doing that", status: "pending" }] }), "ok");
-      w.say("There it is.");
-      await sleep(900);
+      w.say(`There it is, ${k}.`);
+      await there(e, t, `There it is, ${k}`);
       const shown = () => e.js(see(`all("li, [role=listitem]", "Second").some((x) => x.checkVisibility() && x.getBoundingClientRect().height > 0 && !x.closest("[inert]"))`));
       const was = await shown();
       await e.click("css=.cc-dock textarea");

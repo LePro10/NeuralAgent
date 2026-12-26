@@ -124,6 +124,12 @@ export async function chat(e, t, place = "landing-site", agent = "long") {
   return w;
 }
 
+/** Waits until these words are in the chat and have come to rest. */
+export async function there(e, t, words) {
+  await t.until(() => e.js(`${LOOK} return S.innerText.includes(${JSON.stringify(words)})`), `"${words}" did not come`, 8000);
+  await sleep(500);
+}
+
 /** Clicks the last element like that in the chat, where it is. */
 export async function press(e, css, text, o = {}) {
   const p = await e.js(`${LOOK} const el = all(${JSON.stringify(css)}, ${JSON.stringify(text)}).at(-1); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + Math.min(60, r.width / 2), r.top + Math.min(14, r.height / 2)]`);

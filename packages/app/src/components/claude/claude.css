@@ -96,7 +96,7 @@
   .cc-sentinel { height: 1px; flex: none; }
   .cc-older { margin-block-end: var(--fg-space-3); }
   .cc-transcript { flex: 1 0 auto; }
-  .cc-lead { padding-block-end: var(--fg-space-5); }
+  .cc-lead { padding-block-end: var(--fg-space-5); padding-inline-start: var(--fg-space-4); }
   .cc-activity { margin-block-start: var(--fg-space-3); }
 
   /* The pane's header floats over the conversation: `--cc-top` keeps the first line clear of it. */
@@ -119,6 +119,7 @@
 
   /* Ended before a word was said: what happened, its last words, the code. */
   .cc-over { display: flex; flex-direction: column; align-items: center; gap: var(--fg-space-2); max-width: 44ch; font-size: var(--fg-text-subhead); text-align: center; text-wrap: balance; user-select: text; }
+  .cc-over > p { color: var(--fg-label); }
   .cc-over > code { max-width: 100%; color: var(--fg-label-secondary); font-family: var(--fg-font-mono); font-size: var(--fg-text-footnote); overflow-wrap: anywhere; }
   .cc-over > span { color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); }
   /* What another agent wrote, or the summary: under its label, not in Claude's own ink. */
@@ -207,8 +208,10 @@
   .cc-transcript .fg-agent-turn__footer { display: flex; align-items: center; min-height: var(--fg-row-h); margin-block-start: 0; }
   .fg-agent-turn__body > :is(.fg-tool-step, .fg-cc-subagent, .fg-cc-subagent-group, .fg-ask-receipt) + :is(.cc-now, .fg-agent-turn__footer) { margin-block-start: calc(var(--fg-space-2) * -1); }
 
-  /* Claude's words come as one, in ink. */
-  .cc-say--comes { animation: cc-comes 200ms var(--fg-ease-out) backwards; }
+  /* Words that have just come: their bullets come with them, and no caret waits after an answer that is whole. */
+  .cc-say--comes li { animation: cc-comes 380ms cubic-bezier(.2, .7, .2, 1) backwards; }
+  .cc-say--comes .fg-agent-msg__caret { display: none; }
+  .cc-say--comes .fg-agent-msg__body > .fg-md :last-child::after { content: none; }
   @keyframes cc-comes { from { opacity: 0; } }
 
   /* (The panel cuts off what is over its edge, and that took the top of the ring around the first button.) */

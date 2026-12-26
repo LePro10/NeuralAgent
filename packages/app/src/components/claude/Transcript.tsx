@@ -126,17 +126,25 @@ const Media = memo(function Media({ use, res }: { use: Use; res?: Res }) {
   );
 });
 
+/** So long the colour front runs over words that have just come (`--fg-ai-t-front`). */
+const FRONT_MS = 1000;
+
 /**
- * Claude's words. They reach us a paragraph or an answer at a time, so there are no single words to
- * stream: what comes while the reader watches fades in as one, bullets and all, in ink. Copy under the
- * last text takes the whole answer, under any other one that text.
+ * Claude's words. They reach us a paragraph or an answer at a time: what comes while the reader watches
+ * has its short colour front once, bullets with their words, and is plain ink from then on. Copy under
+ * the last text takes the whole answer, under any other one that text.
  */
 function Say({ p, live, copy, all }: { p: Extract<Piece, { t: "text" }>; live: boolean; copy: boolean; all: string }) {
   const onLink = useExternalLinks();
   const watched = useContext(ViewContext).watched;
-  const [comes] = useState(() => live && !!watched?.current);
+  const [front, setFront] = useState(() => live && !!watched?.current);
+  useEffect(() => {
+    if (!front) return;
+    const t = setTimeout(() => setFront(false), FRONT_MS);
+    return () => clearTimeout(t);
+  }, [front]);
   return (
-    <AgentMessage data-entry={p.key} dir={textDir(p.text)} className={cx("cc-say", copy && "cc-say--copy", comes && "cc-say--comes")} copyText={copy ? all : undefined} onClickCapture={onLink}>
+    <AgentMessage data-entry={p.key} dir={textDir(p.text)} className={cx("cc-say", copy && "cc-say--copy", front && "cc-say--comes")} streaming={front} copyText={copy ? all : undefined} onClickCapture={onLink}>
       {p.text}
     </AgentMessage>
   );

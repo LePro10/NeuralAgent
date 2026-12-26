@@ -1,6 +1,7 @@
 // Reading a chat: nothing the reader did not ask for moves the words before them.
-import { chat, LOOK, press, rises, scrollTo, still, way } from "../talk.mjs";
-import { sleep } from "../../lib.mjs";
+import { chat, LOOK, press, rises, scrollTo, still, there, way, writer } from "../talk.mjs";
+import { connect, sleep } from "../../lib.mjs";
+import { readFileSync } from "node:fs";
 
 const see = (what) => `${LOOK} return ${what};`;
 const LINES = ".cc-say p, .cc-prompt__text, .fg-tool-step__row";
@@ -25,11 +26,12 @@ export const cases = [
     name: "new words at the end push the old ones up, once and softly; the last line always ends at the same place",
     async run(e, t) {
       const w = await chat(e, t);
-      w.user("Say three things.");
-      w.say(`First: ${LONG}`);
-      await sleep(900);
+      const k = `three${Date.now() % 1e6}`;
+      w.user(`Say three things, ${k}.`);
+      w.say(`First, ${k}: ${LONG}`);
+      await there(e, t, `First, ${k}`);
       const foot = await e.js(see(`all(".cc-say").at(-1).getBoundingClientRect().bottom`));
-      const seen = await t.frames(see(`topOf(".cc-say p", "First: ")`), async () => {
+      const seen = await t.frames(see(`topOf(".cc-say p", ${JSON.stringify(`First, ${k}`)})`), async () => {
         w.say(`Second: ${LONG}`);
         await sleep(500);
         w.say(`Third: ${LONG}`);
@@ -48,11 +50,12 @@ export const cases = [
     async run(e, t) {
       const w = await chat(e, t);
       w.user("A question to read while the next one runs.");
-      w.say(`Read this: ${LONG}`);
-      for (let i = 0; i < 4; i++) w.say(`More to read, ${i}: ${LONG}`);
-      await sleep(700);
-      await scrollTo(e, ".cc-say p", "Read this: ");
-      const seen = await t.frames(see(`topOf(".cc-say p", "Read this: ")`), async () => {
+      const k = `read${Date.now() % 1e6}`;
+      w.say(`Read this, ${k}: ${LONG}`);
+      for (let i = 0; i < 4; i++) w.say(`More to read, ${k} ${i}: ${LONG}`);
+      await there(e, t, `${k} 3`);
+      await scrollTo(e, ".cc-say p", `Read this, ${k}`);
+      const seen = await t.frames(see(`topOf(".cc-say p", ${JSON.stringify(`Read this, ${k}`)})`), async () => {
         w.user("The next question.");
         w.say(`An answer. ${LONG}`);
         await sleep(300);
@@ -88,11 +91,11 @@ export const cases = [
       const w = await chat(e, t);
       const words = `Unfold me ${Date.now()}`;
       w.user(`${words}\n${Array.from({ length: 40 }, (_, i) => `line ${i + 1}`).join("\n")}`);
-      await sleep(700);
+      await there(e, t, words);
       for (const place of ["at the end", "further up"]) {
         if (place === "further up") {
-          for (let i = 0; i < 4; i++) w.say(`Then ${i}: ${LONG}`);
-          await sleep(700);
+          for (let i = 0; i < 4; i++) w.say(`Then ${words} ${i}: ${LONG}`);
+          await there(e, t, `${words} 3`);
           await scrollTo(e, ".cc-prompt__text", words, 160);
         }
         for (const label of ["Show all", "Show less"]) {
@@ -112,8 +115,8 @@ export const cases = [
       w.ran("ls");
       w.say(`Under it: ${LONG}`);
       w.user("And one more.");
-      w.say(LONG);
-      await sleep(700);
+      w.say(`After ${words}. ${LONG}`);
+      await there(e, t, `After ${words}`);
       const fold = async (want) => {
         const seen = await t.frames(see(`topOf(".cc-prompt__text", ${JSON.stringify(words)})`), () => e.js(see(`(all(".fg-agent-turn", ${JSON.stringify(words)}).at(-1).querySelector(".fg-agent-turn__fold").click(), true)`)), 700);
         t.ok(still(seen), `the message moved between ${Math.min(...seen)} and ${Math.max(...seen)}`);
@@ -131,8 +134,8 @@ export const cases = [
     async run(e, t) {
       const w = await chat(e, t);
       w.user("Go back to this one.");
-      w.say("Yes.");
-      await sleep(700);
+      w.say("Yes, that one.");
+      await there(e, t, "Yes, that one.");
       const p = await e.js(see(`(() => { const r = all(".cc-prompt__text", "Go back to this one.").at(-1).getBoundingClientRect(); return [r.left + 40, r.top + 10]; })()`));
       for (let i = 0; i < 2; i++) {
         await e.cmd({ cmd: "mouse", type: "move", x: p[0], y: p[1] });
@@ -154,7 +157,7 @@ export const cases = [
       w.peer("api-server reviewer", "The tests need Node 22.");
       w.user("The story so far, in short.", { isCompactSummary: true });
       w.say("Back to work.");
-      await sleep(700);
+      await there(e, t, "Back to work.");
       const look = (css) => `(() => { const el = all(${css}).at(-1); return el ? [Math.round(el.getBoundingClientRect().left), getComputedStyle(el).color] : null; })()`;
       const [peer, own] = await e.js(see(`[${look('".cc-aside p", "Node 22"')}, ${look('".cc-say p", "Back to work"')}]`));
       t.ok(peer[0] > own[0] + 12 && peer[1] !== own[1], `it looks like Claude's own: ${peer} and ${own}`);
@@ -170,10 +173,47 @@ export const cases = [
     async run(e, t) {
       const w = await chat(e, t);
       w.say("الشرح هنا.\n\n- عنصر\n\n```ts\nconst a = 1;\n```");
-      await sleep(600);
+      await there(e, t, "الشرح");
       const [p, code] = await e.js(see(`(() => { const s = all(".cc-say", "الشرح").at(-1); return [s.querySelector("p"), s.querySelector("pre code, pre")].map((x) => { const r = document.createRange(); r.selectNodeContents(x); const [a, b] = [r.getClientRects()[0], s.getBoundingClientRect()]; return [a.left - b.left, b.right - a.right]; }); })()`));
       t.ok(p[1] < 4 && p[0] > 100, `the paragraph is ${p.map(Math.round)} px from the edges`);
       t.ok(code[0] < 40, "the code is not on its left");
+    },
+  },
+  {
+    name: "an agent that ended says why, and gives back the words that were not sent",
+    async run(e, t) {
+      await chat(e, t);
+      const { W } = JSON.parse(readFileSync(`${e.home}/stage.json`, "utf8"));
+      const c = await connect(e.home, { name: "eyes-chat", subscribe: true });
+      const made = [];
+      const start = async (profile_id) => {
+        const s = await c.req("session_start", { workspace_id: W["landing-site"], profile_id, cols: 100, rows: 32 });
+        made.push(s.id);
+        return s.id;
+      };
+      try {
+        const { env } = c.state().profiles.find((p) => p.id === "ask");
+        await c.req("profile_save", { profile: { id: "dies", name: "Dies", engine: "claude", command: "/bin/ls", args: ["--nope"], env, icon: "claude", builtin: false } });
+        await start("dies");
+        const said = await t.until(() => e.js(`return document.querySelector(".cc-over")?.innerText`), "it does not say why it ended", 8000);
+        t.ok(/stopped with an error/.test(said) && /usage: ls/.test(said) && /Exit code 1/.test(said), `it says: ${said}`);
+        const sid = await start("ask");
+        await t.until(() => e.js(`return [...document.querySelectorAll(".cc-lead")].some((l) => l.innerText.includes("I am ready"))`), "the second agent did not come", 8000);
+        await sleep(600);
+        await e.type("these words never went out");
+        await sleep(300);
+        writer(e, sid).ctl({ op: "exit" });
+        const left = await t.until(() => e.js(`return document.querySelector(".cc-unsent")?.innerText`), "the words are gone", 8000);
+        t.ok(/were not sent/.test(left) && /these words never went out/.test(left) && !/·/.test(left), `it says: ${left}`);
+        await e.click("css=.cc-unsent button");
+        await t.until(() => e.js(`return document.body.innerText.includes("Copied")`), "Copy did not say that it did");
+      } finally {
+        for (const id of made) await c.req("session_close", { id }).catch(() => {});
+        await c.req("profile_delete", { id: "dies" }).catch(() => {});
+        c.close();
+      }
+      await sleep(600);
+      t.equal(await e.js(`return document.querySelectorAll(".cc-over, .cc-unsent").length`), 0, "what was left behind");
     },
   },
 ];
