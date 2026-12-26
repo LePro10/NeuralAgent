@@ -58,8 +58,14 @@ export const writingNow = () => wrote !== null && performance.now() - wrote.at <
 
 /** Whatever `el` has for letters gets them. */
 export function focusField(el: Element | null | undefined) {
-  el?.querySelector<HTMLElement>(FIELD)?.focus({ preventScroll: true });
+  // (An agent's chat waits behind its terminal, with its field.)
+  const field = el && [...el.querySelectorAll<HTMLElement>(FIELD)].find((f) => !f.closest("[inert]"));
+  field?.focus({ preventScroll: true });
 }
+
+const CONTROL = "a, button, input, textarea, select, summary, iframe, [contenteditable], [role]:not([role=region], [role=group], [role=log], [role=presentation])";
+/** Something that has the keyboard only because it was clicked, or to scroll it (a turn, a block of code): nothing is typed or pressed there. */
+export const onlyRead = (el: Element) => !el.closest(".xterm") && !el.matches(CONTROL);
 
 const FRONT_PANE = ".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind]) .na-pane[data-focused]";
 /** The pane in front gets the keyboard. */

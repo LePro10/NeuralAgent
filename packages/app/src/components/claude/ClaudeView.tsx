@@ -70,6 +70,8 @@ export interface ClaudeViewProps {
   focused?: boolean;
   /** …and has the keyboard (default: `focused`; false while its wall is kept behind another, R19). */
   keys?: boolean;
+  /** It is what the pane shows (default), not kept behind the agent's terminal: then the terminal says how large it is. */
+  shown?: boolean;
   /** Stands where the prompt bar was once the agent has stopped. */
   ended?: ReactNode;
 }
@@ -86,7 +88,7 @@ export function ClaudeView(props: ClaudeViewProps) {
 
 const NO_CALLS: OpenCalls = new Map();
 
-function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }: ClaudeViewProps) {
+function Chat({ session, webgl, onFocus, focused = true, keys = focused, shown = true, ended }: ClaudeViewProps) {
   const sid = session.id;
   const client = useClient();
   const phone = useLayoutMode() === "phone";
@@ -176,7 +178,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
 
   // The CLI draws at a size that reads well while this view is the one in use.
   useEffect(() => {
-    if (!session.alive) return;
+    if (!session.alive || !shown) return;
     const fit = () => {
       if (document.visibilityState === "visible") client.req({ m: "term_resize", p: { sid, cols: VIEW_COLS, rows: VIEW_ROWS } }).catch(() => {});
     };
@@ -187,7 +189,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, ended }
       document.removeEventListener("visibilitychange", fit);
       window.removeEventListener("focus", fit);
     };
-  }, [client, sid, session.alive, session.started_at, terminal]);
+  }, [client, sid, session.alive, session.started_at, terminal, shown]);
 
   // ── what outlives the composer, and what Claude asks ──
   const chat = useChatSession({ sid, meta: conv.meta, busy: working, alive: session.alive, ready: conv.ready, phone, entries, area: root });
