@@ -20,6 +20,14 @@ Where the older sections below differ, this wins.
 - **Asking** (`Gate.tsx`, `asks.ts`, `components/ask/`): the command in full (scrolls when long), one card
   for all questions (answered at once through `answer_question`), a typed reason denies. When a press
   counts: D104.
+- **The card's row of answers** (`AskExtra.tsx`, `ask.css`): what a yes would also allow stands in the row of the buttons
+  (a portal into the kit's row), beside them or above them, never in the part that scrolls. The key's place on the main
+  button is kept on every card, so nothing moves when a pane gets the keyboard. A step that is asked about says "Wants
+  to run" (`openCalls`), never "Running". The prompt bar's own growth takes the words with it in the same frame
+  (`holdPlace.ts`, `bar`); only new output glides.
+- **New words** (`claude.css`, `.cc-say--comes`): two sheets slide over the text once, paper that uncovers and a light that
+  colours only the ink (`mix-blend-mode`); what covers a part of the chat uses `--cc-ground`.
+- **One column**: boxes from edge to edge of the prompt bar, all words 16 px inside (`claude.css`, `.cc-transcript`).
 - **Long chats** (`conversationStore.ts`, `bounded.ts`, `renderWindow.ts`, `anchor.ts`): 300 messages in
   memory, trimmed to 180, older ones load on scroll; only rows near the view are drawn; hidden panes
   pause. Check with `scripts/dev/chat-scroll.mjs`.
@@ -28,7 +36,7 @@ Where the older sections below differ, this wins.
   never `scrollTop` over time), `useStickToBottom.ts` wires it. Traps: WebKit lays out in the middle of a commit and
   cuts `scrollTop` off, so it is read while the render is prepared (`noted`); it scrolls whole pixels, so there is
   always one more than needed; a press counts as the reader's until something new comes. The phone shell scrolls
-  itself (`ShellScroll`, `anchor.ts`). Tests in the real window: `eyes/checks/{chat,steps,pictures}.mjs`.
+  itself (`ShellScroll`, `anchor.ts`). Tests in the real window: `eyes/checks/{chat,steps,permission,pictures}.mjs`.
 - **Background commands**: while one runs only the CLI's note to Claude names its output file
   (`cv_tasks::background_note`); the row says "in the background" and opens that output.
 - **Layers over a chat** (subagent, terminal, picture) use `lib/cover.ts`: keyboard in, what is under them out of
