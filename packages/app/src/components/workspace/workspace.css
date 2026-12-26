@@ -544,6 +544,14 @@
   max-width: 100%;
 }
 
+/* The prompt bar's paper: it stands in its place. */
+.na-pane__ended .fg-banner__surface {
+  padding-inline: 14px;
+  border-radius: 20px;
+  background: var(--na-paper-field);
+  box-shadow: inset 0 0 0 1px var(--na-line), var(--na-field-shadow);
+}
+
 /* ------------------------------------------------------------------ dragging a pane */
 .na-pane__lifted {
   position: absolute;
@@ -873,7 +881,8 @@ body[data-pane-drag] * {
   display: flex;
   height: 100%;
   overflow: auto;
-  padding: 16px;
+  padding: 6px 12px 12px;
+  scrollbar-width: none; /* A row cut by the edge says that it goes on. */
 }
 
 /* One pane alone lies under the window's toolbar. */

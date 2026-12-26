@@ -24,7 +24,12 @@ export function AgentRows({ agents, last, active, busy, onStart, "aria-labelledb
   const first = agents.some((p) => p.id === last) ? last : agents[0]?.id;
 
   useEffect(() => {
-    if (active && !walkingTabs()) list.current?.querySelector<HTMLElement>("[data-first]")?.focus({ preventScroll: true });
+    const row = active && !walkingTabs() ? list.current?.querySelector<HTMLElement>("[data-first]") : null;
+    if (!row) return;
+    row.focus({ preventScroll: true });
+    // In a small pane: what Enter would start is in sight. (Only its own list scrolls, never the wall.)
+    const box = row.closest<HTMLElement>(".na-launch");
+    if (box) box.scrollTop += Math.max(0, row.getBoundingClientRect().bottom + 12 - box.getBoundingClientRect().bottom);
   }, [active, first]);
 
   // The arrows walk the list; its owner listens for the numbers (`numberOf`).

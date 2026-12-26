@@ -50,12 +50,11 @@ export const cases = [
     name: "split and close: once, together, nothing built again, keyboard in the right pane",
     async run(e, t) {
       await go(e, t, "Applications");
+      await t.until(() => e.js(`return !!document.querySelector("${FRONT} .xterm-screen")`), "no terminal here");
       const before = await tiles(e);
       const last = before.at(-1);
       await e.click(`xy=${last[1] + 100},${last[2] + 200}`);
       await mark(e);
-      const text = await e.js(`return document.querySelector("${FRONT} .xterm-rows, ${FRONT} .xterm-screen") && true`);
-      t.ok(text, "no terminal here");
       onceTogether(t, await t.frames(LOOK, () => e.key("cmd+d"), 900), "split");
       await rest(e, t);
       const now = await tiles(e);
@@ -190,6 +189,82 @@ export const cases = [
       await rest(e, t);
       t.equal(await tiles(e), before, "the wall after Enter on the divider");
       t.equal(await unmarked(e), 0, "panes built again by the divider");
+    },
+  },
+  {
+    name: "a stopped agent: its line stands where the prompt bar was, whole at every width; Restart keeps the words",
+    async run(e, t) {
+      await go(e, t, "wall");
+      const before = await tiles(e);
+      const [id, x, y, w] = before[2];
+      const pane = `[data-pane-id="${id}"]`;
+      await e.click(head(before[2]), { button: "right" });
+      await sleep(400);
+      await e.click("Stop");
+      await t.until(() => e.js(`return document.querySelector('${pane} .na-pane__ended')?.innerText.includes("The agent has stopped")`), "it does not say that the agent has stopped");
+      const fits = () => e.js(`const b = document.querySelector('${pane} .fg-banner__surface').getBoundingClientRect(); const p = document.querySelector('${pane}').getBoundingClientRect(); const r = [...document.querySelectorAll('${pane} .na-pane__ended button')].pop().getBoundingClientRect(); const clip = document.querySelector('${pane} .fg-banner').getBoundingClientRect(); return b.height <= clip.height + 1 && r.bottom <= Math.min(b.bottom, p.bottom) && r.right <= p.right && r.left >= p.left && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("button") !== null`);
+      await sleep(500);
+      t.ok(await fits(), "the line does not fit");
+      await e.do(`drag:xy=${x + w + 4},${y + 200}>xy=${x + 185},${y + 200}`);
+      await rest(e, t);
+      await sleep(400);
+      t.ok(await fits(), "Restart is out of reach in a narrow pane");
+      await e.do(`dbl:xy=${x + (await tiles(e)).find((b) => b[0] === id)[3] + 4},${y + 200}`);
+      await rest(e, t);
+      const seen = await t.frames(`return !!document.querySelector('${pane} .cc-body')?.innerText.includes("All 14 tests pass")`, () => e.click(`css=${pane} .na-pane__ended button`), 2500);
+      t.ok(seen.every(Boolean), `Restart emptied the chat in ${seen.filter((f) => !f).length} of ${seen.length} frames`);
+      await t.until(() => e.js(`return document.activeElement.matches('${pane} .fg-composer__input')`), "the keyboard is not in the restarted agent's prompt bar");
+    },
+  },
+  {
+    name: "back from a zoom the other panes are complete in their first frame",
+    async run(e, t) {
+      await go(e, t, "wall");
+      const before = await tiles(e);
+      await e.click(head(before[1]));
+      await e.key("cmd+enter");
+      await rest(e, t);
+      const look = `const T = [...document.querySelectorAll("${FRONT} .na-tile:not([data-behind])")]; return T.length < 2 ? null : T.every((x) => { const f = x.querySelector(".fg-composer__footer"); return !f || (getComputedStyle(f).visibility === "visible" && +getComputedStyle(f).opacity > 0.9); });`;
+      const seen = await t.frames(look, () => e.key("cmd+enter"), 700);
+      t.ok(seen.length > 3 && seen.every(Boolean), `prompt bars came back without their row in ${seen.filter((f) => !f).length} of ${seen.length} frames`);
+      await rest(e, t);
+    },
+  },
+  {
+    name: "the launcher: one row is lit, it fits every pane, and has the keyboard back after Settings",
+    async run(e, t) {
+      await go(e, t, "landing-site");
+      await e.key("cmd+d");
+      await rest(e, t);
+      const lit = () => e.js(`return [...document.querySelectorAll("${FRONT} [data-focused] .na-picks__row")].filter((r) => getComputedStyle(r).backgroundColor !== "rgba(0, 0, 0, 0)").map((r) => r.innerText.split("\\n")[0])`);
+      t.equal((await lit()).length, 1, "rows lit at rest");
+      await e.hover(`css=${FRONT} [data-focused] [aria-label="Start Terminal"]`);
+      await sleep(250);
+      t.equal(await lit(), ["Terminal"], "rows lit under the pointer");
+      for (let i = 0; i < 2; i++) {
+        await e.click(`css=${FRONT} [data-focused] .na-launch__extras button:last-child`);
+        await t.until(() => e.js(`return !!document.querySelector('.fg-dialog')`), "Settings did not open");
+        await sleep(400);
+        await e.key("escape");
+        await t.until(() => e.js(`return !document.querySelector('.fg-dialog') && document.activeElement.matches("${FRONT} .na-picks__row")`), "the launcher did not get the keyboard back");
+      }
+      await e.click("Layout");
+      await sleep(300);
+      await e.click("16 panes");
+      await rest(e, t);
+      for (const size of [[1440, 900], [1000, 650]]) {
+        await e.resize(...size);
+        await sleep(300);
+        t.equal(await e.js(`return [...document.querySelectorAll("${FRONT} .na-launch, ${FRONT} .na-picks__row")].filter((n) => n.scrollWidth > n.clientWidth + 1).length`), 0, "wider than its pane");
+      }
+      await e.resize(1440, 900);
+      while ((await tiles(e)).length > 1) {
+        const n = (await tiles(e)).length;
+        await e.click(head((await tiles(e)).at(-1)));
+        await e.key("cmd+w");
+        await t.until(async () => (await tiles(e)).length < n, "an empty pane did not close");
+      }
+      await rest(e, t);
     },
   },
 ];

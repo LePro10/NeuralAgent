@@ -440,7 +440,7 @@ function Ended({ session }: { session: Session }) {
     <div className="na-pane__ended">
       <Banner
         size="sm"
-        variant="material"
+        variant="plain"
         tone="neutral"
         icon={false}
         title={crashed ? (crashReason(session, notices) ?? "It ended by itself") : "The agent has stopped"}
