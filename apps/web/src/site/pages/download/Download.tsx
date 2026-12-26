@@ -1,8 +1,10 @@
 // /download/: the visitor's own build first (version and date from /api/releases/latest), every other build, the Terminal
-// command, the first start per system, what you need, the phone remote. States of the manifest: loading, ok, offline, empty.
+// command, the first start per system, what you need, the phone remote. When the release server
+// does not answer, everything works as well: /download/latest/<kind> always leads to the newest build.
 import type { ReactNode } from "react";
 import { GITHUB, INSTALL_CMD, MAIL } from "../../content";
 import { CommandLine } from "../../frame/Copy";
+import { Sheet } from "../../frame/Place";
 import { SiteFrame } from "../../frame/SiteFrame";
 import { shortDate, type Os } from "../../ui/release";
 import { useRelease } from "../../ui/useRelease";
@@ -71,19 +73,19 @@ export function Download() {
   const { latest, status, os } = rel;
   const kinds = listKinds(latest?.downloads ?? {});
   const ok = status === "ok" && !!latest && kinds.length > 0;
+  const none = status === "ok" && !ok; // the server answered: there is no release at all
   const downloads = ok ? latest.downloads : NEWEST;
-  const main = primaryKind(os, arch, downloads);
+  const main = none ? null : primaryKind(os, arch, downloads);
 
   return (
-    <SiteFrame current="/download/">
-      <div className="dl">
-        <PageHead title="Get NeuralAgent." lead="Free and open source. It updates itself, and your agents keep working while it does.">
-          {status === "loading" || ok ? <Primary rel={rel} main={main} arch={arch} downloads={downloads} /> : <Unavailable empty={status === "ok"} />}
-        </PageHead>
-
+    <SiteFrame current="/download/" get={(main && downloads[main]) ?? (os === "ios" ? "/app/" : "#all")}>
+      <PageHead title="Get NeuralAgent." lead="Free and open source. It updates itself, and your agents keep working while it does.">
+        <Primary rel={rel} main={main} arch={arch} downloads={downloads} none={none} />
+      </PageHead>
+      <Sheet className="dl">
         {/* The list stands from the first paint: until the manifest is here (or when it does not come) its links go to
             /download/latest/<kind>, which always answers with the newest build. */}
-        {!(status === "ok" && !ok) && (
+        {!none && (
           <Column id="all" className="dl-block" aria-labelledby="dl-all-h">
             <h2 id="dl-all-h" className="pg-h2">Every build</h2>
             <p className="lead dl-sublead">{latest && ok ? `Version ${latest.version}, ${shortDate(latest.pub_date)}. ` : "The newest version. "}Straight from agent.neuralhub.dev.</p>
@@ -96,7 +98,7 @@ export function Download() {
                     <a className="dl-row" href={href} data-mine={mine ? "" : undefined}>
                       <span className="dl-row__name">{k.name}{mine && <em>Your system</em>}</span>
                       <span className="dl-row__detail">{k.detail}</span>
-                      <code className="dl-row__file">{ok ? fileName(href) : "\u00a0"}</code>
+                      <code className="dl-row__file">{ok ? fileName(href) : ""}</code>
                       <span className="dl-row__go">Download</span>
                     </a>
                   </li>
@@ -162,7 +164,7 @@ export function Download() {
           <a href={GITHUB} target="_blank" rel="noopener noreferrer"><b>Source code</b><span>Open source under AGPL-3.0. Read it, fork it.</span></a>
           <a href={`mailto:${MAIL}`}><b>Contact</b><span>{MAIL}</span></a>
         </Column>
-      </div>
+      </Sheet>
     </SiteFrame>
   );
 }
@@ -189,64 +191,49 @@ function FirstStart({ os }: { os: Os }) {
   );
 }
 
-/** The release server did not answer (`empty` false) or it answered with no builds (`empty` true). Only real alternatives. */
-function Unavailable({ empty }: { empty: boolean }) {
-  return (
-    <div className="dl-main" role="alert">
-      <p className="dl-state">{empty ? "No builds are published yet." : "The release server did not answer."}</p>
-      <p className="pg-note dl-small">
-        {empty ? "Builds appear here as soon as a release is published. Meanwhile the web remote runs in any browser." : "The links below still go to the newest build. Or check your connection and try again."}
-      </p>
-      <div className="dl-btns">
-        {!empty && <a className="pill" href={location.pathname} onClick={(e) => { e.preventDefault(); location.reload(); }}>Try again</a>}
-        <a className="pill pill--quiet" href="/app/">Open the web remote</a>
-      </div>
-    </div>
-  );
-}
-
-/** The visitor's own download, with the one thing they need to know before the first start. The button works before the
- * manifest has come; only the version and the date are filled in then. */
-function Primary({ rel, main, arch, downloads }: { rel: Rel; main: string | null; arch: MacArch; downloads: Record<string, string> }) {
+/** The visitor's own download, with the one thing they need to know before the first start. The button works before the release
+ * server has answered and when it never does: only the version and the date are missing then. */
+function Primary({ rel, main, arch, downloads, none }: { rel: Rel; main: string | null; arch: MacArch; downloads: Record<string, string>; none: boolean }) {
   const { latest, os, phone } = rel;
   const kind = KINDS.find((k) => k.kind === main);
   const href = main ? downloads[main] : undefined;
   const file = latest && href ? fileName(href) : "NeuralAgent_*.AppImage";
   const otherMac = main === "mac" ? "mac-intel" : main === "mac-intel" ? "mac" : null;
-  const label = os === "android" ? "Get the Android app" : `Download for ${rel.osLabel}`;
-  const facts = `${latest ? `Version ${latest.version}, ${shortDate(latest.pub_date)}.` : "The newest version."} ${(kind?.detail ?? "").replace(" · ", ", ")}.`;
 
   let hint: ReactNode = null;
   if (os === "mac" && main) hint = <>Not notarized yet: the Terminal command below installs it without the macOS prompt.</>;
-  else if (os === "linux" && main) hint = main === "linux" ? <>Make it executable and start it: <code className="pg-code">chmod +x {file} && ./{file}</code></> : <>Install it with <code className="pg-code">{DEB_HINT}</code></>;
+  else if (os === "linux" && main) hint = main === "linux" ? <>Make it executable and start it: <code>chmod +x {file} && ./{file}</code></> : <>Install it with <code>{DEB_HINT}</code></>;
   else if (os === "windows" && main) hint = <>Not code-signed yet, so SmartScreen asks once: choose <B>More info</B>, then <B>Run anyway</B>.</>;
   else if (os === "android" && main) hint = <>Android asks once to allow installs from your browser. The app tells you when a newer APK is out.</>;
   else if (os === "ios") hint = <>There is no App Store build. In Safari, open the web remote, tap Share, then <B>Add to Home Screen</B>.</>;
 
   return (
     <div className="dl-main">
-      <div className="dl-btns">
+      <div className="actions">
         {os === "ios" ? (
           <a className="pill" href="/app/">Open the web remote</a>
         ) : href && kind ? (
-          <a className="pill" href={href}>{label}</a>
-        ) : null}
+          <a className="pill dl-get" href={href}>{os === "android" ? "Get the Android app" : `Download for ${rel.osLabel}`}</a>
+        ) : none ? (
+          <a className="pill" href="/app/">Open the web remote</a>
+        ) : (
+          // An unknown system, or no script: every build is one press away.
+          <a className="pill dl-get" href="#all">{os === "other" ? "Download" : "See every build"}</a>
+        )}
         {phone && <SendToComputer />}
-        <a className="pill pill--quiet" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it here</a>
+        <a className="pill pill--quiet" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it in your browser</a>
       </div>
-      {href && kind ? (
-        <p className="pg-note dl-small">{facts}</p>
-      ) : os === "ios" ? null : (
-        <p className="pg-note dl-small">{os === "other" ? "Pick your system below." : `No ${rel.osLabel} build in this release. Every build is listed below.`}</p>
-      )}
-      {otherMac && downloads[otherMac] && (
-        <p className="pg-note dl-small">
-          {otherMac === "mac-intel" ? "Intel Mac? " : "Apple silicon Mac? "}
-          <a href={downloads[otherMac]}>Get the {otherMac === "mac-intel" ? "Intel" : "Apple silicon"} build</a>.
-          {arch === "unknown" && " Browsers cannot tell the two apart."}
-        </p>
-      )}
-      {hint && <p className="pg-note dl-small">{hint}</p>}
+      <p className="dl-small">
+        {none ? "No builds are published yet. The web remote runs in any browser." : href && kind ? <>{latest ? `Version ${latest.version}, ${shortDate(latest.pub_date)}. ` : "The newest version. "}{kind.detail.replace(" \u00b7 ", ", ")}.</> : os === "ios" ? "The newest version, in your browser." : "For macOS, Windows, Linux and Android."}
+        {otherMac && downloads[otherMac] && (
+          <>
+            {" "}
+            {/* Browsers other than Chrome cannot tell the two apart. */}
+            {arch === "unknown" || otherMac === "mac" ? <a href={downloads[otherMac]}>{otherMac === "mac-intel" ? "Get it for an Intel Mac" : "Get it for Apple silicon"}</a> : null}
+          </>
+        )}
+      </p>
+      {hint && <p className="dl-small dl-hint">{hint}</p>}
     </div>
   );
 }

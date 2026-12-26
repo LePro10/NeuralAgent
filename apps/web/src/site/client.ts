@@ -1,7 +1,8 @@
 // What every public page does in the browser, and all of it on the plain ones: counts the visit, names the visitor's system on
-// the download buttons and points them at its build, shows the version in the footer, brings old addresses to their new place.
+// the download buttons, shows the version in the footer, brings old addresses to their new place.
+import { passages } from "./hours";
 import { countVisits } from "./ui/hit";
-import { cta, release } from "./ui/release";
+import { getLabel, release } from "./ui/release";
 
 /** Places that moved to another page (the questions stood on the start page until 2026-12). */
 const MOVED: Record<string, string> = { "/#faq": "/features/#faq", "/#questions": "/features/#faq", "/#download": "/download/" };
@@ -11,18 +12,10 @@ export function start() {
 
   countVisits();
 
-  const buttons = document.querySelectorAll<HTMLAnchorElement>("a[data-get]");
-  const name = (latest: Parameters<typeof cta>[0]) => {
-    const c = cta(latest);
-    for (const a of buttons) {
-      a.textContent = c.label;
-      a.href = c.href;
-    }
-  };
-  if (buttons.length) name(null);
+  passages();
+  for (const a of document.querySelectorAll("a[data-get]")) a.textContent = getLabel();
   release((r) => {
     if (!r.latest) return;
-    if (buttons.length) name(r.latest);
     for (const el of document.querySelectorAll("[data-version]")) el.textContent = ` Version ${r.latest.version}.`;
   });
   // Copy buttons of the plain pages (frame/Copy.tsx).

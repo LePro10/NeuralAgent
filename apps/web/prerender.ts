@@ -1,6 +1,6 @@
 // The public pages are plain HTML: `<!--page:NAME-->` in an entry HTML is replaced by the markup of that page
 // (src/site/render.tsx), in dev and in the build. The first view needs no script; what a page adds with one is small
-// (src/site/client.ts, landing/film.ts) or is hydrated (download, changelog, 404).
+// (src/site/client.ts, hours.ts) or is hydrated (download, changelog, 404).
 import react from "@vitejs/plugin-react";
 import { createServer, type Plugin, type ViteDevServer } from "vite";
 
@@ -25,8 +25,9 @@ export function prerender(data: Plugin): Plugin {
       async handler(html, ctx) {
         const page = MARK.exec(html)?.[1];
         if (!page) return html;
-        const { render } = (await (ctx.server ?? (await server())).ssrLoadModule("/src/site/render.tsx")) as typeof import("./src/site/render");
-        return html.replace(MARK, () => render(page));
+        const { render, placeCss } = (await (ctx.server ?? (await server())).ssrLoadModule("/src/site/render.tsx")) as typeof import("./src/site/render");
+        // The place (src/site/place.ts) stands in the head of every page: its colours are there before anything is loaded.
+        return { html: html.replace(MARK, () => render(page)), tags: [{ tag: "style", children: placeCss(), injectTo: "head" }] };
       },
     },
     async closeBundle() {

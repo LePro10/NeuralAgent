@@ -1,4 +1,4 @@
-// 404 on the frame, like every page. The closest known page is guessed; the footer has all the others.
+// 404: the place at night, and nothing in it. Like every page on the frame. The closest known page is guessed; the footer has all the others.
 import { useEffect, useMemo, useState } from "react";
 import { SiteFrame } from "../../frame/SiteFrame";
 import { PageHead } from "../shared/PageHead";
@@ -51,7 +51,7 @@ export function NotFound() {
   const near = useMemo(() => guess(at), [at]);
 
   return (
-    <SiteFrame current="/404">
+    <SiteFrame current="/404" className="nf">
       <PageHead
         title="Nothing here."
         lead={
@@ -64,12 +64,8 @@ export function NotFound() {
           )
         }
       >
-        <a className="pill" href="/">
-          Back to the start
-        </a>
-        <a className="pill pill--quiet" href="/demo/">
-          Try the app here
-        </a>
+        <a className="pill" href="/">Back to the start</a>
+        <a className="pill pill--quiet" href="/demo/">Try it in your browser</a>
       </PageHead>
     </SiteFrame>
   );

@@ -1,11 +1,10 @@
-/* /security/. Tokens only; sizes by the page's own width (container page). */
-.sc-journey { padding-top: clamp(56px, 8cqi, 104px); }
+/* /security/. Tokens only; sizes by the sheet's own width (container page). */
 .sc-steps { list-style: none; margin: clamp(28px, 4cqi, 52px) 0 0; padding: 0; display: grid; gap: clamp(44px, 6.5cqi, 92px); }
 .sc-step { display: grid; gap: 20px; align-content: start; }
 .sc-step h3 { margin: 0 0 6px; font-family: var(--display); font-size: clamp(1.25rem, 1rem + 1.1cqi, 1.625rem); font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; }
 .sc-step__text p { margin: 0; max-width: 30rem; color: var(--soft); font-size: 17px; line-height: 1.5; text-wrap: pretty; }
 .sc-fig { min-width: 0; }
-.sc-card { width: min(100%, 440px); overflow: hidden; border-radius: 24px; box-shadow: 0 0 0 1px var(--edge-line), var(--sh-contact), var(--sh-near); }
+.sc-card { width: min(100%, 440px); overflow: hidden; border-radius: 24px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
 .sc-card img { width: 100%; height: auto; }
 .sc-phone { width: min(100%, 340px); }
 @container page (min-width: 820px) {
@@ -29,7 +28,6 @@
 .sc-repro[open] summary { margin-bottom: 4px; }
 .sc-repro .block { margin-top: 16px; }
 
-.sc-block { padding-top: clamp(64px, 9cqi, 128px); }
 .sc-llead { margin-bottom: 0; }
 .sc-llead a { color: var(--link); }
 .sc-facts { margin: clamp(28px, 4cqi, 56px) 0 0; display: grid; }

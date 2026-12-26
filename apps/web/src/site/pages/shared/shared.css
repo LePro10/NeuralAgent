@@ -1,16 +1,24 @@
-/* What the pages beside the start page share: the head, the parts, code. Everything else is in site.css. */
-.pg-head { padding-top: clamp(28px, 4.4vw, 72px); }
-.pg-head .lead { margin-top: 14px; }
-.pg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: clamp(24px, 2.6vw, 36px); }
-.pg-h2 { margin: 0; font-size: clamp(28px, 1.4rem + 1.5vw, 44px); }
-.pg-h2 + .lead { margin-top: 12px; }
+/* What the pages beside the start page share: the head in the sky, the parts of the sheet under it, code. The rest is in site.css. */
+.pg-head { display: flex; flex-direction: column; align-items: center; padding-block: clamp(36px, 8.5svh, 104px) clamp(44px, 8svh, 88px); text-align: center; text-shadow: var(--sky-shade); }
+.pg-head .lead { max-width: 30em; margin-top: 16px; text-wrap: balance; }
+.pg-head .lead a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.pg-head .pill { text-shadow: none; }
+.pg-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 26px; }
+.sheet .pg-actions { justify-content: start; }
+.pg-h2 { margin: 0; font-size: clamp(28px, 1.4rem + 1.2vw, 40px); line-height: 1.1; letter-spacing: -0.03em; }
+.pg-h2 + .lead { margin-top: 10px; }
+.sheet .lead { font-size: 19px; line-height: 1.45; letter-spacing: -0.014em; }
+/* Parts of a sheet: room between them, no boxes in the box. */
+.pg-col + .pg-col { margin-top: clamp(56px, 8cqi, 92px); }
+.pg-col { scroll-margin-top: 24px; }
 .pg-note { max-width: 40rem; color: var(--soft); font-size: 17px; line-height: 1.47; text-wrap: pretty; }
 .pg-code { font: 0.92em/1.4 var(--mono); }
 /* A link inside a line: 44 px to press without moving the line. */
 :is(.pg-note, .lead, .note, .dl-sys, .dl-ol, .lg-prose, .sc-fact dd, .cl-latest, .ft-q) a { display: inline-block; padding-block: 12px; margin-block: -12px; }
 .copy { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 8px 8px 20px; border-radius: 30px; background: var(--fill); }
 .copy code { flex: 1; min-width: 0; padding: 0; background: none; font-size: 15px; overflow-wrap: anywhere; }
-.copy .pill { min-height: 44px; min-width: 88px; padding: 0 20px; background: var(--bg); color: var(--ink); font-size: 15px; }
-.copy .pill:hover { background: color-mix(in srgb, var(--bg) 70%, var(--fill)); }
+.copy .pill { min-height: 44px; min-width: 88px; padding: 0 20px; font-size: 15px; }
 .block { margin: 0; padding: 20px 22px; border-radius: 22px; background: var(--fill); overflow-x: auto; }
 .block code { padding: 0; background: none; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+/* 404: nothing stands in the place. */
+.nf main { min-height: 62svh; }

@@ -87,6 +87,7 @@
     <meta name="twitter:description" content="The real app against a simulated computer. No account, no install." />
     <meta name="twitter:image" content="https://agent.neuralhub.dev/og.png" />
     <meta name="twitter:image:alt" content="The NeuralAgent window and an iPhone showing the same three coding agents." />
+    <link rel="stylesheet" href="/src/site/place.css" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -94,6 +95,7 @@
   <body data-page="demo">
     <!-- Appearance and the launch screen's first frame, before any JS (packages/app/src/lib/launchFrame.ts). -->
     <!--launch-->
+    <div id="site"><!--page:demo--></div>
     <div id="root" aria-busy="true"><p class="na-boot" role="status">Starting the app…</p></div>
     <script type="module" src="/src/demo/main.tsx"></script>
   </body>

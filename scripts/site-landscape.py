@@ -1,8 +1,8 @@
 # The start page's landscape: one place at four hours and at first light, from Poly Haven's 16k panoramas of the Qwantani reservoir (CC0, photographs
 # Greg Zaal, processing Jarod Guest): qwantani_noon, _sunset, _dusk_2, _moonrise. Same camera for all, one grade per hour.
 # Run in a folder that holds the four .hdr files (16k); needs numpy, ffmpeg and cwebp:
-#   python3 <repo>/scripts/site-landscape.py <repo>/apps/web/src/site/media
-import subprocess, sys
+#   python3 <repo>/scripts/site-landscape.py <repo>/apps/web/src/site/media [noon golden ...]     then: node scripts/site-place.mjs
+import os, subprocess, sys
 import numpy as np
 
 def save(a,f):
@@ -48,7 +48,7 @@ def grade(n,scale=1):
     y=np.linspace(0,1,H)[:,None,None]
     if n=='night':                                   # the stars of the photograph, drawn out of the sky's glow
         r=max(2,12//scale); star=np.maximum(v-blur(v,r)*1.12,0)*(1-smooth(.55,.62,y)); v=v+star*9
-    if n=='golden': v=v/(1+np.maximum(v.max(-1,keepdims=True)-1.6*g['k'],0)*.55)   # the sky around the sun keeps its colour
+    if n=='golden': v=v/(1+np.maximum(v.max(-1,keepdims=True)-1.6*g['k'],0)*.85)   # the sky around the sun keeps its colour
     v=v*(1-g['top']*(1-smooth(0,.6,y)))             # the zenith, as a graduated filter
     v=v*(1+(g['land']-1)*smooth(.63,.68,y))          # the ground under the ridge
     v=v*np.array(g['wb'],'f4')
@@ -57,6 +57,8 @@ def grade(n,scale=1):
     v=.18*(v/.18)**g['con']
     a=2.51;b=.03;c=2.43;d=.59;e=.14; v=v*.72          # filmic shoulder (Narkowicz)
     v=np.clip(v*(a*v+b)/(v*(c*v+d)+e),0,1)
+    if n=='golden':                                  # near the sun: apricot, not lemon (red runs into the end of the scale before green does)
+        r=v[...,:1]; w=smooth(.30,.95,r); v=v*(1-w)+w*r*np.array([1,.66,.33],'f4')
     v=np.where(v<.0031308,v*12.92,1.055*v**(1/2.4)-.055)
     if n=='golden':                                  # the sun itself is white
         raw=np.nan_to_num(np.load(f"v-{g['s']}.npy").astype('f4'),nan=6e4,posinf=6e4)
@@ -68,7 +70,8 @@ OFF={'qwantani_noon':0,'qwantani_sunset':67.8,'qwantani_dusk_2':72.9,'qwantani_m
 if __name__=='__main__':
     rng=np.random.default_rng(1)
     for n,g in G.items():
-        np.save(f"v-{g['s']}.npy",view(loadhdr(g['s']),-9+OFF[g['s']],9,78,3840,2400).astype('f2'))
+        if sys.argv[2:] and n not in sys.argv[2:]: continue
+        if not os.path.exists(f"v-{g['s']}.npy"): np.save(f"v-{g['s']}.npy",view(loadhdr(g['s']),-9+OFF[g['s']],9,78,3840,2400).astype('f2'))
         im=grade(n); im+=rng.normal(0,.9,im.shape[:2])[...,None]; save(im,f'full-{n}.png')
         for tail,q,size in [('',84,'-resize 2880 1800'),('-small',84,'-resize 1600 1000'),('-tall',82,'-crop 700 0 1180 2400 -resize 984 2000')]:
             subprocess.run(['cwebp','-quiet','-q',str(q),'-sharp_yuv','-m','6',*size.split(),f'full-{n}.png','-o',f'{sys.argv[1]}/hour-{n}{tail}.webp'],check=True)

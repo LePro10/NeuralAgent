@@ -1,6 +1,7 @@
 // /security/: the sealed-in-transit walkthrough with every exact fact, the honest limits, what leaves your computer.
 // Clarity first: one question travels in four steps; the first and the last are the app itself, the two between are what is on the wire.
 import { Fragment } from "react";
+import { Sheet } from "../../frame/Place";
 import { SiteFrame } from "../../frame/SiteFrame";
 import { Phone, Picture } from "../../frame/Device";
 import { CIPHER_HEX, FACTS, LEAVES, LIMITS, NONCE_HEX, PLAIN, SEAL_STEPS, group4 } from "../../content/security";
@@ -18,7 +19,7 @@ console.log([...new Uint8Array(sealed)].map((b) => b.toString(16).padStart(2, "0
 
 /** What there is to see at each step: the app's own question, the bytes it becomes, what the relay can read, the phone. */
 function Figure({ i }: { i: number }) {
-  if (i === 0) return <div className="sc-card"><Picture name="ask-card" w={359} h={276} alt="The question in the window: Claude wants to run a command, npm test. Deny or Allow." /></div>;
+  if (i === 0) return <div className="sc-card"><Picture name="glass-ask" w={357} h={252} alt="The question in the window: Claude wants to run a command, npm test. Deny or Allow." /></div>;
   if (i === 1)
     return (
       <div className="sc-wire">
@@ -132,16 +133,13 @@ function Leaves() {
 export function Security() {
   return (
     <SiteFrame current="/security/">
-      <div className="sc">
-        <PageHead
-          title="Sealed on the way."
-          lead="What your agents ask travels to your phone sealed. The relay in between reads the address, never the letter."
-        />
+      <PageHead title="Sealed on the way." lead="What your agents ask travels to your phone sealed. The relay in between reads the address, never the letter." />
+      <Sheet className="sc">
         <Journey />
         <Facts />
         <Limits />
         <Leaves />
-      </div>
+      </Sheet>
     </SiteFrame>
   );
 }

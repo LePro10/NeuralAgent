@@ -251,8 +251,10 @@ const STILLS = [
     { name: "glass-narrow", x: 252, y: 0, w: 908, h: 690 }, // without its sidebar, for a tablet
     { name: "glass-pane", x: 256, y: 62, w: 444, h: 306 }, // its first pane, for a phone
   ] },
-  { name: "glass-ask", camera: { ...VIEWS.window, dpr: 3 }, scene: "ask", crop: questionCard, inside: true, glass: true },
-  { name: "glass-done", camera: { ...VIEWS.phone, w: 360 }, scene: "evening", crop: finishedRows, glass: true },
+  { name: "glass-ask", camera: { ...VIEWS.window, dpr: 3 }, scene: "ask", crop: questionCard, inside: true, glass: true, clear: true },
+  // For a phone: the four agents of that window in the app's own list there.
+  { name: "glass-agents", camera: { ...VIEWS.phone, w: 360, h: 800 }, scene: "grid", go: "agents", crop: workingRows, glass: true, clear: true },
+  { name: "glass-done", camera: { ...VIEWS.phone, w: 360 }, scene: "evening", crop: finishedRows, glass: true, clear: true },
   { name: "letter-narrow", camera: { view: "desk", w: 1120, h: 690, dpr: 2, q: "&split=44" }, scene: "letter", crop: questionCard, inside: true, scale: 3.2, also: plainLetter },
 ];
 
@@ -270,6 +272,28 @@ function finishedRows() {
   const y = Math.min(...rows.map((r) => r.y));
   return { x: 0, y, width: innerWidth, height: Math.max(...rows.map((r) => r.bottom)) - y, radius: "0px" };
 }
+
+/** In the page (phone): the agents at work, their rows. */
+function workingRows() {
+  const rows = [...document.querySelectorAll("button, a, li, [role=button]")].filter((e) => /^(Idempotency keys|Refund edge|Document webhook|Webhook retries)/.test(e.textContent.trim()) && e.getBoundingClientRect().height > 40).map((e) => e.getBoundingClientRect());
+  const y = Math.min(...rows.map((r) => r.y));
+  return { x: 0, y, width: innerWidth, height: Math.max(...rows.map((r) => r.bottom)) - y, radius: "0px" };
+}
+
+/** In the page: everything that lies under the whole cut becomes clear, the question's own card as well: the glass of the page is its card. */
+function clearGround({ x, y, width, height }) {
+  for (const el of document.querySelectorAll("*")) {
+    const r = el.getBoundingClientRect();
+    if (r.x > x + 2 || r.y > y + 2 || r.right < x + width - 2 || r.bottom < y + height - 2) continue;
+    el.setAttribute("data-clear", "");
+    for (const [k, v] of [["background", "transparent"], ["box-shadow", "none"], ["backdrop-filter", "none"]]) el.style.setProperty(k, v, "important");
+  }
+}
+/** (Its quiet words are a little stronger: they stand on tinted glass, not on paper.) */
+const CLEAR = {
+  light: "[data-clear]::before, [data-clear]::after { display: none !important } :root, :root * { --fg-label-secondary: rgb(58 63 76) !important; --color-dim: rgb(58 63 76) !important }",
+  dark: "[data-clear]::before, [data-clear]::after { display: none !important } :root, :root * { --fg-label-secondary: rgb(196 202 216) !important; --color-dim: rgb(196 202 216) !important }",
+};
 
 /** In the page: the pane with the list of agents. */
 function startPane() {
@@ -349,6 +373,11 @@ async function stills(browser, base) {
       const clip = s.crop && (await page.evaluate(s.crop));
       // Without its hairline, which would be a thick grey line so near: the page draws its own.
       if (s.inside) Object.assign(clip, { x: clip.x + 1, y: clip.y + 1, width: clip.width - 2, height: clip.height - 2, radius: `${parseFloat(clip.radius) - 1}px` });
+      if (s.clear) {
+        await page.addStyleTag({ content: CLEAR[look] });
+        await page.evaluate(clearGround, clip);
+        await settle(page);
+      }
       if (clip) console.log(`  ${s.name}: ${clip.width} x ${clip.height}, corners ${clip.radius}`);
       // (`also` takes more pictures of the same moment and may put the page into another state first.)
       if (s.name === "next") await s.also(page, clip, `${s.name}-${look}`);

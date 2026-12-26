@@ -1,18 +1,9 @@
-/* The site's colours, shadows, fonts and its one left edge, by day and by night (the visitor's system decides). */
+/* What does not belong to the place (place.ts): the metal and the shadows of the drawn objects, fonts, and the page's one left edge. */
 :root {
   color-scheme: light dark;
-  --bg: #fff; /* token-ok: the site's palette */
-  --ink: #1d1d1f; /* token-ok */
-  --soft: #66666b; /* token-ok: 5.6:1 on white */
-  --faint: #6e6e73; /* token-ok */
-  --line: rgb(0 0 0 / 0.12); /* token-ok */
   --fill: #f4f4f6; /* token-ok */
-  --blue: #0071e3; /* token-ok: the button */
-  --blue-over: #0077ed; /* token-ok */
-  --link: #0066cc; /* token-ok: 5.6:1 on white */
   --edge-lit: rgb(255 255 255 / 0.9); /* token-ok: the upper edge of a window */
   --edge-line: rgb(16 20 34 / 0.17); /* token-ok */
-  --sun: #e8892b; /* token-ok: the last sun, once, in a headline */
   --metal: #8d8f96; /* token-ok: titanium, and the light on it */
   --metal-lit: #f3f4f7; /* token-ok */
   --metal-deep: #54565c; /* token-ok */
@@ -31,18 +22,9 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #000; /* token-ok: the site's palette by night */
-    --ink: #f5f5f7; /* token-ok */
-    --soft: #a1a1a6; /* token-ok */
-    --faint: #8e8e93; /* token-ok */
-    --line: rgb(255 255 255 / 0.16); /* token-ok */
     --fill: #1a1a1d; /* token-ok */
-    --blue: #0a78ea; /* token-ok */
-    --blue-over: #1c86f4; /* token-ok */
-    --link: #4aa3ff; /* token-ok */
     --edge-lit: rgb(255 255 255 / 0.34); /* token-ok */
     --edge-line: rgb(255 255 255 / 0.17); /* token-ok */
-    --sun: #ffb35c; /* token-ok */
     --metal: #6d6f76; /* token-ok */
     --metal-lit: #dfe1e8; /* token-ok */
     --metal-deep: #2b2c30; /* token-ok */

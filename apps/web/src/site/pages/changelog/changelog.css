@@ -1,8 +1,10 @@
 /* /changelog/. Release rows on hairlines; the newest open, in readable type. Tokens only. */
-.cl { padding-bottom: clamp(48px, 8cqi, 112px); }
-.cl-latest a { color: var(--link); text-underline-offset: 0.2em; }
-.cl-list { padding-top: clamp(20px, 4cqi, 48px); }
-.cl-list ol { list-style: none; margin: 0; padding: 0; max-width: 52rem; }
+.cl-head { display: grid; gap: 10px; justify-items: center; }
+.cl-head .pill { min-width: 212px; }
+.cl-latest { margin-top: 8px; font-size: 15px; letter-spacing: -0.006em; }
+.cl-latest a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.cl-list { margin-block: -22px; }
+.cl-list ol { list-style: none; margin: 0; padding: 0; }
 .cl-rel + .cl-rel { border-top: 1px solid var(--line); }
 .cl-rel > details > summary {
   list-style: none; cursor: pointer; min-height: 44px; padding-block: 22px;

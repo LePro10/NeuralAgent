@@ -1,4 +1,5 @@
 // /imprint/, /privacy/, /terms/: a calm, well-set document. The wording is in content.tsx and stays as it is.
+import { Sheet } from "../../frame/Place";
 import { SiteFrame } from "../../frame/SiteFrame";
 import { Column, PageHead } from "../shared/PageHead";
 import { DOCS, ORDER, slugOf, UPDATED, type Doc } from "./content";
@@ -9,18 +10,14 @@ export function Legal({ page }: { page: string }) {
 
   return (
     <SiteFrame current={`/${doc.slug}/`}>
-      <div className="lg">
-        <PageHead title={doc.title} lead={doc.blurb}>
-          <nav className="lg-docs" aria-label="Legal documents">
-            {ORDER.map((slug) => (
-              <a key={slug} href={`/${slug}/`} aria-current={slug === doc.slug ? "page" : undefined}>
-                {DOCS[slug].title}
-              </a>
-            ))}
-          </nav>
-          <p className="pg-note lg-updated">Last updated <time dateTime="2026-12-22">{UPDATED}</time></p>
-        </PageHead>
-
+      <PageHead title={doc.title} lead={doc.blurb}>
+        <nav className="lg-docs" aria-label="Legal documents">
+          {ORDER.map((slug) => (
+            <a key={slug} href={`/${slug}/`} aria-current={slug === doc.slug ? "page" : undefined}>{DOCS[slug].title}</a>
+          ))}
+        </nav>
+      </PageHead>
+      <Sheet>
         <Column className="lg-layout">
           {sections.length > 3 && (
             <>
@@ -44,6 +41,7 @@ export function Legal({ page }: { page: string }) {
             </>
           )}
           <article className="lg-doc">
+            <p className="lg-updated">Last updated <time dateTime="2026-12-22">{UPDATED}</time></p>
             {sections.map((s) => (
               <section key={s.id} id={s.id} className="lg-sec" aria-labelledby={`${s.id}-h`}>
                 <h2 id={`${s.id}-h`}><a href={`#${s.id}`}>{s.title}</a></h2>
@@ -52,7 +50,7 @@ export function Legal({ page }: { page: string }) {
             ))}
           </article>
         </Column>
-      </div>
+      </Sheet>
     </SiteFrame>
   );
 }

@@ -21,8 +21,6 @@ export function detectOs(): Os {
 }
 
 export const OS_LABEL: Record<Os, string> = { mac: "macOS", windows: "Windows", linux: "Linux", android: "Android", ios: "iPhone", other: "your computer" };
-/** Key of the matching installer in `/api/releases/latest` → `downloads`. */
-const KIND: Record<Os, string> = { mac: "mac", windows: "windows", linux: "linux", android: "android", ios: "", other: "" };
 
 /** Phones and tablets: visitors who cannot install the desktop app. */
 export const isMobileOs = (os: Os) => os === "android" || os === "ios";
@@ -54,12 +52,10 @@ function set(s: ReleaseState) {
   listeners.forEach((l) => l(s));
 }
 
-export interface Cta { href: string; label: string }
-
-/** The one button: the build for this computer (its page until the release is known). A phone cannot run it: it gets the page. */
-export function cta(latest: Latest | null, os = detectOs()): Cta {
-  if (isMobileOs(os)) return { href: "/download/", label: "Get it for your computer" };
-  return { href: latest?.downloads[KIND[os]] ?? "/download/", label: os === "other" ? "Download" : `Download for ${OS_LABEL[os]}` };
+/** What the download button of every page says. It always leads to /download/, whose first thing is the build for this computer. */
+export function getLabel(os = detectOs()): string {
+  if (isMobileOs(os)) return "Get it for your computer";
+  return os === "other" ? "Download" : `Download for ${OS_LABEL[os]}`;
 }
 
 /** "30 Oct 2026" from an ISO timestamp. */

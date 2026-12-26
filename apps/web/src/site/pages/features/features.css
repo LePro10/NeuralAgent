@@ -1,15 +1,7 @@
-/* /features/: a name on the left, its lines on the right, a hairline between groups. */
-.ft-shot { margin-top: clamp(36px, 4vw, 64px); overflow-x: clip; padding-bottom: 60px; }
-.ft-shot .phone { width: min(100%, 372px); margin-inline: auto; }
-.ft-shot .win { display: none; }
-/* The window keeps the size its text needs and may leave the page on the right. */
-@media (min-width: 700px) {
-  .ft-shot .phone { display: none; }
-  .ft-shot .win { display: block; width: max(100%, 1100px); }
-}
-.ft-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding-top: clamp(48px, 6vw, 96px); scroll-margin-top: 0; }
+/* /features/: a name on the left, its lines on the right. */
+.ft-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .ft-group ul { display: grid; gap: 14px; max-width: 42rem; }
-.ft-group li { font-size: 19px; line-height: 1.4; letter-spacing: -0.014em; text-wrap: pretty; }
+.ft-group li { font-size: 18px; line-height: 1.45; letter-spacing: -0.012em; text-wrap: pretty; }
 .ft-group .ft-agents { grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); gap: 16px; }
 .ft-agents li { display: flex; align-items: center; gap: 12px; }
 .ft-agents span, .ft-agents svg { display: block; flex: none; }
@@ -20,4 +12,4 @@
 .ft-q summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; border: solid var(--faint); border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); transition: transform 0.25s; }
 .ft-q[open] summary::after { transform: translateY(-20%) rotate(-135deg); }
 .ft-q p { max-width: 42rem; padding: 0 0 22px; color: var(--soft); font-size: 17px; line-height: 1.5; text-wrap: pretty; }
-@media (min-width: 900px) { .ft-group { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 40px; } }
+@container page (min-width: 760px) { .ft-group { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 40px; } }

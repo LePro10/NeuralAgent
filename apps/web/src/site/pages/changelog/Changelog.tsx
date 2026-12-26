@@ -2,8 +2,9 @@
 // (each group shows its first few lines, "Show all N" for the rest); older releases are rows that open in place.
 // Anchors: #v0.7.0 (the older #0.7.0, #v0-7-0 and #next still work).
 import { useEffect, useState } from "react";
+import { Sheet } from "../../frame/Place";
 import { SiteFrame } from "../../frame/SiteFrame";
-import { cta, shortDate } from "../../ui/release";
+import { getLabel, shortDate } from "../../ui/release";
 import { useRelease } from "../../ui/useRelease";
 import { Column, PageHead } from "../shared/PageHead";
 import { Inline } from "./Inline";
@@ -57,8 +58,7 @@ function Entry({ r, open, onToggle }: { r: Release; open: boolean; onToggle: (op
 }
 
 export function Changelog() {
-  const { latest: build, os } = useRelease();
-  const get = cta(build, os);
+  const { os } = useRelease();
   const [open, setOpen] = useState<Set<string>>(() => {
     return new Set<string>(latest ? [idOf(latest)] : []);
   });
@@ -91,21 +91,17 @@ export function Changelog() {
 
   return (
     <SiteFrame current="/changelog/">
-      <div className="cl">
-        <PageHead
-          title="What’s new"
-          lead="Every release, in plain words."
-        >
-          {latest && (
-            <>
-              <a className="pill" href={get.href}>{get.label}</a>
-              <p className="pg-note cl-latest">
-                Latest: {latest.version}{latest.date ? `, ${shortDate(latest.date)}` : ""}
-                {next && <>. <a href="#next">What comes next</a></>}
-              </p>
-            </>
-          )}
-        </PageHead>
+      <PageHead title="What’s new." lead="Every release, in plain words.">
+        {latest && (
+          <div className="cl-head">
+            <a className="pill" href="/download/">{getLabel(os)}</a>
+            <p className="cl-latest">
+              Version {latest.version}{latest.date ? `, ${shortDate(latest.date)}` : ""}.{next && <> <a href="#next">What comes next</a></>}
+            </p>
+          </div>
+        )}
+      </PageHead>
+      <Sheet>
         <Column className="cl-list">
           <ol aria-label="Release notes">
             {list.map((r) => (
@@ -113,7 +109,7 @@ export function Changelog() {
             ))}
           </ol>
         </Column>
-      </div>
+      </Sheet>
     </SiteFrame>
   );
 }
