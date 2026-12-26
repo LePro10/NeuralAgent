@@ -1,17 +1,17 @@
 // Run: node --experimental-strip-types --test apps/web/src/site/content/static.test.ts
-// (the web package's `test` glob covers src/demo only; add src/site/**/*.test.ts to run this in CI).
-// Guards the static HTML a crawler or a no-JS visitor sees, and the internal links of the marketing pages.
+// Guards the static heads of the pages, and the internal links of the marketing pages.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { INDEX, synced } from "./sync-static.ts";
-import { LANDING_FAQ as FAQ, plain } from "./faq.ts";
+import { FAQ, plain } from "./faq.ts";
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 const html = readFileSync(INDEX, "utf8");
+const start = readFileSync(fileURLToPath(new URL("../../../index.html", import.meta.url)), "utf8");
 
-test("index.html FAQPage JSON-LD and noscript match faq.ts (run sync-static.ts to fix)", () => {
+test("the FAQPage data of /features/ matches faq.ts (run sync-static.ts to fix)", () => {
   assert.equal(html, synced(html));
 });
 
@@ -28,7 +28,7 @@ test("FAQPage JSON-LD lists every FAQ entry with plain text answers", () => {
 });
 
 test("SoftwareApplication JSON-LD says what it costs and where to get it", () => {
-  const blocks = [...html.matchAll(/<script type="application\/ld\+json">\s*(\{.*?\})\s*<\/script>/gs)].map((m) => JSON.parse(m[1]!));
+  const blocks = [...start.matchAll(/<script type="application\/ld\+json">\s*(\{.*?\})\s*<\/script>/gs)].map((m) => JSON.parse(m[1]!));
   const app = blocks.find((b) => b["@type"] === "SoftwareApplication");
   assert.ok(app, "SoftwareApplication missing");
   assert.equal(app.offers.price, "0");
@@ -36,10 +36,18 @@ test("SoftwareApplication JSON-LD says what it costs and where to get it", () =>
   assert.match(app.operatingSystem, /iOS/);
 });
 
-test("the no-JS page has an h1 and every FAQ question", () => {
-  const ns = /<noscript>([\s\S]*?)<\/noscript>/.exec(html)?.[1] ?? "";
-  assert.match(ns, /<h1[^>]*>[^<]+<\/h1>/);
-  for (const f of FAQ) assert.ok(ns.includes(f.q.replace(/&/g, "&amp;")), "missing in noscript: " + f.q);
+/** The public pages: file, and the page name prerender.ts puts in (site/render.tsx). */
+const PAGES = ["index.html", "404.html", ...["features", "security", "download", "changelog", "imprint", "privacy", "terms"].map((p) => `${p}/index.html`)];
+
+test("every public page is put into its HTML, says what it is, and needs nothing of the app", () => {
+  for (const p of PAGES) {
+    const page = readFileSync(fileURLToPath(new URL(`../../../${p}`, import.meta.url)), "utf8");
+    assert.match(page, /<div id="root"><!--page:[a-z]+--><\/div>/, p);
+    assert.match(page, /<title>[^<]+<\/title>/, p);
+    assert.match(page, /<meta name="description" content="[^"]{20,}/, p);
+    assert.match(page, /href="\/src\/site\/site\.css"/, p);
+    assert.ok(!/[\u2013\u2014]/.test(page), `${p}: a dash`);
+  }
 });
 
 /** Every file under site/ and the landing/brand entry files. */

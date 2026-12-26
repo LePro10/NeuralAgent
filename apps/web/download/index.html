@@ -2,13 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <script>try{var t=localStorage.getItem("fg-theme"),d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),h=document.documentElement;h.dataset.fgTheme=d?"dark":"light";h.style.colorScheme=d?"dark":"light"}catch(e){}</script>
-    <!-- The pictures of the first screen, asked for before any script has loaded (same choice as site/frame/lake.css). -->
-    <script>try{var s=document.documentElement.dataset.fgTheme,n=matchMedia("(max-width: 959px)").matches,p=n&&matchMedia("(orientation: portrait)").matches;["/lake/"+(p?"tall":"wide")+"-"+s+".webp"].forEach(function(u){var l=document.createElement("link");l.rel="preload";l.as="image";l.href=u;l.fetchPriority=n?"low":"high";document.head.appendChild(l)})}catch(e){}</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>Download · NeuralAgent</title>
-    <meta name="description" content="Download NeuralAgent for macOS, Windows, Linux and Android. Run many coding agents side by side on your own computer, with an encrypted phone remote. Free and open source." />
+    <meta name="description" content="Download NeuralAgent for macOS, Windows, Linux and Android. It runs AI coding agents on your own computer, and your phone asks when one needs you. Free and open source." />
     <link rel="canonical" href="https://agent.neuralhub.dev/download/" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -23,22 +20,18 @@
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Download NeuralAgent, over the app's list of agents on a lake at dawn: one needs you, three are working." />
+    <meta property="og:image:alt" content="Download NeuralAgent. The NeuralAgent window and an iPhone, all three jobs done." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Download NeuralAgent" />
     <meta name="twitter:description" content="NeuralAgent for macOS, Windows, Linux and Android. Open source under AGPL-3.0, with an end-to-end encrypted phone remote." />
     <meta name="twitter:image" content="https://agent.neuralhub.dev/og/download.png" />
-    <meta name="twitter:image:alt" content="Download NeuralAgent, over the app's list of agents on a lake at dawn: one needs you, three are working." />
+    <meta name="twitter:image:alt" content="Download NeuralAgent. The NeuralAgent window and an iPhone, all three jobs done." />
+    <link rel="stylesheet" href="/src/site/site.css" />
+    <link rel="stylesheet" href="/src/site/pages/shared/shared.css" />
+    <link rel="stylesheet" href="/src/site/pages/download/download.css" />
   </head>
   <body data-page="download">
-    <div id="root"></div>
-    <noscript>
-      <div style="padding:24px;font-family:system-ui;line-height:1.6">
-        <p>Download NeuralAgent (the page needs JavaScript to pick your system, these links work without it):</p>
-        <p><a href="/download/latest/mac">macOS (Apple silicon)</a> · <a href="/download/latest/mac-intel">macOS (Intel)</a> · <a href="/download/latest/windows">Windows</a> · <a href="/download/latest/linux">Linux (AppImage)</a> · <a href="/download/latest/linux-deb">Linux (.deb)</a> · <a href="/download/latest/android">Android</a></p>
-        <p>On macOS you can also run <code>curl -fsSL https://agent.neuralhub.dev/install.sh | sh</code>. <a href="/">Back to the start</a></p>
-      </div>
-    </noscript>
+    <div id="root"><!--page:download--></div>
     <script type="module" src="/src/download.tsx"></script>
   </body>
 </html>

@@ -1,14 +1,12 @@
 // "Send to my computer" for phone visitors (they cannot install the desktop app): the share sheet with the download address,
 // else the clipboard. Announced to screen readers; when even copying is blocked, a read-only field shows the link.
 import { useEffect, useRef, useState } from "react";
-import { Button } from "fluid-goo";
 import { SITE } from "../../content";
-import "./send.css";
 
 /** The canonical download address (with the slash: the bare form costs the receiving computer a redirect). */
 const URL_TO_SEND = `${SITE}/download/`;
 
-export function SendToComputer({ size = "lg", variant = "soft" }: { size?: "md" | "lg"; variant?: "primary" | "soft" | "glass" | "tinted" }) {
+export function SendToComputer() {
   const [done, setDone] = useState(false);
   const [manual, setManual] = useState(false);
   const field = useRef<HTMLInputElement>(null);
@@ -23,7 +21,7 @@ export function SendToComputer({ size = "lg", variant = "soft" }: { size?: "md" 
   const send = async () => {
     try {
       if (typeof navigator.share === "function") {
-        await navigator.share({ title: "NeuralAgent", text: "NeuralAgent: coding agents side by side on your own computer.", url: URL_TO_SEND });
+        await navigator.share({ title: "NeuralAgent", text: "NeuralAgent: AI coding agents, side by side, on your own computer.", url: URL_TO_SEND });
         return;
       }
     } catch (e) {
@@ -39,9 +37,9 @@ export function SendToComputer({ size = "lg", variant = "soft" }: { size?: "md" 
   };
   return (
     <>
-      <Button variant={variant} size={size} onClick={send}>
+      <button type="button" className="pill" onClick={send}>
         {done ? "Link copied" : "Send to my computer"}
-      </Button>
+      </button>
       <span className="dl-sr" role="status">{done ? "Link copied to the clipboard" : ""}</span>
       {manual && <input ref={field} className="dl-field" readOnly value={URL_TO_SEND} aria-label="Link to open on your computer" onFocus={(e) => e.currentTarget.select()} />}
     </>

@@ -1,58 +1,15 @@
-/* Shared by the sub-pages: head, column, close. Tokens only; sizes follow the page's own width (container fg-site). */
-.pg-col {
-  max-width: var(--fg-site-max);
-  margin-inline: auto;
-  padding-inline: var(--fg-site-gutter);
-}
-.pg-head { margin-top: calc(-1 * var(--na-header-h, 60px)); color: var(--fg-label); }
-.pg-head__in {
-  max-width: var(--fg-site-max);
-  margin-inline: auto;
-  padding: calc(var(--na-header-h, 60px) + clamp(48px, 8cqi, 104px)) var(--fg-site-gutter) clamp(72px, 8.5cqi, 116px);
-}
-/* Words stand in the sky: the picture hangs from its horizon, a strip of water shows under them. (The horizon is at 63 % of the
-   wide picture and at 57 % of the tall one.) */
-.pg-head:not([data-picture]) { --lake: max(100vw, 1500px); background-size: var(--lake) auto; background-position: left 50% bottom calc(-0.229 * var(--lake) + clamp(28px, 4cqi, 48px)); }
-@media (max-width: 959px) and (orientation: portrait) {
-  .pg-head:not([data-picture]) { --lake: max(100vw, 560px); background-position: left 50% bottom calc(-0.858 * var(--lake) + 28px); }
-}
-/* The picture stands on the lake and reaches onto the page. */
-.pg-head[data-picture] { padding-bottom: clamp(120px, 26cqi, 330px); }
-.pg-picture { position: relative; max-width: var(--fg-site-max); margin: calc(-1 * clamp(120px, 26cqi, 330px)) auto 0; padding-inline: var(--fg-site-gutter); }
-.pg-title {
-  margin: 0;
-  font-family: var(--fg-font-display);
-  font-size: clamp(2.5rem, 1.35rem + 3.3cqi, 4.125rem);
-  font-weight: var(--fg-weight-semibold);
-  line-height: 1.04;
-  letter-spacing: -0.038em;
-  text-wrap: balance;
-}
-.pg-lead {
-  margin: 14px 0 0;
-  max-width: 38rem;
-  font-size: clamp(1.0625rem, 0.98rem + 0.45cqi, 1.3125rem);
-  line-height: 1.45;
-  letter-spacing: -0.01em;
-  color: var(--fg-label-secondary);
-  text-wrap: balance;
-}
-/* On the photograph everything is full ink. */
-.pg-head :is(.pg-lead, .pg-note, .pg-note b) { color: var(--fg-label); }
-.pg-head .pg-lead b { font-weight: var(--fg-weight-semibold); }
-.pg-head :is(.pg-lead, .pg-note) a { color: inherit; text-decoration-thickness: 1px; }
-.pg-lead a, .pg-note a { color: var(--fg-accent); text-underline-offset: 0.2em; }
-.pg-actions { margin-top: clamp(24px, 3.6cqi, 40px); display: flex; flex-wrap: wrap; gap: var(--fg-space-3); align-items: center; }
-.pg-note { margin: 0; font-size: var(--fg-text-body); line-height: 1.45; color: var(--fg-label-secondary); text-wrap: pretty; }
-.pg-h2 {
-  margin: 0;
-  font-family: var(--fg-font-display);
-  font-size: clamp(1.75rem, 1.1rem + 2.4cqi, 2.875rem);
-  font-weight: var(--fg-weight-semibold);
-  line-height: 1.06;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
-}
-.pg-code { font-family: var(--fg-font-mono); font-size: 0.92em; padding: 0.1em 0.38em; border-radius: var(--fg-radius-xs); background: var(--fg-fill-tertiary); overflow-wrap: anywhere; }
-/* Inline links in running text: a 44 px hit area without moving the line. */
-.pg-note a, .pg-lead a, .dl-sys a, .dl-ol a, .lg-prose a, .sc-fact dd a, .cl-latest a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+/* What the pages beside the start page share: the head, the parts, code. Everything else is in site.css. */
+.pg-head { padding-top: clamp(28px, 4.4vw, 72px); }
+.pg-head .lead { margin-top: 14px; }
+.pg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: clamp(24px, 2.6vw, 36px); }
+.pg-h2 { margin: 0; font-size: clamp(28px, 1.4rem + 1.5vw, 44px); }
+.pg-note { max-width: 40rem; color: var(--soft); font-size: 17px; line-height: 1.47; text-wrap: pretty; }
+.pg-code { font: 0.92em/1.4 var(--mono); }
+/* A link inside a line: 44 px to press without moving the line. */
+:is(.pg-note, .lead, .note, .dl-sys, .dl-ol, .lg-prose, .sc-fact dd, .cl-latest, .ft-q) a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+.copy { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 8px 8px 20px; border-radius: 30px; background: var(--fill); }
+.copy code { flex: 1; min-width: 0; padding: 0; background: none; font-size: 15px; overflow-wrap: anywhere; }
+.copy .pill { min-height: 44px; min-width: 88px; padding: 0 20px; background: var(--bg); color: var(--ink); font-size: 15px; }
+.copy .pill:hover { background: color-mix(in srgb, var(--bg) 70%, var(--fill)); }
+.block { margin: 0; padding: 20px 22px; border-radius: 22px; background: var(--fill); overflow-x: auto; }
+.block code { padding: 0; background: none; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }

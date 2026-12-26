@@ -1,31 +1,15 @@
-/* /features/. Tokens only; sizes by the page's own width (container fg-site). */
-.ft-group { padding-top: clamp(64px, 9cqi, 128px); }
-.ft-group:first-of-type { padding-top: clamp(48px, 6cqi, 80px); }
-.ft-shot { margin-top: clamp(20px, 3cqi, 36px); }
-
-/* The facts: short lines in columns, no lines and no boxes between them. */
-.ft-list { margin-block: clamp(28px, 4cqi, 52px) 0; display: grid; gap: clamp(22px, 3cqi, 36px) clamp(28px, 4.5cqi, 64px); }
-.ft-list dt { font-weight: var(--fg-weight-semibold); font-size: var(--fg-text-body); line-height: 1.35; letter-spacing: -0.01em; }
-.ft-list dd { margin: 3px 0 0; color: var(--fg-label-secondary); font-size: var(--fg-text-body); line-height: 1.5; text-wrap: pretty; }
-@container fg-site (min-width: 640px) { .ft-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container fg-site (min-width: 1000px) { .ft-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-
-/* The phone stands on the lake again. */
-.ft-lake { padding-block: clamp(48px, 7cqi, 96px) clamp(40px, 6cqi, 80px); }
-.ft-phones { margin-top: clamp(24px, 4cqi, 48px); display: grid; grid-template-columns: repeat(3, minmax(0, 300px)); justify-content: space-between; gap: 40px; }
-@container fg-site (max-width: 759px) {
-  /* One phone at its real size and a look at the next: they are pushed along, natively. */
-  .ft-phones { grid-template-columns: repeat(3, min(74cqi, 300px)); justify-content: start; gap: 24px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--fg-site-gutter); margin-inline: calc(-1 * var(--fg-site-gutter)); padding: 12px var(--fg-site-gutter) 72px; margin-bottom: -48px; scrollbar-width: none; }
-  .ft-phones::-webkit-scrollbar { display: none; }
-  .ft-phones > * { scroll-snap-align: start; }
-}
-
-/* Roster */
-.ft-roster { padding-top: clamp(64px, 9cqi, 128px); }
-.ft-agents { list-style: none; margin: clamp(28px, 4cqi, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px clamp(16px, 3cqi, 40px); }
-.ft-agents li { display: grid; gap: 2px; align-content: start; }
-.ft-an { display: flex; align-items: center; gap: 9px; font-family: var(--fg-font-display); font-size: clamp(1.125rem, 1rem + 0.7cqi, 1.5rem); font-weight: var(--fg-weight-medium); letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
-.ft-mark { display: inline-flex; }
-.ft-av { font-size: var(--fg-text-body); color: var(--fg-label-secondary); line-height: 1.3; }
-@container fg-site (min-width: 640px) { .ft-agents { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container fg-site (min-width: 1000px) { .ft-agents { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* /features/: a name on the left, its lines on the right, a hairline between groups. */
+.ft-shot { margin-top: clamp(36px, 4vw, 64px); overflow-x: clip; padding-bottom: 60px; }
+.ft-shot .win { width: max(100%, 820px); }
+.ft-group { display: grid; gap: 18px; padding-top: clamp(48px, 6vw, 96px); scroll-margin-top: 0; }
+.ft-group ul { display: grid; gap: 14px; max-width: 42rem; }
+.ft-group li, .ft-names { font-size: 19px; line-height: 1.4; letter-spacing: -0.014em; text-wrap: pretty; }
+.ft-names { max-width: 42rem; }
+.ft-q { border-top: 1px solid var(--line); }
+.ft-q:last-child { border-bottom: 1px solid var(--line); }
+.ft-q summary { position: relative; display: flex; align-items: center; min-height: 60px; padding: 12px 40px 12px 0; font-size: 19px; font-weight: 600; letter-spacing: -0.017em; cursor: pointer; list-style: none; } /* token-ok */
+.ft-q summary::-webkit-details-marker { display: none; }
+.ft-q summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; border: solid var(--faint); border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); transition: transform 0.25s; }
+.ft-q[open] summary::after { transform: translateY(-20%) rotate(-135deg); }
+.ft-q p { max-width: 42rem; padding: 0 0 22px; color: var(--soft); font-size: 17px; line-height: 1.5; text-wrap: pretty; }
+@media (min-width: 900px) { .ft-group { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 40px; } }

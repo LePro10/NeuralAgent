@@ -1,4 +1,4 @@
-/* 404: where to go instead. Tokens only; sizes follow the page's own width (container fg-site). */
+/* 404: where to go instead. Tokens only; sizes follow the page's own width (container page). */
 .nf-links {
   padding-top: clamp(36px, 5cqi, 64px);
   display: grid;
@@ -9,11 +9,11 @@
   display: grid;
   align-content: start;
   gap: 2px;
-  padding: var(--fg-space-4) 0;
+  padding: 16px 0;
   min-height: 44px;
   color: inherit;
   text-decoration: none;
 }
-.nf-links b { font-weight: var(--fg-weight-medium); font-size: 1.25rem; }
-.nf-links span { font-size: var(--fg-text-body); color: var(--fg-label-secondary); }
-@media (hover: hover) { .nf-links a:hover b { color: var(--fg-accent); } }
+.nf-links b { font-weight: 600; font-size: 1.25rem; }
+.nf-links span { font-size: 17px; color: var(--soft); }
+@media (hover: hover) { .nf-links a:hover b { color: var(--link); } }

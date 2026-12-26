@@ -1,11 +1,11 @@
 // /download/: the visitor's own build first (version and date from /api/releases/latest), every other build, the Terminal
 // command, the first start per system, what you need, the phone remote. States of the manifest: loading, ok, offline, empty.
-import "./download.css";
 import type { ReactNode } from "react";
-import { ButtonLink, CommandLine } from "fluid-goo";
 import { GITHUB, INSTALL_CMD, MAIL } from "../../content";
+import { CommandLine } from "../../frame/Copy";
 import { SiteFrame } from "../../frame/SiteFrame";
-import { shortDate, useRelease, type Os } from "../../ui/release";
+import { shortDate, type Os } from "../../ui/release";
+import { useRelease } from "../../ui/useRelease";
 import { Column, PageHead } from "../shared/PageHead";
 import { SendToComputer } from "./SendToComputer";
 import { fileName, KINDS, listKinds, primaryKind, useMacArch, WEB_REMOTE, type MacArch } from "./platforms";
@@ -76,8 +76,8 @@ export function Download() {
 
   return (
     <SiteFrame current="/download/">
-      <main id="main" className="dl">
-        <PageHead title="Download NeuralAgent." lead="Free and open source. It updates itself, and your agents keep running while it does.">
+      <div className="dl">
+        <PageHead title="Get NeuralAgent." lead="Free and open source. It updates itself, and your agents keep working while it does.">
           {status === "loading" || ok ? <Primary rel={rel} main={main} arch={arch} downloads={downloads} /> : <Unavailable empty={status === "ok"} />}
         </PageHead>
 
@@ -85,8 +85,8 @@ export function Download() {
             /download/latest/<kind>, which always answers with the newest build. */}
         {!(status === "ok" && !ok) && (
           <Column id="all" className="dl-block" aria-labelledby="dl-all-h">
-            <h2 id="dl-all-h" className="pg-h2">Every build.</h2>
-            <p className="pg-lead dl-sublead">{latest && ok ? `Version ${latest.version}, ${shortDate(latest.pub_date)}. ` : "The newest version. "}Straight from agent.neuralhub.dev.</p>
+            <h2 id="dl-all-h" className="pg-h2">Every build</h2>
+            <p className="lead dl-sublead">{latest && ok ? `Version ${latest.version}, ${shortDate(latest.pub_date)}. ` : "The newest version. "}Straight from agent.neuralhub.dev.</p>
             <ul className="dl-rows">
               {(ok ? kinds : KINDS).map((k) => {
                 const href = downloads[k.kind]!;
@@ -121,8 +121,8 @@ export function Download() {
         )}
 
         <Column id="terminal" className="dl-block" aria-labelledby="dl-term-h">
-          <h2 id="dl-term-h" className="pg-h2">Or in Terminal.</h2>
-          <p className="pg-lead dl-sublead">On macOS, without the security prompt.</p>
+          <h2 id="dl-term-h" className="pg-h2">Or in Terminal</h2>
+          <p className="lead dl-sublead">On macOS, without the security prompt.</p>
           <div className="dl-cmd">
             <CommandLine command={INSTALL_CMD} />
           </div>
@@ -135,7 +135,7 @@ export function Download() {
         <FirstStart os={os} />
 
         <Column id="needs" className="dl-block" aria-labelledby="dl-needs-h">
-          <h2 id="dl-needs-h" className="pg-h2">What you need.</h2>
+          <h2 id="dl-needs-h" className="pg-h2">What you need</h2>
           <dl className="dl-list">
             {NEEDS.map(([k, v]) => (
               <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
@@ -144,16 +144,16 @@ export function Download() {
         </Column>
 
         <Column id="phone" className="dl-block" aria-labelledby="dl-phone-h">
-          <h2 id="dl-phone-h" className="pg-h2">Your phone is the remote.</h2>
-          <p className="pg-lead dl-sublead">Install the desktop app, then connect a phone: the Android app, or the web remote on an iPhone or in any browser.</p>
+          <h2 id="dl-phone-h" className="pg-h2">Connect your phone</h2>
+          <p className="lead dl-sublead">Install the desktop app, then connect a phone: the Android app, or the web remote on an iPhone or in any browser.</p>
           <ol className="dl-ol">
             <li><b>Sign in</b> with Google or GitHub on the computer and on the phone. The first time, you ask for access and it is approved.</li>
             <li><b>Or scan the QR code</b> the computer shows. It also pins the computer&rsquo;s key, so a swapped key is noticed.</li>
             <li><b>Answer from anywhere.</b> Everything your agents show travels end-to-end encrypted. The relay passes sealed messages it cannot read. <a href="/security/">How it is sealed</a></li>
           </ol>
           <div className="pg-actions">
-            <ButtonLink size="md" variant="soft" href="/demo/?view=phone">Try the phone app here</ButtonLink>
-            <ButtonLink size="md" variant="plain" href="/app/">Open the web remote</ButtonLink>
+            <a className="pill pill--quiet" href="/demo/?view=phone">Try the phone app here</a>
+            <a className="more" href="/app/">Open the web remote</a>
           </div>
         </Column>
 
@@ -162,7 +162,7 @@ export function Download() {
           <a href={GITHUB} target="_blank" rel="noopener noreferrer"><b>Source code</b><span>Open source under AGPL-3.0. Read it, fork it.</span></a>
           <a href={`mailto:${MAIL}`}><b>Contact</b><span>{MAIL}</span></a>
         </Column>
-      </main>
+      </div>
     </SiteFrame>
   );
 }
@@ -172,8 +172,8 @@ function FirstStart({ os }: { os: Os }) {
   const steps = [...STEPS].sort((a, b) => Number(b.os === os) - Number(a.os === os));
   return (
     <Column id="first-start" className="dl-block" aria-labelledby="dl-first-h">
-      <h2 id="dl-first-h" className="pg-h2">The first start.</h2>
-      <p className="pg-lead dl-sublead">The Mac app is not notarized by Apple and the Windows installer is not code-signed, so both systems ask once. This is what you will see.</p>
+      <h2 id="dl-first-h" className="pg-h2">The first start</h2>
+      <p className="lead dl-sublead">The Mac app is not notarized by Apple and the Windows installer is not code-signed, so both systems ask once. This is what you will see.</p>
       <div className="dl-first">
         {steps.map((s) => (
           <section key={s.os} className="dl-sys" data-mine={s.os === os ? "" : undefined} aria-labelledby={`dl-sys-${s.os}`}>
@@ -198,8 +198,8 @@ function Unavailable({ empty }: { empty: boolean }) {
         {empty ? "Builds appear here as soon as a release is published. Meanwhile the web remote runs in any browser." : "The links below still go to the newest build. Or check your connection and try again."}
       </p>
       <div className="dl-btns">
-        {!empty && <ButtonLink size="lg" href={location.pathname} onClick={(e) => { e.preventDefault(); location.reload(); }}>Try again</ButtonLink>}
-        <ButtonLink size="lg" variant="glass" href="/app/">Open the web remote</ButtonLink>
+        {!empty && <a className="pill" href={location.pathname} onClick={(e) => { e.preventDefault(); location.reload(); }}>Try again</a>}
+        <a className="pill pill--quiet" href="/app/">Open the web remote</a>
       </div>
     </div>
   );
@@ -227,12 +227,12 @@ function Primary({ rel, main, arch, downloads }: { rel: Rel; main: string | null
     <div className="dl-main">
       <div className="dl-btns">
         {os === "ios" ? (
-          <ButtonLink size="lg" href="/app/">Open the web remote</ButtonLink>
+          <a className="pill" href="/app/">Open the web remote</a>
         ) : href && kind ? (
-          <ButtonLink size="lg" href={href}>{label}</ButtonLink>
+          <a className="pill" href={href}>{label}</a>
         ) : null}
         {phone && <SendToComputer />}
-        <ButtonLink size="lg" variant="glass" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it here</ButtonLink>
+        <a className="pill pill--quiet" href={phone ? "/demo/?view=phone" : "/demo/"}>Try it here</a>
       </div>
       {href && kind ? (
         <p className="pg-note dl-small">{facts}</p>

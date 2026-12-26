@@ -26,13 +26,11 @@ Nothing of it is pushed, released or deployed. Reports (git-ignored, on the owne
   Two points are also in 0.7.1: what "Always allow" covers is not shown in full, and a plan approval can
   switch on a wider mode than its label says. Details: `ask/findings2.md`. Check the changelog line and
   D104 again after the merge.
-- [ ] **Final posters** (after the last visible app change): `site-posters.mjs`, `site-og.mjs`, look, build
-  (steps in notes/website.md). The stills in the repo may still show the old chat.
-- [ ] Then delete `apps/web/public/demo/desk-grid-dark.webp` (README no longer uses it) and update the
-  share card text in `apps/web/admin/index.html`.
+- [ ] **Final website pictures** (after the last visible app change): `pnpm site:pictures`, look, build
+  (steps in notes/website.md).
 - [ ] Website deploy and app release (ask the owner for the version number).
 - [ ] Smaller: a waiting question is only quoted for Claude's menus; a pane under 100 px hides its name
-  behind header buttons; the site's CSS overrides of kit classes; `docs/brand/build-web-icons.mjs` still
+  behind header buttons; `docs/brand/build-web-icons.mjs` still
   builds the old "N".
 
 **Nobody has checked**

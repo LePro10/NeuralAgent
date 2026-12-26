@@ -2,13 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <script>try{var t=localStorage.getItem("fg-theme"),d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),h=document.documentElement;h.dataset.fgTheme=d?"dark":"light";h.style.colorScheme=d?"dark":"light"}catch(e){}</script>
-    <!-- The pictures of the first screen, asked for before any script has loaded (same choice as site/frame/lake.css). -->
-    <script>try{var s=document.documentElement.dataset.fgTheme,n=matchMedia("(max-width: 959px)").matches,p=n&&matchMedia("(orientation: portrait)").matches;["/lake/"+(p?"tall":"wide")+"-"+s+".webp","/demo/"+(matchMedia("(max-width: 599px)").matches?"slim-work":"desk-agents")+"-"+s+".webp"].forEach(function(u){var l=document.createElement("link");l.rel="preload";l.as="image";l.href=u;l.fetchPriority=n?"low":"high";document.head.appendChild(l)})}catch(e){}</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>Features · NeuralAgent</title>
-    <meta name="description" content="Everything NeuralAgent does: many coding agents side by side, Claude Code as a chat, files and git, the encrypted phone remote. One plain line each." />
+    <meta name="description" content="Everything NeuralAgent does, in plain lines: many coding agents side by side, Claude Code as a chat, files and git, your phone. And the questions people ask." />
     <link rel="canonical" href="https://agent.neuralhub.dev/features/" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -17,26 +14,29 @@
     <meta property="og:site_name" content="NeuralAgent" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:title" content="Everything NeuralAgent does" />
-    <meta property="og:description" content="Everything NeuralAgent does: many coding agents side by side, Claude Code as a chat, files and git, the encrypted phone remote. One plain line each." />
+    <meta property="og:description" content="Many coding agents side by side, Claude Code as a chat, files and git, your phone. In plain lines." />
     <meta property="og:url" content="https://agent.neuralhub.dev/features/" />
     <meta property="og:image" content="https://agent.neuralhub.dev/og.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Run your coding agents side by side, over the NeuralAgent window with three agents at work." />
+    <meta property="og:image:alt" content="Give them the work. Go outside. Below, the NeuralAgent window and an iPhone: three agents work on a website, one asks." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Everything NeuralAgent does" />
-    <meta name="twitter:description" content="Everything NeuralAgent does: many coding agents side by side, Claude Code as a chat, files and git, the encrypted phone remote. One plain line each." />
+    <meta name="twitter:description" content="Many coding agents side by side, Claude Code as a chat, files and git, your phone. In plain lines." />
     <meta name="twitter:image" content="https://agent.neuralhub.dev/og.png" />
-    <meta name="twitter:image:alt" content="Run your coding agents side by side, over the NeuralAgent window with three agents at work." />
+    <meta name="twitter:image:alt" content="Give them the work. Go outside. Below, the NeuralAgent window and an iPhone: three agents work on a website, one asks." />
+    <!-- static:faq-jsonld:start -->
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does NeuralAgent upload my code?","acceptedAnswer":{"@type":"Answer","text":"No. Agents, terminals and files stay on your computer, in a background service that keeps running when you close the window, and NeuralAgent keeps no cloud copy. The agents you run still talk to their own providers, as they do in any terminal. Remote access goes through a relay that only passes end-to-end encrypted messages between your own devices."}},{"@type":"Question","name":"Which agents does it run?","acceptedAnswer":{"@type":"Answer","text":"Thirteen command-line agents: Claude Code, Codex, Gemini CLI, Antigravity CLI, Cursor Agent, Copilot CLI, OpenCode, Grok Build, Amp, Droid, Kimi Code, Qwen Code and Aider. Any other terminal program runs as a plain shell pane. You bring your own subscriptions and keys."}},{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"NeuralAgent is free and open source under the AGPL-3.0. The agent CLIs bill you separately, through your own subscriptions or keys."}},{"@type":"Question","name":"Can I try it without installing?","acceptedAnswer":{"@type":"Answer","text":"Yes. The live demo runs the real app against a simulated computer in your browser. No account, no model calls, nothing is installed."}},{"@type":"Question","name":"Do I need an account?","acceptedAnswer":{"@type":"Answer","text":"Not for the desktop app. An account is only needed for remote access from a phone or browser: you sign in with Google or GitHub, and access is approved on request."}},{"@type":"Question","name":"What can the relay see?","acceptedAnswer":{"@type":"Answer","text":"The relay sees who is connected and when: your account, device names and public keys, connection times and how much data moves. It never sees what your agents show or do, that is ciphertext. A push notification also tells Google, Apple or Mozilla that an event happened, such as an agent needing you. Two limits are worth knowing: a phone added by signing in trusts the relay's key directory the first time (QR pairing avoids that), and the relay also serves the web app, so encryption does not help against a compromised server shipping malicious web code. The details are on the security page."}},{"@type":"Question","name":"What happens when I update the app?","acceptedAnswer":{"@type":"Answer","text":"It updates itself. The service that holds your agents is started from a copy outside the app, so a running agent keeps going while the window is replaced."}},{"@type":"Question","name":"Is the macOS app notarized?","acceptedAnswer":{"@type":"Answer","text":"Not yet. It is signed with a stable self-signed identity. The Terminal command installs it without the macOS security prompt. With the dmg, open System Settings, Privacy & Security, then Open Anyway, once."}},{"@type":"Question","name":"Do Windows and Linux work?","acceptedAnswer":{"@type":"Answer","text":"Builds exist for both and are produced automatically. They have not been tested by hand yet, so macOS is the safe choice today. On Windows, SmartScreen may ask you to choose More info, then Run anyway, because there is no code-signing certificate."}},{"@type":"Question","name":"What about my iPhone?","acceptedAnswer":{"@type":"Answer","text":"There is no App Store app. Open the web remote in Safari, sign in, then Add to Home Screen. Push notifications need that install. On Android there is an app with a widget, a quick-settings tile, push and lock-screen calls."}},{"@type":"Question","name":"What can my phone see on my computer?","acceptedAnswer":{"@type":"Answer","text":"Projects added from a phone are approved at once. The home folder is read-only if you allow it, and .ssh, .aws, .config, Desktop, Documents, Downloads and Library stay closed to phones."}},{"@type":"Question","name":"Does NeuralAgent track me?","acceptedAnswer":{"@type":"Answer","text":"The website sets no cookies and uses no analytics or ads. The desktop app needs no account and only asks agent.neuralhub.dev for new versions, which sends your system, architecture and app version. If you use remote access, the relay stores the small set of account and device data listed in the privacy policy."}},{"@type":"Question","name":"Is it open source?","acceptedAnswer":{"@type":"Answer","text":"Yes. The code is public on GitHub under the AGPL-3.0."}}]}
+    </script>
+    <!-- static:faq-jsonld:end -->
+    <link rel="stylesheet" href="/src/site/site.css" />
+    <link rel="stylesheet" href="/src/site/pages/shared/shared.css" />
+    <link rel="stylesheet" href="/src/site/pages/features/features.css" />
   </head>
   <body data-page="features">
-    <div id="root"></div>
-    <noscript>
-      <div style="padding:24px;font-family:system-ui;line-height:1.6">
-        <p>This page needs JavaScript. <a href="/download/">Download NeuralAgent</a> · <a href="/">Back to the start</a></p>
-      </div>
-    </noscript>
-    <script type="module" src="/src/features.tsx"></script>
+    <div id="root"><!--page:features--></div>
+    <script type="module" src="/src/plain.ts"></script>
   </body>
 </html>

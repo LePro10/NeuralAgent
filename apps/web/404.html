@@ -2,15 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <script>try{var t=localStorage.getItem("fg-theme"),d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches),h=document.documentElement;h.dataset.fgTheme=d?"dark":"light";h.style.colorScheme=d?"dark":"light"}catch(e){}</script>
-    <!-- The pictures of the first screen, asked for before any script has loaded (same choice as site/frame/lake.css). -->
-    <script>try{var s=document.documentElement.dataset.fgTheme,n=matchMedia("(max-width: 959px)").matches,p=n&&matchMedia("(orientation: portrait)").matches;["/lake/"+(p?"tall":"wide")+"-"+s+".webp"].forEach(function(u){var l=document.createElement("link");l.rel="preload";l.as="image";l.href=u;l.fetchPriority=n?"low":"high";document.head.appendChild(l)})}catch(e){}</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- Link previews (Discord) read the first theme-color: the brand accent. Browsers run the script and keep the dark one(s) below. -->
     <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex" />
     <title>Not found · NeuralAgent</title>
-    <meta name="description" content="This page does not exist. NeuralAgent runs your coding agents in one grid, on your own computer." />
+    <meta name="description" content="This page does not exist. NeuralAgent runs your coding agents on your own computer." />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -18,23 +15,23 @@
     <meta property="og:site_name" content="NeuralAgent" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:title" content="Not found · NeuralAgent" />
-    <meta property="og:description" content="This page does not exist. NeuralAgent runs your coding agents in one grid, on your own computer." />
+    <meta property="og:description" content="This page does not exist. NeuralAgent runs your coding agents on your own computer." />
     <meta property="og:image" content="https://agent.neuralhub.dev/og.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The NeuralAgent app icon and name." />
+    <meta property="og:image:alt" content="Give them the work. Go outside. Below, the NeuralAgent window and an iPhone: three agents work on a website, one asks." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Not found · NeuralAgent" />
-    <meta name="twitter:description" content="This page does not exist. NeuralAgent runs your coding agents in one grid, on your own computer." />
+    <meta name="twitter:description" content="This page does not exist. NeuralAgent runs your coding agents on your own computer." />
     <meta name="twitter:image" content="https://agent.neuralhub.dev/og.png" />
-    <meta name="twitter:image:alt" content="The NeuralAgent app icon and name." />
+    <meta name="twitter:image:alt" content="Give them the work. Go outside. Below, the NeuralAgent window and an iPhone: three agents work on a website, one asks." />
+    <link rel="stylesheet" href="/src/site/site.css" />
+    <link rel="stylesheet" href="/src/site/pages/shared/shared.css" />
+    <link rel="stylesheet" href="/src/site/pages/notfound/notfound.css" />
   </head>
   <body data-page="404">
-    <div id="root"></div>
-    <noscript>
-      <p style="padding:24px;color:CanvasText;background:Canvas;font-family:system-ui;line-height:1.6">Page not found. Try <a style="color:LinkText" href="/">the start page</a>, <a style="color:LinkText" href="/demo/">the live demo</a>, <a style="color:LinkText" href="/download/">Download</a> or <a style="color:LinkText" href="/changelog/">the changelog</a>.</p>
-    </noscript>
+    <div id="root"><!--page:notfound--></div>
     <script type="module" src="/src/simple.tsx"></script>
   </body>
 </html>

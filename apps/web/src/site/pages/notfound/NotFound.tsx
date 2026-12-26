@@ -1,7 +1,5 @@
 // 404 on the frame, like every page. The closest known page is guessed, a few real links follow. Nothing animates.
-import "./notfound.css";
-import { useMemo } from "react";
-import { ButtonLink } from "fluid-goo";
+import { useEffect, useMemo, useState } from "react";
 import { SiteFrame } from "../../frame/SiteFrame";
 import { PageHead } from "../shared/PageHead";
 
@@ -61,33 +59,36 @@ function decodeSafe(s: string) {
 }
 
 export function NotFound() {
-  const path = shorten(decodeSafe(location.pathname) + (location.search ? "?…" : ""));
-  const near = useMemo(() => guess(location.pathname), []);
+  // The page is one HTML file for every wrong address: what was asked for is known in the browser only.
+  const [at, setAt] = useState("");
+  useEffect(() => setAt(location.pathname), []);
+  const path = shorten(decodeSafe(at));
+  const near = useMemo(() => guess(at), [at]);
   const links = useMemo(() => [...BASE, ...EXTRA].filter((h) => h.href !== near?.href).slice(0, near ? 3 : 4), [near]);
 
   return (
     <SiteFrame current="/404">
-      <main id="main">
+      <>
         <PageHead
-          title="Page not found"
+          title="Nothing here."
           lead={
             near ? (
               <>
-                Nothing lives at <b>{path}</b>. Did you mean <a href={near.href}>{near.href}</a>?
+                There is no page <b>{path}</b>. Did you mean <a href={near.href}>{near.href}</a>?
               </>
             ) : (
-              "Nothing lives at this address. The link may have moved or have a typo."
+              "The address has a typo, or the page is gone."
             )
           }
         >
-          <ButtonLink size="lg" href="/">
+          <a className="pill" href="/">
             Back to the start
-          </ButtonLink>
-          <ButtonLink size="lg" variant="glass" href="/demo/">
+          </a>
+          <a className="pill pill--quiet" href="/demo/">
             Try the app here
-          </ButtonLink>
+          </a>
         </PageHead>
-        <nav className="pg-col nf-links" aria-label="Where to go instead">
+        <nav className="pg-col edge nf-links" aria-label="Where to go instead">
           {links.map((h) => (
             <a key={h.href} href={h.href}>
               <b>{h.label}</b>
@@ -95,7 +96,7 @@ export function NotFound() {
             </a>
           ))}
         </nav>
-      </main>
+      </>
     </SiteFrame>
   );
 }

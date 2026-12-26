@@ -1,58 +1,60 @@
-# The website (D102, landing D108)
+# The website (D112)
 
-Built from the Fluid Goo site kit (fluid-goo 0.22.1). Public pages and `/admin/`; the web remote `/app/`
-(`src/remote/`) is separate.
+Plain HTML and one small stylesheet. The first view needs no script; React runs only where a page has
+state (download, changelog, 404). Black on white by day, light on black by night: the visitor's system
+decides, there is no switch.
 
 ## Structure
-- **Entries** (`apps/web/src/*.tsx` + a `<page>/index.html`): `landing`, `features`, `security`, `download`,
-  `changelog`, `legal` (imprint/privacy/terms), `simple` (404), `admin/main.tsx`, `demo/main.tsx`. Each starts with
-  `import "./site/frame/boot"` (CSS order, theme, cookieless visit count) and renders its page in `<SiteFrame>`.
-- **Frame** `site/frame/SiteFrame.tsx` (+ `frame.css`): FluidApp, SitePage, header bar, footer, system-blue accent.
-  Its header comment is the contract (entry HTML needs the theme snippet as the first script in `<head>`).
-  Links and footer columns: `FRAME_NAV` / `FRAME_FOOTER` in `site/content.ts`.
-- **Pages** `site/pages/<name>/` (features, security, download, changelog, legal, notfound; `shared/PageHead`:
-  every page has the same lake head, bar and left edge). Facts (agents, platforms, FAQ, spec) in
-  `site/content/*`, checked by `static.test.ts`.
-- **Landing** `site/landing/` (Hero, Get, Agents, Safe, Questions) and the story `site/story/`: `Story`,
-  `Screen` (the stills), `LiveApp` (the running app), `useLive` (which one shows), `shots.ts` (list of
-  stills), `targets.gen.json` (where Allow and others are in a still). `site/frame/`: `SiteFrame`, `Mark`,
-  `Still` (a whole still or a named part), `lake.css`, `frame.css`.
-- **Demo** (`demo/`): the same window on the same lake; scenes in `demo/SCENES.md`, named presses in
-  `demo/acts.ts`.
-- `vite.config.ts` `kitForPages()`: the public pages import the kit as `?pages`, a copy without what they
-  do not use.
-- In the built CSS the kit's `styles.css` comes after the site's: overriding a kit class needs higher
-  specificity. The minifier empties `border-image: none` (use the longhand). Check the built site.
-- Headless Playwright WebKit paints no backdrop blur: judge glass in Chromium or Safari.
+- **Entries**: `apps/web/<page>/index.html` (head, stylesheets, `<!--page:NAME-->`) and a script:
+  `src/landing.ts` (the film), `src/plain.ts` (features, security, imprint, privacy, terms), or
+  `src/{download,changelog,simple}.tsx` (hydrated). `prerender.ts` (Vite plugin) puts the page's markup
+  into the marker in dev and in the build; page name to component: `src/site/render.tsx`.
+- `src/site/client.ts`: what every page does in the browser (visit count, download button for the
+  visitor's system, version in the footer, copy buttons, old hashes).
+- **Style**: `src/site/tokens.css` (all colours, shadows, the one left edge `--edge`), `site.css` (type,
+  pills, header, footer), `frame/device.css` (the window and the iPhone).
+- **Frame** `src/site/frame/`: `SiteFrame` (header, footer, `Actions`), `Device` (`Window`, `Phone`,
+  `Picture`), `Copy`, `Mark`. Links: `FRAME_NAV` / `FRAME_FOOTER` in `site/content.ts`.
+- **Start page** `src/site/landing/`: `Landing.tsx` (all words), `landing.css`, `film.ts`. Other pages:
+  `src/site/pages/<name>/`. Facts (agents, FAQ, spec, security) in `src/site/content/*`. The questions are
+  on `/features/#faq`; after editing `faq.ts` run
+  `node --experimental-strip-types apps/web/src/site/content/sync-static.ts`.
+- **Demo** `/demo/` (React, Fluid Goo): the same window and phone around the running app; scenes in
+  `src/demo/SCENES.md`.
+
+## The small world
+Everything shown plays in one project, "Jetty House", a wooden house for rent on a lake: Sam Keller has
+three agents on its website (Fix the login, Add dark mode, Make it work on phones).
+`src/demo/daemon/house.ts` holds the story and its words, `public/demo/house/` the website they work on
+(photos: Poly Haven `bell_park_pier` and `lakeside_night`, CC0, regraded).
+
+## Pictures, film and share cards
+```
+pnpm site:pictures                      # everything, about ten minutes; needs ffmpeg and cwebp
+pnpm site:pictures stills cards         # only these; or film, or one name: film-window-light, grid, og
+```
+`scripts/site-pictures.mjs` opens the real app in the demo's frame, moves its clock by hand and takes it
+picture by picture: nothing is drawn or edited. Run it after every visible change of the app, best on a
+Mac (system font), then look at the start page at 1440 and 390 px, light and dark. It writes
+`src/site/media/` and `public/og*.png`. The film is one story for three cameras (window, a narrower
+window for tablets, phone) on one timeline (`STORY`); keep a film under 2.5 MB.
+
+## Rules
+- Scrolling only scrolls. Movement plays in time, once, and rests; the first picture is there from the
+  first paint. Reduced motion and data saver get the last picture.
+- Only the real product; a word in a picture is at least 13 px on the page (a close-up instead of small
+  print). The iPhone is 393 x 852 pt in a 432.2 x 891.2 pt body and is never cropped.
+- The app's coloured light stays off on the site (`edge=off`). No em dash, no invented numbers.
+- The app (`/app/`) and the kit are not loaded by a public page; only `/demo/` starts the app.
 
 ## Add a page
-1. `apps/web/<name>/index.html` (copy `features/index.html`: root div, color-scheme meta, theme snippet).
-2. `apps/web/src/<name>.tsx` (boot, `SiteFrame`, your page), `site/pages/<name>/`.
-3. Add the entry to the `input` list in `apps/web/vite.config.ts` and the link to `FRAME_NAV` or `FRAME_FOOTER`.
-4. Trailing-slash links only (`/features/`); `static.test.ts` enforces it.
-
-## Story rules
-The scroll position picks a chapter; nothing moves on timers and there is no scroll-jacking. Show only
-what the app really does (no shelved features, D98). No CSS imitation of the app: stills or the running
-demo. Phones and data saver get stills only. Reduced motion shows the finished state.
-
-## Posters and share cards
-After every visible change of the app:
-1. `cd apps/web && npx vite --port 5291 --strictPort`
-2. `node scripts/site-posters.mjs http://localhost:5291` (stills in `apps/web/public/demo/` and
-   `site/story/targets.gen.json`; seeded, needs playwright-core with Chromium). It stops with a name when it
-   cannot find something: fix `demo/acts.ts` or `TARGETS` in the script, nowhere else.
-3. `node scripts/site-og.mjs` (share cards use the stills).
-4. Look at `desk-{work,ask,review}-{light,dark}.webp`, `slim-ask`, `phone-ask`, then the landing at
-   1440x900 and 390x844; then web tests, `pnpm lint:tokens`, web build.
-
-The photographs under `apps/web/public/lake/` are Poly Haven `lakeside_dawn` / `lakeside_night` (CC0),
-regraded and cropped.
+`apps/web/<name>/index.html` (copy `features/index.html`), a component in `src/site/pages/<name>/`, a line
+in `render.tsx`, the entry in the `input` list of `vite.config.ts`, the link in `content.ts`, the address in
+`public/sitemap.xml`. Trailing-slash links only (`static.test.ts` checks).
 
 ## View and check
 - `cd apps/web && npx vite --port <p> --strictPort`; `/admin/?mock` shows the admin with mock data (dev only,
   `src/admin/dev/mock.ts`; flags `&slow &fail &empty &signedout`; screens `#overview #users #reports ...`).
-  `/api/*` answers 502 in dev: that is the error state, not a bug.
-- Check routine: shots at 1440x900 and 360x780, light and dark, evenly spaced scroll positions; no sideways
-  scroll at 360, no console errors, reduced motion. Then `pnpm --filter @neuralagent/web typecheck|build|test`
-  and `pnpm lint:tokens`.
+  `/api/*` answers 502 in dev: that is the offline state, not a bug.
+- Look at 320, 393, 768, 1024, 1440 and 2560 px, light and dark. Then
+  `pnpm --filter @neuralagent/web typecheck|build|test` and `pnpm lint:tokens`.
