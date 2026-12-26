@@ -114,10 +114,10 @@ export const cases = [
       const ask = await start(e, t);
       await put(e, t, [ask.plan(`# Clean up\n\n${Array.from({ length: 40 }, (_, i) => `- Step ${i + 1}`).join("\n")}`)]);
       await read();
-      const [hint, body, always, actions] = await onCard(e, `const y = (s) => { const r = card.querySelector(s)?.getBoundingClientRect(); return r && [r.top, r.bottom]; }; return [y("[data-ask-hint]"), y(".fg-ask__body"), y(".fg-ask__always"), y(".fg-ask__actions .fg-button--primary")]`);
+      const [hint, body, always, actions] = await onCard(e, `const y = (s) => { const r = card.querySelector(s)?.getBoundingClientRect(); return r && [r.top, r.bottom]; }; return [y("[data-ask-hint]"), y(".fg-ask__body"), y(".na-ask-extra"), y(".fg-ask__actions .fg-button--primary")]`);
       t.ok(hint && /^\d+ more lines$/.test(await onCard(e, `return card.querySelector("[data-ask-hint]").textContent`)), "nothing says there is more");
       t.ok(hint[0] >= body[1] && hint[1] <= actions[0], `the hint (${hint}) lies on the text (to ${body[1]}) or the buttons (from ${actions[0]})`);
-      t.ok(always && always[1] <= body[1] + 1, "the choice under the plan is out of view");
+      t.ok(always && always[0] >= body[1] && always[1] <= actions[1] + 1, `the choice under the plan (${always}) is not in the buttons' row (${actions})`);
       await onCard(e, `const b = card.querySelector(".fg-ask__body"); b.scrollTop = b.scrollHeight; return true`);
       await t.until(() => onCard(e, `return !card.querySelector("[data-ask-hint]")`), "at the end it still says there is more");
       await e.click("Keep planning");
@@ -132,7 +132,7 @@ export const cases = [
       await read();
       await e.click("Show the end");
       await t.until(() => onCard(e, `return !!card.querySelector(".fg-ask__allow")?.offsetWidth`), "Allow did not come after the end was shown");
-      const [end, row] = await onCard(e, `const r = document.createRange(); r.selectNodeContents(card.querySelector("[data-runs]")); return [[...r.getClientRects()].at(-1).bottom, card.querySelector(".fg-ask__always").getBoundingClientRect().top]`);
+      const [end, row] = await onCard(e, `const r = document.createRange(); r.selectNodeContents(card.querySelector("[data-runs]")); return [[...r.getClientRects()].at(-1).bottom, card.querySelector(".na-ask-extra").getBoundingClientRect().top]`);
       t.ok(end <= row + 2, `the last line ends at ${end}, the row over it begins at ${row}`);
       await none(e, t);
     },

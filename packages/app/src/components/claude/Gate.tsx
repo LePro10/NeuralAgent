@@ -23,10 +23,11 @@ import { useClient } from "../../lib/store";
 import { Exact, ExactInput } from "../ask/Exact";
 import { hides, openLinks, plainExact } from "../ask/exactText";
 import { identityOf } from "../ask/identity";
+import { AskExtra, type Extra } from "../ask/AskExtra";
 import { AskRoom } from "../ask/AskRoom";
 import { useAskGuard, type GuardHandle, type GuardOptions } from "../ask/useAskGuard";
 import { act, guarded, pressKey, runKeys, serverActions, takeRewind } from "./actions";
-import { askTitle, believed, fitsPlan, gatePlaceholder, gateReply, KEEP, menuView, type MenuView, parseTitle, permissionView, planView, requestView, reviewView, sendWhileAsking, type RequestView, type PermissionView, type SendWhileAsking } from "./asks";
+import { askTitle, believed, fitsPlan, gatePlaceholder, gateReply, KEEP, menuView, type MenuView, parseTitle, permissionView, planView, type PlanView, requestView, reviewView, sendWhileAsking, type RequestView, type PermissionView, type SendWhileAsking } from "./asks";
 import { useRel } from "./cwd";
 import { Markdown } from "./Markdown";
 import { currentQuestion, denyKeys, freeTextKeys, NEXT_TAB, pickKeys, planFeedbackKeys, planText, promptKind, questionsOf, screenOptions } from "./promptState";
@@ -53,11 +54,12 @@ function Change({ children }: { children: ReactNode }) {
 }
 
 /** One request on the glass, guarded (`useAskGuard.ts`): it never takes the focus by itself. */
-function Ask({ guard, ...props }: { guard: GuardOptions } & AgentAskProps) {
+function Ask({ guard, extra, ...props }: { guard: GuardOptions; extra?: Extra } & AgentAskProps) {
   const g = useAskGuard(guard);
   return (
     <>
       <AgentAsk autoFocus={false} {...props} {...g.props} />
+      {extra && <AskExtra actions={g.actions} extra={extra} />}
       <AskRoom guard={g} />
     </>
   );
@@ -217,27 +219,33 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, wor
 
   // ── permission ──
   if (kind === "permission" && perm) {
+    /** The step in the conversation says at once how it was answered. */
+    const noted = (took: Promise<void> | null, scope: string | null) => {
+      const id = prompt.tool?.tool_use_id ?? pending?.id;
+      if (!id || !took) return took;
+      rememberReceipt(id, { scope });
+      return took.catch((e: unknown) => {
+        rememberReceipt(id, null);
+        throw e;
+      });
+    };
     const deny = (reason: string) => {
       if (!perm.deny) return once(escape);
       // The daemon types the reason where the CLI takes it; the client says no and sends the reason.
       if (live || !reason) return once(() => answer(opt(perm.deny!), reason || undefined));
       return once(() => runKeys(client, sid, denyKeys(perm.deny!, reason, perm.denyFree)));
     };
-    const onAnswer = (a: AskPermissionAnswer) => {
-      if (a.verdict === "deny") return tap(deny(a.comment ?? ""));
-      const scope = perm.always.find((x) => x.value === a.scope);
-      const id = prompt.tool?.tool_use_id ?? pending?.id;
-      const took = once(() => answer(opt(scope?.value ?? perm.allow)));
-      // (Kept at once: the receipt is drawn the moment the call has its result.)
-      if (id && took) rememberReceipt(id, { scope: scope?.short ?? "once" });
-      tap(took);
+    const onAnswer = (verdict: "allow" | "deny", also: string | null) => {
+      if (verdict === "deny") return tap(noted(deny(""), null));
+      const scope = perm.always.find((x) => x.value === also);
+      tap(noted(once(() => answer(opt(scope?.value ?? perm.allow))), scope?.short ?? "once"));
     };
     return {
       ...out,
       node: <PermissionGate key={key} id={key} v={perm} cut={prompt.cut === true} phone={phone} guard={guardOf} onAnswer={onAnswer} />,
       placeholder,
       reply,
-      send: (text) => (perm.deny ? refused(() => deny(text)) : null),
+      send: (text) => (perm.deny ? refused(() => noted(deny(text), null)) : null),
     };
   }
 
@@ -274,27 +282,22 @@ export function useGate({ sid, prompt: raw, pending: newest, phone, focused, wor
         reply,
         send: (text) => refused(() => feedback(text)),
       };
-    const onAnswer = (a: AskPlanAnswer) => {
-      if (a.choice === "keep-planning" && a.feedback?.trim()) return tap(feedback(a.feedback.trim()));
-      const n = view.options[a.choice];
+    const onChoice = (choice: AskPlanAnswer["choice"]) => {
+      const n = view.options[choice];
       if (n) tap(once(() => answer(opt(n))));
-      else if (a.choice === "keep-planning") dismiss();
+      else if (choice === "keep-planning") dismiss();
     };
     return {
       ...out,
       node: (
-        <Ask
+        <PlanGate
           key={key}
           guard={guardOf}
-          presentation="gate"
-          kind="plan"
-          data-ask="plan"
           // The plan's own first heading is its title: said once.
           title={plan ? planTitle(plan) : undefined}
           plan={own || `${plainExact(prompt.title)}\n\n**This is what the terminal shows. A long plan has more above.**`}
-          autoModeAvailable={view.auto}
-          offerClearContext={view.clear}
-          onAnswer={onAnswer}
+          view={view}
+          onChoice={onChoice}
         />
       ),
       placeholder,
@@ -551,8 +554,23 @@ export function RequestBody({ id, v, cut, phone }: { id: string; v: RequestView;
   );
 }
 
-function PermissionGate({ id, v, cut, phone, guard, onAnswer }: { id: string; v: PermissionView; cut: boolean; phone: boolean; guard: GuardOptions; onAnswer: (a: AskPermissionAnswer) => void }) {
+/** The plan, and how to go on: nothing checked means every edit is approved by hand. */
+function PlanGate({ guard, title, plan, view, onChoice }: { guard: GuardOptions; title?: string; plan: string; view: PlanView; onChoice: (c: AskPlanAnswer["choice"]) => void }) {
+  const [on, setOn] = useState<readonly string[]>([]);
+  const extra: Extra = {
+    label: "Plan options",
+    rows: [{ value: "auto", label: view.auto ? "Use auto mode" : "Auto-accept edits" }, ...(view.clear ? [{ value: "clear", label: "Clear context first" }] : [])],
+    on,
+    // (The CLI clears the context only together with accepted edits: the two go together here, too.)
+    toggle: (x) => setOn(x === "clear" ? (on.includes("clear") ? ["auto"] : ["auto", "clear"]) : on.includes("auto") ? [] : ["auto"]),
+  };
+  const yes = on.includes("clear") ? "clear-and-auto" : on.length ? (view.auto ? "auto" : "accept-edits") : "manual";
+  return <Ask guard={guard} presentation="gate" kind="plan" data-ask="plan" title={title} plan={plan} extra={extra} onAnswer={(a: AskPlanAnswer) => onChoice(a.choice === "keep-planning" ? a.choice : yes)} />;
+}
+
+function PermissionGate({ id, v, cut, phone, guard, onAnswer }: { id: string; v: PermissionView; cut: boolean; phone: boolean; guard: GuardOptions; onAnswer: (verdict: "allow" | "deny", scope: string | null) => void }) {
   const body = useBody(id, v, phone);
+  const [scope, setScope] = useState<string | null>(null);
   return (
     <Ask
       guard={guard}
@@ -578,8 +596,8 @@ function PermissionGate({ id, v, cut, phone, guard, onAnswer }: { id: string; v:
           </>
         ) : undefined
       }
-      alwaysOptions={v.always.map((o) => ({ ...o, label: said(o.label) }))}
-      onAnswer={onAnswer}
+      extra={{ label: "Always allow", rows: v.always.map((o) => ({ value: o.value, label: said(o.label) })), on: scope === null ? [] : [scope], toggle: (x) => setScope(x === scope ? null : x) }}
+      onAnswer={(a: AskPermissionAnswer) => onAnswer(a.verdict, scope)}
     />
   );
 }

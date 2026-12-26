@@ -20,7 +20,7 @@
     --na-ring-radius: 20px;
   }
   .cc-composer .fg-composer { position: relative; }
-  .cc-composer .fg-composer .fg-composer__field { border-radius: 20px; min-height: calc(40px + var(--cc-row)); padding-block-end: var(--cc-row); transition: padding 160ms var(--fg-ease-out) 160ms, box-shadow var(--fg-duration-fast) var(--fg-ease-out); }
+  .cc-composer .fg-composer .fg-composer__field { border-radius: 20px; min-height: calc(40px + var(--cc-row)); padding-block-end: var(--cc-row); transition: padding 120ms var(--fg-ease-out), box-shadow var(--fg-duration-fast) var(--fg-ease-out); }
   /* Paper: its own ground and one line. The keyboard makes the line stronger, never coloured. */
   .cc-composer .fg-composer .fg-composer__field.fg-material {
     border-image-source: none;
@@ -84,7 +84,9 @@
     .cc-composer .fg-cc-context-gauge:not(.is-warning, .is-danger) { opacity: 0; transition: opacity var(--fg-duration-fast) var(--fg-ease-out); }
     .cc-composer:is(:hover, :focus-within:has(:focus-visible:not(textarea))) .fg-cc-context-gauge, .cc-composer .fg-cc-context-gauge:has([aria-expanded='true']) { opacity: 1; }
     /* A pane without the keyboard keeps its words, a step further back. */
-    .cc-composer--rest:not(:hover) :is(.fg-cc-pill:not(.fg-cc-pill--warning, .fg-cc-pill--danger), .fg-composer__round.fg-material, .cc-run) { color: var(--fg-label-tertiary); }
+    .cc-composer--rest:not(:hover) .fg-composer__round.fg-material { color: var(--fg-label-tertiary); }
+    /* (What an agent may do and which model it is are read here, not guessed: quiet, and still 4.5 : 1 and more.) */
+    .cc-composer--rest:not(:hover) :is(.fg-cc-pill:not(.fg-cc-pill--warning, .fg-cc-pill--danger), .cc-run) { color: color-mix(in srgb, var(--fg-label) 62%, var(--na-paper-field)); }
     .cc-composer--rest:not(:hover) .cc-mic, .cc-composer--rest:not(:hover) .fg-composer__send:not(.is-visible) { opacity: 0 !important; }
   }
   /* What runs, what is left, what hears you, what sends. */
@@ -105,6 +107,10 @@
   .cc-composer .fg-composer[data-gate] .fg-composer__field { padding-block-end: 0; transition: box-shadow var(--fg-duration-fast) var(--fg-ease-out); }
   .cc-composer .fg-composer[data-gate] .fg-composer__gate-host { display: flex; flex-direction: column; justify-content: flex-end; max-height: max-content; }
   .cc-composer .fg-composer__gate { flex: none; }
+  /* The same air under the answers as over the title: the line over the field cuts through nothing at any height. */
+  .cc-composer :is(.fg-composer__gate, .fg-composer__gate-exit) { padding: 14px var(--fg-space-4) 12px; }
+  /* What was asked is gone before its height is: no strip of a button is left over. */
+  .cc-composer .fg-composer__gate-exit { animation-duration: 90ms; animation-timing-function: ease-out; }
   .cc-composer .fg-composer[data-gate] .fg-composer__plus, .cc-composer .fg-composer[data-gate] .fg-composer__footer { visibility: hidden; transition: none; }
   .cc-composer .fg-composer[data-gate] .fg-composer__plus { opacity: 0; }
   /* (The microphone stays: an answer can be spoken, and what is being said is never cut off.) */
@@ -125,10 +131,10 @@
       .cc-composer[data-reply] .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 16px; }
     }
   }
-  /* The answered card closes first, then its row comes back (they would cross on the way).
+  /* The words go up again while the answered card closes, then the row comes back under them (they would cross on the way).
      A small tile that was clicked grows first in the same way: until its row stands there, the
      click's second half still lands in the field. */
-  .cc-composer .fg-composer :is(.fg-composer__plus, .fg-composer__footer) { transition: opacity 140ms ease-out 180ms, visibility 0s 180ms; }
+  .cc-composer .fg-composer :is(.fg-composer__plus, .fg-composer__footer) { transition: opacity 120ms ease-out 100ms, visibility 0s 100ms; }
   .cc-composer .cc-mic { visibility: visible; }
   .cc-composer .fg-composer[data-gate] .fg-composer__input { padding-inline-end: 88px; padding-block: 9px; }
   .cc-composer .fg-composer[data-gate] .fg-composer__text { box-shadow: inset 0 1px 0 var(--fg-separator); }
@@ -139,15 +145,6 @@
   .cc-review dd { margin: 0; white-space: pre-line; }
   /* A long draft makes room for the question: three lines of it stay in view. */
   .cc-composer .fg-composer[data-gate] .fg-composer__input { max-height: 86px; overflow-y: auto !important; }
-  /* One "allow for the session" stands on the buttons' line, not on a row of its own with a lone
-     circle at the far end (library-asks.md A16). */
-  @container cc-composer (min-width: 541px) {
-    .cc-composer .fg-ask__always:has(> :only-child) { width: fit-content; max-width: calc(100% - 220px); }
-    .cc-composer .fg-ask__always:has(> :only-child) .fg-ask__option { flex-direction: row-reverse; gap: var(--fg-space-2); }
-    .cc-composer [data-room="here"]:not([data-scrolls]) .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions { margin-block-start: -52px; pointer-events: none; }
-    .cc-composer [data-room="here"]:not([data-scrolls]) .fg-ask__body:has(.fg-ask__always > :only-child) + .fg-ask__actions > * { pointer-events: auto; }
-  }
-
   /* What waits above the bar (queued messages, a banner, background work) has the bar's edges. */
   .cc-composer .fg-agent-composer .fg-agent-composer__above { padding-inline: 0; }
 

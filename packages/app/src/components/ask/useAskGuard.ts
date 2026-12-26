@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { useOnScreen } from "../workspace/onScreen";
 import { armedAt, arming, press, READ_MS, type Arming } from "./arming";
-import { ACTIONS, footOf, look, readable, type Look } from "./look";
+import { ACTIONS, look, readable, type Look } from "./look";
 
 export const isMac = () => typeof navigator !== "undefined" && /^(Mac|iP)/.test(navigator.platform);
 
@@ -84,7 +84,7 @@ function tellMore(root: HTMLElement, l: Look | null): void {
     root.append(hint);
   }
   // (Choices are no lines.)
-  const words = m.side ? "More to the right" : m.box.querySelector(".fg-ask__options:not(.fg-ask__always)") ? "More below" : `${m.lines} more ${m.lines === 1 ? "line" : "lines"}`;
+  const words = m.side ? "More to the right" : m.box.querySelector(".fg-ask__options") ? "More below" : `${m.lines} more ${m.lines === 1 ? "line" : "lines"}`;
   if (hint.textContent !== words) hint.textContent = words;
   const [r, c] = [root.getBoundingClientRect(), m.box.getBoundingClientRect()];
   // In the strip under the box that scrolls (ask.css), on nothing one reads.
@@ -93,7 +93,7 @@ function tellMore(root: HTMLElement, l: Look | null): void {
 
 const PRIMARY = ":is(.fg-button--primary, .fg-button--danger)";
 /** Deny, Cancel, "Keep planning": nothing happens by it. */
-const refuses = (el: HTMLElement): boolean => el.matches(`:is(${ACTIONS}) button:not(${PRIMARY})`);
+const refuses = (el: HTMLElement): boolean => el.matches(`:is(${ACTIONS}) .fg-button:not(${PRIMARY})`);
 
 /** Where the whole request stands. `tight`: not here, it has to be opened. `none`: not even over the whole window. */
 export type Room = "here" | "tight" | "open" | "none";
@@ -188,7 +188,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     for (let box = runs.parentElement; box && root!.contains(box); box = box.parentElement)
       if (box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))
-        box.scrollBy({ top: runs.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + footOf(box) + 8, behavior });
+        box.scrollBy({ top: runs.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 8, behavior });
   }, [root]);
   const [early, setEarly] = useState(false);
   const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -268,7 +268,6 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
         const foot = host ? host.getBoundingClientRect().bottom - parseFloat(getComputedStyle(root.parentElement!).paddingBottom) : root.getBoundingClientRect().bottom;
         const high = Math.max(96, Math.round((foot - top - 24) / 4) * 4);
         max = `min(70dvh, 560px, ${high}px)`;
-        root.toggleAttribute("data-low", high < 280);
       }
       if (root.style.getPropertyValue("--fg-gate-max-h") !== max) root.style.setProperty("--fg-gate-max-h", max);
     };
@@ -303,12 +302,19 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
         const first = place === "";
         [place, short, settled] = [here, null, t];
         delete root.dataset.scrolls;
+        delete root.dataset.low;
         if (!first && roomNow.current === "tight") setRoom((roomNow.current = "here"));
         if (!first && roomNow.current === "none") setRoom((roomNow.current = "open"));
       }
       roof = gate ? findRoof() : 0;
       fit();
       let l = look(root);
+      // It gives up its empty space before a line of the request, and only then: not by the height of a pane,
+      // but where something really does not fit (ask.css).
+      if (gate && l.more.length && root.dataset.low === undefined && !root.matches("[popover]")) {
+        root.dataset.low = "";
+        l = look(root);
+      }
       if (gate && l.more.length && root.dataset.scrolls === undefined) {
         // (It gets smaller by that: what was still in view may not be any more.)
         root.dataset.scrolls = "";

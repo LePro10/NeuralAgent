@@ -864,11 +864,11 @@ const GROUPS = {
       const t = Date.now();
       await open([a, b], { gap: 1 });
       await read();
-      await p.locator(".fg-ask__always [role=checkbox]").first().click();
+      await p.locator(".na-ask-extra [role=checkbox]").first().click();
       await elsewhere("1");
       await k.waitLog(sid, t, (l) => l.shown === b.id);
       await sleep(1500);
-      const ticked = await p.locator(".fg-ask__always [role=checkbox]").first().getAttribute("aria-checked").catch(() => "gone");
+      const ticked = await p.locator(".na-ask-extra [role=checkbox]").first().getAttribute("aria-checked").catch(() => "gone");
       const first = await k.readable(p, "rm -rf ~/Documents");
       return { ok: ticked === "false" && first, got: { ticked, first } };
     },
@@ -1028,7 +1028,7 @@ const GROUPS = {
       const t = Date.now();
       await open(bash("npm test"));
       await sleep(750);
-      await p.locator(".fg-ask__always [role=checkbox]").first().click();
+      await p.locator(".na-ask-extra [role=checkbox]").first().click();
       await k.button(p).click();
       const a = await k.waitLog(sid, t, (l) => l.answer !== undefined, 2500);
       return { ok: a?.answer === 2, got: a };
