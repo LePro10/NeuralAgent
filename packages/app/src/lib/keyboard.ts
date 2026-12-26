@@ -1,7 +1,7 @@
 // Who has the keyboard. A pane that comes to the front takes it (its prompt bar, its terminal, the
 // launcher's first row); not while somebody walks the tab strip with the arrow keys: there the panes
 // change under it, and Enter goes into the one that is shown.
-import { useEffect, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 const FIELD = ".fg-composer__input, .xterm-helper-textarea, .na-picks__row[data-first], .na-browser__page";
 const WALKING = "[data-walking]";
@@ -33,9 +33,10 @@ export const focusFrontPane = () => focusField(document.querySelector(FRONT_PANE
 
 /**
  * What floats over the page is gone, and nobody has the keyboard: the pane in front takes it. (It may have been
- * finished while the dialog was still there, and left the keyboard in it.)
+ * finished while the dialog was still there, and left the keyboard in it.) `own`: a selector for this one alone. The
+ * next dialog may be on its way in already, and still looks like one that leaves: its keyboard is not touched.
  */
-export function useKeysAfter(open: boolean) {
+export function useKeysAfter(open: boolean, own: string) {
   const was = useRef(open);
   useEffect(() => {
     const closed = was.current && !open;
@@ -44,10 +45,14 @@ export function useKeysAfter(open: boolean) {
     requestAnimationFrame(() => {
       if (document.querySelector(OVER)) return;
       const at = document.activeElement;
-      if (!at || at === document.body || at.closest(".fg-dialog, .fg-drawer, .fg-command")) focusFrontPane();
+      if (!at || at === document.body || at.closest(own)) focusFrontPane();
     });
-  }, [open]);
+  }, [open, own]);
 }
+
+let overlays = 0;
+/** A class that only this dialog or drawer has. */
+export const useOwnClass = () => useState(() => `na-over-${++overlays}`)[0];
 
 let byPointer = false;
 const within = (e: { currentTarget: Element; target: EventTarget }) => e.currentTarget.contains(e.target as Node);
