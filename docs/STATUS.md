@@ -15,7 +15,7 @@ milestones: [PLAN.md](PLAN.md). How M1 to M9 were verified: [archive/STATUS-M1-M
 | M7 Neural: chat and calls | done, then shelved with 0.7.0 (D98) |
 | M8 swarm | removed (D88) |
 | M9 themes, auto-update, release CI, downloads | done (2026-10-30) |
-| M10 polish | **current**: 0.7.1 (2026-12-12) is the newest release |
+| M10 polish | **current**: 0.8.0 (2026-12-26) is the newest release |
 
 ## Known gaps
 - iPhone: no simulator here; tested with emulated Safari only.

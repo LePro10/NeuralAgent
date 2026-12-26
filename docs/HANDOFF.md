@@ -5,18 +5,15 @@ Rules: [../AGENTS.md](../AGENTS.md). Milestones: [STATUS.md](STATUS.md). Why thi
 [DECISIONS.md](DECISIONS.md). Older handoffs: git history of this file.
 
 ## Where we are (2026-12-26)
-Released and live: **0.7.1**. Everything under "Unreleased" in `CHANGELOG.md` is built, not released. Two lines of
-work are joined in it: the redesign (glass and paper, app, chat, phone, website, speed: D104-D120) and the safety round
-published before it (terminal input, narrow terminals, "Finish the update", the network guard, Android: D121-D125).
-To ship: relay and website first (old apps keep working with it), then the desktop release, then the APK. Old and new
-apps, daemons and relays work in any mix.
+**0.8.0** is cut from this state: the redesign (glass and paper, app, chat, phone, website, speed: D104-D120), the safety
+round (terminal input, narrow terminals, "Finish the update", the network guard, Android: D121-D125) and the choices of
+D129-D131, on fluid-goo 0.23.0 from npm. Old and new apps, daemons and relays work in any mix.
 
 ## Open
-- [ ] **fluid-goo 0.23.0 must be published first**: `node_modules` here holds its unpublished build. Then raise the
-  version in `packages/app`, `packages/ui`, `apps/web` and the lockfile. Without it nobody else can build this state.
-- [ ] The owner decides: which of four start pages goes live (here: "Have the afternoon back"; `round4-opt2` "Press Allow",
-  `round4-opt3` one picture, `round4-opt4` before and after), the default of "Allow button" and of the light (D129), and
-  "workspace" or "project" as the one word in the UI.
+- [ ] The website goes on: the owner likes the start page that is one picture (`round5-pic`) most; five variants of it, with
+  every other page and the demo in the same place, are being built (`round5-pica` to `round5-pice`). The one they choose
+  replaces "Have the afternoon back". A push to `main` puts it live, no app release needed.
+- [ ] Recommended, not done: Allow on the left as the default (D129), "Project" instead of "Workspace" in the UI.
 - [ ] Built, not merged: "Interrupted" / "Continue" after a restart and resting agents (`round4-life`), the question before
   Cmd+Q (`round4-desk`, revert 4ce06b0), a longer life for a late push (its daemon test still fails).
 - [ ] The relay treats a renewal whose answer got lost as theft and signs the computer out (D126): what to do is the owner's call.

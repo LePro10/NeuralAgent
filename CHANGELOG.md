@@ -11,6 +11,8 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
 ### New
 - **A new look, calm and clear.** Agents, pages and the prompt bar are plain surfaces; glass is for what floats: menus, search and dialogs. In a wall the agent that needs you stands out.
 - **A new chat and prompt bar.** Every control has a fixed place, questions come as one card, files and long pastes as chips. New words are uncovered by a light that travels over them.

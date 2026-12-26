@@ -3,8 +3,8 @@
 Started 2026-12-09. Replaces [fluid-design.md](fluid-design.md) (D94, two designs with twins).
 The owner's brief: the app felt like a rusty prototype; the NeuralAgent design goes away, and the
 screens are not re-skinned but rethought and built from the Fluid Goo library
-([fluid-goo](https://github.com/Frech-Dachs/fluid-goo), pinned in `packages/ui/package.json`, 0.22.1 since
-2026-12-25; its real glass in the Mac app: D107). The direction since then: D105.
+([fluid-goo](https://github.com/Frech-Dachs/fluid-goo), pinned in `packages/ui/package.json`, 0.23.0 since
+2026-12-26; its real glass in the Mac app: D107). The direction since then: D105.
 
 This note is also **the brief for every agent that builds a part of it**. Read it fully, then
 your section of the two maps (git-ignored, written for this round):
