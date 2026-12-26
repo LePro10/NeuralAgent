@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (962 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (963 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -88,7 +88,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## apps/web/src/
 - **changelog.tsx** (6) — Entry of /changelog/: the page is in the HTML (prerender.ts); React takes it over. Page: site/pages/changelog…
 - **download.tsx** (6) — Entry of /download/: the page is in the HTML (prerender.ts); React takes it over. Page: site/pages/download/.
-- **landing.ts** (7) — Entry of `/`. The page is in the HTML already (prerender.ts, site/landing/Landing.tsx).
+- **landing.ts** (9) — Entry of `/`. The page is in the HTML already (prerender.ts, site/landing/Landing.tsx).
 - **plain.ts** (5) — Entry of the public pages that are only read: features, security, imprint, privacy, terms.
 - **simple.tsx** (6) — Entry of 404.html: the page is in the HTML (prerender.ts); React takes it over. Page: site/pages/notfound/.
 
@@ -119,7 +119,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## apps/web/src/demo/
 - **acts.ts** (71) — What a script (the landing page, the poster script) can press in the app. Every target is found by a name the… · `act()`
-- **api.ts** (331) — The control API of the live demo: what the landing page (and anything else on the site) can say · `type DemoScene, SCENES, SHOWN_SCENES, DEMO_VERSION, type DemoView, type DemoActor, type DemoSignal, interface DemoSummary, interface DemoWorld, interface WorldOptions, loadWorld, type SettingsSection, type DemoRoute, type DemoAppearance` +13
+- **api.ts** (339) — The control API of the live demo: what the landing page (and anything else on the site) can say · `type DemoScene, SCENES, SHOWN_SCENES, DEMO_VERSION, type DemoView, type DemoActor, type DemoSignal, interface DemoSummary, interface DemoWorld, interface WorldOptions, loadWorld, type SettingsSection, type DemoRoute, type DemoAppearance` +13
 - **frame.tsx** (244) — A demo frame: the real NeuralAgent app (desktop layout at >= 900 px, phone layout below) running · `bootFrame()`
 - **isolate.ts** (220) — Imported first by every demo entry. The demo runs the real app on a page of the real site, so this · `interface Isolation, memoryStorage(), seedFor(), isolate()`
 - **main.tsx** (12) — Entry of /demo/. The isolation comes first: the demo shares the site's origin with the real web
@@ -131,7 +131,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **content.ts** (513) — The files on the simulated disk: three small, believable projects plus a few ordinary folders. · `type Files, HOME, CODE, BILLING, BILLING_WORKING, BILLING_UNTRACKED, SHOP, SHOP_WORKING, DOCS, DOCS_WORKING, HOME_FILES, interface ProjectSeed, PROJECTS`
 - **diff.ts** (98) — Line diffs for the fake git: a classic LCS table (files in the demo are small), unified output · `interface DiffLine, interface Hunk, diffLines(), hunks(), counts(), unified()`
 - **harness.ts** (73) — Test helper (not shipped: only the tests import it): a protocol client on a world's transport. · `interface Probe, open(), snapshotOf`
-- **house.ts** (152) — The small world of the website's story and of /demo/: one website everybody understands (Jetty House, a house… · `HOUSE, JOBS, inHouse, buildHouse(), houseReply()`
+- **house.ts** (185) — The small world of the website's story and of /demo/: one website everybody understands (Jetty House, a house… · `HOUSE, TWIN, JOBS, inHouse, buildHouse(), houseReply()`
 - **index.ts** (150) — The fake computer as the landing page and the demo frames see it: `createWorld()` builds the world · `createWorld()`
 - **neural-brain.ts** (94) — What a visitor means when they write to Neural. Pure (text and the project names in, an intent · `type Mode, type NeuralIntent, engineOf(), projectOf(), taskOf(), matchNeural()`
 - **neural.test.ts** (163) — What a visitor means when they write to Neural (pure), and Neural answering, starting and stopping agents,
@@ -145,10 +145,10 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **term.ts** (94) — A terminal of the fake computer: what it has printed (bounded), what is attached to it, and who · `type Flow, class Term`
 - **units.test.ts** (197) — The small parts: random numbers, the clock, the disk, the shell and the terminal stream.
 - **vfs.ts** (231) — The simulated computer's disk: a flat map of absolute paths to text files (and a few binary ones), · `interface VFile, type GitStatus, interface Repo, dirname, basename, join, normalize(), class Vfs, mimeOf()`
-- **world.test.ts** (248) — The fake daemon, end to end through its Transport: node --test --experimental-strip-types
+- **world.test.ts** (253) — The fake daemon, end to end through its Transport: node --test --experimental-strip-types
 
 ## apps/web/src/demo/daemon/agents/
-- **run.ts** (1108) — A scripted agent working: beats (say, read, edit, run …) are played with realistic pacing into the · `type Beat, interface SubAgent, interface Question, class Run, class Declined`
+- **run.ts** (1109) — A scripted agent working: beats (say, read, edit, run …) are played with realistic pacing into the · `type Beat, interface SubAgent, interface Question, class Run, class Declined`
 - **scripts.ts** (310) — What the simulated agents do: short, believable tasks on the three projects, written as beats. · `type TaskFn, testOutput(), RETRY_PROMPT, webhookRetries, runbookNote, idempotencyKeys, refundEdges, clampQuantity, cartTotals, docsNext, replyTo(), type TaskEntry, TASKS, registerTask()` +1
 - **spawn.ts** (171) — Creating, restarting and closing sessions: the one place that knows how a session is made of a · `interface SpawnOpts, taskFor(), promptSession(), createSession(), stopSession(), closeSession(), restartSession()`
 - **style.ts** (187) — How each agent CLI looks in the terminal: bullets, result gutters, diffs, permission boxes, the · `type EngineId, interface Style, setTone(), styleOf, num, sayText(), sayLines(), toolHeader(), resultLines(), diffLines(), plural, banner(), askBox(), inputBox()` +4
@@ -197,8 +197,9 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **SiteFrame.tsx** (53) — The frame of every public page: the header on the page's one left edge, the page, the footer. Plain markup, n… · `SiteFrame(), Actions()`
 
 ## apps/web/src/site/landing/
-- **Landing.tsx** (77) — The start page: one afternoon. You hand out three jobs, go away, answer one question on your phone and come b… · `Landing()`
+- **Landing.tsx** (118) — The start page: one afternoon, from noon to the blue hour. You hand out three jobs and go outside. You think … · `Landing()`
 - **film.ts** (105) — The film of the first screen: one story, filmed twice (the window and the phone), played together. It starts … · `film()`
+- **light.ts** (70) — The light of the afternoon: small moments, each once, when its picture is well in view, in time and never by … · `light()`
 
 ## apps/web/src/site/pages/changelog/
 - **Changelog.tsx** (120) — /changelog/: every release in plain words, from CHANGELOG.md (virtual:changelog). The newest release is open … · `Changelog()`
@@ -388,7 +389,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **TerminalView.tsx** (530) — One xterm.js view of a daemon session. The daemon holds the real terminal; this view attaches · `isAppShortcut(), TerminalView()`
 - **UpdateBadge.tsx** (85) — The running version, which becomes the Update action when a new one is out (lib/updates.ts). · `UpdateBadge()`
 - **UpdateDialog.tsx** (107) — "Version X is ready": what changed since this version, Install now / Later (desktop) or Reload · `UpdateDialog()`
-- **UsagePage.tsx** (335) — Usage answers three questions in this order: how much of my plan is left, when does it come back, · `UsagePage()`
+- **UsagePage.tsx** (336) — Usage answers three questions in this order: how much of my plan is left, when does it come back, · `UsagePage()`
 - **VoiceHud.tsx** (95) — `type VoiceLevelSource, VoiceHud()`
 - **WorkspaceView.tsx** (311) — The workspace (D96, the heart of the desktop app): its bar in the window toolbar (tabs and the · `WorkspaceView`
 - **ZoomControl.tsx** (96) — Desktop interface size: applies the chosen size to the window's web view and handles the zoom · `ZoomControl()`
@@ -882,7 +883,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **release-collect.mjs** (64) — Release CI: picks one platform's build outputs, gives them stable names and writes the part of
 - **release-publish.mjs** (59) — Release CI: uploads every collected file to the relay and then publishes the merged manifest.
 - **set-version.mjs** (50) — Sets the release version everywhere it lives: the Cargo workspace (daemon, desktop app, relay;
-- **site-pictures.mjs** (318) — Every picture and film of the website, rendered from the real app (its /demo/ frame) and the demo's own site …
+- **site-pictures.mjs** (432) — Every picture and film of the website, rendered from the real app (its /demo/ frame) and the demo's own site …
 - **stage-daemon.mjs** (19) — Copies the release daemon to where the Tauri bundle picks it up as a sidecar
 
 ## scripts/dev/
@@ -902,7 +903,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **neural-e2e.mjs** (202) — End-to-end check of Neural v2 against a test daemon and the scripted fake LLM (no model quota).
 - **neural-smoke.mjs** (96) — Short smoke test of Neural v2 with a REAL model (costs a few cents). The test daemon must have
 - **open-files.mjs** (124) — How many files and connections does the service keep open, and do they go away again?
-- **perf.mjs** (485) — Does the app get slower the longer it is open? This makes the time visible without waiting for it:
+- **perf.mjs** (487) — Does the app get slower the longer it is open? This makes the time visible without waiting for it:
 - **phone-check.mjs** (127) — Click tests of the phone app: the web remote in WebKit (iPhone) and Chromium (Android), by finger, against a
 - **phone-usb.sh** (77) — The phone UI of a test instance on a real Android phone over USB, without the relay: the phone's · `say(), die(), json(), up(), start(), stop()`
 - **prod.mjs** (40) — The desktop production build (dev.html entry) served with the app's own CSP header, so the
@@ -950,7 +951,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **prompt.mjs** (272) — The prompt bar: typing, drafts, attachments, dictation, the queue. · `cases`
 - **settings.mjs** (554) — Settings: the window and every section in it but Voice (voice.mjs) and About (about.mjs). · `title, isOpen, open(), shut(), rests, says, question, answered, pick, yes, press, cases`
 - **shell.mjs** (483) — The window: start, the first time of every place, sidebar and narrow window, interface size, light and dark. · `PLACE, wholeAllTheWay(), rest, FLOAT, leaves(), inPlace, comesAsOne(), cases`
-- **sidebar.mjs** (307) — The sidebar: pages, workspaces and their agents, the menus of its rows, search, Add workspace, the account. · `cases`
+- **sidebar.mjs** (309) — The sidebar: pages, workspaces and their agents, the menus of its rows, search, Add workspace, the account. · `cases`
 - **steps.mjs** (281) — What Claude did: rows that open under the line that was pressed, runs that fold, subagents and what they wrot… · `cases`
 - **tabs.mjs** (225) — The workspace's bar: tabs, their dialogs and menus, Layout, New agent, the branch. · `AGENT, STOP, inPane, calm, whole, cases`
 - **terminal.mjs** (137) — The terminal: its menu, its text, the keyboard, what a new size does. · `cases`
@@ -974,7 +975,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **webview.swift** (51) — The system's own WebView (what the Mac app runs in) without an inspector, for `perf.mjs memory`.
 
 ## scripts/dev/phone/
-- **checks.mjs** (791) — What the phone has to do, by finger. See phone-check.mjs for how a case is written. · `cases`
+- **checks.mjs** (796) — What the phone has to do, by finger. See phone-check.mjs for how a case is written. · `cases`
 - **device.mjs** (217) — A phone in a browser: WebKit as an iPhone (home screen app), Chromium as an Android phone. Taps are trusted t… · `class Phone`
 - **env.mjs** (144) — What a phone needs to have something to talk to: a relay with the test sign-in, a test daemon that is signed … · `HOME, buildRemote(), up(), down()`
 - **shots.mjs** (94) — Every surface of the phone as a picture, for the eye: `phone-check.mjs shots <dir> --size … --scheme dark,lig… · `shots()`

@@ -55,7 +55,7 @@ const NEEDS: [string, ReactNode][] = [
   ["macOS", "macOS 12 or later, Apple silicon and Intel. The daily-driven build."],
   ["Windows", "64-bit Windows. Built automatically, not tested by hand yet."],
   ["Linux", "x86_64, as an AppImage or a .deb. Built automatically, not tested by hand yet."],
-  ["Android", "Android 7.0 or later. Tested in an emulator; real-device checks are still pending."],
+  ["Android", "Android 8.0 or later. Tested in an emulator; real-device checks are still pending."],
   ["iPhone", "Safari with Add to Home Screen, through the web remote. No App Store build."],
   ["Agents", "The coding agents are installed separately (one click inside NeuralAgent) and use your own subscriptions or API keys."],
   ["Account", "None for the desktop app. Sign in with Google or GitHub only to use the phone remote."],
@@ -237,7 +237,7 @@ function Primary({ rel, main, arch, downloads }: { rel: Rel; main: string | null
       {href && kind ? (
         <p className="pg-note dl-small">{facts}</p>
       ) : os === "ios" ? null : (
-        <p className="pg-note dl-small">{os === "other" ? "Pick your system below." : `No ${rel.osLabel} build in this release.`} Every build is listed under the fold.</p>
+        <p className="pg-note dl-small">{os === "other" ? "Pick your system below." : `No ${rel.osLabel} build in this release. Every build is listed below.`}</p>
       )}
       {otherMac && downloads[otherMac] && (
         <p className="pg-note dl-small">

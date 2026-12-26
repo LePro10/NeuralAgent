@@ -2,8 +2,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { SCENES, type DemoScene, type DemoSignal } from "../api.ts";
+import { SCENES, STORY, type DemoScene, type DemoSignal } from "../api.ts";
+import { makeClock } from "./clock.ts";
+import { buildHouse } from "./house.ts";
 import { createWorld } from "./index.ts";
+import { makeRng } from "./rng.ts";
+import { Sim } from "./sim.ts";
 import { open, snapshotOf } from "./harness.ts";
 
 const NOW = Date.UTC(2026, 9, 31, 12, 0, 0);
@@ -181,6 +185,11 @@ test("scenes reach their moments", async () => {
       assert.equal(st.sessions[w.resolve("claude-house")!].status, "done");
       assert.ok(st.workspaces.find((x: any) => x.name === "jetty-house").git.changed > 0, "git has changes to show");
     },
+    next: (st) => assert.ok(st.catalog.length === 13 && st.catalog.every((c: any) => c.installed), "every agent can be picked"),
+    letter: (st, w) => {
+      assert.equal(st.sessions[w.resolve("weather-house")!].status, "waiting");
+      for (const a of HOUSE) assert.equal(st.sessions[w.resolve(a)!].status, "done", a);
+    },
     idle: (st) => {
       const busy = Object.values<any>(st.sessions).filter((s) => s.status === "working" || s.status === "waiting");
       assert.equal(busy.length, 0);
@@ -244,4 +253,12 @@ test("alive for twelve minutes: no throw, bounded buffers, still talking", async
   assert.ok(again.ok, "still answering after twelve minutes");
   c.close();
   w.dispose();
+});
+
+test("the site's story ends at the real time, so the app's own clocks agree with it", async () => {
+  for (const scene of STORY) {
+    const sim = new Sim(makeClock({ start: NOW, auto: false }), makeRng(1), 0);
+    await buildHouse(sim, scene, NOW);
+    assert.ok(Math.abs(sim.now() - NOW) < 1000, `${scene} is ${Math.round((sim.now() - NOW) / 1000)} s off`);
+  }
 });

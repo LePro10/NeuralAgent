@@ -46,7 +46,7 @@ export const SPEC: SpecGroup[] = [
       "A push message when an agent needs you. Allow or deny on the spot.",
       "Start an agent, follow it, stop it.",
       "Files from the phone to a project, and back.",
-      ".ssh, .aws, .config, Desktop, Documents, Downloads and Library stay closed to phones.",
+      "Phones see the projects you approve. If you open your home folder too, .ssh, .aws and .config stay closed.",
       "Sign in with Google or GitHub, or scan a QR code. Access is by invitation for now.",
     ],
   },
@@ -65,7 +65,7 @@ export const SPEC: SpecGroup[] = [
     items: [
       "Starts at login, lives in the menu bar, can keep the computer awake while agents work.",
       "Tokens and estimated cost, also of conversations started elsewhere.",
-      "MCP servers for every agent in one place.",
+      "MCP servers for Claude Code, Codex and OpenCode in one place.",
       "Light, dark, your own accent, and a picture behind the glass if you like.",
       "A Discord status you can design, off until you turn it on.",
     ],

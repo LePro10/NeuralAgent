@@ -15,7 +15,8 @@ decides, there is no switch.
   pills, header, footer), `frame/device.css` (the window and the iPhone).
 - **Frame** `src/site/frame/`: `SiteFrame` (header, footer, `Actions`), `Device` (`Window`, `Phone`,
   `Picture`), `Copy`, `Mark`. Links: `FRAME_NAV` / `FRAME_FOOTER` in `site/content.ts`.
-- **Start page** `src/site/landing/`: `Landing.tsx` (all words), `landing.css`, `film.ts`. Other pages:
+- **Start page** `src/site/landing/`: `Landing.tsx` (all words), `landing.css`, `film.ts`,
+  `light.ts` (the small moments). Other pages:
   `src/site/pages/<name>/`. Facts (agents, FAQ, spec, security) in `src/site/content/*`. The questions are
   on `/features/#faq`; after editing `faq.ts` run
   `node --experimental-strip-types apps/web/src/site/content/sync-static.ts`.
@@ -31,17 +32,27 @@ three agents on its website (Fix the login, Add dark mode, Make it work on phone
 ## Pictures, film and share cards
 ```
 pnpm site:pictures                      # everything, 10 to 25 minutes; needs ffmpeg and cwebp
-pnpm site:pictures stills cards         # only these; or film, or one name: film-window-light, grid, og
+pnpm site:pictures stills cards         # only these; or film, or one name: film-window-light, grid, letter, next, house, og
 ```
 `scripts/site-pictures.mjs` opens the real app in the demo's frame, moves its clock by hand and takes it
 picture by picture: nothing is drawn or edited. Run it after every visible change of the app, best on a
 Mac (system font), then look at the start page at 1440 and 390 px, light and dark. It writes
 `src/site/media/` and `public/og*.png`. The film is one story for three cameras (window, a narrower
-window for tablets, phone) on one timeline (`STORY`); keep a film under 2.5 MB.
+window for tablets, phone) on one timeline (`STORY`); keep a film under 2.5 MB. The very large question (`letter`) is drawn
+sharp at 7 times its size, without its own hairline: the page draws the edge. A full run ends with the names of files in
+`src/site/media/` that it did not write: no page uses them, delete them.
 
 ## Rules
 - Scrolling only scrolls. Movement plays in time, once, and rests; the first picture is there from the
   first paint. Reduced motion and data saver get the last picture.
+- The start page has one language of movement, light: a row lights up, a display wakes, a letter is marked, the evening comes,
+  the sun goes through the last headline (`light.ts`, values in `landing.css`). Each plays once when well in view; the HTML is
+  its end, the start is set only out of sight. Nothing flies in. Do not add a fade per section.
+- `next-lit` (every row lit), `letter-i` (the odd letter without the mark) and `house-noon` (the right part by day) are the
+  beginnings of those moments. Where rows, mark and line are is written beside the pictures by the same run (`next.json`,
+  `letter.json`, `letter-narrow.json`, points of the app), and the page plays with these numbers: nothing to copy by hand.
+- One time everywhere: 12:05 (`NOON_TIME` in the script, the status bar in `frame/Device.tsx`). Two phones on the page at most.
+- What the page says about code: NeuralAgent keeps it on the computer. Not more: the agents talk to their own providers.
 - Only the real product; a word in a picture is at least 13 px on the page (a close-up instead of small
   print). The iPhone is 393 x 852 pt in a 432.2 x 891.2 pt body and is never cropped.
 - The app's coloured light stays off on the site (`edge=off`). No em dash, no invented numbers.

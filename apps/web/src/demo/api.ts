@@ -49,9 +49,13 @@ export type DemoScene =
   /** Everybody is done: signing in works, the site has its night look. */
   | "done"
   /** `done`, with the changes of the project open. */
-  | "review";
+  | "review"
+  /** Later that afternoon: a pane to start one more agent in, all 13 installed. */
+  | "next"
+  /** Claude, on a fourth job, wants to load something from an address with a foreign letter in it. */
+  | "letter";
 
-export const SCENES: readonly DemoScene[] = ["grid", "permission", "phone", "neural", "files", "agents", "idle", "work", "ask", "answered", "done", "review"];
+export const SCENES: readonly DemoScene[] = ["grid", "permission", "phone", "neural", "files", "agents", "idle", "work", "ask", "answered", "done", "review", "next", "letter"];
 
 /** The scenes a visitor can choose or link to. Neural is shelved in the app (D98): its scene stays, unseen. */
 export const SHOWN_SCENES: readonly DemoScene[] = SCENES.filter((s) => s !== "neural");
@@ -252,6 +256,10 @@ export function sceneRoute(scene: DemoScene, view: DemoView): DemoRoute {
     case "answered":
     case "done":
       return view === "desk" ? { agent: "claude-house" } : "agents";
+    // Pictures of the start page, from the window only.
+    case "next":
+    case "letter":
+      return view === "desk" ? { project: "jetty-house" } : "agents";
     case "agents":
       return "agents";
     case "idle":
@@ -263,7 +271,7 @@ export function sceneRoute(scene: DemoScene, view: DemoView): DemoRoute {
 export const sceneChat = (scene: DemoScene): boolean => scene === "permission" || scene === "phone" || scene === "files" || STORY.includes(scene);
 
 /** The scenes of the landing page's story, in order. */
-export const STORY: readonly DemoScene[] = ["work", "ask", "answered", "done", "review"];
+export const STORY: readonly DemoScene[] = ["work", "ask", "answered", "done", "review", "next", "letter"];
 
 const enc = encodeURIComponent;
 
