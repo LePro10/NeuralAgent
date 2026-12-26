@@ -35,7 +35,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Android:** a page of its own without internet, a way to unblock notifications, and notifications that go once you answered. Android 8 or newer is needed now.
 - A narrow Mac window stays the Mac app, and at any interface size the buttons of a dialog stay in sight.
 - A terminal says "working" only while a command runs in it. Codex and other agents show "needs you" when a menu on their screen asks something.
-- Usage reads a long history once, then only what is new.
+- Usage reads a long history once, then only what is new, and its bars show what is left of your plan, like a battery.
 - **Autopilot and its connectors are removed for good** (switched off since 0.7.0), and nothing listens for a wake word any more.
 
 ### Fixed
