@@ -28,3 +28,12 @@ test("cold against warm", () => {
   assert.deepEqual(compare(m({}), m({})), []);
   assert.equal(compare(m({ longestFrameMs: 120, jumps: [{ what: "a", px: 9, kind: "one-step" }] }), m({})).length, 2);
 });
+
+test("actions and keys as written on the command line", async () => {
+  const { parseAction, parseKey } = await import("../eyes.mjs");
+  assert.deepEqual(parseAction("click:css=.a:b@150"), { kind: "click", arg: "css=.a:b", at: 150 });
+  assert.equal(parseAction("key:cmd+k").at, null);
+  assert.throws(() => parseAction("escape"));
+  assert.deepEqual(parseKey("cmd+shift+p"), { key: "p", mods: ["cmd", "shift"] });
+  assert.deepEqual(parseKey("+"), { key: "+", mods: [] });
+});
