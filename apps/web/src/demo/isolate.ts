@@ -177,6 +177,8 @@ function browser() {
   define(window, "fetch", (input: RequestInfo | URL, init?: RequestInit) => {
     try {
       const u = new URL(typeof input === "string" || input instanceof URL ? String(input) : input.url, location.href);
+      // The Preview asks whether a server answers before it shows a page: the demo's own site does (site-pictures.mjs), nothing is sent.
+      if (init?.method === "HEAD" && u.href === new URLSearchParams(location.search).get("preview")) return Promise.resolve(new Response());
       if (u.origin === location.origin && !u.pathname.startsWith("/api/") && !u.pathname.startsWith("/auth/")) return realFetch(input, init);
     } catch {
       /* fall through to the refusal */
