@@ -111,8 +111,10 @@ try {
       count++;
       const t0 = Date.now();
       try {
-        if (stage !== (c.stage ?? "full")) await start(c.stage ?? "full");
-        else if (c.fresh) await anew(c.fresh === "first run");
+        const other = stage !== (c.stage ?? "full");
+        if (other) await start(c.stage ?? "full");
+        // (A stage just built is fresh, but marked as used: not for the very first start.)
+        if (c.fresh && (!other || c.fresh === "first run")) await anew(c.fresh === "first run");
         await e.resize(...(c.size ?? SIZE));
         const before = (await e.errors()).length;
         await c.run(e, { ...t, frames, film: (ms, ...actions) => e.film(`/tmp/na-eyes-${o.name}-film`, { ms, actions }) });
