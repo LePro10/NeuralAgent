@@ -1,6 +1,6 @@
 # CODEMAP – NeuralAgent
 
-Generated 2026-12-26 by `node scripts/codemap.mjs` (954 files). Do not edit by hand; regenerate after adding,
+Generated 2026-12-26 by `node scripts/codemap.mjs` (952 files). Do not edit by hand; regenerate after adding,
 renaming or deleting files. Per file: (lines) — purpose (first doc comment) · main types/functions/exports.
 Look here first, then read only the files you need (Grep this file instead of reading it whole).
 
@@ -910,15 +910,13 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **wv.mjs** (21) — Evaluate JS in the Android app's WebView over raw CDP and print the result + recent console.
 
 ## scripts/dev/ask/
-- **check.mjs** (1655) — Attacks on a yes to an agent: everything here once let something run that nobody had read, or
+- **check.mjs** (1657) — Attacks on a yes to an agent: everything here once let something run that nobody had read, or
 - **cli.mjs** (185) — Stand-in for the Claude CLI: draws its dialogs like the real one, fires the real hooks, and
 - **kit.mjs** (277) — The stage for the checks of a yes: a test daemon with stand-in Claude sessions (cli.mjs), the UI · `connect, sleep, HOME, PORT, alone(), stage(), extra(), end(), frozen(), ctl, logs(), waitLog(), answers, yes` +21
-- **real.mjs** (239) — The dialogs of the REAL Claude Code CLI against the card's rules, without an account: the installed
+- **real.mjs** (246) — The dialogs of the REAL Claude Code CLI against the card's rules, without an account: the installed
 
 ## scripts/dev/eyes/
 - **bar.mjs** (49) — The prompt bar and its card as the eyes' checks use them (checks/prompt, pickers, permission). · `sleep, standIn, stageOf, inBar, words, focused, typesOn(), chat(), clear(), gone, picture, paste`
-- **check.mjs** (158) — Click tests in the real Mac window: every fault that was found there once stays found.
-- **check.mjs** (158) — Click tests in the real Mac window: every fault that was found there once stays found.
 - **check.mjs** (158) — Click tests in the real Mac window: every fault that was found there once stays found.
 - **inside.mjs** (12) — For click tests: states of the computer that a test cannot (or must not) really bring about: an account, an · `inside, ask, say`
 - **metrics.mjs** (127) — Numbers from a film: what moved, flashed, jumped or came late. Pure functions (tested). · `tiles(), changes(), flashes(), jumps(), longest, measure(), compare()`
@@ -936,7 +934,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **firstrun.mjs** (93) — The first minutes: the tour over a filled window, the welcome screen without a project, and a service that do… · `cases`
 - **palette.mjs** (128) — The command palette (cmd+K): comes up whole, finds, goes there, and leaves nothing behind. · `cases`
 - **panes.mjs** (275) — The wall: split, close, zoom, divider, dragging a pane. A pane is one thing: it is never built again, · `FRONT, tiles, focused, rest, onceTogether(), go, cases`
-- **permission.mjs** (281) — What Claude asks, on the bar: a tool, a change, a plan, questions, the CLI's own menus, tight places. · `cases`
+- **permission.mjs** (296) — What Claude asks, on the bar: a tool, a change, a plan, questions, the CLI's own menus, tight places. · `cases`
 - **pickers.mjs** (217) — What the prompt bar opens: the `/` and `@` lists, mode, model, context, usage, tasks, rewind. · `cases`
 - **pictures.mjs** (202) — Pictures in the chat, the viewer over it, and the switch between chat and terminal. · `cases`
 - **preview.mjs** (173) — The preview: a page beside the agents, from a server of our own. · `cases`

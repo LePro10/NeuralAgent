@@ -143,6 +143,13 @@ createInterface({ input: process.stdin }).on("line", (l) => {
 const servers = Object.fromEntries([["github", "create_pull_request"], ["my_db", "execute_sql"]].map(([name, tool]) => [name, { command: process.execPath, args: [join(R, "mcp.mjs"), name, tool] }]));
 // (An own HOME: neither the owner's settings nor his keychain are in reach of this CLI.)
 const pid = startDetached(daemonBin(), ["serve"], { env: { NEURALAGENT_HOME: HOME, HOME: join(R, "user"), CLAUDE_CONFIG_DIR: join(R, "claude"), RUST_LOG: "info", NEURALAGENT_TELEMETRY: "0", NEURALAGENT_RELAY: "http://127.0.0.1:9" }, log: join(HOME, "daemon.log") });
+// Ended from outside: the daemon was started detached and would go on for ever.
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"])
+  process.once(sig, async () => {
+    await stopPid(pid, "neuralagentd").catch(() => {});
+    if (!o.keep) for (const d of [HOME, R]) rmSync(d, { recursive: true, force: true });
+    process.exit(1);
+  });
 let bad = 0;
 let c;
 try {

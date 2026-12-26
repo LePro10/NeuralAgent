@@ -93,7 +93,7 @@ export const cases = [
         await t.until(() => e.js(`const i = document.querySelector(".cc-preview"); return !!i && i.naturalWidth === 320`), "the picture did not open");
         await sleep(600);
         await (close === "escape" ? e.key(close) : e.click(close));
-        t.ok(await e.js(`const d = document.querySelector('[role="dialog"]'); return !d || !!d.querySelector("img")`), "the picture left before its window");
+        t.ok(await e.js(`const d = [...document.querySelectorAll('[role="dialog"]')].find((x) => x.checkVisibility({ visibilityProperty: true })); return !d || !!d.querySelector("img")`), "the picture left before its window");
         await gone(e, t, "the preview");
         await typesOn(e, t, `the preview closed with ${close}`);
       }

@@ -10,7 +10,7 @@ export const standIn = async (e) => ((process.env.NEURALAGENT_HOME = e.home), (k
 /** The ids of the stage: `S` agents, `W` workspaces. */
 export const stageOf = (e) => JSON.parse(readFileSync(`${e.home}/stage.json`, "utf8"));
 
-const BAR = `[...document.querySelectorAll(".cc-composer")].find((x) => x.offsetWidth && !x.closest('[aria-hidden="true"], [inert]'))`;
+const BAR = `[...document.querySelectorAll(".cc-composer")].find((x) => x.checkVisibility({ visibilityProperty: true }) && !x.closest('[aria-hidden="true"], [inert]'))`;
 /** Runs in the page with `bar` and `field`. */
 export const inBar = (e, code) => e.js(`const bar = ${BAR}; const field = bar?.querySelector("textarea.fg-composer__input"); ${code}`);
 export const words = (e) => inBar(e, "return field.value");
@@ -37,9 +37,9 @@ export async function clear(e, t) {
   if (await words(e)) await e.key("backspace");
   await t.until(async () => !(await words(e)), "the field did not empty");
 }
-/** Nothing of a panel, a list or a dialog stands in the page any more. */
+/** Nothing of a panel, a list or a dialog stands in the page any more. (A place that is kept lies there unseen.) */
 export const gone = (e, t, what, ms = 2000) =>
-  t.until(() => e.js(`return ![...document.querySelectorAll('.fg-popover-content, .fg-agent-composer__popup, .fg-menu, [role="dialog"], [role="alertdialog"], [role="menu"]')].some((x) => x.offsetWidth && !x.closest('[aria-hidden="true"]'))`), `${what} left something behind`, ms);
+  t.until(() => e.js(`return ![...document.querySelectorAll('.fg-popover-content, .fg-agent-composer__popup, .fg-menu, [role="dialog"], [role="alertdialog"], [role="menu"]')].some((x) => x.checkVisibility({ visibilityProperty: true }) && !x.closest('[aria-hidden="true"]'))`), `${what} left something behind`, ms);
 /** A picture in the field's strip, as a pasted one arrives. */
 export const picture = (e, name = "shot.png") =>
   e.js(`const c = document.createElement("canvas"); c.width = 320; c.height = 200; const g = c.getContext("2d"); g.fillStyle = "#48f"; g.fillRect(0, 0, 320, 200);

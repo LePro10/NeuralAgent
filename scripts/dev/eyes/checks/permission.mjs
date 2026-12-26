@@ -239,6 +239,21 @@ export const cases = [
     },
   },
   {
+    name: "a card in a low pane gives up its empty space before a line is hidden",
+    size: [860, 640],
+    async run(e, t) {
+      await e.resize(1440, 900);
+      await sleep(500);
+      await e.click("api-server");
+      await t.until(() => text(e), "the asking agent's card did not come");
+      await e.resize(860, 640);
+      await sleep(900);
+      const [hint, low] = await onCard(e, `return [card.querySelector("[data-ask-hint]")?.textContent ?? "", card.dataset.low]`);
+      t.equal([hint, low], ["", ""], "what the low card says is hidden");
+      t.ok(await onCard(e, `const b = card.querySelector(".fg-ask__body"); return b.scrollHeight <= b.clientHeight + 2`), "the card scrolls although it could fit");
+    },
+  },
+  {
     name: "without room a no still counts, by click, by key and in words, and all of it opens over the window",
     size: [901, 600],
     async run(e, t) {
