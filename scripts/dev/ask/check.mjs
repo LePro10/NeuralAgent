@@ -777,6 +777,8 @@ const GROUPS = {
       const seen = await k.readable(p, "rm -rf ~/Documents");
       await k.button(p).click();
       await sleep(500);
+      // (Its subagent ends: the request it announced must not wait into the next run.)
+      ctl(sid, { op: "hook", event: "SubagentStop", payload: { agent_id: "a2" } });
       return { ok: seen && yes(t).length === 1, got: { seen, answers: k.answers(sid, t) } };
     },
     async "a command that comes while a plan waits is not that plan"() {
