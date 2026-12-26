@@ -82,10 +82,4 @@ code { font: 0.92em/1.4 var(--mono); letter-spacing: 0; padding: 0.1em 0.36em; b
 @media (min-width: 700px) { .foot nav { grid-template-columns: repeat(4, auto); justify-content: space-between; } }
 @media (min-width: 1000px) { .foot { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); } }
 
-/* The film over its first picture, the last picture over the film (landing/film.ts). */
-video { opacity: 0; object-fit: cover; }
-video[data-on] { opacity: 1; }
-img.rest { animation: appear 0.25s both; }
-@keyframes appear { from { opacity: 0; } }
-
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

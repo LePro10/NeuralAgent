@@ -6,7 +6,7 @@ decides, there is no switch.
 
 ## Structure
 - **Entries**: `apps/web/<page>/index.html` (head, stylesheets, `<!--page:NAME-->`) and a script:
-  `src/landing.ts` (the film), `src/plain.ts` (features, security, imprint, privacy, terms), or
+  `src/landing.ts` (start page), `src/plain.ts` (features, security, imprint, privacy, terms), or
   `src/{download,changelog,simple}.tsx` (hydrated). `prerender.ts` (Vite plugin) puts the page's markup
   into the marker in dev and in the build; page name to component: `src/site/render.tsx`.
 - `src/site/client.ts`: what every page does in the browser (visit count, download button for the
@@ -15,8 +15,7 @@ decides, there is no switch.
   pills, header, footer), `frame/device.css` (the window and the iPhone).
 - **Frame** `src/site/frame/`: `SiteFrame` (header, footer, `Actions`), `Device` (`Window`, `Phone`,
   `Picture`), `Copy`, `Mark`. Links: `FRAME_NAV` / `FRAME_FOOTER` in `site/content.ts`.
-- **Start page** `src/site/landing/`: `Landing.tsx` (all words), `landing.css`, `film.ts`,
-  `light.ts` (the small moments). Other pages:
+- **Start page** `src/site/landing/`: `Landing.tsx` (all words) and `landing.css`; no script of its own. Other pages:
   `src/site/pages/<name>/`. Facts (agents, FAQ, spec, security) in `src/site/content/*`. The questions are
   on `/features/#faq`; after editing `faq.ts` run
   `node --experimental-strip-types apps/web/src/site/content/sync-static.ts`.
@@ -28,6 +27,16 @@ Everything shown plays in one project, "Jetty House", a wooden house for rent on
 three agents on its website (Fix the login, Add dark mode, Make it work on phones).
 `src/demo/daemon/house.ts` holds the story and its words, `public/demo/house/` the website they work on
 (photos: Poly Haven `bell_park_pier` and `lakeside_night`, CC0, regraded).
+
+## The start page: one picture
+One lake, photographed from the same spot at four hours; it stands still behind the page and every screen brings its own hour
+over it (noon, golden, blue, night; on a dark system the page begins at golden). Only CSS, nothing to play.
+- **Landscape**: `hour-{noon,golden,blue,night}{,-small,-tall}.webp`, made by `scripts/site-landscape.py` from four panoramas of
+  Poly Haven (https://polyhaven.com, CC0; photographs Greg Zaal, processing Jarod Guest): `qwantani_noon`, `qwantani_sunset`,
+  `qwantani_dusk_2`, `qwantani_moonrise`.
+- **Glass**: `glass-*` are the app without a background (`pnpm site:pictures glass-window glass-ask glass-done`); the page puts
+  the glass behind them (`.glass` in `landing.css`), so it takes the light of the hour. White words keep 4.5:1 on the sky: the
+  gradient in `.sky::before` sees to that; measure again after changing a photograph.
 
 ## Pictures, film and share cards
 ```
@@ -45,12 +54,6 @@ sharp at 7 times its size, without its own hairline: the page draws the edge. A 
 ## Rules
 - Scrolling only scrolls. Movement plays in time, once, and rests; the first picture is there from the
   first paint. Reduced motion and data saver get the last picture.
-- The start page has one language of movement, light: a row lights up, a display wakes, a letter is marked, the evening comes,
-  the sun goes through the last headline (`light.ts`, values in `landing.css`). Each plays once when well in view; the HTML is
-  its end, the start is set only out of sight. Nothing flies in. Do not add a fade per section.
-- `next-lit` (every row lit), `letter-i` (the odd letter without the mark) and `house-noon` (the right part by day) are the
-  beginnings of those moments. Where rows, mark and line are is written beside the pictures by the same run (`next.json`,
-  `letter.json`, `letter-narrow.json`, points of the app), and the page plays with these numbers: nothing to copy by hand.
 - One time everywhere: 12:05 (`NOON_TIME` in the script, the status bar in `frame/Device.tsx`). Two phones on the page at most.
 - What the page says about code: NeuralAgent keeps it on the computer. Not more: the agents talk to their own providers.
 - Only the real product; a word in a picture is at least 13 px on the page (a close-up instead of small

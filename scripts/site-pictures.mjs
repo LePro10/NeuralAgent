@@ -154,10 +154,10 @@ async function near(page, { x, y, width, height }, scale, png) {
 
 const allowButton = (page) => page.locator("button", { hasText: /^Allow/ }).first();
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: ["ignore", "ignore", "inherit"] });
-const webp = (from, name, q = 88) => {
+const webp = (from, name, q = 88, more = []) => {
   const out = join(MEDIA, `${name}.webp`);
   written.add(`${name}.webp`);
-  run("cwebp", ["-quiet", "-q", String(q), "-sharp_yuv", "-m", "6", from, "-o", out]);
+  run("cwebp", ["-quiet", "-q", String(q), "-sharp_yuv", "-m", "6", ...more, from, "-o", out]);
   console.log(`  ${name}.webp ${(statSync(out).size / 1024) | 0} KB`);
 };
 
@@ -246,8 +246,30 @@ const STILLS = [
   { name: "next", camera: { view: "desk", w: 1160, h: 690, dpr: 3.2, q: "&split=44" }, scene: "next", crop: startPane, also: everyRowLit },
   // The question about an address with a foreign letter, in a pane and in a narrow one (for a phone); and that letter without its mark.
   { name: "letter", camera: { view: "desk", w: 1120, h: 690, dpr: 2, q: "&split=52" }, scene: "letter", crop: questionCard, inside: true, scale: 7, q: 86, also: plainLetter },
+  // On glass: four agents in their terminals, the question, and in the evening the finished ones.
+  { name: "glass-window", camera: { ...VIEWS.window, q: "" }, scene: "grid", glass: true, cuts: [
+    { name: "glass-narrow", x: 252, y: 0, w: 908, h: 690 }, // without its sidebar, for a tablet
+    { name: "glass-pane", x: 256, y: 62, w: 444, h: 306 }, // its first pane, for a phone
+  ] },
+  { name: "glass-ask", camera: { ...VIEWS.window, dpr: 3 }, scene: "ask", crop: questionCard, inside: true, glass: true },
+  { name: "glass-done", camera: { ...VIEWS.phone, w: 360 }, scene: "done", crop: finishedRows, glass: true },
   { name: "letter-narrow", camera: { view: "desk", w: 1120, h: 690, dpr: 2, q: "&split=44" }, scene: "letter", crop: questionCard, inside: true, scale: 3.2, also: plainLetter },
 ];
+
+/** For the start page, where the app stands as glass on a landscape: the window's ground is clear and its paper lets a little
+    light through. The picture has no background; the page puts its own glass behind it (landing/landing.css). */
+const GLASS = {
+  light: "--na-paper: rgb(252 253 255 / 0.72) !important; --na-paper-field: rgb(255 255 255 / 0.8) !important; --na-paper-well: rgb(20 30 50 / 0.07) !important",
+  dark: "--na-paper: rgb(16 18 26 / 0.62) !important; --na-paper-field: rgb(30 33 44 / 0.62) !important; --na-paper-well: rgb(0 0 0 / 0.3) !important",
+};
+const glassStyle = (look) => `:root, :root * { ${GLASS[look]} } html, body, #root, #root > div, .fg-app, .na-desk, .na-window { background: transparent !important } .na-wallpaper, .fg-app::before, .fg-app::after { display: none !important }`;
+
+/** In the page (phone): the finished agents of the list, their three rows. */
+function finishedRows() {
+  const rows = [...document.querySelectorAll("button, a, li, [role=button]")].filter((e) => /^(Fix the login|Add dark mode|Make it work on phones)/.test(e.textContent.trim()) && e.getBoundingClientRect().height > 40).map((e) => e.getBoundingClientRect());
+  const y = Math.min(...rows.map((r) => r.y));
+  return { x: 0, y, width: innerWidth, height: Math.max(...rows.map((r) => r.bottom)) - y, radius: "0px" };
+}
 
 /** In the page: the pane with the list of agents. */
 function startPane() {
@@ -319,6 +341,10 @@ async function stills(browser, base) {
       if (s.go) await page.evaluate((to) => window.__naDemoFrame.navigate(to), s.go);
       await page.clock.runFor(1500);
       await settle(page);
+      if (s.glass) {
+        await page.addStyleTag({ content: glassStyle(look) });
+        await settle(page);
+      }
       const png = join(TMP, `${s.name}.png`);
       const clip = s.crop && (await page.evaluate(s.crop));
       // Without its hairline, which would be a thick grey line so near: the page draws its own.
@@ -327,10 +353,11 @@ async function stills(browser, base) {
       // (`also` takes more pictures of the same moment and may put the page into another state first.)
       if (s.name === "next") await s.also(page, clip, `${s.name}-${look}`);
       if (s.scale) await near(page, clip, s.scale, png);
-      else await page.screenshot({ path: png, clip: clip ? { x: clip.x, y: clip.y, width: clip.width, height: clip.height } : undefined });
+      else await page.screenshot({ path: png, omitBackground: !!s.glass, clip: clip ? { x: clip.x, y: clip.y, width: clip.width, height: clip.height } : undefined });
       if (s.also && s.name !== "next") await s.also(page, clip, `${s.name}-${look}`);
       await page.context().close();
       webp(png, `${s.name}-${look}`, s.q);
+      for (const c of s.cuts ?? []) webp(png, `${c.name}-${look}`, s.q, ["-crop", ...[c.x, c.y, c.w, c.h].map((n) => String(n * s.camera.dpr))]);
       // The ground of the command, as it is in the finished picture: right of the mark's line, where nothing stands.
       if (s.also === plainLetter) parts(s.name, { [`well-${look}`]: colour(join(MEDIA, `${s.name}-${look}.webp`), (clip.width - 30) / clip.width, 65 / clip.height) });
     }
