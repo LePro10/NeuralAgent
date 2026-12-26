@@ -278,7 +278,9 @@ async function daemonUp(home, bin) {
   rmSync(join(home, "daemon.json"), { force: true });
   mkdirSync(`${home}-cli/user`, { recursive: true });
   writeFileSync(`${home}-cli/user/.zshrc`, "PS1='%1~ %# '\n");
-  const env = { NEURALAGENT_HOME: home, RUST_LOG: "info", CLAUDE_CONFIG_DIR: `${home}-cli/claude`, HOME: `${home}-cli/user`, NEURALAGENT_TELEMETRY: "0", NEURALAGENT_RELAY: "http://127.0.0.1:9" };
+  // Discord's socket is looked for in XDG_RUNTIME_DIR first: a dead one there keeps a test off the owner's profile.
+  writeFileSync(join(home, "discord-ipc-0"), "");
+  const env = { XDG_RUNTIME_DIR: home, NEURALAGENT_HOME: home, RUST_LOG: "info", CLAUDE_CONFIG_DIR: `${home}-cli/claude`, HOME: `${home}-cli/user`, NEURALAGENT_TELEMETRY: "0", NEURALAGENT_RELAY: "http://127.0.0.1:9" };
   const pid = startDetached(bin, ["serve"], { env, log: join(home, "daemon.log") });
   saveState(home, { ...stateOf(home), daemon: pid });
   await waitForFile(join(home, "daemon.json"));
