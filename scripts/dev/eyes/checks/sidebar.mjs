@@ -110,6 +110,24 @@ export const cases = [
     },
   },
   {
+    name: "a name that is being typed keeps the keyboard while the workspace is still coming",
+    fresh: true,
+    async run(e, t) {
+      await e.click("wall");
+      await menu(e, t, "api-server");
+      await e.click("Rename");
+      await t.until(() => e.js(`return document.activeElement.matches(".na-side__rename input")`), "Rename does not take the keyboard");
+      await e.key("cmd+a");
+      for (const c of "nightly") {
+        await e.type(c);
+        await sleep(120);
+      }
+      t.equal(await e.js(`return document.activeElement.value`), "nightly", "the name in the field");
+      await e.key("escape");
+      await rest(e, t);
+    },
+  },
+  {
     name: "a right-click menu stays while a chat follows its text",
     async run(e, t) {
       await e.click("wall");
