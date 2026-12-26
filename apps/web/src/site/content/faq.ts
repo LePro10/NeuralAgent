@@ -42,11 +42,11 @@ export const FAQ: Faq[] = [
   },
   {
     q: "What about my iPhone?",
-    a: "There is no App Store app. Open the [web remote](/app/) in Safari, sign in, then Add to Home Screen. Push notifications need that install. On Android there is an app with a widget, a quick-settings tile, push and lock-screen calls.",
+    a: "There is no App Store app. Open the [web remote](/app/) in Safari, sign in, then Add to Home Screen. Push notifications need that install. On Android there is an app with a widget, a quick-settings tile and push notifications.",
   },
   {
     q: "What can my phone see on my computer?",
-    a: "The projects you approve for phones. A project you add from the phone is approved at once. Your home folder only if you allow it, and then read-only: .ssh, .aws, .config, Desktop, Documents, Downloads and Library stay closed to phones.",
+    a: "The projects you approve for phones. A project you add from the phone is approved at once. Your home folder only if you allow it, and then read-only: folders with keys, such as .ssh, .aws and .config, stay closed. On a Mac, Desktop, Documents, Downloads and Library do too.",
   },
   {
     q: "Does NeuralAgent track me?",
