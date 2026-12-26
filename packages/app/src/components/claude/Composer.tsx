@@ -412,12 +412,6 @@ export const Composer = memo(function Composer({ session, meta, chat, history, e
   useEffect(() => {
     if (chat.text) toEnd();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // Escape closes the `/` or `@` list for that word only. The kit forgets it when the field takes the
-  // focus, so it is told so once the word is gone (library-asks.md P3; needed up to fluid-goo 0.22.1).
-  const listed = /^\/\S*$|(?:^|\s)@\S*$/.test(chat.text);
-  useEffect(() => {
-    if (!listed && document.activeElement === field.current) field.current?.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-  }, [listed, field]);
   /** The last thing used in the bar was a pointer, not the Tab key. */
   const byHand = useRef(false);
 
