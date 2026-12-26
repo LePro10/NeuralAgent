@@ -167,8 +167,8 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const chat = !!sid && !!session && claudeView;
 
   // The one loud thing: the edge light for an agent that needs you (orange) or failed (red pulse).
-  // A plain terminal that opens is not work: no light for its first seconds.
-  const state = session && !(profile?.engine === "shell" && session.status === "starting") ? sessionStateOf(session.status, session.alive) : undefined;
+  // What only starts up does not work yet: no light for its first seconds.
+  const state = session && session.status !== "starting" ? sessionStateOf(session.status, session.alive) : undefined;
   const plan = planLight(useAiLight(), useLightPhase(state));
   const win = useWindowState();
   const failure = session?.status === "error" ? `${session.id}:${session.status_since}` : null;

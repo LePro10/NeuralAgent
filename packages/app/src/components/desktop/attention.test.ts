@@ -21,7 +21,9 @@ const ws = (id: string, order: number, pinned = false) => ({ id, name: id, order
 test("a workspace row says its most urgent state", () => {
   assert.equal(rowMark([s("done"), s("working"), s("error", { alive: false }), s("waiting")], false), "needs");
   assert.equal(rowMark([s("done"), s("working"), s("error", { alive: false })], false), "failed");
-  assert.equal(rowMark([s("done"), s("starting")], false), "working");
+  // Starting up is not working: no ring that comes and goes before the first message.
+  assert.equal(rowMark([s("done"), s("starting")], false), "done");
+  assert.equal(rowMark([s("starting")], false), undefined);
   assert.equal(rowMark([s("idle"), s("done")], false), "done");
   assert.equal(rowMark([s("idle")], false), undefined);
   assert.equal(rowMark([], false), undefined);
