@@ -203,7 +203,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, shown =
   }, [client, sid, session.alive, session.started_at, terminal, shown]);
 
   // ── what outlives the composer, and what Claude asks ──
-  const chat = useChatSession({ sid, meta: conv.meta, busy: working, alive: session.alive, ready: conv.ready, phone, entries, area: root });
+  const chat = useChatSession({ sid, meta: conv.meta, busy: working, alive: session.alive, ready: conv.ready, phone, entries, area: root, covered: terminal !== null });
   const field = useRef<HTMLTextAreaElement>(null);
   const gate = useGate({ sid, prompt, pending: open, phone, focused: keys, words: chat.text.trim() !== "", field, meta: conv.meta });
   const asking = gate.node !== undefined;
@@ -407,7 +407,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused, shown =
                 </Button>
               </div>
               <div className="cc-layer__body">
-                <TerminalView sid={sid} focused startedAt={session.started_at} webgl={webgl} touch={phone} onFocus={onFocus} />
+                <TerminalView sid={sid} focused={keys} startedAt={session.started_at} webgl={webgl} touch={phone} onFocus={onFocus} />
               </div>
               {phone && <KeyBar sid={sid} />}
             </TerminalLayer>

@@ -114,7 +114,7 @@ export interface ChatSession {
   setRewindOpen: (open: boolean) => void;
 }
 
-export function useChatSession({ sid, meta, busy, alive, ready, phone, entries, area }: {
+export function useChatSession({ sid, meta, busy, alive, ready, phone, entries, area, covered }: {
   sid: string;
   /** The session runs. */
   alive: boolean;
@@ -126,6 +126,8 @@ export function useChatSession({ sid, meta, busy, alive, ready, phone, entries, 
   entries: Entry[];
   /** The view: an OS file drop inside it lands in this chat's draft. */
   area: RefObject<HTMLElement | null>;
+  /** Its terminal lies over it: what is dropped or pasted there is the terminal's. */
+  covered: boolean;
 }): ChatSession {
   const client = useClient();
   const platform = usePlatform();
@@ -305,7 +307,7 @@ export function useChatSession({ sid, meta, busy, alive, ready, phone, entries, 
   // Desktop shell: OS file drops arrive as local paths (this machine is the host), typed in directly.
   // Chats of other tabs and the one behind its own terminal lie at the same place: only the one that is seen takes it.
   const seen = useRef(false);
-  seen.current = useWallShown();
+  seen.current = useWallShown() && !covered;
   useEffect(
     () =>
       platform.onFileDrop?.((d) => {
@@ -317,7 +319,7 @@ export function useChatSession({ sid, meta, busy, alive, ready, phone, entries, 
   );
   useEffect(() => {
     // (It names no receiver: the field with the keyboard is meant.)
-    const on = (e: Event) => area.current?.contains(document.activeElement) && addFiles([(e as CustomEvent<File>).detail]);
+    const on = (e: Event) => seen.current && area.current?.contains(document.activeElement) && addFiles([(e as CustomEvent<File>).detail]);
     window.addEventListener("na-paste-image", on);
     return () => window.removeEventListener("na-paste-image", on);
   }, [addFiles, area]);
