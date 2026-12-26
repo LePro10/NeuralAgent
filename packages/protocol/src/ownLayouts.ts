@@ -1,9 +1,12 @@
 import type { LayoutNode, WorkspaceLayout } from "./gen/index.ts";
 
-/** What makes two layouts the same (the daemon's copy may order its keys, and round its sizes, another way). */
+/**
+ * What makes two layouts the same. The daemon's copy may order its keys another way, and it keeps sizes as
+ * f32: both are brought there first, or 0.3625 here and 0.36249998 there round to two different numbers.
+ */
 function keyOf(l: WorkspaceLayout): string {
   const node = (n: LayoutNode): unknown => {
-    if (n.type === "split") return [n.id, n.dir, n.sizes.map((s) => s.toFixed(3)), n.children.map(node)];
+    if (n.type === "split") return [n.id, n.dir, n.sizes.map((s) => Math.fround(s).toFixed(3)), n.children.map(node)];
     const c = n.content;
     return [n.id, c.kind, c.kind === "terminal" ? c.session : c.kind === "browser" ? c.url : c.kind === "files" ? [c.path, c.file ?? null] : null];
   };

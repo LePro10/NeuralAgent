@@ -23,6 +23,17 @@ test("the daemon's rounding is not another layout", () => {
   own.changed("w", layout("a", 1 / 3), undefined);
   assert.equal(own.heard("w", layout("a", 0.33333334)), false);
   assert.equal(own.heard("w", layout("a", 0.4)), true);
+  // Wherever a divider is let go, in any width of a wall.
+  for (const room of [800, 1000, 1200, 1440])
+    for (let px = 1; px < room; px++) {
+      const share = px / room;
+      own.changed("w", layout("a", share), undefined);
+      const theirs = layout("a", share);
+      const root = theirs.tabs[0]!.root;
+      if (root.type === "split") root.sizes = root.sizes.map(Math.fround);
+      own.heard("w", theirs);
+      assert.equal(own.heard("w", layout("b")), true, `${px} of ${room}: what the daemon says next is shown`);
+    }
 });
 
 test("one from elsewhere before ours is replaced by ours; other workspaces go on", () => {
