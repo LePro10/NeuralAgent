@@ -216,6 +216,9 @@ export const cases = [
       const mine = () => agentsOf(e, "wall");
       const i = (await mine()).length - 1;
       const name = (await mine())[i];
+      // (Another agent is in front: a space in the new name must not open the row.)
+      await e.click((await mine())[0]);
+      await rest(e, t);
       await menu(e, t, name);
       await e.click("Rename");
       await t.until(() => e.js(`return document.activeElement.matches(".na-side__rename input")`), "Rename does not take the keyboard");
@@ -223,6 +226,7 @@ export const cases = [
       await e.type("night shift");
       await e.key("enter");
       await t.until(async () => (await mine())[i] === "night shift", "the agent is not renamed");
+      t.equal(await e.js(`return document.querySelector(".na-ws:not([data-ws-behind]) .na-ws__wall:not([data-behind]) .na-pane[data-focused]").innerText.includes("night shift")`), false, "renaming opened the agent");
       await rest(e, t);
       const id = (await row(e, "night shift")).match(/agent:(\w+)/)[1];
       const alive = () => daemon(e, (c) => c.state().sessions[id]?.alive);
