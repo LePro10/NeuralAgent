@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+// Click tests in the real Mac window: every fault that was found there once stays found.
+//
+//   node scripts/dev/eyes/check.mjs [area …] [--name x] [--dist dir] [--only text] [--keep]
+//
+// Areas are the files in ./checks. Each exports `cases`, a list of
+//   { name, stage?: "full" | "empty", fresh?: true, size?: [w, h], run: async (e, t) => {} }
+// `e` is the window (attach() in ../eyes.mjs), `t` has ok(), equal(), until(), frames() and film().
+// `fresh`: the app is started anew before the case, for what is wrong only on first use.
+// A case leaves the window as it found it; after a failure the app is started anew.
+// Exit code 1 when a case fails; pictures of failures: /tmp/na-eyes-<name>-failed/.
+import { mkdirSync, readdirSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { attach, down, restart, up } from "../eyes.mjs";
+import { DEV, sleep } from "../lib.mjs";
+
+const { values: o, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { name: { type: "string", default: "check" }, dist: { type: "string" }, only: { type: "string" }, keep: { type: "boolean", default: false } },
+});
+const known = readdirSync(`${DEV}/eyes/checks`).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).sort();
+const areas = positionals.length ? positionals : known;
+const strange = areas.filter((a) => !known.includes(a));
+if (strange.length) throw new Error(`no such area: ${strange.join(", ")}. There is: ${known.join(", ")}`);
+
+const SIZE = [1440, 900];
+const failed = `/tmp/na-eyes-${o.name}-failed`;
+mkdirSync(failed, { recursive: true });
+
+const t = {
+  ok(value, message) {
+    if (!value) throw new Error(message);
+  },
+  equal(got, want, message) {
+    if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${message}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+  },
+  /** Waits until `fn` gives something true, and returns it. */
+  async until(fn, message, ms = 4000) {
+    for (const end = Date.now() + ms; ; await sleep(60)) {
+      const v = await fn();
+      if (v) return v;
+      if (Date.now() > end) throw new Error(`${message} (waited ${ms} ms)`);
+    }
+  },
+};
+
+/**
+ * Looks at the page once per frame while `act` happens: `look` is code that returns a value, null counts as "not there yet".
+ * One command at a time goes through the socket, so the page itself keeps the record.
+ */
+const frames = async (look, act, ms = 1500) => {
+  await e.js(`window.__seen = []; const t0 = performance.now(); const tick = () => { if (!window.__seen) return; const v = (() => { ${look} })(); if (v !== null) window.__seen.push(v); if (performance.now() - t0 < ${ms + 3000}) requestAnimationFrame(tick); }; tick(); return true;`);
+  await act();
+  await sleep(ms);
+  return e.js("const s = window.__seen; window.__seen = null; return s;");
+};
+
+let bad = 0;
+let count = 0;
+let stage = "";
+let e;
+const start = async (want) => {
+  if (stage) {
+    e.close();
+    await down(o.name, { purge: true });
+  }
+  await up(o.name, { stage: want, dist: o.dist });
+  stage = want;
+  e = await attach(o.name);
+};
+const anew = async () => {
+  e.close();
+  await restart(o.name, { forget: true });
+  e = await attach(o.name);
+  await e.ready();
+};
+
+try {
+  for (const area of areas) {
+    const { cases } = await import(`./checks/${area}.mjs`);
+    for (const c of cases) {
+      if (o.only && !`${area} ${c.name}`.toLowerCase().includes(o.only.toLowerCase())) continue;
+      count++;
+      const t0 = Date.now();
+      try {
+        if (stage !== (c.stage ?? "full")) await start(c.stage ?? "full");
+        else if (c.fresh) await anew();
+        await e.resize(...(c.size ?? SIZE));
+        const before = (await e.errors()).length;
+        await c.run(e, { ...t, frames, film: (ms, ...actions) => e.film(`/tmp/na-eyes-${o.name}-film`, { ms, actions }) });
+        const errors = (await e.errors()).slice(before);
+        t.ok(!errors.length, `errors in the page: ${JSON.stringify(errors).slice(0, 300)}`);
+        console.log(`ok    ${area}: ${c.name} (${Date.now() - t0} ms)`);
+      } catch (x) {
+        bad++;
+        const picture = `${failed}/${area}-${c.name.replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}.png`;
+        if (e) await e.shot(picture).catch(() => {});
+        console.log(`FAIL  ${area}: ${c.name}\n      ${x.message}\n      ${picture}`);
+        if (stage) await anew().catch(() => (stage = ""));
+      }
+    }
+  }
+} finally {
+  e?.close();
+  if (stage && !o.keep) await down(o.name, { purge: true }).catch(() => {});
+}
+console.log(`${count - bad} of ${count} hold`);
+process.exitCode = bad || !count ? 1 : 0;

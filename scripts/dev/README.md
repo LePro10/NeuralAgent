@@ -223,6 +223,12 @@ node scripts/dev/eyes.mjs down --name a --purge
 Also `hover key type scroll drag eval resize appearance wallpaper reload restart info errors`
 (header of the script; `import { attach } from "./eyes.mjs"` for checks of your own).
 
+### Click tests: `eyes/check.mjs`
+
+`node scripts/dev/eyes/check.mjs [area …]` runs the cases in `eyes/checks/<area>.mjs` in the real window. Every fault that
+was found there gets a case that fails without its fix. `t.frames(look, act)` looks at the page once per frame while
+something happens: use it for what is wrong only on the way. `fresh: true` starts the app anew first.
+
 - **How it sees:** the process photographs its own window (`CGWindowListCreateImage`, found at run
   time), which needs no Screen Recording permission.
 - **How it acts:** `NSEvent`s handed to the web view, so the page gets trusted events, hover, focus
