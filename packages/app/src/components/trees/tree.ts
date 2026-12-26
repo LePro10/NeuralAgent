@@ -134,7 +134,7 @@ export function useTreeAnswers() {
 }
 
 /** So long a close waits for what is in the folder. After that it goes on as ever: the service keeps every folder with work in it. */
-const CLOSE_WAIT_MS = 1500;
+const CLOSE_WAIT_MS = 5000;
 /** Those being looked at: a second press on Close is the same press. */
 const looking = new Set<string>();
 
