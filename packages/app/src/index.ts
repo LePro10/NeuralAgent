@@ -14,4 +14,5 @@ export { useTheme } from "./lib/theme";
 export { launch, useLaunch, GRACE_MS } from "./lib/launch";
 export { LaunchNote } from "./components/LaunchScreen";
 export { updateNotice } from "./lib/updateNotice";
-export { canGoBackInPage } from "./lib/phoneRoute";
+export { canGoBackInPage, startOver } from "./lib/phoneRoute";
+export { KeyText } from "./components/settings/KeyText";

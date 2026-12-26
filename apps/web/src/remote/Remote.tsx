@@ -1,4 +1,4 @@
-import { App as AgentApp, bindCallAudio, DaemonProvider, HostUpdateWatcher, launch as launchScreen, LaunchNote, updateNotice, useClient, useDaemon, useLaunch, type Platform } from "@neuralagent/app";
+import { App as AgentApp, bindCallAudio, DaemonProvider, HostUpdateWatcher, KeyText, launch as launchScreen, LaunchNote, startOver, updateNotice, useClient, useDaemon, useLaunch, type Platform } from "@neuralagent/app";
 import { DaemonClient } from "@neuralagent/protocol";
 import { parsePairLink, type RelayDevice } from "@neuralagent/remote";
 import { LogoMark, Page, detectPlatform, toast } from "@neuralagent/ui";
@@ -23,7 +23,7 @@ import {
   TextField,
   WaveformPathEcgIcon,
 } from "fluid-goo";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   disablePush,
   doneOpening,
@@ -40,6 +40,7 @@ import {
 } from "./push";
 import { account, deviceName, lastHost, link, native, REDIRECT, useLink } from "./session";
 import { webUpdate } from "./webUpdate";
+import { plain, waitWords } from "./words";
 import { widgetSnapshot, widgetSync } from "./widgets";
 
 startWorker();
@@ -60,10 +61,11 @@ function Screen({ title, lead, children, ready = true }: { title?: ReactNode; le
   return (
     <main className="na-remote">
       <div className="na-remote__column">
-        <a href="/" className="na-remote__brand" aria-label="NeuralAgent">
+        {/* (No link: in an installed app the website would open in its place, with no way back.) */}
+        <div className="na-remote__brand">
           <LogoMark size={28} />
           <span>NeuralAgent</span>
-        </a>
+        </div>
         {(title || lead) && (
           <header className="na-remote__head">
             {title && <h1 className="na-remote__title">{title}</h1>}
@@ -76,7 +78,7 @@ function Screen({ title, lead, children, ready = true }: { title?: ReactNode; le
   );
 }
 
-const fail = (e: unknown) => toast((e as Error).message, { tone: "danger" });
+const fail = (e: unknown) => toast(plain((e as Error).message), { tone: "danger" });
 
 interface Ask {
   title: string;
@@ -141,6 +143,7 @@ export function Remote() {
   const [signInError, setSignInError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(() => new URLSearchParams(location.search).has("state"));
   const [host, setHost] = useState<string | null>(() => launch?.host ?? lastHost.get());
+  const hostNow = useRef(host);
   useApkUpdate();
 
   // Back from Google/GitHub with ?code&state.
@@ -187,9 +190,12 @@ export function Remote() {
   // A notification for another computer switches to it; Connected then opens the agent.
   useEffect(() => onOpenRequest((o) => o.host && choose(o.host)), []);
 
+  // Another computer is another place: its agents, not the page or the agent the last one was left on.
   const choose = (id: string | null) => {
     lastHost.set(id);
-    setHost(id);
+    if (id === hostNow.current) return;
+    hostNow.current = id;
+    void startOver().then(() => setHost(id));
   };
 
   if (finishing) return settling ? null : <LaunchNote title="Signing in…" />;
@@ -218,9 +224,7 @@ export function Remote() {
     if (l.status === "connecting") {
       return (
         <LaunchNote title="Still connecting…" detail="Check this device's internet connection. NeuralAgent keeps trying by itself.">
-          <Button variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={() => link.wake()}>
-            Try again
-          </Button>
+          <TryAgain />
         </LaunchNote>
       );
     }
@@ -235,16 +239,29 @@ export function Remote() {
 
 const LABEL: Record<string, string> = { google: "Continue with Google", github: "Continue with GitHub", neural: "Continue with Neural" };
 
+/** The ways to sign in here. Kept: after signing out they are there at once. */
+let known: string[] | null = null;
+
 function SignIn({ error }: { error: string | null }) {
-  const [providers, setProviders] = useState<string[] | null>(null);
+  const [providers, setProviders] = useState(known);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  // Without a way to sign in the screen says why, and asks again until there is one.
+  const [lost, setLost] = useState(false);
   // The launch screen waits for the sign-in options, so the buttons do not pop in after it.
   const { late } = useLaunch();
   useEffect(() => {
-    fetch("/api/config")
-      .then((r) => r.json())
-      .then((c) => setProviders(c.providers ?? []), () => setProviders([]));
+    let live = true;
+    const ask = () =>
+      fetch("/api/config")
+        .then((r) => r.json())
+        .then(
+          (c) => ((known = c.providers ?? []), live && (setProviders(known), setLost(false))),
+          () => live && setLost(true),
+        );
+    void ask();
+    const again = setInterval(() => !known && void ask(), 3000);
+    return () => ((live = false), clearInterval(again));
   }, []);
   const go = async (provider: string, extra?: Record<string, string>) => {
     setBusy(provider);
@@ -260,17 +277,23 @@ function SignIn({ error }: { error: string | null }) {
   const shown = providers?.filter((p) => p !== "test") ?? [];
   return (
     <Screen
-      ready={!!providers || late}
+      ready={!!providers || lost || late}
       title={native ? "Your agents, on this phone" : "Your agents, in this browser"}
       lead="See and steer the agents on your computer. Sign in with the account you use in NeuralAgent on the computer."
     >
       {error && (
         <Banner tone="danger" title="Sign-in failed">
-          {error}
+          {plain(error)}
+        </Banner>
+      )}
+      {lost && !providers && (
+        <Banner tone="warning" title="No connection">
+          The sign-in page cannot be reached. Check this device's internet connection. NeuralAgent keeps trying by itself.
         </Banner>
       )}
       <div className="na-remote__actions">
-        {!providers && <Skeleton shape="block" height={48} label="Loading the sign-in options" />}
+        {/* (As tall as the three buttons it stands for: nothing moves when they come.) */}
+        {!providers && Object.keys(LABEL).map((k, i) => <Skeleton key={k} shape="block" height={50} label={i ? "" : "Loading the sign-in options"} />)}
         {shown.map((p, i) => (
           <Button key={p} size="lg" fullWidth variant={i === 0 ? "primary" : "soft"} loading={busy === p} disabled={!!busy && busy !== p} onClick={() => void go(p)}>
             {LABEL[p] ?? `Continue with ${p}`}
@@ -326,11 +349,11 @@ function Pair({ pair, onDone, onCancel }: { pair: { code: string; host: string; 
   return (
     <Screen title="Add this device" lead={`This ${deviceName.split(" on ")[1] ?? "device"} joins your account and can reach the computer that showed the code.`}>
       <SettingsGroup title="Computer's key" footer="It should match the key under Settings → Remote access → Security on your computer.">
-        <SettingRow icon={<KeyIcon />} iconColor="gray" label={<span className="na-remote__key">{pair.fp}</span>} />
+        <SettingRow icon={<KeyIcon />} iconColor="gray" label={<KeyText>{pair.fp}</KeyText>} />
       </SettingsGroup>
       {error && (
         <Banner tone="danger" title="Could not add this device">
-          {error}
+          {plain(error)}
           {/show a new/i.test(error) ? "" : " Show a new code on your computer and scan it again."}
         </Banner>
       )}
@@ -358,7 +381,12 @@ function Waiting() {
           description="Your request was sent. You'll get an email, and this page unlocks by itself as soon as it is approved."
         />
       ) : (
-        <EmptyState tone="error" icon={<NosignIcon />} title={l.status === "blocked" ? "No access" : "Remote access is off"} description={l.error ?? "This account can't use remote access."} />
+        <EmptyState
+          tone="error"
+          icon={<NosignIcon />}
+          title={l.status === "blocked" ? "No access" : "Remote access is off"}
+          description={l.status === "blocked" ? plain(l.error ?? "This account cannot use remote access") : "It was switched off for this account. Ask the person who runs this server to switch it on again."}
+        />
       )}
       <SignedInAs />
     </Screen>
@@ -377,13 +405,26 @@ function SignedInAs() {
   );
 }
 
+function TryAgain() {
+  return (
+    <Button size="sm" variant="soft" leadingIcon={<ArrowClockwiseIcon />} onClick={() => link.wake()}>
+      Try again
+    </Button>
+  );
+}
+
 function Hosts({ hosts, onPick }: { hosts: RelayDevice[]; onPick: (id: string) => void }) {
   const l = useLink();
+  // Lost until it is through again: while it tries, the state goes back and forth.
+  const [known, setKnown] = useState(l.status !== "offline");
+  useEffect(() => {
+    if (l.status === "offline" || l.status === "online") setKnown(l.status === "online");
+  }, [l.status]);
   return (
     <Screen title="Your computers" lead={hosts.length ? "Pick the computer whose agents you want to see." : undefined}>
-      {l.status === "offline" && (
-        <Banner tone="warning" title="Reconnecting">
-          {l.error ?? "The relay is not reachable."} NeuralAgent keeps trying by itself.
+      {!known && (
+        <Banner tone="warning" title="No connection" actions={<TryAgain />}>
+          {waitWords(navigator.onLine)}
         </Banner>
       )}
       {hosts.length === 0 ? (
@@ -393,14 +434,15 @@ function Hosts({ hosts, onPick }: { hosts: RelayDevice[]; onPick: (id: string) =
           description="On your computer, open NeuralAgent → Settings → Remote access and sign in with the same account. It shows up here right away."
         />
       ) : (
-        <SettingsGroup>
+        <SettingsGroup footer={known && hosts.some((h) => !h.online) ? "Offline: NeuralAgent is closed there, or the computer is asleep or not connected." : undefined}>
           {hosts.map((h) => (
             <SettingRow
               key={h.id}
               icon={<LaptopIcon />}
-              iconColor={h.online ? "green" : "gray"}
+              iconColor={known && h.online ? "green" : "gray"}
               label={h.name}
-              description={h.online ? "Online" : "Offline · NeuralAgent is closed, asleep or disconnected"}
+              // (Without a connection nobody knows what they are doing.)
+              description={known ? (h.online ? "Online" : "Offline") : undefined}
               onClick={() => onPick(h.id)}
             />
           ))}
@@ -552,10 +594,10 @@ function DevicePage({ host, onSwitch }: { host: RelayDevice; onSwitch: () => voi
   const user = account.user;
   const [ask, asking] = useAsk();
   return (
-    <Page title="This device" eyebrow={native ? "Android app" : "Web remote"}>
-      <div className="na-remote__groups">
+    <Page title="This device">
+      <div className="na-remote__groups na-set-page">
         <SettingsGroup title="Computer" footer="End-to-end encrypted through the relay.">
-          <SettingRow icon={<LaptopIcon />} iconColor={status === "open" ? "green" : "gray"} label={host.name} detail={status === "open" ? "Connected" : "Reconnecting…"} />
+          <SettingRow icon={<LaptopIcon />} iconColor={status === "open" ? "green" : "gray"} label={host.name} value={status === "open" ? "Connected" : "Reconnecting…"} />
           <SettingRow icon={<ArrowClockwiseIcon />} iconColor="gray" label="Switch computer" onClick={onSwitch} />
         </SettingsGroup>
         {native && (
@@ -583,7 +625,10 @@ function DevicePage({ host, onSwitch }: { host: RelayDevice; onSwitch: () => voi
                 title: "Disconnect remote access?",
                 message: "Every phone and browser loses this computer until you turn remote access back on there.",
                 label: "Disconnect",
-                run: () => client.req({ m: "remote_enable", p: { enabled: false } }).then(() => toast("Remote access is off on that computer."), fail),
+                run: () => client.req({ m: "remote_enable", p: { enabled: false } }).then(() => {
+                    toast(`Remote access is off on ${host.name}.`);
+                    onSwitch();
+                  }, fail),
               })
             }
           />
