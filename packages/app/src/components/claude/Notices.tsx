@@ -50,7 +50,11 @@ function Summary({ text }: { text: string }) {
       <TranscriptNotice kind="summarized" action={{ label: open ? "Hide summary" : "Show summary", onClick: () => setOpen(!open) }}>
         Summary of the earlier conversation
       </TranscriptNotice>
-      {open && <Markdown text={text} compact />}
+      {open && (
+        <div className="cc-aside">
+          <Markdown text={text} compact />
+        </div>
+      )}
     </>
   );
 }
@@ -68,7 +72,11 @@ export const SystemEntry = memo(function SystemEntry({ m }: { m: CvMessage }) {
         <TranscriptNotice kind="info" icon={<PersonIcon size={13} />}>
           From {m.from_name || m.from || "another agent"}
         </TranscriptNotice>
-        {text && <AgentMessage onClickCapture={onLink}>{text}</AgentMessage>}
+        {text && (
+          <div className="cc-aside">
+            <AgentMessage onClickCapture={onLink}>{text}</AgentMessage>
+          </div>
+        )}
       </>
     );
   }

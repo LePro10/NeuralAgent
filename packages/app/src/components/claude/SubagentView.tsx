@@ -10,7 +10,8 @@
 import type { CvTask } from "@neuralagent/protocol";
 import { useLayer } from "@neuralagent/ui";
 import { Button, ChevronLeftIcon } from "fluid-goo";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCover } from "../../lib/cover";
 import { AgentStatus } from "../status/AgentStatus";
 import { useIslandOverride } from "../workspace/islandOverride";
 import { useOnScreen } from "../workspace/onScreen";
@@ -42,7 +43,9 @@ export function SubagentView({ sid, startedAt, trail, phone, fixed, onBack }: {
   onBack: () => void;
 }) {
   const top = trail[trail.length - 1]!;
+  const layer = useRef<HTMLDivElement>(null);
   useLayer(true, onBack);
+  useCover(layer, { under: () => layer.current?.parentElement?.children ?? [], first: () => layer.current?.querySelector<HTMLElement>(".cc-layer__bar button") ?? null });
   const { tasks } = useContext(TasksContext);
   const task = taskOfRef(tasks, top);
   const agentId = agentIdOf(task) ?? (isToolId(top.id) ? undefined : top.id);
@@ -50,12 +53,9 @@ export function SubagentView({ sid, startedAt, trail, phone, fixed, onBack }: {
   const messages = useMemo(() => withPrompt(conv.messages, past), [conv.messages, past]);
   const entries = useEntries(messages);
   // An older daemon (or a subagent without a file) never answers the attach.
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    setLate(false);
-    const t = setTimeout(() => setLate(true), 4000);
-    return () => clearTimeout(t);
-  }, [agentId]);
+  const late = useAfter(4000, agentId);
+  // What is there in a moment needs no word for the wait.
+  const slow = useAfter(300, agentId);
   const tail = useMemo(() => lastTurn(entries), [entries]);
   const status = task ? statusOf(task) : conv.meta.busy ? "running" : "done";
   const live = isLive(status);
@@ -68,12 +68,12 @@ export function SubagentView({ sid, startedAt, trail, phone, fixed, onBack }: {
   // The old phone frame: its Island shows "‹ Title / Conversation › Explore" and its back pops
   // this layer, so there is one back on screen.
   const inIsland = useIslandOverride(phone ? { title: top.title, subtitle: [back, type].filter(Boolean).join(" › "), backLabel: back, onBack } : null);
-  const note = !agentId && live ? "Starting" : !conv.ready && !late ? "Loading" : live ? "Starting" : "The steps of this subagent are not available.";
+  const note = !agentId && live ? "Starting" : !conv.ready && !late ? (slow ? "Loading" : "") : live ? "Starting" : "The steps of this subagent are not available.";
 
   const empty = useMemo(() => <p className="cc-note">{note}</p>, [note]);
 
   return (
-    <div className={fixed ? (inIsland ? "cc-layer cc-layer--fixed cc-layer--under-bar" : "cc-layer cc-layer--fixed") : inIsland ? "cc-layer" : "cc-layer cc-layer--island"} role="dialog" aria-label={`Subagent: ${top.title}`}>
+    <div ref={layer} tabIndex={-1} className={fixed ? (inIsland ? "cc-layer cc-layer--fixed cc-layer--under-bar" : "cc-layer cc-layer--fixed") : inIsland ? "cc-layer" : "cc-layer cc-layer--island"} role="dialog" aria-label={`Subagent: ${top.title}`}>
       {!inIsland && (
         <div className="cc-layer__bar">
           <Button variant="plain" size="sm" leadingIcon={<ChevronLeftIcon size={16} weight="semibold" />} onClick={onBack}>
@@ -108,4 +108,15 @@ export function SubagentView({ sid, startedAt, trail, phone, fixed, onBack }: {
       </div>
     </div>
   );
+}
+
+/** Whether `ms` have gone by since `what` changed. */
+function useAfter(ms: number, what: unknown): boolean {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    setOver(false);
+    const t = setTimeout(() => setOver(true), ms);
+    return () => clearTimeout(t);
+  }, [ms, what]);
+  return over;
 }

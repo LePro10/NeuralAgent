@@ -13,7 +13,8 @@ import type { CvMessage, CvTask, Session } from "@neuralagent/protocol";
 import { toast, useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
 import { Button, ChatGreeting, Dialog, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCover } from "../../lib/cover";
 import { last } from "../../lib/last";
 import { usePhoneNav } from "../../lib/phoneRoute";
 import { sessionStateOf } from "../../lib/status";
@@ -144,6 +145,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
     () => ({
       tasks: conv.tasks,
       open: (a: AgentRef) => setTrail((t) => (t.some((x) => x.id === a.id) ? t : [...t, a])),
+      output: setOutput,
       ...(stoppable ? { canStop, stop: (t: CvTask) => void client.cvAction(sid, { k: "stop_task", id: t.id }).catch((e: Error) => flash(e.message)) } : {}),
       ...(session.alive ? { stopAll: () => void act(client, sid, live, { k: "stop_agents" }, STOP_AGENTS).catch((e: Error) => flash(e.message)) } : {}),
     }),
@@ -249,9 +251,10 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   const unsent = session.alive ? "" : chat.text.trim();
   const leftWords = useMemo(() => unsent ? (
     <div className="cc-unsent">
-      <TranscriptNotice kind="info" detail={<span className="cc-unsent__words">{unsent}</span>} action={{ label: "Copy", onClick: () => void copyText(unsent).then((ok) => toast(ok ? "Copied" : "Could not copy", ok ? undefined : { tone: "danger" })) }}>
+      <TranscriptNotice kind="info" action={{ label: "Copy", onClick: () => void copyText(unsent).then((ok) => toast(ok ? "Copied" : "Could not copy", ok ? undefined : { tone: "danger" })) }}>
         These words were not sent
       </TranscriptNotice>
+      <div className="cc-unsent__words" dir="auto">{unsent}</div>
     </div>
   ) : null, [unsent]);
   const project = useDaemon((c) => c.state?.workspaces.find((w) => w.id === session.workspace_id)?.name) ?? session.cwd.split(/[\/]/).filter(Boolean).pop();
@@ -260,9 +263,11 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   const greeting = useMemo(() => endedEarly ? (
     <div className="cc-empty">
       {/* No "Open the terminal": an ended session's terminal can be empty; its last line is here. */}
-      <TranscriptNotice kind={failedOf(session) ? "error" : "info"} detail={endedWhy(session)}>
-        {failedOf(session) ? "The agent stopped with an error before the conversation began" : "This session ended before the conversation began"}
-      </TranscriptNotice>
+      <div className="cc-over">
+        <p>{failedOf(session) ? "The agent stopped with an error before the conversation began" : "This session ended before the conversation began"}</p>
+        {session.last_line?.trim() && <code>{session.last_line.trim()}</code>}
+        {!!session.exit_code && <span>Exit code {session.exit_code}</span>}
+      </div>
     </div>
   ) : (
     <div className="cc-empty">
@@ -357,7 +362,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
           {trail.length > 0 && <SubagentView key={trail[trail.length - 1]!.id} sid={sid} startedAt={session.started_at} trail={trail} phone={phone} fixed={docked} onBack={() => setTrail((t) => t.slice(0, -1))} />}
 
           {terminal && (
-            <div className={docked ? "cc-layer cc-layer--fixed cc-layer--top" : "cc-layer cc-layer--island cc-layer--top"}>
+            <TerminalLayer className={docked ? "cc-layer cc-layer--fixed cc-layer--top" : "cc-layer cc-layer--island cc-layer--top"} field={field}>
               <div className="cc-layer__bar">
                 <div className="cc-layer__title">
                   <TerminalIcon size={16} />
@@ -371,7 +376,7 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
                 <TerminalView sid={sid} focused startedAt={session.started_at} webgl={webgl} touch={phone} onFocus={onFocus} />
               </div>
               {phone && <KeyBar sid={sid} />}
-            </div>
+            </TerminalLayer>
           )}
 
           <TaskOutput sid={sid} task={output} onClose={() => setOutput(null)} />
@@ -382,6 +387,17 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   );
   // The phone shell's own plan reaches the composer and its run island; a pane sets this view's.
   return docked ? view : <IntelligenceContext.Provider value={lightPlan}>{view}</IntelligenceContext.Provider>;
+}
+
+/** The live terminal over the chat; afterwards the keyboard is where it was, else in the prompt field. */
+function TerminalLayer({ className, field, children }: { className: string; field: RefObject<HTMLTextAreaElement | null>; children: ReactNode }) {
+  const layer = useRef<HTMLDivElement>(null);
+  useCover(layer, { under: () => layer.current?.parentElement?.children ?? [], first: () => layer.current?.querySelector<HTMLElement>("textarea") ?? null, back: () => field.current });
+  return (
+    <div ref={layer} tabIndex={-1} className={className} role="dialog" aria-label="Terminal">
+      {children}
+    </div>
+  );
 }
 
 /** `value`, but a `true` lasts at least `ms` (the activity line does not blink between steps). */
@@ -396,12 +412,6 @@ function useHeld(value: boolean, ms: number): boolean {
 }
 
 const failedOf = (s: Session) => s.status === "error" || (s.exit_code !== undefined && s.exit_code !== 0);
-
-/** The agent's last line of output and its exit code, when there are any. */
-function endedWhy(s: Session): string | undefined {
-  const code = s.exit_code !== undefined && s.exit_code !== 0 ? `Exit code ${s.exit_code}` : "";
-  return [s.last_line?.trim(), code].filter(Boolean).join(" · ") || undefined;
-}
 
 /** The end of a shell's or monitor's output, refreshed while it runs (`cv_task_output`). */
 function TaskOutput({ sid, task, onClose }: { sid: string; task: CvTask | null; onClose: () => void }) {
