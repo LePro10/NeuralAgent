@@ -6,14 +6,16 @@
  * searches fold too. Thinking is the library's quiet disclosure.
  */
 import { AgentMessage, AskReceipt, DiffStat, findTool, ToolStep, ToolStepGroup, useToolRegister, type AskPermissionAnswer } from "fluid-goo";
-import { memo, useContext, type ReactNode } from "react";
+import { memo, useContext, useRef, type ReactNode } from "react";
 import { useNarrow, useRel } from "./cwd";
 import type { Step } from "./entries";
 import { FoldContext, foldParts, OpenedContext, useOpened } from "./opened";
 import { useReceipt } from "./receipts";
+import { TasksContext } from "./Subagents";
 import { EditBody, hasBody, StepBody } from "./tools";
-import { changeRows, diffStat, duration, inputOf, isAsyncLaunch, problem, stepSummary, str, type Res, type Use } from "./toolText";
+import { changeRows, diffStat, duration, inputOf, isAsyncLaunch, isBackground, problem, stepSummary, str, type Res, type Use } from "./toolText";
 import { lookedTitle, stepLines, toolLine, toolMeta, unknownTitle, type StepLine } from "./transcriptData";
+import { isLive, STATUS_WORD, statusOf as statusOfTask } from "./work";
 
 type ToolStepItem = Extract<Step, { t: "tool" }>;
 
@@ -29,6 +31,12 @@ const statusOf = (res: Res | undefined, running: boolean) => {
   const issue = problem(res);
   return { issue, status: running && !res ? ("running" as const) : issue?.error ? ("error" as const) : issue ? ("denied" as const) : ("done" as const) };
 };
+
+/** A command that runs on beside the chat: whether it still does. */
+function Background({ id }: { id: string }) {
+  const task = useContext(TasksContext).tasks.find((t) => t.tool_use_id === id);
+  return <>{task && !isLive(statusOfTask(task)) ? STATUS_WORD[statusOfTask(task)].toLowerCase() : "in the background"}</>;
+}
 
 export const ToolRow = memo(function ToolRow({ use, res, running, cwd }: { use: Use; res?: Res; running: boolean; cwd?: string }) {
   const rel = useRel();
@@ -46,12 +54,15 @@ export const ToolRow = memo(function ToolRow({ use, res, running, cwd }: { use: 
       </>
     );
   else if (!findTool(register, use.name)) title = unknownTitle(use, "") ? <>{unknownTitle(use, "")} {line.target && <code>{line.target}</code>}</> : undefined;
-  const meta = toolMeta(use, res) ?? (res && isAsyncLaunch(res) ? "in the background" : undefined);
+  const meta = toolMeta(use, res) ?? (isAsyncLaunch(res) ? "in the background" : isBackground(res) ? <Background id={use.id} /> : undefined);
+  const body = hasBody(use, res);
   return (
     <>
       <PermissionReceiptLine id={use.id} />
-      <ToolStep tool={use.name} title={title} target={title ? undefined : line.target || undefined} status={status} meta={meta} detail={issue?.text} open={open} onOpenChange={setOpen}>
-        {hasBody(use, res) ? <StepBody use={use} res={res} cwd={cwd} /> : undefined}
+      {/* (A step that gets its body later is a new one: the library shuts a panel only as the step comes,
+          and one that came afterwards left 12 px of air under the row. fluid-goo 0.22.1) */}
+      <ToolStep key={body ? "opens" : "plain"} tool={use.name} title={title} target={title ? undefined : line.target || undefined} status={status} meta={meta} detail={issue?.text} open={open} onOpenChange={setOpen}>
+        {body ? <StepBody use={use} res={res} cwd={cwd} /> : undefined}
       </ToolStep>
     </>
   );
@@ -85,6 +96,13 @@ function Looked({ line, res }: { line: Extract<StepLine, { t: "looked" }>; res: 
 /** A run longer than this folds its finished part into one line. */
 const FOLD_AT = 5;
 
+/** Once a run has grown before the reader it stays as it is; drawn anew it is one line. */
+function useGrown(live: boolean): boolean {
+  const grown = useRef(live);
+  grown.current ||= live;
+  return grown.current;
+}
+
 /** Finished steps in one line. */
 function StepFold({ steps, res, children }: { steps: Step[]; res: Map<string, Res>; children: ReactNode }) {
   const [open, setOpen] = useOpened(`fold ${steps[0]!.key}`);
@@ -99,20 +117,21 @@ function StepFold({ steps, res, children }: { steps: Step[]; res: Map<string, Re
 }
 
 export const StepRun = memo(
-  function StepRun({ steps, res, running }: { steps: Step[]; res: Map<string, Res>; running: ReadonlySet<string> }) {
+  function StepRun({ steps, res, running, live }: { steps: Step[]; res: Map<string, Res>; running: ReadonlySet<string>; live: boolean }) {
     const narrow = useNarrow();
+    const grown = useGrown(live);
     const opened = useContext(OpenedContext);
     const isOpen = (s: Step) => opened.has(s.t === "tool" ? s.use.id : s.key);
     const quiet = (s: ToolStepItem) => !running.has(s.use.id) && !problem(res.get(s.use.id)) && !isOpen(s);
     // The finished head of a long run is one line; what runs now (or failed last) stays in sight, and
     // so does a step the reader has open: it is not taken away from under them.
     let cut = steps.length;
-    while (cut > 0 && !(steps[cut - 1]!.t === "think" || quiet(steps[cut - 1] as ToolStepItem))) cut--;
+    while (!grown && cut > 0 && !(steps[cut - 1]!.t === "think" || quiet(steps[cut - 1] as ToolStepItem))) cut--;
     const lines = (list: Step[]) => stepLines(list, narrow, quiet).map((l) => <Line key={l.key} line={l} res={res} running={running} />);
     return (
       <>
         {[
-          ...foldParts(steps.slice(0, cut), isOpen, narrow ? 4 : FOLD_AT).flatMap((p) =>
+          ...foldParts(steps.slice(0, cut), (s) => isOpen(s) || (s.t === "tool" && running.has(s.use.id)), narrow ? 4 : FOLD_AT, grown).flatMap((p) =>
             p.fold
               ? [
                   <StepFold key={`fold ${p.of[0]!.key}`} steps={p.of} res={res}>
@@ -126,7 +145,7 @@ export const StepRun = memo(
       </>
     );
   },
-  (a, b) => a.steps === b.steps && a.res === b.res && a.running === b.running,
+  (a, b) => a.steps === b.steps && a.res === b.res && a.running === b.running && a.live === b.live,
 );
 
 /** A file change: the path and its `+12 −3`, the diff one click away. */
@@ -138,7 +157,8 @@ const EditRow = memo(
     const line = toolLine(use, rel, narrow ? 20 : 56);
     const { issue, status } = statusOf(res, running);
     const rows = changeRows(use, res);
-    const stat = rows ? diffStat(rows) : null;
+    // Nothing was written: nothing was added or removed.
+    const stat = rows && !issue ? diffStat(rows) : null;
     const path = str(inputOf(use).file_path ?? inputOf(use).notebook_path);
     return (
       <>
@@ -161,6 +181,7 @@ function EditFold({ uses, results, children }: { uses: Use[]; results: Map<strin
   let add = 0;
   let del = 0;
   for (const u of uses) {
+    if (problem(results.get(u.id))) continue;
     const s = diffStat(changeRows(u, results.get(u.id)) ?? []);
     add += s.add;
     del += s.del;
@@ -173,12 +194,13 @@ function EditFold({ uses, results, children }: { uses: Use[]; results: Map<strin
   );
 }
 
-export function EditRows({ uses, results, running }: { uses: Use[]; results: Map<string, Res>; running: ReadonlySet<string> }) {
+export function EditRows({ uses, results, running, live }: { uses: Use[]; results: Map<string, Res>; running: ReadonlySet<string>; live: boolean }) {
   const opened = useContext(OpenedContext);
+  const grown = useGrown(live);
   const rows = (list: Use[]) => list.map((u) => <EditRow key={u.id} use={u} res={results.get(u.id)} running={running.has(u.id)} />);
   return (
     <>
-      {foldParts(uses, (u) => running.has(u.id) || opened.has(u.id), EDITS_FOLD).flatMap((p) =>
+      {foldParts(uses, (u) => running.has(u.id) || opened.has(u.id), EDITS_FOLD, grown).flatMap((p) =>
         p.fold
           ? [
               <EditFold key={`fold ${p.of[0]!.id}`} uses={p.of} results={results}>
