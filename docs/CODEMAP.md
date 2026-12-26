@@ -500,10 +500,10 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 - **drafts.ts** (90) — Text typed into a file and not saved yet. It belongs to the file, not to the viewer that is open: going · `interface Draft, draftKey, pathOfDraft, readKept(), writeKept(), useDrafts, outText`
 - **highlight.ts** (191) — A small syntax highlighter for the file viewer: comments, strings, numbers, keywords, types, · `type TokenClass, interface Token, type Line, MAX_HIGHLIGHT, highlight()`
 - **hooks.ts** (258) — Files explorer: loading a folder (kept per path, so going back shows it at once and refreshes · `useFolderReady(), interface FolderState, useFolder(), useFileSearch(), interface OpenFile, interface FileState, useFile()`
-- **model.test.ts** (44)
-- **model.ts** (286) — Files explorer (D67): the pure parts. What kind of file this is, how to sort a folder, the · `type FileKind, PREVIEW_BYTES, MAX_TEXT, MAX_MEDIA, CHUNK, langOf(), kindOf(), type SortKey, interface Sort, sortEntries(), filterEntries(), interface Crumb, crumbsOf(), foldCrumbs()` +22
+- **model.test.ts** (51)
+- **model.ts** (295) — Files explorer (D67): the pure parts. What kind of file this is, how to sort a folder, the · `type FileKind, PREVIEW_BYTES, MAX_TEXT, MAX_MEDIA, CHUNK, langOf(), kindOf(), type SortKey, interface Sort, sortEntries(), filterEntries(), interface Crumb, crumbsOf(), foldCrumbs()` +23
 - **prefs.ts** (29) — Files explorer (D67): how this device likes its folders shown (sort, hidden files, wrapping). · `useFilePrefs`
-- **send.ts** (65) — Files explorer (D68): "Send to agent" puts a file's path into an agent's next message. A Claude · `takeInsert(), putInDraft(), agentsFor(), sendPathTo()`
+- **send.ts** (67) — Files explorer (D68): "Send to agent" puts a file's path into an agent's next message. A Claude · `takeInsert(), putInDraft(), agentsFor(), sendPathTo()`
 - **support.ts** (10) — Files explorer (D68): whether the computer's service knows the `file_*` requests. It lists · `useFilesSupported()`
 - **upload.ts** (98) — Sending a file to the computer in pieces: the Files explorer's uploads (api.ts `uploadInto`) and · `uploadWords, UPLOAD_RATE, class UploadStopped, isLost, interface Piece, interface SendOptions, sendInPieces()`
 
@@ -728,8 +728,8 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 ## packages/protocol/src/
 - **apply.test.ts** (41)
 - **apply.ts** (61) — Messages kept in the conversation with Neural (`KEEP` in crates/na-daemon/src/orch.rs). · `apply()`
-- **client.test.ts** (158) — A transport the test plays the daemon on.
-- **client.ts** (671) — `PROTOCOL_VERSION, CV_FEATURES, interface Transport, type Connect, type ConnStatus, PING_EVERY, PING_TIMEOUT, WAKE_TIMEOUT, SEND_STALL, SLOW_UPLINK, drainedBy, REQUEST_WAIT, class RequestError, interface TermSink` +4
+- **client.test.ts** (181) — A transport the test plays the daemon on.
+- **client.ts** (680) — `PROTOCOL_VERSION, CV_FEATURES, interface Transport, type Connect, type ConnStatus, PING_EVERY, PING_TIMEOUT, WAKE_TIMEOUT, SEND_STALL, SLOW_UPLINK, drainedBy, REQUEST_WAIT, class RequestError, interface TermSink` +4
 - **cv.test.ts** (35)
 - **cv.ts** (65) — A client's copy of a Claude session's conversation (or of one subagent's, see `attachCv`). · `interface Conversation, emptyConversation, fromAttach(), prepend(), applyCv(), sortTasks(), taskForTool()`
 - **index.ts** (5) — `apply`
@@ -911,7 +911,7 @@ Generated, not listed: `packages/protocol/src/gen/` (113 files, from `crates/na-
 
 ## scripts/dev/eyes/checks/
 - **about.mjs** (93) — About and updates: release notes, an update that comes, fails and goes on, the way back into the tour. · `cases`
-- **agents.mjs** (256) — The Agents page: who asks is answered here. A row that was away can be answered when it comes · `cases`
+- **agents.mjs** (258) — The Agents page: who asks is answered here. A row that was away can be answered when it comes · `cases`
 - **changes.mjs** (130) — The changes drawer: from the bar and from a file, its diffs, refresh, and an agent's own worktree. · `cases`
 - **files.mjs** (440) — The Files pane: a folder like Finder's, a file beside or in place of it, the editor that loses · `choose(), cases`
 - **firstrun.mjs** (93) — The first minutes: the tour over a filled window, the welcome screen without a project, and a service that do… · `cases`
