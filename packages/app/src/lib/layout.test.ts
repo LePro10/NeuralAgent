@@ -3,11 +3,13 @@ import { test } from "node:test";
 import type { LayoutNode, PaneContent, Tab, WorkspaceLayout } from "@neuralagent/protocol";
 import {
   MAX_PANES,
+  MIN_SHARE,
   arrange,
   dropEdgeAt,
   evenOut,
   frontTabFor,
   gridOf,
+  leastShare,
   moveDivider,
   movePane,
   newTab,
@@ -18,12 +20,13 @@ import {
   removePane,
   splitDirFor,
   splitPane,
+  splitThatFits,
   swapPanes,
   withoutTab,
 } from "./layout.ts";
 
 const term = (session: string): PaneContent => ({ kind: "terminal", session });
-const pane = (id: string, content: PaneContent = { kind: "empty" }): LayoutNode => ({ type: "pane", id, content });
+const pane = (id: string, content: PaneContent = { kind: "empty" }): Extract<LayoutNode, { type: "pane" }> => ({ type: "pane", id, content });
 const tabOf = (root: LayoutNode, focused: string, extra: Partial<Tab> = {}): Tab => ({ id: "t1", title: "Main", root, focused, ...extra });
 const contentOf = (t: Tab, id: string) => panes(t.root).find((p) => p.id === id)?.content;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -126,12 +129,13 @@ test("dropEdgeAt: the outer quarter is an edge, the middle swaps", () => {
   assert.equal(dropEdgeAt(0.6, 0.95), "bottom");
 });
 
-test("movePane on the middle swaps the two contents", () => {
+test("movePane on the middle: the two panes change places, each with its own agent", () => {
   const t = tabOf({ type: "split", id: "r", dir: "row", sizes: [0.5, 0.5], children: [pane("a", term("s1")), pane("b", term("s2"))] }, "a");
   const next = movePane(t, "a", "b", "center");
-  assert.deepEqual(contentOf(next, "a"), term("s2"));
-  assert.deepEqual(contentOf(next, "b"), term("s1"));
-  assert.equal(next.focused, "b");
+  assert.deepEqual(contentOf(next, "a"), term("s1"));
+  assert.deepEqual(contentOf(next, "b"), term("s2"));
+  assert.deepEqual(order(next), ["b", "a"]);
+  assert.equal(next.focused, "a");
 });
 
 test("movePane on an edge moves the pane beside the target, keeping its id", () => {
@@ -157,8 +161,10 @@ test("arrange makes an even grid and keeps contents and focus in reading order",
   assert.equal(ids.length, 4);
   assert.deepEqual(contentOf(grid, ids[0]!), term("s1"));
   assert.deepEqual(contentOf(grid, ids[1]!), term("s2"));
-  assert.equal(grid.focused, ids[1]);
-  assert.equal(panes(gridOf(Array.from({ length: 16 }, () => ({ kind: "empty" as const })))).length, 16);
+  // The same panes in new places: nothing in them is built again.
+  assert.deepEqual(ids.slice(0, 2), ["a", "b"]);
+  assert.equal(grid.focused, "b");
+  assert.equal(panes(gridOf(Array.from({ length: 16 }, (_, i) => pane(`p${i}`)))).length, 16);
 });
 
 test("withoutTab keeps a tab and moves the front to the neighbour", () => {
@@ -193,7 +199,22 @@ test("placeAgent: the focused empty pane, else a split of the focused one, else 
   assert.equal(third.paneId, third.layout.tabs[1]!.focused);
 });
 
-test("swapPanes focuses the target", () => {
+test("swapPanes keeps the focus on the pane that was moved", () => {
   const t = tabOf({ type: "split", id: "r", dir: "row", sizes: [0.5, 0.5], children: [pane("a", term("s1")), pane("b")] }, "a");
-  assert.equal(swapPanes(t, "a", "b").focused, "b");
+  assert.equal(swapPanes(t, "a", "b").focused, "a");
+  assert.equal(swapPanes(t, "a", "gone"), t);
+});
+
+test("splitThatFits: as asked, else the other way, else not", () => {
+  const t = tabOf({ type: "split", id: "r", dir: "row", sizes: [0.25, 0.75], children: [pane("a"), pane("b")] }, "a");
+  assert.equal(splitThatFits(t, "b", "row", 1200, 800), "row");
+  assert.equal(splitThatFits(t, "a", "row", 1200, 800), "column");
+  assert.equal(splitThatFits(t, "a", "row", 1200, 300), null);
+  assert.equal(splitThatFits(t, "a", "row", 0, 0), "row");
+});
+
+test("leastShare: 180 px where there is room, never more than a side already has", () => {
+  assert.equal(leastShare([0.5, 0.5], 0, 900), 0.2);
+  assert.equal(leastShare([0.5, 0.5], 0, 9000), MIN_SHARE);
+  assert.equal(leastShare([0.1, 0.9], 0, 900), 0.1);
 });

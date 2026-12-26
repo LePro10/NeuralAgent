@@ -99,13 +99,14 @@ export function setSizes(tab: Tab, splitId: string, sizes: number[]): Tab {
   return { ...tab, root: mapTree(tab.root, (n) => (n.type === "split" && n.id === splitId ? { ...n, sizes } : n))! };
 }
 
-/** Swaps the contents of two panes (drag a pane onto another). */
+/** Two panes change places (drag a pane onto another). The panes themselves go, not their contents: nothing in them is built again. */
 export function swapPanes(tab: Tab, a: string, b: string): Tab {
   const all = panes(tab.root);
-  const ca = all.find((p) => p.id === a)?.content;
-  const cb = all.find((p) => p.id === b)?.content;
-  if (!ca || !cb) return tab;
-  return { ...setContent(setContent(tab, a, cb), b, ca), focused: b };
+  const pa = all.find((p) => p.id === a);
+  const pb = all.find((p) => p.id === b);
+  if (!pa || !pb) return tab;
+  const go = (n: LayoutNode): LayoutNode => (n.type === "pane" ? (n.id === a ? pb : n.id === b ? pa : n) : { ...n, children: n.children.map(go) });
+  return { ...tab, root: go(tab.root), focused: a };
 }
 
 /** Pane ids in on-screen reading order (top to bottom, left to right), for ⌘1…9 and re-arranging. */
@@ -126,9 +127,12 @@ export function order(tab: Tab): string[] {
   return out.sort((a, b) => q(a.y) - q(b.y) || q(a.x) - q(b.x)).map((p) => p.id);
 }
 
-/** An even grid of `n` panes (rows of up to ceil(sqrt(n)) columns). */
-export function gridOf(contents: PaneContent[]): LayoutNode {
-  const n = Math.max(1, contents.length);
+type PaneNode = Extract<LayoutNode, { type: "pane" }>;
+const emptyPane = (): PaneNode => ({ type: "pane", id: newId(), content: { kind: "empty" } });
+
+/** An even grid of the panes (rows of up to ceil(sqrt(n)) columns). */
+export function gridOf(list: PaneNode[]): LayoutNode {
+  const n = Math.max(1, list.length);
   const cols = Math.ceil(Math.sqrt(n));
   const rows = Math.ceil(n / cols);
   const rowNodes: LayoutNode[] = [];
@@ -136,7 +140,7 @@ export function gridOf(contents: PaneContent[]): LayoutNode {
   for (let r = 0; r < rows; r++) {
     const inRow = Math.min(cols, n - k);
     const cells: LayoutNode[] = [];
-    for (let c = 0; c < inRow; c++) cells.push({ type: "pane", id: newId(), content: contents[k++] ?? { kind: "empty" } });
+    for (let c = 0; c < inRow; c++) cells.push(list[k++] ?? emptyPane());
     rowNodes.push(cells.length === 1 ? cells[0]! : { type: "split", id: newId(), dir: "row", sizes: cells.map(() => 1 / cells.length), children: cells });
   }
   return rowNodes.length === 1 ? rowNodes[0]! : { type: "split", id: newId(), dir: "column", sizes: rowNodes.map(() => 1 / rowNodes.length), children: rowNodes };
@@ -163,8 +167,11 @@ export function evenOut(tab: Tab): Tab {
   return { ...tab, root: go(tab.root) };
 }
 
-/** The smallest share a pane keeps when a divider moves. */
+/** The smallest share a pane keeps when a divider moves, and the smallest size, px, where there is room for it. */
 export const MIN_SHARE = 0.08;
+export const MIN_PANE = 180;
+/** The least of a split with `room` px that both sides of a divider keep: never more than they have. */
+export const leastShare = (sizes: readonly number[], i: number, room: number) => Math.min(Math.max(MIN_SHARE, room > 0 ? MIN_PANE / room : 0), sizes[i] ?? 0, sizes[i + 1] ?? 0);
 
 /**
  * Sizes after the divider between `i` and `i + 1` moved by `delta` (a share of the split). Held so
@@ -215,7 +222,20 @@ export function splitDirFor(tab: Tab, paneId: string, aspect: number): SplitDir 
   return r.w * aspect >= r.h * 1.15 ? "row" : "column";
 }
 
-/** Where a pane dropped on another one lands: on its middle the two swap, on an edge it moves beside it. */
+/**
+ * Which way a pane can be split: as asked while both halves stay big enough to be used (px of the
+ * tab's box), else the other way, else not at all.
+ */
+export function splitThatFits(tab: Tab, paneId: string, dir: SplitDir, width: number, height: number): SplitDir | null {
+  const r = rectOf(tab, paneId);
+  if (!r || panes(tab.root).length >= MAX_PANES) return null;
+  if (!width || !height) return dir;
+  const fits = (d: SplitDir) => (d === "row" ? r.w * width : r.h * height) >= MIN_PANE * 2;
+  const other: SplitDir = dir === "row" ? "column" : "row";
+  return fits(dir) ? dir : fits(other) ? other : null;
+}
+
+/** Where a pane dropped on another one lands: on its middle the two change places, on an edge it moves beside it. */
 export type DropEdge = "center" | "left" | "right" | "top" | "bottom";
 
 /** The drop zone under a point, from its position in the target pane (0 … 1 each way). The outer quarter is an edge. */
@@ -232,7 +252,7 @@ export function dropEdgeAt(fx: number, fy: number): DropEdge {
 }
 
 /**
- * Drops pane `from` on pane `to`: `center` swaps their contents, an edge moves `from` beside `to`
+ * Drops pane `from` on pane `to`: `center` changes their places, an edge moves `from` beside `to`
  * (it keeps its id, so its agent keeps its place in ⌘1…9 and its state). `from` gets the focus.
  */
 export function movePane(tab: Tab, from: string, to: string, edge: DropEdge): Tab {
@@ -240,7 +260,7 @@ export function movePane(tab: Tab, from: string, to: string, edge: DropEdge): Ta
   const all = panes(tab.root);
   const moving = all.find((p) => p.id === from);
   if (!moving || !all.some((p) => p.id === to)) return tab;
-  if (edge === "center") return { ...swapPanes(tab, from, to), focused: to, zoomed: undefined };
+  if (edge === "center") return { ...swapPanes(tab, from, to), zoomed: undefined };
   const dir: SplitDir = edge === "left" || edge === "right" ? "row" : "column";
   const before = edge === "left" || edge === "top";
   const rest = mapTree(tab.root, (n) => (n.type === "pane" && n.id === from ? null : n));
@@ -266,16 +286,12 @@ export function movePane(tab: Tab, from: string, to: string, edge: DropEdge): Ta
   return { ...tab, root: go(rest), focused: from, zoomed: undefined };
 }
 
-/** An even grid of `n` panes with the tab's contents in reading order (empty panes fill up). */
+/** An even grid of `n` panes: the tab's own in reading order, then empty ones. */
 export function arrange(tab: Tab, n: number): Tab {
-  const byId = new Map(panes(tab.root).map((p) => [p.id, p.content]));
-  const contents: PaneContent[] = order(tab).map((id) => byId.get(id)!);
-  while (contents.length < n) contents.push({ kind: "empty" });
-  const root = gridOf(contents);
-  const focusedAt = order(tab).indexOf(tab.focused);
-  const ids = panes(root).map((p) => p.id);
-  // Reading order of a fresh grid is the order of its panes.
-  return { ...tab, root, focused: ids[Math.max(0, focusedAt)] ?? ids[0]!, zoomed: undefined };
+  const byId = new Map(panes(tab.root).map((p) => [p.id, p]));
+  const list = order(tab).map((id) => byId.get(id)!);
+  while (list.length < n) list.push(emptyPane());
+  return { ...tab, root: gridOf(list), zoomed: undefined };
 }
 
 /** The tabs without `tabId` (at least one empty tab stays), and which one is in front then. */

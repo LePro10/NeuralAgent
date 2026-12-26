@@ -74,12 +74,13 @@ const lastSize = new Map<string, Step>();
 /**
  * The header's size, measured before the first paint (a layout effect); `null` until then, and
  * the capsule waits for it: built with the wide set of controls first, its glass group poured the
- * extra buttons out with motion on every tab switch (R3, the wobble).
+ * extra buttons out with motion on every tab switch (R3, the wobble). It is the body's width: while
+ * the wall moves (wallMotion.ts) that is already the one the pane will have.
  */
 function usePaneSize(ref: { current: HTMLElement | null }, paneId: string): Step | null {
   const [size, setSize] = useState<Step | null>(() => lastSize.get(paneId) ?? null);
   useLayoutEffect(() => {
-    const el = ref.current;
+    const el = ref.current?.querySelector<HTMLElement>(".na-pane__body");
     if (!el) return;
     const set = (w: number) => {
       if (w <= 0) return;
@@ -90,7 +91,7 @@ function usePaneSize(ref: { current: HTMLElement | null }, paneId: string): Step
     };
     set(el.offsetWidth);
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([e]) => e && set(e.contentRect.width));
+    const ro = new ResizeObserver(() => set(el.offsetWidth));
     ro.observe(el);
     return () => ro.disconnect();
   }, [ref, paneId]);
@@ -107,6 +108,9 @@ const SAYS = new Set(["waiting", "error", "working", "starting", "done"]);
  */
 const pulsed = new Set<string>();
 
+/** What takes the letters in a pane: the prompt bar, the terminal, the launcher's first row. */
+const FIELD = ".fg-composer__input, .xterm-helper-textarea, .na-picks__row[data-first]";
+
 export interface PaneProps {
   workspaceId: string;
   paneId: string;
@@ -115,6 +119,10 @@ export interface PaneProps {
   zoomed: boolean;
   /** It has the workspace to itself: the window's toolbar is its header. */
   alone: boolean;
+  /** It is closed: only its frame still goes. It says and shows what it did before. */
+  leaving: boolean;
+  /** It came into a wall that was already on screen. */
+  arrived: boolean;
   webgl: boolean;
   /** Place in reading order (⌘1 … ⌘9), -1 when unknown. */
   index: number;
@@ -131,10 +139,13 @@ function sameContent(a: PaneContent, b: PaneContent) {
   return true;
 }
 
-export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, zoomed, alone, webgl, index, twin, actions }: PaneProps) {
+export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, zoomed, alone, leaving, arrived, webgl, index, twin, actions }: PaneProps) {
   const client = useClient();
   const showChanges = useChanges((c) => c.show);
-  const { sid, session, profile, isClaude, claudeView } = usePaneSession(content);
+  const live = usePaneSession(content);
+  const before = useRef(live);
+  if (!leaving) before.current = live;
+  const { sid, session, profile, isClaude, claudeView } = before.current;
   const wrap = useRef<HTMLDivElement>(null);
   const measured = usePaneSize(wrap, paneId);
   const size = measured ?? "l";
@@ -143,11 +154,13 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   const pending = useWsUi((s) => s.pending[paneId]);
   const dragging = useWsUi((s) => s.drag?.from === paneId);
   const dropEdge = useWsUi((s) => (s.drag?.over?.pane === paneId ? s.drag.over.edge : null));
-  const { enter, ready } = usePaneEntrance(paneId, index);
+  // Into a wall that is on screen a pane comes out of the seam (wallMotion.ts), with its content in it.
+  const entrance = usePaneEntrance(paneId, index);
+  const { enter, ready } = arrived ? { enter: false, ready: true } : entrance;
   // A kept wall behind the one in front keeps its focused pane (it looks the same when it comes
   // back); only the keyboard goes with the wall on screen (R19).
   const shown = useWallShown();
-  const keys = focused && shown;
+  const keys = focused && shown && !leaving;
 
   const slot = useContext(HeadSlot);
   const inToolbar = alone && shown && !!slot;
@@ -207,11 +220,24 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
   // A right-click on the header is the "…" menu, as on tabs and sidebar rows.
   const context = useContextMenu<null>({ items: menu, longPress: false, disabled: !sid, "aria-label": `More for ${title}` });
 
-  // The header's gestures: drag the pane by it; a double-click zooms (and must not select the
-  // words around the header either).
+  // The keyboard is in the pane that was clicked: its field takes it, unless something in the pane has it.
+  const takeKeys = () => {
+    const at = document.activeElement;
+    if (!wrap.current || (at && at !== document.body && !at.contains(wrap.current))) return;
+    wrap.current.querySelector<HTMLElement>(FIELD)?.focus({ preventScroll: true });
+  };
+  // The header's gestures: drag the pane by it; a double-click zooms. A press on it selects no words
+  // and takes the keyboard from nothing in the pane.
   const gestures = {
     onPointerDown: (e: PointerEvent<HTMLElement>) => startPaneDrag(e, paneId, <PaneLabel symbol={symbol} title={title} />, actions.moveTo),
-    onMouseDown: (e: MouseEvent<HTMLElement>) => e.detail > 1 && !(e.target as Element).closest(".fg-inline-edit, input") && e.preventDefault(),
+    onMouseDown: (e: MouseEvent<HTMLElement>) => {
+      if ((e.target as Element).closest("input, textarea")) return;
+      e.preventDefault();
+      if (!wrap.current?.contains(document.activeElement)) {
+        (document.activeElement as HTMLElement | null)?.blur();
+        takeKeys();
+      }
+    },
     onDoubleClick: (e: MouseEvent<HTMLElement>) => !(e.target as Element).closest(HEAD_CONTROLS) && actions.zoom(),
   };
   // A preview or the files have a toolbar of their own: it is the header (paneChrome.ts).
@@ -286,6 +312,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       data-ready={ready || undefined}
       data-hosted={hosted || undefined}
       onPointerDownCapture={actions.focus}
+      onClick={() => document.getSelection()?.isCollapsed !== false && takeKeys()}
     >
       {/* (What the light says to the eye.) */}
       <section className="na-pane__surface" aria-label={lit && session ? `${title}, ${STATUS[session.status].label}` : title}>
@@ -326,7 +353,7 @@ export const Pane = memo(function Pane({ workspaceId, paneId, content, focused, 
       {dropEdge && <div className="na-pane__drop" data-edge={dropEdge} aria-hidden />}
     </div>
   );
-}, (a, b) => a.paneId === b.paneId && a.focused === b.focused && a.zoomed === b.zoomed && a.alone === b.alone && a.webgl === b.webgl && a.index === b.index && a.twin === b.twin && a.actions === b.actions && a.workspaceId === b.workspaceId && sameContent(a.content, b.content));
+}, (a, b) => a.paneId === b.paneId && a.focused === b.focused && a.zoomed === b.zoomed && a.alone === b.alone && a.leaving === b.leaving && a.webgl === b.webgl && a.index === b.index && a.twin === b.twin && a.actions === b.actions && a.workspaceId === b.workspaceId && sameContent(a.content, b.content));
 
 function PaneLabel({ symbol, title }: { symbol: ReactNode; title: string }) {
   return (
@@ -375,7 +402,7 @@ const Body = memo(function Body({ workspaceId, paneId, content, session, sid, cl
 }) {
   if (sid && session && claudeView) return <ClaudeView key={session.id} session={session} webgl={webgl} focused={focused} keys={keys} onFocus={actions.focus} />;
   if (sid && session) return <TerminalView key={session.id} sid={sid} focused={keys} startedAt={session.started_at} webgl={webgl} glass onFocus={actions.focus} />;
-  if (content.kind === "browser") return <BrowserPane url={content.url} chrome={chrome} onFocus={actions.focus} onNavigate={(url) => actions.setContent({ kind: "browser", url })} />;
+  if (content.kind === "browser") return <BrowserPane url={content.url} keys={keys} chrome={chrome} onFocus={actions.focus} onNavigate={(url) => actions.setContent({ kind: "browser", url })} />;
   if (content.kind === "files")
     return (
       <FilesPane

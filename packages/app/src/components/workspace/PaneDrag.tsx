@@ -1,9 +1,9 @@
-// Dragging a pane by its header: onto another pane's middle the two swap, onto one of its edges the
+// Dragging a pane by its header: onto another pane's middle the two change places, onto one of its edges the
 // pane moves beside it (lib/layout.ts `movePane`). Pointer events with capture (a browser pane's
 // iframe would swallow the moves of a native drag), a small glass capsule under the pointer, and
 // the drop zone drawn by the pane under it (wsUi.ts `drag.over`). Escape cancels.
 import { Glass } from "fluid-goo";
-import { useEffect, useRef, type PointerEvent as RPointerEvent, type ReactNode } from "react";
+import { type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { dropEdgeAt, type DropEdge } from "../../lib/layout";
 import { useWsUi } from "./wsUi";
 
@@ -13,9 +13,13 @@ const NO_DRAG = "input, textarea, select, a[href], [role=radiogroup], [role=menu
 const control = (t: Element) => !!t.closest(NO_DRAG) || !!t.closest("button:not(.fg-inline-edit__read)");
 const THRESHOLD = 6;
 
+/** The capsule, where the pointer is, and what the capsule says (the dragged pane's symbol and title). */
 let ghost: HTMLDivElement | null = null;
-/** What the capsule says (the dragged pane's symbol and title): set once when a drag starts. */
+let at = { x: 0, y: 0 };
 let labelNode: ReactNode = null;
+const follow = () => {
+  if (ghost) ghost.style.transform = `translate3d(${at.x + 14}px, ${at.y + 10}px, 0)`;
+};
 
 export function startPaneDrag(e: RPointerEvent<HTMLElement>, paneId: string, label: ReactNode, onDrop: (target: string, edge: DropEdge) => void) {
   if (e.button !== 0 || control(e.target as Element)) return;
@@ -27,11 +31,9 @@ export function startPaneDrag(e: RPointerEvent<HTMLElement>, paneId: string, lab
   let over: { pane: string; edge: DropEdge } | null = null;
   const ui = useWsUi.getState();
 
-  const place = (x: number, y: number) => {
-    if (ghost) ghost.style.transform = `translate3d(${x + 14}px, ${y + 10}px, 0)`;
-  };
   const move = (ev: PointerEvent) => {
     if (ev.pointerId !== id) return;
+    at = { x: ev.clientX, y: ev.clientY };
     if (!started) {
       if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < THRESHOLD) return;
       started = true;
@@ -40,7 +42,7 @@ export function startPaneDrag(e: RPointerEvent<HTMLElement>, paneId: string, lab
       ui.setDrag({ from: paneId, over: null });
       document.body.dataset.paneDrag = "";
     }
-    place(ev.clientX, ev.clientY);
+    follow();
     const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-pane-id]");
     const target = el?.dataset.paneId;
     let next: typeof over = null;
@@ -58,6 +60,7 @@ export function startPaneDrag(e: RPointerEvent<HTMLElement>, paneId: string, lab
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onCancel);
     window.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("blur", onCancel);
     if (head.hasPointerCapture(id)) head.releasePointerCapture(id);
     delete document.body.dataset.paneDrag;
     if (!started) return;
@@ -78,30 +81,28 @@ export function startPaneDrag(e: RPointerEvent<HTMLElement>, paneId: string, lab
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onCancel);
   window.addEventListener("keydown", onKey, true);
+  window.addEventListener("blur", onCancel);
 }
 
-/** The capsule under the pointer while a pane is dragged. Render once per workspace. */
+/**
+ * The capsule under the pointer while a pane is dragged: only then in the page, only in the
+ * workspace in front, and from its first frame at the pointer.
+ */
 export function DragGhost() {
-  const on = useWsUi((s) => s.drag !== null);
-  const el = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ghost = el.current;
-    return () => {
-      ghost = null;
-    };
-  }, []);
+  const from = useWsUi((s) => s.drag?.from);
+  if (!from) return null;
   return (
-    <div ref={el} className="na-drag-ghost" data-on={on || undefined} aria-hidden>
+    <div
+      ref={(el) => {
+        ghost = el;
+        follow();
+      }}
+      className="na-drag-ghost"
+      aria-hidden
+    >
       <Glass radius="full" className="na-drag-ghost__glass">
-        <span className="na-drag-ghost__label">
-          <DragLabel />
-        </span>
+        <span className="na-drag-ghost__label">{labelNode}</span>
       </Glass>
     </div>
   );
-}
-
-function DragLabel() {
-  const from = useWsUi((s) => s.drag?.from);
-  return <>{from ? labelNode : null}</>;
 }

@@ -80,46 +80,36 @@
   padding: 24px;
 }
 
-/* ------------------------------------------------------------------ the tree */
-.na-split {
-  display: flex;
+/* ------------------------------------------------------------------ the wall */
+/* All panes of a tab, each in its own box (lib/boxes.ts, PaneTree.tsx). `--na-over`: how far the
+   pane that has the workspace to itself reaches up, to the top of the window, level with the
+   sidebar: the toolbar floats on it and is its header. The two gaps are here to be read as px. */
+.na-wall {
+  --na-over: calc(var(--fg-shell-toolbar-h) - var(--na-wall-x));
+
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
-}
-
-.na-split[data-dir='column'] {
-  flex-direction: column;
-}
-
-.na-split__cell {
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
+  column-gap: var(--na-gap);
+  row-gap: var(--na-over);
 }
 
 .na-tile {
+  position: absolute;
+  z-index: 1;
   display: flex;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
 }
 
 /* A zoomed pane covers the wall; the others stay mounted (their terminals keep their state). */
-.na-tile[data-zoomed] {
-  position: absolute;
-  inset: var(--fg-shell-toolbar-h) var(--na-wall-x) var(--na-wall-bottom);
+.na-tile[data-zoomed],
+.na-tile[data-alone] {
   z-index: 3;
 }
 
-/* A pane that has the workspace to itself reaches from the top of the window to its bottom, level
-   with the sidebar; the toolbar floats on it and is its header. Out of the flow like a zoomed one,
-   so the panes behind a zoom keep their size. */
-.na-tile[data-alone] {
-  position: absolute;
-  inset: var(--na-wall-x) var(--na-wall-x) var(--na-wall-bottom);
-  z-index: 3;
+.na-tile[data-leaving] {
+  z-index: 0;
+  pointer-events: none;
 }
 
 /* `opacity` too: a control that sets its own `visibility: visible` (a composer's Stop) showed through. */
@@ -131,18 +121,16 @@
 
 /* The divider is the gap itself, with a wider grip zone; its grip shows on hover and focus. */
 .na-divider {
-  position: relative;
+  /* The grip says where the keyboard is, not a ring around the whole gap. */
+  --fg-focus-ring-width: 0px;
+
+  position: absolute;
   z-index: 2;
-  flex: none;
-  width: var(--na-gap);
-  outline: none;
   cursor: col-resize;
   touch-action: none;
 }
 
 .na-divider[aria-orientation='horizontal'] {
-  width: auto;
-  height: var(--na-gap);
   cursor: row-resize;
 }
 
@@ -409,6 +397,16 @@
   }
 }
 
+/* In a preview's or the files' own toolbar other buttons stand before them: there their room is kept,
+   or those would move away from the pointer that comes for them. */
+.na-pane[data-hosted] .na-pane__actions {
+  display: flex;
+}
+
+.na-pane[data-hosted]:not([data-focused], :hover) .na-pane__actions {
+  visibility: hidden;
+}
+
 .na-pane__group {
   flex: none;
 }
@@ -463,6 +461,39 @@
   user-select: none;
 }
 
+/* The page. Its frame never changes its place in the document, only its size (BrowserPane.tsx). */
+.na-browser {
+  outline: none;
+}
+
+.na-browser__stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.na-browser__screen {
+  width: 100%;
+  height: 100%;
+}
+
+.na-browser__stage:not([data-size='fill']) .na-browser__screen {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--na-line-strong);
+}
+
+.na-browser__page {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: Canvas;
+}
+
 /* BrowserFrame's own buttons are window-toolbar size (38 px); in a pane header they take the
    header's 30 px, like the capsule beside them. */
 .na-pane .na-browser[data-in-pane] .fg-toolbar-button {
@@ -492,6 +523,18 @@
   position: relative;
   flex: 1;
   min-height: 0;
+}
+
+/* The frame moves and this has its size already (wallMotion.ts). A chat hangs on its lower edge, where
+   its prompt bar and its last words are; what has a first line stands under its head. */
+.na-pane__body[data-held] {
+  flex: none;
+}
+
+.na-pane[data-chat] .na-pane__body[data-held] {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
 }
 
 .na-pane[data-alone]:not([data-chat]) .na-pane__body {
@@ -567,12 +610,7 @@
   top: 0;
   left: 0;
   z-index: 1000;
-  display: none;
   pointer-events: none;
-}
-
-.na-drag-ghost[data-on] {
-  display: block;
 }
 
 .na-drag-ghost__label {
