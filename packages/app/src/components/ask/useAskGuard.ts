@@ -225,7 +225,12 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     const gate = root.matches(".fg-ask--gate");
     const home = root.closest(".cc-view, .na-pane, main") ?? document.documentElement;
     const composer = root.closest(".cc-composer");
-    const came = performance.now();
+    let came = performance.now();
+    /**
+     * It has been painted. The page knows of it earlier: on a slow phone the frame that shows it can take half a second,
+     * and that is not time somebody had to read. (No frame at all while the window is hidden: then it waits.)
+     */
+    let drawn = false;
     let at = spot.getBoundingClientRect();
     /** The last look at the clock: a gap means the computer or the window slept. */
     let clock = Date.now();
@@ -327,7 +332,7 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
       }
       // (It grows into its place: what was pressed there just before counts for all of it.)
       a.current = { ...a.current, before: Math.max(a.current.before, pressedOn(root.getBoundingClientRect(), came)) };
-      const seen = onScreen && !cannot && readable(l);
+      const seen = drawn && onScreen && !cannot && readable(l);
       if (seen && !ended.current) {
         if (!l.behind) {
           // (What runs may come a moment after the card.)
@@ -352,17 +357,31 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
     measure.current = now;
     now();
     tell();
+    // The frame after the one that first has it: that one is on the screen by then.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        came = settled = performance.now();
+        whole = Math.max(whole, came);
+        drawn = true;
+        now();
+      });
+    });
     // Another window may have lain on this one until now.
     const front = () => {
       if (a.current.shown !== null) (a.current = { ...a.current, shown: performance.now() }), tell();
     };
+    const back = () => document.visibilityState === "visible" && front();
     window.addEventListener("focus", front);
+    // (A tab or an app that comes back has the focus at times without being told.)
+    document.addEventListener("visibilitychange", back);
     root.addEventListener("scroll", now, { capture: true, passive: true });
     window.addEventListener("resize", now);
     const poll = setInterval(now, 80);
     return () => {
+      cancelAnimationFrame(frame);
       clearInterval(poll);
       window.removeEventListener("focus", front);
+      document.removeEventListener("visibilitychange", back);
       window.removeEventListener("resize", now);
       root.removeEventListener("scroll", now, true);
       root.querySelector(":scope > [data-ask-hint]")?.remove();

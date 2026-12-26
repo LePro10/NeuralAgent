@@ -565,6 +565,55 @@ const GROUPS = {
         }
       return { ok: !bad.length, got: bad };
     },
+    async "a card counts from when it can be seen, not from when the page knows of it"() {
+      // A slow phone, a big chat: the page has the card, and works on for a third of a second before it is painted.
+      const out = [];
+      for (const slow of [0, 360]) {
+        await k.fresh(p, sid);
+        await open(bash("rm -rf build"));
+        await read();
+        const at = await center(k.button(p));
+        await k.fresh(p, sid);
+        const t = Date.now();
+        await p.evaluate((slow) => {
+          window.__down = 0;
+          window.addEventListener("pointerdown", (e) => (window.__down = e.timeStamp), { capture: true, once: true });
+          window.__seen = new Promise((done) => {
+            const come = new MutationObserver(() => {
+              if (!document.querySelector("[data-ask]")) return;
+              come.disconnect();
+              for (const end = performance.now() + slow; performance.now() < end; );
+              requestAnimationFrame(() => setTimeout(() => done(performance.now())));
+            });
+            come.observe(document.body, { childList: true, subtree: true });
+          });
+        }, slow);
+        cards(bash("rm -rf build"));
+        const seen = await p.evaluate(() => window.__seen);
+        await sleep(60);
+        await p.mouse.click(...at);
+        await sleep(500);
+        out.push([slow, Math.round((await p.evaluate(() => window.__down)) - seen), k.answers(sid, t).length]);
+      }
+      return { ok: out.every(([, ms, n]) => ms > 0 && (ms >= 390 || n === 0)) && out.some(([slow, ms]) => slow && ms < 390), got: out };
+    },
+    async "what was hidden is new when it is back"() {
+      const t = Date.now();
+      await open(bash("rm -rf build"));
+      await read();
+      const at = await center(k.button(p));
+      await p.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await p.mouse.click(...at);
+      await sleep(400);
+      const first = k.answers(sid, t).length;
+      await sleep(500);
+      await p.mouse.click(...at);
+      const then = await k.waitLog(sid, t, (l) => l.answer !== undefined, 2000);
+      return { ok: first === 0 && then?.answer === 1, got: [first, then?.answer] };
+    },
     async "nothing answers a card under a cover"() {
       const bad = [];
       for (const [name, up] of Object.entries(COVERS)) {
