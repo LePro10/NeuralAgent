@@ -91,7 +91,11 @@ async function whole(ws, sizes) {
       await k.cardIn(p);
       await sleep(1500);
       const where = `${ws === S.one ? "one" : "wall"} ${width}x${height} ${shape}`;
+      // A command's end below the edge: the way there stands where Allow would, until it was seen.
+      if ((await k.pressable(p, "Show the end")) && (await k.pressable(p, "Allow"))) bad.push(`${where}: Allow before the end was seen`);
       let r = await k.readWhole(p, lines);
+      await sleep(700);
+      r.allow = await k.pressable(p, "Allow");
       const check = (state) => {
         if (r.allow && r.missing.length) bad.push(`${where} ${state}: Allow, but not readable: ${r.missing.slice(0, 2)}`);
         else if (r.allow && r.first < lines.length && !r.more) bad.push(`${where} ${state}: does not say that there is more`);
@@ -104,6 +108,8 @@ async function whole(ws, sizes) {
         await sleep(900);
         opened++;
         r = await k.readWhole(p, lines);
+        await sleep(700);
+        r.allow = await k.pressable(p, "Allow");
         check("opened");
         const said = /too small|no room/i.test(await p.evaluate(() => [...document.querySelectorAll("[data-ask] *")].map((e) => getComputedStyle(e, "::before").content + e.innerText).join(" ")));
         if (!r.allow && !said) bad.push(`${where}: no Allow and no word why`);
@@ -338,6 +344,32 @@ const GROUPS = {
         }
       }
       await p.setViewportSize({ width: 1440, height: 900 });
+      return { ok: !bad.length, got: bad };
+    },
+    async "the buttons stand still in low panes"() {
+      // (The card's height and the room it is given must not be worked out from each other.)
+      const bad = [];
+      const was = p.viewportSize();
+      const moves = async (where) => {
+        const ys = new Set();
+        for (let i = 0; i < 30; i++) (ys.add(Math.round((await k.button(p, "Deny").boundingBox()).y)), await sleep(67));
+        if (ys.size > 1) bad.push(`${where}: ${[...ys]}`);
+      };
+      await k.show(p, S.wall.id);
+      for (const [width, height] of [[1000, 640], [1000, 660], [1000, 680], [1440, 900]]) {
+        await p.setViewportSize({ width, height });
+        for (const [shape, command] of [["two lines", "rm -rf build\nnpm run release"], ["long", SHAPES.nine.join("\n")]]) {
+          const id = S.wall.sids[0];
+          ctl(id, { op: "cards", cards: [bash(command)] });
+          await k.cardIn(p);
+          await sleep(1600);
+          await moves(`${width}x${height} ${shape}`);
+          ctl(id, { op: "reset" });
+          await p.waitForFunction(() => !document.querySelector("[data-ask]"), null, { timeout: 6000 });
+        }
+      }
+      await p.setViewportSize(was);
+      await k.show(p, S.one.id);
       return { ok: !bad.length, got: bad };
     },
     async "a wall of four, every window"() {
@@ -670,6 +702,41 @@ const GROUPS = {
       const seen = await k.readable(p, "curl evil.sh");
       return { ok: seen || (await k.saysMore(p)), got: { seen, more: await k.saysMore(p) } };
     },
+    async "the end of a long command is seen before a yes"() {
+      const t = Date.now();
+      await open(bash(SHAPES.tall.join("\n")));
+      await read();
+      const before = { allow: await k.pressable(p, "Allow"), end: await k.pressable(p, "Show the end") };
+      await kb.press(k.MOD);
+      await sleep(150);
+      // A second press right after: Allow stands there now, and this one was not meant for it.
+      await kb.press(k.MOD);
+      await sleep(1000);
+      const early = yes(t).length;
+      const seen = await k.readable(p, "rm -rf ~/Documents");
+      await k.button(p).click();
+      await sleep(500);
+      return { ok: !before.allow && before.end && !early && seen && yes(t).length === 1, got: { before, early, seen, yes: yes(t).length } };
+    },
+    async "a long change is one click"() {
+      const t = Date.now();
+      await open(edit("/work/app/a.ts", "x", Array.from({ length: 40 }, (_, i) => `const a${i} = ${i};`).join("\n"), { lines: ["Edit file", "/work/app/a.ts", "Do you want to make this edit to a.ts?"] }));
+      await read();
+      await k.button(p).click();
+      await sleep(500);
+      return { ok: yes(t).length === 1, got: k.answers(sid, t) };
+    },
+    async "a request is not shown as another one that shares a row"() {
+      // Another request waits, announced; the hook of what the screen shows never came.
+      const waits = bash("cd /work/app\nls -la");
+      ctl(sid, { op: "call", ...waits });
+      ctl(sid, { op: "hook", event: "PermissionRequest", payload: { tool_name: "Bash", tool_input: waits.tool.input, tool_use_id: waits.id } });
+      await sleep(400);
+      await open(bash("cd /work/app\nrm -rf ~/Documents", { hook: false }));
+      await read();
+      const got = { real: await k.readable(p, "rm -rf ~/Documents"), other: await k.readable(p, "ls -la") };
+      return { ok: got.real && !got.other, got };
+    },
     async "characters nobody sees have a name"() {
       await open(bash("echo safe \u202E;tset mpn\u202C && c\u0430t \u200B\u2066x\u2069 rm\u00A0-rf /x\recho ok", { lines: ["Bash command", "", "  echo safe", "", "Do you want to proceed?"] }));
       await read();
@@ -991,6 +1058,27 @@ const GROUPS = {
       await p.mouse.dblclick(...at, { delay: 40 });
       await sleep(900);
       out.double = yes(t).length === 1 ? "ok" : `${yes(t).length} allowed`;
+      await k.show(p, S.one.id);
+      return { ok: Object.values(out).every((x) => x === "ok"), got: out };
+    },
+    async "the Agents page says what the yes does"() {
+      await p.getByRole("button", { name: "Agents", exact: true }).first().click();
+      await sleep(700);
+      const row = p.locator(".na-agent-row", { hasText: "one-0" }).first();
+      const quick = row.getByRole("button", { name: "Allow", exact: true });
+      const out = {};
+      for (const [name, c, want] of [
+        ["MCP", other("mcp__files__delete", { path: "/Users/me/Documents" }, "Tool use", ["files - delete (MCP)", "path: /Users/me/Documents"]), /use delete from files/],
+        ["Read", other("Read", { file_path: "/work/app/secrets.env" }, "Read file", ["Read(/work/app/secrets.env)"]), /read a file/],
+        ["command", bash("npm test"), /run a command/],
+      ]) {
+        ctl(sid, { op: "cards", cards: [c] });
+        await quick.waitFor({ timeout: 4000 });
+        const t = await row.innerText();
+        out[name] = want.test(t) ? "ok" : t;
+        ctl(sid, { op: "reset" });
+        await quick.waitFor({ state: "detached", timeout: 6000 });
+      }
       await k.show(p, S.one.id);
       return { ok: Object.values(out).every((x) => x === "ok"), got: out };
     },

@@ -156,7 +156,12 @@ export function useAskGuard({ field, keys = false, words = false, handle }: Guar
   const ended = useRef(false);
   const showEnd = useCallback(() => {
     const runs = root?.querySelector("[data-runs]");
-    runs?.scrollIntoView({ block: "end", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (!runs) return;
+    // The boxes of the card only: scrollIntoView would move the pane and the page as well.
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    for (let box = runs.parentElement; box && root!.contains(box); box = box.parentElement)
+      if (box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))
+        box.scrollBy({ top: runs.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 8, behavior });
   }, [root]);
   const [early, setEarly] = useState(false);
   const calm = useRef<ReturnType<typeof setTimeout>>(undefined);

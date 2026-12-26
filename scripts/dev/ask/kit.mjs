@@ -183,7 +183,8 @@ export const readable = (p, text) =>
       // Its upper and its lower edge: half a line is not read.
       const hit = (y) => {
         const top = document.elementFromPoint(b.left + 2, y);
-        return top && c.contains(top) && (top.contains(t) || top.contains(t.parentElement));
+        // (The text's own element: a box around it is hit where the line is cut off, too.)
+        return !!top && t.parentElement.contains(top);
       };
       if (hit(b.top + b.height * 0.25) && hit(b.bottom - b.height * 0.25)) return true;
     }
@@ -231,6 +232,8 @@ export async function readWhole(p, lines, name = "Allow") {
       return [r.left + r.width / 2, r.top + r.height / 2, Math.max(16, r.height * 0.6), e.scrollHeight];
     });
   });
+  // (Back at the top: a card that was scrolled before shows its start only now.)
+  await see();
   for (const [x, y, step, all] of spots) {
     if (seen.size === lines.length) break;
     await p.mouse.move(x, y);

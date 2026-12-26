@@ -126,11 +126,17 @@ function lines(root: HTMLElement): Pick<Look, "lost" | "away" | "more" | "tight"
 function endBehind(root: HTMLElement): boolean {
   const runs = root.querySelector("[data-runs]");
   if (!runs) return false;
+  // The foot of the last line of text (not of a box around it, which has its padding).
   const range = document.createRange();
-  range.selectNodeContents(runs);
-  const last = [...range.getClientRects()].reduce<DOMRect | null>((low, r) => (r.height >= 1 && (!low || r.bottom > low.bottom) ? r : low), null);
-  if (!last) return false;
-  return boxesOf(runs, new Map(), windowBox()).some((b) => b.y !== "open" && last.bottom > b.bottom + last.height * SLACK);
+  const walk = document.createTreeWalker(runs, NodeFilter.SHOW_TEXT);
+  let end: DOMRect | null = null;
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    range.selectNodeContents(t);
+    for (const r of range.getClientRects()) if (r.height >= 1 && (!end || r.bottom > end.bottom)) end = r;
+  }
+  if (!end) return false;
+  // (As `lines` judges a line: a descender may be cut, more may not.)
+  return boxesOf(runs, new Map(), windowBox()).some((b) => b.y !== "open" && end.bottom > b.bottom + end.height * SLACK);
 }
 
 /** What is in front here, when it is neither part of the card nor something the card lies in. */
