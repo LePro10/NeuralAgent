@@ -16,10 +16,11 @@ export const cases = [
   {
     name: "the section says what is there: no wake word without a model, levels fold out, a model is asked about",
     async run(e, t) {
-      await inside(e, `answers.host_models = async () => [{ id: "parakeet", name: "Stand-in model", purpose: "Dictation", size: 487e6, installed: true }]; answers.host_model_delete = async () => null`);
+      await inside(e, `answers.host_models = async () => [{ id: "parakeet", name: "Stand-in model", purpose: "Dictation", size: 487e6, installed: true }, { id: "wake", name: "Wake word spotter", purpose: "Listens", size: 5e6, installed: false }]; answers.host_model_delete = async () => null`);
       await open(e, t, "voice");
       await says(e, t, "Hold to dictate");
       t.ok(!(await words(e)).includes("Hey Neural"), "it offers a wake word that can only fail");
+      t.ok(!(await words(e)).includes("Wake word spotter"), "it offers the model of a wake word that can only fail");
       await e.click("Lower other audio while I talk");
       await t.until(() => e.js(`return !!document.querySelector('[aria-label="Down to"]')?.checkVisibility() && !document.querySelector('[aria-label="Down to"]').closest("[inert]")`), "the level does not fold out");
       await sleep(400);
@@ -33,6 +34,10 @@ export const cases = [
       t.ok(await isOpen(e), "Settings closed with the question");
       await say(e, { orchestrator: { ready: true } });
       await says(e, t, "Listen for “Hey Neural”");
+      await says(e, t, "Wake word spotter");
+      // Off limits until its models are here: its name can be read all the same.
+      const seen = await e.js(`const x = document.querySelector('[data-setting="wake"]'), c = (n) => getComputedStyle(x.querySelector(n)).color; return [x.classList.contains("is-disabled"), c(".fg-setting__label") === c(".fg-setting__description")]`);
+      t.equal(seen, [true, true], "a switch that is off limits, its label as readable as the line under it");
       await say(e, { orchestrator: { ready: false } });
       await shut(e, t);
     },

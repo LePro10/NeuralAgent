@@ -37,6 +37,7 @@ export function McpPanel() {
       message: "New agents no longer get it, and its stored secrets are deleted.",
       label: "Delete",
       run: () => client.req({ m: "mcp_delete", p: { id: s.id } }),
+      from: `${s.id} actions`,
     });
 
   const importAll = async () => {
@@ -211,6 +212,8 @@ function McpEditor({ server, onDone }: { server: McpServer | null; onDone: () =>
             <div key={i} className="na-set-pair">
               <TextField
                 aria-label="Name"
+                // (A row that was just added: the next thing is its name.)
+                autoFocus={!s.kept}
                 value={s.name}
                 onChange={(e) => patch(i, { name: e.target.value })}
                 placeholder={type === "stdio" ? "GITHUB_TOKEN" : "Authorization"}

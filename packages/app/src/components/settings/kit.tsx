@@ -29,6 +29,8 @@ export interface Ask {
   run: () => unknown;
   /** Once it is done and the question has gone: leave the page of what was removed. */
   then?: () => void;
+  /** Asked from a menu: the name of the menu's button, which has the keyboard again afterwards. */
+  from?: string;
 }
 
 /** Steps that cannot be undone ask first. Returns the function that asks and the dialog to render. */
@@ -37,6 +39,8 @@ export function useConfirm(): [(a: Ask) => void, ReactNode] {
   // The words stay while the dialog closes.
   const [last, setLast] = useState<Ask | null>(null);
   const open = useCallback((a: Ask) => {
+    // Asked from a menu: its entry is gone by the time the question is answered.
+    if (a.from) document.querySelector<HTMLElement>(`button[aria-label=${JSON.stringify(a.from)}]`)?.focus({ preventScroll: true });
     setLast(a);
     setAsk(a);
   }, []);

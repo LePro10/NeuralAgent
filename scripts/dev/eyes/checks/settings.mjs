@@ -189,10 +189,21 @@ export const cases = [
       await e.type("theme");
       await e.key("enter");
       await rests(e, t, "Appearance");
+      // Return on a word that is in one setting leads to the setting, not to the top of its section.
       await e.click("Search settings");
+      await e.type("resume");
+      await sleep(200);
+      await e.key("enter");
+      await rests(e, t, "System");
+      await t.until(() => e.js(`const r = [...document.querySelectorAll("${MAIN} .fg-setting")].find((x) => x.innerText.startsWith("Resume agents"))?.getBoundingClientRect(), b = document.querySelector("${MAIN}").getBoundingClientRect(); return r && r.top > b.top + 50 && r.bottom < b.bottom`), "Return does not lead to the setting that was found");
+      await e.click("Search settings");
+      await e.type("sound");
+      await t.until(() => e.js(`return document.querySelectorAll(".na-settings__nav mark").length > 0`), "nothing found for sound");
+      t.equal(await e.js(`return [...document.querySelectorAll(".na-settings__nav .fg-nav__text")].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.innerText)`), [], "hits that are cut");
+      await e.key("cmd+a");
       await e.type("hey neural");
       await sleep(200);
-      t.ok(!(await e.js(`return document.querySelector(".na-settings__nav").innerText.includes("Listen for")`)), "it finds the wake word, which is not on the page");
+      t.ok(await e.js(`return document.querySelector(".na-settings__nav").innerText.includes("No settings found")`), "it finds the wake word, which is not on the page");
       await e.key("cmd+a");
       await e.type("qqqq");
       await t.until(() => e.js(`return document.querySelector(".na-settings__nav").innerText.includes("No settings found")`), "nothing is said when nothing is found");
@@ -216,6 +227,7 @@ export const cases = [
       await e.click("Regular");
       await e.click(`css=${MAIN} [data-setting="wallpaper"] .fg-setting__hit, ${MAIN} [data-setting="wallpaper"]`);
       await rests(e, t, "Background");
+      t.equal(await e.js(`return [...document.querySelectorAll(".na-wp__tile:not([data-none]) .na-wp__thumb")].map((x) => !!x.style.backgroundImage)`), Array(9).fill(true), "tiles with their picture");
       await e.click("None");
       await press(e, "Back");
       await t.until(async () => (await e.js(`return ${row("Background")}?.innerText ?? ""`)).includes("None"), "the row does not say which background it is");
@@ -251,6 +263,9 @@ export const cases = [
       await press(e, "Terminal");
       await sleep(700);
       await says(e, t, "Available");
+      // (The cases after this one look at chats.)
+      await press(e, "Chat");
+      await sleep(300);
       await shut(e, t);
     },
   },
@@ -292,7 +307,7 @@ export const cases = [
       await e.click('css=input[placeholder="npx"]');
       await e.type("true");
       await press(e, "Add variable");
-      await e.click('css=input[placeholder="GITHUB_TOKEN"]');
+      await t.until(() => e.js(`return document.activeElement.matches('input[placeholder="GITHUB_TOKEN"]')`), "the new variable has no keyboard");
       await e.type("CHECK");
       await e.click('css=input[placeholder="Value"]');
       await e.type("not-a-secret");
@@ -308,6 +323,14 @@ export const cases = [
       t.ok(!(await e.js(`return document.querySelector("${MAIN}").innerHTML.includes("not-a-secret")`)), "the stored value is shown");
       await press(e, "Cancel");
       await rests(e, t, "MCP servers");
+      await press(e, "check actions");
+      await sleep(400);
+      await e.click("Delete");
+      await question(e, t, "Delete");
+      await sleep(300);
+      await e.key("escape");
+      await answered(e, t);
+      await t.until(async () => (await focus(e)) === "check actions", "after Escape the keyboard is not at the button it came from");
       await press(e, "check actions");
       await sleep(400);
       await e.click("Delete");
@@ -484,6 +507,12 @@ export const cases = [
       await e.click('css=input[type="email"]');
       await e.type("nobody");
       await e.key("tab");
+      await says(e, t, "not an email address");
+      t.ok(!(await text(e)).includes("Neural requests"), "it offers requests to Neural, which nobody can have made");
+      await e.key("escape");
+      await rests(e, t, "Privacy and support");
+      await press(e, "Report a problem");
+      await rests(e, t, "Report a problem");
       await says(e, t, "not an email address");
       t.ok(await e.js(`return [...document.querySelectorAll("${MAIN} button")].find((x) => x.innerText.trim() === "Send report").disabled`), "it can be sent with a wrong address");
       await e.click('css=input[type="email"]');

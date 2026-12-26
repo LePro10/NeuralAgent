@@ -20,4 +20,4 @@ export * from './lib/tokens';
 export * from './lib/design';
 export * from './lib/wallpaper';
 export * from './fluid/DesignRoot';
-export { useWallpaperUrl } from './fluid/Wallpaper';
+export { useWallpaperUrl, wallpaperTile } from './fluid/Wallpaper';

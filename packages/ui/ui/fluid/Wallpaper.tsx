@@ -10,6 +10,11 @@ import { useWallpaper, type WallpaperId } from '../lib/wallpaper';
 
 const files = import.meta.glob<string>('../assets/wallpapers/*.webp', { query: '?url', import: 'default' });
 
+const small = import.meta.glob<string>('../assets/wallpapers/small/*.webp', { eager: true, query: '?url', import: 'default' });
+
+/** One wallpaper as a tile (320 px wide, 2-8 KB): there at once. */
+export const wallpaperTile = (id: WallpaperId, mode: 'light' | 'dark'): string | undefined => small[`../assets/wallpapers/small/${id}-${mode}.webp`];
+
 /** The URL of one wallpaper in one theme (null while it loads). */
 export function useWallpaperUrl(id: WallpaperId | null, mode: 'light' | 'dark'): string | null {
   const [url, setUrl] = useState<{ key: string; src: string } | null>(null);

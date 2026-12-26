@@ -120,6 +120,17 @@
   margin-inline: var(--fg-space-2);
 }
 
+/* A setting that was found is read whole, on two lines if it must be. */
+.na-settings__nav[data-found] .fg-nav__item {
+  height: auto;
+  min-height: 28px;
+  padding-block: 5px;
+}
+.na-settings__nav[data-found] .fg-nav__text {
+  white-space: normal;
+  line-height: var(--fg-leading-footnote);
+}
+
 .na-settings__nav {
   flex: 1 1 auto;
   min-height: 0;
@@ -1000,6 +1011,11 @@
   box-shadow: none;
   color: var(--fg-label-secondary);
   font-size: 18px;
+}
+
+/* What cannot be switched on yet can still be read: its switch says that it is off limits (the library: 1.4 to 1). */
+:is(.na-settings, .na-set-root, .na-set-page) .fg-setting.is-disabled .fg-setting__label {
+  color: var(--fg-label-secondary);
 }
 
 :is(.na-settings, .na-set-root, .na-set-page) .fg-setting.is-disabled .fg-setting__icon {

@@ -12,6 +12,9 @@ import { DUCK_LEVELS, HOTKEYS, megabytes, type DuckApp, type VoiceApi, type Voic
 import { DictationHistory, useVoiceStatus } from "./DictationHistory";
 import { Controls, Fold, Stack, SwitchRow, fail, useConfirm } from "./kit";
 import { useSettingsNav } from "./nav";
+import { useKept } from "../../lib/kept";
+import type { SystemStatus } from "../../lib/platform";
+import { KEPT } from "./warm";
 
 export function VoicePanel({ mac, hostName }: { mac: boolean; hostName: string | null }) {
   const client = useClient();
@@ -75,6 +78,17 @@ function VoiceControls({ api, status, models, mac, hostName }: { api: VoiceApi; 
       setTake(0);
     }
   };
+  // What dictation still waits for: said before and after it is switched on.
+  const [system] = useKept<SystemStatus>(useClient(), KEPT.status);
+  const parakeet = models.find((m) => m.id === "parakeet");
+  const needs =
+    parakeet && !parakeet.installed
+      ? parakeet.progress != null
+        ? `Ready as soon as ${parakeet.name} is here`
+        : `Needs ${parakeet.name}: download it below`
+      : system?.permissions.some((p) => p.id === "microphone" && p.state === "denied")
+        ? "The microphone is not allowed: see System"
+        : undefined;
   const wakeReady = installed("wake") && installed("vad") && installed("parakeet");
   return (
     <>
@@ -90,7 +104,7 @@ function VoiceControls({ api, status, models, mac, hostName }: { api: VoiceApi; 
         <SwitchRow
           anchor="dictation"
           label="Hold to dictate"
-          description={status.activity === "listening" ? "Listening…" : status.activity === "transcribing" ? "Writing…" : status.last_text ? `Last: ${status.last_text}` : undefined}
+          description={needs ?? (status.activity === "listening" ? "Listening…" : status.activity === "transcribing" ? "Writing…" : status.last_text ? `Last: ${status.last_text}` : undefined)}
           keywords={["dictation", "speech", "microphone"]}
           checked={config.dictation}
           onChange={(dictation) => void set({ dictation })}
@@ -225,6 +239,9 @@ function CallPlayers({ api }: { api: VoiceApi }) {
 
 function VoiceModels({ client, models, hostName }: { client: DaemonClient; models: ModelInfo[] | null; hostName: string | null }) {
   const [confirm, confirming] = useConfirm();
+  // The wake word starts a call: where nobody can call, its model is only there to be deleted.
+  const calls = useDaemon((c) => canCall(c.state));
+  const shown = (models ?? []).filter((m) => m.id !== "wake" || calls || m.installed);
   if (!models)
     return (
       <SettingsGroup title="Voice models">
@@ -239,7 +256,7 @@ function VoiceModels({ client, models, hostName }: { client: DaemonClient; model
       title="Voice models"
       footer={`They run on ${hostName ?? "this computer"}.`}
     >
-      {models.map((m) => (
+      {shown.map((m) => (
         <SettingRow
           key={m.id}
           label={m.name}
