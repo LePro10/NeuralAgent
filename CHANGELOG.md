@@ -25,6 +25,7 @@ release notes in the update manifest (`scripts/changelog.mjs` parses it). Rules 
 - **Settings is one calm page after the other:** one size of words, shorter texts, and what it shows is there when you open it. Search marks what it found, and Return opens it.
 - A narrow Mac window stays the Mac app: the sidebar slides over the page and leaves when you pick something.
 - **Menus and dialogs come out of what you pressed and go back into it, whole:** seen from the first moment to the last, with nothing left over. After Remove, Delete or Add they close where they stand. Cmd+K comes out of Search, and opening it closes the menus that are open.
+- **The click that closes a menu does only that.** It no longer presses the button that lay under it.
 - **A small window or large text:** the buttons of every dialog stay in sight, and the list in the middle scrolls.
 - **Panes move as one.** Opening, closing, zooming, dragging and resizing glide once and together, chats and terminals stay as they are, and the cursor is in the pane you chose.
 - **The wall, the sidebar and the toolbar move like one solid thing.** Gaps stay the same all the way, and a chat, a terminal or a file list never leaves its pane.
