@@ -182,6 +182,13 @@
   /* On one line with the Copy of a block of code below it. */
   .cc-say > .fg-agent-msg__actions { inset-inline-end: 10px; }
   .cc-say .fg-md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) { max-width: 72ch; }
+  /* A block stands a little further from the words around it than one paragraph from the next. */
+  .cc-say .fg-md > :is(div, blockquote):not(:first-child), .cc-say .fg-md > :is(div, blockquote) + * { margin-block-start: 1em; }
+  .cc-transcript .fg-md blockquote > * + * { margin-block-start: .6em; }
+  /* Arabic, Hebrew: each paragraph from its own side, in an answer that reads from the right all of it; code never. */
+  .cc-transcript .fg-md :is(p, h3, h4, h5, h6, li) { text-align: start; unicode-bidi: plaintext; }
+  [dir="rtl"] .fg-md table :is(td, th) { text-align: start; }
+  [dir="rtl"] .fg-code { direction: ltr; text-align: left; }
   /* A block of code or a table brings its own Copy to that corner. */
   .cc-say:has(> .fg-agent-msg__body > .fg-md > :first-child:not(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote)) > .fg-agent-msg__actions { display: none; }
   /* A finger has no hover: one Copy, under the end of the answer, not one beside every paragraph. */
@@ -203,6 +210,9 @@
   /* Claude's words come as one, in ink. */
   .cc-say--comes { animation: cc-comes 200ms var(--fg-ease-out) backwards; }
   @keyframes cc-comes { from { opacity: 0; } }
+
+  /* (The panel cuts off what is over its edge, and that took the top of the ring around the first button.) */
+  .cc-transcript .fg-cc-subagent__body:not(:has(.fg-cc-subagent__section-label)) { padding-block-start: 4px; }
 
   /* ── text inside rows ── */
   .cc-md { min-width: 0; }
@@ -244,6 +254,7 @@
   }
   /* Its title and its tools stand over the layer, too: that is still this pane. */
   .na-pane[data-chat]:has(.cc-layer) .na-pane__head { z-index: 31; }
+  .cc-layer__bar > .cc-layer__title { padding-inline-start: var(--fg-space-1); }
   .cc-layer__title { display: flex; flex: 1 1 auto; align-items: center; gap: var(--fg-space-2); min-width: 0; font-size: var(--fg-text-subhead); }
   .cc-layer__title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cc-layer__kind { flex: none; color: var(--fg-label-tertiary); font-size: var(--fg-text-footnote); }

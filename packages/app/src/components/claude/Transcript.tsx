@@ -22,6 +22,7 @@ import { AgentActivity, AgentMessage, AgentTranscript, AgentTurn, AskReceipt, Bu
 import { AdvisorNote, claudeCodeTools, type AdvisorNoteStatus } from "fluid-goo/claude-code";
 import { createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { last } from "../../lib/last";
+import { textDir } from "../../lib/textDir";
 import { canRewind } from "./actions";
 import { entryCache, gallery, isStopNote, latestTodo, sepLabel, textOf, toEntries, usesOf, type Entry, type Piece, type Turn } from "./entries";
 import { GalleryContext, NoImage, Pictures, Viewer, type Pic } from "./Images";
@@ -135,7 +136,7 @@ function Say({ p, live, copy, all }: { p: Extract<Piece, { t: "text" }>; live: b
   const watched = useContext(ViewContext).watched;
   const [comes] = useState(() => live && !!watched?.current);
   return (
-    <AgentMessage data-entry={p.key} className={cx("cc-say", copy && "cc-say--copy", comes && "cc-say--comes")} copyText={copy ? all : undefined} onClickCapture={onLink}>
+    <AgentMessage data-entry={p.key} dir={textDir(p.text)} className={cx("cc-say", copy && "cc-say--copy", comes && "cc-say--comes")} copyText={copy ? all : undefined} onClickCapture={onLink}>
       {p.text}
     </AgentMessage>
   );
@@ -234,7 +235,7 @@ const Prompt = memo(function Prompt({ m }: { m: CvMessage }) {
       )}
       {shown && (
         <div className="cc-prompt__row">
-          <div className={mono ? "cc-prompt__text cc-prompt__text--mono" : "cc-prompt__text"} data-clamped={long && !all ? (pasted && lines > 30 ? "few" : "") : undefined}>
+          <div className={mono ? "cc-prompt__text cc-prompt__text--mono" : "cc-prompt__text"} dir={textDir(shown)} data-clamped={long && !all ? (pasted && lines > 30 ? "few" : "") : undefined}>
             {shown}
           </div>
           {view.hover && (

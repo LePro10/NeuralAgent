@@ -13,7 +13,7 @@ import type { CvMessage, CvTask, Session } from "@neuralagent/protocol";
 import { toast, useAiLight, useKeyboard, useLayoutMode } from "@neuralagent/ui";
 import { Button, ChatGreeting, Dialog, IntelligenceContext, TerminalIcon, TerminalOutput, useLightPlan, useMobileShell } from "fluid-goo";
 import { TranscriptNotice } from "fluid-goo/claude-code";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useCover } from "../../lib/cover";
 import { last } from "../../lib/last";
 import { usePhoneNav } from "../../lib/phoneRoute";
@@ -183,6 +183,11 @@ function Chat({ session, webgl, onFocus, focused = true, keys = focused }: Claud
   const asking = gate.node !== undefined;
   // Every live pane keeps its composer (an unfocused one rests without its blur, its light stays); a click there takes the keyboard.
   const showComposer = session.alive;
+  // A draft comes back (from the terminal, another workspace) with the cursor behind its last word.
+  useLayoutEffect(() => {
+    const end = field.current?.value.length;
+    if (end) field.current!.setSelectionRange(end, end);
+  }, [showComposer]);
 
   // ── what Claude does right now: the last line of the running turn ──
   const turnStart = useMemo(() => last(entries, (e): e is Extract<Entry, { t: "user" }> => e.t === "user")?.m.ts, [entries]);
